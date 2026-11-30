@@ -151,7 +151,7 @@ private struct IllustratedDailyWordScreen: View {
     private var isDark: Bool { scheme == .dark }
     @State private var pageWidth: CGFloat = 390
     private var enlarged: Bool { dynamicTypeSize >= .xxLarge || pageWidth < 300 }
-    private var artHeight: CGFloat { min(320, max(150, pageWidth * 440 / 832)) }
+    private var artHeight: CGFloat { min(290, max(150, pageWidth * 0.47)) }
 
     var body: some View {
         let p = lexiconPalette(scheme)

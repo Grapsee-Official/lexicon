@@ -1232,6 +1232,7 @@ struct SearchDiscoveryScreen: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var draft: String = ""
+    private var isDark: Bool { scheme == .dark }
 
     var body: some View {
         let p = lexiconPalette(scheme)

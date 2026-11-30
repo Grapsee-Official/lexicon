@@ -277,7 +277,7 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
                 val pageWidth = maxWidth
                 val fontScale = androidx.compose.ui.platform.LocalConfiguration.current.fontScale
                 val enlarged = fontScale >= 1.3f || pageWidth < 300.dp
-                val artHeight = (pageWidth * (440f / 832f)).coerceIn(150.dp, 320.dp)
+                val artHeight = (pageWidth * .47f).coerceIn(150.dp, 290.dp)
                 Box(Modifier.fillMaxWidth().heightIn(min = artHeight)) {
                 if (!enlarged) CountrysidePainting(
                     rememberCountrysidePainter(bridgeRes, pageWidth * .76f),
