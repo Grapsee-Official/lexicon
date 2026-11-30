@@ -8,6 +8,10 @@ import UIKit
 
 func countrysideImageName(_ base: String, isDark: Bool, scene: String? = nil) -> String {
     if let scene {
+        if !isDark {
+            let painting = "paint-light-" + scene
+            if UIImage(named: painting) != nil { return painting }
+        }
         let reference = "ref-" + (isDark ? "dark-" : "light-") + scene
         if UIImage(named: reference) != nil { return reference }
     }
@@ -15,8 +19,7 @@ func countrysideImageName(_ base: String, isDark: Bool, scene: String? = nil) ->
     return isDark ? "\(clean)-dark" : clean
 }
 
-/// Fit the complete vector into its proposed region and blend only the
-/// artwork's alpha. Text, buttons and page texture remain independent.
+/// Fit the complete painting while keeping the artwork separate from the UI.
 struct CountrysidePainting: View {
     let name: String
     var fadeLeft: CGFloat = 0.12
@@ -27,15 +30,22 @@ struct CountrysidePainting: View {
             let scale = min(geo.size.width / max(1, intrinsic.width), geo.size.height / max(1, intrinsic.height))
             let w = intrinsic.width * scale
             let h = intrinsic.height * scale
-            Image(name).resizable().renderingMode(.original).scaledToFit()
+            let painting = Image(name).resizable().renderingMode(.original).scaledToFit()
                 .frame(width: w, height: h)
-                .mask(LinearGradient(stops: [.init(color: fadeLeft > 0 ? .clear : .black, location: 0),
-                    .init(color: .black, location: fadeLeft), .init(color: .black, location: 1)],
-                    startPoint: .leading, endPoint: .trailing))
-                .mask(LinearGradient(stops: [.init(color: .black, location: 0),
-                    .init(color: .black, location: 1 - fadeBottom), .init(color: fadeBottom > 0 ? .clear : .black, location: 1)],
-                    startPoint: .top, endPoint: .bottom))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            Group {
+                if name.hasPrefix("paint-light-") {
+                    painting
+                } else {
+                    painting
+                        .mask(LinearGradient(stops: [.init(color: fadeLeft > 0 ? .clear : .black, location: 0),
+                            .init(color: .black, location: fadeLeft), .init(color: .black, location: 1)],
+                            startPoint: .leading, endPoint: .trailing))
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0),
+                            .init(color: .black, location: 1 - fadeBottom), .init(color: fadeBottom > 0 ? .clear : .black, location: 1)],
+                            startPoint: .top, endPoint: .bottom))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }.accessibilityHidden(true).allowsHitTesting(false)
     }
 }
@@ -361,8 +371,12 @@ struct CountrysideQuoteBanner: View {
     }
     private var bannerHeight: CGFloat { min(180, max(64, measuredWidth * ratio)) }
     private var stacked: Bool { dynamicTypeSize >= .xxLarge || measuredWidth < 260 }
+    private var paintingName: String {
+        countrysideImageName(illustrationBase, isDark: isDark, scene: quoteScene)
+    }
+    private var usesWatercolorMaster: Bool { paintingName.hasPrefix("paint-light-") }
     private var painting: some View {
-        Image(countrysideImageName(illustrationBase, isDark: isDark, scene: quoteScene))
+        Image(paintingName)
             .resizable().renderingMode(.original).scaledToFit()
             .accessibilityHidden(true).allowsHitTesting(false)
     }
@@ -392,15 +406,16 @@ struct CountrysideQuoteBanner: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background {
                         GeometryReader { geo in
-                            CountrysidePainting(name: countrysideImageName(illustrationBase, isDark: isDark, scene: quoteScene),
-                                fadeLeft: 0.24, fadeBottom: 0)
-                                .frame(width: geo.size.width * 0.72, height: geo.size.height)
+                            CountrysidePainting(name: paintingName, fadeLeft: 0.24, fadeBottom: 0)
+                                .frame(width: geo.size.width * (usesWatercolorMaster ? 1 : 0.72), height: geo.size.height)
                                 .frame(maxWidth: .infinity, alignment: .trailing)
                         }.allowsHitTesting(false)
                         .overlay(alignment: .bottomLeading) {
-                            BotanicalSprig(color: (isDark ? LexiconColors.accentDark : LexiconColors.primary).opacity(0.62))
-                                .frame(width: min(48, max(24, measuredWidth * 0.10)), height: min(48, max(24, measuredWidth * 0.10)))
-                                .padding(5).allowsHitTesting(false)
+                            if !usesWatercolorMaster {
+                                BotanicalSprig(color: (isDark ? LexiconColors.accentDark : LexiconColors.primary).opacity(0.62))
+                                    .frame(width: min(48, max(24, measuredWidth * 0.10)), height: min(48, max(24, measuredWidth * 0.10)))
+                                    .padding(5).allowsHitTesting(false)
+                            }
                         }
                     }
             }
