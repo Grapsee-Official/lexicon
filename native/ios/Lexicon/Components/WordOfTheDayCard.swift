@@ -96,8 +96,9 @@ struct WordOfTheDayCard: View {
                             Text(word.word)
                                 .font(.lexiconDisplay(totalW < 350 ? 18.5 : 21.5, weight: .regular))
                                 .foregroundStyle(wordColor)
-                                .lineLimit(2)
-                                .minimumScaleFactor(0.70)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.65)
+                                .layoutPriority(1)
 
                             Button { vm.pronounce(word.word) } label: {
                                 Image(systemName: "speaker.wave.2")

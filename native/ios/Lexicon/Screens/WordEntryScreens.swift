@@ -532,6 +532,7 @@ struct SearchResultsScreen: View {
                             .layoutPriority(1)
                             Text(w.partOfSpeech.displayValue)
                                 .font(.lexiconLong(11.5).italic())
+                                .fixedSize(horizontal: true, vertical: false)
                                 .foregroundStyle(p.foreground)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 4)
