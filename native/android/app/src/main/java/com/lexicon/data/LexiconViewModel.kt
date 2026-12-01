@@ -519,6 +519,15 @@ class LexiconViewModel : ViewModel() {
         return true
     }
 
+    fun addWordToStudyList(listId: String, wordId: String): Boolean {
+        if (LexiconData.getWordById(wordId) == null) return false
+        val current = _uiState.value.studyLists.firstOrNull { it.id == listId } ?: return false
+        if (wordId in current.wordIds) return false
+        _uiState.update { s -> s.copy(studyLists = s.studyLists.map { if (it.id == listId) it.appendingWord(wordId) else it }) }
+        prefs?.saveStudyLists(_uiState.value.studyLists)
+        return true
+    }
+
     fun resetStudyList(id: String) {
         _uiState.update { s ->
             s.copy(studyLists = s.studyLists.map {

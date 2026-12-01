@@ -559,6 +559,16 @@ final class LexiconViewModel: ObservableObject {
         return true
     }
 
+    @discardableResult
+    func addWordToStudyList(_ listId: String, wordId: String) -> Bool {
+        guard LexiconData.getWordById(wordId) != nil,
+              let index = studyLists.firstIndex(where: { $0.id == listId }),
+              !studyLists[index].wordIds.contains(wordId) else { return false }
+        studyLists[index] = studyLists[index].appendingWord(wordId)
+        persistLibrary()
+        return true
+    }
+
     func resetStudyList(_ id: String) {
         guard let index = studyLists.firstIndex(where: { $0.id == id }) else { return }
         studyLists[index].completedWords = 0

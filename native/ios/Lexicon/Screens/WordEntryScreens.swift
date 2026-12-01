@@ -330,6 +330,17 @@ private struct IllustratedDailyWordScreen: View {
                     .padding(.horizontal, 16)
                 }
 
+                Button { vm.openChild(ChildPage(kind: .wordActions), word: word) } label: {
+                    HStack(spacing: 8) {
+                        BotanicalSprig(color: p.highlight).frame(width: 18, height: 18)
+                        Text("Keep this word").font(.lexiconDisplay(15))
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(p.primary)
+                    }.foregroundStyle(p.foreground).padding(12).frame(minHeight: 48)
+                        .background(p.card, in: RoundedRectangle(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(p.border, lineWidth: 1))
+                }.buttonStyle(.plain).padding(.horizontal, 16)
+
                 // Progressive Expansion to Page 10 (36 Languages)
                 Button {
                     vm.openWordExpanded(word)

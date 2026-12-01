@@ -155,7 +155,7 @@ enum ScreenRoute: String, CaseIterable, Codable {
 
 
 enum ChildKind: String, Codable, Hashable {
-    case wordSection, wordPassage, note, noteEditor, studyList, practice, template, templateDraft, history, translation, languages, language, collection, idiom, idiomPassage, newNote, newStudyList, newTemplate
+    case wordSection, wordPassage, note, noteEditor, studyList, practice, template, templateDraft, history, translation, languages, language, collection, idiom, idiomPassage, newNote, newStudyList, newTemplate, wordActions, addToStudy
 }
 struct ChildPage: Hashable {
     let kind: ChildKind
@@ -200,4 +200,16 @@ struct BrowseState: Equatable {
     var templateFilter: String = "All"
     var templateShowAll: Bool = false
     var dictionaryDraft: String = ""
+}
+
+extension StudyListItem {
+    // Preserve the learned prefix and ignore duplicate or empty IDs.
+    func appendingWord(_ id: String) -> StudyListItem {
+        guard !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !wordIds.contains(id) else { return self }
+        var next = self
+        next.wordIds.append(id)
+        next.totalWords = next.wordIds.count
+        next.completedWords = min(max(0, completedWords), wordIds.count)
+        return next
+    }
 }

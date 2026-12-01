@@ -148,7 +148,7 @@ enum class ScreenRoute {
 }
 
 
-enum class ChildKind { WORD_SECTION, WORD_PASSAGE, NOTE, NOTE_EDITOR, STUDY_LIST, PRACTICE, TEMPLATE, TEMPLATE_DRAFT, HISTORY, TRANSLATION, LANGUAGES, LANGUAGE, COLLECTION, IDIOM, IDIOM_PASSAGE, NEW_NOTE, NEW_STUDY_LIST, NEW_TEMPLATE }
+enum class ChildKind { WORD_SECTION, WORD_PASSAGE, NOTE, NOTE_EDITOR, STUDY_LIST, PRACTICE, TEMPLATE, TEMPLATE_DRAFT, HISTORY, TRANSLATION, LANGUAGES, LANGUAGE, COLLECTION, IDIOM, IDIOM_PASSAGE, NEW_NOTE, NEW_STUDY_LIST, NEW_TEMPLATE, WORD_ACTIONS, ADD_TO_STUDY }
 data class ChildPage(val kind: ChildKind, val key: String = "", val index: Int = 0)
 
 fun WordEntry.sectionItems(section: String): List<String> = when (section) {
@@ -182,3 +182,10 @@ data class BrowseState(
     val templateShowAll: Boolean = false,
     val dictionaryDraft: String = "",
 )
+
+// Appending never changes the learned prefix or counts a duplicate twice.
+fun StudyListItem.appendingWord(id: String): StudyListItem {
+    if (id.isBlank() || id in wordIds) return this
+    val next = wordIds + id
+    return copy(wordIds = next, totalWords = next.size, completedWords = completedWords.coerceIn(0, wordIds.size))
+}

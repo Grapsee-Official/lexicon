@@ -320,6 +320,8 @@ private struct ChildReadingScreen: View {
         case .newNote: return "New note"
         case .newStudyList: return "New study list"
         case .newTemplate: return "New template"
+        case .wordActions: return "Keep this word"
+        case .addToStudy: return "Choose a study list"
         case .studyList: return list?.title ?? "Study list"
         case .practice: return "Practice"
         case .template: return template?.title ?? "Template"
@@ -332,7 +334,7 @@ private struct ChildReadingScreen: View {
     }
     private var subtitle: String {
         switch page.kind {
-        case .wordSection, .wordPassage, .translation: return word.word
+        case .wordSection, .wordPassage, .translation, .wordActions, .addToStudy: return word.word
         case .note: return note?.category.rawValue ?? ""
         case .studyList, .practice: return list.map { "\($0.completedWords) of \($0.totalWords) learned" } ?? ""
         case .template: return template?.category.rawValue ?? ""
@@ -347,7 +349,7 @@ private struct ChildReadingScreen: View {
         switch page.kind {
         case .note, .noteEditor, .newNote: return "ill-hero-notes"
         case .template, .templateDraft: return template?.illustration ?? "ill-tpl-write"
-        case .newTemplate, .newStudyList: return "ill-hero-books"
+        case .newTemplate, .newStudyList, .wordActions, .addToStudy: return "ill-hero-books"
         case .studyList, .practice: return list?.thumbnail ?? "ill-books-daisies"
         case .collection: return page.key == "Favorites" ? "ill-col-favorites" : "ill-col-bookmarks"
         case .wordSection, .wordPassage: return page.key == "Etymology" ? "ill-books-daisies" : "ill-hero-bridge"
@@ -391,7 +393,9 @@ private struct ChildReadingScreen: View {
         case .note: noteContent
         case .noteEditor, .templateDraft: editorContent
         case .newNote: newNoteContent
-        case .newStudyList: ChildCreateStudyList()
+        case .newStudyList: ChildCreateStudyList(initialWords: page.key)
+        case .wordActions: wordActionsContent
+        case .addToStudy: addToStudyContent
         case .newTemplate: ChildCreateTemplate()
         case .studyList: studyContent
         case .practice: practiceContent
@@ -462,9 +466,32 @@ private struct ChildReadingScreen: View {
             link("Delete note", trailing: false) { confirmation = "delete" }
         } else { paragraph("This note has been removed.") }
     }
+    @ViewBuilder private var wordActionsContent: some View {
+        paragraph(word.definitions.first ?? "")
+        link(vm.isSaved(word.id) ? "Remove bookmark" : "Bookmark word", trailing: false) { vm.toggleSave(word.id) }
+        link(vm.isFavorite(word.id) ? "Remove favorite" : "Favorite word", trailing: false) { vm.toggleFavorite(word.id) }
+        link("Write a word note") { vm.openChild(ChildPage(kind: .newNote, key: NoteCategory.wordNote.rawValue, index: 1), word: word) }
+        if LexiconData.getWordById(word.id) != nil {
+            link("Add to study list") { vm.openChild(ChildPage(kind: .addToStudy), word: word) }
+        } else { paragraph("Study lists currently support bundled dictionary words.") }
+    }
+    @ViewBuilder private var addToStudyContent: some View {
+        ForEach(vm.studyLists) { destination in
+            let present = destination.wordIds.contains(word.id)
+            link(destination.title, present ? "Already in this list" : "\(destination.totalWords) words") {
+                if present || vm.addWordToStudyList(destination.id, wordId: word.id) {
+                    vm.openChild(ChildPage(kind: .studyList, key: destination.id))
+                }
+            }
+        }
+        link("Create a study list", "Start with this word") {
+            vm.openChild(ChildPage(kind: .newStudyList, key: word.word), word: word)
+        }
+    }
     private var newNoteContent: some View {
         let category = NoteCategory(rawValue: page.key) ?? .personal
-        return ChildNoteEditor(initialTitle: "New " + category.rawValue, initialBody: "") { title, body in
+        return ChildNoteEditor(initialTitle: page.index == 1 ? word.word : "New " + category.rawValue,
+                               initialBody: page.index == 1 ? word.definitions.joined(separator: "\n") : "") { title, body in
             vm.addNote(category: category, title: title, body: body)
             let created = vm.notes.first
             vm.navigateBack()
@@ -648,8 +675,9 @@ private struct ChildCreateStudyList: View {
     @EnvironmentObject private var vm: LexiconViewModel
     @Environment(\.colorScheme) private var scheme
     @State private var title = ""
-    @State private var words = ""
+    @State private var words: String
     @State private var error = false
+    init(initialWords: String = "") { _words = State(initialValue: initialWords) }
     var body: some View {
         let p = lexiconPalette(scheme)
         VStack(alignment: .leading, spacing: 12) {

@@ -642,6 +642,19 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
             }
         }
 
+        item(key = "keep_word") {
+            Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                .background(cardBg).border(1.dp, border, RoundedCornerShape(16.dp))
+                .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.WORD_ACTIONS), word) }
+                .heightIn(min = 48.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LeafSprig(color = accent, modifier = Modifier.size(18.dp))
+                Text("Keep this word", color = fg, modifier = Modifier.weight(1f),
+                    style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 15.sp))
+                Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = accent)
+            }
+        }
+
         // Progressive Link to Page 10 (36-Language Expanded Word Exploration)
         item(key = "expand_36_btn") {
             Row(

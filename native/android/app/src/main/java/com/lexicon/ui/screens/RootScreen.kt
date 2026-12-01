@@ -218,6 +218,8 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.NEW_NOTE -> "New note"
         ChildKind.NEW_STUDY_LIST -> "New study list"
         ChildKind.NEW_TEMPLATE -> "New template"
+        ChildKind.WORD_ACTIONS -> "Keep this word"
+        ChildKind.ADD_TO_STUDY -> "Choose a study list"
         ChildKind.STUDY_LIST -> list?.title ?: "Study list"
         ChildKind.PRACTICE -> "Practice"
         ChildKind.TEMPLATE -> template?.title ?: "Template"
@@ -228,7 +230,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.LANGUAGE -> entries.firstOrNull { it.second.code == page.key }?.second?.language ?: "Language"
     }
     val subtitle = when (page.kind) {
-        ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE, ChildKind.TRANSLATION -> word.word
+        ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE, ChildKind.TRANSLATION, ChildKind.WORD_ACTIONS, ChildKind.ADD_TO_STUDY -> word.word
         ChildKind.NOTE -> note?.category?.label.orEmpty()
         ChildKind.STUDY_LIST, ChildKind.PRACTICE -> list?.let { it.completedWords.toString() + " of " + it.totalWords + " learned" }.orEmpty()
         ChildKind.TEMPLATE -> template?.category?.label.orEmpty()
@@ -243,7 +245,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.TEMPLATE, ChildKind.TEMPLATE_DRAFT -> template?.illustration ?: "ill_tpl_write"
         ChildKind.NEW_TEMPLATE -> "ill_hero_books"
         ChildKind.STUDY_LIST, ChildKind.PRACTICE -> list?.thumbnail ?: "ill_books_daisies"
-        ChildKind.NEW_STUDY_LIST -> "ill_hero_books"
+        ChildKind.NEW_STUDY_LIST, ChildKind.WORD_ACTIONS, ChildKind.ADD_TO_STUDY -> "ill_hero_books"
         ChildKind.COLLECTION -> if (page.key == "Favorites") "ill_col_favorites" else "ill_col_bookmarks"
         ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE -> if (page.key == "Etymology") "ill_books_daisies" else "ill_hero_bridge"
         ChildKind.IDIOM, ChildKind.IDIOM_PASSAGE -> "ill_hero_bridge"
@@ -330,9 +332,32 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     item { row("Delete note", null, false) { confirm = "delete" } }
                 }
             }
+            ChildKind.WORD_ACTIONS -> {
+                item { ChildParagraph(word.definitions.firstOrNull().orEmpty(), ink) }
+                item { row(if (vm.isSaved(word.id)) "Remove bookmark" else "Bookmark word", null, false) { vm.toggleSave(word.id) } }
+                item { row(if (vm.isFavorite(word.id)) "Remove favorite" else "Favorite word", null, false) { vm.toggleFavorite(word.id) } }
+                item { row("Write a word note", null, true) {
+                    vm.openChild(ChildPage(ChildKind.NEW_NOTE, NoteCategory.WORD_NOTE.name, 1), word)
+                } }
+                if (LexiconData.getWordById(word.id) != null) item {
+                    row("Add to study list", null, true) { vm.openChild(ChildPage(ChildKind.ADD_TO_STUDY), word) }
+                } else item { ChildParagraph("Study lists currently support bundled dictionary words.", ink) }
+            }
+            ChildKind.ADD_TO_STUDY -> {
+                state.studyLists.forEach { destination -> item {
+                    val present = word.id in destination.wordIds
+                    row(destination.title, if (present) "Already in this list" else destination.totalWords.toString() + " words", true) {
+                        if (present || vm.addWordToStudyList(destination.id, word.id)) vm.openChild(ChildPage(ChildKind.STUDY_LIST, destination.id))
+                    }
+                } }
+                item { row("Create a study list", "Start with this word", true) {
+                    vm.openChild(ChildPage(ChildKind.NEW_STUDY_LIST, word.word), word)
+                } }
+            }
             ChildKind.NEW_NOTE -> item {
                 val category = NoteCategory.entries.firstOrNull { it.name == page.key } ?: NoteCategory.PERSONAL
-                ChildEditor("New " + category.label, "") { heading, body ->
+                ChildEditor(if (page.index == 1) word.word else "New " + category.label,
+                    if (page.index == 1) word.definitions.joinToString("\n") else "") { heading, body ->
                     vm.addNote(category, heading, body)
                     val created = vm.uiState.value.notes.firstOrNull()
                     vm.navigateBack()
@@ -341,7 +366,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             }
             ChildKind.NEW_STUDY_LIST -> item {
                 var heading by rememberSaveable { mutableStateOf("") }
-                var words by rememberSaveable { mutableStateOf("") }
+                var words by rememberSaveable { mutableStateOf(page.key) }
                 var error by rememberSaveable { mutableStateOf(false) }
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Separate dictionary words with commas. Leave blank to use bookmarked words.", color = ink, fontFamily = LongFontFamily)
