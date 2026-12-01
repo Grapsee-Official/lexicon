@@ -103,6 +103,7 @@ struct LexiconSearchInputButtons: View {
     let iconSize: CGFloat
     let tint: Color
     var includeCamera = true
+    var includeVoice = true
     var cameraFirst = true
     var targetSize: CGFloat? = nil
     let onText: (String) -> Void
@@ -115,7 +116,7 @@ struct LexiconSearchInputButtons: View {
     var body: some View {
         HStack(spacing: 9) {
             if includeCamera && cameraFirst { cameraButton }
-            microphoneButton
+            if includeVoice { microphoneButton }
             if includeCamera && !cameraFirst { cameraButton }
         }
         .confirmationDialog("Read a printed word", isPresented: $chooseSource, titleVisibility: .visible) {

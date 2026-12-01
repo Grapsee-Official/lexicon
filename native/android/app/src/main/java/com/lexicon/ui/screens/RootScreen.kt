@@ -51,6 +51,7 @@ import com.lexicon.data.TemplateCategory
 import com.lexicon.data.sectionItems
 import com.lexicon.data.noteCategory
 import com.lexicon.ui.components.CountrysideHeroHeader
+import com.lexicon.ui.components.rememberSearchInputActions
 import com.lexicon.ui.components.LeafSprig
 import com.lexicon.ui.theme.DisplayFontFamily
 import com.lexicon.ui.theme.LongFontFamily
@@ -255,7 +256,11 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.TEMPLATE_DRAFT -> "Write from template"
         ChildKind.HISTORY -> "Search history"
         ChildKind.CONVERSATION -> if (page.index == 1) "Live Voice Interpreter" else "Conversation Translator"
-        ChildKind.TRANSLATION_STUDIO -> "Translation Studio"
+        ChildKind.TRANSLATION_STUDIO -> when (page.index) {
+            1 -> "Camera Translator"
+            2 -> "Scan Review"
+            else -> "Translation Studio"
+        }
         ChildKind.TRANSLATION -> if (page.index == 1) "Translation Nuance" else translation?.language ?: "Translation"
         ChildKind.LANGUAGES -> "Language library"
         ChildKind.LANGUAGE -> catalogLanguage?.name ?: entries.firstOrNull { it.second.code == page.key }?.second?.language ?: "Language"
@@ -268,7 +273,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.TEMPLATE -> template?.category?.label.orEmpty()
         ChildKind.HISTORY -> "Return to words you have discovered."
         ChildKind.CONVERSATION -> "Take turns looking up words"
-        ChildKind.TRANSLATION_STUDIO -> "Offline word translation"
+        ChildKind.TRANSLATION_STUDIO -> if (page.index == 0) "Offline word translation" else "Read printed words on this device"
         ChildKind.LANGUAGES, ChildKind.LANGUAGE -> if (state.catalogInfo != null) "Offline dictionary" else "Available offline word translations"
         ChildKind.COLLECTION -> "Your saved words"
         ChildKind.IDIOM, ChildKind.IDIOM_PASSAGE -> idiom?.phrase.orEmpty()
@@ -292,7 +297,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     val accent = if (state.isDark) DarkAccent else BrandGreen
     val card = if (state.isDark) DarkCard.copy(alpha = .55f) else Color(0xFFFFF8EA).copy(alpha = .36f)
     val rule = if (state.isDark) DarkChipBorder else OldWoodGold.copy(alpha = .32f)
-    var draft by rememberSaveable { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf(if (page.kind == ChildKind.TRANSLATION_STUDIO) page.key else "") }
     var submitted by rememberSaveable { mutableStateOf("") }
     val matches = remember(submitted, state.catalogInfo) {
         if (page.kind != ChildKind.TRANSLATION_STUDIO || submitted.isEmpty()) emptyList() else vm.translationEntries(submitted)
@@ -569,9 +574,12 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 } }
             }
             ChildKind.CONVERSATION -> item { ConversationTranslator(vm, ink, card, voice = page.index == 1) }
-            ChildKind.TRANSLATION_STUDIO -> {
+            ChildKind.TRANSLATION_STUDIO -> if (page.index != 0) {
+                item { ScanTranslationForm(vm, page, ink) }
+            } else {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 1)) }) { Text("Scan a printed word") }
                         OutlinedTextField(
                             value = draft,
                             onValueChange = { draft = it; submitted = "" },
@@ -889,4 +897,24 @@ private fun InterpreterMicrophone(language: String, onTranscript: (String) -> Un
         Text(if (listening) "Stop listening" else "Start microphone")
     }
     if (status.isNotEmpty()) Text(status)
+}
+
+@Composable
+private fun ScanTranslationForm(vm: LexiconViewModel, page: ChildPage, ink: Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (page.index == 1) {
+            val capture = rememberSearchInputActions { text ->
+                vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = text, index = 2))
+            }
+            ChildParagraph("Photograph a printed word or choose a photo. Latin-script recognition works on this device.", ink)
+            Button(onClick = capture.camera) { Text("Open camera or photos") }
+        } else {
+            var corrected by rememberSaveable { mutableStateOf(page.key) }
+            OutlinedTextField(value = corrected, onValueChange = { corrected = it },
+                label = { Text("Recognized word") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Button(enabled = corrected.isNotBlank(), onClick = {
+                vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = corrected.trim()))
+            }) { Text("Use in Translation Studio") }
+        }
+    }
 }

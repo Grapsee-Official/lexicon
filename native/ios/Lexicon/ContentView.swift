@@ -348,7 +348,12 @@ private struct ChildReadingScreen: View {
         case .templateDraft: return "Write from template"
         case .history: return "Search history"
         case .conversation: return page.index == 1 ? "Live Voice Interpreter" : "Conversation Translator"
-        case .translationStudio: return "Translation Studio"
+        case .translationStudio:
+            switch page.index {
+            case 1: return "Camera Translator"
+            case 2: return "Scan Review"
+            default: return "Translation Studio"
+            }
         case .translation: return page.index == 1 ? "Translation Nuance" : (translation?.language ?? "Translation")
         case .languages: return "Language library"
         case .language: return catalogLanguage?.name ?? entries.first { $0.1.code == page.key }?.1.language ?? "Language"
@@ -363,7 +368,7 @@ private struct ChildReadingScreen: View {
         case .template: return template?.category.rawValue ?? ""
         case .history: return "Return to words you have discovered."
         case .conversation: return "Take turns looking up words"
-        case .translationStudio: return "Offline word translation"
+        case .translationStudio: return page.index == 0 ? "Offline word translation" : "Read printed words on this device"
         case .languages, .language: return vm.catalogInfo != nil ? "Offline dictionary" : "Available offline word translations"
         case .collection: return "Your saved words"
         case .idiom, .idiomPassage: return idiom?.phrase ?? ""
@@ -464,7 +469,9 @@ private struct ChildReadingScreen: View {
         case .template: templateContent
         case .history: historyContent
         case .conversation: ConversationTranslatorForm(voice: page.index == 1)
-            case .translationStudio: TranslationStudioForm()
+            case .translationStudio:
+            if page.index == 0 { TranslationStudioForm(initialText: page.key) }
+            else { ScanTranslationForm(page: page) }
         case .translation: translationContent
         case .languages: languagesContent
         case .language: languageContent
@@ -975,7 +982,9 @@ private struct ChildEditTemplate: View {
 
 private struct TranslationStudioForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
-    @State private var draft = ""
+    @State private var draft: String
+
+    init(initialText: String) { _draft = State(initialValue: initialText) }
     @State private var submitted = ""
 
     private var matches: [(WordEntry, WordTranslation)] {
@@ -987,6 +996,7 @@ private struct TranslationStudioForm: View {
     var body: some View {
         let results = matches
         VStack(alignment: .leading, spacing: 12) {
+            Button("Scan a printed word") { vm.openChild(ChildPage(kind: .translationStudio, index: 1)) }
             TextField("Source word", text: $draft)
                 .textFieldStyle(.roundedBorder)
                 .submitLabel(.search)
@@ -1234,5 +1244,39 @@ private final class InterpreterMicrophone: ObservableObject {
         request = nil
         active = false
         status = ""
+    }
+}
+
+private struct ScanTranslationForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    let page: ChildPage
+    @State private var corrected: String
+
+    init(page: ChildPage) {
+        self.page = page
+        _corrected = State(initialValue: page.key)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if page.index == 1 {
+                Text("Photograph a printed word or choose a photo. Recognition works on this device.")
+                    .font(.lexiconLong(15))
+                LexiconSearchInputButtons(iconSize: 23, tint: lexiconPalette(scheme).foreground,
+                                          includeVoice: false, targetSize: 44) { word in
+                    vm.openChild(ChildPage(kind: .translationStudio, key: word, index: 2))
+                }
+            } else {
+                TextField("Recognized word", text: $corrected)
+                    .textFieldStyle(.roundedBorder)
+                Button("Use in Translation Studio") {
+                    vm.openChild(ChildPage(kind: .translationStudio,
+                                          key: corrected.trimmingCharacters(in: .whitespacesAndNewlines)))
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(corrected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
     }
 }
