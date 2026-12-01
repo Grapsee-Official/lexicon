@@ -1,5 +1,6 @@
 package com.lexicon.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,8 +10,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,14 +27,11 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,14 +57,8 @@ import com.lexicon.ui.theme.DisplayFontFamily
 import com.lexicon.ui.theme.BodyFontFamily
 import com.lexicon.ui.theme.WarmGrey
 
-/**
- * The Library is a native illustrated reading destination, not a material
- * alert box. A single scrollable sheet adapts to narrow phones and tablets
- * while retaining readable paragraph measure, scene art and back navigation.
- */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryReaderSheet(
+fun LibraryReaderScreen(
     selectedArticle: Article?,
     articles: List<Article>,
     bookmarkedArticleIds: Set<String>,
@@ -79,20 +73,17 @@ fun LibraryReaderSheet(
     val accent = if (isDark) DarkAccent else BrandGreen
     val surface = if (isDark) DarkCard else CardSurface
     val context = LocalContext.current
+    val readerScrollState = key(selectedArticle?.id) { rememberScrollState() }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = surface,
-        scrimColor = Color.Black.copy(alpha = 0.38f),
-        shape = RoundedCornerShape(topStart = 25.dp, topEnd = 25.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = accent.copy(alpha = 0.40f)) },
-    ) {
+    BackHandler {
+        if (selectedArticle == null) onDismiss() else onBack()
+    }
+    Box(Modifier.fillMaxSize().background(surface).systemBarsPadding(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.86f)
-                .verticalScroll(rememberScrollState())
+                .widthIn(max = 640.dp)
+                .fillMaxSize()
+                .verticalScroll(readerScrollState)
                 .padding(horizontal = 22.dp)
                 .padding(bottom = 34.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
