@@ -25,6 +25,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clip
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -278,6 +280,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     val card = if (state.isDark) DarkCard.copy(alpha = .55f) else Color(0xFFFFF8EA).copy(alpha = .36f)
     val rule = if (state.isDark) DarkChipBorder else OldWoodGold.copy(alpha = .32f)
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     var confirm by remember(page) { mutableStateOf("") }
     var removeWordId by remember(page) { mutableStateOf("") }
     val row: @Composable (String, String?, Boolean, () -> Unit) -> Unit = { heading, sub, arrow, action ->
@@ -585,10 +588,21 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             ChildKind.TRANSLATION -> {
                 if (translation == null) item { ChildParagraph("No offline translation is available.", ink) }
                 else {
-                    item { ChildParagraph(translation.translated, ink) }
+                    item { ChildParagraph("Original · " + word.language, accent) }
+                    item { SelectionContainer { ChildParagraph(word.word, ink) } }
+                    item { ChildParagraph("Translation · " + translation.language, accent) }
+                    item { SelectionContainer { ChildParagraph(translation.translated, ink) } }
                     if (translation.transliteration.isNotBlank()) item { ChildParagraph(translation.transliteration, ink) }
                     if (translation.sense.isNotBlank()) item { ChildParagraph(translation.sense, ink) }
                     item { row("Copy translation", null, false) { clipboard.setText(AnnotatedString(translation.translated)) } }
+                    item { row("Pronounce translation", null, false) { vm.pronounce(translation.translated, translation.language) } }
+                    item { row("Share translation", null, false) {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, word.word + "\n" + translation.translated)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "Share translation"))
+                    } }
                     item { row("Look up translation", translation.translated, true) { vm.lookupSelectedText(translation.translated) } }
                     item { row("Save bilingual note", null, true) {
                         vm.addNote(NoteCategory.WORD_NOTE, word.word + " — " + translation.language, listOf(translation.translated, translation.transliteration, translation.sense).filter { it.isNotBlank() }.joinToString("\n"))

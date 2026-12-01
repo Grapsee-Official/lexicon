@@ -640,10 +640,20 @@ private struct ChildReadingScreen: View {
     }
     @ViewBuilder private var translationContent: some View {
         if let translation {
-            paragraph(translation.translated)
+            Text("Original · " + word.language).font(.lexiconBody(13))
+            paragraph(word.word).textSelection(.enabled)
+            Text("Translation · " + translation.language).font(.lexiconBody(13))
+            paragraph(translation.translated).textSelection(.enabled)
             if !translation.transliteration.isEmpty { paragraph(translation.transliteration) }
             if let sense = translation.sense, !sense.isEmpty { paragraph(sense) }
             link("Copy translation", trailing: false) { UIPasteboard.general.string = translation.translated }
+            link("Pronounce translation", trailing: false) {
+                vm.pronounce(translation.translated, language: translation.language)
+            }
+            ShareLink(item: word.word + "\n" + translation.translated) {
+                Label("Share translation", systemImage: "square.and.arrow.up")
+            }
+            .buttonStyle(.bordered)
             link("Look up translation", translation.translated) { vm.lookupSelectedText(translation.translated) }
             link("Save bilingual note") {
                 vm.addNote(category: .wordNote, title: "\(word.word) — \(translation.language)", body: [translation.translated, translation.transliteration, translation.sense ?? ""].filter { !$0.isEmpty }.joined(separator: "\n"))
