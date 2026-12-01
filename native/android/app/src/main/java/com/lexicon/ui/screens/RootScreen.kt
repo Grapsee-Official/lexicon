@@ -260,7 +260,12 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.TEMPLATE -> template?.title ?: "Template"
         ChildKind.TEMPLATE_DRAFT -> "Write from template"
         ChildKind.HISTORY -> "Search history"
-        ChildKind.WRITING_STUDIO -> "Writing Studio"
+        ChildKind.WRITING_STUDIO -> when (page.index) {
+            1 -> "Rewrite & Tone"
+            2 -> "Proofreading"
+            3 -> "Paraphrase & Clarity"
+            else -> "Writing Studio"
+        }
         ChildKind.DRAFT_EDITOR -> "Draft Editor"
         ChildKind.CONVERSATION -> if (page.index == 1) "Live Voice Interpreter" else "Conversation Translator"
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
@@ -606,15 +611,20 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     vm.resolveWord(id)?.let { entry -> row(entry.word, "Word profile", true) { vm.openWord(entry) } }
                 } }
             }
-            ChildKind.WRITING_STUDIO -> {
+            ChildKind.WRITING_STUDIO -> if (page.index != 0) {
+                item { WritingRevisionForm(vm, page, ink) }
+            } else {
                 item { row("New draft", "An empty page", true) { vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR)) } }
+                item { row("Rewrite & Tone", "Try a different register", true) { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 1)) } }
+                item { row("Proofreading", "Review spacing and punctuation", true) { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 2)) } }
+                item { row("Paraphrase & Clarity", "Simplify familiar phrases", true) { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 3)) } }
                 item { row("Quick templates", "Start from a writing prompt", true) { vm.navigate(ScreenRoute.QUICK_TEMPLATES) } }
                 item { row("Dictionary", "Find a more precise word", true) { vm.navigate(ScreenRoute.DICTIONARY_HOME) } }
                 state.notes.filter { it.category == NoteCategory.PERSONAL }.forEach { draft ->
                     item { row(draft.title, "Personal note", true) { vm.openChild(ChildPage(ChildKind.NOTE_EDITOR, draft.id)) } }
                 }
             }
-            ChildKind.DRAFT_EDITOR -> item { WritingDraftForm(vm, ink) }
+            ChildKind.DRAFT_EDITOR -> item { WritingDraftForm(vm, ink, page.key) }
             ChildKind.CONVERSATION -> item { ConversationTranslator(vm, ink, card, voice = page.index == 1) }
             ChildKind.TRANSLATION_STUDIO -> if (page.index in 5..6) {
                 item { SelectedTextCompanion(vm, page.key, ink, shared = page.index == 6) }
@@ -1171,9 +1181,9 @@ private fun SelectedTextCompanion(vm: LexiconViewModel, initialText: String, ink
 }
 
 @Composable
-private fun WritingDraftForm(vm: LexiconViewModel, ink: Color) {
+private fun WritingDraftForm(vm: LexiconViewModel, ink: Color, initial: String) {
     var title by rememberSaveable { mutableStateOf("") }
-    var body by rememberSaveable { mutableStateOf("") }
+    var body by rememberSaveable { mutableStateOf(initial) }
     var undo by remember { mutableStateOf(listOf<String>()) }
     var redo by remember { mutableStateOf(listOf<String>()) }
     val count = remember(body) { body.splitToSequence(Regex("\\s+")).count { it.isNotBlank() } }
@@ -1200,5 +1210,62 @@ private fun WritingDraftForm(vm: LexiconViewModel, ink: Color) {
             vm.addNote(NoteCategory.PERSONAL, title.trim().ifEmpty { "Untitled draft" }, body)
             vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
         }) { Text("Save to Notes") }
+        TextButton(enabled = body.isNotBlank(), onClick = {
+            vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, body, index = 1))
+        }) { Text("Review tone") }
     }
+}
+
+@Composable
+private fun WritingRevisionForm(vm: LexiconViewModel, page: ChildPage, ink: Color) {
+    var original by rememberSaveable { mutableStateOf(page.key) }
+    var suggestion by rememberSaveable { mutableStateOf<String?>(null) }
+    var friendly by rememberSaveable { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ChildParagraph(when (page.index) {
+            1 -> "Preview a few offline English tone changes."
+            2 -> "Check spacing and common punctuation spacing."
+            else -> "Preview simpler versions of common English phrases."
+        }, ink)
+        OutlinedTextField(original, { original = it.take(16_000); suggestion = null },
+            label = { Text("Original") }, minLines = 5, maxLines = 15, modifier = Modifier.fillMaxWidth())
+        if (page.index == 1) {
+            OutlinedButton(onClick = { friendly = !friendly; suggestion = null }) {
+                Text(if (friendly) "Tone: conversational" else "Tone: formal")
+            }
+        }
+        Button(enabled = original.isNotBlank(), onClick = { suggestion = reviseDraft(original, page.index, friendly) }) {
+            Text("Preview changes")
+        }
+        suggestion?.let { revision ->
+            if (revision == original) ChildParagraph("No changes suggested by the offline rules.", ink)
+            else {
+                Text("Suggested version", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
+                SelectionContainer { ChildParagraph(revision, ink) }
+                TextButton(onClick = { clipboard.setText(AnnotatedString(revision)) }) { Text("Copy suggestion") }
+                Button(onClick = { vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR, revision)) }) { Text("Open as draft") }
+            }
+        }
+    }
+}
+
+private fun reviseDraft(text: String, mode: Int, friendly: Boolean): String {
+    val phrases = when {
+        mode == 3 -> listOf("in order to" to "to", "at this point in time" to "now", "due to the fact that" to "because")
+        mode != 1 -> emptyList()
+        friendly -> listOf("approximately" to "about", "purchase" to "buy", "assist" to "help")
+        else -> listOf("can't" to "cannot", "don't" to "do not")
+    }
+    var revision = text
+    phrases.forEach { (original, replacement) ->
+        revision = Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(original) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
+            .replace(revision) { match ->
+                if (match.value.all { !it.isLetter() || it.isUpperCase() }) replacement.uppercase()
+                else if (match.value.first().isUpperCase()) replacement.replaceFirstChar { it.titlecase() }
+                else replacement
+            }
+    }
+    return if (mode == 2) revision.replace(Regex(" {2,}"), " ")
+        .replace(Regex(" +([,;!?])"), "$1").lines().joinToString("\n") { it.trimEnd() } else revision
 }

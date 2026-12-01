@@ -347,7 +347,13 @@ private struct ChildReadingScreen: View {
         case .template: return template?.title ?? "Template"
         case .templateDraft: return "Write from template"
         case .history: return "Search history"
-        case .writingStudio: return "Writing Studio"
+        case .writingStudio:
+            switch page.index {
+            case 1: return "Rewrite & Tone"
+            case 2: return "Proofreading"
+            case 3: return "Paraphrase & Clarity"
+            default: return "Writing Studio"
+            }
         case .draftEditor: return "Draft Editor"
         case .conversation: return page.index == 1 ? "Live Voice Interpreter" : "Conversation Translator"
         case .translationStudio:
@@ -485,15 +491,10 @@ private struct ChildReadingScreen: View {
         case .template: templateContent
         case .history: historyContent
         case .writingStudio:
-            link("New draft", "An empty page") { vm.openChild(ChildPage(kind: .draftEditor)) }
-            link("Quick templates", "Start from a writing prompt") { vm.navigate(to: .quickTemplates) }
-            link("Dictionary", "Find a more precise word") { vm.navigate(to: .dictionaryHome) }
-            ForEach(vm.notes.filter { $0.category == .personal }) { draft in
-                link(draft.title, "Personal note") { vm.openChild(ChildPage(kind: .noteEditor, key: draft.id)) }
-            }
-        case .draftEditor: WritingDraftForm()
+            if page.index == 0 { writingContents } else { WritingRevisionForm(page: page) }
+        case .draftEditor: WritingDraftForm(initial: page.key)
         case .conversation: ConversationTranslatorForm(voice: page.index == 1)
-            case .translationStudio:
+        case .translationStudio:
             if page.index == 0 { TranslationStudioForm(initialText: page.key) }
             else if page.index == 3 { DocumentTranslationForm() }
             else if page.index == 4 { TranslationHistoryForm() }
@@ -678,6 +679,18 @@ private struct ChildReadingScreen: View {
             if let entry = vm.resolveWord(id) { link(entry.word, "Word profile") { vm.openWord(entry) } }
         }
     }
+    @ViewBuilder private var writingContents: some View {
+        link("New draft", "An empty page") { vm.openChild(ChildPage(kind: .draftEditor)) }
+        link("Rewrite & Tone", "Try a different register") { vm.openChild(ChildPage(kind: .writingStudio, index: 1)) }
+        link("Proofreading", "Review spacing and punctuation") { vm.openChild(ChildPage(kind: .writingStudio, index: 2)) }
+        link("Paraphrase & Clarity", "Simplify familiar phrases") { vm.openChild(ChildPage(kind: .writingStudio, index: 3)) }
+        link("Quick templates", "Start from a writing prompt") { vm.navigate(to: .quickTemplates) }
+        link("Dictionary", "Find a more precise word") { vm.navigate(to: .dictionaryHome) }
+        ForEach(vm.notes.filter { $0.category == .personal }) { draft in
+            link(draft.title, "Personal note") { vm.openChild(ChildPage(kind: .noteEditor, key: draft.id)) }
+        }
+    }
+
     @ViewBuilder private var translationContent: some View {
         if let translation, page.index == 2 {
             Text("Original · " + word.language).font(.lexiconBody(13))
@@ -1535,9 +1548,11 @@ private struct SelectedTextCompanionForm: View {
 private struct WritingDraftForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
     @State private var title = ""
-    @State private var draft = ""
+    @State private var draft: String
     @State private var undo: [String] = []
     @State private var redo: [String] = []
+
+    init(initial: String) { _draft = State(initialValue: initial) }
 
     private var editing: Binding<String> {
         Binding(get: { draft }, set: { value in
@@ -1571,6 +1586,79 @@ private struct WritingDraftForm: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("Review tone") {
+                vm.openChild(ChildPage(kind: .writingStudio, key: draft, index: 1))
+            }.disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+    }
+}
+
+private struct WritingRevisionForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    let page: ChildPage
+    @State private var original: String
+    @State private var suggestion: String?
+    @State private var friendly = false
+
+    init(page: ChildPage) {
+        self.page = page
+        _original = State(initialValue: page.key)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(page.index == 1 ? "Preview a few offline English tone changes." :
+                 page.index == 2 ? "Check spacing and common punctuation spacing." :
+                 "Preview simpler versions of common English phrases.").font(.lexiconLong(15))
+            TextEditor(text: $original).font(.lexiconLong(17)).frame(minHeight: 165)
+                .accessibilityLabel("Original")
+                .onChange(of: original) { value in
+                    if value.count > 16_000 { original = String(value.prefix(16_000)) }
+                    suggestion = nil
+                }
+            if page.index == 1 {
+                Toggle("Conversational tone", isOn: $friendly).onChange(of: friendly) { _ in suggestion = nil }
+            }
+            Button("Preview changes") { suggestion = reviseDraft() }
+                .buttonStyle(.borderedProminent)
+                .disabled(original.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if let suggestion {
+                if suggestion == original { Text("No changes suggested by the offline rules.") }
+                else {
+                    Text("Suggested version").font(.lexiconDisplay(18))
+                    Text(suggestion).font(.lexiconLong(17)).textSelection(.enabled)
+                    Button("Copy suggestion") { UIPasteboard.general.string = suggestion }
+                    Button("Open as draft") { vm.openChild(ChildPage(kind: .draftEditor, key: suggestion)) }
+                }
+            }
+        }
+    }
+
+    private func reviseDraft() -> String {
+        if page.index == 2 {
+            return original.replacingOccurrences(of: " {2,}", with: " ", options: .regularExpression)
+                .replacingOccurrences(of: " +([,;!?])", with: "$1", options: .regularExpression)
+                .replacingOccurrences(of: " +(?=\\n|$)", with: "", options: .regularExpression)
+        }
+        let phrases: [(String, String)] = page.index == 3
+            ? [("in order to", "to"), ("at this point in time", "now"), ("due to the fact that", "because")]
+            : friendly ? [("approximately", "about"), ("purchase", "buy"), ("assist", "help")]
+                       : [("can't", "cannot"), ("don't", "do not")]
+        return phrases.reduce(original) { text, phrase in
+            let escaped = NSRegularExpression.escapedPattern(for: phrase.0)
+            let pattern = "(?<![\\p{L}\\p{N}])" + escaped + "(?![\\p{L}\\p{N}])"
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return text }
+            var result = text
+            for match in regex.matches(in: text, range: NSRange(text.startIndex..<text.endIndex, in: text)).reversed() {
+                guard let range = Range(match.range, in: result) else { continue }
+                let value = String(result[range])
+                let corrected: String
+                if value == value.uppercased() { corrected = phrase.1.uppercased() }
+                else if value.first?.isUppercase == true { corrected = phrase.1.prefix(1).uppercased() + String(phrase.1.dropFirst()) }
+                else { corrected = phrase.1 }
+                result.replaceSubrange(range, with: corrected)
+            }
+            return result
         }
     }
 }
