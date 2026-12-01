@@ -118,7 +118,10 @@ struct TranslationStudioForm: View {
                             Text(match.translation.translated).font(.lexiconDisplay(21)).foregroundStyle(p.foreground)
                             Text(studioLanguageName(match.entry.language) + " → " + match.translation.language + " · " + match.entry.partOfSpeechLabel)
                                 .font(.lexiconBody(12)).foregroundStyle(p.accent)
-                            if let sense = match.translation.sense ?? match.entry.definitions.first, !sense.isEmpty {
+                            if let variant = match.translation.sourceLanguage, !variant.isEmpty, variant != match.translation.code {
+                                Text("Variant · " + variant).font(.lexiconBody(12)).foregroundStyle(p.accent)
+                            }
+                            if let sense = [match.translation.sense, match.entry.definitions.first].compactMap({ $0 }).first(where: { !$0.isEmpty }) {
                                 Text(sense).font(.lexiconLong(14)).foregroundStyle(p.foreground)
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading).padding(12)

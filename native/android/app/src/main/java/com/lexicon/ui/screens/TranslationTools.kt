@@ -84,7 +84,7 @@ internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, in
     var target by rememberSaveable { mutableStateOf(preferences.getString("target", "").orEmpty().takeIf { code -> languages.any { it.code == code } } ?: "") }
     var submitted by rememberSaveable { mutableStateOf("") }
     var recentEncoded by rememberSaveable { mutableStateOf(preferences.getString("studioRecentPairs", "").orEmpty()) }
-    val recent = recentEncoded.split(',').mapNotNull(StudioPair::decode).filter { pair ->
+    val recent = recentEncoded.split(',').mapNotNull { StudioPair.decode(it) }.filter { pair ->
         languages.any { it.code == pair.source } && languages.any { it.code == pair.target }
     }
     val lookup = remember(submitted, source, target, state.catalogInfo) {
@@ -155,6 +155,8 @@ internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, in
                         Text(match.translation.translated, color = ink, fontFamily = DisplayFontFamily, fontSize = 21.sp)
                         Text(studioLanguageName(match.entry.language) + " → " + match.translation.language + " · " + match.entry.partOfSpeechLabel, color = accent, fontSize = 12.sp)
                         val sense = match.translation.sense.ifBlank { match.entry.definitions.firstOrNull().orEmpty() }
+                        val variant = match.translation.sourceLanguage
+                        if (variant.isNotBlank() && variant != match.translation.code) Text("Variant · " + variant, color = accent, fontSize = 12.sp)
                         if (sense.isNotBlank()) Text(sense, color = ink, fontFamily = LongFontFamily, fontSize = 14.sp)
                     }
                 }

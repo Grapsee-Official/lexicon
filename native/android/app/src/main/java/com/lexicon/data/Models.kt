@@ -240,10 +240,9 @@ fun studioLookup(entries: List<WordEntry>, source: String, target: String, langu
         val sourceCode = studioLanguageCode(entry.language, languages)
         translations(entry).filter { match ->
             match.translated.isNotBlank() && match.code != sourceCode &&
-                (target.isEmpty() || match.code == target) &&
-                (match.sourceLanguage.isBlank() ||
-                    studioLanguageCode(match.sourceLanguage, languages) == sourceCode ||
-                    studioLanguageName(match.sourceLanguage).equals(studioLanguageName(entry.language), true))
+                (target.isEmpty() || match.code == target)
+            // ETL's legacy sourceLanguage field records the original TARGET variant
+            // (e.g. nb/nn/cmn), not the source entry language. Do not filter it.
         }.map { StudioMatch(entry, it) }
     }.distinctBy { it.entry.id to it.translation.identity }
     return StudioLookup(sources, matches)

@@ -245,7 +245,7 @@ struct StudioPair: Hashable {
     static func decode(_ value: String) -> StudioPair? {
         let parts = value.components(separatedBy: "|")
         guard parts.count == 2, parts[0] != parts[1],
-              parts.allSatisfy({ $0.range(of: "^[a-z]{2,8}(-[a-z0-9]{2,8})*$", options: .regularExpression) != nil }) else { return nil }
+              parts.allSatisfy({ $0.range(of: "^[a-z]{2,8}(-[a-z0-9]{2,8})*$", options: .regularExpression) == $0.startIndex..<$0.endIndex }) else { return nil }
         return StudioPair(source: parts[0], target: parts[1])
     }
 }
@@ -279,11 +279,10 @@ func studioLookup(_ entries: [WordEntry], source: String, target: String, langua
     for entry in selected {
         let sourceCode = studioLanguageCode(entry.language, languages: languages)
         for match in translations(entry) {
-            let declared = match.sourceLanguage ?? ""
+            // Legacy ETL sourceLanguage stores the original target variant.
+            // The source is established by the parent dictionary entry.
             guard !match.translated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  match.code != sourceCode, target.isEmpty || match.code == target,
-                  declared.isEmpty || studioLanguageCode(declared, languages: languages) == sourceCode ||
-                    studioLanguageName(declared).caseInsensitiveCompare(studioLanguageName(entry.language)) == .orderedSame else { continue }
+                  match.code != sourceCode, target.isEmpty || match.code == target else { continue }
             let candidate = StudioMatch(entry: entry, translation: match)
             if seen.insert(candidate).inserted { matches.append(candidate) }
         }
