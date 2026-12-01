@@ -347,6 +347,13 @@ private struct ChildReadingScreen: View {
         case .template: return template?.title ?? "Template"
         case .templateDraft: return "Write from template"
         case .history: return "Search history"
+        case .readingLibrary:
+            switch page.index {
+            case 1: return "Import Book & Document"
+            case 2: return "Book Detail"
+            case 3: return "Immersive Reader"
+            default: return "Reading Library"
+            }
         case .writingStudio:
             switch page.index {
             case 1: return "Rewrite & Tone"
@@ -385,6 +392,7 @@ private struct ChildReadingScreen: View {
         case .studyList, .practice, .editStudyList: return list.map { "\($0.completedWords) of \($0.totalWords) learned" } ?? ""
         case .template: return template?.category.rawValue ?? ""
         case .history: return "Return to words you have discovered."
+        case .readingLibrary: return page.index == 0 ? "Your books and documents" : ""
         case .writingStudio, .draftEditor: return "A quiet place to write"
         case .conversation: return "Take turns looking up words"
         case .translationStudio:
@@ -408,6 +416,7 @@ private struct ChildReadingScreen: View {
         case .collection: return page.key == "Favorites" ? "ill-col-favorites" : "ill-col-bookmarks"
         case .wordSection, .wordPassage: return page.key == "Etymology" ? "ill-books-daisies" : "ill-hero-bridge"
         case .idiom, .idiomPassage: return "ill-hero-bridge"
+        case .readingLibrary: return "ill-hero-books"
         case .writingStudio, .draftEditor: return "ill-hero-notes"
         case .conversation: return "ill-hero-books"
         case .translationStudio: return "ill-hero-notes"
@@ -419,11 +428,15 @@ private struct ChildReadingScreen: View {
         ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
+                if page.kind == .readingLibrary && page.index == 3 {
+                    Button("Back to book") { vm.navigateBack() }.padding(.horizontal, 18)
+                } else {
                 CountrysideHeroHeader(title: heading, subtitle: subtitle, illustrationBase: illustration,
                     onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onBack: { vm.navigateBack() },
                     showHistory: ![.history, .noteEditor, .templateDraft, .newNote, .newStudyList, .newTemplate, .editStudyList, .editTemplate].contains(page.kind), forceStacked: true, preserveComposition: true)
                     .readingAnchor("header")
+                }
                 VStack(alignment: .leading, spacing: 10) { contents }.padding(.horizontal, 18)
             }.padding(.bottom, 24)
         }
@@ -493,6 +506,7 @@ private struct ChildReadingScreen: View {
         case .practice: practiceContent
         case .template: templateContent
         case .history: historyContent
+        case .readingLibrary: ReadingLibraryForm(route: page)
         case .writingStudio:
             if page.index == 0 { writingContents }
             else if (4...6).contains(page.index) { GuidedWritingForm(mode: page.index) }
@@ -1707,6 +1721,182 @@ private struct GuidedWritingForm: View {
             Button("Review tone") { vm.openChild(ChildPage(kind: .writingStudio, key: draft, index: 1)) }.disabled(empty)
             Button("Copy draft") { UIPasteboard.general.string = draft }.disabled(empty)
             if mode != 6 && !empty { ShareLink(item: draft) { Label("Share draft", systemImage: "square.and.arrow.up") } }
+        }
+    }
+}
+
+private struct ReadingLibraryForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    let route: ChildPage
+    @State private var choosing = false
+    @State private var books: [Book] = Book.load()
+    @State private var sections: [String] = []
+    @State private var message = ""
+    @State private var largeType = false
+    @State private var confirmRemoval = false
+
+    private struct Book: Codable, Identifiable {
+        let id: UUID
+        let title: String
+        var position = 0
+        var bookmarks: Set<Int> = []
+
+        static let storage = "lexora.reading-library"
+
+        static func load() -> [Self] {
+            guard let data = UserDefaults.standard.data(forKey: storage),
+                  let books = try? JSONDecoder().decode([Self].self, from: data) else { return [] }
+            return books
+        }
+
+        static func file(_ id: UUID) throws -> URL {
+            let directory = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                       appropriateFor: nil, create: true)
+                .appendingPathComponent("ReadingLibrary", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            return directory.appendingPathComponent(id.uuidString)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            switch route.index {
+            case 0:
+                Button("Import a document") { vm.openChild(ChildPage(kind: .readingLibrary, index: 1)) }
+                    .buttonStyle(.borderedProminent)
+                if books.isEmpty { Text("Your shelf is empty. Import a plain-text book or document.") }
+                ForEach(books.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }) { book in
+                    Button(book.title) { open(book, index: 2) }.buttonStyle(.bordered)
+                }
+            case 1:
+                Text("UTF-8 plain-text files up to 256 KB are kept in your offline library.").font(.lexiconLong(15))
+                Button("Choose a text file") { choosing = true }.buttonStyle(.borderedProminent)
+                if !message.isEmpty { Text(message) }
+            default:
+                if let book = books.first(where: { $0.id.uuidString == route.key }), !sections.isEmpty {
+                    bookContents(book)
+                    if !message.isEmpty { Text(message) }
+                } else if !message.isEmpty { Text(message) }
+            }
+        }
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.plainText], onCompletion: importFile)
+        .onAppear {
+            books = Book.load()
+            guard route.index >= 2,
+                  let id = UUID(uuidString: route.key),
+                  let url = try? Book.file(id),
+                  let text = try? String(contentsOf: url, encoding: .utf8) else {
+                if route.index >= 2 { message = "This document could not be opened." }
+                return
+            }
+            sections = split(text)
+            if sections.isEmpty { message = "This document has no readable text." }
+        }
+    }
+
+    @ViewBuilder private func bookContents(_ book: Book) -> some View {
+        let position = min(max(book.position, 0), sections.count - 1)
+        Text(book.title).font(.lexiconDisplay(23))
+        Text("Section \(position + 1) of \(sections.count)").font(.lexiconBody(13))
+        if route.index == 2 {
+            Button("Continue reading") { open(book, index: 3) }.buttonStyle(.borderedProminent)
+            Button("Remove from library", role: .destructive) { confirmRemoval = true }
+                .confirmationDialog("Remove this document?", isPresented: $confirmRemoval, titleVisibility: .visible) {
+                    Button("Remove", role: .destructive) { remove(book) }
+                } message: {
+                    Text("The imported copy, reading position, and bookmarks will be removed from Lexora.")
+                }
+            if !book.bookmarks.isEmpty { Text("Bookmarks").font(.lexiconDisplay(19)) }
+            ForEach(book.bookmarks.sorted(), id: \.self) { mark in
+                if sections.indices.contains(mark) {
+                    Button("Section \(mark + 1)") { update(book, position: mark); open(book, index: 3) }
+                }
+            }
+        } else {
+            ViewThatFits {
+                HStack { controls(book, position: position) }
+                VStack(alignment: .leading) { controls(book, position: position) }
+            }
+            Text(sections[position])
+                .font(.lexiconLong(largeType ? 23 : 17))
+                .lineSpacing(largeType ? 10 : 6)
+                .textSelection(.enabled)
+            Button(book.bookmarks.contains(position) ? "Remove bookmark" : "Bookmark section") {
+                if let index = books.firstIndex(where: { $0.id == book.id }) {
+                    if !books[index].bookmarks.insert(position).inserted { books[index].bookmarks.remove(position) }
+                    save()
+                }
+            }
+            Button("Look up selected text") { vm.openChild(ChildPage(kind: .translationStudio, index: 5)) }
+        }
+    }
+
+    @ViewBuilder private func controls(_ book: Book, position: Int) -> some View {
+        Button("Previous") { update(book, position: position - 1) }.disabled(position == 0)
+        Button("Next") { update(book, position: position + 1) }.disabled(position == sections.count - 1)
+        Button(largeType ? "Smaller text" : "Larger text") { largeType.toggle() }
+    }
+
+    private func open(_ book: Book, index: Int) {
+        vm.openChild(ChildPage(kind: .readingLibrary, key: book.id.uuidString, index: index))
+    }
+
+    private func update(_ book: Book, position: Int) {
+        guard sections.indices.contains(position), let i = books.firstIndex(where: { $0.id == book.id }) else { return }
+        books[i].position = position
+        save()
+    }
+
+    private func remove(_ book: Book) {
+        do {
+            let file = try Book.file(book.id)
+            if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+            books.removeAll { $0.id == book.id }
+            save()
+            vm.navigateBack()
+        } catch {
+            message = "The imported copy could not be removed."
+        }
+    }
+
+    private func save() {
+        if let data = try? JSONEncoder().encode(books) {
+            UserDefaults.standard.set(data, forKey: Book.storage)
+        }
+    }
+
+    private func split(_ text: String) -> [String] {
+        text.components(separatedBy: .newlines).flatMap { line -> [String] in
+            var remaining = line[...]
+            var parts: [String] = []
+            while !remaining.isEmpty {
+                parts.append(String(remaining.prefix(1800)))
+                remaining = remaining.dropFirst(1800)
+            }
+            return parts
+        }.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    private func importFile(_ result: Result<URL, Error>) {
+        message = ""
+        do {
+            let url = try result.get()
+            let accessed = url.startAccessingSecurityScopedResource()
+            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            let bytes = try handle.read(upToCount: 262_145) ?? Data()
+            guard bytes.count <= 262_144, let text = String(data: bytes, encoding: .utf8),
+                  !text.contains("\u{0}"), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            let book = Book(id: UUID(), title: url.lastPathComponent)
+            try text.write(to: Book.file(book.id), atomically: true, encoding: .utf8)
+            books.append(book)
+            save()
+            open(book, index: 2)
+        } catch {
+            message = "Choose a readable UTF-8 text file up to 256 KB."
         }
     }
 }

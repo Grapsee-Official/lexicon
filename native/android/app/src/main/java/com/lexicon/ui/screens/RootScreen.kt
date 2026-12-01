@@ -260,6 +260,12 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.TEMPLATE -> template?.title ?: "Template"
         ChildKind.TEMPLATE_DRAFT -> "Write from template"
         ChildKind.HISTORY -> "Search history"
+        ChildKind.READING_LIBRARY -> when (page.index) {
+            1 -> "Import Book & Document"
+            2 -> "Book Detail"
+            3 -> "Immersive Reader"
+            else -> "Reading Library"
+        }
         ChildKind.WRITING_STUDIO -> when (page.index) {
             1 -> "Rewrite & Tone"
             2 -> "Proofreading"
@@ -295,6 +301,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.STUDY_LIST, ChildKind.PRACTICE, ChildKind.EDIT_STUDY_LIST -> list?.let { it.completedWords.toString() + " of " + it.totalWords + " learned" }.orEmpty()
         ChildKind.TEMPLATE -> template?.category?.label.orEmpty()
         ChildKind.HISTORY -> "Return to words you have discovered."
+        ChildKind.READING_LIBRARY -> if (page.index == 0) "Your books and documents" else ""
         ChildKind.WRITING_STUDIO, ChildKind.DRAFT_EDITOR -> "A quiet place to write"
         ChildKind.CONVERSATION -> "Take turns looking up words"
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
@@ -319,6 +326,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.COLLECTION -> if (page.key == "Favorites") "ill_col_favorites" else "ill_col_bookmarks"
         ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE -> if (page.key == "Etymology") "ill_books_daisies" else "ill_hero_bridge"
         ChildKind.IDIOM, ChildKind.IDIOM_PASSAGE -> "ill_hero_bridge"
+        ChildKind.READING_LIBRARY -> "ill_hero_books"
         ChildKind.WRITING_STUDIO, ChildKind.DRAFT_EDITOR -> "ill_hero_notes"
         ChildKind.CONVERSATION -> "ill_hero_books"
         ChildKind.TRANSLATION_STUDIO -> "ill_hero_notes"
@@ -354,7 +362,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     LazyColumn(Modifier.fillMaxSize().testTag("child:" + page.kind.name), contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            CountrysideHeroHeader(title, subtitle, art, state.isDark,
+            if (page.kind == ChildKind.READING_LIBRARY && page.index == 3) {
+                TextButton(onClick = { vm.navigateBack() }) { Text("Back to book") }
+            } else CountrysideHeroHeader(title, subtitle, art, state.isDark,
                 onHistoryClick = { vm.openChild(ChildPage(ChildKind.HISTORY)) },
                 onBack = { vm.navigateBack() },
                 showHistory = page.kind !in setOf(ChildKind.HISTORY, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT, ChildKind.NEW_NOTE, ChildKind.NEW_STUDY_LIST, ChildKind.NEW_TEMPLATE, ChildKind.EDIT_STUDY_LIST, ChildKind.EDIT_TEMPLATE),
@@ -614,6 +624,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     vm.resolveWord(id)?.let { entry -> row(entry.word, "Word profile", true) { vm.openWord(entry) } }
                 } }
             }
+            ChildKind.READING_LIBRARY -> item { ReadingLibraryForm(vm, page, ink) }
             ChildKind.WRITING_STUDIO -> if (page.index in 4..6) {
                 item { GuidedWritingForm(vm, page.index, ink) }
             } else if (page.index != 0) {
@@ -1315,5 +1326,150 @@ private fun GuidedWritingForm(vm: LexiconViewModel, mode: Int, ink: Color) {
                 context.startActivity(Intent.createChooser(intent, "Share draft"))
             }) { Text("Share draft") }
         }
+    }
+}
+
+@Composable
+private fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Color) {
+    val context = LocalContext.current
+    val store = remember(context) { context.getSharedPreferences("reader_library", android.content.Context.MODE_PRIVATE) }
+    val root = remember(context) { java.io.File(context.filesDir, "reading_library") }
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var index by rememberSaveable(route.key) { mutableStateOf(store.getInt(route.key + ":page", 0)) }
+    var largeType by rememberSaveable { mutableStateOf(false) }
+    var confirmRemoval by remember { mutableStateOf(false) }
+    var savedSections by remember(route.key) { mutableStateOf(store.getStringSet(route.key + ":marks", emptySet()).orEmpty().toSet()) }
+    val id = route.key.takeIf { it.matches(Regex("[0-9a-f-]{36}")) }
+    val title = id?.let { store.getString(it + ":title", null) }
+    val sections = remember(id) {
+        id?.let { key ->
+            runCatching { java.io.File(root, key).readText().lineSequence()
+                .flatMap { it.chunked(1800).asSequence() }.filter { it.isNotBlank() }.toList() }.getOrNull()
+        }.orEmpty()
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        message = ""
+        scope.launch {
+            val imported = withContext(Dispatchers.IO) {
+                runCatching {
+                    val resolver = context.contentResolver
+                    val label = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                        if (it.moveToFirst()) it.getString(0) else null
+                    } ?: "Imported text"
+                    val content = resolver.openInputStream(uri)?.use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val size = input.read(buffer)
+                            if (size < 0) break
+                            require(output.size() + size <= 262_144)
+                            output.write(buffer, 0, size)
+                        }
+                        Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(output.toByteArray())).toString()
+                    } ?: throw java.io.IOException("File unavailable")
+                    require(content.isNotBlank() && '\u0000' !in content)
+                    val key = java.util.UUID.randomUUID().toString()
+                    root.mkdirs()
+                    val file = android.util.AtomicFile(java.io.File(root, key))
+                    val output = file.startWrite()
+                    try { output.write(content.removePrefix("\uFEFF").toByteArray()); file.finishWrite(output) }
+                    catch (issue: java.io.IOException) { file.failWrite(output); throw issue }
+                    key to label
+                }
+            }
+            busy = false
+            imported.onSuccess { (key, label) ->
+                val ids = store.getStringSet("books", emptySet()).orEmpty() + key
+                store.edit().putStringSet("books", ids).putString(key + ":title", label).apply()
+                vm.openChild(ChildPage(ChildKind.READING_LIBRARY, key, 2))
+            }.onFailure { message = "Choose a readable UTF-8 text file up to 256 KB." }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        when (route.index) {
+            0 -> {
+                Button(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, index = 1)) }) { Text("Import a document") }
+                val books = store.getStringSet("books", emptySet()).orEmpty()
+                    .mapNotNull { key -> store.getString(key + ":title", null)?.let { key to it } }
+                    .sortedBy { it.second.lowercase() }
+                if (books.isEmpty()) ChildParagraph("Your shelf is empty. Import a plain-text book or document.", ink)
+                books.forEach { (key, name) ->
+                    OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, key, 2)) },
+                        modifier = Modifier.fillMaxWidth()) { Text(name) }
+                }
+            }
+            1 -> {
+                ChildParagraph("UTF-8 plain-text files up to 256 KB are kept in your offline library.", ink)
+                Button(enabled = !busy, onClick = { picker.launch(arrayOf("text/plain")) }) { Text("Choose a text file") }
+                if (busy) ChildParagraph("Importing…", ink)
+                if (message.isNotEmpty()) ChildParagraph(message, ink)
+            }
+            else -> if (id == null || title == null || sections.isEmpty()) {
+                ChildParagraph("This document could not be opened.", ink)
+            } else {
+                val position = index.coerceIn(sections.indices)
+                fun move(to: Int) {
+                    index = to
+                    store.edit().putInt(id + ":page", to).apply()
+                }
+                Text(title, color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
+                ChildParagraph("Section ${position + 1} of ${sections.size}", ink)
+                if (route.index == 2) {
+                    Button(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, id, 3)) }) { Text("Continue reading") }
+                    TextButton(onClick = { confirmRemoval = true }) { Text("Remove from library") }
+                    if (message.isNotEmpty()) ChildParagraph(message, ink)
+                    if (savedSections.isNotEmpty()) Text("Bookmarks", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
+                    savedSections.mapNotNull(String::toIntOrNull).filter { it in sections.indices }.sorted().forEach { mark ->
+                        TextButton(onClick = { move(mark); vm.openChild(ChildPage(ChildKind.READING_LIBRARY, id, 3)) }) {
+                            Text("Section ${mark + 1}")
+                        }
+                    }
+                } else {
+                    Row {
+                        TextButton(enabled = position > 0, onClick = { move(position - 1) }) { Text("Previous") }
+                        TextButton(enabled = position < sections.lastIndex, onClick = { move(position + 1) }) { Text("Next") }
+                        TextButton(onClick = { largeType = !largeType }) { Text(if (largeType) "Smaller text" else "Larger text") }
+                    }
+                    SelectionContainer {
+                        Text(sections[position], color = ink, fontFamily = LongFontFamily,
+                            fontSize = if (largeType) 23.sp else 17.sp, lineHeight = if (largeType) 34.sp else 27.sp)
+                    }
+                    TextButton(onClick = {
+                        val key = position.toString()
+                        savedSections = if (key in savedSections) savedSections - key else savedSections + key
+                        store.edit().putStringSet(id + ":marks", savedSections).apply()
+                    }) { Text(if (position.toString() in savedSections) "Remove bookmark" else "Bookmark section") }
+                    TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 5)) }) {
+                        Text("Look up selected text")
+                    }
+                }
+            }
+        }
+    }
+    if (confirmRemoval && id != null) {
+        AlertDialog(
+            onDismissRequest = { confirmRemoval = false },
+            title = { Text("Remove this document?") },
+            text = { Text("The imported copy, reading position, and bookmarks will be removed from Lexora.") },
+            dismissButton = { TextButton(onClick = { confirmRemoval = false }) { Text("Cancel") } },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRemoval = false
+                    val file = java.io.File(root, id)
+                    if (file.exists() && !file.delete()) {
+                        message = "The imported copy could not be removed."
+                    } else {
+                        val ids = store.getStringSet("books", emptySet()).orEmpty() - id
+                        store.edit().putStringSet("books", ids)
+                            .remove(id + ":title").remove(id + ":page").remove(id + ":marks").apply()
+                        vm.navigateBack()
+                    }
+                }) { Text("Remove") }
+            },
+        )
     }
 }
