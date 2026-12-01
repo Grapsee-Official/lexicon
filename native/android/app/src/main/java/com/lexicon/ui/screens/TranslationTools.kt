@@ -13,6 +13,10 @@ import com.lexicon.data.ScanLine
 import com.lexicon.data.ScanDraft
 import com.lexicon.data.prepareScanDraft
 import com.lexicon.data.SCAN_TEXT_LIMIT
+import com.lexicon.data.boundedScanText
+import com.lexicon.data.scanReviewLabel
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
@@ -105,7 +109,7 @@ import com.lexicon.data.LexiconViewModel
 
 
 @Composable
-internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, ink: Color, accent: Color, card: Color, rule: Color) {
+internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, ink: Color, accent: Color, card: Color, rule: Color, initialSource: String? = null) {
     val state by vm.uiState.collectAsState()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -118,8 +122,9 @@ internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, in
     }
     fun name(code: String) = languages.firstOrNull { it.code == code }?.name ?: code
     var draft by rememberSaveable { mutableStateOf(initialText.take(512)) }
-    var source by rememberSaveable { mutableStateOf(studioLanguageCode(preferences.getString("sourceName", "").orEmpty(), languages).orEmpty()) }
-    var target by rememberSaveable { mutableStateOf(preferences.getString("target", "").orEmpty().takeIf { code -> languages.any { it.code == code } } ?: "") }
+    var source by rememberSaveable { mutableStateOf(initialSource?.let { code -> code.takeIf { languages.any { it.code == code } }.orEmpty() }
+        ?: studioLanguageCode(preferences.getString("sourceName", "").orEmpty(), languages).orEmpty()) }
+    var target by rememberSaveable { mutableStateOf(preferences.getString("target", "").orEmpty().takeIf { code -> code != source && languages.any { it.code == code } } ?: "") }
     var submitted by rememberSaveable { mutableStateOf("") }
     var recentEncoded by rememberSaveable { mutableStateOf(preferences.getString("studioRecentPairs", "").orEmpty()) }
     val recent = recentEncoded.split(',').mapNotNull { StudioPair.decode(it) }.filter { pair ->
@@ -541,20 +546,103 @@ internal fun ScanTranslationForm(vm: LexiconViewModel, page: ChildPage, ink: Col
             ChildParagraph("This scan is no longer in the current session. Return to the camera to read another page.", ink)
             TextButton(onClick = { vm.navigateBack() }) { Text("Back") }
         } else {
-            var corrected by rememberSaveable(draft.id) { mutableStateOf(draft.text) }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ChildParagraph("Review the extracted passage before using it.", ink)
-                if (draft.truncated) ChildParagraph("The scan reached the local text limit. Scan a smaller portion for the remaining text.", ink)
-                OutlinedTextField(corrected, { corrected = it.take(SCAN_TEXT_LIMIT) }, label = { Text("Recognized text") },
-                    modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 12)
-                val clipboard = LocalClipboardManager.current
-                TextButton(onClick = { clipboard.setText(AnnotatedString(corrected)) }) { Text("Copy reviewed text") }
-                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = corrected.take(512))) },
-                    enabled = corrected.isNotBlank() && corrected.length <= 512) { Text("Use in Translation Studio") }
-            }
+            ScanReviewForm(vm, draft, ink, accent, card, rule)
         }
     }
 }
+
+@Composable
+private fun ScanReviewForm(vm: LexiconViewModel, draft: ScanDraft, ink: Color, accent: Color, card: Color, rule: Color) {
+    val state by vm.uiState.collectAsState()
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val languages = remember(state.catalogInfo) {
+        (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code, it.name) } +
+            listOf(StudioLanguage("en", "English")) + LexiconData.thirtySixLanguages.map { StudioLanguage(it.second, it.first) })
+            .distinctBy { it.code }.sortedBy { it.name }
+    }
+    var field by rememberSaveable(draft.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(draft.text)) }
+    var source by rememberSaveable(draft.id) { mutableStateOf(draft.source) }
+    var uncertainOnly by rememberSaveable(draft.id) { mutableStateOf(true) }
+    var confirmRestore by remember { mutableStateOf(false) }
+    var status by rememberSaveable(draft.id) { mutableStateOf("") }
+    var shown by rememberSaveable(draft.id) { mutableStateOf(12) }
+    val original = draft.lines.withIndex().filter { !uncertainOnly || it.value.confidence == null || it.value.confidence < .65f }
+    val from = minOf(field.selection.start, field.selection.end).coerceIn(0, field.text.length)
+    val to = maxOf(field.selection.start, field.selection.end).coerceIn(from, field.text.length)
+    val selected = field.text.substring(from, to)
+    val passage = selected.ifBlank { field.text }.trim()
+    val language = languages.firstOrNull { it.code == source }?.name ?: "Not specified"
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("THE MANUSCRIPT CORRECTOR", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.3.sp)
+        ChildParagraph("Read the captured words as a manuscript. Correct any letters or punctuation before keeping or looking up the passage.", ink)
+        if (draft.truncated) ChildParagraph("This scan reached the local page limit. Scan a smaller portion for the remaining text.", ink)
+        StudioLanguagePicker("Source language", language, languages, "Not specified", ink, accent) { source = it }
+        Column(Modifier.fillMaxWidth().background(card, RoundedCornerShape(12.dp)).border(1.dp, rule, RoundedCornerShape(12.dp)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Reviewed manuscript", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
+            OutlinedTextField(field, { incoming ->
+                val text = boundedScanText(incoming.text)
+                field = if (text == incoming.text) incoming else TextFieldValue(text,
+                    TextRange(incoming.selection.start.coerceAtMost(text.length), incoming.selection.end.coerceAtMost(text.length)))
+                status = ""
+            }, label = { Text("Correct recognized text") }, modifier = Modifier.fillMaxWidth().testTag("scan-editor"),
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = LongFontFamily, fontSize = 18.sp, color = ink),
+                minLines = 6, maxLines = 14)
+            Text(field.text.codePointCount(0, field.text.length).toString() + " characters · " +
+                if (field.text == draft.text) "Original recognition" else "Edited", color = accent, fontSize = 12.sp)
+            if (selected.isNotEmpty()) {
+                Text("Selection · " + selected.codePointCount(0, selected.length) + " characters", color = accent, fontSize = 13.sp)
+                SelectionContainer { ChildParagraph(selected, ink) }
+                TextButton(onClick = { clipboard.setText(AnnotatedString(selected)); status = "Selection copied." }) { Text("Copy selection") }
+            } else ChildParagraph("Touch and hold text to select a word or phrase.", ink)
+            TextButton(onClick = { confirmRestore = true }, enabled = field.text != draft.text) { Text("Restore original recognition") }
+        }
+        Text("Marginal notes", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
+        ChildParagraph("Recognition confidence is available per line, not per character. These annotations refer to the original scan, not your corrected text.", ink)
+        OutlinedButton(onClick = { uncertainOnly = !uncertainOnly; shown = 12 }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (uncertainOnly) "Show every recognized line" else "Show lines to review")
+        }
+        if (original.isEmpty()) ChildParagraph("No lines in this view. Review the manuscript for spelling and punctuation anyway.", ink)
+        original.take(shown).forEach { (index, line) ->
+            Column(Modifier.fillMaxWidth().border(1.dp, rule, RoundedCornerShape(10.dp)).background(card, RoundedCornerShape(10.dp)).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Line " + (index + 1) + " · " + scanReviewLabel(line.confidence), color = accent, fontSize = 12.sp)
+                SelectionContainer { ChildParagraph(line.text, ink) }
+                TextButton(onClick = {
+                    val at = field.text.indexOf(line.text)
+                    if (at >= 0) { field = field.copy(selection = TextRange(at, at + line.text.length)); status = "Original line selected in the manuscript." }
+                    else status = "This original line no longer matches the edited manuscript."
+                }) { Text("Locate in manuscript") }
+            }
+        }
+        if (original.size > shown) TextButton(onClick = { shown += 12 }) { Text("More lines") }
+        Text("Keep or explore", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
+        ChildParagraph("Use a selected dictionary word or recorded phrase of up to 512 text units. Complete sentence translation is not yet available.", ink)
+        Button(enabled = passage.isNotBlank() && passage.length <= 512, onClick = {
+            vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = passage, sourceCode = source))
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scan-translate")) { Text("Explore selected text in Translation Studio") }
+        OutlinedButton(enabled = field.text.isNotBlank(), onClick = {
+            vm.addNote(NoteCategory.PERSONAL, "Scanned manuscript · " + language, field.text)
+            vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
+        }, modifier = Modifier.fillMaxWidth()) { Text("Keep reviewed manuscript in Notes") }
+        OutlinedButton(enabled = field.text.isNotBlank(), onClick = {
+            clipboard.setText(AnnotatedString(field.text)); status = "Reviewed manuscript copied."
+        }, modifier = Modifier.fillMaxWidth()) { Text("Copy whole manuscript") }
+        OutlinedButton(enabled = field.text.isNotBlank(), onClick = {
+            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"; putExtra(Intent.EXTRA_TEXT, field.text)
+            }, "Export reviewed manuscript"))
+        }, modifier = Modifier.fillMaxWidth()) { Text("Export as plain text") }
+        if (status.isNotBlank()) ChildParagraph(status, ink)
+        ChildParagraph("The original scan stays separate. Nothing is added to your library unless you choose to keep it.", ink)
+    }
+    if (confirmRestore) androidx.compose.material3.AlertDialog(onDismissRequest = { confirmRestore = false },
+        title = { Text("Restore recognized text?") }, text = { Text("Your corrections will be replaced by the original scan.") },
+        confirmButton = { TextButton(onClick = { field = TextFieldValue(draft.text); status = "Original recognition restored."; confirmRestore = false }) { Text("Restore") } },
+        dismissButton = { TextButton(onClick = { confirmRestore = false }) { Text("Cancel") } })
+}
+
 
 /** Bounded camera image decode, preserving the physical orientation of the page. */
 private fun decodeScanBitmap(context: android.content.Context, uri: Uri): Bitmap {

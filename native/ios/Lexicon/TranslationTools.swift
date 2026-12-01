@@ -16,9 +16,11 @@ struct TranslationStudioForm: View {
     @AppStorage("lexora.pair.sourceName") private var defaultSource = ""
     @AppStorage("lexora.studio.recentPairs") private var recentEncoded = ""
     let pageId: UUID
+    let initialSource: String?
 
-    init(initialText: String, pageId: UUID) {
+    init(initialText: String, pageId: UUID, initialSource: String? = nil) {
         self.pageId = pageId
+        self.initialSource = initialSource
         _session = State(initialValue: StudioSession(draft: String(initialText.prefix(512))))
     }
 
@@ -154,7 +156,7 @@ struct TranslationStudioForm: View {
             guard !restored else { return }
             if let saved = vm.studioSession(for: pageId) { session = saved }
             else {
-                session.source = studioLanguageCode(defaultSource, languages: languages) ?? ""
+                session.source = initialSource.map { code in languages.contains { $0.code == code } ? code : "" } ?? studioLanguageCode(defaultSource, languages: languages) ?? ""
                 session.target = languages.contains { $0.code == defaultTarget } ? defaultTarget : ""
                 if session.source == session.target { session.target = "" }
             }
@@ -579,22 +581,167 @@ struct ScanTranslationForm: View {
 
 private struct ScanReviewForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
     let draft: ScanDraft
-    @State private var corrected: String
+    @State private var edit: ScanReviewEdit
+    @State private var restored = false
+    @State private var uncertainOnly = true
+    @State private var confirmRestore = false
+    @State private var status = ""
+    @State private var shown = 12
+
     init(draft: ScanDraft) {
         self.draft = draft
-        _corrected = State(initialValue: draft.text)
+        _edit = State(initialValue: ScanReviewEdit(text: draft.text, source: draft.source))
     }
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var languages: [StudioLanguage] {
+        let installed = vm.catalogInfo?.languages.map { StudioLanguage(code: $0.code, name: $0.name) } ?? []
+        let starter = [StudioLanguage(code: "en", name: "English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code: $0.1, name: $0.0) }
+        var seen = Set<String>()
+        return (installed + starter).filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
+    }
+    private var language: String { languages.first { $0.code == edit.source }?.name ?? "Not specified" }
+    private var selection: String {
+        let text = edit.text as NSString
+        guard edit.selection.location <= text.length, edit.selection.length <= text.length - edit.selection.location else { return "" }
+        return text.substring(with: edit.selection)
+    }
+    private var passage: String { (selection.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? edit.text : selection).trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var lines: [(offset: Int, element: ScanLine)] {
+        Array(draft.lines.enumerated()).filter { !uncertainOnly || $0.element.confidence.map { $0 < 0.65 } != false }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Review the extracted passage before using it.").font(.lexiconLong(15))
-            if draft.truncated { Text("The scan reached the local text limit. Scan a smaller portion for the remaining text.") }
-            TextEditor(text: Binding(get: { corrected }, set: { corrected = String($0.prefix(scanTextLimit)) }))
-                .font(.lexiconLong(17)).frame(minHeight: 160)
-            Button("Copy reviewed text") { UIPasteboard.general.string = corrected }
-            Button("Use in Translation Studio") {
-                vm.openChild(ChildPage(kind: .translationStudio, key: corrected))
-            }.buttonStyle(.borderedProminent).disabled(corrected.isEmpty || corrected.count > 512)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("THE MANUSCRIPT CORRECTOR").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text("Read the captured words as a manuscript. Correct any letters or punctuation before keeping or looking up the passage.").font(.lexiconLong(15))
+            if draft.truncated { Text("This scan reached the local page limit. Scan a smaller portion for the remaining text.").font(.lexiconLong(15)) }
+            Menu {
+                Button("Not specified") { edit.source = "" }
+                ForEach(languages) { item in Button(item.name) { edit.source = item.code } }
+            } label: {
+                HStack {
+                    Text("Source language · " + language).font(.lexiconDisplay(18))
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                }.padding(10).frame(minHeight: 44).background(p.card, in: RoundedRectangle(cornerRadius: 10))
+            }
+            paper {
+                Text("Reviewed manuscript").font(.lexiconDisplay(23))
+                ScanManuscriptEditor(text: $edit.text, selection: $edit.selection, ink: UIColor(p.foreground))
+                    .frame(minHeight: 240).accessibilityIdentifier("scan-editor")
+                Text(String(edit.text.count) + " characters · " + (edit.text == draft.text ? "Original recognition" : "Edited"))
+                    .font(.lexiconBody(12)).foregroundStyle(p.accent)
+                if !selection.isEmpty {
+                    Text("Selection · " + String(selection.count) + " characters").font(.lexiconBody(13)).foregroundStyle(p.accent)
+                    Text(selection).font(.lexiconLong(16)).textSelection(.enabled)
+                    Button("Copy selection") { UIPasteboard.general.string = selection; status = "Selection copied." }
+                } else { Text("Touch and hold text to select a word or phrase.").font(.lexiconLong(14)) }
+                Button("Restore original recognition") { confirmRestore = true }.disabled(edit.text == draft.text)
+            }
+            Text("Marginal notes").font(.lexiconDisplay(22))
+            Text("Recognition confidence is available per line, not per character. These annotations refer to the original scan, not your corrected text.").font(.lexiconLong(15))
+            Toggle("Only lines to review", isOn: $uncertainOnly).onChange(of: uncertainOnly) { _ in shown = 12 }
+            if lines.isEmpty { Text("No lines in this view. Review the manuscript for spelling and punctuation anyway.").font(.lexiconLong(15)) }
+            ForEach(Array(lines.prefix(shown)), id: \.offset) { index, line in
+                paper {
+                    Text("Line " + String(index + 1) + " · " + scanReviewLabel(line.confidence)).font(.lexiconBody(12)).foregroundStyle(p.accent)
+                    Text(line.text).font(.lexiconLong(16)).textSelection(.enabled)
+                    Button("Locate in manuscript") {
+                        let range = (edit.text as NSString).range(of: line.text)
+                        if range.location == NSNotFound { status = "This original line no longer matches the edited manuscript." }
+                        else { edit.selection = range; status = "Original line selected in the manuscript." }
+                    }
+                }
+            }
+            if lines.count > shown { Button("More lines") { shown += 12 } }
+            Text("Keep or explore").font(.lexiconDisplay(22))
+            Text("Use a selected dictionary word or recorded phrase of up to 512 text units. Complete sentence translation is not yet available.").font(.lexiconLong(15))
+            Button("Explore selected text in Translation Studio") {
+                persist()
+                vm.openChild(ChildPage(kind: .translationStudio, key: passage, sourceCode: edit.source))
+            }.buttonStyle(.borderedProminent).disabled(passage.isEmpty || passage.utf16.count > 512).accessibilityIdentifier("scan-translate")
+            Button("Keep reviewed manuscript in Notes") {
+                persist()
+                vm.addNote(category: .personal, title: "Scanned manuscript · " + language, body: edit.text)
+                if let note = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: note.id)) }
+            }.buttonStyle(.bordered).disabled(edit.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("Copy whole manuscript") { UIPasteboard.general.string = edit.text; status = "Reviewed manuscript copied." }
+                .buttonStyle(.bordered).disabled(edit.text.isEmpty)
+            ShareLink(item: edit.text) { Label("Export as plain text", systemImage: "square.and.arrow.up") }
+                .buttonStyle(.bordered).disabled(edit.text.isEmpty)
+            if !status.isEmpty { Text(status).font(.lexiconBody(13)) }
+            Text("The original scan stays separate. Nothing is added to your library unless you choose to keep it.").font(.lexiconLong(14))
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .onAppear {
+                guard !restored else { return }
+                edit = vm.scanReviewEdit(for: draft)
+                restored = true
+            }
+            .onChange(of: edit) { _ in if restored { persist() } }
+            .confirmationDialog("Restore recognized text?", isPresented: $confirmRestore, titleVisibility: .visible) {
+                Button("Restore", role: .destructive) {
+                    edit.text = draft.text; edit.selection = NSRange(location: 0, length: 0); status = "Original recognition restored."
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text("Your corrections will be replaced by the original scan.") }
+    }
+    private func persist() { vm.rememberScanReview(edit, id: draft.id) }
+    private func paper<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8, content: content).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
+    }
+}
+
+/// UITextView preserves native text selection and the selected range on iOS 16+.
+private struct ScanManuscriptEditor: UIViewRepresentable {
+    @Binding var text: String
+    @Binding var selection: NSRange
+    let ink: UIColor
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.backgroundColor = .clear
+        view.textColor = ink
+        view.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: UIFont(name: "Lora-Regular", size: 18) ?? UIFont.systemFont(ofSize: 18))
+        view.adjustsFontForContentSizeCategory = true
+        view.textContainerInset = UIEdgeInsets(top: 8, left: 6, bottom: 8, right: 6)
+        view.autocorrectionType = .no
+        view.accessibilityLabel = "Correct recognized text"
+        view.delegate = context.coordinator
+        return view
+    }
+    func updateUIView(_ view: UITextView, context: Context) {
+        context.coordinator.parent = self
+        context.coordinator.updating = true
+        defer { context.coordinator.updating = false }
+        view.textColor = ink
+        if view.text != text { view.text = text }
+        let length = (text as NSString).length
+        let start = min(selection.location, length)
+        let range = NSRange(location: start, length: min(selection.length, length - start))
+        if view.selectedRange != range { view.selectedRange = range }
+    }
+    final class Coordinator: NSObject, UITextViewDelegate {
+        var parent: ScanManuscriptEditor
+        var updating = false
+        init(parent: ScanManuscriptEditor) { self.parent = parent }
+        func textViewDidChange(_ view: UITextView) {
+            guard !updating else { return }
+            // Don't cut marked text while an input method is composing.
+            guard view.markedTextRange == nil else { return }
+            let bounded = boundedScanText(view.text)
+            if view.text != bounded {
+                updating = true; view.text = bounded; updating = false
+            }
+            parent.text = bounded
+            parent.selection = view.selectedRange
+        }
+        func textViewDidChangeSelection(_ view: UITextView) {
+            guard !updating, view.markedTextRange == nil else { return }
+            parent.selection = view.selectedRange
         }
     }
 }

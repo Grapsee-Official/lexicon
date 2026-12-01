@@ -165,6 +165,7 @@ struct ChildPage: Hashable {
     let kind: ChildKind
     var key: String = ""
     var index: Int = 0
+    var sourceCode: String? = nil
 }
 extension WordEntry {
     func sectionItems(_ section: String) -> [String] {
@@ -427,4 +428,27 @@ func prepareScanDraft(id: String, source: String, lines: [ScanLine]) -> ScanDraf
         if truncated { break }
     }
     return ScanDraft(id: id, source: source, lines: output, truncated: truncated)
+}
+
+
+struct ScanReviewEdit: Equatable {
+    var text: String
+    var source: String
+    var selection = NSRange(location: 0, length: 0)
+}
+func boundedScanText(_ value: String) -> String {
+    if value.utf16.count <= scanTextLimit { return value }
+    var output = ""
+    var consumed = 0
+    for character in value {
+        let size = String(character).utf16.count
+        if consumed + size > scanTextLimit { break }
+        output.append(character)
+        consumed += size
+    }
+    return output
+}
+func scanReviewLabel(_ confidence: Float?) -> String {
+    guard let confidence else { return "Confidence unavailable" }
+    return confidence < 0.65 ? "Review suggested" : "Recognized line"
 }

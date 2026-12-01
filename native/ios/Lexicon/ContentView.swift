@@ -595,7 +595,7 @@ private struct ChildReadingScreen: View {
         case .draftEditor: WritingDraftForm(initial: page.key)
         case .conversation: ConversationTranslatorForm(voice: page.index == 1)
         case .translationStudio:
-            if page.index == 0 { TranslationStudioForm(initialText: page.key, pageId: pageId) }
+            if page.index == 0 { TranslationStudioForm(initialText: page.key, pageId: pageId, initialSource: page.sourceCode) }
             else if page.index == 3 { DocumentTranslationForm() }
             else if page.index == 4 { TranslationHistoryForm() }
             else if (5...6).contains(page.index) { SelectedTextCompanionForm(initialText: page.key, shared: page.index == 6) }

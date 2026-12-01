@@ -40,9 +40,20 @@ final class LexiconViewModel: ObservableObject {
     @Published var browse = BrowseState()
     @Published var conversation = ConversationSession()
     @Published private(set) var scanDrafts: [ScanDraft] = []
+    private var scanReviewEdits: [String: ScanReviewEdit] = [:]
+
+    func scanReviewEdit(for draft: ScanDraft) -> ScanReviewEdit {
+        scanReviewEdits[draft.id] ?? ScanReviewEdit(text: draft.text, source: draft.source)
+    }
+    func rememberScanReview(_ edit: ScanReviewEdit, id: String) {
+        guard scanDrafts.contains(where: { $0.id == id }) else { return }
+        scanReviewEdits[id] = edit
+    }
 
     func openScanReview(_ draft: ScanDraft) {
         scanDrafts = Array((scanDrafts.filter { $0.id != draft.id } + [draft]).suffix(8))
+        let live = Set(scanDrafts.map(\.id))
+        scanReviewEdits = scanReviewEdits.filter { live.contains($0.key) }
         openChild(ChildPage(kind: .translationStudio, key: draft.id, index: 2))
     }
 

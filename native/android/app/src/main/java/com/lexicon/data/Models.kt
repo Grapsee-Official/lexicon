@@ -156,7 +156,7 @@ enum class ScreenRoute {
 
 
 enum class ChildKind { WORD_SECTION, WORD_PASSAGE, NOTE, NOTE_EDITOR, STUDY_LIST, PRACTICE, TEMPLATE, TEMPLATE_DRAFT, HISTORY, TRANSLATION_STUDIO, CONVERSATION, SETTINGS, ONBOARDING, READING_LIBRARY, WRITING_STUDIO, DRAFT_EDITOR, TRANSLATION, LANGUAGES, LANGUAGE, COLLECTION, IDIOM, IDIOM_PASSAGE, NEW_NOTE, NEW_STUDY_LIST, NEW_TEMPLATE, WORD_ACTIONS, ADD_TO_STUDY, EDIT_STUDY_LIST, EDIT_TEMPLATE, SOURCES }
-data class ChildPage(val kind: ChildKind, val key: String = "", val index: Int = 0)
+data class ChildPage(val kind: ChildKind, val key: String = "", val index: Int = 0, val sourceCode: String? = null)
 
 fun WordEntry.sectionItems(section: String): List<String> = when (section) {
     "Meanings" -> definitions
@@ -341,4 +341,17 @@ fun prepareScanDraft(id: String, source: String, lines: List<ScanLine>): ScanDra
         if (truncated) break
     }
     return ScanDraft(id, source, output, truncated)
+}
+
+
+/** Do not split a surrogate pair when applying the OCR editor's UTF-16 budget. */
+fun boundedScanText(text: String): String {
+    val cut = text.take(SCAN_TEXT_LIMIT)
+    return if (cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1) else cut
+}
+
+fun scanReviewLabel(confidence: Float?): String = when {
+    confidence == null -> "Confidence unavailable"
+    confidence < 0.65f -> "Review suggested"
+    else -> "Recognized line"
 }
