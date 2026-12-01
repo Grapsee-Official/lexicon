@@ -1,7 +1,7 @@
 package com.lexicon.data
 
 enum class PartOfSpeech {
-    NOUN, VERB, ADJECTIVE, ADVERB, PRONOUN, PREPOSITION, CONJUNCTION, INTERJECTION;
+    NOUN, VERB, ADJECTIVE, ADVERB, PRONOUN, PREPOSITION, CONJUNCTION, INTERJECTION, OTHER;
 
     fun label(): String = name.lowercase()
 }
@@ -11,7 +11,11 @@ data class WordTranslation(
     val code: String,
     val translated: String,
     val transliteration: String = "",
-)
+    val sense: String = "",
+    val sourceLanguage: String = "",
+) {
+    val identity: String get() = listOf(code, sourceLanguage, translated, transliteration, sense).joinToString("\u001f")
+}
 
 data class WordEntry(
     val id: String,
@@ -30,7 +34,10 @@ data class WordEntry(
     val level: String = "Intermediate",
     val relatedWords: List<String> = emptyList(),
     val didYouKnow: String = "",
-)
+    val sourcePartOfSpeech: String? = null,
+) {
+    val partOfSpeechLabel: String get() = if (partOfSpeech == PartOfSpeech.OTHER) sourcePartOfSpeech?.ifBlank { null } ?: "Other" else partOfSpeech.label()
+}
 
 data class Category(
     val id: String,

@@ -7,17 +7,19 @@ import Foundation
 
 enum PartOfSpeech: String, Codable, CaseIterable {
     case noun, verb, adjective, adverb
-    case pronoun, preposition, conjunction, interjection
+    case pronoun, preposition, conjunction, interjection, other
 
     var displayValue: String { rawValue }
 }
 
 struct WordTranslation: Codable, Identifiable, Hashable {
-    var id: String { code }
+    var id: String { [code, sourceLanguage ?? "", translated, transliteration, sense ?? ""].joined(separator: "\u{001f}") }
     let language: String
     let code: String
     let translated: String
     var transliteration: String = ""
+    var sense: String? = nil
+    var sourceLanguage: String? = nil
 }
 
 struct WordEntry: Codable, Identifiable, Hashable {
@@ -37,6 +39,8 @@ struct WordEntry: Codable, Identifiable, Hashable {
     var level: String = "Intermediate"
     var relatedWords: [String] = []
     var didYouKnow: String = ""
+    var sourcePartOfSpeech: String? = nil
+    var partOfSpeechLabel: String { partOfSpeech == .other ? (sourcePartOfSpeech.flatMap { $0.isEmpty ? nil : $0 } ?? "Other") : partOfSpeech.displayValue }
 }
 
 struct LexiconCategory: Codable, Identifiable, Hashable {
