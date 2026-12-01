@@ -229,6 +229,21 @@ class LexiconViewModel : ViewModel() {
 
     fun lookupCategoryTerm(term: String) = submitSearch(term, dictionaryLookup = true)
 
+    /** A selected word must never resolve silently to an unrelated fuzzy match. */
+    fun lookupSelectedText(text: String) {
+        val term = text.trim()
+        if (term.isEmpty()) return
+        val exact = LexiconData.dictionary.firstOrNull { it.word.equals(term, ignoreCase = true) }
+            ?: runCatching { engine.lookup(term)?.let(::mapEngineEntry) }.getOrNull()
+                ?.takeIf { it.word.equals(term, ignoreCase = true) }
+        if (exact != null) {
+            addRecentSearch(term)
+            openWord(exact)
+        } else {
+            lookupCategoryTerm(term)
+        }
+    }
+
     fun openCollectionFilter(filter: String) {
         navigate(ScreenRoute.COLLECTIONS, collection = if (filter in setOf("All", "Favorites", "Bookmarks")) filter else "All")
     }

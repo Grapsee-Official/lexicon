@@ -256,20 +256,22 @@ struct ContentView: View {
             showToast("Word not found in Lexora")
             return
         }
-        if let wordString = extractWordString(from: raw),
-           let resolved = LexiconData.dictionary.first(where: { (entry: WordEntry) in
-               entry.word.lowercased() == wordString.lowercased()
-           }) {
-            vm.openWord(resolved)
-            return
+        if let entry = raw as? WordEntry {
+            vm.addRecentSearch(entry.word)
+            vm.openWord(LexiconData.getWordById(entry.id) ?? entry)
+        } else if let wordString = extractWordString(from: raw) {
+            vm.lookupSelectedText(wordString)
+        } else {
+            showToast("Word not found in Lexora")
         }
-        let displayWord = extractWordString(from: raw) ?? "that word"
-        showToast("\"\(displayWord)\" isn't in Lexora yet")
     }
 
     private func handleWordNotFound(_ note: Notification) {
-        let word = (note.userInfo?["word"] as? String) ?? "that word"
-        showToast("\"\(word)\" isn't in Lexora yet")
+        if let word = note.userInfo?["word"] as? String {
+            vm.lookupSelectedText(word)
+        } else {
+            showToast("Word not found in Lexora")
+        }
     }
 
     private func extractWordString(from raw: Any) -> String? {

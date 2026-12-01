@@ -41,7 +41,7 @@
             </intent-filter>
         </service>
 
-        <receiver android:name=".textclassifier.LexiconWordActionReceiver" android:exported="true">
+        <receiver android:name=".textclassifier.LexiconWordActionReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="com.lexicon.LOOKUP_WORD" />
             </intent-filter>

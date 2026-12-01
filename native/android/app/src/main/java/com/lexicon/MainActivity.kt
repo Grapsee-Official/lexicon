@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
         if (incoming == null) return
 
         val args = incoming.extras
-        if (args != null) {
+        if (BuildConfig.DEBUG && args != null) {
             args.getString("lexora_theme")?.lowercase()?.let { mode ->
                 when (mode) {
                     "dark" -> viewModel.setDarkMode(true)
@@ -90,19 +90,17 @@ class MainActivity : ComponentActivity() {
                     "more" -> viewModel.setActiveTab(TabKey.MORE)
                 }
             }
-            val rawWord = (
-                args.getString(LexiconWordActionReceiver.EXTRA_WORD)
-                    ?: args.getString("lexora_word")
-                    ?: incoming.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
-                )?.trim()
-            if (!rawWord.isNullOrEmpty()) {
-                val match = viewModel.searchWords(rawWord, limit = 1).firstOrNull()
-                if (match != null) {
-                    viewModel.openWord(match)
-                } else {
-                    viewModel.submitSearch(rawWord)
-                }
-            }
+        }
+        val rawWord = when {
+            incoming.action == Intent.ACTION_PROCESS_TEXT ->
+                incoming.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+            incoming.action == LexiconWordActionReceiver.ACTION_LOOKUP_WORD ->
+                incoming.getStringExtra(LexiconWordActionReceiver.EXTRA_WORD)
+            BuildConfig.DEBUG -> args?.getString("lexora_word")
+            else -> null
+        }?.trim()?.take(4096)
+        if (!rawWord.isNullOrEmpty()) {
+            viewModel.lookupSelectedText(rawWord)
         }
     }
 }

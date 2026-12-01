@@ -297,6 +297,20 @@ final class LexiconViewModel: ObservableObject {
         submitSearch(term, dictionaryLookup: true)
     }
 
+    /// A selected word must never resolve silently to an unrelated fuzzy match.
+    func lookupSelectedText(_ text: String) {
+        let term = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return }
+        let exact = LexiconData.dictionary.first { $0.word.caseInsensitiveCompare(term) == .orderedSame }
+            ?? engine.lookup(word: term).flatMap { $0.word.caseInsensitiveCompare(term) == .orderedSame ? $0 : nil }
+        if let exact {
+            addRecentSearch(term)
+            openWord(exact)
+        } else {
+            lookupCategoryTerm(term)
+        }
+    }
+
     func openCollectionFilter(_ filter: String) {
         navigate(to: .collections, collection: ["All", "Favorites", "Bookmarks"].contains(filter) ? filter : "All")
     }
