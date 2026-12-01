@@ -280,3 +280,38 @@ fun translationMatchesQuery(record: WordTranslation, query: String): Boolean {
     return needle.isEmpty() || listOf(record.translated, record.transliteration, record.sense, record.sourceLanguage)
         .any { it.contains(needle, ignoreCase = true) }
 }
+
+
+data class ConversationTurn(
+    val speaker: Int, val sourceLanguage: String, val original: String,
+    val targetLanguage: String, val translated: String, val sense: String,
+    val wordId: String, val translationId: String,
+)
+data class ConversationSession(
+    val first: String = "en", val second: String = "fr", val speaker: Int = 0,
+    val draft: String = "", val autoAdvance: Boolean = true, val autoLookup: Boolean = false,
+    val turns: List<ConversationTurn> = emptyList(),
+) {
+    val source: String get() = if (speaker == 0) first else second
+    val target: String get() = if (speaker == 0) second else first
+}
+const val CONVERSATION_TURN_LIMIT = 100
+
+fun acceptConversationTurn(session: ConversationSession, candidate: StudioMatch,
+                           languages: List<StudioLanguage>): ConversationSession? {
+    if (session.first == session.second || session.speaker !in 0..1 || session.draft.isBlank() ||
+        session.turns.size >= CONVERSATION_TURN_LIMIT || candidate.translation.translated.isBlank() ||
+        studioLanguageCode(candidate.entry.language, languages) != session.source ||
+        candidate.translation.code != session.target) return null
+    val turn = ConversationTurn(session.speaker, studioLanguageName(candidate.entry.language),
+        session.draft.trim(), candidate.translation.language, candidate.translation.translated,
+        candidate.translation.sense, candidate.entry.id, candidate.translation.identity)
+    return session.copy(draft = "", turns = session.turns + turn,
+        speaker = if (session.autoAdvance) 1 - session.speaker else session.speaker)
+}
+
+fun conversationNote(turns: List<ConversationTurn>): String = turns.joinToString("\n\n") {
+    val header = "Correspondent " + (it.speaker + 1)
+    listOf(header, it.sourceLanguage + ": " + it.original, it.targetLanguage + ": " + it.translated,
+        if (it.sense.isBlank()) "" else "Recorded sense: " + it.sense).filter { line -> line.isNotBlank() }.joinToString("\n")
+}

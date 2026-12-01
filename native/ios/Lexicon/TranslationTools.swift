@@ -213,86 +213,157 @@ struct ConversationTranslatorForm: View {
     let voice: Bool
     @EnvironmentObject private var vm: LexiconViewModel
     @Environment(\.colorScheme) private var scheme
-    @State private var code = ""
-    @State private var reverse = false
-    @State private var draft = ""
-    @State private var turns: [Turn] = []
-    @State private var missing = false
+    @State private var submitted = ""
+    @State private var lookup = StudioLookup(sources: [], matches: [])
+    @State private var visibleCount = 20
+    @State private var confirm = false
+    @State private var status = ""
 
-    private struct Turn: Identifiable {
-        let id = UUID()
-        let source: String
-        let original: String
-        let target: String
-        let translation: String
-    }
-
-    private static let languages: [WordTranslation] = {
-        let candidates = LexiconData.dictionary.flatMap { LexiconData.translationsFor($0) }
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var session: ConversationSession { vm.conversation }
+    private var clean: String { session.draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var languages: [StudioLanguage] {
+        let installed = vm.catalogInfo?.languages.map { StudioLanguage(code: $0.code, name: $0.name) } ?? []
+        let starter = [StudioLanguage(code: "en", name: "English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code: $0.1, name: $0.0) }
         var seen = Set<String>()
-        return candidates.filter { seen.insert($0.code).inserted }.sorted { $0.language < $1.language }
-    }()
+        return (installed + starter).filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
+    }
+    private func name(_ code: String) -> String { languages.first { $0.code == code }?.name ?? code }
+    private var lookupKey: [String] { [clean, session.source, session.target, String(session.autoLookup)] }
 
     var body: some View {
-        if let partner = Self.languages.first(where: { $0.code == code }) ?? Self.languages.first {
-            let source = reverse ? partner.language : "English"
-            let target = reverse ? "English" : partner.language
-            VStack(alignment: .leading, spacing: 12) {
-                Menu("Partner language: " + partner.language) {
-                    ForEach(Self.languages, id: \.code) { item in
-                        Button(item.language) { code = item.code; missing = false }
-                    }
-                }
-                Button(source + " → " + target + " · Swap") { reverse.toggle(); missing = false }
-                TextField("Word in " + source, text: $draft)
-                    .textFieldStyle(.roundedBorder)
-                    .onChange(of: draft) { _ in missing = false }
-                Button("Translate turn") { translate(partner, source: source, target: target) }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if voice {
-                    InterpreterMicrophoneView(language: reverse ? partner.code : "en") { draft = $0 }
-                } else {
-                    Button("Open Live Voice Interpreter") {
-                        vm.openChild(ChildPage(kind: .conversation, index: 1))
-                    }
-                }
-                if missing { Text("No offline match for this word and language pair.").font(.lexiconLong(15)) }
-                if !turns.isEmpty { Text("Conversation").font(.lexiconDisplay(20)) }
-                ForEach(Array(turns.reversed())) { turn in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(turn.source + " · " + turn.original).font(.lexiconBody(13))
-                        Text(turn.translation).font(.lexiconLong(17)).textSelection(.enabled)
-                        Button("Speak in " + turn.target) { vm.pronounce(turn.translation, language: turn.target) }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .background(lexiconPalette(scheme).card, in: RoundedRectangle(cornerRadius: 14))
-                }
+        VStack(alignment: .leading, spacing: 12) {
+            Text(voice ? "THE LANTERN ROOM" : "THE CORRESPONDENCE JOURNAL").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
+            Text("On-device dictionary turns. Choose a recorded equivalent before sending; full sentence translation is not available.").font(.lexiconLong(15))
+            paper {
+                languagePicker(first: true)
+                languagePicker(first: false)
             }
-        } else {
-            Text("No conversation languages are installed.")
+            Button("Writing now: " + name(session.source) + " → " + name(session.target) + " · Swap turn") {
+                vm.conversation.speaker = 1 - session.speaker; clearLookup()
+            }.buttonStyle(.bordered)
+            paper {
+                Text("Letter from " + name(session.source)).font(.lexiconDisplay(20))
+                TextField("Word or recorded phrase", text: Binding(get: { session.draft }, set: updateDraft), axis: .vertical)
+                    .lineLimit(2...5).textFieldStyle(.roundedBorder).accessibilityIdentifier("conversation-input")
+                HStack {
+                    Button("Paste") { if let value = UIPasteboard.general.string { updateDraft(value) } }
+                    Spacer()
+                    Button("Clear") { updateDraft("") }.disabled(session.draft.isEmpty)
+                }
+                if voice { InterpreterMicrophoneView(language: session.source, onTranscript: updateDraft) }
+                Button("Find an equivalent", action: find).buttonStyle(.borderedProminent)
+                    .disabled(clean.isEmpty || session.turns.count >= conversationTurnLimit)
+                    .accessibilityIdentifier("conversation-lookup")
+                Toggle("Automatic lookup", isOn: Binding(get: { session.autoLookup }, set: { vm.conversation.autoLookup = $0 }))
+                Toggle("Pass the turn after sending", isOn: Binding(get: { session.autoAdvance }, set: { vm.conversation.autoAdvance = $0 }))
+            }
+            if session.turns.count >= conversationTurnLimit {
+                Text("This journal holds 100 turns. Save or copy it, then start a new exchange.").font(.lexiconLong(15))
+            }
+            if !submitted.isEmpty && submitted == clean {
+                Text("Choose what to send").font(.lexiconDisplay(21))
+                if lookup.matches.isEmpty { Text("No direct offline equivalent for this selection in the chosen language pair.").font(.lexiconLong(15)) }
+                ForEach(Array(lookup.matches.prefix(visibleCount)), id: \.self) { candidate in
+                    Button { accept(candidate) } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(candidate.translation.translated).font(.lexiconDisplay(19))
+                            Text(candidate.translation.sense.flatMap { $0.isEmpty ? nil : $0 } ?? "Sense not recorded").font(.lexiconLong(13))
+                            Text("Send this equivalent").font(.lexiconBody(12)).foregroundStyle(p.accent)
+                        }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                            .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
+                    }.buttonStyle(.plain).disabled(session.turns.count >= conversationTurnLimit)
+                }
+                if lookup.matches.count > visibleCount { Button("Show more equivalents") { visibleCount += 20 } }
+            }
+            if !voice {
+                Button("Open Live Voice Interpreter") { vm.openChild(ChildPage(kind: .conversation, index: 1)) }.buttonStyle(.bordered)
+            } else { Button("Back to conversation") { vm.navigateBack() } }
+            Text("Letters exchanged · " + String(session.turns.count)).font(.lexiconDisplay(22))
+            if session.turns.isEmpty { Text("Your letters will be gathered here as you exchange words.").font(.lexiconLong(15)) }
+            ForEach(Array(session.turns.enumerated().reversed()), id: \.offset) { _, turn in letter(turn) }
+            if !status.isEmpty { Text(status).font(.lexiconBody(13)) }
+            if !session.turns.isEmpty {
+                Text("The conversation stays in this app session unless you choose to save or share it.").font(.lexiconLong(14))
+                Button("Save correspondence") {
+                    vm.addNote(category: .personal, title: "Correspondence", body: conversationNote(session.turns))
+                    if let note = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: note.id)) }
+                }.buttonStyle(.bordered)
+                Button("Copy correspondence") { UIPasteboard.general.string = conversationNote(session.turns); status = "Correspondence copied." }.buttonStyle(.bordered)
+                ShareLink(item: conversationNote(session.turns)) { Label("Share correspondence", systemImage: "square.and.arrow.up") }.buttonStyle(.bordered)
+                Button("Clear correspondence", role: .destructive) { confirm = true }
+            }
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .task(id: lookupKey) {
+                guard session.autoLookup, !clean.isEmpty else { return }
+                do { try await Task.sleep(nanoseconds: 450_000_000) } catch { return }
+                guard !Task.isCancelled else { return }
+                find()
+            }
+            .onChange(of: vm.catalogInfo) { _ in if !submitted.isEmpty { find() } }
+            .confirmationDialog("Clear this correspondence?", isPresented: $confirm, titleVisibility: .visible) {
+                Button("Clear", role: .destructive) {
+                    vm.conversation.draft = ""; vm.conversation.turns = []; vm.conversation.speaker = 0
+                    clearLookup()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text("The current draft and exchanged turns will be removed. Saved notes are not affected.") }
+    }
+    private func paper<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8, content: content).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
+    }
+    private func languagePicker(first: Bool) -> some View {
+        let current = first ? session.first : session.second
+        let other = first ? session.second : session.first
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(first ? "CORRESPONDENT I" : "CORRESPONDENT II").font(.lexiconDisplay(12)).tracking(1).foregroundStyle(p.accent)
+            Menu {
+                ForEach(languages.filter { $0.code != other }) { language in
+                    Button(language.name) {
+                        if first { vm.conversation.first = language.code } else { vm.conversation.second = language.code }
+                        clearLookup()
+                    }
+                }
+            } label: {
+                HStack { Text(name(current)).font(.lexiconDisplay(19)); Spacer(); Image(systemName: "chevron.down") }
+                    .padding(10).frame(minHeight: 44).background(p.background, in: RoundedRectangle(cornerRadius: 9))
+            }
         }
     }
-
-    private func translate(_ partner: WordTranslation, source: String, target: String) {
-        let input = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !input.isEmpty else { return }
-        let candidates = reverse ? LexiconData.dictionary : vm.translationEntries(input)
-        let answers = candidates.filter {
-            $0.language.components(separatedBy: " (").first?.caseInsensitiveCompare("English") == .orderedSame
-        }.flatMap { entry in
-            vm.translationsFor(entry).filter {
-                $0.code == partner.code && (!reverse || $0.translated.caseInsensitiveCompare(input) == .orderedSame)
-            }.map { reverse ? entry.word : $0.translated }
-        }
-        var seen = Set<String>()
-        let distinct = answers.filter { seen.insert($0).inserted }
-        guard !distinct.isEmpty else { missing = true; return }
-        turns.append(Turn(source: source, original: input, target: target, translation: distinct.joined(separator: " / ")))
-        draft = ""
-        missing = false
-        reverse.toggle()
+    private func letter(_ turn: ConversationTurn) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("Correspondent " + String(turn.speaker + 1) + " · " + turn.sourceLanguage).font(.lexiconBody(12)).foregroundStyle(p.accent)
+            Text(turn.original).font(.lexiconLong(18)).textSelection(.enabled)
+            Rectangle().fill(p.border).frame(height: 1)
+            Text(turn.targetLanguage).font(.lexiconBody(12)).foregroundStyle(p.accent)
+            Text(turn.translated).font(.lexiconDisplay(23)).textSelection(.enabled)
+            if !turn.sense.isEmpty { Text(turn.sense).font(.lexiconLong(15)) }
+            Button("Speak translation") { vm.pronounce(turn.translated, language: turn.targetLanguage) }
+            Button("Speak original") { vm.pronounce(turn.original, language: turn.sourceLanguage) }
+            Button("Read dictionary record") {
+                if let entry = vm.resolveWord(turn.wordId), vm.translationsFor(entry).contains(where: { $0.id == turn.translationId }) {
+                    vm.openChild(ChildPage(kind: .translation, key: turn.translationId), word: entry)
+                } else { status = "This dictionary record is no longer available." }
+            }
+        }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(turn.speaker == 0 ? p.card : p.secondary.opacity(0.20), in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
+            .padding(turn.speaker == 0 ? .trailing : .leading, 16)
+    }
+    private func clearLookup() { submitted = ""; lookup = StudioLookup(sources: [], matches: []); visibleCount = 20; status = "" }
+    private func updateDraft(_ value: String) { vm.conversation.draft = String(value.prefix(512)); clearLookup() }
+    private func find() {
+        guard !clean.isEmpty else { return }
+        submitted = clean
+        lookup = studioLookup(vm.translationEntries(clean, sourceName: name(session.source)),
+                              source: session.source, target: session.target, languages: languages, translations: vm.translationsFor)
+    }
+    private func accept(_ candidate: StudioMatch) {
+        guard submitted == clean, let next = acceptConversationTurn(session, candidate: candidate, languages: languages) else { return }
+        vm.conversation = next; clearLookup()
     }
 }
 

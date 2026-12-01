@@ -337,3 +337,51 @@ func translationMatchesQuery(_ record: WordTranslation, query: String) -> Bool {
     return needle.isEmpty || [record.translated, record.transliteration, record.sense ?? "", record.sourceLanguage ?? ""]
         .contains { $0.localizedCaseInsensitiveContains(needle) }
 }
+
+
+struct ConversationTurn: Hashable {
+    let speaker: Int
+    let sourceLanguage: String
+    let original: String
+    let targetLanguage: String
+    let translated: String
+    let sense: String
+    let wordId: String
+    let translationId: String
+}
+struct ConversationSession: Equatable {
+    var first = "en"
+    var second = "fr"
+    var speaker = 0
+    var draft = ""
+    var autoAdvance = true
+    var autoLookup = false
+    var turns: [ConversationTurn] = []
+    var source: String { speaker == 0 ? first : second }
+    var target: String { speaker == 0 ? second : first }
+}
+let conversationTurnLimit = 100
+
+func acceptConversationTurn(_ session: ConversationSession, candidate: StudioMatch,
+                            languages: [StudioLanguage]) -> ConversationSession? {
+    let input = session.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard session.first != session.second, (0...1).contains(session.speaker), !input.isEmpty,
+          session.turns.count < conversationTurnLimit,
+          !candidate.translation.translated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+          studioLanguageCode(candidate.entry.language, languages: languages) == session.source,
+          candidate.translation.code == session.target else { return nil }
+    var next = session
+    next.turns.append(ConversationTurn(speaker: session.speaker, sourceLanguage: studioLanguageName(candidate.entry.language),
+        original: input, targetLanguage: candidate.translation.language, translated: candidate.translation.translated,
+        sense: candidate.translation.sense ?? "", wordId: candidate.entry.id, translationId: candidate.translation.id))
+    next.draft = ""
+    if next.autoAdvance { next.speaker = 1 - next.speaker }
+    return next
+}
+func conversationNote(_ turns: [ConversationTurn]) -> String {
+    turns.map { turn in
+        ["Correspondent " + String(turn.speaker + 1),
+         turn.sourceLanguage + ": " + turn.original, turn.targetLanguage + ": " + turn.translated,
+         turn.sense.isEmpty ? "" : "Recorded sense: " + turn.sense].filter { !$0.isEmpty }.joined(separator: "\n")
+    }.joined(separator: "\n\n")
+}

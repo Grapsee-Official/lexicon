@@ -15,6 +15,12 @@ import com.lexicon.data.bilingualNoteBody
 import com.lexicon.data.translationAlternatives
 import com.lexicon.data.translationSenseGroups
 import com.lexicon.data.translationMatchesQuery
+import com.lexicon.data.ConversationSession
+import com.lexicon.data.CONVERSATION_TURN_LIMIT
+import com.lexicon.data.acceptConversationTurn
+import com.lexicon.data.conversationNote
+import com.lexicon.data.StudioMatch
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.AnnotatedString
@@ -199,7 +205,7 @@ private fun StudioLanguagePicker(label: String, current: String, languages: List
                 Text(current + "  ▾", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
             }
             androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                androidx.compose.material3.DropdownMenuItem(text = { Text(auto) }, onClick = { select(""); open = false })
+                if (auto.isNotBlank()) androidx.compose.material3.DropdownMenuItem(text = { Text(auto) }, onClick = { select(""); open = false })
                 languages.forEach { language ->
                     androidx.compose.material3.DropdownMenuItem(text = { Text(language.name) }, onClick = { select(language.code); open = false })
                 }
@@ -209,82 +215,153 @@ private fun StudioLanguagePicker(label: String, current: String, languages: List
 }
 
 @Composable
-internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, card: Color, voice: Boolean) {
-    val languages = remember {
-        LexiconData.dictionary.flatMap { entry -> LexiconData.translationsFor(entry) }
-            .distinctBy { it.code }.sortedBy { it.language }
+internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Color, card: Color, rule: Color, voice: Boolean) {
+    val state by vm.uiState.collectAsState()
+    val session = state.conversation
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val languages = remember(state.catalogInfo) {
+        (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code, it.name) } +
+            listOf(StudioLanguage("en", "English")) + LexiconData.thirtySixLanguages.map { StudioLanguage(it.second, it.first) })
+            .distinctBy { it.code }.sortedBy { it.name }
     }
-    if (languages.isEmpty()) {
-        ChildParagraph("No conversation languages are installed.", ink)
-        return
+    fun name(code: String) = languages.firstOrNull { it.code == code }?.name ?: code
+    var submitted by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    var visibleCount by rememberSaveable { mutableStateOf(20) }
+    val sourceLanguage = name(session.source)
+    val targetLanguage = name(session.target)
+    val clean = session.draft.trim()
+    val matches = remember(submitted, session.source, session.target, clean, state.catalogInfo) {
+        if (submitted.isBlank() || submitted != clean) emptyList()
+        else studioLookup(vm.translationEntries(submitted, sourceLanguage), session.source, session.target,
+            languages, vm::translationsFor).matches
     }
-    var code by rememberSaveable { mutableStateOf(languages.first().code) }
-    val partner = languages.firstOrNull { it.code == code } ?: languages.first()
-    var reverse by rememberSaveable { mutableStateOf(false) }
-    var draft by rememberSaveable { mutableStateOf("") }
-    var turns by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
-    var missing by rememberSaveable { mutableStateOf(false) }
-    var expanded by remember { mutableStateOf(false) }
-    val sourceLanguage = if (reverse) partner.language else "English"
-    val targetLanguage = if (reverse) "English" else partner.language
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box {
-            OutlinedButton(onClick = { expanded = true }) { Text("Partner language: " + partner.language) }
-            androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                languages.forEach { language ->
-                    androidx.compose.material3.DropdownMenuItem(
-                        text = { Text(language.language) },
-                        onClick = { code = language.code; expanded = false; missing = false },
-                    )
+    fun updateDraft(text: String) {
+        submitted = ""; status = ""; visibleCount = 20
+        vm.editConversation { it.copy(draft = text.take(512)) }
+    }
+    fun chooseSide(speaker: Int) {
+        submitted = ""; status = ""
+        vm.editConversation { it.copy(speaker = speaker) }
+    }
+    fun chooseLanguage(first: Boolean, code: String) {
+        submitted = ""; status = ""; visibleCount = 20
+        vm.editConversation { current ->
+            if (first && code != current.second) current.copy(first = code)
+            else if (!first && code != current.first) current.copy(second = code)
+            else current
+        }
+    }
+    fun accept(match: StudioMatch) {
+        val updated = acceptConversationTurn(session, match, languages) ?: return
+        vm.editConversation { if (it == session) updated else it }
+        submitted = ""; status = ""; visibleCount = 20
+    }
+    LaunchedEffect(clean, session.source, session.target, session.autoLookup) {
+        submitted = ""
+        if (session.autoLookup && clean.isNotBlank()) {
+            delay(450)
+            submitted = clean
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(if (voice) "THE LANTERN ROOM" else "THE CORRESPONDENCE JOURNAL",
+            color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.4.sp)
+        ChildParagraph("On-device dictionary turns. Choose a recorded equivalent before sending; full sentence translation is not available.", ink)
+        Column(Modifier.fillMaxWidth().border(1.dp, rule, RoundedCornerShape(12.dp)).background(card, RoundedCornerShape(12.dp)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            StudioLanguagePicker("Correspondent I", name(session.first), languages.filter { it.code != session.second }, "", ink, accent) { chooseLanguage(true, it) }
+            StudioLanguagePicker("Correspondent II", name(session.second), languages.filter { it.code != session.first }, "", ink, accent) { chooseLanguage(false, it) }
+        }
+        OutlinedButton(onClick = { chooseSide(1 - session.speaker) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text("Writing now: $sourceLanguage → $targetLanguage · Swap turn")
+        }
+        Column(Modifier.fillMaxWidth().border(1.dp, rule, RoundedCornerShape(12.dp)).background(card, RoundedCornerShape(12.dp)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Letter from " + sourceLanguage, color = ink, fontFamily = DisplayFontFamily, fontSize = 20.sp)
+            OutlinedTextField(session.draft, ::updateDraft, label = { Text("Word or recorded phrase") },
+                modifier = Modifier.fillMaxWidth().testTag("conversation-input"), minLines = 2, maxLines = 5)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { clipboard.getText()?.text?.let(::updateDraft) }) { Text("Paste") }
+                TextButton(onClick = { updateDraft("") }, enabled = session.draft.isNotEmpty()) { Text("Clear") }
+            }
+            if (voice) InterpreterMicrophone(session.source, ::updateDraft)
+            Button(onClick = { submitted = clean; visibleCount = 20 },
+                enabled = clean.isNotEmpty() && session.turns.size < CONVERSATION_TURN_LIMIT,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("conversation-lookup")) { Text("Find an equivalent") }
+            TextButton(onClick = { vm.editConversation { it.copy(autoLookup = !it.autoLookup) } }) {
+                Text("Automatic lookup: " + if (session.autoLookup) "On" else "Off")
+            }
+            TextButton(onClick = { vm.editConversation { it.copy(autoAdvance = !it.autoAdvance) } }) {
+                Text("Pass the turn after sending: " + if (session.autoAdvance) "On" else "Off")
+            }
+        }
+        if (session.turns.size >= CONVERSATION_TURN_LIMIT) ChildParagraph("This journal holds 100 turns. Save or copy it, then start a new exchange.", ink)
+        if (submitted == clean && submitted.isNotBlank()) {
+            Text("Choose what to send", color = ink, fontFamily = DisplayFontFamily, fontSize = 21.sp)
+            if (matches.isEmpty()) ChildParagraph("No direct offline equivalent for this selection in the chosen language pair.", ink)
+            matches.take(visibleCount).forEach { candidate ->
+                OutlinedButton(onClick = { accept(candidate) }, enabled = session.turns.size < CONVERSATION_TURN_LIMIT,
+                    modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(candidate.translation.translated, color = ink, fontFamily = DisplayFontFamily, fontSize = 19.sp)
+                        Text(candidate.translation.sense.ifBlank { "Sense not recorded" }, color = ink, fontFamily = LongFontFamily, fontSize = 13.sp)
+                        Text("Send this equivalent", color = accent, fontSize = 12.sp)
+                    }
                 }
             }
+            if (matches.size > visibleCount) TextButton(onClick = { visibleCount += 20 }) { Text("Show more equivalents") }
         }
-        OutlinedButton(onClick = { reverse = !reverse; missing = false }) {
-            Text("$sourceLanguage → $targetLanguage · Swap")
-        }
-        OutlinedTextField(
-            value = draft,
-            onValueChange = { draft = it; missing = false },
-            label = { Text("Word in $sourceLanguage") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Button(enabled = draft.isNotBlank(), onClick = {
-            val input = draft.trim()
-            val candidates = if (reverse) LexiconData.dictionary else vm.translationEntries(input)
-            val answers = candidates.filter { it.language.substringBefore(" (").equals("English", ignoreCase = true) }
-                .flatMap { entry ->
-                    vm.translationsFor(entry).filter { match ->
-                        match.code == partner.code && (!reverse || match.translated.equals(input, ignoreCase = true))
-                    }.map { match -> if (reverse) entry.word else match.translated }
-                }.distinct()
-            if (answers.isEmpty()) missing = true
-            else {
-                turns = ArrayList(turns + listOf(sourceLanguage, input, targetLanguage, answers.joinToString(" / ")))
-                draft = ""
-                reverse = !reverse
-                missing = false
-            }
-        }) { Text("Translate turn") }
-        if (voice) {
-            InterpreterMicrophone(if (reverse) partner.code else "en") { draft = it; missing = false }
-        } else {
-            TextButton(onClick = { vm.openChild(ChildPage(ChildKind.CONVERSATION, index = 1)) }) {
-                Text("Open Live Voice Interpreter")
+        if (!voice) OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.CONVERSATION, index = 1)) }, modifier = Modifier.fillMaxWidth()) { Text("Open Live Voice Interpreter") }
+        else TextButton(onClick = { vm.navigateBack() }) { Text("Back to conversation") }
+        Text("Letters exchanged · " + session.turns.size, color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
+        if (session.turns.isEmpty()) ChildParagraph("Your letters will be gathered here as you exchange words.", ink)
+        session.turns.asReversed().forEach { turn ->
+            val margin = if (turn.speaker == 0) Modifier.padding(end = 16.dp) else Modifier.padding(start = 16.dp)
+            val paper = if (turn.speaker == 0) card else if (state.isDark) Color(0xFF334A5E).copy(alpha = .46f) else Color(0xFF657D5A).copy(alpha = .10f)
+            Column(Modifier.fillMaxWidth().then(margin).background(paper, RoundedCornerShape(12.dp))
+                .border(1.dp, rule, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Correspondent " + (turn.speaker + 1) + " · " + turn.sourceLanguage, color = accent, fontSize = 12.sp)
+                SelectionContainer { Text(turn.original, color = ink, fontFamily = LongFontFamily, fontSize = 18.sp) }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(rule))
+                Text(turn.targetLanguage, color = accent, fontSize = 12.sp)
+                SelectionContainer { Text(turn.translated, color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp) }
+                if (turn.sense.isNotBlank()) ChildParagraph(turn.sense, ink)
+                TextButton(onClick = { vm.pronounce(turn.translated, turn.targetLanguage) }) { Text("Speak translation") }
+                TextButton(onClick = { vm.pronounce(turn.original, turn.sourceLanguage) }) { Text("Speak original") }
+                TextButton(onClick = {
+                    val entry = vm.resolveWord(turn.wordId)
+                    if (entry != null && vm.translationsFor(entry).any { it.identity == turn.translationId })
+                        vm.openChild(ChildPage(ChildKind.TRANSLATION, turn.translationId), entry)
+                    else status = "This dictionary record is no longer available."
+                }) { Text("Read dictionary record") }
             }
         }
-        if (missing) ChildParagraph("No offline match for this word and language pair.", ink)
-        if (turns.isNotEmpty()) {
-            Text("Conversation", color = ink, fontFamily = DisplayFontFamily, fontSize = 20.sp)
-            turns.chunked(4).asReversed().forEach { turn ->
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(card).padding(12.dp)) {
-                    Text(turn[0] + " · " + turn[1], color = ink)
-                    SelectionContainer { Text(turn[3], color = ink, fontFamily = LongFontFamily) }
-                    TextButton(onClick = { vm.pronounce(turn[3], turn[2]) }) { Text("Speak in " + turn[2]) }
-                }
-            }
+        if (status.isNotBlank()) ChildParagraph(status, ink)
+        if (session.turns.isNotEmpty()) {
+            ChildParagraph("The conversation stays in this app session unless you choose to save or share it.", ink)
+            OutlinedButton(onClick = {
+                vm.addNote(NoteCategory.PERSONAL, "Correspondence", conversationNote(session.turns))
+                vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Save correspondence") }
+            OutlinedButton(onClick = { clipboard.setText(AnnotatedString(conversationNote(session.turns))); status = "Correspondence copied." }, modifier = Modifier.fillMaxWidth()) { Text("Copy correspondence") }
+            OutlinedButton(onClick = {
+                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"; putExtra(Intent.EXTRA_TEXT, conversationNote(session.turns))
+                }, "Share correspondence"))
+            }, modifier = Modifier.fillMaxWidth()) { Text("Share correspondence") }
+            TextButton(onClick = { confirm = true }) { Text("Clear correspondence") }
         }
     }
+    if (confirm) androidx.compose.material3.AlertDialog(onDismissRequest = { confirm = false },
+        title = { Text("Clear this correspondence?") }, text = { Text("The current draft and exchanged turns will be removed. Saved notes are not affected.") },
+        confirmButton = { TextButton(onClick = {
+            vm.editConversation { it.copy(draft = "", turns = emptyList(), speaker = 0) }
+            submitted = ""; status = ""; confirm = false
+        }) { Text("Clear") } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
 }
 
 @Composable

@@ -38,6 +38,7 @@ final class LexiconViewModel: ObservableObject {
     private var readingAnchors: [UUID: String] = [:]
     private var studioSessions: [UUID: StudioSession] = [:]
     @Published var browse = BrowseState()
+    @Published var conversation = ConversationSession()
 
     @Published var selectedWord: WordEntry? = nil
     @Published var detailWord: WordEntry = LexiconData.serendipityEntry

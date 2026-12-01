@@ -83,6 +83,7 @@ data class LexiconUiState(
     val isOfflinePackReady: Boolean = true,
     val catalogInfo: CatalogInfo? = null,
     val catalogLoading: Boolean = false,
+    val conversation: ConversationSession = ConversationSession(),
     val isLoading: Boolean = false,
     val errorBanner: String? = null,
     val isDark: Boolean = false,
@@ -92,6 +93,10 @@ class LexiconViewModel : ViewModel() {
 
     private val _uiState = MutableStateFlow(LexiconUiState())
     val uiState: StateFlow<LexiconUiState> = _uiState.asStateFlow()
+
+    fun editConversation(update: (ConversationSession) -> ConversationSession) {
+        _uiState.update { it.copy(conversation = update(it.conversation)) }
+    }
 
     private var prefs: LexiconPrefs? = null
     private var catalog: OfflineCatalog? = null

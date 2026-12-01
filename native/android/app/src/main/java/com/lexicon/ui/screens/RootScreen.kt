@@ -323,7 +323,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.SETTINGS, ChildKind.ONBOARDING -> ""
         ChildKind.READING_LIBRARY -> if (page.index == 0) "Your books and documents" else ""
         ChildKind.WRITING_STUDIO, ChildKind.DRAFT_EDITOR -> "A quiet place to write"
-        ChildKind.CONVERSATION -> "Take turns looking up words"
+        ChildKind.CONVERSATION -> if (page.index == 1) "Speak, review, and choose an equivalent" else "An exchange of words, letter by letter."
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
             0 -> "Two languages, one quiet desk."
             3 -> "Import a plain-text document for offline reading"
@@ -760,7 +760,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 }
             }
             ChildKind.DRAFT_EDITOR -> item { WritingDraftForm(vm, ink, page.key) }
-            ChildKind.CONVERSATION -> item { ConversationTranslator(vm, ink, card, voice = page.index == 1) }
+            ChildKind.CONVERSATION -> item { ConversationTranslator(vm, ink, accent, card, rule, voice = page.index == 1) }
             ChildKind.TRANSLATION_STUDIO -> if (page.index in 5..6) {
                 item { SelectedTextCompanion(vm, page.key, ink, shared = page.index == 6) }
             } else if (page.index == 4) {

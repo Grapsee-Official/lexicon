@@ -430,7 +430,7 @@ private struct ChildReadingScreen: View {
         case .settings, .onboarding: return ""
         case .readingLibrary: return page.index == 0 ? "Your books and documents" : ""
         case .writingStudio, .draftEditor: return "A quiet place to write"
-        case .conversation: return "Take turns looking up words"
+        case .conversation: return page.index == 1 ? "Speak, review, and choose an equivalent" : "An exchange of words, letter by letter."
         case .translationStudio:
             if page.index == 3 { return "Import a plain-text document for offline reading" }
             if page.index == 4 { return "Your recent offline word translations" }
