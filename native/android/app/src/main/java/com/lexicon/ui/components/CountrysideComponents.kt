@@ -290,7 +290,7 @@ fun CountrysideSearchPill(
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
+    val capture = if (showCameraMic || showMicOnly) rememberSearchInputActions(onValueChange) else null
     val bg = if (isDark) DarkCard.copy(alpha = 0.96f) else SearchPillLight
     val border = if (isDark) DarkChipBorder else OldWoodGold.copy(alpha = 0.22f)
     val iconTint = if (isDark) DarkAccent else DeepForest.copy(alpha = 0.65f)
@@ -368,17 +368,16 @@ fun CountrysideSearchPill(
         }
 
         if (showCameraMic) {
-            Icon(Icons.Outlined.CameraAlt, contentDescription = "Scan word", tint = iconTint, modifier = Modifier.size(17.dp))
-            Icon(Icons.Outlined.Mic, contentDescription = "Voice search", tint = iconTint, modifier = Modifier.size(17.dp))
+            Icon(Icons.Outlined.CameraAlt, contentDescription = "Scan word", tint = iconTint,
+                modifier = Modifier.size(17.dp).clickable(role = Role.Button) { capture?.camera() })
+            Icon(Icons.Outlined.Mic, contentDescription = "On-device voice search", tint = iconTint,
+                modifier = Modifier.size(17.dp).clickable(role = Role.Button) { capture?.voice() })
         } else if (showMicOnly) {
             Icon(
                 Icons.Outlined.Mic,
-                contentDescription = "Open keyboard for voice dictation",
+                contentDescription = "On-device voice search",
                 tint = iconTint,
-                modifier = Modifier.size(26.dp).clickable(role = Role.Button) {
-                    focusRequester.requestFocus()
-                    keyboard?.show()
-                },
+                modifier = Modifier.size(26.dp).clickable(role = Role.Button) { capture?.voice() },
             )
         }
 

@@ -100,6 +100,9 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.material)
 
+    // Bundled Latin-script OCR: no image upload or model download at runtime.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+
     debugImplementation(libs.androidx.ui.tooling)
 
     // Native dictionary contract regressions run under testReleaseUnitTest.

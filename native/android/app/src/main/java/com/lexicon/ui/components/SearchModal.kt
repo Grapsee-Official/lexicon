@@ -271,6 +271,7 @@ private fun SearchTopBar(
     onSubmit: () -> Unit,
     focusRequester: FocusRequester,
 ) {
+    val capture = rememberSearchInputActions(onQueryChange)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -360,7 +361,7 @@ private fun SearchTopBar(
                     .clip(CircleShape)
                     .iconButton(AccessibilityAudit.Descriptions.Mic)
                     .enforceTouchTarget()
-                    .clickable(role = Role.Button) { /* TODO: voice search */ },
+                    .clickable(role = Role.Button) { capture.voice() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -376,7 +377,7 @@ private fun SearchTopBar(
                     .clip(CircleShape)
                     .iconButton(AccessibilityAudit.Descriptions.Camera)
                     .enforceTouchTarget()
-                    .clickable(role = Role.Button) { /* TODO: image search */ },
+                    .clickable(role = Role.Button) { capture.camera() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
