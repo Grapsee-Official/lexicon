@@ -1,5 +1,8 @@
 package com.lexicon.ui.screens
 
+import com.lexicon.data.ChildPage
+import com.lexicon.data.ChildKind
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -169,7 +172,7 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                 subtitle = "Save, organize and revisit your favorite words.",
                 illustrationBase = "ill_hero_cottage",
                 isDark = isDark,
-                onHistoryClick = { viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY) },
+                onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
                 onLogoToggleTheme = { viewModel.toggleTheme() },
                 heroHeight = 142.dp,
                 bottomContent = {
@@ -462,7 +465,7 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
                 subtitle = "Capture thoughts, meanings and your language journey.",
                 illustrationBase = "ill_hero_notes",
                 isDark = isDark,
-                onHistoryClick = { viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY) },
+                onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
                 onLogoToggleTheme = { viewModel.toggleTheme() },
                 heroHeight = 144.dp,
                 bottomContent = {
@@ -551,11 +554,7 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
                                             .clip(RoundedCornerShape(16.dp))
                                             .background(cardBg)
                                             .border(1.dp, border, RoundedCornerShape(16.dp))
-                                            .clickable {
-                                                editorTitle = note.title
-                                                editorBody = note.body
-                                                editingNote = note
-                                            },
+                                            .clickable { viewModel.openChild(ChildPage(ChildKind.NOTE, note.id)) },
                                     ) {
                                         CountrysidePainting(
                                             rememberCountrysidePainter(artRes, 112.dp),
@@ -820,7 +819,7 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
                 subtitle = "Learn, practice and grow one word at a time.",
                 illustrationBase = "ill_hero_cottage",
                 isDark = isDark,
-                onHistoryClick = { viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY) },
+                onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
                 onLogoToggleTheme = { viewModel.toggleTheme() },
                 heroHeight = 142.dp,
                 bottomContent = {
@@ -892,10 +891,12 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
                     isDark = isDark,
                     actionLabel = "View details",
                     onAction = {
-                        practicingListId = state.studyLists.firstOrNull {
+                        state.studyLists.firstOrNull {
                             it.wordIds.isNotEmpty() && it.completedWords < it.wordIds.size
-                        }?.id
-                        answerRevealed = false
+                        }?.let {
+                            viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, it.id))
+                            viewModel.openChild(ChildPage(ChildKind.PRACTICE, it.id))
+                        }
                     },
                 )
                 Row(
@@ -1000,7 +1001,7 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(cardBg)
                                     .border(1.dp, border, RoundedCornerShape(14.dp))
-                                    .clickable(role = Role.Button) { readingListId = sl.id }
+                                    .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, sl.id)) }
                                     .padding(5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -1023,7 +1024,7 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
                                 Box(
                                     modifier = Modifier
                                         .size(44.dp)
-                                        .clickable(role = Role.Button) { practicingListId = sl.id; answerRevealed = false },
+                                        .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, sl.id)); viewModel.openChild(ChildPage(ChildKind.PRACTICE, sl.id)) },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Box(Modifier.size(26.dp).clip(CircleShape).background(if (isDark) DarkAccent else BrandGreen), contentAlignment = Alignment.Center) {
@@ -1290,7 +1291,7 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                 subtitle = "Start with a template, or create your own.",
                 illustrationBase = "ill_hero_cottage",
                 isDark = isDark,
-                onHistoryClick = { viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY) },
+                onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
                 onLogoToggleTheme = { viewModel.toggleTheme() },
                 heroHeight = 142.dp,
                 bottomContent = {
@@ -1371,11 +1372,7 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                                         .clip(RoundedCornerShape(16.dp))
                                         .background(cardBg)
                                         .border(1.dp, border, RoundedCornerShape(16.dp))
-                                        .clickable {
-                                            templateNoteTitle = tpl.title
-                                            templateNoteBody = tpl.sampleWords.joinToString(", ").ifBlank { tpl.subtitle }
-                                            templateForNote = tpl
-                                        },
+                                        .clickable { viewModel.openChild(ChildPage(ChildKind.TEMPLATE, tpl.id)) },
                                 ) {
                                     // Preserve the original 370:152 painting at every width.
                                     Box(modifier = Modifier.fillMaxWidth().aspectRatio(370f / 152f)) {
@@ -1648,7 +1645,7 @@ fun SearchDiscoveryScreen(viewModel: LexiconViewModel) {
                 subtitle = "Find any word, explore its meaning, and discover more.",
                 illustrationBase = "ill_hero_cottage",
                 isDark = isDark,
-                onHistoryClick = { viewModel.navigate(ScreenRoute.DICTIONARY_HOME) },
+                onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
                 onLogoToggleTheme = { viewModel.toggleTheme() },
                 heroHeight = 142.dp,
                 bottomContent = {

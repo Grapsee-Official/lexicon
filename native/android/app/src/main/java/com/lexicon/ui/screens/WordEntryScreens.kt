@@ -1,5 +1,8 @@
 package com.lexicon.ui.screens
 
+import com.lexicon.data.ChildPage
+import com.lexicon.data.ChildKind
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -134,7 +137,7 @@ fun WordDetailProfileScreen(viewModel: LexiconViewModel) {
         item(key = "dictionary_heading") {
             Box {
                 CountrysideHeroHeader("Dictionary", "", "ill_hero_cottage", dark,
-                    onHistoryClick = { viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY) },
+                    onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
                     onBack = { viewModel.navigateBack() })
             }
         }
@@ -186,11 +189,12 @@ fun WordDetailProfileScreen(viewModel: LexiconViewModel) {
         }
         val sections = listOf("Synonyms" to word.synonyms.joinToString(", "),
             "Antonyms" to word.antonyms.joinToString(", "), "Etymology" to word.etymology,
-            "Meanings" to word.definitions.drop(1).joinToString("\n"))
+            "Meanings" to word.definitions.joinToString("\n"))
         sections.filter { it.second.isNotBlank() }.forEach { (title, body) ->
             item(key = title) {
                 Row(Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(shape).background(card)
-                    .border(1.dp, rule, shape).padding(13.dp),
+                    .border(1.dp, rule, shape)
+                    .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, title), word) }.padding(13.dp),
                     horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     LeafSprig(color = accent, modifier = Modifier.size(19.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -202,7 +206,8 @@ fun WordDetailProfileScreen(viewModel: LexiconViewModel) {
         }
         if (word.examples.isNotEmpty()) item(key = "examples") {
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BotanicalSectionTitle("Usage Examples", dark, actionLabel = null)
+                BotanicalSectionTitle("Usage Examples", dark, actionLabel = "Read all",
+                    onAction = { viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, "Usage Examples"), word) })
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val large = maxWidth < 280.dp || androidx.compose.ui.platform.LocalConfiguration.current.fontScale >= 1.3f
                     val art = rememberCountrysidePainter(resolveCountrysideDrawable("ill_books_daisies", dark, "study-books"), maxWidth * .40f)
@@ -215,8 +220,12 @@ fun WordDetailProfileScreen(viewModel: LexiconViewModel) {
                             }
                         }
                         Column(Modifier.fillMaxWidth(if (large) 1f else .58f).heightIn(min = if (large) 0.dp else if (word.examples.size > 1) exampleArtHeight else 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            word.examples.forEach { example ->
-                                Row(Modifier.fillMaxWidth().clip(shape).background(card).border(1.dp, rule, shape).padding(11.dp),
+                            word.examples.forEachIndexed { index, example ->
+                                Row(Modifier.fillMaxWidth().clip(shape).background(card).border(1.dp, rule, shape)
+                                    .clickable(role = Role.Button) {
+                                        viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, "Usage Examples"), word)
+                                        viewModel.openChild(ChildPage(ChildKind.WORD_PASSAGE, "Usage Examples", index), word)
+                                    }.padding(11.dp),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text("“", color = accent, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 22.sp))
                                     Text(example, color = ink, modifier = Modifier.weight(1f),
@@ -237,7 +246,7 @@ fun WordDetailProfileScreen(viewModel: LexiconViewModel) {
         item(key = "explore") {
             Row(Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(shape).border(1.dp, rule, shape)
                 .clickable { viewModel.openWordExpanded(word) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Explore translations across 36 languages", color = ink, modifier = Modifier.weight(1f))
+                Text("Explore available translations", color = ink, modifier = Modifier.weight(1f))
                 Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = accent)
             }
         }
@@ -648,7 +657,7 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Language, contentDescription = null, tint = if (isDark) DarkAccent else BrandGreen, modifier = Modifier.size(17.dp))
                     Text(
-                        text = "Explore Translations Across 36 Languages",
+                        text = "Explore available translations",
                         color = fg,
                         style = TextStyle(fontFamily = BodyFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp),
                     )
@@ -702,7 +711,7 @@ fun SearchResultsScreen(viewModel: LexiconViewModel) {
                 subtitle = "Look up any word and explore its full meaning.",
                 illustrationBase = "ill_hero_cottage",
                 isDark = isDark,
-                onHistoryClick = { viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY) },
+                onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
                 onLogoToggleTheme = { viewModel.toggleTheme() },
                 heroHeight = 148.dp,
             )
@@ -854,7 +863,7 @@ fun SearchResultsScreen(viewModel: LexiconViewModel) {
                         accent = accent,
                         fg = fg,
                         muted = muted,
-                        onClick = { viewModel.openWord(primaryWord) },
+                        onClick = { viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, "Synonyms"), primaryWord) },
                     )
                     ResultDetailRow(
                         label = "Antonyms",
@@ -862,7 +871,7 @@ fun SearchResultsScreen(viewModel: LexiconViewModel) {
                         accent = accent,
                         fg = fg,
                         muted = muted,
-                        onClick = { viewModel.openWord(primaryWord) },
+                        onClick = { viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, "Antonyms"), primaryWord) },
                     )
                     ResultDetailRow(
                         label = "Etymology",
@@ -870,7 +879,7 @@ fun SearchResultsScreen(viewModel: LexiconViewModel) {
                         accent = accent,
                         fg = fg,
                         muted = muted,
-                        onClick = { viewModel.openWord(primaryWord) },
+                        onClick = { viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, "Etymology"), primaryWord) },
                     )
 
                     if (primaryWord.relatedWords.isNotEmpty()) {
@@ -1055,7 +1064,7 @@ fun ExpandedExplorationScreen(viewModel: LexiconViewModel) {
                 subtitle = "Look up any word, anytime.",
                 illustrationBase = "ill_hero_cottage",
                 isDark = isDark,
-                onHistoryClick = { viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY) },
+                onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
                 onLogoToggleTheme = { viewModel.toggleTheme() },
                 heroHeight = 142.dp,
             )
@@ -1190,10 +1199,12 @@ fun ExpandedExplorationScreen(viewModel: LexiconViewModel) {
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(bg.copy(alpha = 0.65f))
                                     .border(1.dp, border, RoundedCornerShape(10.dp))
+                                    .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.TRANSLATION, tr.code), word) }
+                                    .heightIn(min = 44.dp)
                                     .padding(horizontal = 9.dp, vertical = 6.dp),
                             ) {
                                 Text("${tr.language} (${tr.code.uppercase()})", color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 9.sp))
-                                Text(tr.translated, color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(tr.translated, color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 12.sp))
                             }
                         }
                     }
@@ -1205,17 +1216,17 @@ fun ExpandedExplorationScreen(viewModel: LexiconViewModel) {
         item(key = "recently_searched") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BotanicalSectionTitle(
-                    title = "Recently Searched",
+                    title = "Recently viewed",
                     isDark = isDark,
                     actionLabel = "View all",
-                    onAction = { viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY) },
+                    onAction = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    listOf("serendipity", "nostalgia", "eloquence").forEach { id ->
+                    state.recentlyViewedIds.forEach { id ->
                         val entry = LexiconData.getWordById(id) ?: return@forEach
                         Row(
                             modifier = Modifier

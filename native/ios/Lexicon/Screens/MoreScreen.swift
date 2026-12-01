@@ -60,8 +60,8 @@ struct MoreScreen: View {
                     SettingsRowSpec(
                         icon: "globe",
                         label: "Language pairs",
-                        value: "\(LexiconData.translationsFor(LexiconData.serendipityEntry).count) samples",
-                        action: { vm.navigate(to: .expandedExploration, word: LexiconData.serendipityEntry, expand36: true) }
+                        value: "Browse",
+                        action: { vm.openChild(ChildPage(kind: .languages)) }
                     ),
                     SettingsRowSpec(
                         icon: "externaldrive",

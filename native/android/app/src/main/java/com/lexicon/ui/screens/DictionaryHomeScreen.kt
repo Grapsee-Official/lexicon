@@ -1,5 +1,8 @@
 package com.lexicon.ui.screens
 
+import com.lexicon.data.ChildPage
+import com.lexicon.data.ChildKind
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -49,7 +52,7 @@ fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
             CountrysideHeroHeader(
                 title = "Dictionary", subtitle = "Look up any word, anytime.",
                 illustrationBase = "ill_hero_cottage", isDark = dark,
-                onHistoryClick = { viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY) },
+                onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
                 onLogoToggleTheme = { viewModel.toggleTheme() }, heroHeight = 148.dp,
                 bottomContent = {
                     CountrysideSearchPill(
@@ -111,7 +114,7 @@ fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
                 BotanicalSectionTitle(
                     title = "Recently Searched", isDark = dark,
                     actionLabel = "View all",
-                    onAction = { viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY) },
+                    onAction = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 Column(

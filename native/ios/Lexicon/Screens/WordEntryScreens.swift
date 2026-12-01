@@ -30,7 +30,7 @@ struct WordDetailProfileScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 9) {
                 CountrysideHeroHeader(title: "Dictionary", subtitle: "", illustrationBase: "ill-hero-cottage",
-                    onHistoryClick: { vm.navigate(to: .searchDiscovery) }, onBack: { vm.navigateBack() })
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) }, onBack: { vm.navigateBack() })
                 VStack(alignment: .leading, spacing: 7) {
                     let artHeight = min(260, max(130, (pageWidth - 36) * 0.47))
                     ZStack(alignment: .trailing) {
@@ -75,14 +75,17 @@ struct WordDetailProfileScreen: View {
                 }.padding(.horizontal, 18)
                 let sections = [("Synonyms", word.synonyms.joined(separator: ", ")),
                     ("Antonyms", word.antonyms.joined(separator: ", ")), ("Etymology", word.etymology),
-                    ("Meanings", word.definitions.dropFirst().joined(separator: "\n"))]
+                    ("Meanings", word.definitions.joined(separator: "\n"))]
                 ForEach(sections.indices, id: \.self) { i in
                     if !sections[i].1.isEmpty {
-                        readingCard(sections[i].0, sections[i].1, p: p, ink: ink, rule: rule)
+                        Button { vm.openChild(ChildPage(kind: .wordSection, key: sections[i].0), word: word) } label: {
+                            readingCard(sections[i].0, sections[i].1, p: p, ink: ink, rule: rule)
+                        }.buttonStyle(.plain)
                     }
                 }
                 if !word.examples.isEmpty {
-                    BotanicalSectionTitle(title: "Usage Examples", actionLabel: nil)
+                    BotanicalSectionTitle(title: "Usage Examples", actionLabel: "Read all",
+                        onAction: { vm.openChild(ChildPage(kind: .wordSection, key: "Usage Examples"), word: word) })
                     ZStack(alignment: .bottomTrailing) {
 
                         VStack(spacing: 6) {
@@ -119,7 +122,7 @@ struct WordDetailProfileScreen: View {
                     .padding(.horizontal, 18)
                 Button { vm.openWordExpanded(word) } label: {
                     HStack {
-                        Text("Explore translations across 36 languages").font(.lexiconBody(12))
+                        Text("Explore available translations").font(.lexiconBody(12))
                         Spacer()
                         Image(systemName: "arrow.right")
                     }.foregroundStyle(ink).padding(12)
@@ -334,7 +337,7 @@ private struct IllustratedDailyWordScreen: View {
                     HStack {
                         Image(systemName: "globe")
                             .foregroundStyle(p.primary)
-                        Text("Explore Translations Across 36 Languages")
+                        Text("Explore available translations")
                             .font(.lexiconBody(12, weight: .medium))
                             .foregroundStyle(p.foreground)
                         Spacer()
@@ -476,7 +479,7 @@ struct SearchResultsScreen: View {
                     title: "Dictionary\nSearch",
                     subtitle: "Look up any word and explore its full meaning.",
                     illustrationBase: "ill-hero-cottage",
-                    onHistoryClick: { vm.navigate(to: .searchDiscovery) },
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 146
                 )
@@ -581,9 +584,9 @@ struct SearchResultsScreen: View {
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
 
-                        resultRow(title: "Synonyms", value: w.synonyms.joined(separator: ", "), p: p) { vm.openWord(w) }
-                        resultRow(title: "Antonyms", value: w.antonyms.isEmpty ? "—" : w.antonyms.joined(separator: ", "), p: p) { vm.openWord(w) }
-                        resultRow(title: "Etymology", value: w.etymology, p: p) { vm.openWord(w) }
+                        resultRow(title: "Synonyms", value: w.synonyms.joined(separator: ", "), p: p) { vm.openChild(ChildPage(kind: .wordSection, key: "Synonyms"), word: w) }
+                        resultRow(title: "Antonyms", value: w.antonyms.isEmpty ? "—" : w.antonyms.joined(separator: ", "), p: p) { vm.openChild(ChildPage(kind: .wordSection, key: "Antonyms"), word: w) }
+                        resultRow(title: "Etymology", value: w.etymology, p: p) { vm.openChild(ChildPage(kind: .wordSection, key: "Etymology"), word: w) }
 
                         if !w.relatedWords.isEmpty {
                             VStack(alignment: .leading, spacing: 6) {
@@ -784,7 +787,7 @@ struct ExpandedExplorationScreen: View {
                     title: "Dictionary",
                     subtitle: "Look up any word, anytime.",
                     illustrationBase: "ill-hero-cottage",
-                    onHistoryClick: { vm.navigate(to: .searchDiscovery) },
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 140
                 )
@@ -873,6 +876,7 @@ struct ExpandedExplorationScreen: View {
                     // Adaptive columns preserve the complete word on narrow iPhones.
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 7)], spacing: 7) {
                         ForEach(slice) { tr in
+                            Button { vm.openChild(ChildPage(kind: .translation, key: tr.code), word: word) } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(tr.language) (\(tr.code.uppercased()))")
                                     .font(.lexiconBody(9))
@@ -880,7 +884,7 @@ struct ExpandedExplorationScreen: View {
                                 Text(tr.translated)
                                     .font(.lexiconDisplay(12))
                                     .foregroundStyle(p.foreground)
-                                    .lineLimit(1)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                             .padding(.horizontal, 9)
                             .padding(.vertical, 6)
@@ -888,6 +892,7 @@ struct ExpandedExplorationScreen: View {
                             .background(p.background.opacity(0.65))
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(p.border, lineWidth: 1))
+                            }.buttonStyle(.plain).frame(minHeight: 44)
                         }
                     }
                 }
@@ -900,12 +905,12 @@ struct ExpandedExplorationScreen: View {
                 // Recently Searched
                 VStack(spacing: 7) {
                     BotanicalSectionTitle(
-                        title: "Recently Searched",
+                        title: "Recently viewed",
                         actionLabel: "View all",
-                        onAction: { vm.navigate(to: .searchDiscovery) }
+                        onAction: { vm.openChild(ChildPage(kind: .history)) }
                     )
                     VStack(spacing: 7) {
-                        ForEach(["serendipity", "nostalgia", "eloquence"], id: \.self) { id in
+                        ForEach(vm.recentlyViewedIds, id: \.self) { id in
                             if let entry = LexiconData.getWordById(id) {
                                 Button { vm.openWord(entry) } label: {
                                     HStack(spacing: 12) {

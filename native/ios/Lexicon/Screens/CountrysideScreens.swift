@@ -34,7 +34,7 @@ struct CollectionsHubScreen: View {
                     title: "Collections",
                     subtitle: "Save, organize and revisit your favorite words.",
                     illustrationBase: "ill-hero-cottage",
-                    onHistoryClick: { vm.navigate(to: .searchDiscovery) },
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 140,
                     bottomContent: { AnyView(
@@ -283,7 +283,7 @@ struct MyNotesScreen: View {
                     title: "Notes",
                     subtitle: "Capture thoughts, meanings and your language journey.",
                     illustrationBase: "ill-hero-notes",
-                    onHistoryClick: { vm.navigate(to: .searchDiscovery) },
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 142,
                     bottomContent: { AnyView(
@@ -397,11 +397,8 @@ struct MyNotesScreen: View {
                             .background(isDark ? p.card : Color(hex: "FFF8EA").opacity(0.17))
                             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(p.border, lineWidth: 1))
-                            .onTapGesture {
-                                editorTitle = note.title
-                                editorBody = note.body
-                                editingNote = note
-                            }
+                            .onTapGesture { vm.openChild(ChildPage(kind: .note, key: note.id)) }
+                            .accessibilityAction(named: Text("Read note")) { vm.openChild(ChildPage(kind: .note, key: note.id)) }
                         }
                     }
                     .padding(.horizontal, 16)
@@ -550,7 +547,7 @@ struct StudyListsScreen: View {
                     title: "Study List",
                     subtitle: "Learn, practice and grow one word at a time.",
                     illustrationBase: "ill-hero-cottage",
-                    onHistoryClick: { vm.navigate(to: .searchDiscovery) },
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 140,
                     bottomContent: { AnyView(
@@ -583,10 +580,12 @@ struct StudyListsScreen: View {
                         }
                         Spacer()
                         Button {
-                            practicingList = vm.studyLists.first(where: {
+                            if let list = vm.studyLists.first(where: {
                                 !$0.wordIds.isEmpty && $0.completedWords < $0.wordIds.count
-                            })
-                            answerRevealed = false
+                            }) {
+                                vm.openChild(ChildPage(kind: .studyList, key: list.id))
+                                vm.openChild(ChildPage(kind: .practice, key: list.id))
+                            }
                         } label: {
                             HStack(spacing: 4) {
                                 Text("View details").font(.lexiconBody(11))
@@ -671,7 +670,7 @@ struct StudyListsScreen: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
 
                                 Button {
-                                    readingList = sl
+                                    vm.openChild(ChildPage(kind: .studyList, key: sl.id))
                                 } label: {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(sl.title)
@@ -689,7 +688,7 @@ struct StudyListsScreen: View {
 
                                 if !narrow { studyProgress(sl.percentComplete, p: p).frame(width: min(112, max(52, (pageWidth - 32) * 0.23))) }
 
-                                Button { practicingList = sl; answerRevealed = false } label: {
+                                Button { vm.openChild(ChildPage(kind: .studyList, key: sl.id)); vm.openChild(ChildPage(kind: .practice, key: sl.id)) } label: {
                                     Image(systemName: "play.fill")
                                         .font(.system(size: 10))
                                         .foregroundStyle(isDark ? LexiconColors.backgroundDark : .white)
@@ -1001,7 +1000,7 @@ struct QuickTemplatesScreen: View {
                     title: "Quick Templates",
                     subtitle: "Start with a template, or create your own.",
                     illustrationBase: "ill-hero-cottage",
-                    onHistoryClick: { vm.navigate(to: .searchDiscovery) },
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 140,
                     bottomContent: { AnyView(
@@ -1064,10 +1063,7 @@ struct QuickTemplatesScreen: View {
 
                                 Rectangle().fill(p.border).frame(height: 1)
                                 Button {
-                                    templateNoteTitle = tpl.title
-                                    templateNoteBody = tpl.sampleWords.isEmpty
-                                        ? tpl.subtitle : tpl.sampleWords.joined(separator: ", ")
-                                    templateForNote = tpl
+                                    vm.openChild(ChildPage(kind: .template, key: tpl.id))
                                 } label: {
                                     HStack {
                                         VStack(alignment: .leading, spacing: 2) {
@@ -1250,7 +1246,7 @@ struct SearchDiscoveryScreen: View {
                     title: "Search",
                     subtitle: "Find any word, explore its meaning, and discover more.",
                     illustrationBase: "ill-hero-cottage",
-                    onHistoryClick: { vm.navigate(to: .dictionaryHome) },
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 140,
                     bottomContent: { AnyView(

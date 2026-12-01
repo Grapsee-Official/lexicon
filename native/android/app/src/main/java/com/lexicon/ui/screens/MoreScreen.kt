@@ -1,5 +1,8 @@
 package com.lexicon.ui.screens
 
+import com.lexicon.data.ChildPage
+import com.lexicon.data.ChildKind
+
 import android.content.Intent
 import android.Manifest
 import android.os.Build
@@ -199,8 +202,8 @@ fun MoreScreen(viewModel: LexiconViewModel) {
                     icon = Icons.Outlined.Language,
                     iconLabel = "Language pairs",
                     label = "Language pairs",
-                    value = "${LexiconData.translationsFor(LexiconData.serendipityEntry).size} samples",
-                    onClick = { viewModel.navigate(ScreenRoute.EXPANDED_EXPLORATION, word = LexiconData.serendipityEntry, expand36 = true) },
+                    value = "Browse",
+                    onClick = { viewModel.openChild(ChildPage(ChildKind.LANGUAGES)) },
                 )
                 SettingsRow(
                     icon = Icons.Outlined.Storage,

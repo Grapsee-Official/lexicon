@@ -16,7 +16,7 @@ struct DictionaryHomeScreen: View {
                 CountrysideHeroHeader(
                     title: "Dictionary", subtitle: "Look up any word, anytime.",
                     illustrationBase: "ill-hero-cottage",
-                    onHistoryClick: { vm.navigate(to: .searchDiscovery) },
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() }, heroHeight: 148,
                     bottomContent: { AnyView(
                         CountrysideSearchPill(
@@ -73,7 +73,7 @@ struct DictionaryHomeScreen: View {
                 VStack(spacing: 8) {
                     BotanicalSectionTitle(
                         title: "Recently Searched", actionLabel: "View all",
-                        onAction: { vm.navigate(to: .searchDiscovery) }
+                        onAction: { vm.openChild(ChildPage(kind: .history)) }
                     )
                     VStack(spacing: 4) {
                         if vm.recentSearches.isEmpty {
