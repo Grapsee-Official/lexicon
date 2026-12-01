@@ -354,6 +354,8 @@ private struct ChildReadingScreen: View {
             case 3: return "Immersive Reader"
             case 4: return "Passage Explanation"
             case 5: return "Parallel Reading"
+            case 6: return "Highlights & Reading Notes"
+            case 7: return "Reading Preferences"
             default: return "Reading Library"
             }
         case .writingStudio:
@@ -511,6 +513,7 @@ private struct ChildReadingScreen: View {
         case .readingLibrary:
             if page.index == 4 { PassageForm(initial: page.key) }
             else if page.index == 5 { ParallelReadingForm() }
+            else if page.index == 7 { ReaderPreferencesForm() }
             else { ReadingLibraryForm(route: page) }
         case .writingStudio:
             if page.index == 0 { writingContents }
@@ -1737,7 +1740,10 @@ private struct ReadingLibraryForm: View {
     @State private var books: [Book] = Book.load()
     @State private var sections: [String] = []
     @State private var message = ""
-    @State private var largeType = false
+    @AppStorage("lexora.reader.large-type") private var largeType = false
+    @AppStorage("lexora.reader.open-spacing") private var openLineSpacing = false
+    @State private var noteText = ""
+    @State private var noteSection: Int?
     @State private var confirmRemoval = false
 
     private struct Book: Codable, Identifiable {
@@ -1745,6 +1751,7 @@ private struct ReadingLibraryForm: View {
         let title: String
         var position = 0
         var bookmarks: Set<Int> = []
+        var sectionNotes: [Int: String]?
 
         static let storage = "lexora.reading-library"
 
@@ -1770,6 +1777,7 @@ private struct ReadingLibraryForm: View {
                 Button("Import a document") { vm.openChild(ChildPage(kind: .readingLibrary, index: 1)) }
                     .buttonStyle(.borderedProminent)
                 Button("Parallel reading") { vm.openChild(ChildPage(kind: .readingLibrary, index: 5)) }
+                Button("Reading preferences") { vm.openChild(ChildPage(kind: .readingLibrary, index: 7)) }
                 if books.isEmpty { Text("Your shelf is empty. Import a plain-text book or document.") }
                 ForEach(books.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }) { book in
                     Button(book.title) { open(book, index: 2) }.buttonStyle(.bordered)
@@ -1804,8 +1812,11 @@ private struct ReadingLibraryForm: View {
         let position = min(max(book.position, 0), sections.count - 1)
         Text(book.title).font(.lexiconDisplay(23))
         Text("Section \(position + 1) of \(sections.count)").font(.lexiconBody(13))
-        if route.index == 2 {
+        if route.index == 6 {
+            sectionNotes(book, position: position)
+        } else if route.index == 2 {
             Button("Continue reading") { open(book, index: 3) }.buttonStyle(.borderedProminent)
+            Button("Highlights and notes") { open(book, index: 6) }
             Button("Remove from library", role: .destructive) { confirmRemoval = true }
                 .confirmationDialog("Remove this document?", isPresented: $confirmRemoval, titleVisibility: .visible) {
                     Button("Remove", role: .destructive) { remove(book) }
@@ -1825,7 +1836,7 @@ private struct ReadingLibraryForm: View {
             }
             Text(sections[position])
                 .font(.lexiconLong(largeType ? 23 : 17))
-                .lineSpacing(largeType ? 10 : 6)
+                .lineSpacing(openLineSpacing ? 12 : (largeType ? 10 : 6))
                 .textSelection(.enabled)
             Button(book.bookmarks.contains(position) ? "Remove bookmark" : "Bookmark section") {
                 if let index = books.firstIndex(where: { $0.id == book.id }) {
@@ -1833,11 +1844,49 @@ private struct ReadingLibraryForm: View {
                     save()
                 }
             }
+            Button("Highlights and notes") { open(book, index: 6) }
             Button("Explore this passage") {
                 vm.openChild(ChildPage(kind: .readingLibrary, key: sections[position], index: 4))
             }
             Button("Look up selected text") { vm.openChild(ChildPage(kind: .translationStudio, index: 5)) }
         }
+    }
+
+    @ViewBuilder private func sectionNotes(_ book: Book, position: Int) -> some View {
+        let notes = book.sectionNotes ?? [:]
+        let positions = book.bookmarks.union(notes.keys).union([position]).sorted()
+        let selected = noteSection ?? position
+        Text("Notes and bookmarked sections").font(.lexiconDisplay(19))
+        ForEach(positions.filter { sections.indices.contains($0) }, id: \.self) { section in
+            Button("Section \(section + 1)" + (section == selected ? " · editing" : "")) {
+                noteSection = section
+                noteText = notes[section] ?? ""
+            }
+            if section == selected {
+                Text(sections[section]).font(.lexiconLong(16)).textSelection(.enabled)
+                TextField("Reading note", text: $noteText, axis: .vertical)
+                    .lineLimit(3...8).textFieldStyle(.roundedBorder)
+                    .onChange(of: noteText) { if $0.count > 4096 { noteText = String($0.prefix(4096)) } }
+                    .onAppear { noteText = notes[section] ?? "" }
+                Button("Save note") { updateNote(book, section: section, value: noteText) }
+                    .disabled(noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if notes[section] != nil {
+                    Button("Remove note", role: .destructive) {
+                        updateNote(book, section: section, value: nil)
+                        noteText = ""
+                    }
+                }
+                Button("Read this section") { update(book, position: section); open(book, index: 3) }
+            }
+        }
+    }
+
+    private func updateNote(_ book: Book, section: Int, value: String?) {
+        guard let index = books.firstIndex(where: { $0.id == book.id }) else { return }
+        var notes = books[index].sectionNotes ?? [:]
+        notes[section] = value?.trimmingCharacters(in: .whitespacesAndNewlines)
+        books[index].sectionNotes = notes
+        save()
     }
 
     @ViewBuilder private func controls(_ book: Book, position: Int) -> some View {
@@ -1995,5 +2044,20 @@ private struct ParallelReadingForm: View {
         Button("Previous") { index -= 1 }.disabled(index == 0)
         Button("Next") { index += 1 }.disabled(index + 1 >= count)
         Button("Edit texts") { reading = false }
+    }
+}
+
+private struct ReaderPreferencesForm: View {
+    @AppStorage("lexora.reader.large-type") private var largeType = false
+    @AppStorage("lexora.reader.open-spacing") private var openLineSpacing = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Toggle("Larger text", isOn: $largeType)
+            Toggle("Spacious lines", isOn: $openLineSpacing)
+            Text("The lane wound quietly towards the river.")
+                .font(.lexiconLong(largeType ? 23 : 17))
+                .lineSpacing(openLineSpacing ? 12 : (largeType ? 10 : 6))
+        }
     }
 }
