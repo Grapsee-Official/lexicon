@@ -502,8 +502,8 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
                     title = "My Notes",
                     isDark = isDark,
                     sprigAfterTitle = true,
-                    actionLabel = if (showAllNotes) "Show less" else "View all",
-                    onAction = { selectedCat = "All"; query = ""; showAllNotes = !showAllNotes },
+                    actionLabel = if (query.isBlank() && selectedCat == "All") { if (showAllNotes) "Show less" else "View all" } else null,
+                    onAction = { showAllNotes = !showAllNotes },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 if (filteredNotes.isEmpty()) {
@@ -528,7 +528,7 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
                         val noteColumns = countrysideAdaptiveColumns(
                             config.screenWidthDp, config.fontScale, maxColumns = 2,
                         )
-                        (if (showAllNotes) filteredNotes else filteredNotes.take(4))
+                        (if (showAllNotes || query.isNotBlank() || selectedCat != "All") filteredNotes else filteredNotes.take(4))
                             .chunked(noteColumns)
                             .forEach { rowNotes ->
                             Row(
@@ -960,8 +960,8 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
                 BotanicalSectionTitle(
                     title = "Your Study Lists",
                     isDark = isDark,
-                    actionLabel = if (showAllLists) "Show less" else "View all",
-                    onAction = { query = ""; studyFilter = "All lists"; showAllLists = !showAllLists },
+                    actionLabel = if (query.isBlank() && studyFilter == "All lists") { if (showAllLists) "Show less" else "View all" } else null,
+                    onAction = { showAllLists = !showAllLists },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 Column(
@@ -1329,8 +1329,8 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                 BotanicalSectionTitle(
                     title = "Popular Templates",
                     isDark = isDark,
-                    actionLabel = if (showAllTemplates) "Show less" else "View all",
-                    onAction = { filter = "All"; query = ""; showAllTemplates = !showAllTemplates },
+                    actionLabel = if (query.isBlank() && filter == "All") { if (showAllTemplates) "Show less" else "View all" } else null,
+                    onAction = { showAllTemplates = !showAllTemplates },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 Column(
@@ -1349,7 +1349,7 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                         maxColumns = 2,
                         accessibleMinCardWidthDp = 270,
                     )
-                    (if (showAllTemplates) filtered else filtered.take(4))
+                    (if (showAllTemplates || query.isNotBlank() || filter != "All") filtered else filtered.take(4))
                         .chunked(templateColumns)
                         .forEach { rowItems ->
                         Row(

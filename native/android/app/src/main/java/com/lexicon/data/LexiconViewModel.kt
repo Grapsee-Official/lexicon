@@ -408,10 +408,10 @@ class LexiconViewModel : ViewModel() {
 
     fun addNote(category: NoteCategory, title: String, body: String) {
         val cleanTitle = title.trim().ifEmpty { "Untitled Note" }
-        val cleanBody = body.trim().ifEmpty { "Captured during countryside study." }
+        val cleanBody = body.trim()
         val today = SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date())
         val item = NoteItem(
-            id = "note_${System.currentTimeMillis()}",
+            id = "note_${java.util.UUID.randomUUID()}",
             category = category,
             title = cleanTitle,
             body = cleanBody,
@@ -515,7 +515,7 @@ class LexiconViewModel : ViewModel() {
 
     fun createCustomTemplate(title: String, subtitle: String, category: TemplateCategory) {
         val tpl = VocabTemplate(
-            id = "tpl_${System.currentTimeMillis()}",
+            id = "tpl_${java.util.UUID.randomUUID()}",
             title = title.trim().ifEmpty { "Countryside Journal" },
             subtitle = subtitle.trim().ifEmpty { "Custom literary word study." },
             category = category,

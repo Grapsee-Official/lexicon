@@ -311,8 +311,8 @@ struct MyNotesScreen: View {
                     BotanicalSectionTitle(
                         title: "My Notes",
                         sprigAfterTitle: true,
-                        actionLabel: showAllNotes ? "Show less" : "View all",
-                        onAction: { selectedCat = "All"; query = ""; showAllNotes.toggle() }
+                        actionLabel: query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && selectedCat == "All" ? (showAllNotes ? "Show less" : "View all") : nil,
+                        onAction: { showAllNotes.toggle() }
                     )
                     CountrysideEditorialGrid(accessibleMinCardWidth: 260) {
                         if filtered.isEmpty {
@@ -321,7 +321,7 @@ struct MyNotesScreen: View {
                                 .foregroundStyle(p.mutedForeground)
                                 .padding(12)
                         }
-                        ForEach(showAllNotes ? filtered : Array(filtered.prefix(4))) { note in
+                        ForEach(showAllNotes || !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || selectedCat != "All" ? filtered : Array(filtered.prefix(4))) { note in
                             GeometryReader { card in
                                 ZStack(alignment: .bottomTrailing) {
                                 CountrysidePainting(name: countrysideImageName(note.illustration ?? "ill-note-flowers", isDark: isDark, scene: noteScene(note.category)),
@@ -651,8 +651,8 @@ struct StudyListsScreen: View {
                 VStack(spacing: 8) {
                     BotanicalSectionTitle(
                         title: "Your Study Lists",
-                        actionLabel: showAllLists ? "Show less" : "View all",
-                        onAction: { query = ""; studyFilter = "All lists"; showAllLists.toggle() }
+                        actionLabel: query.isEmpty && studyFilter == "All lists" ? (showAllLists ? "Show less" : "View all") : nil,
+                        onAction: { showAllLists.toggle() }
                     )
                     VStack(spacing: 7) {
                         if visibleLists.isEmpty {
@@ -1028,8 +1028,8 @@ struct QuickTemplatesScreen: View {
                 VStack(spacing: 8) {
                     BotanicalSectionTitle(
                         title: "Popular Templates",
-                        actionLabel: showAllTemplates ? "Show less" : "View all",
-                        onAction: { filter = "All"; query = ""; showAllTemplates.toggle() }
+                        actionLabel: query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && filter == "All" ? (showAllTemplates ? "Show less" : "View all") : nil,
+                        onAction: { showAllTemplates.toggle() }
                     )
                     CountrysideEditorialGrid(accessibleMinCardWidth: 270) {
                         if filtered.isEmpty {
@@ -1038,7 +1038,7 @@ struct QuickTemplatesScreen: View {
                                 .foregroundStyle(p.mutedForeground)
                                 .padding(12)
                         }
-                        ForEach(showAllTemplates ? filtered : Array(filtered.prefix(4))) { tpl in
+                        ForEach(showAllTemplates || !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || filter != "All" ? filtered : Array(filtered.prefix(4))) { tpl in
                             VStack(spacing: 0) {
                                 ZStack(alignment: .topTrailing) {
                                     // Full watercolor aspect, never a fixed-height
