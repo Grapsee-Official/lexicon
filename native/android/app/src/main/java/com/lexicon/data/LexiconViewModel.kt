@@ -251,6 +251,9 @@ class LexiconViewModel : ViewModel() {
         navigate(ScreenRoute.CATEGORY_DETAIL, categoryId = id)
     }
 
+    fun resolveWord(id: String): WordEntry? = LexiconData.getWordById(id)
+        ?: runCatching { engine.getWordById(id)?.let(::mapEngineEntry) }.getOrNull()?.takeIf { it.id == id }
+
     fun lookupCategoryTerm(term: String) = submitSearch(term, dictionaryLookup = true)
 
     /** A selected word must never resolve silently to an unrelated fuzzy match. */
@@ -504,9 +507,10 @@ class LexiconViewModel : ViewModel() {
         val tokens = if (words.isBlank()) _uiState.value.savedWordIds
             else words.split(',', ';', '\n').map { it.trim() }
         val ids = tokens.mapNotNull { token ->
-            LexiconData.dictionary.firstOrNull {
-                it.id.equals(token, ignoreCase = true) || it.word.equals(token, ignoreCase = true)
-            }?.id
+            (resolveWord(token) ?: LexiconData.dictionary.firstOrNull {
+                it.word.equals(token, ignoreCase = true)
+            } ?: runCatching { engine.lookup(token)?.let(::mapEngineEntry) }.getOrNull()
+                ?.takeIf { it.word.equals(token, ignoreCase = true) })?.id
         }.distinct()
         if (ids.isEmpty()) return false
         val list = StudyListItem(
@@ -520,7 +524,7 @@ class LexiconViewModel : ViewModel() {
     }
 
     fun addWordToStudyList(listId: String, wordId: String): Boolean {
-        if (LexiconData.getWordById(wordId) == null) return false
+        if (resolveWord(wordId) == null) return false
         val current = _uiState.value.studyLists.firstOrNull { it.id == listId } ?: return false
         if (wordId in current.wordIds) return false
         _uiState.update { s -> s.copy(studyLists = s.studyLists.map { if (it.id == listId) it.appendingWord(wordId) else it }) }

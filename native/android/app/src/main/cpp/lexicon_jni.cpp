@@ -41,6 +41,16 @@ Java_com_lexicon_engine_LexiconEngine_nativeLookup(JNIEnv* env, jobject thiz, jl
 }
 
 JNIEXPORT jlong JNICALL
+Java_com_lexicon_engine_LexiconEngine_nativeGetWordById(JNIEnv* env, jobject thiz, jlong handle, jstring id) {
+    if (!handle || !id) return 0;
+    const char* value = env->GetStringUTFChars(id, nullptr);
+    if (!value) return 0;
+    auto* entry = lexicon_engine_get_word_by_id(CAST_HANDLE(handle), value);
+    env->ReleaseStringUTFChars(id, value);
+    return reinterpret_cast<jlong>(entry);
+}
+
+JNIEXPORT jlong JNICALL
 Java_com_lexicon_engine_LexiconEngine_nativeFuzzySearch(JNIEnv* env, jobject thiz, jlong handle, jstring query, jint max_dist, jint limit) {
     if (!handle || !query) return 0;
     const char* query_str = env->GetStringUTFChars(query, nullptr);

@@ -103,7 +103,10 @@ public class LexiconEngine {
 
     /// Get word by ID.
     func getWordById(id: String) -> WordEntry? {
-        return lookup(word: id)
+        guard let handle, !id.isEmpty,
+              let entry = lexicon_engine_get_word_by_id(handle, id) else { return nil }
+        defer { lexicon_engine_free_entry(entry) }
+        return toAppEntry(convertEntry(entry))
     }
 
     // MARK: - Engine controls

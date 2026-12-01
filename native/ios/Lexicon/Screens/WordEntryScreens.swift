@@ -923,7 +923,7 @@ struct ExpandedExplorationScreen: View {
                     )
                     VStack(spacing: 7) {
                         ForEach(vm.recentlyViewedIds, id: \.self) { id in
-                            if let entry = LexiconData.getWordById(id) {
+                            if let entry = vm.resolveWord(id) {
                                 Button { vm.openWord(entry) } label: {
                                     HStack(spacing: 12) {
                                         Image(systemName: "clock.arrow.circlepath")

@@ -114,12 +114,12 @@ struct CollectionsHubScreen: View {
                     let recents: [(String, String)] = ids.enumerated().map { index, id in
                         (id, thumbs[index % thumbs.count])
                     }.filter { pair in
-                        guard let entry = LexiconData.getWordById(pair.0) else { return false }
+                        guard let entry = vm.resolveWord(pair.0) else { return false }
                         return query.isEmpty || entry.word.localizedCaseInsensitiveContains(query)
                     }
                     VStack(spacing: 7) {
                         ForEach(showAllRecent || !query.isEmpty || filter != "All" ? recents : Array(recents.prefix(3)), id: \.0) { (id, thumb) in
-                            if let entry = LexiconData.getWordById(id),
+                            if let entry = vm.resolveWord(id),
                                query.isEmpty || entry.word.localizedCaseInsensitiveContains(query) {
                                 let fav = vm.isFavorite(entry.id)
                                 HStack(spacing: 10) {
@@ -850,7 +850,7 @@ struct StudyListsScreen: View {
                         .font(.lexiconLong(14)).foregroundStyle(p.mutedForeground)
                     studyProgress(current.percentComplete, p: p)
                     ForEach(Array(current.wordIds.enumerated()), id: \.offset) { index, id in
-                        if let entry = LexiconData.getWordById(id) {
+                        if let entry = vm.resolveWord(id) {
                             Button {
                                 readingList = nil
                                 vm.openWord(entry)
@@ -905,7 +905,7 @@ struct StudyListsScreen: View {
         let p = lexiconPalette(scheme)
         let current = vm.studyLists.first(where: { $0.id == list.id }) ?? list
         let nextId = current.wordIds.dropFirst(current.completedWords).first
-        let entry = nextId.flatMap { LexiconData.getWordById($0) }
+        let entry = nextId.flatMap { vm.resolveWord($0) }
         return NavigationStack {
             VStack(alignment: .leading, spacing: 18) {
                 if let entry {

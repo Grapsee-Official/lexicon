@@ -47,6 +47,8 @@ void lexicon_engine_close(LexiconEngineHandle* handle);
 
 // Lookup
 LexiconWordEntry* lexicon_engine_lookup(LexiconEngineHandle* handle, const char* word);
+// Resolve an opaque stable identity, not a spelling or fuzzy match.
+LexiconWordEntry* lexicon_engine_get_word_by_id(LexiconEngineHandle* handle, const char* id);
 LexiconSearchResults* lexicon_engine_fuzzy_search(LexiconEngineHandle* handle, const char* query, int max_distance, uint32_t limit);
 
 // Memory management

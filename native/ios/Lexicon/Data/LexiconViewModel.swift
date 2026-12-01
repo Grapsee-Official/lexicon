@@ -319,6 +319,10 @@ final class LexiconViewModel: ObservableObject {
         navigate(to: .categoryDetail, categoryId: id)
     }
 
+    func resolveWord(_ id: String) -> WordEntry? {
+        LexiconData.getWordById(id) ?? engine.getWordById(id: id).flatMap { $0.id == id ? $0 : nil }
+    }
+
     func lookupCategoryTerm(_ term: String) {
         submitSearch(term, dictionaryLookup: true)
     }
@@ -542,10 +546,10 @@ final class LexiconViewModel: ObservableObject {
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         var ids: [String] = []
         for term in terms {
-            if let word = LexiconData.dictionary.first(where: {
-                $0.id.caseInsensitiveCompare(term) == .orderedSame ||
+            let entry = resolveWord(term) ?? LexiconData.dictionary.first(where: {
                 $0.word.caseInsensitiveCompare(term) == .orderedSame
-            }), !ids.contains(word.id) {
+            }) ?? engine.lookup(word: term).flatMap { $0.word.caseInsensitiveCompare(term) == .orderedSame ? $0 : nil }
+            if let word = entry, !ids.contains(word.id) {
                 ids.append(word.id)
             }
         }
@@ -561,7 +565,7 @@ final class LexiconViewModel: ObservableObject {
 
     @discardableResult
     func addWordToStudyList(_ listId: String, wordId: String) -> Bool {
-        guard LexiconData.getWordById(wordId) != nil,
+        guard resolveWord(wordId) != nil,
               let index = studyLists.firstIndex(where: { $0.id == listId }),
               !studyLists[index].wordIds.contains(wordId) else { return false }
         studyLists[index] = studyLists[index].appendingWord(wordId)

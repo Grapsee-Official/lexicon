@@ -341,7 +341,7 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                     verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     recentDefs.forEach { (id, thumb) ->
-                        val entry = LexiconData.getWordById(id) ?: return@forEach
+                        val entry = viewModel.resolveWord(id) ?: return@forEach
                         val thumbRes = resolveCountrysideDrawable(thumb, isDark)
                         val fav = state.favoriteWordIds.contains(entry.id)
                         Row(
@@ -1095,7 +1095,7 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
                         StudyListProgress(list.percentComplete, border, if (isDark) DarkAccent else BrandGreen, Modifier.fillMaxWidth())
                         LazyColumn(Modifier.heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             list.wordIds.forEachIndexed { index, wordId ->
-                                val entry = LexiconData.getWordById(wordId)
+                                val entry = viewModel.resolveWord(wordId)
                                 if (entry != null) item(key = wordId) {
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                                         .border(1.dp, border, RoundedCornerShape(12.dp))
@@ -1196,7 +1196,7 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
     // Study progress changes only after the answer is revealed and confirmed.
     practicingListId?.let { listId ->
         val list = state.studyLists.firstOrNull { it.id == listId }
-        val entry = list?.wordIds?.getOrNull(list.completedWords)?.let { LexiconData.getWordById(it) }
+        val entry = list?.wordIds?.getOrNull(list.completedWords)?.let { viewModel.resolveWord(it) }
         AlertDialog(
             onDismissRequest = { practicingListId = null; answerRevealed = false },
             title = { Text(list?.title ?: "Study session", color = fg) },

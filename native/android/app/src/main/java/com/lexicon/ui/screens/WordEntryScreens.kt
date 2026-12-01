@@ -1246,7 +1246,7 @@ fun ExpandedExplorationScreen(viewModel: LexiconViewModel) {
                     verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     state.recentlyViewedIds.forEach { id ->
-                        val entry = LexiconData.getWordById(id) ?: return@forEach
+                        val entry = viewModel.resolveWord(id) ?: return@forEach
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

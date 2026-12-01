@@ -2,6 +2,8 @@
 #include <atomic>
 // test_engine.cpp — Google Test for LexiconEngine (end-to-end)
 #include "lexicon/engine.hpp"
+#include "lexicon/c_api.h"
+#include <string>
 #include <gtest/gtest.h>
 #include <filesystem>
 #include <fstream>
@@ -94,4 +96,24 @@ TEST_F(EngineTest, EmbeddedStarterLexiconLookupFuzzyAndPrefix) {
     engine.enable_dawg(true);
     EXPECT_TRUE(engine.is_dawg_enabled());
     EXPECT_FALSE(engine.prefix_search("ephem", 5).empty());
+}
+
+
+TEST_F(EngineTest, CAbiLookupPreservesStableWordIdentity) {
+    auto* handle = lexicon_engine_create();
+    ASSERT_TRUE(handle != nullptr);
+    ASSERT_EQ(lexicon_engine_load(handle, ":embedded:"), 0);
+    auto* by_spelling = lexicon_engine_lookup(handle, "Wanderlust");
+    ASSERT_TRUE(by_spelling != nullptr);
+    const std::string id(by_spelling->id);
+    const std::string spelling(by_spelling->word);
+    lexicon_engine_free_entry(by_spelling);
+    auto* by_id = lexicon_engine_get_word_by_id(handle, id.c_str());
+    ASSERT_TRUE(by_id != nullptr);
+    EXPECT_EQ(std::string(by_id->id), id);
+    EXPECT_EQ(std::string(by_id->word), spelling);
+    lexicon_engine_free_entry(by_id);
+    EXPECT_TRUE(lexicon_engine_get_word_by_id(handle, "") == nullptr);
+    EXPECT_TRUE(lexicon_engine_get_word_by_id(handle, "__missing_identity__") == nullptr);
+    lexicon_engine_close(handle);
 }

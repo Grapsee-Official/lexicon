@@ -279,7 +279,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 val ids = if (page.key == "Favorites") state.favoriteWordIds else state.savedWordIds
                 if (ids.isEmpty()) item { ChildParagraph("Your collection is empty. Save words from their profiles.", ink) }
                 ids.forEach { id -> item {
-                    val entry = LexiconData.getWordById(id)
+                    val entry = vm.resolveWord(id)
                     if (entry != null) row(entry.word, entry.definitions.firstOrNull(), true) { vm.openWord(entry) }
                 } }
             }
@@ -343,9 +343,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 item { row("Write a word note", null, true) {
                     vm.openChild(ChildPage(ChildKind.NEW_NOTE, NoteCategory.WORD_NOTE.name, 1), word)
                 } }
-                if (LexiconData.getWordById(word.id) != null) item {
+                if (vm.resolveWord(word.id) != null) item {
                     row("Add to study list", null, true) { vm.openChild(ChildPage(ChildKind.ADD_TO_STUDY), word) }
-                } else item { ChildParagraph("Study lists currently support bundled dictionary words.", ink) }
+                } else item { ChildParagraph("This entry is not currently available for offline study.", ink) }
             }
             ChildKind.ADD_TO_STUDY -> {
                 state.studyLists.forEach { destination -> item {
@@ -436,7 +436,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     }
                     item { ChildParagraph("Remove words below. Learned progress adjusts automatically.", ink) }
                     list.wordIds.distinct().forEach { id -> item(key = "remove:" + id) {
-                        val name = LexiconData.getWordById(id)?.word ?: id
+                        val name = vm.resolveWord(id)?.word ?: id
                         row("Remove " + name, null, false) { removeWordId = id; confirm = "remove_word" }
                     } }
                     if (list.id.startsWith("sl_custom_")) item { row("Delete study list", null, false) { confirm = "delete_list" } }
@@ -470,7 +470,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                         row("Continue practice", list.percentComplete.toString() + "% complete", true) { vm.openChild(ChildPage(ChildKind.PRACTICE, list.id)) }
                     }
                     list.wordIds.forEachIndexed { index, id -> item {
-                        val entry = LexiconData.getWordById(id)
+                        val entry = vm.resolveWord(id)
                         if (entry != null) row(entry.word, if (index < list.completedWords) "Learned" else "To learn", true) { vm.openWord(entry) }
                     } }
                     item { row("Edit study list", null, true) { vm.openChild(ChildPage(ChildKind.EDIT_STUDY_LIST, list.id)) } }
@@ -479,7 +479,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             }
             ChildKind.PRACTICE -> {
                 val index = list?.completedWords ?: 0
-                val entry = list?.wordIds?.getOrNull(index)?.let { LexiconData.getWordById(it) }
+                val entry = list?.wordIds?.getOrNull(index)?.let { vm.resolveWord(it) }
                 if (list == null) item { ChildParagraph("This list no longer exists.", ink) }
                 else if (index >= list.wordIds.size) item { ChildParagraph("All words learned. Return to your list to revisit them.", ink) }
                 else if (entry == null) item { ChildParagraph("The next word is unavailable in the offline dictionary.", ink) }
@@ -522,7 +522,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 if (state.recentSearches.isNotEmpty()) item { row("Clear search history", null, false) { confirm = "history" } }
                 item { ChildParagraph("Recently viewed words", ink) }
                 state.recentlyViewedIds.forEach { id -> item {
-                    LexiconData.getWordById(id)?.let { entry -> row(entry.word, "Word profile", true) { vm.openWord(entry) } }
+                    vm.resolveWord(id)?.let { entry -> row(entry.word, "Word profile", true) { vm.openWord(entry) } }
                 } }
             }
             ChildKind.TRANSLATION -> {

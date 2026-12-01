@@ -430,7 +430,7 @@ private struct ChildReadingScreen: View {
         let ids = page.key == "Favorites" ? vm.favoriteWordIds : vm.savedWordIds
         if ids.isEmpty { paragraph("Your collection is empty. Save words from their profiles.") }
         ForEach(ids, id: \.self) { id in
-            if let entry = LexiconData.getWordById(id) {
+            if let entry = vm.resolveWord(id) {
                 link(entry.word, entry.definitions.first) { vm.openWord(entry) }
             }
         }
@@ -490,9 +490,9 @@ private struct ChildReadingScreen: View {
         link(vm.isSaved(word.id) ? "Remove bookmark" : "Bookmark word", trailing: false) { vm.toggleSave(word.id) }
         link(vm.isFavorite(word.id) ? "Remove favorite" : "Favorite word", trailing: false) { vm.toggleFavorite(word.id) }
         link("Write a word note") { vm.openChild(ChildPage(kind: .newNote, key: NoteCategory.wordNote.rawValue, index: 1), word: word) }
-        if LexiconData.getWordById(word.id) != nil {
+        if vm.resolveWord(word.id) != nil {
             link("Add to study list") { vm.openChild(ChildPage(kind: .addToStudy), word: word) }
-        } else { paragraph("Study lists currently support bundled dictionary words.") }
+        } else { paragraph("This entry is not currently available for offline study.") }
     }
     @ViewBuilder private var addToStudyContent: some View {
         ForEach(vm.studyLists) { destination in
@@ -537,7 +537,7 @@ private struct ChildReadingScreen: View {
             ChildRenameStudyList(list: list)
             paragraph("Remove words below. Learned progress adjusts automatically.")
             ForEach(Array(Set(list.wordIds)).sorted(), id: \.self) { id in
-                link("Remove " + (LexiconData.getWordById(id)?.word ?? id), trailing: false) {
+                link("Remove " + (vm.resolveWord(id)?.word ?? id), trailing: false) {
                     removeWordId = id
                     confirmation = "remove_word"
                 }
@@ -555,7 +555,7 @@ private struct ChildReadingScreen: View {
                 link("Continue practice", "\(list.percentComplete)% complete") { vm.openChild(ChildPage(kind: .practice, key: list.id)) }
             }
             ForEach(Array(list.wordIds.enumerated()), id: \.offset) { index, id in
-                if let entry = LexiconData.getWordById(id) {
+                if let entry = vm.resolveWord(id) {
                     link(entry.word, index < list.completedWords ? "Learned" : "To learn") { vm.openWord(entry) }
                 }
             }
@@ -594,7 +594,7 @@ private struct ChildReadingScreen: View {
         if !vm.recentSearches.isEmpty { link("Clear search history", trailing: false) { confirmation = "history" } }
         paragraph("Recently viewed words")
         ForEach(vm.recentlyViewedIds, id: \.self) { id in
-            if let entry = LexiconData.getWordById(id) { link(entry.word, "Word profile") { vm.openWord(entry) } }
+            if let entry = vm.resolveWord(id) { link(entry.word, "Word profile") { vm.openWord(entry) } }
         }
     }
     @ViewBuilder private var translationContent: some View {
