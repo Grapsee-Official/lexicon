@@ -37,7 +37,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -123,7 +122,7 @@ fun LexiconHeader(
         Spacer(Modifier.width(4.dp))
 
         Image(
-            painter = painterResource(markRes),
+            painter = rememberCountrysidePainter(markRes, crestWidth),
             contentDescription = null,
             modifier = Modifier
                 .size(width = crestWidth, height = crestHeight)
@@ -196,7 +195,7 @@ fun LexiconHeader(
                 .clickable(role = Role.Button) { viewModel.setActiveTab(TabKey.MORE) },
         ) {
             Image(
-                painter = painterResource(avatarRes),
+                painter = rememberCountrysidePainter(avatarRes, avatarSize),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),

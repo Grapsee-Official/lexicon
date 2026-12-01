@@ -330,6 +330,15 @@ internal fun rememberReferenceVector(
 @Composable
 internal fun rememberCountrysidePainter(resId: Int, width: Dp? = null): Painter {
     val viewport = when (resId) {
+        R.drawable.ref_home_avatar -> 49 to 50
+        R.drawable.ref_home_crest -> 62 to 57
+        R.drawable.ref_home_geography -> 104 to 85
+        R.drawable.ref_home_library_lost -> 66 to 112
+        R.drawable.ref_home_library_nature -> 66 to 112
+        R.drawable.ref_home_library_origin -> 75 to 112
+        R.drawable.ref_home_literature -> 105 to 85
+        R.drawable.ref_home_science -> 106 to 85
+        R.drawable.ref_home_vocabulary -> 104 to 85
         R.drawable.ref_light_notes_flowers, R.drawable.ref_dark_notes_flowers -> 115 to 130
         R.drawable.ref_light_notes_books, R.drawable.ref_dark_notes_books -> 142 to 130
         R.drawable.ref_light_notes_quill, R.drawable.ref_dark_notes_quill -> 117 to 130
