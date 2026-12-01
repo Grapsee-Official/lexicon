@@ -50,9 +50,9 @@
   {
     "id": "page-07",
     "title": "Scan Review & OCR",
-    "requirements": "editable extracted passage, low-confidence lines, selection, correction, source language, translation and export. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Inspect current routes before implementing.",
+    "requirements": "editable extracted passage, low-confidence lines, selection, correction, source language, translation and export. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Source implementation exists. Inspect existing source first; repair only genuine gaps and prepare independent review evidence.",
     "profile": "native_page",
-    "priority": 7,
+    "priority": 107,
     "depends_on": []
   },
   {

@@ -718,6 +718,8 @@ private struct ScanManuscriptEditor: UIViewRepresentable {
         context.coordinator.updating = true
         defer { context.coordinator.updating = false }
         view.textColor = ink
+        // A composing IME owns marked text until it commits the edit.
+        guard view.markedTextRange == nil else { return }
         if view.text != text { view.text = text }
         let length = (text as NSString).length
         let start = min(selection.location, length)
