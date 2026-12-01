@@ -292,11 +292,10 @@ class LexiconViewModel : ViewModel() {
 
     fun translationsFor(word: WordEntry): List<WordTranslation> {
         val reader = catalog ?: return LexiconData.translationsFor(word)
-        val direct = reader.translations(word.id)
-        if (direct.isNotEmpty() || reader.byId(word.id) != null) return direct
-        val language = word.language.substringBefore(" (").trim()
-        val match = reader.exact(word.word, language).firstOrNull { it.partOfSpeech == word.partOfSpeech }
-        return if (match != null) reader.translations(match.id) else LexiconData.translationsFor(word)
+        // A matching spelling and part of speech do not establish matching senses.
+        // Keep curated translations with their original entry; never merge homonyms.
+        if (reader.byId(word.id) != null) return reader.translations(word.id)
+        return LexiconData.translationsFor(word)
     }
 
     fun catalogWords(code: String, offset: Int, limit: Int = 100): List<WordEntry> =
@@ -551,23 +550,39 @@ class LexiconViewModel : ViewModel() {
         prefs?.saveNotes(_uiState.value.notes)
     }
 
-    /** Only actual offline dictionary entries can form a practice list. */
-    fun createStudyList(title: String, words: String): Boolean {
+    /** Keep a chosen word's exact identity; refuse ambiguous or unresolved typed words. */
+    fun createStudyList(title: String, words: String, initialWordId: String? = null): Boolean {
         val name = title.trim()
         if (name.isBlank()) return false
-        val tokens = if (words.isBlank()) _uiState.value.savedWordIds
-            else words.split(',', ';', '\n').map { it.trim() }
-        val ids = tokens.mapNotNull { token ->
-            (resolveWord(token) ?: LexiconData.dictionary.firstOrNull {
-                it.word.equals(token, ignoreCase = true)
-            } ?: catalog?.exact(token)?.singleOrNull() ?: runCatching { engine.lookup(token)?.let(::mapEngineEntry) }.getOrNull()
-                ?.takeIf { it.word.equals(token, ignoreCase = true) })?.id
-        }.distinct()
+        val ids = linkedSetOf<String>()
+        if (initialWordId != null) {
+            if (resolveWord(initialWordId) == null) return false
+            ids.add(initialWordId)
+        }
+        if (words.isBlank() && initialWordId == null) {
+            for (id in _uiState.value.savedWordIds) {
+                if (resolveWord(id) == null) return false
+                ids.add(id)
+            }
+        } else {
+            for (token in words.split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }) {
+                val matches = catalog?.exact(token).orEmpty()
+                if (matches.size > 1) return false
+                val curated = LexiconData.dictionary.filter { it.word.equals(token, ignoreCase = true) }
+                if (matches.isEmpty() && curated.size > 1) return false
+                val entry = matches.singleOrNull()
+                    ?: curated.singleOrNull()
+                    ?: runCatching { engine.lookup(token)?.let(::mapEngineEntry) }.getOrNull()
+                        ?.takeIf { it.word.equals(token, ignoreCase = true) }
+                    ?: return false
+                ids.add(entry.id)
+            }
+        }
         if (ids.isEmpty()) return false
         val list = StudyListItem(
             id = "sl_custom_" + java.util.UUID.randomUUID().toString(),
             title = name, totalWords = ids.size, completedWords = 0,
-            thumbnail = "ill_thumb_books", wordIds = ids,
+            thumbnail = "ill_thumb_books", wordIds = ids.toList(),
         )
         _uiState.update { it.copy(studyLists = it.studyLists + list) }
         prefs?.saveStudyLists(_uiState.value.studyLists)

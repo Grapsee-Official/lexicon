@@ -857,14 +857,13 @@ struct ExpandedExplorationScreen: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Button {
                         showAll36.toggle()
-                        vm.detailExpanded36 = showAll36
-                    } label: {
+                     } label: {
                         HStack {
                             Image(systemName: "globe")
                                 .font(.system(size: 16))
                                 .foregroundStyle(p.primary)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text("\(word.word) · \(translations.count) available languages")
+                                Text("\(word.word) · \(Set(translations.map(\.code)).count) available languages")
                                     .font(.lexiconDisplay(15))
                                     .foregroundStyle(p.foreground)
                                 Text("\(word.phonetic) · \(expanded ? "Hide translations" : "View available translations")")

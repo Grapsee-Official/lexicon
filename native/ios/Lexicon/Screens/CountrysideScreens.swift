@@ -800,11 +800,11 @@ struct StudyListsScreen: View {
                         TextField("List name", text: $newListTitle)
                         TextField("Words, separated by commas", text: $newListWords, axis: .vertical)
                             .lineLimit(2...4)
-                        Text("Leave words blank to use bookmarks. Only known offline words are added.")
+                        Text("Leave words blank to use bookmarks. Every typed word must have an unambiguous offline entry.")
                             .font(.lexiconBody(12))
                             .foregroundStyle(lexiconPalette(scheme).mutedForeground)
                         if listError {
-                            Text("No matching words found. Try Serendipity or Wanderlust.")
+                            Text("A word is missing or ambiguous. Open its exact entry and use Add to study list.")
                                 .font(.lexiconBody(12)).foregroundStyle(.red)
                         }
                     } header: { Text("Your vocabulary notebook") }

@@ -371,7 +371,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     }
                 } }
                 item { row("Create a study list", "Start with this word", true) {
-                    vm.openChild(ChildPage(ChildKind.NEW_STUDY_LIST, word.word), word)
+                    vm.openChild(ChildPage(ChildKind.NEW_STUDY_LIST, word.id, 1), word)
                 } }
             }
             ChildKind.NEW_NOTE -> item {
@@ -386,15 +386,17 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             }
             ChildKind.NEW_STUDY_LIST -> item {
                 var heading by rememberSaveable { mutableStateOf("") }
-                var words by rememberSaveable { mutableStateOf(page.key) }
+                val initialWord = if (page.index == 1) vm.resolveWord(page.key) else null
+                var words by rememberSaveable { mutableStateOf(if (page.index == 1) "" else page.key) }
                 var error by rememberSaveable { mutableStateOf(false) }
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Separate dictionary words with commas. Leave blank to use bookmarked words.", color = ink, fontFamily = LongFontFamily)
+                    if (initialWord != null) Text(initialWord.word + " · " + initialWord.language, color = accent, fontFamily = DisplayFontFamily, fontSize = 19.sp)
+                    Text(if (page.index == 1) "This exact entry will be included. Add more words if you wish." else "Separate dictionary words with commas. Leave blank to use bookmarked words.", color = ink, fontFamily = LongFontFamily)
                     OutlinedTextField(heading, { heading = it; error = false }, label = { Text("List name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(words, { words = it; error = false }, label = { Text("Words to study") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
-                    if (error) Text("Include at least one word found in the offline dictionary.", color = ink, fontFamily = LongFontFamily)
+                    if (error) Text("A word is missing or ambiguous. Open its exact dictionary entry and use Add to study list.", color = ink, fontFamily = LongFontFamily)
                     Button(enabled = heading.isNotBlank(), onClick = {
-                        if (vm.createStudyList(heading, words)) {
+                        if (vm.createStudyList(heading, words, if (page.index == 1) page.key else null)) {
                             val created = vm.uiState.value.studyLists.lastOrNull()
                             vm.navigateBack()
                             if (created != null) vm.openChild(ChildPage(ChildKind.STUDY_LIST, created.id))

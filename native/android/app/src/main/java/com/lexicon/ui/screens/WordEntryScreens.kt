@@ -708,7 +708,7 @@ fun SearchResultsScreen(viewModel: LexiconViewModel) {
 
     val matches = remember(
         state.searchQuery, state.filterLanguage, state.filterPos,
-        state.filterDifficulty, state.filterSort, state.searchScopeTab,
+        state.filterDifficulty, state.filterSort, state.searchScopeTab, state.catalogInfo,
     ) {
         viewModel.searchWords(state.searchQuery, limit = 8)
     }
@@ -1176,7 +1176,7 @@ fun ExpandedExplorationScreen(viewModel: LexiconViewModel) {
                         Icon(Icons.Outlined.Language, contentDescription = null, tint = if (isDark) DarkAccent else BrandGreen, modifier = Modifier.size(18.dp))
                         Column {
                             Text(
-                                text = "${word.word} · ${translations.size} available languages",
+                                text = "${word.word} · ${translations.map { it.code }.distinct().size} available languages",
                                 color = fg,
                                 style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 15.5.sp),
                             )

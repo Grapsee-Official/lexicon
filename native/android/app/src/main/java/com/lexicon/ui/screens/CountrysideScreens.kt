@@ -1160,12 +1160,12 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
                         label = { Text("Words, separated by commas") }, minLines = 2,
                     )
                     Text(
-                        "Leave words blank to use bookmarks. Only known offline words are added.",
+                        "Leave words blank to use bookmarks. Every typed word must have an unambiguous offline entry.",
                         color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 11.sp),
                     )
                     if (listError) {
                         Text(
-                            "No matching words found. Try Serendipity, Solitude or Wanderlust.",
+                            "A word is missing or ambiguous. Open its exact entry and use Add to study list.",
                             color = fg, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 12.sp),
                         )
                     }

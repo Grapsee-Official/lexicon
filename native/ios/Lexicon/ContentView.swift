@@ -438,7 +438,7 @@ private struct ChildReadingScreen: View {
         case .note: noteContent
         case .noteEditor, .templateDraft: editorContent
         case .newNote: newNoteContent
-        case .newStudyList: ChildCreateStudyList(initialWords: page.key)
+        case .newStudyList: ChildCreateStudyList(initialWords: page.index == 1 ? "" : page.key, initialWordId: page.index == 1 ? page.key : nil)
         case .wordActions: wordActionsContent
         case .addToStudy: addToStudyContent
         case .newTemplate: ChildCreateTemplate()
@@ -534,7 +534,7 @@ private struct ChildReadingScreen: View {
             }
         }
         link("Create a study list", "Start with this word") {
-            vm.openChild(ChildPage(kind: .newStudyList, key: word.word), word: word)
+            vm.openChild(ChildPage(kind: .newStudyList, key: word.id, index: 1), word: word)
         }
     }
     private var newNoteContent: some View {
@@ -798,11 +798,18 @@ private struct ChildCreateStudyList: View {
     @State private var title = ""
     @State private var words: String
     @State private var error = false
-    init(initialWords: String = "") { _words = State(initialValue: initialWords) }
+    let initialWordId: String?
+    init(initialWords: String = "", initialWordId: String? = nil) {
+        self.initialWordId = initialWordId
+        _words = State(initialValue: initialWords)
+    }
     var body: some View {
         let p = lexiconPalette(scheme)
         VStack(alignment: .leading, spacing: 12) {
-            Text("Separate dictionary words with commas. Leave blank to use bookmarked words.")
+            if let initialWordId, let entry = vm.resolveWord(initialWordId) {
+                Text(entry.word + " · " + entry.language).font(.lexiconDisplay(19)).foregroundStyle(p.primary)
+            }
+            Text(initialWordId != nil ? "This exact entry will be included. Add more words if you wish." : "Separate dictionary words with commas. Leave blank to use bookmarked words.")
                 .font(.lexiconLong(15)).foregroundStyle(p.mutedForeground)
             TextField("List name", text: $title).font(.lexiconDisplay(18))
                 .padding(12).background(p.card, in: RoundedRectangle(cornerRadius: 12))
@@ -810,9 +817,9 @@ private struct ChildCreateStudyList: View {
                 .scrollContentBackground(.hidden).padding(8)
                 .background(p.card, in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityLabel("Words to study")
-            if error { Text("Include at least one word found in the offline dictionary.").font(.lexiconLong(14)) }
+            if error { Text("A word is missing or ambiguous. Open its exact dictionary entry and use Add to study list.").font(.lexiconLong(14)) }
             Button("Create study list") {
-                if vm.createStudyList(title: title, words: words) {
+                if vm.createStudyList(title: title, words: words, initialWordId: initialWordId) {
                     let created = vm.studyLists.last
                     vm.navigateBack()
                     if let created { vm.openChild(ChildPage(kind: .studyList, key: created.id)) }

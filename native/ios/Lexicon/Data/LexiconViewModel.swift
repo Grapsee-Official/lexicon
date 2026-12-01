@@ -365,12 +365,8 @@ final class LexiconViewModel: ObservableObject {
 
     func translationsFor(_ word: WordEntry) -> [WordTranslation] {
         guard let catalog else { return LexiconData.translationsFor(word) }
-        let direct = catalog.translations(word.id)
-        if !direct.isEmpty || catalog.byId(word.id) != nil { return direct }
-        let language = String(word.language.split(separator: "(").first ?? "").trimmingCharacters(in: .whitespaces)
-        if let match = catalog.exact(word.word, preferredLanguage: language).first(where: { $0.partOfSpeech == word.partOfSpeech }) {
-            return catalog.translations(match.id)
-        }
+        // Spelling and grammatical class alone cannot prove sense identity.
+        if catalog.byId(word.id) != nil { return catalog.translations(word.id) }
         return LexiconData.translationsFor(word)
     }
 
@@ -592,26 +588,35 @@ final class LexiconViewModel: ObservableObject {
         persistLibrary()
     }
 
-    /// Mark one reviewed word, only after its definition is revealed.
-    /// A blank word field draws from saved words; unknown words are not counted.
+    /// Keep a chosen word's exact identity; refuse ambiguous or unresolved typed words.
     @discardableResult
-    func createStudyList(title: String, words: String) -> Bool {
+    func createStudyList(title: String, words: String, initialWordId: String? = nil) -> Bool {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return false }
-        let terms: [String] = words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? savedWordIds
-            : words.components(separatedBy: CharacterSet(charactersIn: ",;\n"))
-                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         var ids: [String] = []
-        for term in terms {
-            let entry = resolveWord(term) ?? LexiconData.dictionary.first(where: {
-                $0.word.caseInsensitiveCompare(term) == .orderedSame
-            }) ?? catalog.flatMap { reader -> WordEntry? in
-                let matches = reader.exact(term)
-                return matches.count == 1 ? matches[0] : nil
-            } ?? engine.lookup(word: term).flatMap { $0.word.caseInsensitiveCompare(term) == .orderedSame ? $0 : nil }
-            if let word = entry, !ids.contains(word.id) {
-                ids.append(word.id)
+        var seen = Set<String>()
+        if let initialWordId {
+            guard resolveWord(initialWordId) != nil else { return false }
+            seen.insert(initialWordId)
+            ids.append(initialWordId)
+        }
+        if words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && initialWordId == nil {
+            for id in savedWordIds {
+                guard resolveWord(id) != nil else { return false }
+                if seen.insert(id).inserted { ids.append(id) }
+            }
+        } else {
+            let terms = words.components(separatedBy: CharacterSet(charactersIn: ",;\n"))
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            for term in terms {
+                let matches = catalog?.exact(term) ?? []
+                guard matches.count <= 1 else { return false }
+                let curated = LexiconData.dictionary.filter { $0.word.caseInsensitiveCompare(term) == .orderedSame }
+                if matches.isEmpty && curated.count > 1 { return false }
+                guard let entry = matches.first ?? (curated.count == 1 ? curated.first : nil)
+                    ?? engine.lookup(word: term).flatMap({ $0.word.caseInsensitiveCompare(term) == .orderedSame ? $0 : nil })
+                    else { return false }
+                if seen.insert(entry.id).inserted { ids.append(entry.id) }
             }
         }
         guard !ids.isEmpty else { return false }
