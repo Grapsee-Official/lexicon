@@ -76,6 +76,9 @@ final class LexiconViewModel: ObservableObject {
     @Published var dayStreak: Int = 0
     @Published var wordBuilderOpen: Bool = false
     @Published var isOfflinePackReady: Bool = true
+    @Published private(set) var catalogInfo: CatalogInfo? = nil
+    @Published private(set) var catalogLoading = true
+    private var catalog: OfflineCatalog?
     @Published var isLoading: Bool = false
     @Published var errorBanner: String? = nil
 
@@ -112,6 +115,24 @@ final class LexiconViewModel: ObservableObject {
         loadPersisted()
         loadedStudyDate = todayDate
         applyLaunchArguments()
+        loadBundledCatalog()
+    }
+
+    private func loadBundledCatalog() {
+        #if DEBUG
+        let allowDevelopment = true
+        #else
+        let allowDevelopment = false
+        #endif
+        Task { [weak self] in
+            let opened = await Task.detached(priority: .utility) {
+                OfflineCatalog.openBundled(allowDevelopment: allowDevelopment)
+            }.value
+            guard let self else { return }
+            self.catalog = opened
+            self.catalogInfo = opened?.info
+            self.catalogLoading = false
+        }
     }
 
     private func applyLaunchArguments() {
@@ -338,8 +359,26 @@ final class LexiconViewModel: ObservableObject {
     }
 
     func resolveWord(_ id: String) -> WordEntry? {
-        LexiconData.getWordById(id) ?? engine.getWordById(id: id).flatMap { $0.id == id ? $0 : nil }
+        LexiconData.dictionary.first { $0.id == id } ?? catalog?.byId(id)
+            ?? engine.getWordById(id: id).flatMap { $0.id == id ? $0 : nil }
     }
+
+    func translationsFor(_ word: WordEntry) -> [WordTranslation] {
+        guard let catalog else { return LexiconData.translationsFor(word) }
+        let direct = catalog.translations(word.id)
+        if !direct.isEmpty || catalog.byId(word.id) != nil { return direct }
+        let language = String(word.language.split(separator: "(").first ?? "").trimmingCharacters(in: .whitespaces)
+        if let match = catalog.exact(word.word, preferredLanguage: language).first(where: { $0.partOfSpeech == word.partOfSpeech }) {
+            return catalog.translations(match.id)
+        }
+        return LexiconData.translationsFor(word)
+    }
+
+    func catalogWords(_ code: String, offset: Int, limit: Int = 100) -> [WordEntry] {
+        catalog?.browse(code, offset: offset, limit: limit) ?? []
+    }
+
+    func wordSources(_ word: WordEntry) -> [String] { catalog?.sources(word.id) ?? [] }
 
     func lookupCategoryTerm(_ term: String) {
         submitSearch(term, dictionaryLookup: true)
@@ -349,7 +388,9 @@ final class LexiconViewModel: ObservableObject {
     func lookupSelectedText(_ text: String) {
         let term = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { return }
-        let exact = LexiconData.dictionary.first { $0.word.caseInsensitiveCompare(term) == .orderedSame }
+        let catalogMatches = catalog?.exact(term) ?? []
+        if catalogMatches.count > 1 { lookupCategoryTerm(term); return }
+        let exact = catalogMatches.first ?? LexiconData.dictionary.first { $0.word.caseInsensitiveCompare(term) == .orderedSame }
             ?? engine.lookup(word: term).flatMap { $0.word.caseInsensitiveCompare(term) == .orderedSame ? $0 : nil }
         if let exact {
             addRecentSearch(term)
@@ -437,8 +478,9 @@ final class LexiconViewModel: ObservableObject {
         case "language":
             return ["All Languages"] + Array(Set(LexiconData.dictionary.map {
                 String($0.language.split(separator: "(").first ?? "").trimmingCharacters(in: .whitespaces)
-            })).sorted()
-        case "pos": return ["All Types"] + Array(Set(LexiconData.dictionary.map { $0.partOfSpeech.displayValue })).sorted()
+            } + (catalogInfo?.languages.map { $0.name } ?? []))).sorted()
+        case "pos": return ["All Types"] + Array(Set(catalog == nil
+            ? LexiconData.dictionary.map { $0.partOfSpeech.displayValue } : PartOfSpeech.allCases.map { $0.displayValue })).sorted()
         case "difficulty": return ["Any Level"] + Array(Set(LexiconData.dictionary.map { $0.level })).sorted()
         case "sort": return ["Relevance", "Alphabetical"]
         default: return []
@@ -459,13 +501,11 @@ final class LexiconViewModel: ObservableObject {
     func cycleSearchFilter(_ which: String) {
         switch which {
         case "language":
-            let opts = ["All Languages"] + Array(Set(LexiconData.dictionary.map {
-                String($0.language.split(separator: "(").first ?? "").trimmingCharacters(in: .whitespaces)
-            })).sorted()
+            let opts = searchFilterOptions("language")
             let idx = (opts.firstIndex(of: filterLanguage) ?? 0) + 1
             filterLanguage = opts[idx % opts.count]
         case "pos":
-            let opts = ["All Types"] + Array(Set(LexiconData.dictionary.map { $0.partOfSpeech.displayValue })).sorted()
+            let opts = searchFilterOptions("pos")
             let idx = (opts.firstIndex(of: filterPos) ?? 0) + 1
             filterPos = opts[idx % opts.count]
         case "difficulty":
@@ -566,7 +606,10 @@ final class LexiconViewModel: ObservableObject {
         for term in terms {
             let entry = resolveWord(term) ?? LexiconData.dictionary.first(where: {
                 $0.word.caseInsensitiveCompare(term) == .orderedSame
-            }) ?? engine.lookup(word: term).flatMap { $0.word.caseInsensitiveCompare(term) == .orderedSame ? $0 : nil }
+            }) ?? catalog.flatMap { reader -> WordEntry? in
+                let matches = reader.exact(term)
+                return matches.count == 1 ? matches[0] : nil
+            } ?? engine.lookup(word: term).flatMap { $0.word.caseInsensitiveCompare(term) == .orderedSame ? $0 : nil }
             if let word = entry, !ids.contains(word.id) {
                 ids.append(word.id)
             }
@@ -715,8 +758,10 @@ final class LexiconViewModel: ObservableObject {
 
     func searchWords(_ query: String, limit: Int = 12) -> [WordEntry] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return [] }
+        guard !q.isEmpty, limit > 0 else { return [] }
 
+        let catalogResults = filterDifficulty == "Any Level"
+            ? (catalog?.search(q, scope: searchScopeTab, language: filterLanguage, limit: limit, partOfSpeech: filterPos) ?? []) : []
         var seen = Set<String>()
         var results: [WordEntry] = []
 
@@ -771,8 +816,15 @@ final class LexiconViewModel: ObservableObject {
         if filterDifficulty != "Any Level" {
             results = results.filter { $0.level.caseInsensitiveCompare(filterDifficulty) == .orderedSame }
         }
+        func identity(_ word: WordEntry) -> String {
+            [word.word.lowercased(), String(word.language.split(separator: "(").first ?? "").trimmingCharacters(in: .whitespaces).lowercased(),
+             word.partOfSpeechLabel.lowercased()].joined(separator: "\u{001f}")
+        }
+        let catalogIdentities = Set(catalogResults.map(identity))
+        var combinedIds = Set<String>()
+        results = (catalogResults + results.filter { !catalogIdentities.contains(identity($0)) }).filter { combinedIds.insert($0.id).inserted }
         if filterSort == "Alphabetical" {
-            results.sort { $0.word.lowercased() < $1.word.lowercased() }
+            results.sort { $0.word.localizedCaseInsensitiveCompare($1.word) == .orderedAscending }
         }
 
         return Array(results.prefix(limit))

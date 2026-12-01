@@ -3,6 +3,12 @@ package com.lexicon.data
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.lexicon.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
 import com.lexicon.engine.EngineWordEntry
 import com.lexicon.engine.LexiconEngine
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,6 +78,8 @@ data class LexiconUiState(
     val dayStreak: Int = 0,
     val wordBuilderOpen: Boolean = false,
     val isOfflinePackReady: Boolean = true,
+    val catalogInfo: CatalogInfo? = null,
+    val catalogLoading: Boolean = false,
     val isLoading: Boolean = false,
     val errorBanner: String? = null,
     val isDark: Boolean = false,
@@ -83,6 +91,7 @@ class LexiconViewModel : ViewModel() {
     val uiState: StateFlow<LexiconUiState> = _uiState.asStateFlow()
 
     private var prefs: LexiconPrefs? = null
+    private var catalog: OfflineCatalog? = null
     private var speechContext: Context? = null
     private var nativeSpeech: TextToSpeech? = null
     private var speechReady = false
@@ -119,9 +128,29 @@ class LexiconViewModel : ViewModel() {
                     isDark = isDark,
                 )
             }
+            loadBundledCatalog(context.applicationContext)
             val externalDb = File(context.filesDir, "lexicon")
             if (File(externalDb, "lexicon.ht").exists()) {
                 runCatching { engine.loadDatabase(externalDb.absolutePath) }
+            }
+        }
+    }
+
+    private fun loadBundledCatalog(context: Context) {
+        _uiState.update { it.copy(catalogLoading = true) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val opened = OfflineCatalog.openBundled(context, allowDevelopment = BuildConfig.DEBUG)
+            var published = false
+            try {
+                if (!isActive) return@launch
+                withContext(Dispatchers.Main) {
+                    catalog?.close()
+                    catalog = opened
+                    published = true
+                    _uiState.update { it.copy(catalogInfo = opened?.info, catalogLoading = false) }
+                }
+            } finally {
+                if (!published) opened?.close()
             }
         }
     }
@@ -257,8 +286,23 @@ class LexiconViewModel : ViewModel() {
         navigate(ScreenRoute.CATEGORY_DETAIL, categoryId = id)
     }
 
-    fun resolveWord(id: String): WordEntry? = LexiconData.getWordById(id)
+    fun resolveWord(id: String): WordEntry? = LexiconData.dictionary.firstOrNull { it.id == id }
+        ?: catalog?.byId(id)
         ?: runCatching { engine.getWordById(id)?.let(::mapEngineEntry) }.getOrNull()?.takeIf { it.id == id }
+
+    fun translationsFor(word: WordEntry): List<WordTranslation> {
+        val reader = catalog ?: return LexiconData.translationsFor(word)
+        val direct = reader.translations(word.id)
+        if (direct.isNotEmpty() || reader.byId(word.id) != null) return direct
+        val language = word.language.substringBefore(" (").trim()
+        val match = reader.exact(word.word, language).firstOrNull { it.partOfSpeech == word.partOfSpeech }
+        return if (match != null) reader.translations(match.id) else LexiconData.translationsFor(word)
+    }
+
+    fun catalogWords(code: String, offset: Int, limit: Int = 100): List<WordEntry> =
+        catalog?.browse(code, offset, limit).orEmpty()
+
+    fun wordSources(word: WordEntry): List<String> = catalog?.sources(word.id).orEmpty()
 
     fun lookupCategoryTerm(term: String) = submitSearch(term, dictionaryLookup = true)
 
@@ -266,7 +310,9 @@ class LexiconViewModel : ViewModel() {
     fun lookupSelectedText(text: String) {
         val term = text.trim()
         if (term.isEmpty()) return
-        val exact = LexiconData.dictionary.firstOrNull { it.word.equals(term, ignoreCase = true) }
+        val catalogMatches = catalog?.exact(term).orEmpty()
+        if (catalogMatches.size > 1) { lookupCategoryTerm(term); return }
+        val exact = catalogMatches.firstOrNull() ?: LexiconData.dictionary.firstOrNull { it.word.equals(term, ignoreCase = true) }
             ?: runCatching { engine.lookup(term)?.let(::mapEngineEntry) }.getOrNull()
                 ?.takeIf { it.word.equals(term, ignoreCase = true) }
         if (exact != null) {
@@ -385,10 +431,10 @@ class LexiconViewModel : ViewModel() {
     }
 
     fun searchFilterOptions(which: String): List<String> = when (which) {
-        "language" -> listOf("All Languages") + LexiconData.dictionary
-            .map { it.language.substringBefore(" (") }.distinct().sorted()
-        "pos" -> listOf("All Types") + LexiconData.dictionary
-            .map { it.partOfSpeech.label() }.distinct().sorted()
+        "language" -> listOf("All Languages") + (LexiconData.dictionary
+            .map { it.language.substringBefore(" (") } + _uiState.value.catalogInfo?.languages.orEmpty().map { it.name }).distinct().sorted()
+        "pos" -> listOf("All Types") + (if (catalog == null) LexiconData.dictionary.map { it.partOfSpeech.label() }
+            else PartOfSpeech.entries.map { it.label() }).distinct().sorted()
         "difficulty" -> listOf("Any Level") + LexiconData.dictionary
             .map { it.level }.distinct().sorted()
         "sort" -> listOf("Relevance", "Alphabetical")
@@ -412,13 +458,11 @@ class LexiconViewModel : ViewModel() {
         _uiState.update { s ->
             when (which) {
                 "language" -> {
-                    val opts = listOf("All Languages") + LexiconData.dictionary
-                        .map { it.language.substringBefore(" (") }.distinct().sorted()
+                    val opts = searchFilterOptions("language")
                     s.copy(filterLanguage = opts[(opts.indexOf(s.filterLanguage) + 1) % opts.size])
                 }
                 "pos" -> {
-                    val opts = listOf("All Types") + LexiconData.dictionary
-                        .map { it.partOfSpeech.label() }.distinct().sorted()
+                    val opts = searchFilterOptions("pos")
                     s.copy(filterPos = opts[(opts.indexOf(s.filterPos) + 1) % opts.size])
                 }
                 "difficulty" -> {
@@ -516,7 +560,7 @@ class LexiconViewModel : ViewModel() {
         val ids = tokens.mapNotNull { token ->
             (resolveWord(token) ?: LexiconData.dictionary.firstOrNull {
                 it.word.equals(token, ignoreCase = true)
-            } ?: runCatching { engine.lookup(token)?.let(::mapEngineEntry) }.getOrNull()
+            } ?: catalog?.exact(token)?.singleOrNull() ?: runCatching { engine.lookup(token)?.let(::mapEngineEntry) }.getOrNull()
                 ?.takeIf { it.word.equals(token, ignoreCase = true) })?.id
         }.distinct()
         if (ids.isEmpty()) return false
@@ -669,9 +713,12 @@ class LexiconViewModel : ViewModel() {
 
     fun searchWords(query: String, limit: Int = 12): List<WordEntry> {
         val q = query.trim()
-        if (q.isEmpty()) return emptyList()
+        if (q.isEmpty() || limit <= 0) return emptyList()
 
         val s = _uiState.value
+        val catalogResults = if (s.filterDifficulty == "Any Level")
+            catalog?.search(q, s.searchScopeTab, s.filterLanguage, limit, s.filterPos).orEmpty()
+        else emptyList()
         val out = LinkedHashMap<String, WordEntry>()
 
         runCatching {
@@ -711,8 +758,12 @@ class LexiconViewModel : ViewModel() {
         if (s.filterDifficulty != "Any Level") {
             list = list.filter { it.level.equals(s.filterDifficulty, ignoreCase = true) }
         }
+        fun identity(entry: WordEntry) = Triple(entry.word.lowercase(Locale.ROOT),
+            entry.language.substringBefore(" (").trim().lowercase(Locale.ROOT), entry.partOfSpeechLabel.lowercase(Locale.ROOT))
+        val catalogIdentities = catalogResults.map(::identity).toSet()
+        list = (catalogResults + list.filter { identity(it) !in catalogIdentities }).distinctBy { it.id }
         if (s.filterSort == "Alphabetical") {
-            list = list.sortedBy { it.word.lowercase() }
+            list = list.sortedBy { it.word.lowercase(Locale.ROOT) }
         }
         return list.take(limit)
     }
@@ -721,7 +772,7 @@ class LexiconViewModel : ViewModel() {
         LexiconData.getWordById(e.id)?.let { return it }
         val pos = PartOfSpeech.entries.firstOrNull {
             it.label().equals(e.partOfSpeech, ignoreCase = true)
-        } ?: PartOfSpeech.NOUN
+        } ?: PartOfSpeech.OTHER
         return WordEntry(
             id = e.id,
             word = e.word,
@@ -733,6 +784,7 @@ class LexiconViewModel : ViewModel() {
             antonyms = e.antonyms,
             examples = e.examples,
             language = e.language,
+            originPeriod = "", frequency = "", level = "", sourcePartOfSpeech = e.partOfSpeech,
         )
     }
 
@@ -740,6 +792,8 @@ class LexiconViewModel : ViewModel() {
         nativeSpeech?.stop()
         nativeSpeech?.shutdown()
         nativeSpeech = null
+        catalog?.close()
+        catalog = null
         runCatching { engine.close() }
         super.onCleared()
     }

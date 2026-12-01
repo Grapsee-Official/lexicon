@@ -187,26 +187,35 @@ final class OfflineCatalog: @unchecked Sendable {
         return words("SELECT \(Self.columns) FROM word_lookup l JOIN words w ON w.id=l.id \(Self.joins) WHERE l.folded=?\(constraint) ORDER BY (c.code='en') DESC,c.code,w.id LIMIT 64", [key] + [preferredLanguage].compactMap { $0 })
     }
 
-    func search(_ query: String, scope: String, language: String, limit: Int) -> [WordEntry] {
+    func search(_ query: String, scope: String, language: String, limit: Int, partOfSpeech: String = "All Types") -> [WordEntry] {
         let clean = String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(256))
         let key = Self.fold(clean)
         guard !key.isEmpty, scope != "Idioms", limit > 0 else { return [] }
         let count = min(1000, limit)
         let langConstraint = language == "All Languages" ? "" : " AND lang.name=?"
-        let langArgs = language == "All Languages" ? [] : [language]
+        let pos = partOfSpeech.lowercased()
+        let aliases = ["adj":"adjective", "adv":"adverb", "prep":"preposition", "conj":"conjunction", "intj":"interjection"]
+        let values = [pos] + aliases.filter { $0.value == pos }.keys.sorted()
+        let posConstraint: String
+        if partOfSpeech == "All Types" { posConstraint = "" }
+        else if pos == "other" {
+            posConstraint = " AND lower(coalesce(w.part_of_speech,'')) NOT IN ('noun','verb','adjective','adj','adverb','adv','pronoun','preposition','prep','conjunction','conj','interjection','intj')"
+        } else { posConstraint = " AND lower(w.part_of_speech) IN (" + values.map { _ in "?" }.joined(separator: ",") + ")" }
+        let constraints = langConstraint + posConstraint
+        let langArgs = (language == "All Languages" ? [] : [language]) + (partOfSpeech == "All Types" || pos == "other" ? [] : values)
         var result: [WordEntry] = []
         var seen = Set<String>()
         if scope == "All" || scope == "Words" {
             let high = Self.upper(key)
             let range = high == nil ? "l.folded>=?" : "l.folded>=? AND l.folded<?"
             let args = [key] + [high].compactMap { $0 } + langArgs + [key, String(count)]
-            let sql = "SELECT \(Self.columns) FROM word_lookup l JOIN words w ON w.id=l.id \(Self.joins) WHERE \(range)\(langConstraint) ORDER BY (l.folded=?) DESC,(c.code='en') DESC,l.folded,c.code,w.id LIMIT ?"
+            let sql = "SELECT \(Self.columns) FROM word_lookup l JOIN words w ON w.id=l.id \(Self.joins) WHERE \(range)\(constraints) ORDER BY (l.folded=?) DESC,(c.code='en') DESC,l.folded,c.code,w.id LIMIT ?"
             for word in words(sql, args) where seen.insert(word.id).inserted { result.append(word) }
         }
         if scope != "Words" && result.count < count {
             let column = scope == "Meanings" ? "definitions" : scope == "Examples" ? "examples" : "words_fts"
             let phrase = "\"" + clean.replacingOccurrences(of: "\"", with: "\"\"") + "\""
-            let sql = "SELECT \(Self.columns) FROM words_fts JOIN words w ON w.rowid=words_fts.docid \(Self.joins) WHERE \(column) MATCH ?\(langConstraint) ORDER BY (c.code='en') DESC,w.word,w.id LIMIT ?"
+            let sql = "SELECT \(Self.columns) FROM words_fts JOIN words w ON w.rowid=words_fts.docid \(Self.joins) WHERE \(column) MATCH ?\(constraints) ORDER BY (c.code='en') DESC,w.word,w.id LIMIT ?"
             for word in words(sql, [phrase] + langArgs + [String(count)]) where seen.insert(word.id).inserted { result.append(word) }
         }
         return Array(result.prefix(count))

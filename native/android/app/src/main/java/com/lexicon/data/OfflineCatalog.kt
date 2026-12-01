@@ -152,26 +152,33 @@ internal class OfflineCatalog private constructor(private val db: SQLiteDatabase
     }
 
     /** Index-only prefix search followed by escaped phrase search of genuine stored fields. */
-    fun search(query: String, scope: String, language: String, limit: Int): List<WordEntry> {
+    fun search(query: String, scope: String, language: String, limit: Int, partOfSpeech: String = "All Types"): List<WordEntry> {
         val clean = query.trim().take(256)
         val key = fold(clean)
         if (key.isEmpty() || scope == "Idioms" || limit <= 0) return emptyList()
         val count = limit.coerceIn(1, 1000)
         val langConstraint = if (language == "All Languages") "" else " AND lang.name=?"
-        val langArgs = if (language == "All Languages") emptyList() else listOf(language)
+        val pos = partOfSpeech.lowercase(Locale.ROOT)
+        val posValues = (listOf(pos) + posAliases.filterValues { it == pos }.keys).distinct()
+        val posConstraint = if (partOfSpeech == "All Types") "" else if (pos == "other")
+            " AND lower(coalesce(w.part_of_speech,'')) NOT IN ('noun','verb','adjective','adj','adverb','adv','pronoun','preposition','prep','conjunction','conj','interjection','intj')"
+            else " AND lower(w.part_of_speech) IN (" + posValues.joinToString(",") { "?" } + ")"
+        val constraints = langConstraint + posConstraint
+        val langArgs = (if (language == "All Languages") emptyList() else listOf(language)) +
+            (if (partOfSpeech == "All Types" || pos == "other") emptyList() else posValues)
         val result = linkedMapOf<String, WordEntry>()
         if (scope == "All" || scope == "Words") {
             val high = upper(key)
             val range = if (high == null) "l.folded>=?" else "l.folded>=? AND l.folded<?"
             val args = listOf(key) + listOfNotNull(high) + langArgs + listOf(key, count.toString())
-            val sql = "SELECT $WORD_COLUMNS FROM word_lookup l JOIN words w ON w.id=l.id $WORD_FROM WHERE $range$langConstraint ORDER BY (l.folded=?) DESC,(c.code='en') DESC,l.folded,c.code,w.id LIMIT ?"
+            val sql = "SELECT $WORD_COLUMNS FROM word_lookup l JOIN words w ON w.id=l.id $WORD_FROM WHERE $range$constraints ORDER BY (l.folded=?) DESC,(c.code='en') DESC,l.folded,c.code,w.id LIMIT ?"
             words(sql, args).forEach { result[it.id] = it }
         }
         if (scope != "Words" && result.size < count) {
             val column = when (scope) { "Meanings" -> "definitions"; "Examples" -> "examples"; else -> "words_fts" }
             val phrase = "\"" + clean.replace("\"", "\"\"") + "\""
             val args = listOf(phrase) + langArgs + listOf(count.toString())
-            val sql = "SELECT $WORD_COLUMNS FROM words_fts JOIN words w ON w.rowid=words_fts.docid $WORD_FROM WHERE $column MATCH ?$langConstraint ORDER BY (c.code='en') DESC,w.word,w.id LIMIT ?"
+            val sql = "SELECT $WORD_COLUMNS FROM words_fts JOIN words w ON w.rowid=words_fts.docid $WORD_FROM WHERE $column MATCH ?$constraints ORDER BY (c.code='en') DESC,w.word,w.id LIMIT ?"
             words(sql, args).forEach { result.putIfAbsent(it.id, it) }
         }
         return result.values.take(count)
