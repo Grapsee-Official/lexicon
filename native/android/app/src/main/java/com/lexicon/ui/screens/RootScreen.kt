@@ -303,7 +303,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.TRANSLATION -> when (page.index) {
             1 -> "Translation Nuance"
             2 -> "Text Handoff"
-            else -> translation?.language ?: "Translation"
+            else -> "Translation Result"
         }
         ChildKind.LANGUAGES -> when (page.index) {
             1 -> "Language Pair Manager"
@@ -314,7 +314,8 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.SOURCES -> "Word sources"
     }
     val subtitle = when (page.kind) {
-        ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE, ChildKind.TRANSLATION, ChildKind.WORD_ACTIONS, ChildKind.ADD_TO_STUDY, ChildKind.SOURCES -> word.word
+        ChildKind.TRANSLATION -> if (page.index == 0 && translation != null) word.language + " → " + translation.language else word.word
+        ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE, ChildKind.WORD_ACTIONS, ChildKind.ADD_TO_STUDY, ChildKind.SOURCES -> word.word
         ChildKind.NOTE -> note?.category?.label.orEmpty()
         ChildKind.STUDY_LIST, ChildKind.PRACTICE, ChildKind.EDIT_STUDY_LIST -> list?.let { it.completedWords.toString() + " of " + it.totalWords + " learned" }.orEmpty()
         ChildKind.TEMPLATE -> template?.category?.label.orEmpty()
@@ -373,7 +374,8 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             0 -> "ill_tpl_write"
             else -> "ill_hero_notes"
         }
-        ChildKind.TRANSLATION, ChildKind.LANGUAGES, ChildKind.LANGUAGE, ChildKind.SOURCES -> "ill_hero_books"
+        ChildKind.TRANSLATION -> if (page.index == 0) "ill_open_book_meadow" else "ill_hero_books"
+        ChildKind.LANGUAGES, ChildKind.LANGUAGE, ChildKind.SOURCES -> "ill_hero_books"
         else -> "ill_hero_cottage"
     }
     val ink = if (state.isDark) DarkForeground else DeepForest
@@ -404,7 +406,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             if (page.kind == ChildKind.READING_LIBRARY && page.index == 3) {
                 TextButton(onClick = { vm.navigateBack() }) { Text("Back to book") }
             } else CountrysideHeroHeader(title, subtitle, art, state.isDark,
-                onHistoryClick = { vm.openChild(if (page.kind == ChildKind.TRANSLATION_STUDIO) ChildPage(ChildKind.TRANSLATION_STUDIO, index = 4) else ChildPage(ChildKind.HISTORY)) },
+                onHistoryClick = { vm.openChild(if (page.kind in setOf(ChildKind.TRANSLATION_STUDIO, ChildKind.TRANSLATION)) ChildPage(ChildKind.TRANSLATION_STUDIO, index = 4) else ChildPage(ChildKind.HISTORY)) },
                 onBack = { vm.navigateBack() },
                 showHistory = page.kind !in setOf(ChildKind.HISTORY, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT, ChildKind.NEW_NOTE, ChildKind.NEW_STUDY_LIST, ChildKind.NEW_TEMPLATE, ChildKind.EDIT_STUDY_LIST, ChildKind.EDIT_TEMPLATE),
                 forceStacked = true, preserveComposition = true)
@@ -813,32 +815,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                         } }
                     }
                 } else {
-                    item { ChildParagraph("Original · " + word.language, accent) }
-                    item { SelectionContainer { ChildParagraph(word.word, ink) } }
-                    item { ChildParagraph("Translation · " + translation.language, accent) }
-                    item { SelectionContainer { ChildParagraph(translation.translated, ink) } }
-                    if (translation.transliteration.isNotBlank()) item { ChildParagraph(translation.transliteration, ink) }
-                    if (translation.sense.isNotBlank()) item { ChildParagraph(translation.sense, ink) }
-                    item { row("Copy translation", null, false) { clipboard.setText(AnnotatedString(translation.translated)) } }
-                    item { row("Copy, share, or return", null, true) {
-                        vm.openChild(ChildPage(ChildKind.TRANSLATION, translation.identity, index = 2), word)
-                    } }
-                    item { row("Explore meaning and alternatives", null, true) {
-                        vm.openChild(ChildPage(ChildKind.TRANSLATION, translation.identity, 1), word)
-                    } }
-                    item { row("Pronounce translation", null, false) { vm.pronounce(translation.translated, translation.language) } }
-                    item { row("Share translation", null, false) {
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, word.word + "\n" + translation.translated)
-                        }
-                        context.startActivity(Intent.createChooser(intent, "Share translation"))
-                    } }
-                    item { row("Look up translation", translation.translated, true) { vm.lookupSelectedText(translation.translated) } }
-                    item { row("Save bilingual note", null, true) {
-                        vm.addNote(NoteCategory.WORD_NOTE, word.word + " — " + translation.language, listOf(translation.translated, translation.transliteration, translation.sense).filter { it.isNotBlank() }.joinToString("\n"))
-                        vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
-                    } }
+                    item { TranslationResultForm(vm, word, translation, ink, accent, card, rule) }
                 }
             }
             ChildKind.SOURCES -> {

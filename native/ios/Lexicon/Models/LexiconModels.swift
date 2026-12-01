@@ -292,3 +292,24 @@ func studioLookup(_ entries: [WordEntry], source: String, target: String, langua
 func rememberStudioPair(_ recent: [StudioPair], pair: StudioPair) -> [StudioPair] {
     Array(([pair] + recent.filter { $0 != pair }).prefix(6))
 }
+
+
+func bilingualNoteBody(_ entry: WordEntry, _ translation: WordTranslation) -> String {
+    var lines = [studioLanguageName(entry.language) + ": " + entry.word,
+                 translation.language + ": " + translation.translated]
+    if !translation.transliteration.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        lines.append("Transliteration: " + translation.transliteration)
+    }
+    if let sense = translation.sense, !sense.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        lines.append("Recorded sense: " + sense)
+    }
+    return lines.joined(separator: "\n")
+}
+
+func translationAlternatives(_ current: WordTranslation, records: [WordTranslation]) -> [WordTranslation] {
+    var seen = Set<String>()
+    return records.filter {
+        $0.code == current.code && $0.id != current.id &&
+        !$0.translated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && seen.insert($0.id).inserted
+    }
+}

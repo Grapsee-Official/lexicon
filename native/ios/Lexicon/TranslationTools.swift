@@ -656,3 +656,142 @@ struct SelectedTextCompanionForm: View {
         }
     }
 }
+
+
+/// The paired leaves stay selectable and reflow vertically on small screens.
+struct TranslationResultForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let word: WordEntry
+    let translation: WordTranslation
+    @State private var copied = ""
+    @State private var lookupDraft = ""
+    @State private var lookupTerm = ""
+    @State private var targetLookup = true
+    @State private var matches: [WordEntry] = []
+
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var sourceLanguage: String { studioLanguageName(word.language) }
+    private var lookupLanguage: String { targetLookup ? translation.language : sourceLanguage }
+    private var noteBody: String { bilingualNoteBody(word, translation) }
+
+    var body: some View {
+        let alternatives = translationAlternatives(translation, records: vm.translationsFor(word))
+        VStack(alignment: .leading, spacing: 13) {
+            Text("A BILINGUAL FOLIO").font(.lexiconDisplay(12)).tracking(1.5).foregroundStyle(p.accent)
+            if sizeClass == .regular && typeSize < .xLarge {
+                HStack(alignment: .top, spacing: 8) { original; translated }
+            } else {
+                VStack(spacing: 8) { original; translated }
+            }
+            if !copied.isEmpty { Text(copied).font(.lexiconBody(13)).foregroundStyle(p.accent) }
+            Text("Recorded dictionary equivalent · not a generated sentence").font(.lexiconLong(13)).foregroundStyle(p.mutedForeground)
+            if let sense = translation.sense, !sense.isEmpty {
+                Text("In this sense").font(.lexiconDisplay(21))
+                Text(sense).font(.lexiconLong(16)).textSelection(.enabled)
+            }
+            if let variant = translation.sourceLanguage, !variant.isEmpty, variant != translation.code {
+                Text("Recorded language variant: " + variant).font(.lexiconLong(14))
+            }
+            Button {
+                vm.addNote(category: .wordNote, title: word.word + " — " + translation.language, body: noteBody)
+                if let note = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: note.id)) }
+            } label: {
+                Label("Keep in my notebook", systemImage: "bookmark").frame(maxWidth: .infinity, minHeight: 44)
+            }.buttonStyle(.borderedProminent).accessibilityIdentifier("translation-save")
+            ShareLink(item: noteBody) { Label("Share both languages", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 44) }
+                .buttonStyle(.bordered)
+            Button("Copy both languages") { copy(noteBody, label: "Bilingual entry copied") }.buttonStyle(.bordered)
+            Text("Other ways to say it").font(.lexiconDisplay(22))
+            if alternatives.isEmpty { Text("No other equivalent in this language is recorded for this entry.").font(.lexiconLong(15)) }
+            ForEach(Array(alternatives.prefix(5)), id: \.id) { alternative in
+                Button { vm.openChild(ChildPage(kind: .translation, key: alternative.id), word: word) } label: {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(alternative.translated).font(.lexiconDisplay(18))
+                        if let sense = alternative.sense, !sense.isEmpty { Text(sense).font(.lexiconLong(13)) }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                        .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
+                }.buttonStyle(.plain)
+            }
+            Button("Explore all recorded meanings & alternatives") {
+                vm.openChild(ChildPage(kind: .translation, key: translation.id, index: 1), word: word)
+            }.accessibilityIdentifier("translation-nuance")
+            lookupPanel
+            Button("Read the original dictionary entry") { vm.openWord(word) }.buttonStyle(.bordered)
+            if !vm.wordSources(word).isEmpty {
+                Button("Sources & attribution") { vm.openChild(ChildPage(kind: .sources), word: word) }.buttonStyle(.bordered)
+            }
+            Button("Copy, share, or return to your app") {
+                vm.openChild(ChildPage(kind: .translation, key: translation.id, index: 2), word: word)
+            }.buttonStyle(.bordered).accessibilityIdentifier("translation-handoff")
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .onAppear { TranslationHistoryItem.record(word: word, translation: translation) }
+            .onChange(of: vm.catalogInfo) { _ in if !lookupTerm.isEmpty { find() } }
+    }
+
+    private var original: some View {
+        leaf("I · ORIGINAL", language: sourceLanguage, text: word.word, phonetic: word.phonetic,
+             speak: { vm.pronounce(word.word, language: word.language) },
+             copyAction: { copy(word.word, label: "Original copied") })
+    }
+    private var translated: some View {
+        leaf("II · TRANSLATION", language: translation.language, text: translation.translated, phonetic: translation.transliteration,
+             speak: { vm.pronounce(translation.translated, language: translation.language) },
+             copyAction: { copy(translation.translated, label: "Translation copied") })
+    }
+    private func leaf(_ label: String, language: String, text: String, phonetic: String,
+                      speak: @escaping () -> Void, copyAction: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label).font(.lexiconDisplay(12)).tracking(1.2).foregroundStyle(p.accent)
+            Text(language).font(.lexiconDisplay(19))
+            Rectangle().fill(p.border).frame(height: 1)
+            Text(text).font(.lexiconLong(25)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            if !phonetic.isEmpty { Text(phonetic).font(.lexiconLong(15)).textSelection(.enabled) }
+            ViewThatFits {
+                HStack {
+                    Button(action: speak) { Label("Speak", systemImage: "speaker.wave.2").frame(minHeight: 44) }
+                    Button(action: copyAction) { Label("Copy", systemImage: "doc.on.doc").frame(minHeight: 44) }
+                }
+                VStack(alignment: .leading) {
+                    Button("Speak", action: speak).frame(minHeight: 44)
+                    Button("Copy", action: copyAction).frame(minHeight: 44)
+                }
+            }.buttonStyle(.borderless)
+        }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
+    }
+    private var lookupPanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Read a little deeper").font(.lexiconDisplay(21))
+            Text("Select and copy a word from either folio, then paste it below. Lookup stays in the chosen language.").font(.lexiconLong(15))
+            Button("Look up in " + lookupLanguage + " · Change") {
+                targetLookup.toggle(); lookupTerm = ""; matches = []
+            }.buttonStyle(.bordered)
+            TextField("Selected word or phrase", text: Binding(get: { lookupDraft }, set: changeLookup), axis: .vertical)
+                .lineLimit(1...3).textFieldStyle(.roundedBorder)
+            HStack {
+                Button("Paste") { if let text = UIPasteboard.general.string { changeLookup(text) } }
+                Spacer()
+                Button("Use entry") { changeLookup(targetLookup ? translation.translated : word.word) }
+            }
+            Button("Find dictionary entry", action: find).buttonStyle(.borderedProminent)
+                .disabled(lookupDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if !lookupTerm.isEmpty && matches.isEmpty { Text("No exact entry in " + lookupLanguage + ".") }
+            ForEach(matches) { match in
+                Button(match.word + " · " + match.partOfSpeechLabel) { vm.openWord(match) }.buttonStyle(.bordered)
+            }
+        }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
+    }
+    private func copy(_ text: String, label: String) { UIPasteboard.general.string = text; copied = label }
+    private func changeLookup(_ value: String) { lookupDraft = String(value.prefix(256)); lookupTerm = ""; matches = [] }
+    private func find() {
+        lookupTerm = lookupDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        matches = lookupTerm.isEmpty ? [] : vm.translationEntries(lookupTerm, sourceName: lookupLanguage)
+    }
+}

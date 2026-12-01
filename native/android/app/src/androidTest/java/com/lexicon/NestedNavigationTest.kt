@@ -76,4 +76,34 @@ class NestedNavigationTest {
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithTag("child:WORD_ACTIONS").assertIsDisplayed()
     }
+
+    @Test
+    fun studioResultAndBilingualNoteUseExactEntryAndReturn() {
+        val vm = LexiconViewModel()
+        val word = LexiconData.serendipityEntry
+        val expected = LexiconData.translationsFor(word).first { it.code == "fr" }
+        vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = word.word))
+        compose.setContent { LexiconTheme(darkTheme = false) { RootScreen(vm) } }
+        val studio = compose.onNodeWithTag("child:TRANSLATION_STUDIO")
+        studio.performScrollToNode(hasTestTag("studio-translate"))
+        compose.onNodeWithTag("studio-translate").performClick()
+        val resultTag = "studio-result:" + word.id + ":" + expected.code
+        studio.performScrollToNode(hasTestTag(resultTag))
+        compose.onNodeWithTag(resultTag).performClick()
+        compose.runOnIdle { assertEquals(expected.identity, vm.uiState.value.childPage?.key) }
+        val result = compose.onNodeWithTag("child:TRANSLATION")
+        result.performScrollToNode(hasTestTag("translation-save"))
+        compose.onNodeWithTag("translation-save").performClick()
+        compose.runOnIdle {
+            val note = vm.uiState.value.notes.first()
+            assertEquals(com.lexicon.data.bilingualNoteBody(word, expected), note.body)
+            assertEquals(ChildKind.NOTE, vm.uiState.value.childPage?.kind)
+        }
+        compose.onNodeWithContentDescription("Back").performClick()
+        result.assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").performClick()
+        studio.performScrollToNode(hasTestTag(resultTag))
+        compose.onNodeWithTag(resultTag).assertIsDisplayed()
+    }
+
 }

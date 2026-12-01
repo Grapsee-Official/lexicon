@@ -411,7 +411,7 @@ private struct ChildReadingScreen: View {
         case .translation:
             if page.index == 1 { return "Translation Nuance" }
             if page.index == 2 { return "Text Handoff" }
-            return translation?.language ?? "Translation"
+            return "Translation Result"
         case .languages:
             if page.index == 1 { return "Language Pair Manager" }
             return page.index == 2 ? "Offline Packs" : "Language Explorer"
@@ -421,7 +421,8 @@ private struct ChildReadingScreen: View {
     }
     private var subtitle: String {
         switch page.kind {
-        case .wordSection, .wordPassage, .translation, .wordActions, .addToStudy, .sources: return word.word
+        case .translation: return page.index == 0 ? translation.map { word.language + " → " + $0.language } ?? word.word : word.word
+        case .wordSection, .wordPassage, .wordActions, .addToStudy, .sources: return word.word
         case .note: return note?.category.rawValue ?? ""
         case .studyList, .practice, .editStudyList: return list.map { "\($0.completedWords) of \($0.totalWords) learned" } ?? ""
         case .template: return template?.category.rawValue ?? ""
@@ -480,7 +481,8 @@ private struct ChildReadingScreen: View {
             case 0: return "ill-tpl-write"
             default: return "ill-hero-notes"
             }
-        case .translation, .languages, .language, .sources: return "ill-hero-books"
+        case .translation: return page.index == 0 ? "ill-open-book-meadow" : "ill-hero-books"
+        case .languages, .language, .sources: return "ill-hero-books"
         default: return "ill-hero-cottage"
         }
     }
@@ -492,7 +494,7 @@ private struct ChildReadingScreen: View {
                     Button("Back to book") { vm.navigateBack() }.padding(.horizontal, 18)
                 } else {
                 CountrysideHeroHeader(title: heading, subtitle: subtitle, illustrationBase: illustration,
-                    onHistoryClick: { vm.openChild(page.kind == .translationStudio ? ChildPage(kind: .translationStudio, index: 4) : ChildPage(kind: .history)) },
+                    onHistoryClick: { vm.openChild((page.kind == .translationStudio || page.kind == .translation) ? ChildPage(kind: .translationStudio, index: 4) : ChildPage(kind: .history)) },
                     onBack: { vm.navigateBack() },
                     showHistory: ![.history, .noteEditor, .templateDraft, .newNote, .newStudyList, .newTemplate, .editStudyList, .editTemplate].contains(page.kind), forceStacked: true, preserveComposition: true)
                     .readingAnchor("header")
@@ -872,32 +874,7 @@ private struct ChildReadingScreen: View {
                 }
             }
         } else if let translation {
-            Text("Original · " + word.language).font(.lexiconBody(13))
-            paragraph(word.word).textSelection(.enabled)
-            Text("Translation · " + translation.language).font(.lexiconBody(13))
-            paragraph(translation.translated).textSelection(.enabled)
-                .onAppear { TranslationHistoryItem.record(word: word, translation: translation) }
-            if !translation.transliteration.isEmpty { paragraph(translation.transliteration) }
-            if let sense = translation.sense, !sense.isEmpty { paragraph(sense) }
-            link("Copy translation", trailing: false) { UIPasteboard.general.string = translation.translated }
-            link("Copy, share, or return") {
-                vm.openChild(ChildPage(kind: .translation, key: translation.id, index: 2), word: word)
-            }
-            link("Explore meaning and alternatives") {
-                vm.openChild(ChildPage(kind: .translation, key: translation.id, index: 1), word: word)
-            }
-            link("Pronounce translation", trailing: false) {
-                vm.pronounce(translation.translated, language: translation.language)
-            }
-            ShareLink(item: word.word + "\n" + translation.translated) {
-                Label("Share translation", systemImage: "square.and.arrow.up")
-            }
-            .buttonStyle(.bordered)
-            link("Look up translation", translation.translated) { vm.lookupSelectedText(translation.translated) }
-            link("Save bilingual note") {
-                vm.addNote(category: .wordNote, title: "\(word.word) — \(translation.language)", body: [translation.translated, translation.transliteration, translation.sense ?? ""].filter { !$0.isEmpty }.joined(separator: "\n"))
-                if let created = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: created.id)) }
-            }
+            TranslationResultForm(word: word, translation: translation)
         } else { paragraph("No offline translation is available.") }
     }
     @ViewBuilder private var sourcesContent: some View {

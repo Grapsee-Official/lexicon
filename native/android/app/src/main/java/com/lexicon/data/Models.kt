@@ -250,3 +250,17 @@ fun studioLookup(entries: List<WordEntry>, source: String, target: String, langu
 
 fun rememberStudioPair(recent: List<StudioPair>, pair: StudioPair): List<StudioPair> =
     (listOf(pair) + recent.filterNot { it == pair }).take(6)
+
+
+/** Save both languages, the actual spelling, and recorded metadata; never infer register. */
+fun bilingualNoteBody(entry: WordEntry, translation: WordTranslation): String =
+    buildList {
+        add(studioLanguageName(entry.language) + ": " + entry.word)
+        add(translation.language + ": " + translation.translated)
+        if (translation.transliteration.isNotBlank()) add("Transliteration: " + translation.transliteration)
+        if (translation.sense.isNotBlank()) add("Recorded sense: " + translation.sense)
+    }.joinToString("\n")
+
+fun translationAlternatives(current: WordTranslation, records: List<WordTranslation>): List<WordTranslation> =
+    records.filter { it.code == current.code && it.identity != current.identity && it.translated.isNotBlank() }
+        .distinctBy { it.identity }

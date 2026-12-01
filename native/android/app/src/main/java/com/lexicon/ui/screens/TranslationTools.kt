@@ -2,12 +2,21 @@ package com.lexicon.ui.screens
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import com.lexicon.data.StudioLanguage
 import com.lexicon.data.StudioPair
 import com.lexicon.data.StudioLookup
+import com.lexicon.data.WordEntry
+import com.lexicon.data.WordTranslation
+import com.lexicon.data.bilingualNoteBody
+import com.lexicon.data.translationAlternatives
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalConfiguration
 import com.lexicon.data.studioLanguageName
 import com.lexicon.data.studioLanguageCode
 import com.lexicon.data.studioLookup
@@ -552,5 +561,130 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, initialText: String, in
             vm.addNote(NoteCategory.WORD_NOTE, term.take(72), term)
             vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
         }) { Text("Save selection as a note") }
+    }
+}
+
+
+/** A bilingual folio: source and destination are separate selectable native text surfaces. */
+@Composable
+internal fun TranslationResultForm(vm: LexiconViewModel, word: WordEntry, translation: WordTranslation,
+                                   ink: Color, accent: Color, card: Color, rule: Color) {
+    val state by vm.uiState.collectAsState()
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var copied by rememberSaveable { mutableStateOf("") }
+    var lookupDraft by rememberSaveable { mutableStateOf("") }
+    var lookupTerm by rememberSaveable { mutableStateOf("") }
+    var targetLookup by rememberSaveable { mutableStateOf(true) }
+    val alternatives = remember(word.id, translation.identity, state.catalogInfo) {
+        translationAlternatives(translation, vm.translationsFor(word))
+    }
+    val sourceLanguage = studioLanguageName(word.language)
+    val lookupLanguage = if (targetLookup) translation.language else sourceLanguage
+    val matches = remember(lookupTerm, lookupLanguage, state.catalogInfo) {
+        if (lookupTerm.isBlank()) emptyList() else vm.translationEntries(lookupTerm, lookupLanguage)
+    }
+    val attribution = remember(word.id, state.catalogInfo) { vm.wordSources(word) }
+    val noteBody = bilingualNoteBody(word, translation)
+    val fontScale = LocalConfiguration.current.fontScale
+    fun copy(text: String, label: String) {
+        clipboard.setText(AnnotatedString(text))
+        copied = label
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        Text("A BILINGUAL FOLIO", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.5.sp)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val original: @Composable (Modifier) -> Unit = { modifier ->
+                TranslationFolioLeaf(modifier, "I · ORIGINAL", sourceLanguage, word.word,
+                    word.phonetic, ink, accent, card, rule,
+                    onSpeak = { vm.pronounce(word.word, word.language) },
+                    onCopy = { copy(word.word, "Original copied") })
+            }
+            val translated: @Composable (Modifier) -> Unit = { modifier ->
+                TranslationFolioLeaf(modifier, "II · TRANSLATION", translation.language, translation.translated,
+                    translation.transliteration, ink, accent, card, rule,
+                    onSpeak = { vm.pronounce(translation.translated, translation.language) },
+                    onCopy = { copy(translation.translated, "Translation copied") })
+            }
+            if (maxWidth >= 500.dp && fontScale <= 1.2f) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    original(Modifier.weight(1f)); translated(Modifier.weight(1f))
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    original(Modifier.fillMaxWidth())
+                    translated(Modifier.fillMaxWidth())
+                }
+            }
+        }
+        if (copied.isNotBlank()) Text(copied, color = accent, fontSize = 13.sp)
+        Text("Recorded dictionary equivalent · not a generated sentence", color = accent, fontFamily = LongFontFamily, fontSize = 13.sp)
+        if (translation.sense.isNotBlank()) {
+            Text("In this sense", color = ink, fontFamily = DisplayFontFamily, fontSize = 21.sp)
+            SelectionContainer { ChildParagraph(translation.sense, ink) }
+        }
+        if (translation.sourceLanguage.isNotBlank() && translation.sourceLanguage != translation.code)
+            ChildParagraph("Recorded language variant: " + translation.sourceLanguage, ink)
+        Button(onClick = {
+            vm.addNote(NoteCategory.WORD_NOTE, word.word + " — " + translation.language, noteBody)
+            vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("translation-save")) { Text("Keep in my notebook") }
+        OutlinedButton(onClick = {
+            val intent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, noteBody) }
+            context.startActivity(Intent.createChooser(intent, "Share bilingual entry"))
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Share both languages") }
+        OutlinedButton(onClick = { copy(noteBody, "Bilingual entry copied") }, modifier = Modifier.fillMaxWidth()) { Text("Copy both languages") }
+        Text("Other ways to say it", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
+        if (alternatives.isEmpty()) ChildParagraph("No other equivalent in this language is recorded for this entry.", ink)
+        alternatives.take(5).forEach { alternative ->
+            OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION, alternative.identity), word) },
+                modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(alternative.translated, color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
+                    if (alternative.sense.isNotBlank()) Text(alternative.sense, color = ink, fontFamily = LongFontFamily, fontSize = 13.sp)
+                }
+            }
+        }
+        TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION, translation.identity, index = 1), word) },
+            modifier = Modifier.testTag("translation-nuance")) { Text("Explore all recorded meanings & alternatives") }
+        Column(Modifier.fillMaxWidth().border(1.dp, rule, RoundedCornerShape(12.dp)).background(card, RoundedCornerShape(12.dp)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Read a little deeper", color = ink, fontFamily = DisplayFontFamily, fontSize = 21.sp)
+            ChildParagraph("Select and copy a word from either folio, then paste it below. Lookup stays in the chosen language.", ink)
+            OutlinedButton(onClick = { targetLookup = !targetLookup; lookupTerm = "" }) { Text("Look up in $lookupLanguage · Change") }
+            OutlinedTextField(lookupDraft, { lookupDraft = it.take(256); lookupTerm = "" },
+                label = { Text("Selected word or phrase") }, modifier = Modifier.fillMaxWidth(), maxLines = 3)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { clipboard.getText()?.text?.let { lookupDraft = it.take(256); lookupTerm = "" } }) { Text("Paste") }
+                TextButton(onClick = { lookupDraft = if (targetLookup) translation.translated else word.word; lookupTerm = "" }) { Text("Use entry") }
+            }
+            Button(onClick = { lookupTerm = lookupDraft.trim() }, enabled = lookupDraft.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Find dictionary entry") }
+            if (lookupTerm.isNotBlank() && matches.isEmpty()) ChildParagraph("No exact entry in $lookupLanguage.", ink)
+            matches.forEach { match ->
+                OutlinedButton(onClick = { vm.openWord(match) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(match.word + " · " + match.partOfSpeechLabel, color = ink)
+                }
+            }
+        }
+        OutlinedButton(onClick = { vm.openWord(word) }, modifier = Modifier.fillMaxWidth()) { Text("Read the original dictionary entry") }
+        if (attribution.isNotEmpty()) OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.SOURCES), word) },
+            modifier = Modifier.fillMaxWidth()) { Text("Sources & attribution") }
+        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION, translation.identity, index = 2), word) },
+            modifier = Modifier.fillMaxWidth().testTag("translation-handoff")) { Text("Copy, share, or return to your app") }
+    }
+}
+
+@Composable
+private fun TranslationFolioLeaf(modifier: Modifier, label: String, language: String, text: String, phonetic: String,
+                                 ink: Color, accent: Color, card: Color, rule: Color, onSpeak: () -> Unit, onCopy: () -> Unit) {
+    Column(modifier.border(1.dp, rule, RoundedCornerShape(12.dp)).background(card, RoundedCornerShape(12.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.2.sp)
+        Text(language, color = ink, fontFamily = DisplayFontFamily, fontSize = 19.sp)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(rule))
+        SelectionContainer { Text(text, color = ink, fontFamily = LongFontFamily, fontSize = 25.sp) }
+        if (phonetic.isNotBlank()) SelectionContainer { Text(phonetic, color = ink, fontFamily = LongFontFamily, fontSize = 15.sp) }
+        TextButton(onClick = onSpeak, modifier = Modifier.heightIn(min = 48.dp)) { Text("Speak") }
+        TextButton(onClick = onCopy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Copy") }
     }
 }
