@@ -1,5 +1,7 @@
 package com.lexicon.ui.screens
 
+import androidx.compose.ui.platform.testTag
+
 import com.lexicon.data.ChildPage
 import com.lexicon.data.ChildKind
 
@@ -276,7 +278,7 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
 
     LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxSize().testTag("word-profile-scroll")
             ,
         contentPadding = PaddingValues(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp),
@@ -451,7 +453,7 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp),
             ) {
-                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, "Meanings"), word) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth().testTag("word-section:Meanings").clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, "Meanings"), word) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     LeafSprig(color = accent, modifier = Modifier.size(15.dp))
                     Text("Meanings", color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 16.sp))
                 }
@@ -493,7 +495,7 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
-                        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, "Synonyms"), word) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth().testTag("word-section:Synonyms").clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, "Synonyms"), word) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             LeafSprig(color = accent, modifier = Modifier.size(14.dp))
                             Text("Synonyms", color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 15.sp))
                         }
@@ -523,7 +525,7 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
-                        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, "Antonyms"), word) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth().testTag("word-section:Antonyms").clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, "Antonyms"), word) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             LeafSprig(color = accent, modifier = Modifier.size(14.dp))
                             Text("Antonyms", color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 15.sp))
                         }
@@ -560,7 +562,7 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
                     }
                     Column(Modifier.fillMaxWidth().padding(11.dp)
                         .heightIn(min = 104.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, "Etymology"), word) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.fillMaxWidth().testTag("word-section:Etymology").clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, "Etymology"), word) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             LeafSprig(color = accent, modifier = Modifier.size(17.dp))
                             Text("Etymology", color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 15.sp))
                         }
@@ -573,7 +575,7 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
             val examples: @Composable (Modifier) -> Unit = { layout ->
                 Column(layout.clip(shape).background(cardBg).border(1.dp, border, shape).padding(11.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, "Usage Examples"), word) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.fillMaxWidth().testTag("word-section:Usage Examples").clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, "Usage Examples"), word) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         LeafSprig(color = accent, modifier = Modifier.size(15.dp))
                         Text("Usage Examples", color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 15.sp))
                     }
@@ -645,7 +647,7 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
         item(key = "keep_word") {
             Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
                 .background(cardBg).border(1.dp, border, RoundedCornerShape(16.dp))
-                .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.WORD_ACTIONS), word) }
+                .testTag("word-keep").clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.WORD_ACTIONS), word) }
                 .heightIn(min = 48.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LeafSprig(color = accent, modifier = Modifier.size(18.dp))

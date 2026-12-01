@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -261,7 +262,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     val row: @Composable (String, String?, Boolean, () -> Unit) -> Unit = { heading, sub, arrow, action ->
         ChildLink(heading, sub, ink, accent, card, rule, arrow, action)
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
+    LazyColumn(Modifier.fillMaxSize().testTag("child:" + page.kind.name), contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             CountrysideHeroHeader(title, subtitle, art, state.isDark,
@@ -535,7 +536,7 @@ private fun ChildLink(title: String, subtitle: String?, ink: Color, accent: Colo
                       trailing: Boolean, action: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clip(shape).background(card)
-        .border(1.dp, rule, shape).clickable(role = Role.Button, onClick = action)
+        .border(1.dp, rule, shape).testTag("child-action:" + title).clickable(role = Role.Button, onClick = action)
         .heightIn(min = 56.dp).padding(13.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         LeafSprig(color = accent, modifier = Modifier.size(18.dp))
@@ -552,10 +553,10 @@ private fun ChildEditor(initialTitle: String, initialBody: String, onSave: (Stri
     var title by rememberSaveable(initialTitle) { mutableStateOf(initialTitle) }
     var body by rememberSaveable(initialBody) { mutableStateOf(initialBody) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Title") },
+        OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth().testTag("child-editor-title"), label = { Text("Title") },
             singleLine = true, textStyle = TextStyle(fontFamily = DisplayFontFamily, fontSize = 19.sp))
-        OutlinedTextField(body, { body = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp),
+        OutlinedTextField(body, { body = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp).testTag("child-editor-body"),
             label = { Text("Your note") }, minLines = 7, textStyle = TextStyle(fontFamily = LongFontFamily, fontSize = 16.sp))
-        Button(onClick = { onSave(title, body) }, enabled = title.isNotBlank()) { Text("Save note") }
+        Button(onClick = { onSave(title, body) }, enabled = title.isNotBlank(), modifier = Modifier.testTag("child-editor-save")) { Text("Save note") }
     }
 }

@@ -22,3 +22,7 @@ The existing countryside artwork, fonts, color system and bottom navigation are 
 10. Change tab from a deep child; verify a clean root. Rotate or resize; confirm no cropped headings or controls beneath the dock. Check existing art in both themes.
 
 Do not mark device acceptance complete until real app interactions have been executed and recorded. The current native changes do not imply a complete multilingual corpus or pixel-perfect visual validation.
+
+## Native Compose interaction tests
+
+Run `cd native/android && ./gradlew connectedDebugAndroidTest` on a disposable Android device. The test opens real Compose screens, taps nested routes, creates a note through its editor, checks the resulting model and returns through the parent chain. The tests are in-memory to avoid altering an existing user's journal. No workflow changes are required.

@@ -122,6 +122,11 @@ require(vm.detailWord.id == "daily", "featured word")
 vm.navigateBack()
 require(vm.route == .home, "daily parent")
 print("PASS 32-level stack, tab reset, daily word navigation")
+let study = StudyListItem(id: "list", title: "Words", totalWords: 2, completedWords: 2, thumbnail: "art", wordIds: ["a", "b"])
+let added = study.appendingWord("c")
+require(added.wordIds == ["a", "b", "c"] && added.totalWords == 3 && added.completedWords == 2 && added.percentComplete == 66, "study list append preserves progress")
+require(added.appendingWord("c") == added && added.appendingWord("  ") == added, "duplicate and blank IDs rejected")
+print("PASS study list membership")
 UserDefaults.standard.removeObject(forKey: vm.viewedKey)
 '''
 with tempfile.TemporaryDirectory(prefix="lexicon-navigation-") as directory:
