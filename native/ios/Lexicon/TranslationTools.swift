@@ -3,6 +3,8 @@ import UIKit
 import Speech
 import AVFoundation
 import UniformTypeIdentifiers
+import Vision
+import ImageIO
 
 struct TranslationStudioForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
@@ -561,33 +563,169 @@ private final class InterpreterMicrophone: ObservableObject {
 
 struct ScanTranslationForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
-    @Environment(\.colorScheme) private var scheme
     let page: ChildPage
-    @State private var corrected: String
-
-    init(page: ChildPage) {
-        self.page = page
-        _corrected = State(initialValue: page.key)
-    }
 
     var body: some View {
+        if page.index == 1 {
+            ScanCaptureForm()
+        } else if let draft = vm.scanDrafts.first(where: { $0.id == page.key }) {
+            ScanReviewForm(draft: draft)
+        } else {
+            Text("This scan is no longer in the current session. Return to the camera to read another page.")
+            Button("Back") { vm.navigateBack() }
+        }
+    }
+}
+
+private struct ScanReviewForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    let draft: ScanDraft
+    @State private var corrected: String
+    init(draft: ScanDraft) {
+        self.draft = draft
+        _corrected = State(initialValue: draft.text)
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Review the extracted passage before using it.").font(.lexiconLong(15))
+            if draft.truncated { Text("The scan reached the local text limit. Scan a smaller portion for the remaining text.") }
+            TextEditor(text: Binding(get: { corrected }, set: { corrected = String($0.prefix(scanTextLimit)) }))
+                .font(.lexiconLong(17)).frame(minHeight: 160)
+            Button("Copy reviewed text") { UIPasteboard.general.string = corrected }
+            Button("Use in Translation Studio") {
+                vm.openChild(ChildPage(kind: .translationStudio, key: corrected))
+            }.buttonStyle(.borderedProminent).disabled(corrected.isEmpty || corrected.count > 512)
+        }
+    }
+}
+
+private struct ScanCaptureForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    @State private var picker: LexiconPhotoSource?
+    @State private var source = ""
+    @State private var image: UIImage?
+    @State private var candidate: ScanDraft?
+    @State private var reading = false
+    @State private var status = ""
+    @State private var attempt = UUID()
+
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var recognitionLanguages: [String] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        return (try? request.supportedRecognitionLanguages()) ?? []
+    }
+    private var languages: [StudioLanguage] {
+        let supported = Set(recognitionLanguages.map { $0.split(separator: "-").first.map(String.init) ?? $0 })
+        let all = [StudioLanguage(code: "en", name: "English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code: $0.1, name: $0.0) }
+        return all.filter { supported.contains($0.code) }.sorted { $0.name < $1.name }
+    }
+    var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if page.index == 1 {
-                Text("Photograph a printed word or choose a photo. Recognition works on this device.")
-                    .font(.lexiconLong(15))
-                LexiconSearchInputButtons(iconSize: 23, tint: lexiconPalette(scheme).foreground,
-                                          includeVoice: false, targetSize: 44) { word in
-                    vm.openChild(ChildPage(kind: .translationStudio, key: word, index: 2))
+            Text("A WINDOW INTO THE PRINTED PAGE").font(.lexiconDisplay(12)).tracking(1.2).foregroundStyle(p.accent)
+            Menu {
+                Button("Detect automatically") { source = "" }
+                ForEach(languages) { language in Button(language.name) { source = language.code } }
+            } label: {
+                HStack {
+                    Text("Reading language · " + (languages.first { $0.code == source }?.name ?? "Automatic")).font(.lexiconDisplay(18))
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                }.padding(10).frame(minHeight: 44).background(p.card, in: RoundedRectangle(cornerRadius: 10))
+            }.disabled(reading)
+            Text("Vision reads the photograph locally. Available recognition languages depend on this device.").font(.lexiconLong(15))
+            VStack(alignment: .leading, spacing: 10) {
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 320)
+                        .frame(maxWidth: .infinity).accessibilityLabel("Captured page")
+                } else {
+                    Text("A page to discover").font(.lexiconDisplay(24))
+                    Text("Hold the printed page steady in even light. Use the camera's flash controls if needed.").font(.lexiconLong(15))
                 }
-            } else {
-                TextField("Recognized word", text: $corrected)
-                    .textFieldStyle(.roundedBorder)
-                Button("Use in Translation Studio") {
-                    vm.openChild(ChildPage(kind: .translationStudio,
-                                          key: corrected.trimmingCharacters(in: .whitespacesAndNewlines)))
+                if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
+                if reading { ProgressView().frame(maxWidth: .infinity) }
+                if let candidate {
+                    if candidate.truncated { Text("Only the first part of this page fits the local scan limit.").font(.lexiconLong(14)) }
+                    Button("Review recognized passage") {
+                        vm.openScanReview(ScanDraft(id: candidate.id, source: source, lines: candidate.lines, truncated: candidate.truncated))
+                    }.buttonStyle(.borderedProminent).accessibilityIdentifier("scan-review")
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(corrected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button {
+                    picker = .camera
+                } label: {
+                    Label("Open camera", systemImage: "camera").frame(maxWidth: .infinity, minHeight: 44)
+                }.buttonStyle(.borderedProminent).disabled(reading || !UIImagePickerController.isSourceTypeAvailable(.camera))
+                    .accessibilityIdentifier("scan-camera")
+                Button {
+                    picker = .library
+                } label: {
+                    Label("Choose a photograph", systemImage: "photo").frame(maxWidth: .infinity, minHeight: 44)
+                }.buttonStyle(.bordered).disabled(reading || !UIImagePickerController.isSourceTypeAvailable(.photoLibrary))
+                if reading {
+                    Button("Cancel scan") {
+                        attempt = UUID(); reading = false; candidate = nil; image = nil; status = "Scan cancelled."
+                    }
+                }
+            }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
+            Text("Camera images are not added to your notebook or uploaded. Only reviewed text stays in this app session.").font(.lexiconLong(14))
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .sheet(item: $picker) { selected in
+                LexiconPhotoPicker(source: selected, onImage: { captured in
+                    picker = nil
+                    recognize(captured)
+                }, onCancel: { picker = nil }).ignoresSafeArea()
+            }
+            .onDisappear { attempt = UUID(); reading = false; image = nil }
+    }
+    private func recognize(_ original: UIImage) {
+        let token = UUID()
+        attempt = token
+        reading = true
+        candidate = nil
+        status = "Reading the page on this device…"
+        let width = original.size.width * original.scale
+        let height = original.size.height * original.scale
+        guard width > 0, height > 0 else { reading = false; status = "Unreadable photograph."; return }
+        let ratio = min(1, 2400 / max(width, height))
+        let size = CGSize(width: max(1, width * ratio), height: max(1, height * ratio))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let normalized = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            original.draw(in: CGRect(origin: .zero, size: size))
+        }
+        image = normalized
+        guard let pixels = normalized.cgImage else { reading = false; status = "Unreadable photograph."; return }
+        let requestedSource = source
+        let supported = recognitionLanguages
+        DispatchQueue.global(qos: .userInitiated).async {
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            request.usesLanguageCorrection = false
+            if requestedSource.isEmpty { request.automaticallyDetectsLanguage = true }
+            else if let code = supported.first(where: { $0 == requestedSource || $0.hasPrefix(requestedSource + "-") }) {
+                request.recognitionLanguages = [code]
+            }
+            let handler = VNImageRequestHandler(cgImage: pixels, orientation: .up)
+            var draft: ScanDraft?
+            var message = "Text recognition failed on this device."
+            do {
+                try handler.perform([request])
+                let lines = (request.results ?? []).compactMap { observation -> ScanLine? in
+                    guard let best = observation.topCandidates(1).first else { return nil }
+                    return ScanLine(text: best.string, confidence: best.confidence)
+                }
+                let result = prepareScanDraft(id: UUID().uuidString, source: requestedSource, lines: lines)
+                if result.lines.isEmpty { message = "No readable lines were found. Try a clearer photograph." }
+                else { draft = result; message = "Page read · " + String(result.lines.count) + " recognized lines" }
+            } catch {}
+            DispatchQueue.main.async {
+                guard attempt == token else { return }
+                candidate = draft
+                status = message
+                reading = false
             }
         }
     }

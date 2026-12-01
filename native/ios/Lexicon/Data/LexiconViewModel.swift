@@ -39,6 +39,12 @@ final class LexiconViewModel: ObservableObject {
     private var studioSessions: [UUID: StudioSession] = [:]
     @Published var browse = BrowseState()
     @Published var conversation = ConversationSession()
+    @Published private(set) var scanDrafts: [ScanDraft] = []
+
+    func openScanReview(_ draft: ScanDraft) {
+        scanDrafts = Array((scanDrafts.filter { $0.id != draft.id } + [draft]).suffix(8))
+        openChild(ChildPage(kind: .translationStudio, key: draft.id, index: 2))
+    }
 
     @Published var selectedWord: WordEntry? = nil
     @Published var detailWord: WordEntry = LexiconData.serendipityEntry

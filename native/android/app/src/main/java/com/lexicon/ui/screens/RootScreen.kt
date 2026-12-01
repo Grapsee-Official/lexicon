@@ -768,7 +768,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             } else if (page.index == 3) {
                 item { DocumentTranslationForm(vm, ink) }
             } else if (page.index != 0) {
-                item { ScanTranslationForm(vm, page, ink) }
+                item { ScanTranslationForm(vm, page, ink, accent, card, rule) }
             } else {
                 item { TranslationStudioForm(vm, page.key, ink, accent, card, rule) }
             }

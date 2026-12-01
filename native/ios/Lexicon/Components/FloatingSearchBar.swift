@@ -181,13 +181,13 @@ struct LexiconSearchInputButtons: View {
     }
 }
 
-private enum LexiconPhotoSource: String, Identifiable {
+enum LexiconPhotoSource: String, Identifiable {
     case camera, library
     var id: String { rawValue }
     var pickerType: UIImagePickerController.SourceType { self == .camera ? .camera : .photoLibrary }
 }
 
-private struct LexiconPhotoPicker: UIViewControllerRepresentable {
+struct LexiconPhotoPicker: UIViewControllerRepresentable {
     let source: LexiconPhotoSource
     let onImage: (UIImage) -> Void
     let onCancel: () -> Void

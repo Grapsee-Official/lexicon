@@ -84,6 +84,7 @@ data class LexiconUiState(
     val catalogInfo: CatalogInfo? = null,
     val catalogLoading: Boolean = false,
     val conversation: ConversationSession = ConversationSession(),
+    val scanDrafts: List<ScanDraft> = emptyList(),
     val isLoading: Boolean = false,
     val errorBanner: String? = null,
     val isDark: Boolean = false,
@@ -93,6 +94,11 @@ class LexiconViewModel : ViewModel() {
 
     private val _uiState = MutableStateFlow(LexiconUiState())
     val uiState: StateFlow<LexiconUiState> = _uiState.asStateFlow()
+
+    fun openScanReview(draft: ScanDraft) {
+        _uiState.update { state -> state.copy(scanDrafts = (state.scanDrafts.filterNot { it.id == draft.id } + draft).takeLast(8)) }
+        openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = draft.id, index = 2))
+    }
 
     fun editConversation(update: (ConversationSession) -> ConversationSession) {
         _uiState.update { it.copy(conversation = update(it.conversation)) }

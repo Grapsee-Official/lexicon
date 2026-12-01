@@ -389,3 +389,42 @@ func conversationNote(_ turns: [ConversationTurn]) -> String {
     }
     return letters.joined(separator: "\n\n")
 }
+
+
+struct ScanLine: Hashable {
+    let text: String
+    let confidence: Float?
+}
+struct ScanDraft: Hashable {
+    let id: String
+    let source: String
+    let lines: [ScanLine]
+    let truncated: Bool
+    var text: String { lines.map(\.text).joined(separator: "\n") }
+}
+let scanTextLimit = 8192
+let scanLineLimit = 150
+func prepareScanDraft(id: String, source: String, lines: [ScanLine]) -> ScanDraft {
+    var remaining = scanTextLimit
+    var truncated = false
+    var output: [ScanLine] = []
+    for line in lines {
+        if line.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
+        let budget = remaining - (output.isEmpty ? 0 : 1)
+        if output.count >= scanLineLimit || budget <= 0 { truncated = true; break }
+        var cut = ""
+        var consumed = 0
+        for character in line.text {
+            let size = String(character).utf16.count
+            if consumed + size > budget { truncated = true; break }
+            cut.append(character)
+            consumed += size
+        }
+        if cut.isEmpty { break }
+        let confidence = line.confidence.flatMap { $0.isFinite && (0...1).contains($0) ? $0 : nil }
+        output.append(ScanLine(text: cut, confidence: confidence))
+        remaining = budget - consumed
+        if truncated { break }
+    }
+    return ScanDraft(id: id, source: source, lines: output, truncated: truncated)
+}

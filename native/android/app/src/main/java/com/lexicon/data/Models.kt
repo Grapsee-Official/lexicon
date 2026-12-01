@@ -315,3 +315,30 @@ fun conversationNote(turns: List<ConversationTurn>): String = turns.joinToString
     listOf(header, it.sourceLanguage + ": " + it.original, it.targetLanguage + ": " + it.translated,
         if (it.sense.isBlank()) "" else "Recorded sense: " + it.sense).filter { line -> line.isNotBlank() }.joinToString("\n")
 }
+
+
+data class ScanLine(val text: String, val confidence: Float?)
+data class ScanDraft(val id: String, val source: String, val lines: List<ScanLine>, val truncated: Boolean) {
+    val text: String get() = lines.joinToString("\n") { it.text }
+}
+const val SCAN_TEXT_LIMIT = 8192
+const val SCAN_LINE_LIMIT = 150
+
+fun prepareScanDraft(id: String, source: String, lines: List<ScanLine>): ScanDraft {
+    var remaining = SCAN_TEXT_LIMIT
+    var truncated = false
+    val output = mutableListOf<ScanLine>()
+    for (line in lines) {
+        if (line.text.isBlank()) continue
+        val budget = remaining - if (output.isEmpty()) 0 else 1
+        if (output.size >= SCAN_LINE_LIMIT || budget <= 0) { truncated = true; break }
+        var cut = line.text.take(budget)
+        if (cut.isNotEmpty() && cut.last().isHighSurrogate()) cut = cut.dropLast(1)
+        if (cut.length < line.text.length) truncated = true
+        if (cut.isEmpty()) break
+        output.add(ScanLine(cut, line.confidence?.takeIf { it.isFinite() && it in 0f..1f }))
+        remaining = budget - cut.length
+        if (truncated) break
+    }
+    return ScanDraft(id, source, output, truncated)
+}

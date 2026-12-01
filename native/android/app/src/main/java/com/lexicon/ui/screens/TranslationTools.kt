@@ -9,6 +9,24 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
+import com.lexicon.data.ScanLine
+import com.lexicon.data.ScanDraft
+import com.lexicon.data.prepareScanDraft
+import com.lexicon.data.SCAN_TEXT_LIMIT
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.net.Uri
+import androidx.core.content.FileProvider
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.io.File
+import java.util.UUID
 import com.lexicon.data.StudioLanguage
 import com.lexicon.data.StudioPair
 import com.lexicon.data.StudioLookup
@@ -513,22 +531,195 @@ private fun InterpreterMicrophone(language: String, onTranscript: (String) -> Un
 }
 
 @Composable
-internal fun ScanTranslationForm(vm: LexiconViewModel, page: ChildPage, ink: Color) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (page.index == 1) {
-            val capture = rememberSearchInputActions { text ->
-                vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = text, index = 2))
-            }
-            ChildParagraph("Photograph a printed word or choose a photo. Latin-script recognition works on this device.", ink)
-            Button(onClick = capture.camera) { Text("Open camera or photos") }
+internal fun ScanTranslationForm(vm: LexiconViewModel, page: ChildPage, ink: Color, accent: Color, card: Color, rule: Color) {
+    val state by vm.uiState.collectAsState()
+    if (page.index == 1) {
+        ScanCaptureForm(vm, ink, accent, card, rule)
+    } else {
+        val draft = state.scanDrafts.firstOrNull { it.id == page.key }
+        if (draft == null) {
+            ChildParagraph("This scan is no longer in the current session. Return to the camera to read another page.", ink)
+            TextButton(onClick = { vm.navigateBack() }) { Text("Back") }
         } else {
-            var corrected by rememberSaveable { mutableStateOf(page.key) }
-            OutlinedTextField(value = corrected, onValueChange = { corrected = it },
-                label = { Text("Recognized word") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Button(enabled = corrected.isNotBlank(), onClick = {
-                vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = corrected.trim()))
-            }) { Text("Use in Translation Studio") }
+            var corrected by rememberSaveable(draft.id) { mutableStateOf(draft.text) }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ChildParagraph("Review the extracted passage before using it.", ink)
+                if (draft.truncated) ChildParagraph("The scan reached the local text limit. Scan a smaller portion for the remaining text.", ink)
+                OutlinedTextField(corrected, { corrected = it.take(SCAN_TEXT_LIMIT) }, label = { Text("Recognized text") },
+                    modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 12)
+                val clipboard = LocalClipboardManager.current
+                TextButton(onClick = { clipboard.setText(AnnotatedString(corrected)) }) { Text("Copy reviewed text") }
+                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = corrected.take(512))) },
+                    enabled = corrected.isNotBlank() && corrected.length <= 512) { Text("Use in Translation Studio") }
+            }
         }
+    }
+}
+
+/** Bounded camera image decode, preserving the physical orientation of the page. */
+private fun decodeScanBitmap(context: android.content.Context, uri: Uri): Bitmap {
+    if (Build.VERSION.SDK_INT >= 28) {
+        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+            val longest = maxOf(info.size.width, info.size.height).coerceAtLeast(1)
+            val factor = minOf(1.0, 2400.0 / longest)
+            decoder.setTargetSize((info.size.width * factor).toInt().coerceAtLeast(1),
+                (info.size.height * factor).toInt().coerceAtLeast(1))
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+    }
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    require(bounds.outWidth > 0 && bounds.outHeight > 0)
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2400) sample *= 2
+    val bitmap = context.contentResolver.openInputStream(uri)?.use {
+        BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+    } ?: error("Unreadable photograph")
+    val orientation = runCatching {
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            android.media.ExifInterface(stream).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)
+        } ?: 1
+    }.getOrDefault(1)
+    val matrix = Matrix()
+    when (orientation) {
+        2 -> matrix.setScale(-1f, 1f)
+        3 -> matrix.setRotate(180f)
+        4 -> matrix.setScale(1f, -1f)
+        5 -> { matrix.setRotate(90f); matrix.postScale(-1f, 1f) }
+        6 -> matrix.setRotate(90f)
+        7 -> { matrix.setRotate(-90f); matrix.postScale(-1f, 1f) }
+        8 -> matrix.setRotate(-90f)
+    }
+    if (matrix.isIdentity) return bitmap
+    return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true).also {
+        if (it !== bitmap) bitmap.recycle()
+    }
+}
+
+@Composable
+private fun ScanCaptureForm(vm: LexiconViewModel, ink: Color, accent: Color, card: Color, rule: Color) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val latinCodes = remember { setOf("en","fr","de","es","it","pt","nl","sv","no","da","fi","is","ga","cy","gd","pl","cs","hu","ro","tr","vi","id","sw","la") }
+    val languages = remember {
+        (listOf(StudioLanguage("en", "English")) + LexiconData.thirtySixLanguages.map { StudioLanguage(it.second, it.first) })
+            .filter { it.code in latinCodes }.sortedBy { it.name }
+    }
+    var source by rememberSaveable { mutableStateOf("") }
+    var pendingPhoto by rememberSaveable { mutableStateOf<String?>(null) }
+    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var candidate by remember { mutableStateOf<ScanDraft?>(null) }
+    var reading by remember { mutableStateOf(false) }
+    var active by remember { mutableStateOf(true) }
+    var attempt by remember { mutableStateOf(0L) }
+    var status by remember { mutableStateOf("") }
+
+    fun read(uri: Uri, temporary: File? = null) {
+        val token = ++attempt
+        val requestedSource = source
+        reading = true
+        candidate = null
+        bitmap = null
+        status = "Reading the page on this device…"
+        scope.launch {
+            val decoded = try {
+                withContext(Dispatchers.IO) { decodeScanBitmap(context, uri) }
+            } catch (_: Exception) {
+                null
+            } finally { temporary?.delete() }
+            if (!active || token != attempt) return@launch
+            if (decoded == null) {
+                reading = false
+                status = "This photograph could not be opened. Choose a readable image."
+                return@launch
+            }
+            bitmap = decoded
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            try {
+                recognizer.process(InputImage.fromBitmap(decoded, 0))
+                    .addOnSuccessListener { result ->
+                        if (!active || token != attempt) return@addOnSuccessListener
+                        val lines = result.textBlocks.flatMap { block -> block.lines }.map { line ->
+                            ScanLine(line.text, line.confidence)
+                        }
+                        val draft = prepareScanDraft(UUID.randomUUID().toString(), requestedSource, lines)
+                        if (draft.lines.isEmpty()) status = "No readable Latin-script lines were found. Try a clearer photograph."
+                        else {
+                            candidate = draft
+                            status = "Page read · " + draft.lines.size + " recognized lines"
+                        }
+                    }
+                    .addOnFailureListener {
+                        if (active && token == attempt) status = "Text recognition failed on this device."
+                    }
+                    .addOnCompleteListener {
+                        recognizer.close()
+                        if (active && token == attempt) reading = false
+                    }
+            } catch (_: Exception) {
+                recognizer.close()
+                reading = false
+                status = "Text recognition could not start."
+            }
+        }
+    }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        val file = pendingPhoto?.let(::File)
+        pendingPhoto = null
+        if (success && file != null && active) read(Uri.fromFile(file), file)
+        else file?.delete()
+    }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null && active) read(uri)
+    }
+    DisposableEffect(Unit) {
+        active = true
+        onDispose { active = false; attempt += 1 }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("A WINDOW INTO THE PRINTED PAGE", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.2.sp)
+        StudioLanguagePicker("Reading language", languages.firstOrNull { it.code == source }?.name ?: "Not specified",
+            languages, "Not specified", ink, accent) { if (!reading) source = it }
+        ChildParagraph("The installed Latin-script model reads photographs locally. The language choice helps dictionary lookup; it does not change the OCR model.", ink)
+        Column(Modifier.fillMaxWidth().border(1.dp, rule, RoundedCornerShape(12.dp)).background(card, RoundedCornerShape(12.dp)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            val image = bitmap
+            if (image != null) Image(image.asImageBitmap(), contentDescription = "Captured page", contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp))
+            else {
+                Text("A page to discover", color = ink, fontFamily = DisplayFontFamily, fontSize = 24.sp)
+                ChildParagraph("Hold the printed page steady in even light. Use the device camera's flash controls if needed.", ink)
+            }
+            if (status.isNotBlank()) ChildParagraph(status, ink)
+            if (reading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+            candidate?.let { draft ->
+                if (draft.truncated) ChildParagraph("Only the first part of this page fits the local scan limit.", ink)
+                Button(onClick = { vm.openScanReview(draft.copy(source = source)) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .testTag("scan-review")) { Text("Review recognized passage") }
+            }
+            Button(enabled = !reading && pendingPhoto == null, onClick = {
+                runCatching {
+                    val directory = File(context.cacheDir, "word_scan").apply { mkdirs() }
+                    // Remove abandoned captures from previous sessions, not a live camera file.
+                    directory.listFiles()?.filter { it.name.startsWith("folio_") && System.currentTimeMillis() - it.lastModified() > 86_400_000 }?.forEach { it.delete() }
+                    val file = File.createTempFile("folio_", ".jpg", directory)
+                    pendingPhoto = file.absolutePath
+                    camera.launch(FileProvider.getUriForFile(context, context.packageName + ".scanfiles", file))
+                }.onFailure {
+                    pendingPhoto?.let { File(it).delete() }
+                    pendingPhoto = null
+                    status = "No camera is available. Choose a photo instead."
+                }
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scan-camera")) { Text("Open camera") }
+            OutlinedButton(enabled = !reading, onClick = {
+                runCatching { gallery.launch("image/*") }.onFailure { status = "No photo picker is available." }
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Choose a photograph") }
+            if (reading) TextButton(onClick = {
+                attempt += 1; reading = false; candidate = null; bitmap = null
+                status = "Scan cancelled."
+            }) { Text("Cancel scan") }
+        }
+        ChildParagraph("Camera images are not added to your notebook or uploaded. Only the reviewed text stays in this app session.", ink)
     }
 }
 
