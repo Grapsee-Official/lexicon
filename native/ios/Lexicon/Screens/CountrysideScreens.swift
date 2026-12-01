@@ -749,6 +749,13 @@ struct StudyListsScreen: View {
                     .onChange(of: geo.size.width) { pageWidth = $0 }
             }
         }
+        .task {
+            while !Task.isCancelled {
+                vm.refreshStudyDay()
+                do { try await Task.sleep(nanoseconds: 30_000_000_000) }
+                catch { break }
+            }
+        }
         .sheet(item: $readingList) { list in
             readingListSheet(list)
                 .presentationDragIndicator(.visible)
@@ -1231,12 +1238,11 @@ struct SearchDiscoveryScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    @State private var draft: String = ""
     private var isDark: Bool { scheme == .dark }
 
     var body: some View {
         let p = lexiconPalette(scheme)
-        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = vm.discoveryDraft.trimmingCharacters(in: .whitespacesAndNewlines)
 
         ScrollView {
             VStack(spacing: 11) {
@@ -1249,7 +1255,7 @@ struct SearchDiscoveryScreen: View {
                     heroHeight: 140,
                     bottomContent: { AnyView(
                         CountrysideSearchPill(
-                            text: $draft,
+                            text: $vm.discoveryDraft,
                             placeholder: "Search for a word...",
                             onSubmit: { if !trimmed.isEmpty { vm.submitSearch(trimmed) } },
                             showMicOnly: true

@@ -37,6 +37,7 @@ data class LexiconUiState(
     val searchOpen: Boolean = false,
     val menuOpen: Boolean = false,
     val searchQuery: String = "serendipity",
+    val discoveryDraft: String = "",
     val collectionFilter: String = "All",
     val selectedCategoryId: String = "vocabulary",
     val searchScopeTab: String = "All",
@@ -281,6 +282,10 @@ class LexiconViewModel : ViewModel() {
         _uiState.update { it.copy(searchOpen = false) }
     }
 
+    fun setDiscoveryDraft(q: String) {
+        _uiState.update { it.copy(discoveryDraft = q) }
+    }
+
     fun setSearchQuery(q: String) {
         _uiState.update { it.copy(searchQuery = q) }
     }
@@ -469,8 +474,16 @@ class LexiconViewModel : ViewModel() {
         prefs?.saveStudyLists(_uiState.value.studyLists)
     }
 
-    /** Only records a successfully revealed vocabulary card, never a navigation tap. */
+    /** Refresh local-calendar progress even when the process survives midnight. */
+    fun refreshStudyDay() {
+        val store = prefs ?: return
+        val count = store.loadTodayStudied()
+        val streak = store.loadDayStreak()
+        _uiState.update { it.copy(todayStudiedWords = count, dayStreak = streak) }
+    }
+
     fun advanceStudyList(listId: String) {
+        refreshStudyDay()
         val current = _uiState.value.studyLists.firstOrNull { it.id == listId } ?: return
         if (current.completedWords >= current.wordIds.size || current.wordIds.isEmpty()) return
         val streak = prefs?.recordStudyAndGetStreak() ?: _uiState.value.dayStreak.coerceAtLeast(1)
@@ -563,7 +576,7 @@ class LexiconViewModel : ViewModel() {
             }
         }
 
-        LexiconData.searchWords(q, limit = limit).forEach { w ->
+        LexiconData.searchWords(q, limit = LexiconData.dictionary.size).forEach { w ->
             out.putIfAbsent(w.id, w)
         }
         if (s.searchScopeTab == "Examples") {

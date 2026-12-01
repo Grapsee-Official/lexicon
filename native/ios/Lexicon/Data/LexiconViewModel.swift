@@ -37,6 +37,7 @@ final class LexiconViewModel: ObservableObject {
     @Published var libraryArticleId: String? = nil
 
     @Published var searchQuery: String = "serendipity"
+    @Published var discoveryDraft: String = ""
     @Published var collectionFilter: String = "All"
     @Published var selectedCategoryId: String = "vocabulary"
     @Published var searchScopeTab: String = "All"
@@ -84,6 +85,7 @@ final class LexiconViewModel: ObservableObject {
     private let studyDateKey = "lexicon.studyDate"
     private let lastPracticeDateKey = "lexicon.lastPracticeDate"
     private let streakKey = "lexicon.dayStreak"
+    private var loadedStudyDate: String? = nil
 
     private var todayDate: String {
         let formatter = DateFormatter()
@@ -94,6 +96,7 @@ final class LexiconViewModel: ObservableObject {
 
     init() {
         loadPersisted()
+        loadedStudyDate = todayDate
         applyLaunchArguments()
     }
 
@@ -501,7 +504,24 @@ final class LexiconViewModel: ObservableObject {
         persistLibrary()
     }
 
+    /// Refresh local-calendar progress even when the process survives midnight.
+    func refreshStudyDay() {
+        let current = todayDate
+        guard loadedStudyDate != current else { return }
+        let defaults = UserDefaults.standard
+        todayStudiedWords = defaults.string(forKey: studyDateKey) == current
+            ? defaults.integer(forKey: todayKey) : 0
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let yesterday = formatter.string(from: Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date())
+        let last = defaults.string(forKey: lastPracticeDateKey)
+        dayStreak = last == current || last == yesterday ? defaults.integer(forKey: streakKey) : 0
+        loadedStudyDate = current
+    }
+
     func advanceStudyList(_ listId: String) {
+        refreshStudyDay()
         guard let i = studyLists.firstIndex(where: { $0.id == listId }),
               studyLists[i].completedWords < studyLists[i].wordIds.count else { return }
         studyLists[i].completedWords = min(studyLists[i].wordIds.count, studyLists[i].completedWords + 1)
@@ -582,7 +602,7 @@ final class LexiconViewModel: ObservableObject {
             }
         }
 
-        for entry in LexiconData.searchWords(q, limit: limit) {
+        for entry in LexiconData.searchWords(q, limit: LexiconData.dictionary.count) {
             if !seen.contains(entry.id) {
                 seen.insert(entry.id)
                 results.append(entry)
@@ -669,6 +689,7 @@ final class LexiconViewModel: ObservableObject {
     }
 
     private func persistLibrary() {
+        refreshStudyDay()
         let defaults = UserDefaults.standard
         defaults.set(favoriteWordIds, forKey: favoriteKey)
         if let data = try? JSONEncoder().encode(notes) { defaults.set(data, forKey: notesKey) }

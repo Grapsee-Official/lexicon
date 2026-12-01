@@ -24,7 +24,7 @@ struct DictionaryHomeScreen: View {
                             onSubmit: {
                                 if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                                     vm.navigate(to: .searchDiscovery)
-                                } else { vm.submitSearch(draft) }
+                                } else { vm.lookupCategoryTerm(draft) }
                             },
                             showFilter: true,
                             onFilterClick: { vm.navigate(to: .searchDiscovery) }
@@ -50,7 +50,7 @@ struct DictionaryHomeScreen: View {
                                     .font(.lexiconBody(12)).foregroundStyle(p.mutedForeground)
                             }
                             ForEach(vm.popularSearches, id: \.self) { word in
-                                Button { vm.submitSearch(word) } label: {
+                                Button { vm.lookupCategoryTerm(word) } label: {
                                     Text(word).font(.lexiconDisplay(12.5))
                                         .foregroundStyle(p.foreground)
                                         .padding(.horizontal, 13).padding(.vertical, 9)
@@ -83,7 +83,7 @@ struct DictionaryHomeScreen: View {
                         }
                         ForEach(Array(vm.recentSearches.prefix(3).enumerated()), id: \.offset) { _, word in
                             let entry = LexiconData.getWordById(word)
-                            Button { vm.submitSearch(word) } label: {
+                            Button { vm.lookupCategoryTerm(word) } label: {
                                 HStack(spacing: 12) {
                                     Image(systemName: "clock.arrow.circlepath")
                                         .foregroundStyle(p.highlight)

@@ -63,6 +63,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -775,6 +776,12 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
  */
 @Composable
 fun StudyListsScreen(viewModel: LexiconViewModel) {
+    LaunchedEffect(viewModel) {
+        while (true) {
+            viewModel.refreshStudyDay()
+            kotlinx.coroutines.delay(30_000L)
+        }
+    }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isDark = state.isDark
     val bg = if (isDark) DarkBackground else WarmCream
@@ -1625,7 +1632,7 @@ fun SearchDiscoveryScreen(viewModel: LexiconViewModel) {
     val fg = if (isDark) DarkForeground else DeepForest
     val muted = if (isDark) DarkMutedForeground else WarmGrey
 
-    var draft by remember { mutableStateOf("") }
+    val draft = state.discoveryDraft
     var selectedFilter by remember { mutableStateOf<QuadFilterSpec?>(null) }
 
     LazyColumn(
@@ -1647,7 +1654,7 @@ fun SearchDiscoveryScreen(viewModel: LexiconViewModel) {
                 bottomContent = {
                     CountrysideSearchPill(
                         value = draft,
-                        onValueChange = { draft = it },
+                        onValueChange = viewModel::setDiscoveryDraft,
                         placeholder = "Search for a word...",
                         isDark = isDark,
                         showMicOnly = true,

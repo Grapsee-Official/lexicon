@@ -59,7 +59,7 @@ fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
                         onFilterClick = { viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY) },
                         onSubmit = {
                             if (draft.isBlank()) viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY)
-                            else viewModel.submitSearch(draft)
+                            else viewModel.lookupCategoryTerm(draft)
                         }, modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 },
@@ -89,7 +89,7 @@ fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
                         Box(
                             Modifier.clip(RoundedCornerShape(28.dp)).background(card)
                                 .border(1.dp, border, RoundedCornerShape(28.dp))
-                                .clickable(role = Role.Button) { viewModel.submitSearch(word) }
+                                .clickable(role = Role.Button) { viewModel.lookupCategoryTerm(word) }
                                 .padding(horizontal = 13.dp, vertical = 9.dp),
                         ) {
                             Text(word, color = fg,
@@ -127,7 +127,7 @@ fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
                                 .background(card).border(1.dp, border, RoundedCornerShape(17.dp))
-                                .clickable(role = Role.Button) { viewModel.submitSearch(word) }
+                                .clickable(role = Role.Button) { viewModel.lookupCategoryTerm(word) }
                                 .heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
