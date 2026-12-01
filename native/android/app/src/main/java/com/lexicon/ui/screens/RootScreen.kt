@@ -279,6 +279,13 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     val accent = if (state.isDark) DarkAccent else BrandGreen
     val card = if (state.isDark) DarkCard.copy(alpha = .55f) else Color(0xFFFFF8EA).copy(alpha = .36f)
     val rule = if (state.isDark) DarkChipBorder else OldWoodGold.copy(alpha = .32f)
+    var draft by rememberSaveable { mutableStateOf("") }
+    var submitted by rememberSaveable { mutableStateOf("") }
+    val matches = remember(submitted, state.catalogInfo) {
+        if (page.kind != ChildKind.TRANSLATION_STUDIO || submitted.isEmpty()) emptyList() else vm.searchWords(submitted)
+            .filter { it.word.equals(submitted, ignoreCase = true) }
+            .flatMap { entry -> vm.translationsFor(entry).map { entry to it } }
+    }
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     var confirm by remember(page) { mutableStateOf("") }
@@ -550,8 +557,6 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 } }
             }
             ChildKind.TRANSLATION_STUDIO -> {
-                var draft by rememberSaveable { mutableStateOf("") }
-                var submitted by rememberSaveable { mutableStateOf("") }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
@@ -567,11 +572,6 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                             TextButton(onClick = { submitted = draft.trim() }, enabled = draft.isNotBlank()) { Text("Find translations") }
                         }
                     }
-                }
-                val matches = remember(submitted, state.catalogInfo) {
-                    if (submitted.isEmpty()) emptyList() else vm.searchWords(submitted)
-                        .filter { it.word.equals(submitted, ignoreCase = true) }
-                        .flatMap { entry -> vm.translationsFor(entry).map { entry to it } }
                 }
                 if (submitted.isNotEmpty()) {
                     if (matches.isEmpty()) item { ChildParagraph("No offline translation is available for this word.", ink) }
