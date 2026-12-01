@@ -118,6 +118,12 @@ final class LexiconViewModel: ObservableObject {
         loadBundledCatalog()
     }
 
+    func recheckBundledCatalog() {
+        guard !catalogLoading else { return }
+        catalogLoading = true
+        loadBundledCatalog()
+    }
+
     private func loadBundledCatalog() {
         #if DEBUG
         let allowDevelopment = true
@@ -381,7 +387,7 @@ final class LexiconViewModel: ObservableObject {
 
     func translationEntries(_ word: String) -> [WordEntry] {
         let bundled = LexiconData.dictionary
-        let installed = catalog?.search(word, scope: "Words", language: "All Languages", limit: 100, partOfSpeech: "All Types") ?? []
+        let installed = catalog?.exact(word) ?? []
         var seen = Set<String>()
         return (installed + bundled).filter {
             $0.word.compare(word, options: .caseInsensitive) == .orderedSame && seen.insert($0.id).inserted
@@ -427,6 +433,10 @@ final class LexiconViewModel: ObservableObject {
 
     /// Use an available voice matching the entry's actual language.
     func pronounce(_ word: String, language: String = "English") {
+        pronounce(word, language: language, slow: false)
+    }
+
+    func pronounce(_ word: String, language: String, slow: Bool) {
         let clean = word.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
         let base = String(language.split(separator: "(").first ?? "").trimmingCharacters(in: .whitespaces)
@@ -454,7 +464,7 @@ final class LexiconViewModel: ObservableObject {
         if nativeSpeech.isSpeaking { nativeSpeech.stopSpeaking(at: .immediate) }
         let utterance = AVSpeechUtterance(string: clean)
         utterance.voice = voice
-        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+        utterance.rate = slow ? AVSpeechUtteranceDefaultSpeechRate * 0.72 : AVSpeechUtteranceDefaultSpeechRate
         nativeSpeech.speak(utterance)
     }
 

@@ -162,12 +162,24 @@ fun MoreScreen(viewModel: LexiconViewModel) {
         // === Profile header ===
         item(key = "profile") {
             ProfileHeader(
+                displayName = context.getSharedPreferences("personal_profile", android.content.Context.MODE_PRIVATE)
+                    .getString("name", "").orEmpty().ifBlank { "Curious Soul" },
                 savedCount = state.savedWordIds.size,
                 recentCount = state.recentSearches.size,
             )
         }
 
         // === Appearance ===
+        item(key = "your-lexora") {
+            SettingsGroup(title = "Your Lexora") {
+                SettingsRow(icon = Icons.Outlined.Info, iconLabel = "Settings", label = "Settings",
+                    value = "", onClick = { viewModel.openChild(ChildPage(ChildKind.SETTINGS)) })
+                SettingsRow(icon = Icons.Outlined.Info, iconLabel = "Welcome and setup", label = "Welcome & setup",
+                    value = "", onClick = { viewModel.openChild(ChildPage(ChildKind.ONBOARDING)) })
+                SettingsRow(icon = Icons.Outlined.Info, iconLabel = "Profile", label = "Profile",
+                    value = "On device", onClick = { viewModel.openChild(ChildPage(ChildKind.ONBOARDING, index = 5)) }, isLast = true)
+            }
+        }
         item(key = "appearance") {
             SettingsGroup(title = "Appearance") {
                 SettingsRow(
@@ -396,6 +408,7 @@ fun MoreScreen(viewModel: LexiconViewModel) {
 
 @Composable
 private fun ProfileHeader(
+    displayName: String,
     savedCount: Int,
     recentCount: Int,
 ) {
@@ -430,7 +443,7 @@ private fun ProfileHeader(
         // Name + subtitle + stats
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Curious Soul",
+                text = displayName,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontFamily = DisplayFontFamily,
                 fontSize = 18.sp,

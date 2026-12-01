@@ -22,6 +22,7 @@ struct MoreScreen: View {
     @EnvironmentObject private var vm: LexiconViewModel
     @EnvironmentObject private var theme: LexiconThemeState
     @Environment(\.colorScheme) private var scheme
+    @AppStorage("lexora.profile.name") private var profileName = ""
     @State private var infoKey: String? = nil
     @State private var reminderScheduled = false
     @State private var reminderAllowed = false
@@ -32,6 +33,14 @@ struct MoreScreen: View {
             VStack(spacing: 24) {
                 profileHeader
 
+                SettingsGroup(title: "Your Lexora", rows: [
+                    SettingsRowSpec(icon: "gearshape", label: "Settings", value: "",
+                                    action: { vm.openChild(ChildPage(kind: .settings)) }),
+                    SettingsRowSpec(icon: "leaf", label: "Welcome & setup", value: "",
+                                    action: { vm.openChild(ChildPage(kind: .onboarding)) }),
+                    SettingsRowSpec(icon: "person.crop.circle", label: "Profile", value: "On device",
+                                    action: { vm.openChild(ChildPage(kind: .onboarding, index: 5)) }),
+                ])
                 SettingsGroup(title: "Appearance", rows: [
                     SettingsRowSpec(
                         icon: isDark ? "moon" : "sun.max",
@@ -289,7 +298,7 @@ struct MoreScreen: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("Curious Soul")
+                Text(profileName.isEmpty ? "Curious Soul" : profileName)
                     .font(.lexiconDisplay(18, weight: .semibold))
                     .foregroundStyle(lexiconPalette(scheme).foreground)
                 Text("Lexora Companion · since 2026")

@@ -1,0 +1,482 @@
+import SwiftUI
+import UIKit
+import UserNotifications
+
+struct LanguagePairForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @AppStorage("lexora.pair.source") private var savedSource = "en"
+    @AppStorage("lexora.pair.sourceName") private var savedSourceName = "English"
+    @AppStorage("lexora.pair.target") private var savedTarget = ""
+    @State private var source = ""
+    @State private var target = ""
+    @State private var saved = false
+
+    private var choices: [(String, String)] {
+        let installed = vm.catalogInfo?.languages.map { ($0.code, $0.name) } ?? []
+        let bundled = LexiconData.dictionary.flatMap { entry in LexiconData.translationsFor(entry).map { ($0.code, $0.language) } }
+        var seen = Set<String>()
+        return ([("en", "English")] + installed + bundled).filter { seen.insert($0.0).inserted }.sorted { $0.1 < $1.1 }
+    }
+
+    var body: some View {
+        let languages = choices
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Use available languages to prioritize results in Translation Studio.").font(.lexiconLong(15))
+            Picker("Source", selection: $source) {
+                ForEach(Array(languages.enumerated()), id: \.offset) { _, choice in Text(choice.1).tag(choice.0) }
+            }
+            Picker("Destination", selection: $target) {
+                Text("Choose").tag("")
+                ForEach(Array(languages.enumerated()), id: \.offset) { _, choice in Text(choice.1).tag(choice.0) }
+            }
+            Button("Save preferred pair") {
+                savedSource = source
+                savedSourceName = languages.first(where: { $0.0 == source })?.1 ?? ""
+                savedTarget = target
+                saved = true
+            }.buttonStyle(.borderedProminent).disabled(source.isEmpty || target.isEmpty || source == target)
+            if saved { Text("Preferred pair saved.").font(.lexiconBody(13)) }
+        }
+        .onAppear { source = savedSource; target = savedTarget }
+        .onChange(of: source) { _ in saved = false }
+        .onChange(of: target) { _ in saved = false }
+    }
+}
+
+struct PhraseExplorerForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @State private var query = ""
+
+    var body: some View {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let phrases = LexiconData.idiomsAndPhrases.filter {
+            term.isEmpty || [$0.phrase, $0.kind, $0.meaning].contains { $0.localizedCaseInsensitiveContains(term) }
+        }
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Search phrases and idioms", text: $query).textFieldStyle(.roundedBorder)
+            if phrases.isEmpty { Text("No matching phrases.") }
+            ForEach(phrases, id: \.id) { phrase in
+                Button { vm.openChild(ChildPage(kind: .idiom, key: phrase.id)) } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(phrase.phrase).font(.lexiconDisplay(18))
+                        Text(phrase.kind + " · English").font(.lexiconBody(12))
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.buttonStyle(.bordered)
+            }
+        }
+    }
+}
+
+struct WordBuilderForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @State private var prefix = ""
+    @State private var base: String
+    @State private var suffix = ""
+    @State private var submitted = ""
+
+    init(initial: String) { _base = State(initialValue: initial) }
+
+    var body: some View {
+        let candidate = [prefix, base, suffix].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.joined()
+        let matches = submitted.isEmpty ? [] : vm.translationEntries(submitted)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Join a prefix, a base, and a suffix, then check the spelling in the dictionary.").font(.lexiconLong(15))
+            TextField("Prefix", text: $prefix).textFieldStyle(.roundedBorder)
+                .onChange(of: prefix) { if $0.count > 40 { prefix = String($0.prefix(40)) }; submitted = "" }
+            TextField("Base word", text: $base).textFieldStyle(.roundedBorder)
+                .onChange(of: base) { if $0.count > 80 { base = String($0.prefix(80)) }; submitted = "" }
+            TextField("Suffix", text: $suffix).textFieldStyle(.roundedBorder)
+                .onChange(of: suffix) { if $0.count > 40 { suffix = String($0.prefix(40)) }; submitted = "" }
+            if !candidate.isEmpty { Text(candidate).font(.lexiconDisplay(23)) }
+            Button("Check spelling in dictionary") { submitted = candidate }
+                .buttonStyle(.borderedProminent).disabled(base.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if !submitted.isEmpty && matches.isEmpty { Text("No matching offline entry for this spelling.") }
+            ForEach(matches, id: \.id) { entry in
+                Button(entry.word + " · " + entry.language) { vm.openWord(entry) }
+            }
+        }
+    }
+}
+
+struct ReviewStudyList: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    let ids: [String]
+    @State private var index = 0
+    @State private var correct = 0
+    @State private var revealed = false
+
+    var body: some View {
+        let words = ids.compactMap { vm.resolveWord($0) }
+        VStack(alignment: .leading, spacing: 12) {
+            if words.isEmpty {
+                Text("This list has no available dictionary entries.")
+            } else if words.indices.contains(index) {
+                let word = words[index]
+                Text("Card \(index + 1) of \(words.count)").font(.lexiconBody(13))
+                Text(word.word).font(.lexiconDisplay(28))
+                Button("Pronounce") { vm.pronounce(word.word, language: word.language) }
+                if revealed {
+                    ForEach(Array(word.definitions.enumerated()), id: \.offset) { _, definition in
+                        Text(definition).font(.lexiconLong(17))
+                    }
+                    Button("I remembered") { correct += 1; next() }.buttonStyle(.borderedProminent)
+                    Button("Still learning") { next() }
+                } else {
+                    Button("Reveal meaning") { revealed = true }.buttonStyle(.borderedProminent)
+                }
+            } else {
+                Text("\(correct) of \(words.count) recalled").font(.lexiconDisplay(20))
+                Button("Review again") { index = 0; correct = 0; revealed = false }
+            }
+        }
+    }
+
+    private func next() { index += 1; revealed = false }
+}
+
+struct LearningTools: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @AppStorage("lexora.learning.daily-goal") private var goal = 10
+    let mode: Int
+
+    var body: some View {
+        let remaining = vm.studyLists.reduce(0) { $0 + max(0, $1.wordIds.count - $1.completedWords) }
+        let learned = vm.studyLists.reduce(0) { $0 + min(max(0, $1.completedWords), $1.wordIds.count) }
+        let daily = min(max(goal, 1), 50)
+        VStack(alignment: .leading, spacing: 12) {
+            if mode == 1 {
+                Stepper("\(daily) words per day", value: $goal, in: 1...50)
+            } else if mode == 2 {
+                Text("\(learned) learned · \(remaining) still to practice").font(.lexiconDisplay(19))
+                ForEach(vm.studyLists) { list in
+                    Text("\(list.title) · \(list.completedWords) of \(list.wordIds.count)").font(.lexiconLong(16))
+                }
+            } else {
+                Text(remaining == 0 ? "All current study lists are complete." :
+                     "Aim for \(min(daily, remaining)) words today · \((remaining + daily - 1) / daily) days at this pace.")
+                    .font(.lexiconLong(17))
+                ForEach(vm.studyLists.filter { $0.completedWords < $0.wordIds.count }) { list in
+                    Button("Practice " + list.title) { vm.openChild(ChildPage(kind: .practice, key: list.id)) }
+                        .buttonStyle(.bordered)
+                }
+            }
+        }
+    }
+}
+
+struct PersonalCollections: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    let page: ChildPage
+    @State private var shelves = Shelf.load()
+    @State private var title = ""
+    @State private var description = ""
+    @State private var chosen: Set<String> = []
+    @State private var query = ""
+
+    private struct Shelf: Codable, Identifiable {
+        let id: String
+        let title: String
+        let description: String
+        let words: [String]
+        static let key = "lexora.personal-shelves"
+
+        static func load() -> [Self] {
+            guard let data = UserDefaults.standard.data(forKey: key),
+                  let shelves = try? JSONDecoder().decode([Self].self, from: data) else { return [] }
+            return Array(shelves.prefix(100))
+        }
+    }
+
+    var body: some View {
+        let shelf = shelves.first { $0.id == page.key }
+        VStack(alignment: .leading, spacing: 12) {
+            if page.index == 1 {
+                Button("New collection") { vm.openChild(ChildPage(kind: .collection, index: 2)) }
+                    .buttonStyle(.borderedProminent).disabled(shelves.count >= 100)
+                if shelves.isEmpty { Text("Create a shelf for words you want to keep together.") }
+                ForEach(shelves.sorted { $0.title < $1.title }) { item in
+                    Button(item.title + " · " + String(item.words.count)) { open(item, index: 3) }.buttonStyle(.bordered)
+                }
+            } else if page.index == 2 {
+                TextField("Name", text: $title).textFieldStyle(.roundedBorder)
+                TextField("Description", text: $description, axis: .vertical).lineLimit(2...5).textFieldStyle(.roundedBorder)
+                Text("Choose from your bookmarked and favorite words.").font(.lexiconLong(15))
+                let words = Set(vm.savedWordIds).union(vm.favoriteWordIds).union(chosen)
+                    .compactMap { vm.resolveWord($0) }.sorted { $0.word < $1.word }
+                ForEach(words, id: \.id) { word in
+                    Toggle(word.word, isOn: Binding(get: { chosen.contains(word.id) }, set: { enabled in
+                        if enabled { chosen.insert(word.id) } else { chosen.remove(word.id) }
+                    }))
+                }
+                Button("Save collection") {
+                    let item = Shelf(id: shelf?.id ?? UUID().uuidString,
+                                     title: String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100)),
+                                     description: String(description.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500)),
+                                     words: chosen.sorted())
+                    if let index = shelves.firstIndex(where: { $0.id == item.id }) { shelves[index] = item }
+                    else { shelves.append(item) }
+                    if let data = try? JSONEncoder().encode(shelves) { UserDefaults.standard.set(data, forKey: Shelf.key) }
+                    open(item, index: 3)
+                }.buttonStyle(.borderedProminent).disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            } else if let shelf {
+                Text(shelf.title).font(.lexiconDisplay(23))
+                if !shelf.description.isEmpty { Text(shelf.description).font(.lexiconLong(16)) }
+                let words = shelf.words.compactMap { vm.resolveWord($0) }.sorted { $0.word < $1.word }
+                TextField("Search collection", text: $query).textFieldStyle(.roundedBorder)
+                ForEach(words.filter { query.isEmpty || $0.word.localizedCaseInsensitiveContains(query) }, id: \.id) { word in
+                    Button(word.word) { vm.openWord(word) }
+                }
+                Button("Edit collection") { open(shelf, index: 2) }
+                if !words.isEmpty {
+                    ShareLink(item: words.map(\.word).joined(separator: "\n")) { Label("Share word list", systemImage: "square.and.arrow.up") }
+                }
+            } else {
+                Text("This collection is unavailable.")
+            }
+        }.onAppear {
+            shelves = Shelf.load()
+            if page.index == 2, let editing = shelves.first(where: { $0.id == page.key }) {
+                title = editing.title
+                description = editing.description
+                chosen = Set(editing.words)
+            }
+        }
+    }
+
+    private func open(_ item: Shelf, index: Int) {
+        vm.openChild(ChildPage(kind: .collection, key: item.id, index: index))
+    }
+}
+
+struct ActivityHistoryForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @State private var query = ""
+    @State private var section = "Searches"
+
+    private func matches(_ text: String) -> Bool {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return term.isEmpty || text.localizedCaseInsensitiveContains(term)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Search activity", text: $query).textFieldStyle(.roundedBorder)
+            Picker("Activity type", selection: $section) {
+                ForEach(["Searches", "Translations", "Notes"], id: \.self) { Text($0).tag($0) }
+            }
+            if section == "Searches" {
+                let results = vm.recentSearches.filter(matches)
+                if results.isEmpty { Text("No matching searches.") }
+                ForEach(Array(results.enumerated()), id: \.offset) { _, search in
+                    Button(search) { vm.lookupCategoryTerm(search) }
+                }
+            } else if section == "Translations" {
+                let results = TranslationHistoryItem.load().filter { [ $0.original, $0.translated, $0.language ].contains(where: matches) }
+                if results.isEmpty { Text("No matching translations.") }
+                ForEach(results) { entry in
+                    Button(entry.original + " → " + entry.translated) {
+                        if let word = vm.resolveWord(entry.wordId) {
+                            vm.openChild(ChildPage(kind: .translation, key: entry.translationId), word: word)
+                        }
+                    }
+                }
+                Button("Manage translation history") { vm.openChild(ChildPage(kind: .translationStudio, index: 4)) }
+            } else {
+                let results = vm.notes.filter { matches($0.title) || matches($0.body) }
+                if results.isEmpty { Text("No matching notes.") }
+                ForEach(results) { note in
+                    Button(note.title + " · " + note.dateLabel) { vm.openChild(ChildPage(kind: .note, key: note.id)) }
+                }
+            }
+        }
+    }
+}
+
+struct WelcomeForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @AppStorage("lexora.profile.name") private var name = ""
+    @AppStorage("lexora.profile.language") private var language = "en"
+    @AppStorage("lexora.profile.interests") private var interests = ""
+    @State private var nameDraft = ""
+    @State private var saved = false
+    let mode: Int
+
+    private var choices: [(String, String)] {
+        let installed = vm.catalogInfo?.languages.map { ($0.code, $0.name) } ?? []
+        var seen = Set<String>()
+        return ([("en", "English")] + installed + LexiconData.thirtySixLanguages.map { ($0.1, $0.0) })
+            .filter { seen.insert($0.0).inserted }.sorted { $0.1 < $1.1 }
+    }
+
+    var body: some View {
+        let languages = choices
+        VStack(alignment: .leading, spacing: 12) {
+            switch mode {
+            case 0:
+                Text("Look up a word, bring a passage, or keep a note for next time.").font(.lexiconLong(17))
+                Button("Set up Lexora") { open(1) }.buttonStyle(.borderedProminent)
+                Button("Using selected text") { open(4) }
+            case 1:
+                Text("Choose the language you know best.").font(.lexiconLong(17))
+                Picker("Native language", selection: $language) {
+                    ForEach(Array(languages.enumerated()), id: \.offset) { _, item in Text(item.1).tag(item.0) }
+                }
+                Button("Continue") { open(2) }.buttonStyle(.borderedProminent)
+            case 2:
+                Text("Choose a destination language for word translation.").font(.lexiconLong(17))
+                LanguagePairForm()
+                Button("Continue to interests") { open(3) }
+            case 3:
+                Text("Choose what you’d like to do in Lexora.").font(.lexiconLong(17))
+                ForEach(["Reading", "Writing", "Translation", "Study"], id: \.self) { interest in
+                    Toggle(interest, isOn: Binding(get: {
+                        interests.split(separator: "|").contains(Substring(interest))
+                    }, set: { enabled in
+                        var values = Set(interests.split(separator: "|").map(String.init))
+                        if enabled { values.insert(interest) } else { values.remove(interest) }
+                        interests = values.sorted().joined(separator: "|")
+                    }))
+                }
+                Button("Continue") { open(4) }.buttonStyle(.borderedProminent)
+            case 4:
+                Text("Copy a selection from another app, then paste it into Selected Text Companion. Where Lexora offers a selection action inside the app, it opens the same page.")
+                    .font(.lexiconLong(17))
+                Button("Try Selected Text Companion") {
+                    vm.openChild(ChildPage(kind: .translationStudio, index: 5))
+                }.buttonStyle(.borderedProminent)
+                Button("Open profile") { open(5) }
+            default:
+                TextField("Display name", text: $nameDraft).textFieldStyle(.roundedBorder)
+                    .onChange(of: nameDraft) { _ in saved = false }
+                    .onAppear { nameDraft = name }
+                Text("Native language: " + (languages.first { $0.0 == language }?.1 ?? language))
+                if !interests.isEmpty { Text(interests.split(separator: "|").joined(separator: " · ")) }
+                Text("\(vm.savedWordIds.count) bookmarks · \(vm.notes.count) notes on this device")
+                Button("Save profile") {
+                    name = String(nameDraft.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
+                    saved = true
+                }.buttonStyle(.borderedProminent)
+                if saved { Text("Profile saved on this device.") }
+                Button("Change native language") { open(1) }
+                Button("Edit interests") { open(3) }
+            }
+        }
+    }
+
+    private func open(_ index: Int) {
+        vm.openChild(ChildPage(kind: .onboarding, index: index))
+    }
+}
+
+let settingsPageNames = [
+    "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
+    "Privacy & Data Control", "Backup & Export", "Notifications & Reminders",
+    "Accessibility & Reading Controls", "Help & About",
+]
+
+struct SettingsTools: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @EnvironmentObject private var theme: LexiconThemeState
+    let mode: Int
+    @State private var confirm = false
+    @State private var reminders = false
+    @State private var message = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            switch mode {
+            case 0:
+                ForEach(Array(settingsPageNames.dropFirst().enumerated()), id: \.offset) { index, title in
+                    Button(title) { open(.settings, index + 1) }.buttonStyle(.bordered)
+                }
+            case 1:
+                Picker("Theme", selection: $theme.theme) {
+                    Text("System").tag("system")
+                    Text("Daylight").tag("light")
+                    Text("Moonlight").tag("dark")
+                }.pickerStyle(.segmented)
+                Button("Reading typography") { open(.readingLibrary, 7) }
+            case 2:
+                Button("Native language") { open(.onboarding, 1) }
+                Button("Preferred language pair") { open(.languages, 1) }
+                Button("Explore available languages") { open(.languages, 0) }
+            case 3:
+                Text(vm.catalogInfo.map { "\($0.wordCount) installed dictionary entries" } ??
+                     "Using the bundled starter dictionary.").font(.lexiconLong(16))
+                Button("View installed resources") { open(.languages, 2) }.buttonStyle(.borderedProminent)
+            case 4:
+                Text("Search history, translation history, notes, and imported books are stored on this device.").font(.lexiconLong(16))
+                Button("View activity history") { open(.history, 1) }
+                Button("Manage translation history") { open(.translationStudio, 4) }
+                Button("Clear recent searches", role: .destructive) { confirm = true }.disabled(vm.recentSearches.isEmpty)
+                    .confirmationDialog("Clear recent searches?", isPresented: $confirm) {
+                        Button("Clear", role: .destructive) { vm.clearRecentSearches() }
+                    }
+            case 5:
+                Text("Export a text copy of your notes using the system share menu.").font(.lexiconLong(16))
+                if !vm.notes.isEmpty {
+                    ShareLink(item: vm.notes.map { $0.title + "\n" + $0.body }.joined(separator: "\n\n")) {
+                        Label("Export notes", systemImage: "square.and.arrow.up")
+                    }.buttonStyle(.borderedProminent)
+                }
+            case 6:
+                Text("Word of the Day · 9:00 AM local time").font(.lexiconLong(16))
+                Button(reminders ? "Turn off daily reminder" : "Turn on daily reminder") {
+                    Task { await changeReminder() }
+                }.buttonStyle(.borderedProminent)
+                Button("Open system notification settings") { openSystemSettings() }
+                if !message.isEmpty { Text(message).font(.lexiconBody(13)) }
+            case 7:
+                Button("Reading text and line spacing") { open(.readingLibrary, 7) }
+                Button("Open app settings") { openSystemSettings() }
+                Text("Use iOS Accessibility settings to adjust display size, contrast, or motion.").font(.lexiconLong(16))
+            default:
+                Text("Lexora · " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")).font(.lexiconDisplay(21))
+                Button("How text selection works") { open(.onboarding, 4) }
+                Button("Privacy and stored data") { open(.settings, 4) }
+                Button("Troubleshoot offline resources") { open(.languages, 2) }
+            }
+        }
+        .task {
+            if mode == 6 {
+                reminders = await UNUserNotificationCenter.current().pendingNotificationRequests()
+                    .contains { $0.identifier == "lexora.daily-word" }
+            }
+        }
+    }
+
+    private func open(_ kind: ChildKind, _ index: Int) {
+        vm.openChild(ChildPage(kind: kind, index: index))
+    }
+
+    private func openSystemSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+    }
+
+    private func changeReminder() async {
+        let center = UNUserNotificationCenter.current()
+        let id = "lexora.daily-word"
+        message = ""
+        if reminders {
+            center.removePendingNotificationRequests(withIdentifiers: [id])
+            center.removeDeliveredNotifications(withIdentifiers: [id])
+            reminders = false
+            return
+        }
+        do {
+            guard try await center.requestAuthorization(options: [.alert, .sound]) else {
+                message = "Notifications are disabled in system settings."
+                return
+            }
+            let content = UNMutableNotificationContent()
+            content.title = "Word of the Day"
+            content.body = "Discover a word in Lexora."
+            content.sound = .default
+            let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 9, minute: 0), repeats: true)
+            try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+            reminders = true
+        } catch {
+            message = "Lexora could not schedule this reminder."
+        }
+    }
+}

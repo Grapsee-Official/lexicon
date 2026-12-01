@@ -69,14 +69,6 @@ class MainActivity : ComponentActivity() {
                     "dictionary" -> viewModel.setActiveTab(TabKey.DICTIONARY)
                     "search" -> viewModel.setActiveTab(TabKey.SEARCH)
                     "collections" -> viewModel.setActiveTab(TabKey.COLLECTIONS)
-                    "translation_studio" -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = "serendipity", index = 0))
-                    "conversation" -> viewModel.openChild(ChildPage(ChildKind.CONVERSATION, key = "", index = 0))
-                    "voice_interpreter" -> viewModel.openChild(ChildPage(ChildKind.CONVERSATION, key = "", index = 1))
-                    "camera_translator" -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = "", index = 1))
-                    "scan_review" -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = "serendipity", index = 2))
-                    "document_translation" -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = "", index = 3))
-                    "selected_text" -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = "serendipity", index = 5))
-                    "draft_editor" -> viewModel.openChild(ChildPage(ChildKind.DRAFT_EDITOR, key = "", index = 0))
                     "more" -> viewModel.setActiveTab(TabKey.MORE)
                 }
             }
@@ -96,6 +88,14 @@ class MainActivity : ComponentActivity() {
                     }
                     "10", "expanded", "expanded_exploration" -> viewModel.navigate(ScreenRoute.EXPANDED_EXPLORATION, word = LexiconData.serendipityEntry, expand36 = false)
                     "10_expanded", "translations" -> viewModel.navigate(ScreenRoute.EXPANDED_EXPLORATION, word = LexiconData.serendipityEntry, expand36 = true)
+                    "translation_studio" -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = "serendipity", index = 0))
+                    "conversation" -> viewModel.openChild(ChildPage(ChildKind.CONVERSATION, key = "", index = 0))
+                    "voice_interpreter" -> viewModel.openChild(ChildPage(ChildKind.CONVERSATION, key = "", index = 1))
+                    "camera_translator" -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = "", index = 1))
+                    "scan_review" -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = "serendipity", index = 2))
+                    "document_translation" -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = "", index = 3))
+                    "selected_text" -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = "serendipity", index = 5))
+                    "draft_editor" -> viewModel.openChild(ChildPage(ChildKind.DRAFT_EDITOR, key = "", index = 0))
                     "home", "library", "library_article" -> viewModel.setActiveTab(TabKey.HOME)
                     "more" -> viewModel.setActiveTab(TabKey.MORE)
                 }

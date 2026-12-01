@@ -1,0 +1,325 @@
+package com.lexicon.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import android.provider.OpenableColumns
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.unit.sp
+import com.lexicon.data.ChildKind
+import com.lexicon.data.ChildPage
+import com.lexicon.ui.theme.DisplayFontFamily
+import com.lexicon.ui.theme.LongFontFamily
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.lexicon.data.LexiconViewModel
+
+@Composable
+internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Color) {
+    val context = LocalContext.current
+    val store = remember(context) { context.getSharedPreferences("reader_library", android.content.Context.MODE_PRIVATE) }
+    val root = remember(context) { java.io.File(context.filesDir, "reading_library") }
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var index by rememberSaveable(route.key) { mutableStateOf(store.getInt(route.key + ":page", 0)) }
+    var largeType by remember { mutableStateOf(store.getBoolean("largeType", false)) }
+    val openLineSpacing = store.getBoolean("openLineSpacing", false)
+    var confirmRemoval by remember { mutableStateOf(false) }
+    var savedSections by remember(route.key) { mutableStateOf(store.getStringSet(route.key + ":marks", emptySet()).orEmpty().toSet()) }
+    val id = route.key.takeIf { it.matches(Regex("[0-9a-f-]{36}")) }
+    val title = id?.let { store.getString(it + ":title", null) }
+    val sections = remember(id) {
+        id?.let { key ->
+            runCatching { java.io.File(root, key).readText().lineSequence()
+                .flatMap { it.chunked(1800).asSequence() }.filter { it.isNotBlank() }.toList() }.getOrNull()
+        }.orEmpty()
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        message = ""
+        scope.launch {
+            val imported = withContext(Dispatchers.IO) {
+                runCatching {
+                    val resolver = context.contentResolver
+                    val label = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                        if (it.moveToFirst()) it.getString(0) else null
+                    } ?: "Imported text"
+                    val content = resolver.openInputStream(uri)?.use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val size = input.read(buffer)
+                            if (size < 0) break
+                            require(output.size() + size <= 262_144)
+                            output.write(buffer, 0, size)
+                        }
+                        Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(output.toByteArray())).toString()
+                    } ?: throw java.io.IOException("File unavailable")
+                    require(content.isNotBlank() && '\u0000' !in content)
+                    val key = java.util.UUID.randomUUID().toString()
+                    root.mkdirs()
+                    val file = android.util.AtomicFile(java.io.File(root, key))
+                    val output = file.startWrite()
+                    try { output.write(content.removePrefix("\uFEFF").toByteArray()); file.finishWrite(output) }
+                    catch (issue: java.io.IOException) { file.failWrite(output); throw issue }
+                    key to label
+                }
+            }
+            busy = false
+            imported.onSuccess { (key, label) ->
+                val ids = store.getStringSet("books", emptySet()).orEmpty() + key
+                store.edit().putStringSet("books", ids).putString(key + ":title", label).apply()
+                vm.openChild(ChildPage(ChildKind.READING_LIBRARY, key, 2))
+            }.onFailure { message = "Choose a readable UTF-8 text file up to 256 KB." }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        when (route.index) {
+            0 -> {
+                Button(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, index = 1)) }) { Text("Import a document") }
+                val books = store.getStringSet("books", emptySet()).orEmpty()
+                    .mapNotNull { key -> store.getString(key + ":title", null)?.let { key to it } }
+                    .sortedBy { it.second.lowercase() }
+                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, index = 5)) }) { Text("Parallel reading") }
+                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, index = 7)) }) { Text("Reading preferences") }
+                if (books.isEmpty()) ChildParagraph("Your shelf is empty. Import a plain-text book or document.", ink)
+                books.forEach { (key, name) ->
+                    OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, key, 2)) },
+                        modifier = Modifier.fillMaxWidth()) { Text(name) }
+                }
+            }
+            1 -> {
+                ChildParagraph("UTF-8 plain-text files up to 256 KB are kept in your offline library.", ink)
+                Button(enabled = !busy, onClick = { picker.launch(arrayOf("text/plain")) }) { Text("Choose a text file") }
+                if (busy) ChildParagraph("Importing…", ink)
+                if (message.isNotEmpty()) ChildParagraph(message, ink)
+            }
+            else -> if (id == null || title == null || sections.isEmpty()) {
+                ChildParagraph("This document could not be opened.", ink)
+            } else {
+                val position = index.coerceIn(sections.indices)
+                fun move(to: Int) {
+                    index = to
+                    store.edit().putInt(id + ":page", to).apply()
+                }
+                Text(title, color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
+                ChildParagraph("Section ${position + 1} of ${sections.size}", ink)
+                if (route.index == 6) {
+                    BookPassageNotes(vm, id, title, sections, store, ink)
+                } else if (route.index == 2) {
+                    Button(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, id, 3)) }) { Text("Continue reading") }
+                    TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, id, 6)) }) { Text("Highlights and notes") }
+                    TextButton(onClick = { confirmRemoval = true }) { Text("Remove from library") }
+                    if (message.isNotEmpty()) ChildParagraph(message, ink)
+                    if (savedSections.isNotEmpty()) Text("Bookmarks", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
+                    savedSections.mapNotNull(String::toIntOrNull).filter { it in sections.indices }.sorted().forEach { mark ->
+                        TextButton(onClick = { move(mark); vm.openChild(ChildPage(ChildKind.READING_LIBRARY, id, 3)) }) {
+                            Text("Section ${mark + 1}")
+                        }
+                    }
+                } else {
+                    Row {
+                        TextButton(enabled = position > 0, onClick = { move(position - 1) }) { Text("Previous") }
+                        TextButton(enabled = position < sections.lastIndex, onClick = { move(position + 1) }) { Text("Next") }
+                        TextButton(onClick = { largeType = !largeType; store.edit().putBoolean("largeType", largeType).apply() }) { Text(if (largeType) "Smaller text" else "Larger text") }
+                    }
+                    SelectionContainer {
+                        Text(sections[position], color = ink, fontFamily = LongFontFamily,
+                            fontSize = if (largeType) 23.sp else 17.sp,
+                            lineHeight = ((if (largeType) 34 else 27) + if (openLineSpacing) 6 else 0).sp)
+                    }
+                    TextButton(onClick = {
+                        val key = position.toString()
+                        savedSections = if (key in savedSections) savedSections - key else savedSections + key
+                        store.edit().putStringSet(id + ":marks", savedSections).apply()
+                    }) { Text(if (position.toString() in savedSections) "Remove bookmark" else "Bookmark section") }
+                    TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, id, 6)) }) { Text("Highlights and notes") }
+                    TextButton(onClick = {
+                        vm.openChild(ChildPage(ChildKind.READING_LIBRARY, sections[position], index = 4))
+                    }) { Text("Explore this passage") }
+                    TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 5)) }) {
+                        Text("Look up selected text")
+                    }
+                }
+            }
+        }
+    }
+    if (confirmRemoval && id != null) {
+        AlertDialog(
+            onDismissRequest = { confirmRemoval = false },
+            title = { Text("Remove this document?") },
+            text = { Text("The imported copy, reading position, and bookmarks will be removed from Lexora.") },
+            dismissButton = { TextButton(onClick = { confirmRemoval = false }) { Text("Cancel") } },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRemoval = false
+                    val file = java.io.File(root, id)
+                    if (file.exists() && !file.delete()) {
+                        message = "The imported copy could not be removed."
+                    } else {
+                        val ids = store.getStringSet("books", emptySet()).orEmpty() - id
+                        store.edit().putStringSet("books", ids)
+                            .remove(id + ":title").remove(id + ":page").remove(id + ":marks").remove(id + ":readingNotes").apply()
+                        vm.navigateBack()
+                    }
+                }) { Text("Remove") }
+            },
+        )
+    }
+}
+
+@Composable
+internal fun PassageForm(vm: LexiconViewModel, initial: String, ink: Color) {
+    val clipboard = LocalClipboardManager.current
+    var passage by rememberSaveable { mutableStateOf(initial) }
+    var submitted by rememberSaveable { mutableStateOf("") }
+    val terms = remember(submitted) {
+        Regex("[\\p{L}][\\p{L}\\p{M}'’\\-]*").findAll(submitted).map { it.value }
+            .filter { it.length >= 4 }.distinctBy { it.lowercase() }.take(16)
+            .mapNotNull { word ->
+                vm.translationEntries(word).firstOrNull { it.definitions.isNotEmpty() }
+            }.toList()
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ChildParagraph("Find recorded meanings for words in a passage.", ink)
+        OutlinedTextField(passage, { passage = it.take(4096); submitted = "" }, label = { Text("Passage") },
+            minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth())
+        TextButton(onClick = { clipboard.getText()?.text?.let { passage = it.take(4096); submitted = "" } }) {
+            Text("Paste passage")
+        }
+        Button(onClick = { submitted = passage.trim() }, enabled = passage.isNotBlank()) { Text("Find word meanings") }
+        if (submitted.isNotEmpty() && terms.isEmpty()) ChildParagraph("No offline entries found for these words.", ink)
+        terms.forEach { entry ->
+            Text(entry.word, color = ink, fontFamily = DisplayFontFamily, fontSize = 17.sp)
+            ChildParagraph(entry.definitions.first(), ink)
+            TextButton(onClick = { vm.openWord(entry) }) { Text("Open word entry") }
+        }
+    }
+}
+
+@Composable
+internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color) {
+    val clipboard = LocalClipboardManager.current
+    var original by rememberSaveable { mutableStateOf("") }
+    var translation by rememberSaveable { mutableStateOf("") }
+    var reading by rememberSaveable { mutableStateOf(false) }
+    var index by rememberSaveable { mutableStateOf(0) }
+    val source = original.lineSequence().filter { it.isNotBlank() }.toList()
+    val target = translation.lineSequence().filter { it.isNotBlank() }.toList()
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!reading) {
+            ChildParagraph("Paste two versions of a text. Put matching paragraphs on matching lines.", ink)
+            OutlinedTextField(original, { original = it.take(16_000) }, label = { Text("Original") },
+                minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth())
+            TextButton(onClick = { original = clipboard.getText()?.text?.take(16_000) ?: original }) { Text("Paste original") }
+            OutlinedTextField(translation, { translation = it.take(16_000) }, label = { Text("Translation") },
+                minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth())
+            TextButton(onClick = { translation = clipboard.getText()?.text?.take(16_000) ?: translation }) { Text("Paste translation") }
+            Button(enabled = source.isNotEmpty() && source.size == target.size, onClick = { index = 0; reading = true }) {
+                Text("Read in parallel")
+            }
+            if (source.isNotEmpty() && target.isNotEmpty() && source.size != target.size) {
+                ChildParagraph("The two versions need the same number of paragraphs.", ink)
+            }
+        } else if (index in source.indices && index in target.indices) {
+            ChildParagraph("Paragraph ${index + 1} of ${source.size}", ink)
+            Text("Original", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
+            SelectionContainer { ChildParagraph(source[index], ink) }
+            Text("Translation", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
+            SelectionContainer { ChildParagraph(target[index], ink) }
+            Row {
+                TextButton(enabled = index > 0, onClick = { index-- }) { Text("Previous") }
+                TextButton(enabled = index < source.lastIndex, onClick = { index++ }) { Text("Next") }
+                TextButton(onClick = { reading = false }) { Text("Edit texts") }
+            }
+            TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 5)) }) {
+                Text("Look up selected text")
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ReaderPreferencesForm(ink: Color) {
+    val context = LocalContext.current
+    val store = remember(context) { context.getSharedPreferences("reader_library", android.content.Context.MODE_PRIVATE) }
+    var large by remember { mutableStateOf(store.getBoolean("largeType", false)) }
+    var spacious by remember { mutableStateOf(store.getBoolean("openLineSpacing", false)) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedButton(onClick = {
+            large = !large
+            store.edit().putBoolean("largeType", large).apply()
+        }) { Text(if (large) "Text size: Large" else "Text size: Standard") }
+        OutlinedButton(onClick = {
+            spacious = !spacious
+            store.edit().putBoolean("openLineSpacing", spacious).apply()
+        }) { Text(if (spacious) "Line spacing: Spacious" else "Line spacing: Standard") }
+        Text("The lane wound quietly towards the river.", color = ink, fontFamily = LongFontFamily,
+            fontSize = if (large) 23.sp else 17.sp, lineHeight = ((if (large) 34 else 27) + if (spacious) 6 else 0).sp)
+    }
+}
+
+@Composable
+private fun BookPassageNotes(vm: LexiconViewModel, id: String, title: String, sections: List<String>,
+                             store: android.content.SharedPreferences, ink: Color) {
+    val key = id + ":readingNotes"
+    var notes by remember(id) {
+        val json = runCatching { org.json.JSONObject(store.getString(key, "{}")) }.getOrElse { org.json.JSONObject() }
+        mutableStateOf(json.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { it to json.optString(k) } }.toMap())
+    }
+    val marks = store.getStringSet(id + ":marks", emptySet()).orEmpty().mapNotNull(String::toIntOrNull)
+    val current = store.getInt(id + ":page", 0).coerceIn(sections.indices)
+    val positions = (marks + notes.keys + current).distinct().filter { it in sections.indices }.sorted()
+    var editing by rememberSaveable { mutableStateOf(current) }
+    var draft by rememberSaveable { mutableStateOf(notes[current].orEmpty()) }
+    fun save(replacement: Map<Int, String>) {
+        notes = replacement
+        val json = org.json.JSONObject()
+        notes.forEach { (position, note) -> json.put(position.toString(), note) }
+        store.edit().putString(key, json.toString()).apply()
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChildParagraph("Notes and bookmarked sections · " + title, ink)
+        positions.forEach { section ->
+            TextButton(onClick = { editing = section; draft = notes[section].orEmpty() }) {
+                Text("Section ${section + 1}" + if (section == editing) " · editing" else "")
+            }
+            if (section == editing) {
+                SelectionContainer { ChildParagraph(sections[section], ink) }
+                OutlinedTextField(draft, { draft = it.take(4096) }, label = { Text("Reading note") },
+                    minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth())
+                Button(enabled = draft.isNotBlank(), onClick = { save(notes + (section to draft.trim())) }) { Text("Save note") }
+                if (section in notes) TextButton(onClick = { save(notes - section); draft = "" }) { Text("Remove note") }
+                TextButton(onClick = {
+                    store.edit().putInt(id + ":page", section).apply()
+                    vm.openChild(ChildPage(ChildKind.READING_LIBRARY, id, index = 3))
+                }) { Text("Read this section") }
+            }
+        }
+    }
+}

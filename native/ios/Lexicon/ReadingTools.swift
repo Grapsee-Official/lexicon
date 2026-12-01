@@ -1,0 +1,332 @@
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+
+struct ReadingLibraryForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    let route: ChildPage
+    @State private var choosing = false
+    @State private var books: [Book] = Book.load()
+    @State private var sections: [String] = []
+    @State private var message = ""
+    @AppStorage("lexora.reader.large-type") private var largeType = false
+    @AppStorage("lexora.reader.open-spacing") private var openLineSpacing = false
+    @State private var noteText = ""
+    @State private var noteSection: Int?
+    @State private var confirmRemoval = false
+
+    private struct Book: Codable, Identifiable {
+        let id: UUID
+        let title: String
+        var position = 0
+        var bookmarks: Set<Int> = []
+        var sectionNotes: [Int: String]?
+
+        static let storage = "lexora.reading-library"
+
+        static func load() -> [Self] {
+            guard let data = UserDefaults.standard.data(forKey: storage),
+                  let books = try? JSONDecoder().decode([Self].self, from: data) else { return [] }
+            return books
+        }
+
+        static func file(_ id: UUID) throws -> URL {
+            let directory = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                       appropriateFor: nil, create: true)
+                .appendingPathComponent("ReadingLibrary", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            return directory.appendingPathComponent(id.uuidString)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            switch route.index {
+            case 0:
+                Button("Import a document") { vm.openChild(ChildPage(kind: .readingLibrary, index: 1)) }
+                    .buttonStyle(.borderedProminent)
+                Button("Parallel reading") { vm.openChild(ChildPage(kind: .readingLibrary, index: 5)) }
+                Button("Reading preferences") { vm.openChild(ChildPage(kind: .readingLibrary, index: 7)) }
+                if books.isEmpty { Text("Your shelf is empty. Import a plain-text book or document.") }
+                ForEach(books.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }) { book in
+                    Button(book.title) { open(book, index: 2) }.buttonStyle(.bordered)
+                }
+            case 1:
+                Text("UTF-8 plain-text files up to 256 KB are kept in your offline library.").font(.lexiconLong(15))
+                Button("Choose a text file") { choosing = true }.buttonStyle(.borderedProminent)
+                if !message.isEmpty { Text(message) }
+            default:
+                if let book = books.first(where: { $0.id.uuidString == route.key }), !sections.isEmpty {
+                    bookContents(book)
+                    if !message.isEmpty { Text(message) }
+                } else if !message.isEmpty { Text(message) }
+            }
+        }
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.plainText], onCompletion: importFile)
+        .onAppear {
+            books = Book.load()
+            guard route.index >= 2,
+                  let id = UUID(uuidString: route.key),
+                  let url = try? Book.file(id),
+                  let text = try? String(contentsOf: url, encoding: .utf8) else {
+                if route.index >= 2 { message = "This document could not be opened." }
+                return
+            }
+            sections = split(text)
+            if sections.isEmpty { message = "This document has no readable text." }
+        }
+    }
+
+    @ViewBuilder private func bookContents(_ book: Book) -> some View {
+        let position = min(max(book.position, 0), sections.count - 1)
+        Text(book.title).font(.lexiconDisplay(23))
+        Text("Section \(position + 1) of \(sections.count)").font(.lexiconBody(13))
+        if route.index == 6 {
+            sectionNotes(book, position: position)
+        } else if route.index == 2 {
+            Button("Continue reading") { open(book, index: 3) }.buttonStyle(.borderedProminent)
+            Button("Highlights and notes") { open(book, index: 6) }
+            Button("Remove from library", role: .destructive) { confirmRemoval = true }
+                .confirmationDialog("Remove this document?", isPresented: $confirmRemoval, titleVisibility: .visible) {
+                    Button("Remove", role: .destructive) { remove(book) }
+                } message: {
+                    Text("The imported copy, reading position, and bookmarks will be removed from Lexora.")
+                }
+            if !book.bookmarks.isEmpty { Text("Bookmarks").font(.lexiconDisplay(19)) }
+            ForEach(book.bookmarks.sorted(), id: \.self) { mark in
+                if sections.indices.contains(mark) {
+                    Button("Section \(mark + 1)") { update(book, position: mark); open(book, index: 3) }
+                }
+            }
+        } else {
+            ViewThatFits {
+                HStack { controls(book, position: position) }
+                VStack(alignment: .leading) { controls(book, position: position) }
+            }
+            Text(sections[position])
+                .font(.lexiconLong(largeType ? 23 : 17))
+                .lineSpacing(openLineSpacing ? 12 : (largeType ? 10 : 6))
+                .textSelection(.enabled)
+            Button(book.bookmarks.contains(position) ? "Remove bookmark" : "Bookmark section") {
+                if let index = books.firstIndex(where: { $0.id == book.id }) {
+                    if !books[index].bookmarks.insert(position).inserted { books[index].bookmarks.remove(position) }
+                    save()
+                }
+            }
+            Button("Highlights and notes") { open(book, index: 6) }
+            Button("Explore this passage") {
+                vm.openChild(ChildPage(kind: .readingLibrary, key: sections[position], index: 4))
+            }
+            Button("Look up selected text") { vm.openChild(ChildPage(kind: .translationStudio, index: 5)) }
+        }
+    }
+
+    @ViewBuilder private func sectionNotes(_ book: Book, position: Int) -> some View {
+        let notes = book.sectionNotes ?? [:]
+        let positions = book.bookmarks.union(notes.keys).union([position]).sorted()
+        let selected = noteSection ?? position
+        Text("Notes and bookmarked sections").font(.lexiconDisplay(19))
+        ForEach(positions.filter { sections.indices.contains($0) }, id: \.self) { section in
+            Button("Section \(section + 1)" + (section == selected ? " · editing" : "")) {
+                noteSection = section
+                noteText = notes[section] ?? ""
+            }
+            if section == selected {
+                Text(sections[section]).font(.lexiconLong(16)).textSelection(.enabled)
+                TextField("Reading note", text: $noteText, axis: .vertical)
+                    .lineLimit(3...8).textFieldStyle(.roundedBorder)
+                    .onChange(of: noteText) { if $0.count > 4096 { noteText = String($0.prefix(4096)) } }
+                    .onAppear { noteText = notes[section] ?? "" }
+                Button("Save note") { updateNote(book, section: section, value: noteText) }
+                    .disabled(noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if notes[section] != nil {
+                    Button("Remove note", role: .destructive) {
+                        updateNote(book, section: section, value: nil)
+                        noteText = ""
+                    }
+                }
+                Button("Read this section") { update(book, position: section); open(book, index: 3) }
+            }
+        }
+    }
+
+    private func updateNote(_ book: Book, section: Int, value: String?) {
+        guard let index = books.firstIndex(where: { $0.id == book.id }) else { return }
+        var notes = books[index].sectionNotes ?? [:]
+        notes[section] = value?.trimmingCharacters(in: .whitespacesAndNewlines)
+        books[index].sectionNotes = notes
+        save()
+    }
+
+    @ViewBuilder private func controls(_ book: Book, position: Int) -> some View {
+        Button("Previous") { update(book, position: position - 1) }.disabled(position == 0)
+        Button("Next") { update(book, position: position + 1) }.disabled(position == sections.count - 1)
+        Button(largeType ? "Smaller text" : "Larger text") { largeType.toggle() }
+    }
+
+    private func open(_ book: Book, index: Int) {
+        vm.openChild(ChildPage(kind: .readingLibrary, key: book.id.uuidString, index: index))
+    }
+
+    private func update(_ book: Book, position: Int) {
+        guard sections.indices.contains(position), let i = books.firstIndex(where: { $0.id == book.id }) else { return }
+        books[i].position = position
+        save()
+    }
+
+    private func remove(_ book: Book) {
+        do {
+            let file = try Book.file(book.id)
+            if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+            books.removeAll { $0.id == book.id }
+            save()
+            vm.navigateBack()
+        } catch {
+            message = "The imported copy could not be removed."
+        }
+    }
+
+    private func save() {
+        if let data = try? JSONEncoder().encode(books) {
+            UserDefaults.standard.set(data, forKey: Book.storage)
+        }
+    }
+
+    private func split(_ text: String) -> [String] {
+        text.components(separatedBy: .newlines).flatMap { line -> [String] in
+            var remaining = line[...]
+            var parts: [String] = []
+            while !remaining.isEmpty {
+                parts.append(String(remaining.prefix(1800)))
+                remaining = remaining.dropFirst(1800)
+            }
+            return parts
+        }.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    private func importFile(_ result: Result<URL, Error>) {
+        message = ""
+        do {
+            let url = try result.get()
+            let accessed = url.startAccessingSecurityScopedResource()
+            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            let bytes = try handle.read(upToCount: 262_145) ?? Data()
+            guard bytes.count <= 262_144, let text = String(data: bytes, encoding: .utf8),
+                  !text.contains("\u{0}"), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            let book = Book(id: UUID(), title: url.lastPathComponent)
+            try text.write(to: Book.file(book.id), atomically: true, encoding: .utf8)
+            books.append(book)
+            save()
+            open(book, index: 2)
+        } catch {
+            message = "Choose a readable UTF-8 text file up to 256 KB."
+        }
+    }
+}
+
+struct PassageForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @State private var passage: String
+    @State private var submitted = ""
+
+    init(initial: String) { _passage = State(initialValue: initial) }
+
+    private var terms: [WordEntry] {
+        let tokens = submitted.split { !$0.isLetter && $0 != "'" && $0 != "’" && $0 != "-" }
+        var seen = Set<String>()
+        return tokens.filter { $0.count >= 4 && seen.insert($0.lowercased()).inserted }.prefix(16)
+            .compactMap { vm.translationEntries(String($0)).first { !$0.definitions.isEmpty } }
+    }
+
+    var body: some View {
+        let matches = terms
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Find recorded meanings for words in a passage.").font(.lexiconLong(15))
+            TextField("Passage", text: $passage, axis: .vertical).lineLimit(4...12).textFieldStyle(.roundedBorder)
+                .onChange(of: passage) {
+                    if $0.count > 4096 { passage = String($0.prefix(4096)) }
+                    submitted = ""
+                }
+            Button("Paste passage") {
+                if let text = UIPasteboard.general.string { passage = String(text.prefix(4096)) }
+            }
+            Button("Find word meanings") { submitted = passage.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .buttonStyle(.borderedProminent).disabled(passage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if !submitted.isEmpty && matches.isEmpty { Text("No offline entries found for these words.") }
+            ForEach(Array(matches.enumerated()), id: \.offset) { _, entry in
+                Text(entry.word).font(.lexiconDisplay(18))
+                Text(entry.definitions.first ?? "").font(.lexiconLong(16))
+                Button("Open word entry") { vm.openWord(entry) }
+            }
+        }
+    }
+}
+
+struct ParallelReadingForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @State private var original = ""
+    @State private var translation = ""
+    @State private var reading = false
+    @State private var index = 0
+
+    var body: some View {
+        let source = paragraphs(original)
+        let target = paragraphs(translation)
+        VStack(alignment: .leading, spacing: 12) {
+            if !reading {
+                Text("Paste two versions of a text. Put matching paragraphs on matching lines.").font(.lexiconLong(15))
+                TextField("Original", text: $original, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
+                    .onChange(of: original) { if $0.count > 16_000 { original = String($0.prefix(16_000)) } }
+                Button("Paste original") { if let text = UIPasteboard.general.string { original = String(text.prefix(16_000)) } }
+                TextField("Translation", text: $translation, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
+                    .onChange(of: translation) { if $0.count > 16_000 { translation = String($0.prefix(16_000)) } }
+                Button("Paste translation") { if let text = UIPasteboard.general.string { translation = String(text.prefix(16_000)) } }
+                Button("Read in parallel") { index = 0; reading = true }
+                    .buttonStyle(.borderedProminent).disabled(source.isEmpty || source.count != target.count)
+                if !source.isEmpty && !target.isEmpty && source.count != target.count {
+                    Text("The two versions need the same number of paragraphs.")
+                }
+            } else if source.indices.contains(index), target.indices.contains(index) {
+                Text("Paragraph \(index + 1) of \(source.count)").font(.lexiconBody(13))
+                Text("Original").font(.lexiconDisplay(18))
+                Text(source[index]).font(.lexiconLong(17)).textSelection(.enabled)
+                Text("Translation").font(.lexiconDisplay(18))
+                Text(target[index]).font(.lexiconLong(17)).textSelection(.enabled)
+                ViewThatFits {
+                    HStack { controls(count: source.count) }
+                    VStack(alignment: .leading) { controls(count: source.count) }
+                }
+                Button("Look up selected text") { vm.openChild(ChildPage(kind: .translationStudio, index: 5)) }
+            }
+        }
+    }
+
+    private func paragraphs(_ text: String) -> [String] {
+        text.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    @ViewBuilder private func controls(count: Int) -> some View {
+        Button("Previous") { index -= 1 }.disabled(index == 0)
+        Button("Next") { index += 1 }.disabled(index + 1 >= count)
+        Button("Edit texts") { reading = false }
+    }
+}
+
+struct ReaderPreferencesForm: View {
+    @AppStorage("lexora.reader.large-type") private var largeType = false
+    @AppStorage("lexora.reader.open-spacing") private var openLineSpacing = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Toggle("Larger text", isOn: $largeType)
+            Toggle("Spacious lines", isOn: $openLineSpacing)
+            Text("The lane wound quietly towards the river.")
+                .font(.lexiconLong(largeType ? 23 : 17))
+                .lineSpacing(openLineSpacing ? 12 : (largeType ? 10 : 6))
+        }
+    }
+}

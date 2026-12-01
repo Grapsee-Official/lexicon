@@ -98,7 +98,7 @@ class LexiconViewModel : ViewModel() {
     private var speechContext: Context? = null
     private var nativeSpeech: TextToSpeech? = null
     private var speechReady = false
-    private var pendingSpeech: Pair<String, String>? = null
+    private var pendingSpeech: Triple<String, String, Boolean>? = null
     val engine: LexiconEngine = LexiconEngine()
 
     init {
@@ -137,6 +137,10 @@ class LexiconViewModel : ViewModel() {
                 runCatching { engine.loadDatabase(externalDb.absolutePath) }
             }
         }
+    }
+
+    fun recheckBundledCatalog(context: Context) {
+        if (!_uiState.value.catalogLoading) loadBundledCatalog(context.applicationContext)
     }
 
     private fun loadBundledCatalog(context: Context) {
@@ -295,7 +299,7 @@ class LexiconViewModel : ViewModel() {
 
     fun translationEntries(word: String): List<WordEntry> {
         val bundled = LexiconData.dictionary.filter { it.word.equals(word, ignoreCase = true) }
-        val installed = catalog?.search(word, "Words", "All Languages", 100, "All Types").orEmpty()
+        val installed = catalog?.exact(word).orEmpty()
         return (installed + bundled)
             .filter { it.word.equals(word, ignoreCase = true) }
             .distinctBy { it.id }
@@ -338,7 +342,9 @@ class LexiconViewModel : ViewModel() {
     }
 
     /** Pronounce the actual entry's language, never a different language or a network voice. */
-    fun pronounce(word: String, language: String = "English") {
+    fun pronounce(word: String, language: String = "English") = pronounce(word, language, slow = false)
+
+    fun pronounce(word: String, language: String, slow: Boolean) {
         val clean = word.trim()
         if (clean.isEmpty()) return
         val base = language.substringBefore(" (").trim()
@@ -348,8 +354,8 @@ class LexiconViewModel : ViewModel() {
             }
         if (tag == null) { speechUnavailable(); return }
         val existing = nativeSpeech
-        if (existing != null && speechReady) { speakOffline(existing, clean, tag); return }
-        pendingSpeech = clean to tag
+        if (existing != null && speechReady) { speakOffline(existing, clean, tag, slow); return }
+        pendingSpeech = Triple(clean, tag, slow)
         if (existing == null) {
             val ctx = speechContext ?: return
             nativeSpeech = TextToSpeech(ctx) { status ->
@@ -360,7 +366,7 @@ class LexiconViewModel : ViewModel() {
                     val request = pendingSpeech
                     pendingSpeech = null
                     if (speechReady && request != null) {
-                        speakOffline(speech, request.first, request.second)
+                        speakOffline(speech, request.first, request.second, request.third)
                     } else if (!speechReady) {
                         speech.shutdown()
                         nativeSpeech = null
@@ -371,7 +377,7 @@ class LexiconViewModel : ViewModel() {
         }
     }
 
-    private fun speakOffline(speech: TextToSpeech, word: String, tag: String) {
+    private fun speakOffline(speech: TextToSpeech, word: String, tag: String, slow: Boolean) {
         val requested = Locale.forLanguageTag(tag)
         val accepted = if (requested.language == "nb") setOf("nb", "no", "nn") else setOf(requested.language)
         val voice = runCatching {
@@ -384,6 +390,7 @@ class LexiconViewModel : ViewModel() {
                 .thenByDescending { it.quality }.thenBy { it.name }).firstOrNull()
         }.getOrNull()
         if (voice == null || speech.setVoice(voice) != TextToSpeech.SUCCESS ||
+        speech.setSpeechRate(if (slow) 0.72f else 1f)
             speech.speak(word, TextToSpeech.QUEUE_FLUSH, null, "lexicon-dictionary-word") != TextToSpeech.SUCCESS) {
             speechUnavailable()
         }
