@@ -400,15 +400,35 @@ final class LexiconViewModel: ObservableObject {
         navigate(to: .collections, collection: ["All", "Favorites", "Bookmarks"].contains(filter) ? filter : "All")
     }
 
-    /// Speak the word with Apple's native pronunciation engine.
-    func pronounce(_ word: String) {
+    /// Use an available voice matching the entry's actual language.
+    func pronounce(_ word: String, language: String = "English") {
         let clean = word.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
-        if nativeSpeech.isSpeaking {
-            nativeSpeech.stopSpeaking(at: .immediate)
+        let base = String(language.split(separator: "(").first ?? "").trimmingCharacters(in: .whitespaces)
+        let tag: String?
+        if base.caseInsensitiveCompare("English") == .orderedSame { tag = "en-GB" }
+        else {
+            tag = LexiconData.thirtySixLanguages.first { $0.0.caseInsensitiveCompare(base) == .orderedSame }.map {
+                $0.1 == "no" ? "nb-NO" : $0.1 == "zh" ? "zh-CN" : $0.1
+            }
         }
+        guard let tag, let prefix = tag.split(separator: "-").first else {
+            errorBanner = "No pronunciation voice for this language."
+            return
+        }
+        let accepted: Set<String> = prefix == "nb" ? ["nb", "no", "nn"] : [String(prefix)]
+        let available = AVSpeechSynthesisVoice.speechVoices().filter {
+            accepted.contains(String($0.language.split(separator: "-").first ?? ""))
+        }
+        guard let voice = available.first(where: { $0.language.caseInsensitiveCompare(tag) == .orderedSame })
+            ?? available.first(where: { $0.language.hasPrefix(String(prefix) + "-") })
+            ?? available.first else {
+            errorBanner = "No installed pronunciation voice for this language."
+            return
+        }
+        if nativeSpeech.isSpeaking { nativeSpeech.stopSpeaking(at: .immediate) }
         let utterance = AVSpeechUtterance(string: clean)
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-GB")
+        utterance.voice = voice
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
         nativeSpeech.speak(utterance)
     }

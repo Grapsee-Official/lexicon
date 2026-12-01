@@ -45,7 +45,7 @@ struct WordDetailProfileScreen: View {
                             HStack(spacing: 7) {
                                 Text(word.phonetic).font(.lexiconLong(15)).foregroundStyle(ink)
                                     .fixedSize(horizontal: false, vertical: true)
-                                Button { vm.pronounce(word.word) } label: {
+                                Button { vm.pronounce(word.word, language: word.language) } label: {
                                     Image(systemName: "speaker.wave.2").foregroundStyle(p.primary)
                                         .frame(width: 44, height: 44).background(p.card, in: Circle())
                                 }.buttonStyle(.plain).accessibilityLabel("Pronounce word")
@@ -210,7 +210,7 @@ private struct IllustratedDailyWordScreen: View {
                                 .font(.lexiconDisplay(min(44, max(24, pageWidth * 62 / 832))))
                                 .fixedSize(horizontal: false, vertical: true)
                                 .foregroundStyle(p.foreground)
-                            Button { vm.pronounce(word.word) } label: {
+                            Button { vm.pronounce(word.word, language: word.language) } label: {
                                 Image(systemName: "speaker.wave.2")
                                     .font(.system(size: 17))
                                     .foregroundStyle(p.mutedForeground)
@@ -560,7 +560,7 @@ struct SearchResultsScreen: View {
                             Text(w.phonetic)
                                 .font(.lexiconBody(12.5))
                                 .foregroundStyle(p.mutedForeground)
-                            Button { vm.pronounce(w.word) } label: {
+                            Button { vm.pronounce(w.word, language: w.language) } label: {
                                 Image(systemName: "speaker.wave.2")
                                     .font(.system(size: 16))
                                     .foregroundStyle(p.mutedForeground)

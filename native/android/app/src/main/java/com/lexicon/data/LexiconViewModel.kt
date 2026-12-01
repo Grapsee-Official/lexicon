@@ -2,6 +2,9 @@ package com.lexicon.data
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lexicon.BuildConfig
@@ -95,7 +98,7 @@ class LexiconViewModel : ViewModel() {
     private var speechContext: Context? = null
     private var nativeSpeech: TextToSpeech? = null
     private var speechReady = false
-    private var pendingWord: String? = null
+    private var pendingSpeech: Pair<String, String>? = null
     val engine: LexiconEngine = LexiconEngine()
 
     init {
@@ -326,31 +329,60 @@ class LexiconViewModel : ViewModel() {
         navigate(ScreenRoute.COLLECTIONS, collection = if (filter in setOf("All", "Favorites", "Bookmarks")) filter else "All")
     }
 
-    /** Speak an English dictionary word using the device's native voice. */
-    fun pronounce(word: String) {
+    /** Pronounce the actual entry's language, never a different language or a network voice. */
+    fun pronounce(word: String, language: String = "English") {
         val clean = word.trim()
         if (clean.isEmpty()) return
+        val base = language.substringBefore(" (").trim()
+        val tag = if (base.equals("English", true)) "en-GB" else
+            LexiconData.thirtySixLanguages.firstOrNull { it.first.equals(base, true) }?.second?.let {
+                when (it) { "no" -> "nb-NO"; "zh" -> "zh-CN"; else -> it }
+            }
+        if (tag == null) { speechUnavailable(); return }
         val existing = nativeSpeech
-        if (existing != null && speechReady) {
-            existing.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "lexicon-dictionary-word")
-            return
-        }
-        pendingWord = clean
+        if (existing != null && speechReady) { speakOffline(existing, clean, tag); return }
+        pendingSpeech = clean to tag
         if (existing == null) {
             val ctx = speechContext ?: return
             nativeSpeech = TextToSpeech(ctx) { status ->
-                speechReady = status == TextToSpeech.SUCCESS
-                if (speechReady) {
-                    nativeSpeech?.language = Locale.UK
-                    pendingWord?.let { term ->
-                        nativeSpeech?.speak(
-                            term, TextToSpeech.QUEUE_FLUSH, null, "lexicon-dictionary-word"
-                        )
+                // Deliver on the UI thread after the constructor assigned the engine.
+                Handler(Looper.getMainLooper()).post {
+                    val speech = nativeSpeech ?: return@post
+                    speechReady = status == TextToSpeech.SUCCESS
+                    val request = pendingSpeech
+                    pendingSpeech = null
+                    if (speechReady && request != null) {
+                        speakOffline(speech, request.first, request.second)
+                    } else if (!speechReady) {
+                        speech.shutdown()
+                        nativeSpeech = null
+                        speechUnavailable()
                     }
                 }
-                pendingWord = null
             }
         }
+    }
+
+    private fun speakOffline(speech: TextToSpeech, word: String, tag: String) {
+        val requested = Locale.forLanguageTag(tag)
+        val accepted = if (requested.language == "nb") setOf("nb", "no", "nn") else setOf(requested.language)
+        val voice = runCatching {
+            speech.voices.orEmpty().filter {
+                !it.isNetworkConnectionRequired && "notInstalled" !in it.features.orEmpty() &&
+                    it.locale.language in accepted
+            }.sortedWith(compareByDescending<android.speech.tts.Voice> {
+                it.locale.toLanguageTag().equals(tag, true)
+            }.thenByDescending { it.locale.language == requested.language }
+                .thenByDescending { it.quality }.thenBy { it.name }).firstOrNull()
+        }.getOrNull()
+        if (voice == null || speech.setVoice(voice) != TextToSpeech.SUCCESS ||
+            speech.speak(word, TextToSpeech.QUEUE_FLUSH, null, "lexicon-dictionary-word") != TextToSpeech.SUCCESS) {
+            speechUnavailable()
+        }
+    }
+
+    private fun speechUnavailable() {
+        speechContext?.let { Toast.makeText(it, "No installed pronunciation voice for this language.", Toast.LENGTH_SHORT).show() }
     }
 
     fun toggleArticleBookmark(id: String) {
@@ -807,6 +839,8 @@ class LexiconViewModel : ViewModel() {
         nativeSpeech?.stop()
         nativeSpeech?.shutdown()
         nativeSpeech = null
+        pendingSpeech = null
+        speechReady = false
         catalog?.close()
         catalog = null
         runCatching { engine.close() }

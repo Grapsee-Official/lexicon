@@ -164,7 +164,7 @@ fun WordDetailProfileScreen(viewModel: LexiconViewModel) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text(word.phonetic, color = ink, style = TextStyle(fontFamily = LongFontFamily, fontSize = 15.sp),
                                 modifier = Modifier.weight(1f, fill = false))
-                            Box(Modifier.size(44.dp).clip(CircleShape).background(card).clickable(role = Role.Button) { viewModel.pronounce(word.word) },
+                            Box(Modifier.size(44.dp).clip(CircleShape).background(card).clickable(role = Role.Button) { viewModel.pronounce(word.word, word.language) },
                                 contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Outlined.VolumeUp, "Pronounce word", tint = accent) }
                             Box(Modifier.size(44.dp).clickable(role = Role.Button) { viewModel.toggleSave(word.id) }, contentAlignment = Alignment.Center) {
                                 Icon(if (state.savedWordIds.contains(word.id)) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
@@ -369,7 +369,7 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
                             contentDescription = "Pronounce word",
                             tint = muted,
                             modifier = Modifier.size(24.dp)
-                                .clickable { viewModel.pronounce(word.word) },
+                                .clickable { viewModel.pronounce(word.word, word.language) },
                         )
                     }
 
@@ -834,7 +834,7 @@ fun SearchResultsScreen(viewModel: LexiconViewModel) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(primaryWord.phonetic, color = muted, style = TextStyle(fontFamily = LongFontFamily, fontSize = 13.sp),
                             modifier = Modifier.weight(1f, fill = false))
-                        Box(Modifier.size(44.dp).clickable(role = Role.Button) { viewModel.pronounce(primaryWord.word) },
+                        Box(Modifier.size(44.dp).clickable(role = Role.Button) { viewModel.pronounce(primaryWord.word, primaryWord.language) },
                             contentAlignment = Alignment.Center) {
                             Icon(Icons.AutoMirrored.Outlined.VolumeUp, "Pronounce word", tint = accent, modifier = Modifier.size(20.dp))
                         }

@@ -508,7 +508,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                         verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text("Word " + (index + 1) + " of " + list.wordIds.size, color = accent, fontFamily = LongFontFamily, fontSize = 13.sp)
                         Text(entry.word, color = ink, fontFamily = DisplayFontFamily, fontSize = 30.sp)
-                        OutlinedButton(onClick = { vm.pronounce(entry.word) }) { Text("Pronounce") }
+                        OutlinedButton(onClick = { vm.pronounce(entry.word, entry.language) }) { Text("Pronounce") }
                         if (revealed) {
                             entry.definitions.forEach { Text(it, color = ink, fontFamily = LongFontFamily, fontSize = 17.sp) }
                             Button(onClick = {

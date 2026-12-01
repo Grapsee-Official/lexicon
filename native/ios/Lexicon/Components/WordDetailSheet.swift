@@ -90,7 +90,7 @@ struct WordDetailSheet: View {
                         Text("·")
                             .font(.lexiconBody(13))
                             .foregroundStyle(palette.foreground.opacity(0.4))
-                        Text(word.partOfSpeech.displayValue)
+                        Text(word.partOfSpeechLabel)
                             .font(.lexiconBody(13))
                             .foregroundStyle(palette.foreground.opacity(0.6))
                     }
@@ -107,6 +107,7 @@ struct WordDetailSheet: View {
                         label: LexiconAccessibilityLabels.volume
                     ) {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        vm.pronounce(word.word, language: word.language)
                     }
 
                     let saved = vm.isSaved(word.id)

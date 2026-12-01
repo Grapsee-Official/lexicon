@@ -134,8 +134,15 @@ struct ContentView: View {
         .animation(.easeInOut(duration: 0.25), value: toastMessage)
         .task(id: toastMessage) {
             guard toastMessage != nil else { return }
-            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            do { try await Task.sleep(nanoseconds: 2_500_000_000) }
+            catch { return }
             toastMessage = nil
+        }
+        .onChange(of: vm.errorBanner) { message in
+            if let message {
+                showToast(message)
+                vm.errorBanner = nil
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .lexiconWordSelected)) { note in
             handleWordSelected(note)
@@ -771,7 +778,7 @@ private struct ChildPracticeCard: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Word \(list.completedWords + 1) of \(list.wordIds.count)").font(.lexiconLong(13)).foregroundStyle(p.primary)
             Text(entry.word).font(.lexiconDisplay(30))
-            Button("Pronounce") { vm.pronounce(entry.word) }.buttonStyle(.bordered)
+            Button("Pronounce") { vm.pronounce(entry.word, language: entry.language) }.buttonStyle(.bordered)
             if revealed {
                 ForEach(Array(entry.definitions.enumerated()), id: \.offset) { _, definition in
                     Text(definition).font(.lexiconLong(17)).fixedSize(horizontal: false, vertical: true)

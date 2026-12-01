@@ -122,7 +122,7 @@ fun WordDetailSheet(viewModel: LexiconViewModel) {
                 word = word,
                 isSaved = saved,
                 isDark = isDark,
-                onPronounce = { /* pronunciation playback hook */ },
+                onPronounce = { viewModel.pronounce(word.word, word.language) },
                 onToggleSave = { viewModel.toggleSave(word.id) },
                 onShare = { /* share intent hook */ },
             )
@@ -252,7 +252,7 @@ private fun WordDetailHeader(
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.9f),
                     ),
-                ) { append(word.partOfSpeech.label()) }
+                ) { append(word.partOfSpeechLabel) }
             }
             Text(text = annotation)
         }
