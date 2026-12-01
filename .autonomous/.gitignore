@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+candidates/
+logs/*
+!logs/.gitkeep
+inbox/
