@@ -29,6 +29,11 @@ import android.content.Intent
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -259,6 +264,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
             1 -> "Camera Translator"
             2 -> "Scan Review"
+            3 -> "Document Translation"
             else -> "Translation Studio"
         }
         ChildKind.TRANSLATION -> if (page.index == 1) "Translation Nuance" else translation?.language ?: "Translation"
@@ -273,7 +279,11 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.TEMPLATE -> template?.category?.label.orEmpty()
         ChildKind.HISTORY -> "Return to words you have discovered."
         ChildKind.CONVERSATION -> "Take turns looking up words"
-        ChildKind.TRANSLATION_STUDIO -> if (page.index == 0) "Offline word translation" else "Read printed words on this device"
+        ChildKind.TRANSLATION_STUDIO -> when (page.index) {
+            0 -> "Offline word translation"
+            3 -> "Import a plain-text document for offline reading"
+            else -> "Read printed words on this device"
+        }
         ChildKind.LANGUAGES, ChildKind.LANGUAGE -> if (state.catalogInfo != null) "Offline dictionary" else "Available offline word translations"
         ChildKind.COLLECTION -> "Your saved words"
         ChildKind.IDIOM, ChildKind.IDIOM_PASSAGE -> idiom?.phrase.orEmpty()
@@ -574,12 +584,15 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 } }
             }
             ChildKind.CONVERSATION -> item { ConversationTranslator(vm, ink, card, voice = page.index == 1) }
-            ChildKind.TRANSLATION_STUDIO -> if (page.index != 0) {
+            ChildKind.TRANSLATION_STUDIO -> if (page.index == 3) {
+                item { DocumentTranslationForm(vm, ink) }
+            } else if (page.index != 0) {
                 item { ScanTranslationForm(vm, page, ink) }
             } else {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 1)) }) { Text("Scan a printed word") }
+                        TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 3)) }) { Text("Import a text document") }
                         OutlinedTextField(
                             value = draft,
                             onValueChange = { draft = it; submitted = "" },
@@ -915,6 +928,90 @@ private fun ScanTranslationForm(vm: LexiconViewModel, page: ChildPage, ink: Colo
             Button(enabled = corrected.isNotBlank(), onClick = {
                 vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = corrected.trim()))
             }) { Text("Use in Translation Studio") }
+        }
+    }
+}
+
+@Composable
+private fun DocumentTranslationForm(vm: LexiconViewModel, ink: Color) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    var document by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var reading by remember { mutableStateOf(false) }
+    var pageNumber by remember { mutableStateOf(0) }
+    var selected by rememberSaveable { mutableStateOf("") }
+    var lookedUp by rememberSaveable { mutableStateOf("") }
+    val pages = remember(document) {
+        document.lineSequence().flatMap { it.chunked(1800).asSequence() }.filter { it.isNotBlank() }.toList()
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        loading = true
+        error = ""
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val resolver = context.contentResolver
+                    val label = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                        if (it.moveToFirst()) it.getString(0) else null
+                    } ?: "Imported text"
+                    val data = resolver.openInputStream(uri)?.use { stream ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val count = stream.read(buffer)
+                            if (count < 0) break
+                            require(output.size() + count <= 262_144)
+                            output.write(buffer, 0, count)
+                        }
+                        Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(output.toByteArray())).toString()
+                    } ?: error("File unavailable")
+                    require(data.isNotBlank() && '\u0000' !in data)
+                    label to data.removePrefix("\uFEFF")
+                }
+            }
+            result.onSuccess { (label, data) ->
+                name = label
+                document = data
+                reading = false
+                pageNumber = 0
+            }.onFailure { error = "Choose a readable UTF-8 text file up to 256 KB." }
+            loading = false
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!reading || pages.isEmpty()) {
+            ChildParagraph("UTF-8 plain text · up to 256 KB. The reader shows the source and offline word translations.", ink)
+            Button(onClick = { picker.launch(arrayOf("text/plain")) }, enabled = !loading) { Text("Choose text file") }
+            if (loading) ChildParagraph("Opening document…", ink)
+            if (error.isNotEmpty()) ChildParagraph(error, ink)
+            if (pages.isNotEmpty()) {
+                ChildParagraph("$name · ${pages.size} reading sections", ink)
+                Button(onClick = { reading = true }) { Text("Open Bilingual Document Reader") }
+            }
+        } else {
+            Text("Bilingual Document Reader", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
+            ChildParagraph("$name · ${pageNumber + 1} of ${pages.size}", ink)
+            SelectionContainer { ChildParagraph(pages[pageNumber], ink) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(enabled = pageNumber > 0, onClick = { pageNumber -= 1 }) { Text("Previous") }
+                TextButton(enabled = pageNumber + 1 < pages.size, onClick = { pageNumber += 1 }) { Text("Next") }
+                TextButton(onClick = { reading = false }) { Text("Document info") }
+            }
+            OutlinedTextField(selected, { selected = it; lookedUp = "" }, label = { Text("Look up a word") }, singleLine = true,
+                modifier = Modifier.fillMaxWidth())
+            TextButton(onClick = { clipboard.getText()?.text?.let { selected = it; lookedUp = "" } }) { Text("Paste selected word") }
+            Button(enabled = selected.isNotBlank(), onClick = { lookedUp = selected.trim() }) { Text("Find word translations") }
+            val results = remember(lookedUp) {
+                if (lookedUp.isEmpty()) emptyList() else vm.translationEntries(lookedUp)
+                    .flatMap { entry -> vm.translationsFor(entry) }
+            }
+            if (lookedUp.isNotEmpty() && results.isEmpty()) ChildParagraph("No offline word translations found.", ink)
+            results.forEach { match -> SelectionContainer { ChildParagraph(match.language + ": " + match.translated, ink) } }
         }
     }
 }

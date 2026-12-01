@@ -5,6 +5,7 @@
 
 import SwiftUI
 import Speech
+import UniformTypeIdentifiers
 import AVFoundation
 import UIKit
 
@@ -352,6 +353,7 @@ private struct ChildReadingScreen: View {
             switch page.index {
             case 1: return "Camera Translator"
             case 2: return "Scan Review"
+            case 3: return "Document Translation"
             default: return "Translation Studio"
             }
         case .translation: return page.index == 1 ? "Translation Nuance" : (translation?.language ?? "Translation")
@@ -368,7 +370,9 @@ private struct ChildReadingScreen: View {
         case .template: return template?.category.rawValue ?? ""
         case .history: return "Return to words you have discovered."
         case .conversation: return "Take turns looking up words"
-        case .translationStudio: return page.index == 0 ? "Offline word translation" : "Read printed words on this device"
+        case .translationStudio:
+            if page.index == 3 { return "Import a plain-text document for offline reading" }
+            return page.index == 0 ? "Offline word translation" : "Read printed words on this device"
         case .languages, .language: return vm.catalogInfo != nil ? "Offline dictionary" : "Available offline word translations"
         case .collection: return "Your saved words"
         case .idiom, .idiomPassage: return idiom?.phrase ?? ""
@@ -471,6 +475,7 @@ private struct ChildReadingScreen: View {
         case .conversation: ConversationTranslatorForm(voice: page.index == 1)
             case .translationStudio:
             if page.index == 0 { TranslationStudioForm(initialText: page.key) }
+            else if page.index == 3 { DocumentTranslationForm() }
             else { ScanTranslationForm(page: page) }
         case .translation: translationContent
         case .languages: languagesContent
@@ -997,6 +1002,7 @@ private struct TranslationStudioForm: View {
         let results = matches
         VStack(alignment: .leading, spacing: 12) {
             Button("Scan a printed word") { vm.openChild(ChildPage(kind: .translationStudio, index: 1)) }
+            Button("Import a text document") { vm.openChild(ChildPage(kind: .translationStudio, index: 3)) }
             TextField("Source word", text: $draft)
                 .textFieldStyle(.roundedBorder)
                 .submitLabel(.search)
@@ -1277,6 +1283,93 @@ private struct ScanTranslationForm: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(corrected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+        }
+    }
+}
+
+private struct DocumentTranslationForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @State private var choosing = false
+    @State private var name = ""
+    @State private var pages: [String] = []
+    @State private var page = 0
+    @State private var reading = false
+    @State private var failure = ""
+    @State private var selected = ""
+    @State private var lookedUp = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if reading, pages.indices.contains(page) {
+                Text("Bilingual Document Reader").font(.lexiconDisplay(23))
+                Text("\(name) · \(page + 1) of \(pages.count)").font(.lexiconBody(13))
+                Text(pages[page]).font(.lexiconLong(17)).textSelection(.enabled)
+                ViewThatFits {
+                    HStack { readingControls }
+                    VStack(alignment: .leading) { readingControls }
+                }
+                TextField("Look up a word", text: $selected)
+                    .textFieldStyle(.roundedBorder)
+                    .onChange(of: selected) { _ in lookedUp = "" }
+                Button("Paste selected word") { selected = UIPasteboard.general.string ?? selected }
+                Button("Find word translations") { lookedUp = selected.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .buttonStyle(.bordered)
+                    .disabled(selected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if !lookedUp.isEmpty {
+                    let results = vm.translationEntries(lookedUp).flatMap { vm.translationsFor($0) }
+                    if results.isEmpty { Text("No offline word translations found.") }
+                    ForEach(Array(results.enumerated()), id: \.offset) { _, match in
+                        Text(match.language + ": " + match.translated).textSelection(.enabled)
+                    }
+                }
+            } else {
+                Text("UTF-8 plain text · up to 256 KB. The reader shows the source and offline word translations.")
+                    .font(.lexiconLong(15))
+                Button("Choose text file") { choosing = true }.buttonStyle(.borderedProminent)
+                if !failure.isEmpty { Text(failure).font(.lexiconBody(13)) }
+                if !pages.isEmpty {
+                    Text("\(name) · \(pages.count) reading sections")
+                    Button("Open Bilingual Document Reader") { reading = true }
+                }
+            }
+        }
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.plainText], onCompletion: loadDocument)
+    }
+
+    @ViewBuilder private var readingControls: some View {
+        Button("Previous") { page -= 1 }.disabled(page == 0)
+        Button("Next") { page += 1 }.disabled(page + 1 >= pages.count)
+        Button("Document info") { reading = false }
+    }
+
+    private func loadDocument(_ result: Result<URL, Error>) {
+        failure = ""
+        do {
+            let url = try result.get()
+            let accessed = url.startAccessingSecurityScopedResource()
+            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            let data = try handle.read(upToCount: 262_145) ?? Data()
+            guard data.count <= 262_144,
+                  let text = String(data: data, encoding: .utf8),
+                  !text.contains("\u{0}") else { throw CocoaError(.fileReadCorruptFile) }
+            let sections = text.components(separatedBy: .newlines).flatMap { line -> [String] in
+                var remainder = line[...]
+                var sections: [String] = []
+                while !remainder.isEmpty {
+                    sections.append(String(remainder.prefix(1800)))
+                    remainder = remainder.dropFirst(1800)
+                }
+                return sections
+            }.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            guard !sections.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+            name = url.lastPathComponent
+            pages = sections
+            page = 0
+            reading = false
+        } catch {
+            failure = "Choose a readable UTF-8 text file up to 256 KB."
         }
     }
 }
