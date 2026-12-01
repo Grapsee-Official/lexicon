@@ -183,6 +183,8 @@ fun CountrysideHeroHeader(
     onLogoToggleTheme: () -> Unit = {},
     heroHeight: Dp = 146.dp,
     onBack: (() -> Unit)? = null,
+    showHistory: Boolean = true,
+    forceStacked: Boolean = false,
     bottomContent: (@Composable () -> Unit)? = null,
 ) {
     val titleColor = if (isDark) DarkForeground else Color(0xFF31462F)
@@ -207,7 +209,7 @@ fun CountrysideHeroHeader(
         // All boards share the same 832-wide editorial grid, but retain
         // their own title, subtitle and painting.
         val inset = w * (42f / 832f)
-        val stacked = fontScale >= 1.25f || w.value / fontScale.coerceAtLeast(1f) < 280f
+        val stacked = forceStacked || fontScale >= 1.25f || w.value / fontScale.coerceAtLeast(1f) < 280f
         val height = (w * (if (onBack != null) 255f / 832f else 285f / 832f)).coerceIn(110.dp, 275.dp)
         val overlap = if (bottomContent != null) (w * .085f).coerceIn(24.dp, 42.dp) else 0.dp
         val titleSize = (w.value * (if (title == "Quick Templates") 43f / 832f else 48f / 832f)).coerceIn(18f, 37f)
@@ -250,8 +252,8 @@ fun CountrysideHeroHeader(
         if (stacked) {
             Column(Modifier.fillMaxWidth()) {
                 Box(Modifier.fillMaxWidth()) {
-                    copy(Modifier.fillMaxWidth().padding(start = inset, end = inset + (if (title == "Search") 0.dp else 44.dp), top = 12.dp))
-                    if (title != "Search") history(Modifier.align(Alignment.TopEnd).padding(end = inset))
+                    copy(Modifier.fillMaxWidth().padding(start = inset, end = inset + (if (!showHistory || title == "Search") 0.dp else 44.dp), top = 12.dp))
+                    if (showHistory && title != "Search") history(Modifier.align(Alignment.TopEnd).padding(end = inset))
                 }
                 painting(Modifier.fillMaxWidth().height(height))
                 bottomContent?.invoke()
@@ -263,7 +265,7 @@ fun CountrysideHeroHeader(
                     Box(Modifier.fillMaxWidth().heightIn(min = height)) {
                         copy(Modifier.align(Alignment.CenterStart).fillMaxWidth(if (title == "Quick Templates") .60f else .50f)
                             .padding(start = inset, end = 2.dp, top = 12.dp, bottom = height * .06f))
-                        if (title != "Search") history(Modifier.align(Alignment.TopEnd).padding(end = inset, top = 4.dp))
+                        if (showHistory && title != "Search") history(Modifier.align(Alignment.TopEnd).padding(end = inset, top = 4.dp))
                     }
                     bottomContent?.invoke()
                 }

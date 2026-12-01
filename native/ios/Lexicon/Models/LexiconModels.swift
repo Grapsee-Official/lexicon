@@ -186,3 +186,18 @@ extension TemplateCategory {
         }
     }
 }
+
+struct BrowseState: Equatable {
+    var collectionQuery: String = ""
+    var collectionShowAll: Bool = false
+    var notesQuery: String = ""
+    var notesCategory: String = "All"
+    var notesShowAll: Bool = false
+    var studyQuery: String = ""
+    var studyFilter: String = "All lists"
+    var studyShowAll: Bool = false
+    var templateQuery: String = ""
+    var templateFilter: String = "All"
+    var templateShowAll: Bool = false
+    var dictionaryDraft: String = ""
+}

@@ -29,9 +29,11 @@ final class LexiconViewModel: ObservableObject {
         let childPage: ChildPage?
         let tab: LexiconTab
         let draft: String
+        let browse: BrowseState
     }
     private var readingHistory: [ReadingContext] = []
     @Published var childPage: ChildPage? = nil
+    @Published var browse = BrowseState()
 
     @Published var selectedWord: WordEntry? = nil
     @Published var detailWord: WordEntry = LexiconData.serendipityEntry
@@ -209,7 +211,7 @@ final class LexiconViewModel: ObservableObject {
                        expanded: detailExpanded36, scope: searchScopeTab,
                        language: filterLanguage, partOfSpeech: filterPos,
                        difficulty: filterDifficulty, sort: filterSort,
-                       childPage: childPage, tab: activeTab, draft: discoveryDraft)
+                       childPage: childPage, tab: activeTab, draft: discoveryDraft, browse: browse)
     }
 
     func openChild(_ page: ChildPage, word: WordEntry? = nil) {
@@ -281,6 +283,7 @@ final class LexiconViewModel: ObservableObject {
         if let reading {
             activeTab = reading.tab
             discoveryDraft = reading.draft
+            browse = reading.browse
             detailWord = reading.word
             searchQuery = reading.query
             selectedCategoryId = reading.categoryId

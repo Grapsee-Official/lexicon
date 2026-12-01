@@ -166,3 +166,19 @@ fun TemplateCategory.noteCategory(): NoteCategory = when (this) {
     TemplateCategory.WRITING -> NoteCategory.WORD_NOTE
     TemplateCategory.DAILY_LIFE -> NoteCategory.PERSONAL
 }
+
+/** Reading controls survive a drill-down; they are not temporary view-local state. */
+data class BrowseState(
+    val collectionQuery: String = "",
+    val collectionShowAll: Boolean = false,
+    val notesQuery: String = "",
+    val notesCategory: String = "All",
+    val notesShowAll: Boolean = false,
+    val studyQuery: String = "",
+    val studyFilter: String = "All lists",
+    val studyShowAll: Boolean = false,
+    val templateQuery: String = "",
+    val templateFilter: String = "All",
+    val templateShowAll: Boolean = false,
+    val dictionaryDraft: String = "",
+)

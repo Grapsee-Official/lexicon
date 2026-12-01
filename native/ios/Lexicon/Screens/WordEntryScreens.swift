@@ -481,7 +481,8 @@ struct SearchResultsScreen: View {
                     illustrationBase: "ill-hero-cottage",
                     onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
-                    heroHeight: 146
+                    heroHeight: 146,
+                    onBack: vm.routeHistory.isEmpty ? nil : { vm.navigateBack() }
                 )
 
                 CountrysideSearchPill(

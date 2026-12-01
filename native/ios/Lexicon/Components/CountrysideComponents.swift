@@ -58,13 +58,15 @@ struct CountrysideHeroHeader: View {
     var onLogoToggleTheme: () -> Void = {}
     var heroHeight: CGFloat = 146
     var onBack: (() -> Void)? = nil
+    var showHistory: Bool = true
+    var forceStacked: Bool = false
     var bottomContent: (() -> AnyView)? = nil
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var isDark: Bool { scheme == .dark }
     @State private var measuredWidth: CGFloat = 390
-    private var stacked: Bool { dynamicTypeSize >= .xxLarge || measuredWidth < 280 }
+    private var stacked: Bool { forceStacked || dynamicTypeSize >= .xxLarge || measuredWidth < 280 }
     private var height: CGFloat { min(275, max(112, measuredWidth * (onBack != nil ? 255 : 285) / 832)) }
     private var overlap: CGFloat { bottomContent == nil ? 0 : min(42, max(24, measuredWidth * 0.085)) }
     private var inset: CGFloat { measuredWidth * 42 / 832 }
@@ -124,8 +126,8 @@ struct CountrysideHeroHeader: View {
         Group {
             if stacked {
                 VStack(spacing: 0) {
-                    copy.padding(.leading, inset).padding(.trailing, inset + (title == "Search" ? 0 : 44)).padding(.top, 12)
-                        .overlay(alignment: .topTrailing) { if title != "Search" { history.padding(.trailing, inset) } }
+                    copy.padding(.leading, inset).padding(.trailing, inset + (!showHistory || title == "Search" ? 0 : 44)).padding(.top, 12)
+                        .overlay(alignment: .topTrailing) { if showHistory && title != "Search" { history.padding(.trailing, inset) } }
                     painting.frame(maxWidth: .infinity, alignment: .trailing).frame(height: height)
                     if let bottomContent { bottomContent() }
                 }
@@ -134,7 +136,7 @@ struct CountrysideHeroHeader: View {
                     copy.frame(width: measuredWidth * (title == "Quick Templates" ? 0.60 : 0.50) - inset, alignment: .leading)
                         .padding(.leading, inset).padding(.top, 12).padding(.bottom, height * 0.06)
                         .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
-                        .overlay(alignment: .topTrailing) { if title != "Search" { history.padding(.trailing, inset).padding(.top, 4) } }
+                        .overlay(alignment: .topTrailing) { if showHistory && title != "Search" { history.padding(.trailing, inset).padding(.top, 4) } }
                     if let bottomContent { bottomContent() }
                 }
                 .background(alignment: .topTrailing) {

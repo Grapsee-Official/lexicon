@@ -19,9 +19,18 @@ struct CollectionsHubScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    @State private var query: String = ""
-    @State private var filter: String = "All"
-    @State private var showAllRecent = false
+    private var query: String {
+        get { vm.browse.collectionQuery }
+        nonmutating set { vm.browse.collectionQuery = newValue }
+    }
+    private var filter: String {
+        get { vm.collectionFilter }
+        nonmutating set { vm.collectionFilter = newValue }
+    }
+    private var showAllRecent: Bool {
+        get { vm.browse.collectionShowAll }
+        nonmutating set { vm.browse.collectionShowAll = newValue }
+    }
     @State private var showCategoryPicker = false
     private var isDark: Bool { scheme == .dark }
 
@@ -37,9 +46,10 @@ struct CollectionsHubScreen: View {
                     onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 140,
+                    onBack: vm.routeHistory.isEmpty ? nil : { vm.navigateBack() },
                     bottomContent: { AnyView(
                         CountrysideSearchPill(
-                            text: $query,
+                            text: Binding(get: { query }, set: { query = $0 }),
                             placeholder: "Search in your collections...",
                             showFilter: true,
                             onFilterClick: { showCategoryPicker = true }
@@ -93,7 +103,7 @@ struct CollectionsHubScreen: View {
                     BotanicalSectionTitle(
                         title: "Recently Added",
                         actionLabel: showAllRecent ? "Show less" : "View all",
-                        onAction: { showAllRecent.toggle() }
+                        onAction: { showAllRecent = !showAllRecent }
                     )
                     let ids = filter == "Favorites" ? vm.favoriteWordIds
                         : filter == "Bookmarks" ? vm.savedWordIds
@@ -168,7 +178,6 @@ struct CollectionsHubScreen: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        .onAppear { filter = vm.collectionFilter }
     }
 
     private func collectionQuadCard(title: String, count: String, icon: String, art: String, p: LexiconPalette, action: @escaping () -> Void) -> some View {
@@ -247,9 +256,18 @@ struct MyNotesScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    @State private var query: String = ""
-    @State private var selectedCat: String = "All"
-    @State private var showAllNotes = false
+    private var query: String {
+        get { vm.browse.notesQuery }
+        nonmutating set { vm.browse.notesQuery = newValue }
+    }
+    private var selectedCat: String {
+        get { vm.browse.notesCategory }
+        nonmutating set { vm.browse.notesCategory = newValue }
+    }
+    private var showAllNotes: Bool {
+        get { vm.browse.notesShowAll }
+        nonmutating set { vm.browse.notesShowAll = newValue }
+    }
     @State private var showCategoryPicker = false
     @State private var editingNote: NoteItem? = nil
     @State private var editorTitle = ""
@@ -286,9 +304,10 @@ struct MyNotesScreen: View {
                     onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 142,
+                    onBack: vm.routeHistory.isEmpty ? nil : { vm.navigateBack() },
                     bottomContent: { AnyView(
                         CountrysideSearchPill(
-                            text: $query, placeholder: "Search your notes...", showFilter: true,
+                            text: Binding(get: { query }, set: { query = $0 }), placeholder: "Search your notes...", showFilter: true,
                             onFilterClick: { showCategoryPicker = true }
                         )
                             .padding(.horizontal, 16)
@@ -312,7 +331,7 @@ struct MyNotesScreen: View {
                         title: "My Notes",
                         sprigAfterTitle: true,
                         actionLabel: query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && selectedCat == "All" ? (showAllNotes ? "Show less" : "View all") : nil,
-                        onAction: { showAllNotes.toggle() }
+                        onAction: { showAllNotes = !showAllNotes }
                     )
                     CountrysideEditorialGrid(accessibleMinCardWidth: 260) {
                         if filtered.isEmpty {
@@ -512,15 +531,24 @@ struct StudyListsScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    @State private var query: String = ""
+    private var query: String {
+        get { vm.browse.studyQuery }
+        nonmutating set { vm.browse.studyQuery = newValue }
+    }
     @State private var practicingList: StudyListItem? = nil
     @State private var answerRevealed = false
     @State private var showCreateList = false
     @State private var showStudyFilter = false
-    @State private var showAllLists = false
+    private var showAllLists: Bool {
+        get { vm.browse.studyShowAll }
+        nonmutating set { vm.browse.studyShowAll = newValue }
+    }
     @State private var readingList: StudyListItem? = nil
     @State private var pageWidth: CGFloat = 390
-    @State private var studyFilter = "All lists"
+    private var studyFilter: String {
+        get { vm.browse.studyFilter }
+        nonmutating set { vm.browse.studyFilter = newValue }
+    }
     @State private var newListTitle = ""
     @State private var newListWords = ""
     @State private var listError = false
@@ -550,9 +578,10 @@ struct StudyListsScreen: View {
                     onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 140,
+                    onBack: vm.routeHistory.isEmpty ? nil : { vm.navigateBack() },
                     bottomContent: { AnyView(
                         CountrysideSearchPill(
-                            text: $query,
+                            text: Binding(get: { query }, set: { query = $0 }),
                             placeholder: "Search your study lists...",
                             showFilter: true,
                             onFilterClick: { showStudyFilter = true }
@@ -651,7 +680,7 @@ struct StudyListsScreen: View {
                     BotanicalSectionTitle(
                         title: "Your Study Lists",
                         actionLabel: query.isEmpty && studyFilter == "All lists" ? (showAllLists ? "Show less" : "View all") : nil,
-                        onAction: { showAllLists.toggle() }
+                        onAction: { showAllLists = !showAllLists }
                     )
                     VStack(spacing: 7) {
                         if visibleLists.isEmpty {
@@ -964,9 +993,18 @@ struct QuickTemplatesScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    @State private var query: String = ""
-    @State private var filter: String = "All"
-    @State private var showAllTemplates = false
+    private var query: String {
+        get { vm.browse.templateQuery }
+        nonmutating set { vm.browse.templateQuery = newValue }
+    }
+    private var filter: String {
+        get { vm.browse.templateFilter }
+        nonmutating set { vm.browse.templateFilter = newValue }
+    }
+    private var showAllTemplates: Bool {
+        get { vm.browse.templateShowAll }
+        nonmutating set { vm.browse.templateShowAll = newValue }
+    }
     @State private var showCategoryPicker = false
     @State private var showCreateTemplate = false
     @State private var templateForNote: VocabTemplate? = nil
@@ -1003,9 +1041,10 @@ struct QuickTemplatesScreen: View {
                     onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 140,
+                    onBack: vm.routeHistory.isEmpty ? nil : { vm.navigateBack() },
                     bottomContent: { AnyView(
                         CountrysideSearchPill(
-                            text: $query, placeholder: "Search templates...", showFilter: true,
+                            text: Binding(get: { query }, set: { query = $0 }), placeholder: "Search templates...", showFilter: true,
                             onFilterClick: { showCategoryPicker = true }
                         )
                             .padding(.horizontal, 16)
@@ -1028,7 +1067,7 @@ struct QuickTemplatesScreen: View {
                     BotanicalSectionTitle(
                         title: "Popular Templates",
                         actionLabel: query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && filter == "All" ? (showAllTemplates ? "Show less" : "View all") : nil,
-                        onAction: { showAllTemplates.toggle() }
+                        onAction: { showAllTemplates = !showAllTemplates }
                     )
                     CountrysideEditorialGrid(accessibleMinCardWidth: 270) {
                         if filtered.isEmpty {
@@ -1249,6 +1288,7 @@ struct SearchDiscoveryScreen: View {
                     onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 140,
+                    onBack: vm.routeHistory.isEmpty ? nil : { vm.navigateBack() },
                     bottomContent: { AnyView(
                         CountrysideSearchPill(
                             text: $vm.discoveryDraft,

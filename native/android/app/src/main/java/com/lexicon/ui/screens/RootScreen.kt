@@ -245,8 +245,10 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             CountrysideHeroHeader(title, subtitle, art, state.isDark,
-                onHistoryClick = { if (page.kind != ChildKind.HISTORY) vm.openChild(ChildPage(ChildKind.HISTORY)) },
-                onBack = { vm.navigateBack() })
+                onHistoryClick = { vm.openChild(ChildPage(ChildKind.HISTORY)) },
+                onBack = { vm.navigateBack() },
+                showHistory = page.kind !in setOf(ChildKind.HISTORY, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT),
+                forceStacked = true)
         }
         when (page.kind) {
             ChildKind.WORD_SECTION -> {

@@ -32,6 +32,7 @@ data class ReadingContext(
     val childPage: ChildPage?,
     val tab: TabKey,
     val draft: String,
+    val browse: BrowseState,
 )
 
 data class LexiconUiState(
@@ -40,6 +41,7 @@ data class LexiconUiState(
     val routeHistory: List<ScreenRoute> = emptyList(),
     val readingHistory: List<ReadingContext> = emptyList(),
     val childPage: ChildPage? = null,
+    val browse: BrowseState = BrowseState(),
     val selectedWord: WordEntry? = null,
     val detailWord: WordEntry = LexiconData.serendipityEntry,
     val detailExpanded36: Boolean = false,
@@ -125,7 +127,7 @@ class LexiconViewModel : ViewModel() {
     private fun LexiconUiState.readingContext() = ReadingContext(
         detailWord, searchQuery, selectedCategoryId, collectionFilter, detailExpanded36,
         searchScopeTab, filterLanguage, filterPos, filterDifficulty, filterSort,
-        childPage, activeTab, discoveryDraft
+        childPage, activeTab, discoveryDraft, browse
     )
 
     /** Child pages retain the parent route, tab, query and selected word. */
@@ -199,6 +201,7 @@ class LexiconViewModel : ViewModel() {
                 activeTab = reading?.tab ?: previousTab,
                 childPage = reading?.childPage,
                 discoveryDraft = reading?.draft ?: s.discoveryDraft,
+                browse = reading?.browse ?: s.browse,
                 routeHistory = s.routeHistory.dropLast(1),
                 readingHistory = s.readingHistory.dropLast(1),
                 detailWord = reading?.word ?: s.detailWord,
@@ -323,6 +326,14 @@ class LexiconViewModel : ViewModel() {
 
     fun closeSearch() {
         _uiState.update { it.copy(searchOpen = false) }
+    }
+
+    fun updateBrowse(change: (BrowseState) -> BrowseState) {
+        _uiState.update { it.copy(browse = change(it.browse)) }
+    }
+
+    fun setCollectionFilter(filter: String) {
+        _uiState.update { it.copy(collectionFilter = filter) }
     }
 
     fun setDiscoveryDraft(q: String) {

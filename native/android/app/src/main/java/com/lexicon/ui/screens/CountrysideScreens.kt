@@ -146,9 +146,9 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
     val muted = if (isDark) DarkMutedForeground else WarmGrey
     val accent = if (isDark) DarkAccent else OldWoodGold
 
-    var query by remember { mutableStateOf("") }
-    var filter by remember(state.collectionFilter) { mutableStateOf(state.collectionFilter) }
-    var showAllRecent by remember { mutableStateOf(false) }
+    val query = state.browse.collectionQuery
+    val filter = state.collectionFilter
+    val showAllRecent = state.browse.collectionShowAll
     var showCategoryPicker by remember { mutableStateOf(false) }
 
     val filterItems = listOf(
@@ -173,12 +173,13 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                 illustrationBase = "ill_hero_cottage",
                 isDark = isDark,
                 onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
+                onBack = if (state.routeHistory.isNotEmpty()) ({ viewModel.navigateBack() }) else null,
                 onLogoToggleTheme = { viewModel.toggleTheme() },
                 heroHeight = 142.dp,
                 bottomContent = {
                     CountrysideSearchPill(
                         value = query,
-                        onValueChange = { query = it },
+                        onValueChange = { viewModel.updateBrowse { previous -> previous.copy(collectionQuery = it) } },
                         placeholder = "Search in your collections...",
                         isDark = isDark,
                         showFilter = true,
@@ -198,7 +199,7 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                     when (selected) {
                         "Notes" -> viewModel.navigate(ScreenRoute.MY_NOTES)
                         "Study Lists" -> viewModel.navigate(ScreenRoute.STUDY_LISTS)
-                        else -> filter = selected
+                        else -> viewModel.setCollectionFilter(selected)
                     }
                 },
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -217,10 +218,10 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                 )
                 val cards = listOf(
                     QuadCollectionSpec("Favorites", "${state.favoriteWordIds.size} words", Icons.Outlined.FavoriteBorder, "ill_col_favorites") {
-                        filter = "Favorites"
+                        viewModel.setCollectionFilter("Favorites")
                     },
                     QuadCollectionSpec("Bookmarks", "${state.savedWordIds.size} words", Icons.Outlined.BookmarkBorder, "ill_col_bookmarks") {
-                        filter = "Bookmarks"
+                        viewModel.setCollectionFilter("Bookmarks")
                     },
                     QuadCollectionSpec("My Notes", "${state.notes.size} notes", Icons.Outlined.Description, "ill_col_notes") {
                         viewModel.navigate(ScreenRoute.MY_NOTES)
@@ -332,7 +333,7 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                     title = "Recently Added",
                     isDark = isDark,
                     actionLabel = if (showAllRecent) "Show less" else "View all",
-                    onAction = { showAllRecent = !showAllRecent },
+                    onAction = { viewModel.updateBrowse { previous -> previous.copy(collectionShowAll = !showAllRecent) } },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 Column(
@@ -400,7 +401,7 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
             text = {
                 Column {
                     listOf("All", "Favorites", "Bookmarks").forEach { option ->
-                        TextButton(onClick = { filter = option; showCategoryPicker = false }) {
+                        TextButton(onClick = { viewModel.setCollectionFilter(option); showCategoryPicker = false }) {
                             Text(if (filter == option) "✓ $option" else option, color = fg)
                         }
                     }
@@ -434,9 +435,9 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
     val muted = if (isDark) DarkMutedForeground else WarmGrey
     val accent = if (isDark) DarkAccent else OldWoodGold
 
-    var query by remember { mutableStateOf("") }
-    var selectedCat by remember { mutableStateOf("All") }
-    var showAllNotes by remember { mutableStateOf(false) }
+    val query = state.browse.notesQuery
+    val selectedCat = state.browse.notesCategory
+    val showAllNotes = state.browse.notesShowAll
     var showCategoryPicker by remember { mutableStateOf(false) }
     var editingNote by remember { mutableStateOf<com.lexicon.data.NoteItem?>(null) }
     var editorTitle by remember { mutableStateOf("") }
@@ -466,12 +467,13 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
                 illustrationBase = "ill_hero_notes",
                 isDark = isDark,
                 onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
+                onBack = if (state.routeHistory.isNotEmpty()) ({ viewModel.navigateBack() }) else null,
                 onLogoToggleTheme = { viewModel.toggleTheme() },
                 heroHeight = 144.dp,
                 bottomContent = {
                     CountrysideSearchPill(
                         value = query,
-                        onValueChange = { query = it },
+                        onValueChange = { viewModel.updateBrowse { previous -> previous.copy(notesQuery = it) } },
                         placeholder = "Search your notes...",
                         isDark = isDark,
                         showFilter = true,
@@ -493,7 +495,7 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
                 ),
                 selected = selectedCat,
                 isDark = isDark,
-                onSelect = { selectedCat = it },
+                onSelect = { viewModel.updateBrowse { previous -> previous.copy(notesCategory = it) } },
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
@@ -506,7 +508,7 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
                     isDark = isDark,
                     sprigAfterTitle = true,
                     actionLabel = if (query.isBlank() && selectedCat == "All") { if (showAllNotes) "Show less" else "View all" } else null,
-                    onAction = { showAllNotes = !showAllNotes },
+                    onAction = { viewModel.updateBrowse { previous -> previous.copy(notesShowAll = !showAllNotes) } },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 if (filteredNotes.isEmpty()) {
@@ -715,7 +717,7 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
             text = {
                 Column {
                     listOf("All", "Personal", "Word Notes", "Study", "Ideas").forEach { option ->
-                        TextButton(onClick = { selectedCat = option; showCategoryPicker = false }) {
+                        TextButton(onClick = { viewModel.updateBrowse { previous -> previous.copy(notesCategory = option) }; showCategoryPicker = false }) {
                             Text(if (selectedCat == option) "✓ $option" else option, color = fg)
                         }
                     }
@@ -790,14 +792,14 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
     val muted = if (isDark) DarkMutedForeground else WarmGrey
     val accent = if (isDark) DarkAccent else OldWoodGold
 
-    var query by remember { mutableStateOf("") }
+    val query = state.browse.studyQuery
     var practicingListId by remember { mutableStateOf<String?>(null) }
     var answerRevealed by remember { mutableStateOf(false) }
     var showCreateList by remember { mutableStateOf(false) }
     var showStudyFilter by remember { mutableStateOf(false) }
-    var showAllLists by remember { mutableStateOf(false) }
+    val showAllLists = state.browse.studyShowAll
     var readingListId by remember { mutableStateOf<String?>(null) }
-    var studyFilter by remember { mutableStateOf("All lists") }
+    val studyFilter = state.browse.studyFilter
     var newListTitle by remember { mutableStateOf("") }
     var newListWords by remember { mutableStateOf("") }
     var listError by remember { mutableStateOf(false) }
@@ -820,12 +822,13 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
                 illustrationBase = "ill_hero_cottage",
                 isDark = isDark,
                 onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
+                onBack = if (state.routeHistory.isNotEmpty()) ({ viewModel.navigateBack() }) else null,
                 onLogoToggleTheme = { viewModel.toggleTheme() },
                 heroHeight = 142.dp,
                 bottomContent = {
                     CountrysideSearchPill(
                         value = query,
-                        onValueChange = { query = it },
+                        onValueChange = { viewModel.updateBrowse { previous -> previous.copy(studyQuery = it) } },
                         placeholder = "Search your study lists...",
                         isDark = isDark,
                         showFilter = true,
@@ -962,7 +965,7 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
                     title = "Your Study Lists",
                     isDark = isDark,
                     actionLabel = if (query.isBlank() && studyFilter == "All lists") { if (showAllLists) "Show less" else "View all" } else null,
-                    onAction = { showAllLists = !showAllLists },
+                    onAction = { viewModel.updateBrowse { previous -> previous.copy(studyShowAll = !showAllLists) } },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 Column(
@@ -1134,7 +1137,7 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
                 Column {
                     listOf("All lists", "In progress", "Completed").forEach { option ->
                         TextButton(onClick = {
-                            studyFilter = option
+                            viewModel.updateBrowse { previous -> previous.copy(studyFilter = option) }
                             showStudyFilter = false
                         }) { Text(if (studyFilter == option) "✓ $option" else option) }
                     }
@@ -1182,9 +1185,9 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
                             showCreateList = false
                             newListTitle = ""
                             newListWords = ""
-                            query = ""
-                            studyFilter = "All lists"
-                            showAllLists = true
+                            viewModel.updateBrowse { previous -> previous.copy(studyQuery = "") }
+                            viewModel.updateBrowse { previous -> previous.copy(studyFilter = "All lists") }
+                            viewModel.updateBrowse { previous -> previous.copy(studyShowAll = true) }
                         } else listError = true
                     },
                 ) { Text("Create") }
@@ -1262,9 +1265,9 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
     val muted = if (isDark) DarkMutedForeground else WarmGrey
     val accent = if (isDark) DarkAccent else OldWoodGold
 
-    var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf("All") }
-    var showAllTemplates by remember { mutableStateOf(false) }
+    val query = state.browse.templateQuery
+    val filter = state.browse.templateFilter
+    val showAllTemplates = state.browse.templateShowAll
     var showCategoryPicker by remember { mutableStateOf(false) }
     var showCreateTemplate by remember { mutableStateOf(false) }
     var templateForNote by remember { mutableStateOf<com.lexicon.data.VocabTemplate?>(null) }
@@ -1292,12 +1295,13 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                 illustrationBase = "ill_hero_cottage",
                 isDark = isDark,
                 onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
+                onBack = if (state.routeHistory.isNotEmpty()) ({ viewModel.navigateBack() }) else null,
                 onLogoToggleTheme = { viewModel.toggleTheme() },
                 heroHeight = 142.dp,
                 bottomContent = {
                     CountrysideSearchPill(
                         value = query,
-                        onValueChange = { query = it },
+                        onValueChange = { viewModel.updateBrowse { previous -> previous.copy(templateQuery = it) } },
                         placeholder = "Search templates...",
                         isDark = isDark,
                         showFilter = true,
@@ -1319,7 +1323,7 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                 ),
                 selected = filter,
                 isDark = isDark,
-                onSelect = { filter = it },
+                onSelect = { viewModel.updateBrowse { previous -> previous.copy(templateFilter = it) } },
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
@@ -1331,7 +1335,7 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                     title = "Popular Templates",
                     isDark = isDark,
                     actionLabel = if (query.isBlank() && filter == "All") { if (showAllTemplates) "Show less" else "View all" } else null,
-                    onAction = { showAllTemplates = !showAllTemplates },
+                    onAction = { viewModel.updateBrowse { previous -> previous.copy(templateShowAll = !showAllTemplates) } },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 Column(
@@ -1513,7 +1517,7 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
             text = {
                 Column {
                     listOf("All", "Learning", "Writing", "Exam", "Daily Life").forEach { option ->
-                        TextButton(onClick = { filter = option; showCategoryPicker = false }) {
+                        TextButton(onClick = { viewModel.updateBrowse { previous -> previous.copy(templateFilter = option) }; showCategoryPicker = false }) {
                             Text(if (filter == option) "✓ $option" else option, color = fg)
                         }
                     }
@@ -1561,8 +1565,8 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                         showCreateTemplate = false
                         newTemplateTitle = ""
                         newTemplateDescription = ""
-                        filter = "All"
-                        query = ""
+                        viewModel.updateBrowse { previous -> previous.copy(templateFilter = "All") }
+                        viewModel.updateBrowse { previous -> previous.copy(templateQuery = "") }
                     },
                 ) { Text("Create") }
             },
@@ -1646,6 +1650,7 @@ fun SearchDiscoveryScreen(viewModel: LexiconViewModel) {
                 illustrationBase = "ill_hero_cottage",
                 isDark = isDark,
                 onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
+                onBack = if (state.routeHistory.isNotEmpty()) ({ viewModel.navigateBack() }) else null,
                 onLogoToggleTheme = { viewModel.toggleTheme() },
                 heroHeight = 142.dp,
                 bottomContent = {

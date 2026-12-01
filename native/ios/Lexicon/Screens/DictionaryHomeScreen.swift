@@ -6,7 +6,7 @@ struct DictionaryHomeScreen: View {
     @EnvironmentObject private var theme: LexiconThemeState
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var draft = ""
+    private var draft: String { vm.browse.dictionaryDraft }
     private var isDark: Bool { scheme == .dark }
 
     var body: some View {
@@ -18,9 +18,10 @@ struct DictionaryHomeScreen: View {
                     illustrationBase: "ill-hero-cottage",
                     onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() }, heroHeight: 148,
+                    onBack: vm.routeHistory.isEmpty ? nil : { vm.navigateBack() },
                     bottomContent: { AnyView(
                         CountrysideSearchPill(
-                            text: $draft, placeholder: "Search for a word...",
+                            text: $vm.browse.dictionaryDraft, placeholder: "Search for a word...",
                             onSubmit: {
                                 if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                                     vm.navigate(to: .searchDiscovery)

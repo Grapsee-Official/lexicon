@@ -343,8 +343,9 @@ private struct ChildReadingScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 CountrysideHeroHeader(title: heading, subtitle: subtitle, illustrationBase: illustration,
-                    onHistoryClick: { if page.kind != .history { vm.openChild(ChildPage(kind: .history)) } },
-                    onBack: { vm.navigateBack() })
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
+                    onBack: { vm.navigateBack() },
+                    showHistory: ![.history, .noteEditor, .templateDraft].contains(page.kind), forceStacked: true)
                 VStack(alignment: .leading, spacing: 10) { contents }.padding(.horizontal, 18)
             }.padding(.bottom, 24)
         }

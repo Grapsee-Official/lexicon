@@ -712,6 +712,7 @@ fun SearchResultsScreen(viewModel: LexiconViewModel) {
                 illustrationBase = "ill_hero_cottage",
                 isDark = isDark,
                 onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
+                onBack = if (state.routeHistory.isNotEmpty()) ({ viewModel.navigateBack() }) else null,
                 onLogoToggleTheme = { viewModel.toggleTheme() },
                 heroHeight = 148.dp,
             )
@@ -1065,6 +1066,7 @@ fun ExpandedExplorationScreen(viewModel: LexiconViewModel) {
                 illustrationBase = "ill_hero_cottage",
                 isDark = isDark,
                 onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
+                onBack = if (state.routeHistory.isNotEmpty()) ({ viewModel.navigateBack() }) else null,
                 onLogoToggleTheme = { viewModel.toggleTheme() },
                 heroHeight = 142.dp,
             )

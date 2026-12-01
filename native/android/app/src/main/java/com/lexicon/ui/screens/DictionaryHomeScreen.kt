@@ -41,7 +41,7 @@ fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
     val fg = if (dark) DarkForeground else DeepForest
     val muted = if (dark) DarkMutedForeground else WarmGrey
     val highlight = if (dark) DarkAccent else BrandGreen
-    var draft by remember { mutableStateOf("") }
+    val draft = state.browse.dictionaryDraft
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -53,10 +53,11 @@ fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
                 title = "Dictionary", subtitle = "Look up any word, anytime.",
                 illustrationBase = "ill_hero_cottage", isDark = dark,
                 onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
+                onBack = if (state.routeHistory.isNotEmpty()) ({ viewModel.navigateBack() }) else null,
                 onLogoToggleTheme = { viewModel.toggleTheme() }, heroHeight = 148.dp,
                 bottomContent = {
                     CountrysideSearchPill(
-                        value = draft, onValueChange = { draft = it },
+                        value = draft, onValueChange = { value -> viewModel.updateBrowse { it.copy(dictionaryDraft = value) } },
                         placeholder = "Search for a word...", isDark = dark,
                         showFilter = true,
                         onFilterClick = { viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY) },
