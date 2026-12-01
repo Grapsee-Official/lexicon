@@ -354,6 +354,7 @@ private struct ChildReadingScreen: View {
             case 1: return "Camera Translator"
             case 2: return "Scan Review"
             case 3: return "Document Translation"
+            case 4: return "Translation History"
             default: return "Translation Studio"
             }
         case .translation: return page.index == 1 ? "Translation Nuance" : (translation?.language ?? "Translation")
@@ -372,6 +373,7 @@ private struct ChildReadingScreen: View {
         case .conversation: return "Take turns looking up words"
         case .translationStudio:
             if page.index == 3 { return "Import a plain-text document for offline reading" }
+            if page.index == 4 { return "Your recent offline word translations" }
             return page.index == 0 ? "Offline word translation" : "Read printed words on this device"
         case .languages, .language: return vm.catalogInfo != nil ? "Offline dictionary" : "Available offline word translations"
         case .collection: return "Your saved words"
@@ -476,6 +478,7 @@ private struct ChildReadingScreen: View {
             case .translationStudio:
             if page.index == 0 { TranslationStudioForm(initialText: page.key) }
             else if page.index == 3 { DocumentTranslationForm() }
+            else if page.index == 4 { TranslationHistoryForm() }
             else { ScanTranslationForm(page: page) }
         case .translation: translationContent
         case .languages: languagesContent
@@ -679,6 +682,7 @@ private struct ChildReadingScreen: View {
             paragraph(word.word).textSelection(.enabled)
             Text("Translation · " + translation.language).font(.lexiconBody(13))
             paragraph(translation.translated).textSelection(.enabled)
+                .onAppear { TranslationHistoryItem.record(word: word, translation: translation) }
             if !translation.transliteration.isEmpty { paragraph(translation.transliteration) }
             if let sense = translation.sense, !sense.isEmpty { paragraph(sense) }
             link("Copy translation", trailing: false) { UIPasteboard.general.string = translation.translated }
@@ -1003,6 +1007,7 @@ private struct TranslationStudioForm: View {
         VStack(alignment: .leading, spacing: 12) {
             Button("Scan a printed word") { vm.openChild(ChildPage(kind: .translationStudio, index: 1)) }
             Button("Import a text document") { vm.openChild(ChildPage(kind: .translationStudio, index: 3)) }
+            Button("Translation history") { vm.openChild(ChildPage(kind: .translationStudio, index: 4)) }
             TextField("Source word", text: $draft)
                 .textFieldStyle(.roundedBorder)
                 .submitLabel(.search)
@@ -1370,6 +1375,77 @@ private struct DocumentTranslationForm: View {
             reading = false
         } catch {
             failure = "Choose a readable UTF-8 text file up to 256 KB."
+        }
+    }
+}
+
+private struct TranslationHistoryItem: Codable, Identifiable {
+    let wordId: String
+    let original: String
+    let translationId: String
+    let language: String
+    let translated: String
+    let date: Date
+    var id: String { wordId + " · " + translationId }
+
+    private static let storageKey = "lexora.translation-history"
+
+    static func load() -> [Self] {
+        guard let data = UserDefaults.standard.data(forKey: storageKey),
+              let items = try? JSONDecoder().decode([Self].self, from: data) else { return [] }
+        return Array(items.prefix(100))
+    }
+
+    static func save(_ items: [Self]) {
+        if let data = try? JSONEncoder().encode(items) {
+            UserDefaults.standard.set(data, forKey: storageKey)
+        }
+    }
+
+    static func record(word: WordEntry, translation: WordTranslation) {
+        let item = Self(wordId: word.id, original: word.word, translationId: translation.id,
+                        language: translation.language, translated: translation.translated, date: Date())
+        save(Array(([item] + load().filter { $0.id != item.id }).prefix(100)))
+    }
+}
+
+private struct TranslationHistoryForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @State private var history = TranslationHistoryItem.load()
+    @State private var query = ""
+
+    var body: some View {
+        let filter = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let items = history.filter { entry in
+            filter.isEmpty || [entry.original, entry.translated, entry.language].contains { $0.localizedCaseInsensitiveContains(filter) }
+        }
+        let days = Dictionary(grouping: items) { Calendar.current.startOfDay(for: $0.date) }
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Search translations", text: $query).textFieldStyle(.roundedBorder)
+            if items.isEmpty { Text(history.isEmpty ? "No translations yet." : "No matching translations.") }
+            ForEach(days.keys.sorted(by: >), id: \.self) { day in
+                Text(day, style: .date).font(.lexiconDisplay(18))
+                ForEach(days[day] ?? []) { entry in
+                    Text(entry.original + " → " + entry.translated + " · " + entry.language).textSelection(.enabled)
+                    ViewThatFits {
+                        HStack { actions(entry) }
+                        VStack(alignment: .leading) { actions(entry) }
+                    }
+                }
+            }
+        }
+        .onAppear { history = TranslationHistoryItem.load() }
+    }
+
+    @ViewBuilder private func actions(_ entry: TranslationHistoryItem) -> some View {
+        Button("Open") {
+            if let word = vm.resolveWord(entry.wordId) {
+                vm.openChild(ChildPage(kind: .translation, key: entry.translationId), word: word)
+            }
+        }
+        Button("Remove from history") {
+            history.removeAll { $0.id == entry.id }
+            TranslationHistoryItem.save(history)
         }
     }
 }

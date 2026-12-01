@@ -265,6 +265,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             1 -> "Camera Translator"
             2 -> "Scan Review"
             3 -> "Document Translation"
+            4 -> "Translation History"
             else -> "Translation Studio"
         }
         ChildKind.TRANSLATION -> if (page.index == 1) "Translation Nuance" else translation?.language ?: "Translation"
@@ -282,6 +283,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
             0 -> "Offline word translation"
             3 -> "Import a plain-text document for offline reading"
+            4 -> "Your recent offline word translations"
             else -> "Read printed words on this device"
         }
         ChildKind.LANGUAGES, ChildKind.LANGUAGE -> if (state.catalogInfo != null) "Offline dictionary" else "Available offline word translations"
@@ -315,6 +317,15 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     }
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    if (translation != null && page.index == 0) {
+        LaunchedEffect(word.id, translation.identity) {
+            val preferences = context.getSharedPreferences("translation_history", android.content.Context.MODE_PRIVATE)
+            val item = TranslationHistoryItem(word.id, word.word, translation.identity, translation.language, translation.translated, System.currentTimeMillis())
+            val recent = readTranslationHistory(preferences)
+                .filterNot { it.wordId == item.wordId && it.translationId == item.translationId }
+            writeTranslationHistory(preferences, (listOf(item) + recent).take(100))
+        }
+    }
     var confirm by remember(page) { mutableStateOf("") }
     var removeWordId by remember(page) { mutableStateOf("") }
     val row: @Composable (String, String?, Boolean, () -> Unit) -> Unit = { heading, sub, arrow, action ->
@@ -584,7 +595,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 } }
             }
             ChildKind.CONVERSATION -> item { ConversationTranslator(vm, ink, card, voice = page.index == 1) }
-            ChildKind.TRANSLATION_STUDIO -> if (page.index == 3) {
+            ChildKind.TRANSLATION_STUDIO -> if (page.index == 4) {
+                item { TranslationHistoryForm(vm, ink) }
+            } else if (page.index == 3) {
                 item { DocumentTranslationForm(vm, ink) }
             } else if (page.index != 0) {
                 item { ScanTranslationForm(vm, page, ink) }
@@ -593,6 +606,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 1)) }) { Text("Scan a printed word") }
                         TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 3)) }) { Text("Import a text document") }
+                        TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 4)) }) { Text("Translation history") }
                         OutlinedTextField(
                             value = draft,
                             onValueChange = { draft = it; submitted = "" },
@@ -1012,6 +1026,72 @@ private fun DocumentTranslationForm(vm: LexiconViewModel, ink: Color) {
             }
             if (lookedUp.isNotEmpty() && results.isEmpty()) ChildParagraph("No offline word translations found.", ink)
             results.forEach { match -> SelectionContainer { ChildParagraph(match.language + ": " + match.translated, ink) } }
+        }
+    }
+}
+
+private data class TranslationHistoryItem(
+    val wordId: String,
+    val original: String,
+    val translationId: String,
+    val language: String,
+    val translated: String,
+    val date: Long,
+)
+
+private fun readTranslationHistory(preferences: android.content.SharedPreferences): List<TranslationHistoryItem> {
+    val json = runCatching { org.json.JSONArray(preferences.getString("entries", "[]")) }
+        .getOrElse { org.json.JSONArray() }
+    return (0 until minOf(json.length(), 100)).mapNotNull { index ->
+        json.optJSONObject(index)?.let {
+            TranslationHistoryItem(it.optString("wordId"), it.optString("original"), it.optString("translationId"),
+                it.optString("language"), it.optString("translated"), it.optLong("date"))
+        }
+    }
+}
+
+private fun writeTranslationHistory(preferences: android.content.SharedPreferences, history: List<TranslationHistoryItem>) {
+    val json = org.json.JSONArray()
+    history.forEach { entry ->
+        json.put(org.json.JSONObject().put("wordId", entry.wordId).put("original", entry.original)
+            .put("translationId", entry.translationId).put("language", entry.language)
+            .put("translated", entry.translated).put("date", entry.date))
+    }
+    preferences.edit().putString("entries", json.toString()).apply()
+}
+
+@Composable
+private fun TranslationHistoryForm(vm: LexiconViewModel, ink: Color) {
+    val context = LocalContext.current
+    val preferences = remember(context) { context.getSharedPreferences("translation_history", android.content.Context.MODE_PRIVATE) }
+    var history by remember { mutableStateOf(readTranslationHistory(preferences)) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val filtered = history.filter { entry ->
+        listOf(entry.original, entry.language, entry.translated).any { it.contains(query.trim(), ignoreCase = true) }
+    }
+    val dateFormat = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedTextField(query, { query = it }, label = { Text("Search translations") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth())
+        if (filtered.isEmpty()) ChildParagraph(if (history.isEmpty()) "No translations yet." else "No matching translations.", ink)
+        filtered.groupBy { dateFormat.format(java.util.Date(it.date)) }.forEach { (day, items) ->
+            Text(day, color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
+            items.forEach { item ->
+                Column {
+                    SelectionContainer { ChildParagraph(item.original + " → " + item.translated + " · " + item.language, ink) }
+                    Row {
+                        TextButton(onClick = {
+                            vm.resolveWord(item.wordId)?.let { entry ->
+                                vm.openChild(ChildPage(ChildKind.TRANSLATION, item.translationId), entry)
+                            }
+                        }) { Text("Open") }
+                        TextButton(onClick = {
+                            history = history.filterNot { it == item }
+                            writeTranslationHistory(preferences, history)
+                        }) { Text("Remove from history") }
+                    }
+                }
+            }
         }
     }
 }
