@@ -264,3 +264,19 @@ fun bilingualNoteBody(entry: WordEntry, translation: WordTranslation): String =
 fun translationAlternatives(current: WordTranslation, records: List<WordTranslation>): List<WordTranslation> =
     records.filter { it.code == current.code && it.identity != current.identity && it.translated.isNotBlank() }
         .distinctBy { it.identity }
+
+
+data class TranslationSenseGroup(val sense: String, val records: List<WordTranslation>)
+
+/** An absent sense stays absent. Do not assign a source gloss to a different equivalent. */
+fun translationSenseGroups(current: WordTranslation, records: List<WordTranslation>): List<TranslationSenseGroup> =
+    (listOf(current) + translationAlternatives(current, records))
+        .filter { it.translated.isNotBlank() }
+        .groupBy { it.sense.trim() }
+        .map { (sense, rows) -> TranslationSenseGroup(sense, rows) }
+
+fun translationMatchesQuery(record: WordTranslation, query: String): Boolean {
+    val needle = query.trim()
+    return needle.isEmpty() || listOf(record.translated, record.transliteration, record.sense, record.sourceLanguage)
+        .any { it.contains(needle, ignoreCase = true) }
+}

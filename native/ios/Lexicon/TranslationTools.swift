@@ -121,9 +121,8 @@ struct TranslationStudioForm: View {
                             if let variant = match.translation.sourceLanguage, !variant.isEmpty, variant != match.translation.code {
                                 Text("Variant · " + variant).font(.lexiconBody(12)).foregroundStyle(p.accent)
                             }
-                            if let sense = [match.translation.sense, match.entry.definitions.first].compactMap({ $0 }).first(where: { !$0.isEmpty }) {
-                                Text(sense).font(.lexiconLong(14)).foregroundStyle(p.foreground)
-                            }
+                            Text(match.translation.sense.flatMap { $0.isEmpty ? nil : $0 } ?? "Translation sense not recorded")
+                                .font(.lexiconLong(14)).foregroundStyle(p.foreground)
                         }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
                             .background(p.card, in: RoundedRectangle(cornerRadius: 12))
                             .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
@@ -793,5 +792,98 @@ struct TranslationResultForm: View {
     private func find() {
         lookupTerm = lookupDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         matches = lookupTerm.isEmpty ? [] : vm.translationEntries(lookupTerm, sourceName: lookupLanguage)
+    }
+}
+
+
+struct TranslationNuanceForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    let word: WordEntry
+    let translation: WordTranslation
+    @State private var query = ""
+    @State private var chosen = ""
+    @State private var knownOnly = false
+    @State private var copied = false
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var groups: [TranslationSenseGroup] { translationSenseGroups(translation, records: vm.translationsFor(word)) }
+    private var selected: WordTranslation? {
+        groups.flatMap(\.records).first { $0.id == chosen && $0.id != translation.id }
+    }
+    private var filtered: [TranslationSenseGroup] {
+        groups.filter { !knownOnly || !$0.sense.isEmpty }.compactMap { group in
+            let rows = group.records.filter { translationMatchesQuery($0, query: query) }
+            return rows.isEmpty ? nil : TranslationSenseGroup(sense: group.sense, records: rows)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("THE SCHOLAR'S MARGINALIA").font(.lexiconDisplay(12)).tracking(1.2).foregroundStyle(p.accent)
+            Text(word.word + " · " + studioLanguageName(word.language) + " → " + translation.language).font(.lexiconDisplay(23))
+            Text("Words may share a meaning without being interchangeable. Compare the exact equivalents recorded for this entry.").font(.lexiconLong(15))
+            record(translation, label: "Current equivalent")
+            if let selected {
+                record(selected, label: "Compared equivalent")
+                Text(comparisonText(selected)).font(.lexiconLong(15))
+                Button("Hear compared equivalent") { vm.pronounce(selected.translated, language: selected.language) }
+                Button("Clear comparison") { chosen = "" }
+                Button("Open compared equivalent") { vm.openChild(ChildPage(kind: .translation, key: selected.id), word: word) }.buttonStyle(.bordered)
+            }
+            TextField("Find an equivalent or sense", text: Binding(get: { query }, set: { query = String($0.prefix(256)) }))
+                .textFieldStyle(.roundedBorder)
+            Toggle("Only equivalents with a recorded sense", isOn: $knownOnly)
+            if filtered.isEmpty { Text("No equivalents match these filters.").font(.lexiconLong(15)) }
+            ForEach(filtered) { group in
+                Text(group.sense.isEmpty ? "Sense not recorded" : group.sense).font(.lexiconDisplay(19))
+                ForEach(group.records) { row in
+                    if row.id != translation.id {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(row.translated).font(.lexiconLong(20)).textSelection(.enabled)
+                            if !row.transliteration.isEmpty { Text(row.transliteration).font(.lexiconLong(15)) }
+                            if let variant = row.sourceLanguage, !variant.isEmpty, variant != row.code { Text("Variant: " + variant).font(.lexiconLong(14)) }
+                            Button(chosen == row.id ? "In comparison" : "Compare with current") { chosen = row.id }.disabled(chosen == row.id)
+                            Button("Open equivalent") { vm.openChild(ChildPage(kind: .translation, key: row.id), word: word) }
+                        }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
+                    } else { Text("Current: " + row.translated).font(.lexiconLong(15)) }
+                }
+            }
+            Text("Source entry meanings").font(.lexiconDisplay(21))
+            if word.definitions.isEmpty { Text("No source definition is recorded.").font(.lexiconLong(15)) }
+            ForEach(Array(word.definitions.enumerated()), id: \.offset) { index, meaning in
+                Text("\(index + 1). " + meaning).font(.lexiconLong(16)).textSelection(.enabled)
+            }
+            Text("Editorial notes").font(.lexiconDisplay(21))
+            Text("The library does not currently supply separate literal, natural, formal, informal, professional, conversational or cultural-register labels. A missing label is not evidence that a phrase is appropriate in every context.").font(.lexiconLong(15))
+            Button("Copy comparison") {
+                UIPasteboard.general.string = [translation, selected].compactMap { $0 }.map { bilingualNoteBody(word, $0) }.joined(separator: "\n\n")
+                copied = true
+            }.buttonStyle(.bordered)
+            if copied { Text("Comparison copied.").font(.lexiconBody(13)).foregroundStyle(p.accent) }
+            if !vm.wordSources(word).isEmpty {
+                Button("Consult recorded sources") { vm.openChild(ChildPage(kind: .sources), word: word) }.buttonStyle(.bordered)
+            }
+        }.foregroundStyle(p.foreground).tint(p.primary)
+    }
+
+    private func record(_ row: WordTranslation, label: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(label.uppercased()).font(.lexiconDisplay(12)).tracking(1).foregroundStyle(p.accent)
+            Text(row.translated).font(.lexiconLong(24)).textSelection(.enabled)
+            if !row.transliteration.isEmpty { Text(row.transliteration).font(.lexiconLong(15)) }
+            Text(row.sense.flatMap { $0.isEmpty ? nil : "Recorded sense: " + $0 } ?? "Sense not recorded").font(.lexiconLong(15))
+            if let variant = row.sourceLanguage, !variant.isEmpty, variant != row.code { Text("Recorded variant: " + variant).font(.lexiconLong(14)) }
+        }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
+    }
+    private func comparisonText(_ other: WordTranslation) -> String {
+        let first = (translation.sense ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let second = (other.sense ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if first.isEmpty || second.isEmpty { return "At least one sense is not recorded; equivalence of meaning is not established." }
+        if first == second { return "Both have the same recorded sense. Register and interchangeability are not established." }
+        return "The dictionary records different sense descriptions. Read them before choosing."
     }
 }

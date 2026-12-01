@@ -409,7 +409,7 @@ private struct ChildReadingScreen: View {
             default: return "Translation Studio"
             }
         case .translation:
-            if page.index == 1 { return "Translation Nuance" }
+            if page.index == 1 { return "Alternatives & Nuance" }
             if page.index == 2 { return "Text Handoff" }
             return "Translation Result"
         case .languages:
@@ -481,7 +481,7 @@ private struct ChildReadingScreen: View {
             case 0: return "ill-tpl-write"
             default: return "ill-hero-notes"
             }
-        case .translation: return page.index == 0 ? "ill-open-book-meadow" : "ill-hero-books"
+        case .translation: return page.index == 0 ? "ill-open-book-meadow" : page.index == 1 ? "ill-exp-etymology" : "ill-hero-books"
         case .languages, .language, .sources: return "ill-hero-books"
         default: return "ill-hero-cottage"
         }
@@ -857,22 +857,7 @@ private struct ChildReadingScreen: View {
                 .buttonStyle(.bordered)
             link("Return to translation", trailing: false) { vm.navigateBack() }
         } else if let translation, page.index == 1 {
-            if let sense = translation.sense, !sense.isEmpty {
-                Text("Recorded sense").font(.lexiconDisplay(18))
-                paragraph(sense)
-            }
-            if !word.definitions.isEmpty {
-                Text("Source meanings").font(.lexiconDisplay(18))
-                ForEach(Array(word.definitions.enumerated()), id: \.offset) { _, meaning in paragraph(meaning) }
-            }
-            let alternatives = vm.translationsFor(word).filter { $0.code == translation.code && $0.id != translation.id }
-            Text("Alternatives in " + translation.language).font(.lexiconDisplay(18))
-            if alternatives.isEmpty { paragraph("The offline entry has no other recorded translations for this language.") }
-            ForEach(alternatives, id: \.id) { alternative in
-                link(alternative.translated, alternative.sense) {
-                    vm.openChild(ChildPage(kind: .translation, key: alternative.id), word: word)
-                }
-            }
+            TranslationNuanceForm(word: word, translation: translation)
         } else if let translation {
             TranslationResultForm(word: word, translation: translation)
         } else { paragraph("No offline translation is available.") }

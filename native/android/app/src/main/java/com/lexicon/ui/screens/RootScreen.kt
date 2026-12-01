@@ -301,7 +301,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             else -> "Translation Studio"
         }
         ChildKind.TRANSLATION -> when (page.index) {
-            1 -> "Translation Nuance"
+            1 -> "Alternatives & Nuance"
             2 -> "Text Handoff"
             else -> "Translation Result"
         }
@@ -374,7 +374,11 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             0 -> "ill_tpl_write"
             else -> "ill_hero_notes"
         }
-        ChildKind.TRANSLATION -> if (page.index == 0) "ill_open_book_meadow" else "ill_hero_books"
+        ChildKind.TRANSLATION -> when (page.index) {
+            0 -> "ill_open_book_meadow"
+            1 -> "ill_exp_etymology"
+            else -> "ill_hero_books"
+        }
         ChildKind.LANGUAGES, ChildKind.LANGUAGE, ChildKind.SOURCES -> "ill_hero_books"
         else -> "ill_hero_cottage"
     }
@@ -800,20 +804,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     }
                     item { row("Return to translation", null, false) { vm.navigateBack() } }
                 } else if (page.index == 1) {
-                    translation.sense.takeIf { it.isNotBlank() }?.let { sense ->
-                        item { ChildParagraph("Recorded sense", accent) }
-                        item { ChildParagraph(sense, ink) }
-                    }
-                    if (word.definitions.isNotEmpty()) item { ChildParagraph("Source meanings", accent) }
-                    word.definitions.forEach { meaning -> item { ChildParagraph(meaning, ink) } }
-                    val alternatives = vm.translationsFor(word).filter { it.code == translation.code && it.identity != translation.identity }
-                    item { ChildParagraph("Alternatives in " + translation.language, accent) }
-                    if (alternatives.isEmpty()) item { ChildParagraph("The offline entry has no other recorded translations for this language.", ink) }
-                    alternatives.forEach { alternative ->
-                        item { row(alternative.translated, alternative.sense, true) {
-                            vm.openChild(ChildPage(ChildKind.TRANSLATION, alternative.identity), word)
-                        } }
-                    }
+                    item { TranslationNuanceForm(vm, word, translation, ink, accent, card, rule) }
                 } else {
                     item { TranslationResultForm(vm, word, translation, ink, accent, card, rule) }
                 }

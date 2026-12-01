@@ -313,3 +313,27 @@ func translationAlternatives(_ current: WordTranslation, records: [WordTranslati
         !$0.translated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && seen.insert($0.id).inserted
     }
 }
+
+
+struct TranslationSenseGroup: Hashable, Identifiable {
+    var id: String { sense }
+    let sense: String
+    var records: [WordTranslation]
+}
+
+func translationSenseGroups(_ current: WordTranslation, records: [WordTranslation]) -> [TranslationSenseGroup] {
+    var groups: [TranslationSenseGroup] = []
+    for row in [current] + translationAlternatives(current, records: records) {
+        guard !row.translated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+        let sense = (row.sense ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if let index = groups.firstIndex(where: { $0.sense == sense }) { groups[index].records.append(row) }
+        else { groups.append(TranslationSenseGroup(sense: sense, records: [row])) }
+    }
+    return groups
+}
+
+func translationMatchesQuery(_ record: WordTranslation, query: String) -> Bool {
+    let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    return needle.isEmpty || [record.translated, record.transliteration, record.sense ?? "", record.sourceLanguage ?? ""]
+        .contains { $0.localizedCaseInsensitiveContains(needle) }
+}

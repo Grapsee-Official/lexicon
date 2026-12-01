@@ -44,6 +44,16 @@ fun main() {
     check(rememberStudioPair(recent,pair).size == 6)
     check(rememberStudioPair(recent,pair).first() == pair)
     check(rememberStudioPair(recent,pair).count { it == pair } == 1)
+    val current = englishTranslations.first()
+    val alternatives = translationAlternatives(current, englishTranslations + englishTranslations)
+    check(alternatives.map { it.translated } == listOf("don"))
+    check(bilingualNoteBody(english,current) == "English: gift\nFrench: cadeau\nRecorded sense: present")
+    val unsensed = WordTranslation("French","fr","offrande")
+    val groups = translationSenseGroups(current, englishTranslations + unsensed + unsensed)
+    check(groups.map { it.sense } == listOf("present","talent",""))
+    check(groups.last().records == listOf(unsensed))
+    check(translationMatchesQuery(current,"PRESENT"))
+    check(!translationMatchesQuery(current,"talent"))
     println("PASS Kotlin Translation Studio contract: language ambiguity, exact filters, target variants, sense identity, missing coverage, recent pairs")
 }
 '''
@@ -87,6 +97,16 @@ let recent = ["fr","de","it","es","no","ja","ko"].map { StudioPair(source:"en",t
 precondition(rememberStudioPair(recent,pair:pair).count == 6)
 precondition(rememberStudioPair(recent,pair:pair).first == pair)
 precondition(rememberStudioPair(recent,pair:pair).filter { $0 == pair }.count == 1)
+let current = englishTranslations[0]
+let alternatives = translationAlternatives(current, records: englishTranslations + englishTranslations)
+precondition(alternatives.map(\.translated) == ["don"])
+precondition(bilingualNoteBody(english,current) == "English: gift\nFrench: cadeau\nRecorded sense: present")
+let unsensed = WordTranslation(language:"French",code:"fr",translated:"offrande")
+let groups = translationSenseGroups(current, records: englishTranslations + [unsensed,unsensed])
+precondition(groups.map(\.sense) == ["present","talent",""])
+precondition(groups.last?.records == [unsensed])
+precondition(translationMatchesQuery(current,query:"PRESENT"))
+precondition(!translationMatchesQuery(current,query:"talent"))
 print("PASS Swift Translation Studio contract: language ambiguity, exact filters, target variants, sense identity, missing coverage, recent pairs")
 '''
 with tempfile.TemporaryDirectory(prefix="lexicon-studio-") as tmp:

@@ -13,6 +13,8 @@ import com.lexicon.data.WordEntry
 import com.lexicon.data.WordTranslation
 import com.lexicon.data.bilingualNoteBody
 import com.lexicon.data.translationAlternatives
+import com.lexicon.data.translationSenseGroups
+import com.lexicon.data.translationMatchesQuery
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.AnnotatedString
@@ -163,10 +165,10 @@ internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, in
                     Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(match.translation.translated, color = ink, fontFamily = DisplayFontFamily, fontSize = 21.sp)
                         Text(studioLanguageName(match.entry.language) + " → " + match.translation.language + " · " + match.entry.partOfSpeechLabel, color = accent, fontSize = 12.sp)
-                        val sense = match.translation.sense.ifBlank { match.entry.definitions.firstOrNull().orEmpty() }
+                        val sense = match.translation.sense
                         val variant = match.translation.sourceLanguage
                         if (variant.isNotBlank() && variant != match.translation.code) Text("Variant · " + variant, color = accent, fontSize = 12.sp)
-                        if (sense.isNotBlank()) Text(sense, color = ink, fontFamily = LongFontFamily, fontSize = 14.sp)
+                        Text(sense.ifBlank { "Translation sense not recorded" }, color = ink, fontFamily = LongFontFamily, fontSize = 14.sp)
                     }
                 }
             }
@@ -686,5 +688,89 @@ private fun TranslationFolioLeaf(modifier: Modifier, label: String, language: St
         if (phonetic.isNotBlank()) SelectionContainer { Text(phonetic, color = ink, fontFamily = LongFontFamily, fontSize = 15.sp) }
         TextButton(onClick = onSpeak, modifier = Modifier.heightIn(min = 48.dp)) { Text("Speak") }
         TextButton(onClick = onCopy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Copy") }
+    }
+}
+
+
+@Composable
+internal fun TranslationNuanceForm(vm: LexiconViewModel, word: WordEntry, translation: WordTranslation,
+                                   ink: Color, accent: Color, card: Color, rule: Color) {
+    val state by vm.uiState.collectAsState()
+    val clipboard = LocalClipboardManager.current
+    val groups = remember(word.id, translation.identity, state.catalogInfo) {
+        translationSenseGroups(translation, vm.translationsFor(word))
+    }
+    var query by rememberSaveable { mutableStateOf("") }
+    var chosen by rememberSaveable { mutableStateOf("") }
+    var knownOnly by rememberSaveable { mutableStateOf(false) }
+    var copied by rememberSaveable { mutableStateOf(false) }
+    val selected = groups.flatMap { it.records }.firstOrNull { it.identity == chosen && it.identity != translation.identity }
+    val filtered = groups.filter { !knownOnly || it.sense.isNotEmpty() }.mapNotNull { group ->
+        val rows = group.records.filter { translationMatchesQuery(it, query) }
+        if (rows.isEmpty()) null else group.copy(records = rows)
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("THE SCHOLAR'S MARGINALIA", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.2.sp)
+        Text(word.word + " · " + studioLanguageName(word.language) + " → " + translation.language,
+            fontFamily = DisplayFontFamily, fontSize = 23.sp, color = ink)
+        ChildParagraph("Words may share a meaning without being interchangeable. Compare the exact equivalents recorded for this entry.", ink)
+        NuanceRecord(translation, "Current equivalent", ink, accent, card, rule)
+        if (selected != null) {
+            NuanceRecord(selected, "Compared equivalent", ink, accent, card, rule)
+            val first = translation.sense.trim()
+            val second = selected.sense.trim()
+            ChildParagraph(when {
+                first.isEmpty() || second.isEmpty() -> "At least one sense is not recorded; equivalence of meaning is not established."
+                first == second -> "Both have the same recorded sense. Register and interchangeability are not established."
+                else -> "The dictionary records different sense descriptions. Read them before choosing."
+            }, ink)
+            TextButton(onClick = { vm.pronounce(selected.translated, selected.language) }) { Text("Hear compared equivalent") }
+            TextButton(onClick = { chosen = "" }) { Text("Clear comparison") }
+            OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION, selected.identity), word) }, modifier = Modifier.fillMaxWidth()) { Text("Open compared equivalent") }
+        }
+        OutlinedTextField(query, { query = it.take(256) }, label = { Text("Find an equivalent or sense") }, modifier = Modifier.fillMaxWidth())
+        OutlinedButton(onClick = { knownOnly = !knownOnly }) { Text(if (knownOnly) "Show all recorded equivalents" else "Only equivalents with a recorded sense") }
+        if (filtered.isEmpty()) ChildParagraph("No equivalents match these filters.", ink)
+        filtered.forEach { group ->
+            Text(group.sense.ifBlank { "Sense not recorded" }, color = ink, fontFamily = DisplayFontFamily, fontSize = 19.sp)
+            group.records.forEach { row ->
+                if (row.identity != translation.identity) {
+                    Column(Modifier.fillMaxWidth().border(1.dp, rule, RoundedCornerShape(12.dp)).background(card, RoundedCornerShape(12.dp)).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        SelectionContainer { Text(row.translated, fontFamily = LongFontFamily, fontSize = 20.sp, color = ink) }
+                        if (row.transliteration.isNotBlank()) ChildParagraph(row.transliteration, ink)
+                        if (row.sourceLanguage.isNotBlank() && row.sourceLanguage != row.code) ChildParagraph("Variant: " + row.sourceLanguage, ink)
+                        TextButton(onClick = { chosen = row.identity }, enabled = chosen != row.identity) { Text(if (chosen == row.identity) "In comparison" else "Compare with current") }
+                        TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION, row.identity), word) }) { Text("Open equivalent") }
+                    }
+                } else ChildParagraph("Current: " + row.translated, ink)
+            }
+        }
+        Text("Source entry meanings", fontFamily = DisplayFontFamily, fontSize = 21.sp, color = ink)
+        if (word.definitions.isEmpty()) ChildParagraph("No source definition is recorded.", ink)
+        word.definitions.forEachIndexed { index, meaning ->
+            SelectionContainer { ChildParagraph((index + 1).toString() + ". " + meaning, ink) }
+        }
+        Text("Editorial notes", fontFamily = DisplayFontFamily, fontSize = 21.sp, color = ink)
+        ChildParagraph("The library does not currently supply separate literal, natural, formal, informal, professional, conversational or cultural-register labels. A missing label is not evidence that a phrase is appropriate in every context.", ink)
+        OutlinedButton(onClick = {
+            val rows = listOfNotNull(translation, selected)
+            val body = rows.joinToString("\n\n") { bilingualNoteBody(word, it) }
+            clipboard.setText(AnnotatedString(body)); copied = true
+        }, modifier = Modifier.fillMaxWidth()) { Text("Copy comparison") }
+        if (copied) ChildParagraph("Comparison copied.", accent)
+        if (vm.wordSources(word).isNotEmpty()) OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.SOURCES), word) }, modifier = Modifier.fillMaxWidth()) { Text("Consult recorded sources") }
+    }
+}
+
+@Composable
+private fun NuanceRecord(row: WordTranslation, label: String, ink: Color, accent: Color, card: Color, rule: Color) {
+    Column(Modifier.fillMaxWidth().border(1.dp, rule, RoundedCornerShape(12.dp)).background(card, RoundedCornerShape(12.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(label.uppercase(), color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.sp)
+        SelectionContainer { Text(row.translated, color = ink, fontFamily = LongFontFamily, fontSize = 24.sp) }
+        if (row.transliteration.isNotBlank()) ChildParagraph(row.transliteration, ink)
+        ChildParagraph(if (row.sense.isBlank()) "Sense not recorded" else "Recorded sense: " + row.sense, ink)
+        if (row.sourceLanguage.isNotBlank() && row.sourceLanguage != row.code) ChildParagraph("Recorded variant: " + row.sourceLanguage, ink)
     }
 }
