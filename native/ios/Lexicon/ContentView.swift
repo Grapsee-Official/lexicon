@@ -310,6 +310,7 @@ private struct ChildReadingScreen: View {
     @Environment(\.colorScheme) private var scheme
     @State private var confirmation: String? = nil
     @State private var removeWordId = ""
+    @State private var languageQuery = ""
     private var p: LexiconPalette { lexiconPalette(scheme) }
     private var word: WordEntry { vm.detailWord }
     private var note: NoteItem? { vm.notes.first { $0.id == page.key } }
@@ -384,7 +385,7 @@ private struct ChildReadingScreen: View {
             if page.index == 1 { return "Translation Nuance" }
             if page.index == 2 { return "Text Handoff" }
             return translation?.language ?? "Translation"
-        case .languages: return "Language library"
+        case .languages: return "Language Explorer"
         case .language: return catalogLanguage?.name ?? entries.first { $0.1.code == page.key }?.1.language ?? "Language"
         case .sources: return "Word sources"
         }
@@ -787,16 +788,18 @@ private struct ChildReadingScreen: View {
         }
     }
     @ViewBuilder private var languagesContent: some View {
+        let query = languageQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        TextField("Search languages", text: $languageQuery).textFieldStyle(.roundedBorder)
         if let info = vm.catalogInfo {
             paragraph(info.developmentOnly ? "Development catalog — partial coverage." : "Verified offline dictionary · \(info.wordCount) entries.")
-            ForEach(info.languages) { language in
+            ForEach(info.languages.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) || $0.code.localizedCaseInsensitiveContains(query) }) { language in
                 link(language.name, "\(language.wordCount) entries") { vm.openChild(ChildPage(kind: .language, key: language.code)) }
             }
         } else {
             let groups = Dictionary(grouping: entries, by: { $0.1.code })
             let codes = groups.keys.sorted { (groups[$0]?.first?.1.language ?? $0) < (groups[$1]?.first?.1.language ?? $1) }
             paragraph(vm.catalogLoading ? "Checking the bundled dictionary." : "Starter translations only. A full catalog is not installed.")
-            ForEach(codes, id: \.self) { code in
+            ForEach(codes.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) || (groups[$0]?.first?.1.language.localizedCaseInsensitiveContains(query) ?? false) }, id: \.self) { code in
                 if let group = groups[code], let sample = group.first?.1 {
                     link(sample.language, "\(group.count) available word translations") { vm.openChild(ChildPage(kind: .language, key: code)) }
                 }
@@ -804,6 +807,10 @@ private struct ChildReadingScreen: View {
         }
     }
     @ViewBuilder private var languageContent: some View {
+        let locale = Locale(identifier: page.key)
+        if let nativeName = locale.localizedString(forLanguageCode: page.key) {
+            paragraph(nativeName + " · " + page.key)
+        }
         if let language = catalogLanguage {
             let words = vm.catalogWords(page.key, offset: page.index, limit: 100)
             if words.isEmpty { paragraph("No entries are available on this page.") }

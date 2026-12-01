@@ -295,7 +295,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             2 -> "Text Handoff"
             else -> translation?.language ?: "Translation"
         }
-        ChildKind.LANGUAGES -> "Language library"
+        ChildKind.LANGUAGES -> "Language Explorer"
         ChildKind.LANGUAGE -> catalogLanguage?.name ?: entries.firstOrNull { it.second.code == page.key }?.second?.language ?: "Language"
         ChildKind.SOURCES -> "Word sources"
     }
@@ -347,6 +347,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         if (page.kind != ChildKind.TRANSLATION_STUDIO || submitted.isEmpty()) emptyList() else vm.translationEntries(submitted)
             .flatMap { entry -> vm.translationsFor(entry).map { entry to it } }
     }
+    var languageQuery by rememberSaveable { mutableStateOf("") }
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     if (translation != null && page.index == 0) {
@@ -765,19 +766,29 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 }
             }
             ChildKind.LANGUAGES -> {
+                val query = languageQuery.trim()
+                item {
+                    OutlinedTextField(languageQuery, { languageQuery = it }, label = { Text("Search languages") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp))
+                }
                 val info = state.catalogInfo
                 if (info != null) {
                     item { ChildParagraph(if (info.developmentOnly) "Development catalog — partial coverage." else "Verified offline dictionary · " + info.wordCount + " entries.", ink) }
-                    info.languages.forEach { language -> item {
+                    info.languages.filter { it.name.contains(query, true) || it.code.contains(query, true) }.forEach { language -> item {
                         row(language.name, language.wordCount.toString() + " entries", true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, language.code)) }
                     } }
                 } else item { ChildParagraph(if (state.catalogLoading) "Checking the bundled dictionary." else "Starter translations only. A full catalog is not installed.", ink) }
-                entries.groupBy { it.second.code }.values.sortedBy { it.first().second.language }.forEach { group -> item {
+                val installedCodes = info?.languages?.map { it.code }?.toSet().orEmpty()
+                entries.filter { it.second.code !in installedCodes && (it.second.language.contains(query, true) || it.second.code.contains(query, true)) }
+                    .groupBy { it.second.code }.values.sortedBy { it.first().second.language }.forEach { group -> item {
                     val t = group.first().second
                     row(t.language, group.size.toString() + " available word translations", true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, t.code)) }
                 } }
             }
             ChildKind.LANGUAGE -> {
+                val locale = java.util.Locale.forLanguageTag(page.key.replace('_', '-'))
+                val endonym = locale.getDisplayLanguage(locale)
+                if (endonym.isNotBlank()) item { ChildParagraph(endonym + " · " + page.key, ink) }
                 if (catalogLanguage != null) {
                     if (catalogWords.isEmpty()) item { ChildParagraph("No entries are available on this page.", ink) }
                     else item { ChildParagraph("Entries " + (page.index + 1) + "–" + (page.index + catalogWords.size) + " of " + catalogLanguage.wordCount, ink) }
