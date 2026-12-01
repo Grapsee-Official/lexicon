@@ -211,7 +211,9 @@ public class LexiconEngine {
             synonyms: engineEntry.synonyms,
             antonyms: engineEntry.antonyms,
             examples: engineEntry.examples,
-            language: engineEntry.language
+            language: engineEntry.language,
+            originPeriod: "", frequency: "", level: "",
+            sourcePartOfSpeech: engineEntry.partOfSpeech
             // `illustration` is not surfaced by the C ABI; the app's
             // `WordEntry` defaults it to `nil` via its memberwise initializer.
         )
