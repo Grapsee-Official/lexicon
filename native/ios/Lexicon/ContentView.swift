@@ -355,9 +355,13 @@ private struct ChildReadingScreen: View {
             case 3: return "Document Translation"
             case 4: return "Translation History"
             case 5: return "Selected Text Companion"
+            case 6: return "Share to Lexora"
             default: return "Translation Studio"
             }
-        case .translation: return page.index == 1 ? "Translation Nuance" : (translation?.language ?? "Translation")
+        case .translation:
+            if page.index == 1 { return "Translation Nuance" }
+            if page.index == 2 { return "Text Handoff" }
+            return translation?.language ?? "Translation"
         case .languages: return "Language library"
         case .language: return catalogLanguage?.name ?? entries.first { $0.1.code == page.key }?.1.language ?? "Language"
         case .sources: return "Word sources"
@@ -375,6 +379,7 @@ private struct ChildReadingScreen: View {
             if page.index == 3 { return "Import a plain-text document for offline reading" }
             if page.index == 4 { return "Your recent offline word translations" }
             if page.index == 5 { return "Look up or keep a selection" }
+            if page.index == 6 { return "Read, translate, or save pasted text" }
             return page.index == 0 ? "Offline word translation" : "Read printed words on this device"
         case .languages, .language: return vm.catalogInfo != nil ? "Offline dictionary" : "Available offline word translations"
         case .collection: return "Your saved words"
@@ -480,7 +485,7 @@ private struct ChildReadingScreen: View {
             if page.index == 0 { TranslationStudioForm(initialText: page.key) }
             else if page.index == 3 { DocumentTranslationForm() }
             else if page.index == 4 { TranslationHistoryForm() }
-            else if page.index == 5 { SelectedTextCompanionForm(initialText: page.key) }
+            else if (5...6).contains(page.index) { SelectedTextCompanionForm(initialText: page.key, shared: page.index == 6) }
             else { ScanTranslationForm(page: page) }
         case .translation: translationContent
         case .languages: languagesContent
@@ -662,7 +667,16 @@ private struct ChildReadingScreen: View {
         }
     }
     @ViewBuilder private var translationContent: some View {
-        if let translation, page.index == 1 {
+        if let translation, page.index == 2 {
+            Text("Original · " + word.language).font(.lexiconBody(13))
+            paragraph(word.word).textSelection(.enabled)
+            Text("Result · " + translation.language).font(.lexiconBody(13))
+            paragraph(translation.translated).textSelection(.enabled)
+            link("Copy result", trailing: false) { UIPasteboard.general.string = translation.translated }
+            ShareLink(item: translation.translated) { Label("Share result", systemImage: "square.and.arrow.up") }
+                .buttonStyle(.bordered)
+            link("Return to translation", trailing: false) { vm.navigateBack() }
+        } else if let translation, page.index == 1 {
             if let sense = translation.sense, !sense.isEmpty {
                 Text("Recorded sense").font(.lexiconDisplay(18))
                 paragraph(sense)
@@ -688,6 +702,9 @@ private struct ChildReadingScreen: View {
             if !translation.transliteration.isEmpty { paragraph(translation.transliteration) }
             if let sense = translation.sense, !sense.isEmpty { paragraph(sense) }
             link("Copy translation", trailing: false) { UIPasteboard.general.string = translation.translated }
+            link("Copy, share, or return") {
+                vm.openChild(ChildPage(kind: .translation, key: translation.id, index: 2), word: word)
+            }
             link("Explore meaning and alternatives") {
                 vm.openChild(ChildPage(kind: .translation, key: translation.id, index: 1), word: word)
             }
@@ -1011,6 +1028,7 @@ private struct TranslationStudioForm: View {
             Button("Import a text document") { vm.openChild(ChildPage(kind: .translationStudio, index: 3)) }
             Button("Translation history") { vm.openChild(ChildPage(kind: .translationStudio, index: 4)) }
             Button("Selected Text Companion") { vm.openChild(ChildPage(kind: .translationStudio, index: 5)) }
+            Button("Bring text from another app") { vm.openChild(ChildPage(kind: .translationStudio, index: 6)) }
             TextField("Source word", text: $draft)
                 .textFieldStyle(.roundedBorder)
                 .submitLabel(.search)
@@ -1458,12 +1476,17 @@ private struct SelectedTextCompanionForm: View {
     @State private var selection: String
     @State private var lookup = false
 
-    init(initialText: String) { _selection = State(initialValue: initialText) }
+    let shared: Bool
+
+    init(initialText: String, shared: Bool = false) {
+        self.shared = shared
+        _selection = State(initialValue: initialText)
+    }
 
     var body: some View {
         let term = selection.trimmingCharacters(in: .whitespacesAndNewlines)
         VStack(alignment: .leading, spacing: 12) {
-            TextField("Selected text", text: $selection, axis: .vertical)
+            TextField(shared ? "Shared text or link" : "Selected text", text: $selection, axis: .vertical)
                 .lineLimit(2...8)
                 .textFieldStyle(.roundedBorder)
                 .onChange(of: selection) { value in

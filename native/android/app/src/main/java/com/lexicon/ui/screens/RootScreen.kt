@@ -267,9 +267,14 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             3 -> "Document Translation"
             4 -> "Translation History"
             5 -> "Selected Text Companion"
+            6 -> "Share to Lexora"
             else -> "Translation Studio"
         }
-        ChildKind.TRANSLATION -> if (page.index == 1) "Translation Nuance" else translation?.language ?: "Translation"
+        ChildKind.TRANSLATION -> when (page.index) {
+            1 -> "Translation Nuance"
+            2 -> "Text Handoff"
+            else -> translation?.language ?: "Translation"
+        }
         ChildKind.LANGUAGES -> "Language library"
         ChildKind.LANGUAGE -> catalogLanguage?.name ?: entries.firstOrNull { it.second.code == page.key }?.second?.language ?: "Language"
         ChildKind.SOURCES -> "Word sources"
@@ -286,6 +291,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             3 -> "Import a plain-text document for offline reading"
             4 -> "Your recent offline word translations"
             5 -> "Look up or keep a selection"
+            6 -> "Read, translate, or save shared text"
             else -> "Read printed words on this device"
         }
         ChildKind.LANGUAGES, ChildKind.LANGUAGE -> if (state.catalogInfo != null) "Offline dictionary" else "Available offline word translations"
@@ -597,8 +603,8 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 } }
             }
             ChildKind.CONVERSATION -> item { ConversationTranslator(vm, ink, card, voice = page.index == 1) }
-            ChildKind.TRANSLATION_STUDIO -> if (page.index == 5) {
-                item { SelectedTextCompanion(vm, page.key, ink) }
+            ChildKind.TRANSLATION_STUDIO -> if (page.index in 5..6) {
+                item { SelectedTextCompanion(vm, page.key, ink, shared = page.index == 6) }
             } else if (page.index == 4) {
                 item { TranslationHistoryForm(vm, ink) }
             } else if (page.index == 3) {
@@ -640,7 +646,21 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             }
             ChildKind.TRANSLATION -> {
                 if (translation == null) item { ChildParagraph("No offline translation is available.", ink) }
-                else if (page.index == 1) {
+                else if (page.index == 2) {
+                    item { ChildParagraph("Original · " + word.language, accent) }
+                    item { SelectionContainer { ChildParagraph(word.word, ink) } }
+                    item { ChildParagraph("Result · " + translation.language, accent) }
+                    item { SelectionContainer { ChildParagraph(translation.translated, ink) } }
+                    item { row("Copy result", null, false) { clipboard.setText(AnnotatedString(translation.translated)) } }
+                    item { row("Share result", null, false) {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, translation.translated)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "Share result"))
+                    } }
+                    item { row("Return to translation", null, false) { vm.navigateBack() } }
+                } else if (page.index == 1) {
                     translation.sense.takeIf { it.isNotBlank() }?.let { sense ->
                         item { ChildParagraph("Recorded sense", accent) }
                         item { ChildParagraph(sense, ink) }
@@ -663,6 +683,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     if (translation.transliteration.isNotBlank()) item { ChildParagraph(translation.transliteration, ink) }
                     if (translation.sense.isNotBlank()) item { ChildParagraph(translation.sense, ink) }
                     item { row("Copy translation", null, false) { clipboard.setText(AnnotatedString(translation.translated)) } }
+                    item { row("Copy, share, or return", null, true) {
+                        vm.openChild(ChildPage(ChildKind.TRANSLATION, translation.identity, index = 2), word)
+                    } }
                     item { row("Explore meaning and alternatives", null, true) {
                         vm.openChild(ChildPage(ChildKind.TRANSLATION, translation.identity, 1), word)
                     } }
@@ -1102,14 +1125,14 @@ private fun TranslationHistoryForm(vm: LexiconViewModel, ink: Color) {
 }
 
 @Composable
-private fun SelectedTextCompanion(vm: LexiconViewModel, initialText: String, ink: Color) {
+private fun SelectedTextCompanion(vm: LexiconViewModel, initialText: String, ink: Color, shared: Boolean) {
     val clipboard = LocalClipboardManager.current
     var selection by rememberSaveable { mutableStateOf(initialText) }
     var lookup by rememberSaveable { mutableStateOf(false) }
     val term = selection.trim()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(selection, { selection = it.take(4096); lookup = false },
-            label = { Text("Selected text") }, modifier = Modifier.fillMaxWidth(), maxLines = 8)
+            label = { Text(if (shared) "Shared text or link" else "Selected text") }, modifier = Modifier.fillMaxWidth(), maxLines = 8)
         TextButton(onClick = {
             clipboard.getText()?.text?.take(4096)?.let { selection = it; lookup = false }
         }) { Text("Paste selection") }

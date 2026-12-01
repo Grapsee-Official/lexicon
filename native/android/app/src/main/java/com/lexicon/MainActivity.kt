@@ -97,7 +97,9 @@ class MainActivity : ComponentActivity() {
             viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY)
             return
         }
+        val shared = incoming.action == Intent.ACTION_SEND && incoming.type == "text/plain"
         val rawWord = when {
+            shared -> incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
             incoming.action == Intent.ACTION_PROCESS_TEXT ->
                 incoming.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
             incoming.action == LexiconWordActionReceiver.ACTION_LOOKUP_WORD ->
@@ -106,7 +108,7 @@ class MainActivity : ComponentActivity() {
             else -> null
         }?.trim()?.take(4096)
         if (!rawWord.isNullOrEmpty()) {
-            viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, rawWord, index = 5))
+            viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, rawWord, index = if (shared) 6 else 5))
         }
     }
 }
