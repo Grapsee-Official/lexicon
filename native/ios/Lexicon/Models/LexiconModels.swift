@@ -155,7 +155,7 @@ enum ScreenRoute: String, CaseIterable, Codable {
 
 
 enum ChildKind: String, Codable, Hashable {
-    case wordSection, wordPassage, note, noteEditor, studyList, practice, template, templateDraft, history, translation, languages, language, collection, idiom, idiomPassage
+    case wordSection, wordPassage, note, noteEditor, studyList, practice, template, templateDraft, history, translation, languages, language, collection, idiom, idiomPassage, newNote, newStudyList, newTemplate
 }
 struct ChildPage: Hashable {
     let kind: ChildKind

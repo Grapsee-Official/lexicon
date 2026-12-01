@@ -444,12 +444,7 @@ struct MyNotesScreen: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: dynamicTypeSize.isAccessibilitySize ? 2 : 4), spacing: 7) {
                         ForEach(starters, id: \.0) { s in
                             Button {
-                                editorTitle = "New \(s.0)"
-                                editorBody = ""
-                                editingNote = NoteItem(
-                                    id: "__new_note__", category: s.2,
-                                    title: editorTitle, body: "", dateLabel: ""
-                                )
+                                vm.openChild(ChildPage(kind: .newNote, key: s.2.rawValue))
                             } label: {
                                 VStack(spacing: 4) {
                                     Image(systemName: s.1)
@@ -759,7 +754,7 @@ struct StudyListsScreen: View {
                     illustrationBase: "ill-banner-bridge"
                 )
                 .padding(.horizontal, 16)
-                Button { listError = false; showCreateList = true } label: {
+                Button { vm.openChild(ChildPage(kind: .newStudyList)) } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "plus").foregroundStyle(p.highlight)
                         Text("New study list").font(.lexiconDisplay(16)).foregroundStyle(p.foreground)
@@ -1142,10 +1137,10 @@ struct QuickTemplatesScreen: View {
                     BotanicalSectionTitle(
                         title: "Create Your Own",
                         actionLabel: "View all",
-                        onAction: { showCreateTemplate = true }
+                        onAction: { vm.openChild(ChildPage(kind: .newTemplate)) }
                     )
                     Button {
-                        showCreateTemplate = true
+                        vm.openChild(ChildPage(kind: .newTemplate))
                     } label: {
                         ZStack(alignment: .trailing) {
                             Image(countrysideImageName("ill-note-flowers", isDark: isDark, scene: "template-create"))

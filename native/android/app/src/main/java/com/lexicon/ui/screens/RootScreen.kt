@@ -32,6 +32,7 @@ import com.lexicon.data.ChildKind
 import com.lexicon.data.ChildPage
 import com.lexicon.data.LexiconData
 import com.lexicon.data.NoteCategory
+import com.lexicon.data.TemplateCategory
 import com.lexicon.data.sectionItems
 import com.lexicon.data.noteCategory
 import com.lexicon.ui.components.CountrysideHeroHeader
@@ -214,6 +215,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.WORD_PASSAGE -> page.key + " · " + (page.index + 1)
         ChildKind.NOTE -> note?.title ?: "Note"
         ChildKind.NOTE_EDITOR -> "Edit note"
+        ChildKind.NEW_NOTE -> "New note"
+        ChildKind.NEW_STUDY_LIST -> "New study list"
+        ChildKind.NEW_TEMPLATE -> "New template"
         ChildKind.STUDY_LIST -> list?.title ?: "Study list"
         ChildKind.PRACTICE -> "Practice"
         ChildKind.TEMPLATE -> template?.title ?: "Template"
@@ -235,7 +239,15 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         else -> "Your private notebook"
     }
     val art = when (page.kind) {
-        ChildKind.NOTE, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE, ChildKind.TEMPLATE_DRAFT -> "ill_hero_notes"
+        ChildKind.NOTE, ChildKind.NOTE_EDITOR, ChildKind.NEW_NOTE -> "ill_hero_notes"
+        ChildKind.TEMPLATE, ChildKind.TEMPLATE_DRAFT -> template?.illustration ?: "ill_tpl_write"
+        ChildKind.NEW_TEMPLATE -> "ill_hero_books"
+        ChildKind.STUDY_LIST, ChildKind.PRACTICE -> list?.thumbnail ?: "ill_books_daisies"
+        ChildKind.NEW_STUDY_LIST -> "ill_hero_books"
+        ChildKind.COLLECTION -> if (page.key == "Favorites") "ill_col_favorites" else "ill_col_bookmarks"
+        ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE -> if (page.key == "Etymology") "ill_books_daisies" else "ill_hero_bridge"
+        ChildKind.IDIOM, ChildKind.IDIOM_PASSAGE -> "ill_hero_bridge"
+        ChildKind.TRANSLATION, ChildKind.LANGUAGES, ChildKind.LANGUAGE -> "ill_hero_books"
         else -> "ill_hero_cottage"
     }
     val ink = if (state.isDark) DarkForeground else DeepForest
@@ -253,7 +265,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             CountrysideHeroHeader(title, subtitle, art, state.isDark,
                 onHistoryClick = { vm.openChild(ChildPage(ChildKind.HISTORY)) },
                 onBack = { vm.navigateBack() },
-                showHistory = page.kind !in setOf(ChildKind.HISTORY, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT),
+                showHistory = page.kind !in setOf(ChildKind.HISTORY, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT, ChildKind.NEW_NOTE, ChildKind.NEW_STUDY_LIST, ChildKind.NEW_TEMPLATE),
                 forceStacked = true)
         }
         when (page.kind) {
@@ -316,6 +328,54 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     item { row(if (note.bookmarked) "Remove bookmark" else "Bookmark note", null, false) { vm.toggleNoteBookmark(note.id) } }
                     item { row("Copy note", null, false) { clipboard.setText(AnnotatedString(note.body)) } }
                     item { row("Delete note", null, false) { confirm = "delete" } }
+                }
+            }
+            ChildKind.NEW_NOTE -> item {
+                val category = NoteCategory.entries.firstOrNull { it.name == page.key } ?: NoteCategory.PERSONAL
+                ChildEditor("New " + category.label, "") { heading, body ->
+                    vm.addNote(category, heading, body)
+                    val created = vm.uiState.value.notes.firstOrNull()
+                    vm.navigateBack()
+                    if (created != null) vm.openChild(ChildPage(ChildKind.NOTE, created.id))
+                }
+            }
+            ChildKind.NEW_STUDY_LIST -> item {
+                var heading by rememberSaveable { mutableStateOf("") }
+                var words by rememberSaveable { mutableStateOf("") }
+                var error by rememberSaveable { mutableStateOf(false) }
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Separate dictionary words with commas. Leave blank to use bookmarked words.", color = ink, fontFamily = LongFontFamily)
+                    OutlinedTextField(heading, { heading = it; error = false }, label = { Text("List name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(words, { words = it; error = false }, label = { Text("Words to study") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
+                    if (error) Text("Include at least one word found in the offline dictionary.", color = ink, fontFamily = LongFontFamily)
+                    Button(enabled = heading.isNotBlank(), onClick = {
+                        if (vm.createStudyList(heading, words)) {
+                            val created = vm.uiState.value.studyLists.lastOrNull()
+                            vm.navigateBack()
+                            if (created != null) vm.openChild(ChildPage(ChildKind.STUDY_LIST, created.id))
+                        } else error = true
+                    }) { Text("Create study list") }
+                }
+            }
+            ChildKind.NEW_TEMPLATE -> item {
+                var heading by rememberSaveable { mutableStateOf("") }
+                var description by rememberSaveable { mutableStateOf("") }
+                var category by rememberSaveable { mutableStateOf(TemplateCategory.LEARNING) }
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(heading, { heading = it }, label = { Text("Template name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(description, { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                    Text("Category", color = ink, fontFamily = DisplayFontFamily)
+                    TemplateCategory.entries.forEach { choice ->
+                        OutlinedButton(onClick = { category = choice }, modifier = Modifier.fillMaxWidth()) {
+                            Text((if (category == choice) "✓ " else "") + choice.label)
+                        }
+                    }
+                    Button(enabled = heading.isNotBlank(), onClick = {
+                        vm.createCustomTemplate(heading, description, category)
+                        val created = vm.uiState.value.templates.firstOrNull()
+                        vm.navigateBack()
+                        if (created != null) vm.openChild(ChildPage(ChildKind.TEMPLATE, created.id))
+                    }) { Text("Create template") }
                 }
             }
             ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT -> {

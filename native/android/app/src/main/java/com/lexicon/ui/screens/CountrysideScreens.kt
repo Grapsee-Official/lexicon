@@ -678,13 +678,7 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
                                 .background(cardBg)
                                 .border(1.dp, border, RoundedCornerShape(13.dp))
                                 .clickable(role = Role.Button) {
-                                    editorTitle = "New $label"
-                                    editorBody = ""
-                                    editingNote = com.lexicon.data.NoteItem(
-                                        id = "__new_note__", category = cat,
-                                        title = editorTitle, body = "",
-                                        dateLabel = "",
-                                    )
+                                    viewModel.openChild(ChildPage(ChildKind.NEW_NOTE, cat.name))
                                 }
                                 .padding(6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1076,7 +1070,7 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 .clip(RoundedCornerShape(14.dp)).background(cardBg)
                 .border(1.dp, border, RoundedCornerShape(14.dp))
-                .clickable(role = Role.Button) { listError = false; showCreateList = true }
+                .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.NEW_STUDY_LIST)) }
                 .padding(14.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Outlined.Add, null, tint = accent)
@@ -1450,7 +1444,7 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                     title = "Create Your Own",
                     isDark = isDark,
                     actionLabel = "View all",
-                    onAction = { showCreateTemplate = true },
+                    onAction = { viewModel.openChild(ChildPage(ChildKind.NEW_TEMPLATE)) },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 Box(
@@ -1462,7 +1456,7 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                         .background(cardBg)
                         .border(1.dp, border, RoundedCornerShape(16.dp))
                         .clickable(role = Role.Button) {
-                            showCreateTemplate = true
+                            viewModel.openChild(ChildPage(ChildKind.NEW_TEMPLATE))
                         },
                 ) {
                     Image(

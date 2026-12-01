@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @EnvironmentObject private var vm: LexiconViewModel
@@ -316,6 +317,9 @@ private struct ChildReadingScreen: View {
         case .wordPassage: return "\(page.key) · \(page.index + 1)"
         case .note: return note?.title ?? "Note"
         case .noteEditor: return "Edit note"
+        case .newNote: return "New note"
+        case .newStudyList: return "New study list"
+        case .newTemplate: return "New template"
         case .studyList: return list?.title ?? "Study list"
         case .practice: return "Practice"
         case .template: return template?.title ?? "Template"
@@ -341,7 +345,14 @@ private struct ChildReadingScreen: View {
     }
     private var illustration: String {
         switch page.kind {
-        case .note, .noteEditor, .template, .templateDraft: return "ill-hero-notes"
+        case .note, .noteEditor, .newNote: return "ill-hero-notes"
+        case .template, .templateDraft: return template?.illustration ?? "ill-tpl-write"
+        case .newTemplate, .newStudyList: return "ill-hero-books"
+        case .studyList, .practice: return list?.thumbnail ?? "ill-books-daisies"
+        case .collection: return page.key == "Favorites" ? "ill-col-favorites" : "ill-col-bookmarks"
+        case .wordSection, .wordPassage: return page.key == "Etymology" ? "ill-books-daisies" : "ill-hero-bridge"
+        case .idiom, .idiomPassage: return "ill-hero-bridge"
+        case .translation, .languages, .language: return "ill-hero-books"
         default: return "ill-hero-cottage"
         }
     }
@@ -351,7 +362,7 @@ private struct ChildReadingScreen: View {
                 CountrysideHeroHeader(title: heading, subtitle: subtitle, illustrationBase: illustration,
                     onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onBack: { vm.navigateBack() },
-                    showHistory: ![.history, .noteEditor, .templateDraft].contains(page.kind), forceStacked: true)
+                    showHistory: ![.history, .noteEditor, .templateDraft, .newNote, .newStudyList, .newTemplate].contains(page.kind), forceStacked: true)
                 VStack(alignment: .leading, spacing: 10) { contents }.padding(.horizontal, 18)
             }.padding(.bottom, 24)
         }
@@ -379,6 +390,9 @@ private struct ChildReadingScreen: View {
         case .wordPassage: passageContent
         case .note: noteContent
         case .noteEditor, .templateDraft: editorContent
+        case .newNote: newNoteContent
+        case .newStudyList: ChildCreateStudyList()
+        case .newTemplate: ChildCreateTemplate()
         case .studyList: studyContent
         case .practice: practiceContent
         case .template: templateContent
@@ -447,6 +461,15 @@ private struct ChildReadingScreen: View {
             link("Copy note", trailing: false) { UIPasteboard.general.string = note.body }
             link("Delete note", trailing: false) { confirmation = "delete" }
         } else { paragraph("This note has been removed.") }
+    }
+    private var newNoteContent: some View {
+        let category = NoteCategory(rawValue: page.key) ?? .personal
+        return ChildNoteEditor(initialTitle: "New " + category.rawValue, initialBody: "") { title, body in
+            vm.addNote(category: category, title: title, body: body)
+            let created = vm.notes.first
+            vm.navigateBack()
+            if let created { vm.openChild(ChildPage(kind: .note, key: created.id)) }
+        }
     }
     @ViewBuilder private var editorContent: some View {
         if page.kind == .noteEditor, let note {
@@ -617,5 +640,72 @@ private struct ChildPracticeCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(p.card.opacity(0.55), in: RoundedRectangle(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(p.border, lineWidth: 1))
+    }
+}
+
+
+private struct ChildCreateStudyList: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    @State private var title = ""
+    @State private var words = ""
+    @State private var error = false
+    var body: some View {
+        let p = lexiconPalette(scheme)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Separate dictionary words with commas. Leave blank to use bookmarked words.")
+                .font(.lexiconLong(15)).foregroundStyle(p.mutedForeground)
+            TextField("List name", text: $title).font(.lexiconDisplay(18))
+                .padding(12).background(p.card, in: RoundedRectangle(cornerRadius: 12))
+            TextEditor(text: $words).font(.lexiconLong(16)).frame(minHeight: 150)
+                .scrollContentBackground(.hidden).padding(8)
+                .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityLabel("Words to study")
+            if error { Text("Include at least one word found in the offline dictionary.").font(.lexiconLong(14)) }
+            Button("Create study list") {
+                if vm.createStudyList(title: title, words: words) {
+                    let created = vm.studyLists.last
+                    vm.navigateBack()
+                    if let created { vm.openChild(ChildPage(kind: .studyList, key: created.id)) }
+                } else { error = true }
+            }.buttonStyle(.borderedProminent).tint(p.primary)
+                .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }.foregroundStyle(p.foreground)
+    }
+}
+
+private struct ChildCreateTemplate: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    @State private var title = ""
+    @State private var description = ""
+    @State private var category: TemplateCategory = .learning
+    var body: some View {
+        let p = lexiconPalette(scheme)
+        VStack(alignment: .leading, spacing: 10) {
+            TextField("Template name", text: $title).font(.lexiconDisplay(18))
+                .padding(12).background(p.card, in: RoundedRectangle(cornerRadius: 12))
+            TextEditor(text: $description).font(.lexiconLong(16)).frame(minHeight: 140)
+                .scrollContentBackground(.hidden).padding(8)
+                .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityLabel("Description")
+            Text("Category").font(.lexiconDisplay(17))
+            ForEach(TemplateCategory.allCases, id: \.self) { choice in
+                Button { category = choice } label: {
+                    HStack {
+                        Text(choice.rawValue).font(.lexiconLong(16))
+                        Spacer()
+                        if choice == category { Image(systemName: "checkmark") }
+                    }.padding(12).background(p.card, in: RoundedRectangle(cornerRadius: 12))
+                }.buttonStyle(.plain)
+            }
+            Button("Create template") {
+                vm.createCustomTemplate(title: title, subtitle: description, category: category)
+                let created = vm.templates.first
+                vm.navigateBack()
+                if let created { vm.openChild(ChildPage(kind: .template, key: created.id)) }
+            }.buttonStyle(.borderedProminent).tint(p.primary)
+                .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }.foregroundStyle(p.foreground)
     }
 }
