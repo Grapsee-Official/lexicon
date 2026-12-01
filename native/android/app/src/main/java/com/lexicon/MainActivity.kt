@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
                 if (match != null) {
                     viewModel.openWord(match)
                 } else {
-                    viewModel.openSearch()
+                    viewModel.submitSearch(rawWord)
                 }
             }
         }
