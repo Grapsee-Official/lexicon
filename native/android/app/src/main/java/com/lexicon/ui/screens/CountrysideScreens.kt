@@ -322,10 +322,10 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                 else -> (state.savedWordIds + state.favoriteWordIds).distinct()
             }
             val thumbnails = listOf("ill_thumb_lavender", "ill_thumb_cottage", "ill_thumb_bridge")
-            val recentDefs = ids.mapIndexed { index, id ->
-                id to thumbnails[index % thumbnails.size]
-            }.filter { (id, _) ->
-                query.isBlank() || id.contains(query.trim(), ignoreCase = true)
+            val recentDefs = ids.mapIndexedNotNull { index, id ->
+                viewModel.resolveWord(id)?.let { entry -> entry to thumbnails[index % thumbnails.size] }
+            }.filter { (entry, _) ->
+                query.isBlank() || entry.word.contains(query.trim(), ignoreCase = true)
             }.let { if (showAllRecent || query.isNotBlank() || filter != "All") it else it.take(3) }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -340,8 +340,7 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    recentDefs.forEach { (id, thumb) ->
-                        val entry = viewModel.resolveWord(id) ?: return@forEach
+                    recentDefs.forEach { (entry, thumb) ->
                         val thumbRes = resolveCountrysideDrawable(thumb, isDark)
                         val fav = state.favoriteWordIds.contains(entry.id)
                         Row(
