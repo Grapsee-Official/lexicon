@@ -451,7 +451,7 @@ enum LexiconData {
         MorphemeRoot(root: "phil-", meaning: "love, affinity", origin: "Greek philos", derivatives: ["Bibliophile", "Philology", "Philosophy", "Euphemism"]),
     ]
 
-    private static let thirtySixLanguages: [(String, String)] = [
+    static let thirtySixLanguages: [(String, String)] = [
         ("French", "fr"), ("German", "de"), ("Spanish", "es"), ("Italian", "it"),
         ("Portuguese", "pt"), ("Dutch", "nl"), ("Swedish", "sv"), ("Norwegian", "no"),
         ("Danish", "da"), ("Finnish", "fi"), ("Icelandic", "is"), ("Irish", "ga"),

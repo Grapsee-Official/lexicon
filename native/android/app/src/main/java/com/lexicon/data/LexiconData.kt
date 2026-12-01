@@ -488,7 +488,7 @@ object LexiconData {
     }
 
     // 36 Languages Translation Generator for Page 10 (Expanded Word Exploration)
-    private val thirtySixLanguages: List<Pair<String, String>> = listOf(
+    internal val thirtySixLanguages: List<Pair<String, String>> = listOf(
         "French" to "fr", "German" to "de", "Spanish" to "es", "Italian" to "it",
         "Portuguese" to "pt", "Dutch" to "nl", "Swedish" to "sv", "Norwegian" to "no",
         "Danish" to "da", "Finnish" to "fi", "Icelandic" to "is", "Irish" to "ga",
