@@ -307,7 +307,13 @@ private struct ChildReadingScreen: View {
     private var list: StudyListItem? { vm.studyLists.first { $0.id == page.key } }
     private var template: VocabTemplate? { vm.templates.first { $0.id == page.key } }
     private var idiom: IdiomPhrase? { LexiconData.idiomsAndPhrases.first { $0.id == page.key } }
-    private var translation: WordTranslation? { LexiconData.translationsFor(word).first { $0.code == page.key } }
+    private var translation: WordTranslation? {
+        guard page.kind == .translation else { return nil }
+        let all = vm.translationsFor(word)
+        return all.first { $0.id == page.key } ?? all.first { $0.code == page.key }
+    }
+    private var catalogLanguage: CatalogLanguage? { vm.catalogInfo?.languages.first { $0.code == page.key } }
+    private var sources: [String] { vm.wordSources(word) }
     private var entries: [(WordEntry, WordTranslation)] {
         LexiconData.dictionary.flatMap { entry in LexiconData.translationsFor(entry).map { (entry, $0) } }
     }
@@ -334,17 +340,18 @@ private struct ChildReadingScreen: View {
         case .history: return "Search history"
         case .translation: return translation?.language ?? "Translation"
         case .languages: return "Language library"
-        case .language: return entries.first { $0.1.code == page.key }?.1.language ?? "Language"
+        case .language: return catalogLanguage?.name ?? entries.first { $0.1.code == page.key }?.1.language ?? "Language"
+        case .sources: return "Word sources"
         }
     }
     private var subtitle: String {
         switch page.kind {
-        case .wordSection, .wordPassage, .translation, .wordActions, .addToStudy: return word.word
+        case .wordSection, .wordPassage, .translation, .wordActions, .addToStudy, .sources: return word.word
         case .note: return note?.category.rawValue ?? ""
         case .studyList, .practice, .editStudyList: return list.map { "\($0.completedWords) of \($0.totalWords) learned" } ?? ""
         case .template: return template?.category.rawValue ?? ""
         case .history: return "Return to words you have discovered."
-        case .languages, .language: return "Available offline word translations"
+        case .languages, .language: return vm.catalogInfo != nil ? "Offline dictionary" : "Available offline word translations"
         case .collection: return "Your saved words"
         case .idiom, .idiomPassage: return idiom?.phrase ?? ""
         default: return "Your private notebook"
@@ -359,7 +366,7 @@ private struct ChildReadingScreen: View {
         case .collection: return page.key == "Favorites" ? "ill-col-favorites" : "ill-col-bookmarks"
         case .wordSection, .wordPassage: return page.key == "Etymology" ? "ill-books-daisies" : "ill-hero-bridge"
         case .idiom, .idiomPassage: return "ill-hero-bridge"
-        case .translation, .languages, .language: return "ill-hero-books"
+        case .translation, .languages, .language, .sources: return "ill-hero-books"
         default: return "ill-hero-cottage"
         }
     }
@@ -444,6 +451,7 @@ private struct ChildReadingScreen: View {
         case .translation: translationContent
         case .languages: languagesContent
         case .language: languageContent
+        case .sources: sourcesContent
         }
     }
 
@@ -511,6 +519,7 @@ private struct ChildReadingScreen: View {
         link(vm.isSaved(word.id) ? "Remove bookmark" : "Bookmark word", trailing: false) { vm.toggleSave(word.id) }
         link(vm.isFavorite(word.id) ? "Remove favorite" : "Favorite word", trailing: false) { vm.toggleFavorite(word.id) }
         link("Write a word note") { vm.openChild(ChildPage(kind: .newNote, key: NoteCategory.wordNote.rawValue, index: 1), word: word) }
+        if !sources.isEmpty { link("Word sources", "Attribution and revision history") { vm.openChild(ChildPage(kind: .sources), word: word) } }
         if vm.resolveWord(word.id) != nil {
             link("Add to study list") { vm.openChild(ChildPage(kind: .addToStudy), word: word) }
         } else { paragraph("This entry is not currently available for offline study.") }
@@ -588,7 +597,7 @@ private struct ChildReadingScreen: View {
         if let list {
             if list.completedWords >= list.wordIds.count {
                 paragraph("All words learned. Return to your list to revisit them.")
-            } else if let entry = LexiconData.getWordById(list.wordIds[list.completedWords]) {
+            } else if let entry = vm.resolveWord(list.wordIds[list.completedWords]) {
                 ChildPracticeCard(list: list, entry: entry).id(list.completedWords)
             } else { paragraph("The next word is unavailable in the offline dictionary.") }
         } else { paragraph("This study list no longer exists.") }
@@ -622,29 +631,58 @@ private struct ChildReadingScreen: View {
         if let translation {
             paragraph(translation.translated)
             if !translation.transliteration.isEmpty { paragraph(translation.transliteration) }
+            if !translation.sense.isEmpty { paragraph(translation.sense) }
             link("Copy translation", trailing: false) { UIPasteboard.general.string = translation.translated }
             link("Look up translation", translation.translated) { vm.lookupSelectedText(translation.translated) }
             link("Save bilingual note") {
-                vm.addNote(category: .wordNote, title: "\(word.word) — \(translation.language)", body: translation.translated)
+                vm.addNote(category: .wordNote, title: "\(word.word) — \(translation.language)", body: [translation.translated, translation.transliteration, translation.sense].filter { !$0.isEmpty }.joined(separator: "\n"))
                 if let created = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: created.id)) }
             }
         } else { paragraph("No offline translation is available.") }
     }
+    @ViewBuilder private var sourcesContent: some View {
+        if sources.isEmpty { paragraph("No source page is recorded for this entry.") }
+        else {
+            paragraph("Wiktionary contributors. Source pages include attribution and revision history.")
+            ForEach(sources, id: \.self) { source in
+                link("Copy source link", source, trailing: false) { UIPasteboard.general.string = source }
+            }
+        }
+    }
     @ViewBuilder private var languagesContent: some View {
-        let groups = Dictionary(grouping: entries, by: { $0.1.code })
-        let codes = groups.keys.sorted { (groups[$0]?.first?.1.language ?? $0) < (groups[$1]?.first?.1.language ?? $1) }
-        paragraph("Only translations present in the bundled library are listed. Full language packs are not installed.")
-        ForEach(codes, id: \.self) { code in
-            if let group = groups[code], let sample = group.first?.1 {
-                link(sample.language, "\(group.count) available word translations") { vm.openChild(ChildPage(kind: .language, key: code)) }
+        if let info = vm.catalogInfo {
+            paragraph(info.developmentOnly ? "Development catalog — partial coverage." : "Verified offline dictionary · \(info.wordCount) entries.")
+            ForEach(info.languages) { language in
+                link(language.name, "\(language.wordCount) entries") { vm.openChild(ChildPage(kind: .language, key: language.code)) }
+            }
+        } else {
+            let groups = Dictionary(grouping: entries, by: { $0.1.code })
+            let codes = groups.keys.sorted { (groups[$0]?.first?.1.language ?? $0) < (groups[$1]?.first?.1.language ?? $1) }
+            paragraph(vm.catalogLoading ? "Checking the bundled dictionary." : "Starter translations only. A full catalog is not installed.")
+            ForEach(codes, id: \.self) { code in
+                if let group = groups[code], let sample = group.first?.1 {
+                    link(sample.language, "\(group.count) available word translations") { vm.openChild(ChildPage(kind: .language, key: code)) }
+                }
             }
         }
     }
     @ViewBuilder private var languageContent: some View {
-        let matching = entries.filter { $0.1.code == page.key }.sorted { $0.0.word.localizedCaseInsensitiveCompare($1.0.word) == .orderedAscending }
-        if matching.isEmpty { paragraph("No translations are available for this language.") }
-        ForEach(Array(matching.enumerated()), id: \.offset) { _, pair in
-            link(pair.0.word, pair.1.translated) { vm.openChild(ChildPage(kind: .translation, key: pair.1.code), word: pair.0) }
+        if let language = catalogLanguage {
+            let words = vm.catalogWords(page.key, offset: page.index, limit: 100)
+            if words.isEmpty { paragraph("No entries are available on this page.") }
+            else { paragraph("Entries \(page.index + 1)–\(page.index + words.count) of \(language.wordCount)") }
+            ForEach(words) { entry in
+                link(entry.word, entry.definitions.first) { vm.openWord(entry) }
+            }
+            if !words.isEmpty && page.index + words.count < language.wordCount {
+                link("Next page") { vm.openChild(ChildPage(kind: .language, key: page.key, index: page.index + words.count)) }
+            }
+        } else {
+            let matching = entries.filter { $0.1.code == page.key }.sorted { $0.0.word.localizedCaseInsensitiveCompare($1.0.word) == .orderedAscending }
+            if matching.isEmpty { paragraph("No translations are available for this language.") }
+            ForEach(Array(matching.enumerated()), id: \.offset) { _, pair in
+                link(pair.0.word, pair.1.translated) { vm.openChild(ChildPage(kind: .translation, key: pair.1.id), word: pair.0) }
+            }
         }
     }
     private func paragraph(_ value: String) -> some View {

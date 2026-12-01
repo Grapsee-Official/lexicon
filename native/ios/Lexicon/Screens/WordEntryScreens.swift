@@ -54,7 +54,7 @@ struct WordDetailProfileScreen: View {
                                         .foregroundStyle(p.primary).frame(width: 44, height: 44)
                                 }.buttonStyle(.plain).accessibilityLabel("Bookmark word")
                             }
-                            Text(word.partOfSpeech.displayValue).font(.lexiconLong(13).italic())
+                            Text(word.partOfSpeechLabel).font(.lexiconLong(13).italic())
                                 .foregroundStyle(scheme == .dark ? LexiconColors.highlightDark : .white)
                                 .padding(.horizontal, 14).padding(.vertical, 5)
                                 .background(scheme == .dark ? p.card : LexiconColors.primary, in: Capsule())
@@ -224,7 +224,7 @@ private struct IllustratedDailyWordScreen: View {
                             .font(.lexiconLong(13.5).italic())
                             .foregroundStyle(p.mutedForeground)
 
-                        Text(word.partOfSpeech.displayValue)
+                        Text(word.partOfSpeechLabel)
                             .font(.lexiconLong(11.5).italic())
                             .foregroundStyle(p.foreground)
                             .padding(.horizontal, 12)
@@ -249,9 +249,9 @@ private struct IllustratedDailyWordScreen: View {
                 // 4 Metadata Cards
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: enlarged ? 2 : 4), spacing: 7) {
                     metaTile("book", "Language", word.language.components(separatedBy: " ").first ?? "English", p: p)
-                    metaTile("globe", "Origin", word.originPeriod, p: p)
-                    metaTile("star", "Frequency", word.frequency, p: p)
-                    metaTile("leaf", "Level", word.level, p: p)
+                    metaTile("globe", "Origin", word.originPeriod.isEmpty ? "Not recorded" : word.originPeriod, p: p)
+                    metaTile("star", "Frequency", word.frequency.isEmpty ? "Not recorded" : word.frequency, p: p)
+                    metaTile("leaf", "Level", word.level.isEmpty ? "Not recorded" : word.level, p: p)
                 }
                 .padding(.horizontal, 16)
 
@@ -546,7 +546,7 @@ struct SearchResultsScreen: View {
                             }
                             .buttonStyle(.plain)
                             .layoutPriority(1)
-                            Text(w.partOfSpeech.displayValue)
+                            Text(w.partOfSpeechLabel)
                                 .font(.lexiconLong(11.5).italic())
                                 .fixedSize(horizontal: true, vertical: false)
                                 .foregroundStyle(p.foreground)
@@ -790,7 +790,7 @@ struct ExpandedExplorationScreen: View {
     private var translationsDirectory: some View {
         let p = lexiconPalette(scheme)
         let word = vm.detailWord
-        let translations = LexiconData.translationsFor(word)
+        let translations = vm.translationsFor(word)
         let expanded = showAll36
 
         return ScrollView {
@@ -888,7 +888,7 @@ struct ExpandedExplorationScreen: View {
                     // Adaptive columns preserve the complete word on narrow iPhones.
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 7)], spacing: 7) {
                         ForEach(slice) { tr in
-                            Button { vm.openChild(ChildPage(kind: .translation, key: tr.code), word: word) } label: {
+                            Button { vm.openChild(ChildPage(kind: .translation, key: tr.id), word: word) } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(tr.language) (\(tr.code.uppercased()))")
                                     .font(.lexiconBody(9))
@@ -933,7 +933,7 @@ struct ExpandedExplorationScreen: View {
                                             Text(entry.word.lowercased())
                                                 .font(.lexiconDisplay(15))
                                                 .foregroundStyle(p.foreground)
-                                            Text("\(entry.partOfSpeech.displayValue)  •  \(entry.phonetic)")
+                                            Text("\(entry.partOfSpeechLabel)  •  \(entry.phonetic)")
                                                 .font(.lexiconBody(10.5).italic())
                                                 .foregroundStyle(p.mutedForeground)
                                         }

@@ -71,9 +71,9 @@ struct MoreScreen: View {
                     ),
                     SettingsRowSpec(
                         icon: "arrow.down.circle",
-                        label: "Download language packs",
-                        value: "Unavailable",
-                        action: { infoKey = "packs" }
+                        label: "Offline language library",
+                        value: vm.catalogLoading ? "Checking" : vm.catalogInfo.map { "\($0.languages.count) languages" } ?? "Starter only",
+                        action: { vm.openChild(ChildPage(kind: .languages)) }
                     ),
                 ])
 

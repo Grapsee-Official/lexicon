@@ -214,10 +214,10 @@ fun MoreScreen(viewModel: LexiconViewModel) {
                 )
                 SettingsRow(
                     icon = Icons.Outlined.Download,
-                    iconLabel = "Download language packs",
-                    label = "Download language packs",
-                    value = "Unavailable",
-                    onClick = { infoDialog = "packs" },
+                    iconLabel = "Offline language library",
+                    label = "Offline language library",
+                    value = if (state.catalogLoading) "Checking" else state.catalogInfo?.let { it.languages.size.toString() + " languages" } ?: "Starter only",
+                    onClick = { viewModel.openChild(ChildPage(ChildKind.LANGUAGES)) },
                     isLast = true,
                 )
             }

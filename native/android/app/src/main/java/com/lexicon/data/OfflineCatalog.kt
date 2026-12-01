@@ -175,7 +175,7 @@ internal class OfflineCatalog private constructor(private val db: SQLiteDatabase
             words(sql, args).forEach { result[it.id] = it }
         }
         if (scope != "Words" && result.size < count) {
-            val column = when (scope) { "Meanings" -> "definitions"; "Examples" -> "examples"; else -> "words_fts" }
+            val column = when (scope) { "Meanings" -> "words_fts.definitions"; "Examples" -> "words_fts.examples"; else -> "words_fts" }
             val phrase = "\"" + clean.replace("\"", "\"\"") + "\""
             val args = listOf(phrase) + langArgs + listOf(count.toString())
             val sql = "SELECT $WORD_COLUMNS FROM words_fts JOIN words w ON w.rowid=words_fts.docid $WORD_FROM WHERE $column MATCH ?$constraints ORDER BY (c.code='en') DESC,w.word,w.id LIMIT ?"

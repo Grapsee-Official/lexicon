@@ -171,7 +171,7 @@ fun WordDetailProfileScreen(viewModel: LexiconViewModel) {
                                     "Bookmark word", tint = accent, modifier = Modifier.size(20.dp))
                             }
                         }
-                        Text(word.partOfSpeech.label(), color = if (dark) DarkHighlight else Color.White,
+                        Text(word.partOfSpeechLabel, color = if (dark) DarkHighlight else Color.White,
                             style = TextStyle(fontFamily = LongFontFamily, fontStyle = FontStyle.Italic, fontSize = 13.sp),
                             modifier = Modifier.clip(CircleShape).background(if (dark) DarkCard else BrandGreen)
                                 .padding(horizontal = 14.dp, vertical = 5.dp))
@@ -385,7 +385,7 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
                             .background(accent.copy(alpha = 0.20f))
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                     ) {
-                        Text(word.partOfSpeech.label(), color = fg, style = TextStyle(fontFamily = LongFontFamily, fontStyle = FontStyle.Italic, fontSize = 11.5.sp))
+                        Text(word.partOfSpeechLabel, color = fg, style = TextStyle(fontFamily = LongFontFamily, fontStyle = FontStyle.Italic, fontSize = 11.5.sp))
                     }
 
                     Text(
@@ -405,9 +405,9 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
         item(key = "meta_row") {
             val metas = listOf(
                 Triple(Icons.AutoMirrored.Outlined.MenuBook, "Language", word.language.substringBefore(" ")),
-                Triple(Icons.Outlined.Language, "Origin", word.originPeriod),
-                Triple(Icons.Outlined.StarOutline, "Frequency", word.frequency),
-                Triple(Icons.Outlined.AutoStories, "Level", word.level),
+                Triple(Icons.Outlined.Language, "Origin", word.originPeriod.ifBlank { "Not recorded" }),
+                Triple(Icons.Outlined.StarOutline, "Frequency", word.frequency.ifBlank { "Not recorded" }),
+                Triple(Icons.Outlined.AutoStories, "Level", word.level.ifBlank { "Not recorded" }),
             )
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val columns = if (maxWidth < 310.dp || androidx.compose.ui.platform.LocalConfiguration.current.fontScale >= 1.3f) 2 else 4
@@ -827,7 +827,7 @@ fun SearchResultsScreen(viewModel: LexiconViewModel) {
                                 .background(accent.copy(alpha = 0.22f))
                                 .padding(horizontal = 12.dp, vertical = 4.dp),
                         ) {
-                            Text(primaryWord.partOfSpeech.label(), color = fg, style = TextStyle(fontFamily = LongFontFamily, fontStyle = FontStyle.Italic, fontSize = 11.5.sp))
+                            Text(primaryWord.partOfSpeechLabel, color = fg, style = TextStyle(fontFamily = LongFontFamily, fontStyle = FontStyle.Italic, fontSize = 11.5.sp))
                         }
                     }
 
@@ -1066,7 +1066,7 @@ fun ExpandedExplorationScreen(viewModel: LexiconViewModel) {
 
     var query by remember { mutableStateOf("") }
     var showAll36 by remember(state.detailExpanded36) { mutableStateOf(state.detailExpanded36) }
-    val translations = remember(word.id) { LexiconData.translationsFor(word) }
+    val translations = remember(word.id, state.catalogInfo) { viewModel.translationsFor(word) }
     val churchRes = resolveCountrysideDrawable("ill_banner_church", isDark, "dictionary-panorama")
 
     LazyColumn(
@@ -1218,12 +1218,13 @@ fun ExpandedExplorationScreen(viewModel: LexiconViewModel) {
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(bg.copy(alpha = 0.65f))
                                     .border(1.dp, border, RoundedCornerShape(10.dp))
-                                    .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.TRANSLATION, tr.code), word) }
+                                    .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.TRANSLATION, tr.identity), word) }
                                     .heightIn(min = 44.dp)
                                     .padding(horizontal = 9.dp, vertical = 6.dp),
                             ) {
                                 Text("${tr.language} (${tr.code.uppercase()})", color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 9.sp))
                                 Text(tr.translated, color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 12.sp))
+                                if (tr.sense.isNotBlank()) Text(tr.sense, color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 10.sp))
                             }
                         }
                     }
@@ -1261,7 +1262,7 @@ fun ExpandedExplorationScreen(viewModel: LexiconViewModel) {
                             Icon(Icons.Outlined.History, contentDescription = null, tint = muted, modifier = Modifier.size(18.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(entry.word.lowercase(), color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 15.sp))
-                                Text("${entry.partOfSpeech.label()}  •  ${entry.phonetic}", color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontStyle = FontStyle.Italic, fontSize = 11.sp))
+                                Text("${entry.partOfSpeechLabel}  •  ${entry.phonetic}", color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontStyle = FontStyle.Italic, fontSize = 11.sp))
                             }
                             Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = muted, modifier = Modifier.size(18.dp))
                         }

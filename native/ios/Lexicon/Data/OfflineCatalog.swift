@@ -213,7 +213,7 @@ final class OfflineCatalog: @unchecked Sendable {
             for word in words(sql, args) where seen.insert(word.id).inserted { result.append(word) }
         }
         if scope != "Words" && result.count < count {
-            let column = scope == "Meanings" ? "definitions" : scope == "Examples" ? "examples" : "words_fts"
+            let column = scope == "Meanings" ? "words_fts.definitions" : scope == "Examples" ? "words_fts.examples" : "words_fts"
             let phrase = "\"" + clean.replacingOccurrences(of: "\"", with: "\"\"") + "\""
             let sql = "SELECT \(Self.columns) FROM words_fts JOIN words w ON w.rowid=words_fts.docid \(Self.joins) WHERE \(column) MATCH ?\(constraints) ORDER BY (c.code='en') DESC,w.word,w.id LIMIT ?"
             for word in words(sql, [phrase] + langArgs + [String(count)]) where seen.insert(word.id).inserted { result.append(word) }

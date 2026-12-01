@@ -205,9 +205,20 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     val list = state.studyLists.firstOrNull { it.id == page.key }
     val template = state.templates.firstOrNull { it.id == page.key }
     val idiom = LexiconData.idiomsAndPhrases.firstOrNull { it.id == page.key }
-    val translation = LexiconData.translationsFor(word).firstOrNull { it.code == page.key }
-    val entries = remember(page) {
-        if (page.kind in setOf(ChildKind.LANGUAGE, ChildKind.LANGUAGES))
+    val translation = remember(page, word.id, state.catalogInfo) {
+        if (page.kind == ChildKind.TRANSLATION)
+            vm.translationsFor(word).let { all -> all.firstOrNull { it.identity == page.key } ?: all.firstOrNull { it.code == page.key } }
+        else null
+    }
+    val catalogLanguage = state.catalogInfo?.languages?.firstOrNull { it.code == page.key }
+    val catalogWords = remember(page, state.catalogInfo) {
+        if (page.kind == ChildKind.LANGUAGE && catalogLanguage != null) vm.catalogWords(page.key, page.index, 100) else emptyList()
+    }
+    val sources = remember(page.kind, word.id, state.catalogInfo) {
+        if (page.kind in setOf(ChildKind.SOURCES, ChildKind.WORD_ACTIONS)) vm.wordSources(word) else emptyList()
+    }
+    val entries = remember(page, state.catalogInfo) {
+        if (state.catalogInfo == null && page.kind in setOf(ChildKind.LANGUAGE, ChildKind.LANGUAGES))
             LexiconData.dictionary.flatMap { entry -> LexiconData.translationsFor(entry).map { entry to it } }
         else emptyList()
     }
@@ -233,15 +244,16 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.HISTORY -> "Search history"
         ChildKind.TRANSLATION -> translation?.language ?: "Translation"
         ChildKind.LANGUAGES -> "Language library"
-        ChildKind.LANGUAGE -> entries.firstOrNull { it.second.code == page.key }?.second?.language ?: "Language"
+        ChildKind.LANGUAGE -> catalogLanguage?.name ?: entries.firstOrNull { it.second.code == page.key }?.second?.language ?: "Language"
+        ChildKind.SOURCES -> "Word sources"
     }
     val subtitle = when (page.kind) {
-        ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE, ChildKind.TRANSLATION, ChildKind.WORD_ACTIONS, ChildKind.ADD_TO_STUDY -> word.word
+        ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE, ChildKind.TRANSLATION, ChildKind.WORD_ACTIONS, ChildKind.ADD_TO_STUDY, ChildKind.SOURCES -> word.word
         ChildKind.NOTE -> note?.category?.label.orEmpty()
         ChildKind.STUDY_LIST, ChildKind.PRACTICE, ChildKind.EDIT_STUDY_LIST -> list?.let { it.completedWords.toString() + " of " + it.totalWords + " learned" }.orEmpty()
         ChildKind.TEMPLATE -> template?.category?.label.orEmpty()
         ChildKind.HISTORY -> "Return to words you have discovered."
-        ChildKind.LANGUAGES, ChildKind.LANGUAGE -> "Available offline word translations"
+        ChildKind.LANGUAGES, ChildKind.LANGUAGE -> if (state.catalogInfo != null) "Offline dictionary" else "Available offline word translations"
         ChildKind.COLLECTION -> "Your saved words"
         ChildKind.IDIOM, ChildKind.IDIOM_PASSAGE -> idiom?.phrase.orEmpty()
         else -> "Your private notebook"
@@ -255,7 +267,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.COLLECTION -> if (page.key == "Favorites") "ill_col_favorites" else "ill_col_bookmarks"
         ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE -> if (page.key == "Etymology") "ill_books_daisies" else "ill_hero_bridge"
         ChildKind.IDIOM, ChildKind.IDIOM_PASSAGE -> "ill_hero_bridge"
-        ChildKind.TRANSLATION, ChildKind.LANGUAGES, ChildKind.LANGUAGE -> "ill_hero_books"
+        ChildKind.TRANSLATION, ChildKind.LANGUAGES, ChildKind.LANGUAGE, ChildKind.SOURCES -> "ill_hero_books"
         else -> "ill_hero_cottage"
     }
     val ink = if (state.isDark) DarkForeground else DeepForest
@@ -346,6 +358,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 item { row("Write a word note", null, true) {
                     vm.openChild(ChildPage(ChildKind.NEW_NOTE, NoteCategory.WORD_NOTE.name, 1), word)
                 } }
+                if (sources.isNotEmpty()) item { row("Word sources", "Attribution and revision history", true) { vm.openChild(ChildPage(ChildKind.SOURCES), word) } }
                 if (vm.resolveWord(word.id) != null) item {
                     row("Add to study list", null, true) { vm.openChild(ChildPage(ChildKind.ADD_TO_STUDY), word) }
                 } else item { ChildParagraph("This entry is not currently available for offline study.", ink) }
@@ -533,27 +546,50 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 else {
                     item { ChildParagraph(translation.translated, ink) }
                     if (translation.transliteration.isNotBlank()) item { ChildParagraph(translation.transliteration, ink) }
+                    if (translation.sense.isNotBlank()) item { ChildParagraph(translation.sense, ink) }
                     item { row("Copy translation", null, false) { clipboard.setText(AnnotatedString(translation.translated)) } }
                     item { row("Look up translation", translation.translated, true) { vm.lookupSelectedText(translation.translated) } }
                     item { row("Save bilingual note", null, true) {
-                        vm.addNote(NoteCategory.WORD_NOTE, word.word + " — " + translation.language, translation.translated)
+                        vm.addNote(NoteCategory.WORD_NOTE, word.word + " — " + translation.language, listOf(translation.translated, translation.transliteration, translation.sense).filter { it.isNotBlank() }.joinToString("\n"))
                         vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
                     } }
                 }
             }
+            ChildKind.SOURCES -> {
+                if (sources.isEmpty()) item { ChildParagraph("No source page is recorded for this entry.", ink) }
+                else {
+                    item { ChildParagraph("Wiktionary contributors. Source pages include attribution and revision history.", ink) }
+                    sources.forEach { source -> item { row("Copy source link", source, false) { clipboard.setText(AnnotatedString(source)) } } }
+                }
+            }
             ChildKind.LANGUAGES -> {
-                item { ChildParagraph("Only translations present in the bundled library are listed. Full language packs are not installed.", ink) }
+                val info = state.catalogInfo
+                if (info != null) {
+                    item { ChildParagraph(if (info.developmentOnly) "Development catalog — partial coverage." else "Verified offline dictionary · " + info.wordCount + " entries.", ink) }
+                    info.languages.forEach { language -> item {
+                        row(language.name, language.wordCount.toString() + " entries", true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, language.code)) }
+                    } }
+                } else item { ChildParagraph(if (state.catalogLoading) "Checking the bundled dictionary." else "Starter translations only. A full catalog is not installed.", ink) }
                 entries.groupBy { it.second.code }.values.sortedBy { it.first().second.language }.forEach { group -> item {
                     val t = group.first().second
                     row(t.language, group.size.toString() + " available word translations", true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, t.code)) }
                 } }
             }
             ChildKind.LANGUAGE -> {
+                if (catalogLanguage != null) {
+                    if (catalogWords.isEmpty()) item { ChildParagraph("No entries are available on this page.", ink) }
+                    else item { ChildParagraph("Entries " + (page.index + 1) + "–" + (page.index + catalogWords.size) + " of " + catalogLanguage.wordCount, ink) }
+                    catalogWords.forEach { entry -> item { row(entry.word, entry.definitions.firstOrNull(), true) { vm.openWord(entry) } } }
+                    if (catalogWords.isNotEmpty() && page.index.toLong() + catalogWords.size < catalogLanguage.wordCount) item {
+                        row("Next page", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key, page.index + catalogWords.size)) }
+                    }
+                } else {
                 val matching = entries.filter { it.second.code == page.key }.sortedBy { it.first.word.lowercase() }
                 if (matching.isEmpty()) item { ChildParagraph("No translations are available for this language.", ink) }
                 matching.forEach { pair -> item {
-                    row(pair.first.word, pair.second.translated, true) { vm.openChild(ChildPage(ChildKind.TRANSLATION, pair.second.code), pair.first) }
+                    row(pair.first.word, pair.second.translated, true) { vm.openChild(ChildPage(ChildKind.TRANSLATION, pair.second.identity), pair.first) }
                 } }
+                }
             }
         }
     }
