@@ -264,6 +264,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             1 -> "Rewrite & Tone"
             2 -> "Proofreading"
             3 -> "Paraphrase & Clarity"
+            4 -> "Email & Professional Replies"
+            5 -> "Social & Message Composer"
+            6 -> "Creative Writing Desk"
             else -> "Writing Studio"
         }
         ChildKind.DRAFT_EDITOR -> "Draft Editor"
@@ -611,13 +614,18 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     vm.resolveWord(id)?.let { entry -> row(entry.word, "Word profile", true) { vm.openWord(entry) } }
                 } }
             }
-            ChildKind.WRITING_STUDIO -> if (page.index != 0) {
+            ChildKind.WRITING_STUDIO -> if (page.index in 4..6) {
+                item { GuidedWritingForm(vm, page.index, ink) }
+            } else if (page.index != 0) {
                 item { WritingRevisionForm(vm, page, ink) }
             } else {
                 item { row("New draft", "An empty page", true) { vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR)) } }
                 item { row("Rewrite & Tone", "Try a different register", true) { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 1)) } }
                 item { row("Proofreading", "Review spacing and punctuation", true) { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 2)) } }
                 item { row("Paraphrase & Clarity", "Simplify familiar phrases", true) { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 3)) } }
+                item { row("Email & professional replies", "Draft a reply beside the original", true) { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 4)) } }
+                item { row("Social & message composer", "Compose a message, reply, or caption", true) { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 5)) } }
+                item { row("Creative writing desk", "Shape a scene or character", true) { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 6)) } }
                 item { row("Quick templates", "Start from a writing prompt", true) { vm.navigate(ScreenRoute.QUICK_TEMPLATES) } }
                 item { row("Dictionary", "Find a more precise word", true) { vm.navigate(ScreenRoute.DICTIONARY_HOME) } }
                 state.notes.filter { it.category == NoteCategory.PERSONAL }.forEach { draft ->
@@ -1268,4 +1276,44 @@ private fun reviseDraft(text: String, mode: Int, friendly: Boolean): String {
     }
     return if (mode == 2) revision.replace(Regex(" {2,}"), " ")
         .replace(Regex(" +([,;!?])"), "$1").lines().joinToString("\n") { it.trimEnd() } else revision
+}
+
+@Composable
+private fun GuidedWritingForm(vm: LexiconViewModel, mode: Int, ink: Color) {
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    var original by rememberSaveable { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf("") }
+    val prompt = when (mode) {
+        4 -> "Acknowledge the message, answer its main question, and state a clear next step."
+        5 -> "Start with one clear thought. Read it aloud to check how it sounds."
+        else -> "Where does the scene take place? What does your character want, and what stands in their way?"
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (mode == 4) {
+            OutlinedTextField(original, { original = it.take(16_000) }, label = { Text("Incoming email") },
+                minLines = 3, maxLines = 10, modifier = Modifier.fillMaxWidth())
+            TextButton(onClick = { original = clipboard.getText()?.text?.take(16_000) ?: original }) { Text("Paste email") }
+        }
+        ChildParagraph(prompt, ink)
+        OutlinedTextField(draft, { draft = it.take(16_000) },
+            label = { Text(if (mode == 4) "Reply" else if (mode == 5) "Message or caption" else "Scene draft") },
+            minLines = 6, maxLines = 16, modifier = Modifier.fillMaxWidth())
+        Button(enabled = draft.isNotBlank(), onClick = { vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR, draft)) }) {
+            Text("Continue in Draft Editor")
+        }
+        TextButton(enabled = draft.isNotBlank(), onClick = {
+            vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, draft, index = 1))
+        }) { Text("Review tone") }
+        TextButton(enabled = draft.isNotBlank(), onClick = { clipboard.setText(AnnotatedString(draft)) }) { Text("Copy draft") }
+        if (mode != 6) {
+            TextButton(enabled = draft.isNotBlank(), onClick = {
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, draft)
+                }
+                context.startActivity(Intent.createChooser(intent, "Share draft"))
+            }) { Text("Share draft") }
+        }
+    }
 }

@@ -352,6 +352,9 @@ private struct ChildReadingScreen: View {
             case 1: return "Rewrite & Tone"
             case 2: return "Proofreading"
             case 3: return "Paraphrase & Clarity"
+            case 4: return "Email & Professional Replies"
+            case 5: return "Social & Message Composer"
+            case 6: return "Creative Writing Desk"
             default: return "Writing Studio"
             }
         case .draftEditor: return "Draft Editor"
@@ -491,7 +494,9 @@ private struct ChildReadingScreen: View {
         case .template: templateContent
         case .history: historyContent
         case .writingStudio:
-            if page.index == 0 { writingContents } else { WritingRevisionForm(page: page) }
+            if page.index == 0 { writingContents }
+            else if (4...6).contains(page.index) { GuidedWritingForm(mode: page.index) }
+            else { WritingRevisionForm(page: page) }
         case .draftEditor: WritingDraftForm(initial: page.key)
         case .conversation: ConversationTranslatorForm(voice: page.index == 1)
         case .translationStudio:
@@ -684,6 +689,9 @@ private struct ChildReadingScreen: View {
         link("Rewrite & Tone", "Try a different register") { vm.openChild(ChildPage(kind: .writingStudio, index: 1)) }
         link("Proofreading", "Review spacing and punctuation") { vm.openChild(ChildPage(kind: .writingStudio, index: 2)) }
         link("Paraphrase & Clarity", "Simplify familiar phrases") { vm.openChild(ChildPage(kind: .writingStudio, index: 3)) }
+        link("Email & professional replies", "Draft a reply beside the original") { vm.openChild(ChildPage(kind: .writingStudio, index: 4)) }
+        link("Social & message composer", "Compose a message, reply, or caption") { vm.openChild(ChildPage(kind: .writingStudio, index: 5)) }
+        link("Creative writing desk", "Shape a scene or character") { vm.openChild(ChildPage(kind: .writingStudio, index: 6)) }
         link("Quick templates", "Start from a writing prompt") { vm.navigate(to: .quickTemplates) }
         link("Dictionary", "Find a more precise word") { vm.navigate(to: .dictionaryHome) }
         ForEach(vm.notes.filter { $0.category == .personal }) { draft in
@@ -1659,6 +1667,46 @@ private struct WritingRevisionForm: View {
                 result.replaceSubrange(range, with: corrected)
             }
             return result
+        }
+    }
+}
+
+private struct GuidedWritingForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    let mode: Int
+    @State private var original = ""
+    @State private var draft = ""
+
+    private var prompt: String {
+        switch mode {
+        case 4: return "Acknowledge the message, answer its main question, and state a clear next step."
+        case 5: return "Start with one clear thought. Read it aloud to check how it sounds."
+        default: return "Where does the scene take place? What does your character want, and what stands in their way?"
+        }
+    }
+
+    var body: some View {
+        let empty = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        VStack(alignment: .leading, spacing: 12) {
+            if mode == 4 {
+                TextField("Incoming email", text: $original, axis: .vertical).lineLimit(3...10)
+                    .textFieldStyle(.roundedBorder)
+                    .onChange(of: original) { if $0.count > 16_000 { original = String($0.prefix(16_000)) } }
+                Button("Paste email") {
+                    if let text = UIPasteboard.general.string { original = String(text.prefix(16_000)) }
+                }
+            }
+            Text(prompt).font(.lexiconLong(15))
+            TextField(mode == 4 ? "Reply" : mode == 5 ? "Message or caption" : "Scene draft",
+                      text: $draft, axis: .vertical)
+                .lineLimit(6...16)
+                .textFieldStyle(.roundedBorder)
+                .onChange(of: draft) { if $0.count > 16_000 { draft = String($0.prefix(16_000)) } }
+            Button("Continue in Draft Editor") { vm.openChild(ChildPage(kind: .draftEditor, key: draft)) }
+                .buttonStyle(.borderedProminent).disabled(empty)
+            Button("Review tone") { vm.openChild(ChildPage(kind: .writingStudio, key: draft, index: 1)) }.disabled(empty)
+            Button("Copy draft") { UIPasteboard.general.string = draft }.disabled(empty)
+            if mode != 6 && !empty { ShareLink(item: draft) { Label("Share draft", systemImage: "square.and.arrow.up") } }
         }
     }
 }
