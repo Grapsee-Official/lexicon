@@ -894,7 +894,7 @@ fun SearchResultsScreen(viewModel: LexiconViewModel) {
                                         modifier = Modifier
                                             .clip(CircleShape)
                                             .background((if (isDark) accent else BrandGreen).copy(alpha = 0.18f))
-                                            .clickable(role = Role.Button) { viewModel.submitSearch(rw) }
+                                            .clickable(role = Role.Button) { viewModel.lookupCategoryTerm(rw) }
                                             .heightIn(min = 32.dp)
                                             .padding(horizontal = 11.dp, vertical = 6.dp),
                                         contentAlignment = Alignment.Center,
@@ -1069,7 +1069,7 @@ fun ExpandedExplorationScreen(viewModel: LexiconViewModel) {
                 isDark = isDark,
                 showFilter = true,
                 onFilterClick = { showAll36 = !showAll36 },
-                onSubmit = { if (query.isNotBlank()) viewModel.submitSearch(query) },
+                onSubmit = { if (query.isNotBlank()) viewModel.lookupCategoryTerm(query) },
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
@@ -1103,7 +1103,7 @@ fun ExpandedExplorationScreen(viewModel: LexiconViewModel) {
                                     .clip(CircleShape)
                                     .background(cardBg)
                                     .border(1.dp, border, CircleShape)
-                                    .clickable { viewModel.submitSearch(term) }
+                                    .clickable { viewModel.lookupCategoryTerm(term) }
                                     .padding(horizontal = 13.dp, vertical = 6.dp),
                             ) {
                                 Text(term, color = fg, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 11.5.sp))

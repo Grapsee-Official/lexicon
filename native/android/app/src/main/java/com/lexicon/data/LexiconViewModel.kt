@@ -24,6 +24,11 @@ data class ReadingContext(
     val categoryId: String,
     val collectionFilter: String,
     val expanded: Boolean,
+    val scope: String,
+    val language: String,
+    val partOfSpeech: String,
+    val difficulty: String,
+    val sort: String,
 )
 
 data class LexiconUiState(
@@ -114,7 +119,8 @@ class LexiconViewModel : ViewModel() {
     }
 
     private fun LexiconUiState.readingContext() = ReadingContext(
-        detailWord, searchQuery, selectedCategoryId, collectionFilter, detailExpanded36
+        detailWord, searchQuery, selectedCategoryId, collectionFilter, detailExpanded36,
+        searchScopeTab, filterLanguage, filterPos, filterDifficulty, filterSort
     )
 
     fun navigate(to: ScreenRoute, word: WordEntry? = null, expand36: Boolean = false,
@@ -179,6 +185,11 @@ class LexiconViewModel : ViewModel() {
                 searchQuery = reading?.query ?: s.searchQuery,
                 selectedCategoryId = reading?.categoryId ?: s.selectedCategoryId,
                 collectionFilter = reading?.collectionFilter ?: s.collectionFilter,
+                searchScopeTab = reading?.scope ?: s.searchScopeTab,
+                filterLanguage = reading?.language ?: s.filterLanguage,
+                filterPos = reading?.partOfSpeech ?: s.filterPos,
+                filterDifficulty = reading?.difficulty ?: s.filterDifficulty,
+                filterSort = reading?.sort ?: s.filterSort,
                 searchOpen = false,
                 detailExpanded36 = reading?.expanded ?: (prev == ScreenRoute.EXPANDED_EXPLORATION),
             )
@@ -216,11 +227,7 @@ class LexiconViewModel : ViewModel() {
         navigate(ScreenRoute.CATEGORY_DETAIL, categoryId = id)
     }
 
-    fun lookupCategoryTerm(term: String) {
-        _uiState.update { it.copy(searchScopeTab = "All", filterLanguage = "All Languages",
-            filterPos = "All Types", filterDifficulty = "Any Level", filterSort = "Relevance") }
-        submitSearch(term)
-    }
+    fun lookupCategoryTerm(term: String) = submitSearch(term, dictionaryLookup = true)
 
     fun openCollectionFilter(filter: String) {
         navigate(ScreenRoute.COLLECTIONS, collection = if (filter in setOf("All", "Favorites", "Bookmarks")) filter else "All")
@@ -290,9 +297,12 @@ class LexiconViewModel : ViewModel() {
         _uiState.update { it.copy(searchQuery = q) }
     }
 
-    fun submitSearch(query: String) {
+    fun submitSearch(query: String, dictionaryLookup: Boolean = false) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return
+        val previous = _uiState.value
+        if (dictionaryLookup) _uiState.update { it.copy(searchScopeTab = "All", filterLanguage = "All Languages",
+            filterPos = "All Types", filterDifficulty = "Any Level", filterSort = "Relevance") }
         addRecentSearch(trimmed)
         val topMatch = searchWords(trimmed, limit = 1).firstOrNull()
         _uiState.update { current ->
@@ -301,8 +311,10 @@ class LexiconViewModel : ViewModel() {
                 detailWord = topMatch ?: current.detailWord,
                 selectedWord = null,
                 route = ScreenRoute.SEARCH_RESULTS,
-                routeHistory = (current.routeHistory + current.route).takeLast(12),
-                readingHistory = (current.readingHistory + current.readingContext()).takeLast(12),
+                routeHistory = if (!dictionaryLookup && previous.route == ScreenRoute.SEARCH_RESULTS && previous.searchQuery == trimmed)
+                    previous.routeHistory else (previous.routeHistory + previous.route).takeLast(12),
+                readingHistory = if (!dictionaryLookup && previous.route == ScreenRoute.SEARCH_RESULTS && previous.searchQuery == trimmed)
+                    previous.readingHistory else (previous.readingHistory + previous.readingContext()).takeLast(12),
                 detailExpanded36 = false,
                 searchOpen = false,
                 activeTab = TabKey.DICTIONARY,

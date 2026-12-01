@@ -21,6 +21,11 @@ final class LexiconViewModel: ObservableObject {
         let categoryId: String
         let collectionFilter: String
         let expanded: Bool
+        let scope: String
+        let language: String
+        let partOfSpeech: String
+        let difficulty: String
+        let sort: String
     }
     private var readingHistory: [ReadingContext] = []
 
@@ -191,6 +196,14 @@ final class LexiconViewModel: ObservableObject {
         libraryArticleId = nil
     }
 
+    private func readingContext() -> ReadingContext {
+        ReadingContext(word: detailWord, query: searchQuery,
+                       categoryId: selectedCategoryId, collectionFilter: collectionFilter,
+                       expanded: detailExpanded36, scope: searchScopeTab,
+                       language: filterLanguage, partOfSpeech: filterPos,
+                       difficulty: filterDifficulty, sort: filterSort)
+    }
+
     func navigate(to target: ScreenRoute, word: WordEntry? = nil, expand36: Bool = false,
                   query: String? = nil, categoryId: String? = nil, collection: String? = nil) {
         closeLibrary()
@@ -208,9 +221,7 @@ final class LexiconViewModel: ObservableObject {
             nextTab = .more
         }
         routeHistory = Array((routeHistory + [route]).suffix(12))
-        let reading = ReadingContext(word: detailWord, query: searchQuery,
-                                     categoryId: selectedCategoryId, collectionFilter: collectionFilter,
-                                     expanded: detailExpanded36)
+        let reading = readingContext()
         readingHistory = Array((readingHistory + [reading]).suffix(12))
         if let query { searchQuery = query }
         if let categoryId { selectedCategoryId = categoryId }
@@ -252,6 +263,11 @@ final class LexiconViewModel: ObservableObject {
             searchQuery = reading.query
             selectedCategoryId = reading.categoryId
             collectionFilter = reading.collectionFilter
+            searchScopeTab = reading.scope
+            filterLanguage = reading.language
+            filterPos = reading.partOfSpeech
+            filterDifficulty = reading.difficulty
+            filterSort = reading.sort
         }
         detailExpanded36 = reading?.expanded ?? (prev == .expandedExploration)
         route = prev
@@ -278,12 +294,7 @@ final class LexiconViewModel: ObservableObject {
     }
 
     func lookupCategoryTerm(_ term: String) {
-        searchScopeTab = "All"
-        filterLanguage = "All Languages"
-        filterPos = "All Types"
-        filterDifficulty = "Any Level"
-        filterSort = "Relevance"
-        submitSearch(term)
+        submitSearch(term, dictionaryLookup: true)
     }
 
     func openCollectionFilter(_ filter: String) {
@@ -334,13 +345,29 @@ final class LexiconViewModel: ObservableObject {
         searchOpen = false
     }
 
-    func submitSearch(_ query: String) {
+    func submitSearch(_ query: String, dictionaryLookup: Bool = false) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        let previous = readingContext()
+        if dictionaryLookup {
+            searchScopeTab = "All"
+            filterLanguage = "All Languages"
+            filterPos = "All Types"
+            filterDifficulty = "Any Level"
+            filterSort = "Relevance"
+        }
         addRecentSearch(trimmed)
         let top = searchWords(trimmed, limit: 1).first
         selectedWord = nil
+        if !dictionaryLookup && route == .searchResults && previous.query == trimmed {
+            searchQuery = trimmed
+            if let top { detailWord = top }
+            detailExpanded36 = false
+            searchOpen = false
+            return
+        }
         navigate(to: .searchResults, word: top, query: trimmed)
+        if !readingHistory.isEmpty { readingHistory[readingHistory.count - 1] = previous }
     }
 
     func searchFilterOptions(_ which: String) -> [String] {

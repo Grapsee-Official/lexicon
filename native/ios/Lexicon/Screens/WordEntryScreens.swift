@@ -599,7 +599,7 @@ struct SearchResultsScreen: View {
 
                                 ResultWordWrap(spacing: 6) {
                                     ForEach(w.relatedWords, id: \.self) { rw in
-                                        Button { vm.submitSearch(rw) } label: {
+                                        Button { vm.lookupCategoryTerm(rw) } label: {
                                             Text(rw).font(.lexiconBody(10.5))
                                                 .foregroundStyle(p.foreground)
                                                 .padding(.horizontal, 11).padding(.vertical, 6)
@@ -792,7 +792,7 @@ struct ExpandedExplorationScreen: View {
                 CountrysideSearchPill(
                     text: $query,
                     placeholder: "Search for a word...",
-                    onSubmit: { if !query.isEmpty { vm.submitSearch(query) } },
+                    onSubmit: { if !query.isEmpty { vm.lookupCategoryTerm(query) } },
                     showFilter: true,
                     onFilterClick: { showAll36.toggle() }
                 )
@@ -813,7 +813,7 @@ struct ExpandedExplorationScreen: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 7) {
                                 ForEach(vm.popularSearches, id: \.self) { term in
-                                    Button { vm.submitSearch(term) } label: {
+                                    Button { vm.lookupCategoryTerm(term) } label: {
                                         Text(term)
                                             .font(.lexiconBody(11.5))
                                             .foregroundStyle(p.foreground)
