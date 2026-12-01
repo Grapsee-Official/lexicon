@@ -218,10 +218,10 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                 )
                 val cards = listOf(
                     QuadCollectionSpec("Favorites", "${state.favoriteWordIds.size} words", Icons.Outlined.FavoriteBorder, "ill_col_favorites") {
-                        viewModel.setCollectionFilter("Favorites")
+                        viewModel.openChild(ChildPage(ChildKind.COLLECTION, "Favorites"))
                     },
                     QuadCollectionSpec("Bookmarks", "${state.savedWordIds.size} words", Icons.Outlined.BookmarkBorder, "ill_col_bookmarks") {
-                        viewModel.setCollectionFilter("Bookmarks")
+                        viewModel.openChild(ChildPage(ChildKind.COLLECTION, "Bookmarks"))
                     },
                     QuadCollectionSpec("My Notes", "${state.notes.size} notes", Icons.Outlined.Description, "ill_col_notes") {
                         viewModel.navigate(ScreenRoute.MY_NOTES)
@@ -1769,7 +1769,7 @@ fun SearchDiscoveryScreen(viewModel: LexiconViewModel) {
                             if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(border))
                             Column(
                                 modifier = Modifier.fillMaxWidth()
-                                    .clickable(role = Role.Button) { viewModel.submitSearch(ip.phrase) }
+                                    .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.IDIOM, ip.id)) }
                                     .padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(3.dp),
                             ) {

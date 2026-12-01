@@ -148,7 +148,7 @@ enum class ScreenRoute {
 }
 
 
-enum class ChildKind { WORD_SECTION, WORD_PASSAGE, NOTE, NOTE_EDITOR, STUDY_LIST, PRACTICE, TEMPLATE, TEMPLATE_DRAFT, HISTORY, TRANSLATION, LANGUAGES, LANGUAGE }
+enum class ChildKind { WORD_SECTION, WORD_PASSAGE, NOTE, NOTE_EDITOR, STUDY_LIST, PRACTICE, TEMPLATE, TEMPLATE_DRAFT, HISTORY, TRANSLATION, LANGUAGES, LANGUAGE, COLLECTION, IDIOM, IDIOM_PASSAGE }
 data class ChildPage(val kind: ChildKind, val key: String = "", val index: Int = 0)
 
 fun WordEntry.sectionItems(section: String): List<String> = when (section) {

@@ -83,10 +83,10 @@ struct CollectionsHubScreen: View {
                     )
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 260 : 165), spacing: 8)], spacing: 8) {
                         collectionQuadCard(title: "Favorites", count: "\(vm.favoriteWordIds.count) words", icon: "heart", art: "ill-col-favorites", p: p) {
-                            filter = "Favorites"
+                            vm.openChild(ChildPage(kind: .collection, key: "Favorites"))
                         }
                         collectionQuadCard(title: "Bookmarks", count: "\(vm.savedWordIds.count) words", icon: "bookmark", art: "ill-col-bookmarks", p: p) {
-                            filter = "Bookmarks"
+                            vm.openChild(ChildPage(kind: .collection, key: "Bookmarks"))
                         }
                         collectionQuadCard(title: "My Notes", count: "\(vm.notes.count) notes", icon: "doc.text", art: "ill-col-notes", p: p) {
                             vm.navigate(to: .myNotes)
@@ -1372,7 +1372,7 @@ struct SearchDiscoveryScreen: View {
                             }
                             ForEach(Array(idioms.enumerated()), id: \.element.id) { idx, ip in
                                 if idx > 0 { Rectangle().fill(p.border).frame(height: 1) }
-                                Button { vm.submitSearch(ip.phrase) } label: {
+                                Button { vm.openChild(ChildPage(kind: .idiom, key: ip.id)) } label: {
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text("\(ip.phrase) (\(ip.kind))").font(.lexiconDisplay(14)).foregroundStyle(p.foreground)
                                         Text(ip.meaning).font(.lexiconBody(11)).foregroundStyle(p.mutedForeground)

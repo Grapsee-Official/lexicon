@@ -302,12 +302,16 @@ private struct ChildReadingScreen: View {
     private var note: NoteItem? { vm.notes.first { $0.id == page.key } }
     private var list: StudyListItem? { vm.studyLists.first { $0.id == page.key } }
     private var template: VocabTemplate? { vm.templates.first { $0.id == page.key } }
+    private var idiom: IdiomPhrase? { LexiconData.idiomsAndPhrases.first { $0.id == page.key } }
     private var translation: WordTranslation? { LexiconData.translationsFor(word).first { $0.code == page.key } }
     private var entries: [(WordEntry, WordTranslation)] {
         LexiconData.dictionary.flatMap { entry in LexiconData.translationsFor(entry).map { (entry, $0) } }
     }
     private var heading: String {
         switch page.kind {
+        case .collection: return page.key
+        case .idiom: return idiom?.phrase ?? "Idiom"
+        case .idiomPassage: return page.index == 0 ? "Meaning" : "Usage example"
         case .wordSection: return page.key
         case .wordPassage: return "\(page.key) · \(page.index + 1)"
         case .note: return note?.title ?? "Note"
@@ -330,6 +334,8 @@ private struct ChildReadingScreen: View {
         case .template: return template?.category.rawValue ?? ""
         case .history: return "Return to words you have discovered."
         case .languages, .language: return "Available offline word translations"
+        case .collection: return "Your saved words"
+        case .idiom, .idiomPassage: return idiom?.phrase ?? ""
         default: return "Your private notebook"
         }
     }
@@ -366,6 +372,9 @@ private struct ChildReadingScreen: View {
 
     @ViewBuilder private var contents: some View {
         switch page.kind {
+        case .collection: collectionContent
+        case .idiom: idiomContent
+        case .idiomPassage: idiomPassageContent
         case .wordSection: sectionContent
         case .wordPassage: passageContent
         case .note: noteContent
@@ -380,6 +389,33 @@ private struct ChildReadingScreen: View {
         }
     }
 
+    @ViewBuilder private var collectionContent: some View {
+        let ids = page.key == "Favorites" ? vm.favoriteWordIds : vm.savedWordIds
+        if ids.isEmpty { paragraph("Your collection is empty. Save words from their profiles.") }
+        ForEach(ids, id: \.self) { id in
+            if let entry = LexiconData.getWordById(id) {
+                link(entry.word, entry.definitions.first) { vm.openWord(entry) }
+            }
+        }
+    }
+    @ViewBuilder private var idiomContent: some View {
+        if let idiom {
+            paragraph(idiom.kind)
+            link("Meaning", idiom.meaning) { vm.openChild(ChildPage(kind: .idiomPassage, key: idiom.id, index: 0)) }
+            link("Usage example", idiom.example) { vm.openChild(ChildPage(kind: .idiomPassage, key: idiom.id, index: 1)) }
+        } else { paragraph("This phrase is unavailable.") }
+    }
+    @ViewBuilder private var idiomPassageContent: some View {
+        if let idiom {
+            let passage = page.index == 0 ? idiom.meaning : idiom.example
+            paragraph(passage)
+            link("Copy passage", trailing: false) { UIPasteboard.general.string = passage }
+            link("Save to notes") {
+                vm.addNote(category: .wordNote, title: idiom.phrase, body: passage)
+                if let created = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: created.id)) }
+            }
+        } else { paragraph("This phrase is unavailable.") }
+    }
     @ViewBuilder private var sectionContent: some View {
         let passages = word.sectionItems(page.key)
         if passages.isEmpty { paragraph("No \(page.key.lowercased()) are available for this word.") }

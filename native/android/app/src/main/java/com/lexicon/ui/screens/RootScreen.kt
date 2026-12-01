@@ -199,6 +199,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     val note = state.notes.firstOrNull { it.id == page.key }
     val list = state.studyLists.firstOrNull { it.id == page.key }
     val template = state.templates.firstOrNull { it.id == page.key }
+    val idiom = LexiconData.idiomsAndPhrases.firstOrNull { it.id == page.key }
     val translation = LexiconData.translationsFor(word).firstOrNull { it.code == page.key }
     val entries = remember(page) {
         if (page.kind in setOf(ChildKind.LANGUAGE, ChildKind.LANGUAGES))
@@ -206,6 +207,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         else emptyList()
     }
     val title = when (page.kind) {
+        ChildKind.COLLECTION -> page.key
+        ChildKind.IDIOM -> idiom?.phrase ?: "Idiom"
+        ChildKind.IDIOM_PASSAGE -> if (page.index == 0) "Meaning" else "Usage example"
         ChildKind.WORD_SECTION -> page.key
         ChildKind.WORD_PASSAGE -> page.key + " · " + (page.index + 1)
         ChildKind.NOTE -> note?.title ?: "Note"
@@ -226,6 +230,8 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.TEMPLATE -> template?.category?.label.orEmpty()
         ChildKind.HISTORY -> "Return to words you have discovered."
         ChildKind.LANGUAGES, ChildKind.LANGUAGE -> "Available offline word translations"
+        ChildKind.COLLECTION -> "Your saved words"
+        ChildKind.IDIOM, ChildKind.IDIOM_PASSAGE -> idiom?.phrase.orEmpty()
         else -> "Your private notebook"
     }
     val art = when (page.kind) {
@@ -251,6 +257,34 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 forceStacked = true)
         }
         when (page.kind) {
+            ChildKind.COLLECTION -> {
+                val ids = if (page.key == "Favorites") state.favoriteWordIds else state.savedWordIds
+                if (ids.isEmpty()) item { ChildParagraph("Your collection is empty. Save words from their profiles.", ink) }
+                ids.forEach { id -> item {
+                    val entry = LexiconData.getWordById(id)
+                    if (entry != null) row(entry.word, entry.definitions.firstOrNull(), true) { vm.openWord(entry) }
+                } }
+            }
+            ChildKind.IDIOM -> {
+                if (idiom == null) item { ChildParagraph("This phrase is unavailable.", ink) }
+                else {
+                    item { ChildParagraph(idiom.kind, ink) }
+                    item { row("Meaning", idiom.meaning, true) { vm.openChild(ChildPage(ChildKind.IDIOM_PASSAGE, idiom.id, 0)) } }
+                    item { row("Usage example", idiom.example, true) { vm.openChild(ChildPage(ChildKind.IDIOM_PASSAGE, idiom.id, 1)) } }
+                }
+            }
+            ChildKind.IDIOM_PASSAGE -> {
+                if (idiom == null) item { ChildParagraph("This phrase is unavailable.", ink) }
+                else {
+                    val passage = if (page.index == 0) idiom.meaning else idiom.example
+                    item { ChildParagraph(passage, ink) }
+                    item { row("Copy passage", null, false) { clipboard.setText(AnnotatedString(passage)) } }
+                    item { row("Save to notes", null, true) {
+                        vm.addNote(NoteCategory.WORD_NOTE, idiom.phrase, passage)
+                        vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
+                    } }
+                }
+            }
             ChildKind.WORD_SECTION -> {
                 val passages = word.sectionItems(page.key)
                 if (passages.isEmpty()) item { ChildParagraph("No " + page.key.lowercase() + " are available for this word.", ink) }

@@ -509,11 +509,11 @@ struct SearchResultsScreen: View {
                                 .foregroundStyle(p.mutedForeground)
                         }
                         ForEach(idioms, id: \.id) { phrase in
-                            VStack(alignment: .leading, spacing: 4) {
+                            Button { vm.openChild(ChildPage(kind: .idiom, key: phrase.id)) } label: { VStack(alignment: .leading, spacing: 4) {
                                 Text(phrase.phrase).font(.lexiconDisplay(16)).foregroundStyle(p.foreground)
                                 Text(phrase.meaning).font(.lexiconBody(13)).foregroundStyle(p.mutedForeground)
                                 Text(phrase.example).font(.lexiconLong(13).italic()).foregroundStyle(p.mutedForeground)
-                            }
+                            }.frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(.plain)
                         }
                     }
                     .padding(16)
@@ -591,7 +591,7 @@ struct SearchResultsScreen: View {
 
                         if !w.relatedWords.isEmpty {
                             VStack(alignment: .leading, spacing: 6) {
-                                Button { vm.openWordExpanded(w) } label: {
+                                Button { vm.openChild(ChildPage(kind: .wordSection, key: "Related Words"), word: w) } label: {
                                     HStack {
                                         BotanicalSprig(color: p.highlight).frame(width: 15, height: 15)
                                         Text("Related Words").font(.lexiconDisplay(14.5)).foregroundStyle(p.foreground)

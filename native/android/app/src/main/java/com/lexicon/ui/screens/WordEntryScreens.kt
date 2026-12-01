@@ -750,7 +750,7 @@ fun SearchResultsScreen(viewModel: LexiconViewModel) {
                             style = TextStyle(fontFamily = BodyFontFamily, fontSize = 13.sp))
                     }
                     matchingIdioms.forEach { phrase ->
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.IDIOM, phrase.id)) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(phrase.phrase, color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 16.sp))
                             Text(phrase.meaning, color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 13.sp))
                             Text(phrase.example, color = muted, style = TextStyle(fontFamily = LongFontFamily, fontSize = 13.sp, fontStyle = FontStyle.Italic))
@@ -888,7 +888,7 @@ fun SearchResultsScreen(viewModel: LexiconViewModel) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { viewModel.openWordExpanded(primaryWord) },
+                                    .clickable { viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, "Related Words"), primaryWord) },
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
