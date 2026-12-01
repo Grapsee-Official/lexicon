@@ -249,18 +249,25 @@ jobs:
                 sleep 3
                 for attempt in 1 2 3 4; do
                   sleep 2
-                  xcrun simctl io "$DEVICE" screenshot "qa-captures/ios/$mode-$screen.png"
-                  if "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py "qa-captures/ios/$mode-$screen.png"; then
-                    valid=1
-                    break
+                  capture="qa-captures/ios/$mode-$screen.png"
+                  xcrun simctl io "$DEVICE" screenshot "$capture"
+                  if ! "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py "$capture"; then
+                    echo "::warning::iOS $mode/$screen invalid frame on launch $launch_attempt, capture $attempt"
+                    continue
                   fi
-                  echo "::warning::iOS $mode/$screen blank on launch $launch_attempt, capture $attempt"
+                  if [ "$mode/$screen" = light/home ] &&
+                     ! "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_home_bookplate_geometry.py "$capture"; then
+                    echo "::warning::iOS light Home is not ready on launch $launch_attempt, capture $attempt"
+                    continue
+                  fi
+                  valid=1
+                  break
                 done
                 if [ "$valid" = 1 ]; then break; fi
-                echo "::warning::Relaunching the iOS screen after persistent blank frames"
+                echo "::warning::Relaunching the iOS screen after invalid frames"
               done
               if [ "$valid" != 1 ]; then
-                echo "::error::iOS $mode/$screen remained blank after 2 fresh launches"
+                echo "::error::iOS $mode/$screen failed capture validation after 3 launches"
                 xcrun simctl spawn "$DEVICE" log show --last 20s \
                   --style compact --predicate 'process == "Lexicon"' \
                   | tail -90 || true
