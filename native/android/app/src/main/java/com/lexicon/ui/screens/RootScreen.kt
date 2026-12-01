@@ -22,6 +22,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
@@ -49,11 +51,6 @@ import com.lexicon.ui.theme.OldWoodGold
 import com.lexicon.ui.theme.BrandGreen
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
@@ -93,6 +90,13 @@ fun RootScreen(viewModel: LexiconViewModel) {
     val route = state.route
     val isHome = route == ScreenRoute.HOME && state.childPage == null
     val bg = if (state.isDark) DarkBackground else if (isHome) WarmCream else Color(0xFFF3EBDD)
+    val pageStates = rememberSaveableStateHolder()
+    val livePages = state.readingHistory.map { it.pageId }.toSet() + state.pageId
+    var retainedPages by remember { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(livePages) {
+        (retainedPages - livePages).forEach { pageStates.removeState(it) }
+        retainedPages = livePages
+    }
 
     BackHandler(enabled = state.routeHistory.isNotEmpty()) {
         viewModel.navigateBack()
@@ -109,16 +113,14 @@ fun RootScreen(viewModel: LexiconViewModel) {
             CountrysideMaterialOverlay(isDark = state.isDark, modifier = Modifier.fillMaxSize())
         }
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        AnimatedContent(
-            targetState = route to state.childPage,
-            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(150)) },
-            contentKey = { it },
-            modifier = Modifier.weight(1f).then(if (isHome) Modifier else Modifier.widthIn(max = 640.dp)).fillMaxWidth(),
-            label = "routeTransition",
-        ) { (currentRoute, child) ->
+        // Keep each real history entry's native scroll and saveable form state.
+        // Avoid animating an outgoing screen against the incoming mutable word.
+        Box(Modifier.weight(1f).then(if (isHome) Modifier else Modifier.widthIn(max = 640.dp)).fillMaxWidth()) {
+            pageStates.SaveableStateProvider(state.pageId) {
+            val child = state.childPage
             if (child != null) {
-                androidx.compose.runtime.key(child, state.detailWord.id) { ChildReadingScreen(viewModel, child) }
-            } else when (currentRoute) {
+                ChildReadingScreen(viewModel, child)
+            } else when (route) {
                 ScreenRoute.HOME -> HomeScreen(viewModel = viewModel)
                 ScreenRoute.DICTIONARY_HOME -> DictionaryHomeScreen(viewModel = viewModel)
                 ScreenRoute.CATEGORY_DIRECTORY -> CategoryDirectoryScreen(viewModel)
@@ -139,6 +141,7 @@ fun RootScreen(viewModel: LexiconViewModel) {
                 ) {
                     MoreScreen(viewModel = viewModel)
                 }
+            }
             }
         }
 

@@ -33,11 +33,13 @@ data class ReadingContext(
     val tab: TabKey,
     val draft: String,
     val browse: BrowseState,
+    val pageId: String,
 )
 
 data class LexiconUiState(
     val activeTab: TabKey = TabKey.HOME,
     val route: ScreenRoute = ScreenRoute.HOME,
+    val pageId: String = java.util.UUID.randomUUID().toString(),
     val routeHistory: List<ScreenRoute> = emptyList(),
     val readingHistory: List<ReadingContext> = emptyList(),
     val childPage: ChildPage? = null,
@@ -127,7 +129,7 @@ class LexiconViewModel : ViewModel() {
     private fun LexiconUiState.readingContext() = ReadingContext(
         detailWord, searchQuery, selectedCategoryId, collectionFilter, detailExpanded36,
         searchScopeTab, filterLanguage, filterPos, filterDifficulty, filterSort,
-        childPage, activeTab, discoveryDraft, browse
+        childPage, activeTab, discoveryDraft, browse, pageId
     )
 
     /** Child pages retain the parent route, tab, query and selected word. */
@@ -135,6 +137,7 @@ class LexiconViewModel : ViewModel() {
         _uiState.update { s ->
             if (s.childPage == page && (word == null || word.id == s.detailWord.id)) s else s.copy(
                 childPage = page, detailWord = word ?: s.detailWord,
+                pageId = java.util.UUID.randomUUID().toString(),
                 routeHistory = s.routeHistory + s.route,
                 readingHistory = s.readingHistory + s.readingContext(),
                 searchOpen = false, selectedWord = null,
@@ -168,6 +171,7 @@ class LexiconViewModel : ViewModel() {
             s.copy(
                 activeTab = nextTab,
                 route = to,
+                pageId = java.util.UUID.randomUUID().toString(),
                 childPage = null,
                 routeHistory = (s.routeHistory + s.route),
                 readingHistory = (s.readingHistory + s.readingContext()),
@@ -198,6 +202,7 @@ class LexiconViewModel : ViewModel() {
             }
             s.copy(
                 route = prev,
+                pageId = reading?.pageId ?: java.util.UUID.randomUUID().toString(),
                 activeTab = reading?.tab ?: previousTab,
                 childPage = reading?.childPage,
                 discoveryDraft = reading?.draft ?: s.discoveryDraft,
@@ -238,6 +243,7 @@ class LexiconViewModel : ViewModel() {
             it.copy(
                 activeTab = tab,
                 route = targetRoute,
+                pageId = if (it.activeTab == tab && it.route == targetRoute && it.childPage == null && it.routeHistory.isEmpty()) it.pageId else java.util.UUID.randomUUID().toString(),
                 childPage = null,
                 routeHistory = emptyList(),
                 readingHistory = emptyList(),
@@ -361,6 +367,7 @@ class LexiconViewModel : ViewModel() {
                 detailWord = topMatch ?: current.detailWord,
                 selectedWord = null,
                 route = ScreenRoute.SEARCH_RESULTS,
+                pageId = if (!dictionaryLookup && previous.childPage == null && previous.route == ScreenRoute.SEARCH_RESULTS && previous.searchQuery == trimmed) previous.pageId else java.util.UUID.randomUUID().toString(),
                 childPage = null,
                 routeHistory = if (!dictionaryLookup && previous.childPage == null && previous.route == ScreenRoute.SEARCH_RESULTS && previous.searchQuery == trimmed)
                     previous.routeHistory else (previous.routeHistory + previous.route),

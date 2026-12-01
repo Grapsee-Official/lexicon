@@ -26,6 +26,8 @@ final class NavigationHarness {
     var route: ScreenRoute = .home
     var routeHistory: [ScreenRoute] = []
     var childPage: ChildPage? = nil
+    var pageId = UUID()
+    var readingAnchors: [UUID: String] = [:]
     var browse = BrowseState()
     var detailWord = word("initial")
     var selectedWord: WordEntry? = nil
@@ -62,15 +64,20 @@ vm.filterPos = "Noun"
 vm.filterDifficulty = "Advanced"
 vm.filterSort = "Alphabetical"
 vm.navigate(to: .searchResults, word: word("alpha"), query: "alpha")
+let resultId = vm.pageId
 vm.openChild(page(.wordSection, "Synonyms"))
+let sectionId = vm.pageId
+vm.rememberReadingAnchor("second-row", for: sectionId)
 vm.openChild(page(.wordPassage, "Synonyms", 2))
+let passageId = vm.pageId
+require(Set([resultId, sectionId, passageId]).count == 3, "unique visit identities")
 vm.navigate(to: .wordDetail, word: word("beta"))
 vm.navigateBack()
-require(vm.childPage == page(.wordPassage, "Synonyms", 2) && vm.detailWord.id == "alpha", "passage and word restored")
+require(vm.childPage == page(.wordPassage, "Synonyms", 2) && vm.detailWord.id == "alpha" && vm.pageId == passageId, "passage and word restored")
 vm.navigateBack()
-require(vm.childPage == page(.wordSection, "Synonyms"), "section restored")
+require(vm.childPage == page(.wordSection, "Synonyms") && vm.pageId == sectionId && vm.readingAnchor(for: sectionId) == "second-row", "section and anchor restored")
 vm.navigateBack()
-require(vm.route == .searchResults && vm.childPage == nil && vm.searchQuery == "alpha", "search result restored")
+require(vm.route == .searchResults && vm.childPage == nil && vm.searchQuery == "alpha" && vm.pageId == resultId && vm.readingAnchor(for: sectionId) == nil, "search result restored and popped anchor evicted")
 vm.navigateBack()
 require(vm.route == .searchDiscovery && vm.activeTab == .search && vm.discoveryDraft == "search draft", "search parent restored")
 require(vm.searchScopeTab == "Meanings" && vm.filterLanguage == "English" && vm.filterPos == "Noun" && vm.filterDifficulty == "Advanced" && vm.filterSort == "Alphabetical", "filters restored")

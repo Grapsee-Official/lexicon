@@ -204,7 +204,7 @@ struct ContentView: View {
         if vm.libraryOpen {
             LibraryReadingScreen()
         } else if let child = vm.childPage {
-            ChildReadingScreen(page: child).id(child)
+            ChildReadingScreen(page: child, pageId: vm.pageId).id(vm.pageId)
         } else {
             switch vm.route {
         case .home:
@@ -295,6 +295,8 @@ struct ContentView: View {
 /// Full-height native children share the original countryside visual system.
 private struct ChildReadingScreen: View {
     let page: ChildPage
+    let pageId: UUID
+    @State private var didRestoreAnchor = false
     @EnvironmentObject private var vm: LexiconViewModel
     @Environment(\.colorScheme) private var scheme
     @State private var confirmation: String? = nil
@@ -362,14 +364,33 @@ private struct ChildReadingScreen: View {
         }
     }
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 CountrysideHeroHeader(title: heading, subtitle: subtitle, illustrationBase: illustration,
                     onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onBack: { vm.navigateBack() },
                     showHistory: ![.history, .noteEditor, .templateDraft, .newNote, .newStudyList, .newTemplate, .editStudyList, .editTemplate].contains(page.kind), forceStacked: true, preserveComposition: true)
+                    .readingAnchor("header")
                 VStack(alignment: .leading, spacing: 10) { contents }.padding(.horizontal, 18)
             }.padding(.bottom, 24)
+        }
+        .coordinateSpace(name: "child-reading-scroll")
+        .onAppear {
+            guard !didRestoreAnchor else { return }
+            let saved = vm.readingAnchor(for: pageId)
+            DispatchQueue.main.async {
+                if let saved { proxy.scrollTo(saved, anchor: .top) }
+                didRestoreAnchor = true
+            }
+        }
+        .onPreferenceChange(ChildReadingAnchorKey.self) { positions in
+            guard didRestoreAnchor else { return }
+            if let top = positions.filter({ $0.value.maxY > 0 })
+                .min(by: { $0.value.minY < $1.value.minY })?.key {
+                vm.rememberReadingAnchor(top, for: pageId)
+            }
+        }
         }
         .alert(confirmationTitle,
                isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } })) {
@@ -630,6 +651,7 @@ private struct ChildReadingScreen: View {
         Text(value).font(.lexiconLong(17)).foregroundStyle(p.foreground)
             .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
+            .readingAnchor("passage:" + value)
     }
     private func link(_ title: String, _ subtitle: String? = nil, trailing: Bool = true,
                       action: @escaping () -> Void) -> some View {
@@ -649,6 +671,26 @@ private struct ChildReadingScreen: View {
                         in: RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(p.border, lineWidth: 1))
         }.buttonStyle(.plain)
+            .readingAnchor("link:" + title + "|" + (subtitle ?? ""))
+    }
+}
+
+// Anchors preserve the reading place when iOS 16 recreates a parent view.
+// The shared coordinate space is confined to each reader.
+private struct ChildReadingAnchorKey: PreferenceKey {
+    static var defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { first, _ in first })
+    }
+}
+private extension View {
+    func readingAnchor(_ id: String) -> some View {
+        self.id(id).background {
+            GeometryReader { geometry in
+                Color.clear.preference(key: ChildReadingAnchorKey.self,
+                    value: [id: geometry.frame(in: .named("child-reading-scroll"))])
+            }
+        }
     }
 }
 

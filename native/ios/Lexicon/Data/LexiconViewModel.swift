@@ -30,9 +30,12 @@ final class LexiconViewModel: ObservableObject {
         let tab: LexiconTab
         let draft: String
         let browse: BrowseState
+        let pageId: UUID
     }
     private var readingHistory: [ReadingContext] = []
     @Published var childPage: ChildPage? = nil
+    @Published private(set) var pageId = UUID()
+    private var readingAnchors: [UUID: String] = [:]
     @Published var browse = BrowseState()
 
     @Published var selectedWord: WordEntry? = nil
@@ -191,6 +194,8 @@ final class LexiconViewModel: ObservableObject {
         childPage = nil
         routeHistory = []
         readingHistory = []
+        readingAnchors.removeAll()
+        pageId = UUID()
         libraryOpen = true
         activeTab = .home
         route = .home
@@ -211,7 +216,7 @@ final class LexiconViewModel: ObservableObject {
                        expanded: detailExpanded36, scope: searchScopeTab,
                        language: filterLanguage, partOfSpeech: filterPos,
                        difficulty: filterDifficulty, sort: filterSort,
-                       childPage: childPage, tab: activeTab, draft: discoveryDraft, browse: browse)
+                       childPage: childPage, tab: activeTab, draft: discoveryDraft, browse: browse, pageId: pageId)
     }
 
     func openChild(_ page: ChildPage, word: WordEntry? = nil) {
@@ -220,6 +225,7 @@ final class LexiconViewModel: ObservableObject {
         readingHistory.append(readingContext())
         if let word { detailWord = word }
         childPage = page
+        pageId = UUID()
         selectedWord = nil
         searchOpen = false
     }
@@ -244,6 +250,7 @@ final class LexiconViewModel: ObservableObject {
         let reading = readingContext()
         readingHistory.append(reading)
         childPage = nil
+        pageId = UUID()
         if let query { searchQuery = query }
         if let categoryId { selectedCategoryId = categoryId }
         if let collection { collectionFilter = collection }
@@ -270,6 +277,8 @@ final class LexiconViewModel: ObservableObject {
         let prev = routeHistory.last ?? .home
         if !routeHistory.isEmpty { routeHistory.removeLast() }
         let reading = readingHistory.popLast()
+        readingAnchors.removeValue(forKey: pageId)
+        pageId = reading?.pageId ?? UUID()
         switch prev {
         case .home: activeTab = .home
         case .dictionaryHome, .categoryDirectory, .categoryDetail, .wordOfTheDay, .wordDetail, .searchResults, .expandedExploration:
@@ -303,6 +312,8 @@ final class LexiconViewModel: ObservableObject {
         activeTab = tab
         routeHistory = []
         readingHistory = []
+        readingAnchors.removeAll()
+        pageId = UUID()
         childPage = nil
         searchOpen = false
         switch tab {
@@ -312,6 +323,13 @@ final class LexiconViewModel: ObservableObject {
         case .collections: route = .collections
         case .more: route = .more
         }
+    }
+
+    func readingAnchor(for id: UUID) -> String? { readingAnchors[id] }
+
+    func rememberReadingAnchor(_ anchor: String, for id: UUID) {
+        guard id == pageId || readingHistory.contains(where: { $0.pageId == id }) else { return }
+        readingAnchors[id] = anchor
     }
 
     func openCategory(_ id: String) {
