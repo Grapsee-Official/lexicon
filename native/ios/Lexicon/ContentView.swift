@@ -346,7 +346,7 @@ private struct ChildReadingScreen: View {
         case .templateDraft: return "Write from template"
         case .history: return "Search history"
         case .translationStudio: return "Translation Studio"
-        case .translation: return translation?.language ?? "Translation"
+        case .translation: return page.index == 1 ? "Translation Nuance" : (translation?.language ?? "Translation")
         case .languages: return "Language library"
         case .language: return catalogLanguage?.name ?? entries.first { $0.1.code == page.key }?.1.language ?? "Language"
         case .sources: return "Word sources"
@@ -639,7 +639,24 @@ private struct ChildReadingScreen: View {
         }
     }
     @ViewBuilder private var translationContent: some View {
-        if let translation {
+        if let translation, page.index == 1 {
+            if let sense = translation.sense, !sense.isEmpty {
+                Text("Recorded sense").font(.lexiconDisplay(18))
+                paragraph(sense)
+            }
+            if !word.definitions.isEmpty {
+                Text("Source meanings").font(.lexiconDisplay(18))
+                ForEach(Array(word.definitions.enumerated()), id: \.offset) { _, meaning in paragraph(meaning) }
+            }
+            let alternatives = vm.translationsFor(word).filter { $0.code == translation.code && $0.id != translation.id }
+            Text("Alternatives in " + translation.language).font(.lexiconDisplay(18))
+            if alternatives.isEmpty { paragraph("The offline entry has no other recorded translations for this language.") }
+            ForEach(alternatives, id: \.id) { alternative in
+                link(alternative.translated, alternative.sense) {
+                    vm.openChild(ChildPage(kind: .translation, key: alternative.id), word: word)
+                }
+            }
+        } else if let translation {
             Text("Original · " + word.language).font(.lexiconBody(13))
             paragraph(word.word).textSelection(.enabled)
             Text("Translation · " + translation.language).font(.lexiconBody(13))
@@ -647,6 +664,9 @@ private struct ChildReadingScreen: View {
             if !translation.transliteration.isEmpty { paragraph(translation.transliteration) }
             if let sense = translation.sense, !sense.isEmpty { paragraph(sense) }
             link("Copy translation", trailing: false) { UIPasteboard.general.string = translation.translated }
+            link("Explore meaning and alternatives") {
+                vm.openChild(ChildPage(kind: .translation, key: translation.id, index: 1), word: word)
+            }
             link("Pronounce translation", trailing: false) {
                 vm.pronounce(translation.translated, language: translation.language)
             }

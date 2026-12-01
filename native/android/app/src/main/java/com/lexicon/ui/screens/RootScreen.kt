@@ -245,7 +245,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.TEMPLATE_DRAFT -> "Write from template"
         ChildKind.HISTORY -> "Search history"
         ChildKind.TRANSLATION_STUDIO -> "Translation Studio"
-        ChildKind.TRANSLATION -> translation?.language ?: "Translation"
+        ChildKind.TRANSLATION -> if (page.index == 1) "Translation Nuance" else translation?.language ?: "Translation"
         ChildKind.LANGUAGES -> "Language library"
         ChildKind.LANGUAGE -> catalogLanguage?.name ?: entries.firstOrNull { it.second.code == page.key }?.second?.language ?: "Language"
         ChildKind.SOURCES -> "Word sources"
@@ -586,7 +586,22 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             }
             ChildKind.TRANSLATION -> {
                 if (translation == null) item { ChildParagraph("No offline translation is available.", ink) }
-                else {
+                else if (page.index == 1) {
+                    translation.sense.takeIf { it.isNotBlank() }?.let { sense ->
+                        item { ChildParagraph("Recorded sense", accent) }
+                        item { ChildParagraph(sense, ink) }
+                    }
+                    if (word.definitions.isNotEmpty()) item { ChildParagraph("Source meanings", accent) }
+                    word.definitions.forEach { meaning -> item { ChildParagraph(meaning, ink) } }
+                    val alternatives = vm.translationsFor(word).filter { it.code == translation.code && it.identity != translation.identity }
+                    item { ChildParagraph("Alternatives in " + translation.language, accent) }
+                    if (alternatives.isEmpty()) item { ChildParagraph("The offline entry has no other recorded translations for this language.", ink) }
+                    alternatives.forEach { alternative ->
+                        item { row(alternative.translated, alternative.sense, true) {
+                            vm.openChild(ChildPage(ChildKind.TRANSLATION, alternative.identity), word)
+                        } }
+                    }
+                } else {
                     item { ChildParagraph("Original · " + word.language, accent) }
                     item { SelectionContainer { ChildParagraph(word.word, ink) } }
                     item { ChildParagraph("Translation · " + translation.language, accent) }
@@ -594,6 +609,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     if (translation.transliteration.isNotBlank()) item { ChildParagraph(translation.transliteration, ink) }
                     if (translation.sense.isNotBlank()) item { ChildParagraph(translation.sense, ink) }
                     item { row("Copy translation", null, false) { clipboard.setText(AnnotatedString(translation.translated)) } }
+                    item { row("Explore meaning and alternatives", null, true) {
+                        vm.openChild(ChildPage(ChildKind.TRANSLATION, translation.identity, 1), word)
+                    } }
                     item { row("Pronounce translation", null, false) { vm.pronounce(translation.translated, translation.language) } }
                     item { row("Share translation", null, false) {
                         val intent = Intent(Intent.ACTION_SEND).apply {
