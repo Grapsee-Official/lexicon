@@ -91,6 +91,7 @@ RUN pip install wiktextract
 # ─── Application code ───────────────────────────────────────────────────────
 COPY etl/scripts/etl_pipeline.py /app/etl/scripts/etl_pipeline.py
 COPY etl/scripts/validate.py     /app/etl/scripts/validate.py
+COPY etl/scripts/wiktextract_records.py /app/etl/scripts/wiktextract_records.py
 COPY etl/scripts/README.md       /app/etl/scripts/README.md
 
 # The shared SQLite FTS5 schema. etl_pipeline.py (line 139) resolves it as

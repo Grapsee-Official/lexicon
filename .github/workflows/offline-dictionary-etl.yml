@@ -1,0 +1,28 @@
+name: Offline dictionary ETL tests
+on:
+  push:
+    paths:
+      - 'native/etl/**'
+      - 'native/cloud/schema/lexicon_sqlite.sql'
+      - '.github/workflows/offline-dictionary-etl.yml'
+  pull_request:
+    paths:
+      - 'native/etl/**'
+      - 'native/cloud/schema/lexicon_sqlite.sql'
+      - '.github/workflows/offline-dictionary-etl.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  etl-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install ETL dependencies
+        run: python -m pip install -r native/etl/scripts/requirements.txt
+      - name: Test source records, translation storage and pack validation
+        run: python -m unittest discover -s native/etl/scripts -p 'test_*.py' -v

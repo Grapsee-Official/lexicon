@@ -61,12 +61,7 @@ except ImportError:
 
 # ─── Constants (mirror etl_pipeline.py) ─────────────────────────────────────
 
-SUPPORTED_LANGUAGES = {
-    "en", "fr", "de", "es", "it", "pt", "nl", "sv", "ru", "pl", "tr", "ar",
-    "zh", "ja", "ko", "vi", "th", "hi", "fa", "he", "el", "la", "eo", "ca",
-    "fi", "hu", "cs", "da", "no", "ro", "sk", "uk", "id", "ms", "ta", "bn",
-    "sw",
-}
+from wiktextract_records import SUPPORTED_LANGUAGES, iter_entries, clean_entry, clean_markup
 
 # Same regexes as etl_pipeline.validate_entries() so the two tools agree
 # on what counts as "unclosed HTML". Known limitation (shared with the
@@ -192,54 +187,16 @@ def _iter_wiktextract_records(path: str) -> Iterable[dict]:
 
 
 def validate_json(path: str) -> Report:
-    """Validate a wiktextract JSON file (pre-ETL).
-
-    Iterates the same structure etl_pipeline.parse_wiktextract_json()
-    consumes: top-level list of {word, lang_codes: [{lang, pos,
-    definitions, etymology, examples, ...}]}.
-    """
+    """Use the exact same parser and cleaning rules as the production ETL."""
     report = Report(source=path)
-
-    for entry in _iter_wiktextract_records(path):
-        word = (entry.get("word") or "").strip()
-        if not word:
-            continue
-
-        for lang_entry in entry.get("lang_codes", []) or []:
-            lang_code = (lang_entry.get("lang") or "").lower()
-            if lang_code not in SUPPORTED_LANGUAGES:
-                continue
-
-            pos = lang_entry.get("pos") or ""
-            wid = word_id(word, lang_code, pos)
-            report.total += 1
-
-            definitions = [normalize_nfc(d)
-                           for d in _as_str_list(lang_entry.get("definitions"))]
-            translations = [normalize_nfc(t)
-                            for t in _as_str_list(lang_entry.get("translations"))]
-            etymology = normalize_nfc(lang_entry.get("etymology") or "")
-            examples = [normalize_nfc(e)
-                        for e in _as_str_list(lang_entry.get("examples"))]
-            language = lang_code
-
-            # Rule 1: at least one definition OR translation
-            if not definitions and not translations:
-                report.add_reject(wid, word, language, "missing_definition")
-                continue
-
-            # Rule 2: no unclosed HTML tags
-            text_blob = " ".join(definitions + [etymology] + examples)
-            if has_unclosed_html(text_blob):
-                m = UNCLOSED_RE.search(text_blob)
-                report.add_reject(
-                    wid, word, language, "unclosed_html",
-                    sample=m.group(0) if m else text_blob[:200],
-                )
-                continue
-
+    for entry in iter_entries(path):
+        report.total += 1
+        try:
+            clean_entry(entry)
+        except ValueError as error:
+            report.add_reject(entry.id, entry.word, entry.code, str(error))
+        else:
             report.valid += 1
-
     return report
 
 
@@ -269,74 +226,54 @@ def _open_db(path: str) -> Tuple[sqlite3.Connection, Optional[str]]:
 
 
 def validate_db(path: str) -> Report:
-    """Validate a single SQLite .db (or .db.zst) file (post-ETL)."""
+    """Validate a native pack without loading every row into RAM."""
     report = Report(source=path)
-    conn: Optional[sqlite3.Connection] = None
-    tmp_path: Optional[str] = None
+    conn = None
+    tmp_path = None
     try:
         conn, tmp_path = _open_db(path)
-        # Columns per native/cloud/schema/lexicon_sqlite.sql. There is no
-        # `translations` column, so Rule 1 here checks `definitions` only.
-        rows = conn.execute(
-            "SELECT id, word, definitions, etymology, examples, language "
-            "FROM words"
-        ).fetchall()
+        if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+            report.add_reject("", "", "", "integrity_check_failed")
+        if conn.execute("PRAGMA foreign_key_check").fetchone():
+            report.add_reject("", "", "", "foreign_key_check_failed")
+        has_translations = bool(conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='translations'").fetchone())
+        translated = "EXISTS(SELECT 1 FROM translations t WHERE t.word_id=w.id AND length(trim(t.translated))>0)" if has_translations else "0"
+        cursor = conn.execute("SELECT id,word,definitions,etymology,examples,language," + translated + " FROM words w")
+        for wid, word, definitions_json, etymology, examples_json, language, has_translation in cursor:
+            report.total += 1
+            try:
+                definitions = json.loads(definitions_json or "[]")
+                examples = json.loads(examples_json or "[]")
+                if not isinstance(definitions, list) or not all(isinstance(x, str) for x in definitions):
+                    raise ValueError("malformed_definitions_json")
+                if not isinstance(examples, list) or not all(isinstance(x, str) for x in examples):
+                    raise ValueError("malformed_examples_json")
+                if not wid or not word:
+                    raise ValueError("missing_word")
+                if not any(text.strip() for text in definitions) and not has_translation:
+                    raise ValueError("missing_definition")
+                for field in definitions + examples + [etymology or ""]:
+                    clean_markup(field)
+            except (ValueError, TypeError) as error:
+                report.add_reject(wid or "", word or "", language or "", str(error))
+            else:
+                report.valid += 1
+        if has_translations:
+            for wid, code, word, roman, sense in conn.execute(
+                "SELECT word_id,target_language,translated,transliteration,sense FROM translations"):
+                try:
+                    if code not in SUPPORTED_LANGUAGES or not clean_markup(word):
+                        raise ValueError("invalid_translation")
+                    clean_markup(roman or "")
+                    clean_markup(sense or "")
+                except (ValueError, TypeError) as error:
+                    report.add_reject(wid, word, code, str(error))
     finally:
         if conn is not None:
             conn.close()
         if tmp_path is not None:
-            try:
-                os.unlink(tmp_path)
-            except OSError:
-                pass
-
-    for wid, word, definitions_json, etymology, examples_json, language in rows:
-        report.total += 1
-
-        wid = wid or ""
-        word = word or ""
-        language = language or ""
-
-        if not wid:
-            report.add_reject(wid, word, language, "missing_id")
-            continue
-
-        try:
-            definitions = json.loads(definitions_json) if definitions_json else []
-        except (json.JSONDecodeError, TypeError):
-            report.add_reject(wid, word, language,
-                              "malformed_definitions_json",
-                              sample=str(definitions_json))
-            continue
-
-        try:
-            examples = json.loads(examples_json) if examples_json else []
-        except (json.JSONDecodeError, TypeError):
-            examples = []
-
-        # Rule 1: at least one definition (no translations column in schema)
-        if not definitions:
-            report.add_reject(wid, word, language, "missing_definition")
-            continue
-
-        # Rule 2: no unclosed HTML tags. After etl_pipeline.validate_entries()
-        # strips all HTML, the .db should contain zero `<` chars; this check
-        # confirms that stripping actually ran.
-        text_blob = " ".join(
-            [d if isinstance(d, str) else str(d) for d in definitions]
-            + [etymology or ""]
-            + [e if isinstance(e, str) else str(e) for e in examples]
-        )
-        if has_unclosed_html(text_blob):
-            m = UNCLOSED_RE.search(text_blob)
-            report.add_reject(
-                wid, word, language, "unclosed_html",
-                sample=m.group(0) if m else text_blob[:200],
-            )
-            continue
-
-        report.valid += 1
-
+            os.unlink(tmp_path)
     return report
 
 
@@ -346,8 +283,7 @@ def validate_db_dir(dir_path: str) -> Report:
     p = Path(dir_path)
     db_paths = sorted(set(list(p.glob("*.db")) + list(p.glob("*.db.zst"))))
     if not db_paths:
-        print(f"WARNING: no .db or .db.zst files found in {dir_path}",
-              file=sys.stderr)
+        aggregate.add_reject("", "", "", "no_database_files", str(dir_path))
     for db_path in db_paths:
         print(f"\nValidating {db_path.name} ...")
         try:
