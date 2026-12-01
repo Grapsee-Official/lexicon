@@ -352,6 +352,8 @@ private struct ChildReadingScreen: View {
             case 1: return "Import Book & Document"
             case 2: return "Book Detail"
             case 3: return "Immersive Reader"
+            case 4: return "Passage Explanation"
+            case 5: return "Parallel Reading"
             default: return "Reading Library"
             }
         case .writingStudio:
@@ -506,7 +508,10 @@ private struct ChildReadingScreen: View {
         case .practice: practiceContent
         case .template: templateContent
         case .history: historyContent
-        case .readingLibrary: ReadingLibraryForm(route: page)
+        case .readingLibrary:
+            if page.index == 4 { PassageForm(initial: page.key) }
+            else if page.index == 5 { ParallelReadingForm() }
+            else { ReadingLibraryForm(route: page) }
         case .writingStudio:
             if page.index == 0 { writingContents }
             else if (4...6).contains(page.index) { GuidedWritingForm(mode: page.index) }
@@ -1764,6 +1769,7 @@ private struct ReadingLibraryForm: View {
             case 0:
                 Button("Import a document") { vm.openChild(ChildPage(kind: .readingLibrary, index: 1)) }
                     .buttonStyle(.borderedProminent)
+                Button("Parallel reading") { vm.openChild(ChildPage(kind: .readingLibrary, index: 5)) }
                 if books.isEmpty { Text("Your shelf is empty. Import a plain-text book or document.") }
                 ForEach(books.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }) { book in
                     Button(book.title) { open(book, index: 2) }.buttonStyle(.bordered)
@@ -1826,6 +1832,9 @@ private struct ReadingLibraryForm: View {
                     if !books[index].bookmarks.insert(position).inserted { books[index].bookmarks.remove(position) }
                     save()
                 }
+            }
+            Button("Explore this passage") {
+                vm.openChild(ChildPage(kind: .readingLibrary, key: sections[position], index: 4))
             }
             Button("Look up selected text") { vm.openChild(ChildPage(kind: .translationStudio, index: 5)) }
         }
@@ -1898,5 +1907,93 @@ private struct ReadingLibraryForm: View {
         } catch {
             message = "Choose a readable UTF-8 text file up to 256 KB."
         }
+    }
+}
+
+private struct PassageForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @State private var passage: String
+    @State private var submitted = ""
+
+    init(initial: String) { _passage = State(initialValue: initial) }
+
+    private var terms: [WordEntry] {
+        let tokens = submitted.split { !$0.isLetter && $0 != "'" && $0 != "’" && $0 != "-" }
+        var seen = Set<String>()
+        return tokens.filter { $0.count >= 4 && seen.insert($0.lowercased()).inserted }.prefix(16)
+            .compactMap { vm.translationEntries(String($0)).first { !$0.definitions.isEmpty } }
+    }
+
+    var body: some View {
+        let matches = terms
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Find recorded meanings for words in a passage.").font(.lexiconLong(15))
+            TextField("Passage", text: $passage, axis: .vertical).lineLimit(4...12).textFieldStyle(.roundedBorder)
+                .onChange(of: passage) {
+                    if $0.count > 4096 { passage = String($0.prefix(4096)) }
+                    submitted = ""
+                }
+            Button("Paste passage") {
+                if let text = UIPasteboard.general.string { passage = String(text.prefix(4096)) }
+            }
+            Button("Find word meanings") { submitted = passage.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .buttonStyle(.borderedProminent).disabled(passage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if !submitted.isEmpty && matches.isEmpty { Text("No offline entries found for these words.") }
+            ForEach(Array(matches.enumerated()), id: \.offset) { _, entry in
+                Text(entry.word).font(.lexiconDisplay(18))
+                Text(entry.definitions.first ?? "").font(.lexiconLong(16))
+                Button("Open word entry") { vm.openWord(entry) }
+            }
+        }
+    }
+}
+
+private struct ParallelReadingForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @State private var original = ""
+    @State private var translation = ""
+    @State private var reading = false
+    @State private var index = 0
+
+    var body: some View {
+        let source = paragraphs(original)
+        let target = paragraphs(translation)
+        VStack(alignment: .leading, spacing: 12) {
+            if !reading {
+                Text("Paste two versions of a text. Put matching paragraphs on matching lines.").font(.lexiconLong(15))
+                TextField("Original", text: $original, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
+                    .onChange(of: original) { if $0.count > 16_000 { original = String($0.prefix(16_000)) } }
+                Button("Paste original") { if let text = UIPasteboard.general.string { original = String(text.prefix(16_000)) } }
+                TextField("Translation", text: $translation, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
+                    .onChange(of: translation) { if $0.count > 16_000 { translation = String($0.prefix(16_000)) } }
+                Button("Paste translation") { if let text = UIPasteboard.general.string { translation = String(text.prefix(16_000)) } }
+                Button("Read in parallel") { index = 0; reading = true }
+                    .buttonStyle(.borderedProminent).disabled(source.isEmpty || source.count != target.count)
+                if !source.isEmpty && !target.isEmpty && source.count != target.count {
+                    Text("The two versions need the same number of paragraphs.")
+                }
+            } else if source.indices.contains(index), target.indices.contains(index) {
+                Text("Paragraph \(index + 1) of \(source.count)").font(.lexiconBody(13))
+                Text("Original").font(.lexiconDisplay(18))
+                Text(source[index]).font(.lexiconLong(17)).textSelection(.enabled)
+                Text("Translation").font(.lexiconDisplay(18))
+                Text(target[index]).font(.lexiconLong(17)).textSelection(.enabled)
+                ViewThatFits {
+                    HStack { controls(count: source.count) }
+                    VStack(alignment: .leading) { controls(count: source.count) }
+                }
+                Button("Look up selected text") { vm.openChild(ChildPage(kind: .translationStudio, index: 5)) }
+            }
+        }
+    }
+
+    private func paragraphs(_ text: String) -> [String] {
+        text.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    @ViewBuilder private func controls(count: Int) -> some View {
+        Button("Previous") { index -= 1 }.disabled(index == 0)
+        Button("Next") { index += 1 }.disabled(index + 1 >= count)
+        Button("Edit texts") { reading = false }
     }
 }

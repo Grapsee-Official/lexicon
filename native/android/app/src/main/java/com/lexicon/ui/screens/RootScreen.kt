@@ -264,6 +264,8 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             1 -> "Import Book & Document"
             2 -> "Book Detail"
             3 -> "Immersive Reader"
+            4 -> "Passage Explanation"
+            5 -> "Parallel Reading"
             else -> "Reading Library"
         }
         ChildKind.WRITING_STUDIO -> when (page.index) {
@@ -624,7 +626,13 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     vm.resolveWord(id)?.let { entry -> row(entry.word, "Word profile", true) { vm.openWord(entry) } }
                 } }
             }
-            ChildKind.READING_LIBRARY -> item { ReadingLibraryForm(vm, page, ink) }
+            ChildKind.READING_LIBRARY -> item {
+                when (page.index) {
+                    4 -> PassageForm(vm, page.key, ink)
+                    5 -> ParallelReadingForm(vm, ink)
+                    else -> ReadingLibraryForm(vm, page, ink)
+                }
+            }
             ChildKind.WRITING_STUDIO -> if (page.index in 4..6) {
                 item { GuidedWritingForm(vm, page.index, ink) }
             } else if (page.index != 0) {
@@ -1396,6 +1404,7 @@ private fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
                 val books = store.getStringSet("books", emptySet()).orEmpty()
                     .mapNotNull { key -> store.getString(key + ":title", null)?.let { key to it } }
                     .sortedBy { it.second.lowercase() }
+                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, index = 5)) }) { Text("Parallel reading") }
                 if (books.isEmpty()) ChildParagraph("Your shelf is empty. Import a plain-text book or document.", ink)
                 books.forEach { (key, name) ->
                     OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, key, 2)) },
@@ -1443,6 +1452,9 @@ private fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
                         savedSections = if (key in savedSections) savedSections - key else savedSections + key
                         store.edit().putStringSet(id + ":marks", savedSections).apply()
                     }) { Text(if (position.toString() in savedSections) "Remove bookmark" else "Bookmark section") }
+                    TextButton(onClick = {
+                        vm.openChild(ChildPage(ChildKind.READING_LIBRARY, sections[position], index = 4))
+                    }) { Text("Explore this passage") }
                     TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 5)) }) {
                         Text("Look up selected text")
                     }
@@ -1471,5 +1483,76 @@ private fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
                 }) { Text("Remove") }
             },
         )
+    }
+}
+
+@Composable
+private fun PassageForm(vm: LexiconViewModel, initial: String, ink: Color) {
+    val clipboard = LocalClipboardManager.current
+    var passage by rememberSaveable { mutableStateOf(initial) }
+    var submitted by rememberSaveable { mutableStateOf("") }
+    val terms = remember(submitted) {
+        Regex("[\\p{L}][\\p{L}\\p{M}'’\\-]*").findAll(submitted).map { it.value }
+            .filter { it.length >= 4 }.distinctBy { it.lowercase() }.take(16)
+            .mapNotNull { word ->
+                vm.translationEntries(word).firstOrNull { it.definitions.isNotEmpty() }
+            }.toList()
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ChildParagraph("Find recorded meanings for words in a passage.", ink)
+        OutlinedTextField(passage, { passage = it.take(4096); submitted = "" }, label = { Text("Passage") },
+            minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth())
+        TextButton(onClick = { clipboard.getText()?.text?.let { passage = it.take(4096); submitted = "" } }) {
+            Text("Paste passage")
+        }
+        Button(onClick = { submitted = passage.trim() }, enabled = passage.isNotBlank()) { Text("Find word meanings") }
+        if (submitted.isNotEmpty() && terms.isEmpty()) ChildParagraph("No offline entries found for these words.", ink)
+        terms.forEach { entry ->
+            Text(entry.word, color = ink, fontFamily = DisplayFontFamily, fontSize = 17.sp)
+            ChildParagraph(entry.definitions.first(), ink)
+            TextButton(onClick = { vm.openWord(entry) }) { Text("Open word entry") }
+        }
+    }
+}
+
+@Composable
+private fun ParallelReadingForm(vm: LexiconViewModel, ink: Color) {
+    val clipboard = LocalClipboardManager.current
+    var original by rememberSaveable { mutableStateOf("") }
+    var translation by rememberSaveable { mutableStateOf("") }
+    var reading by rememberSaveable { mutableStateOf(false) }
+    var index by rememberSaveable { mutableStateOf(0) }
+    val source = original.lineSequence().filter { it.isNotBlank() }.toList()
+    val target = translation.lineSequence().filter { it.isNotBlank() }.toList()
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!reading) {
+            ChildParagraph("Paste two versions of a text. Put matching paragraphs on matching lines.", ink)
+            OutlinedTextField(original, { original = it.take(16_000) }, label = { Text("Original") },
+                minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth())
+            TextButton(onClick = { original = clipboard.getText()?.text?.take(16_000) ?: original }) { Text("Paste original") }
+            OutlinedTextField(translation, { translation = it.take(16_000) }, label = { Text("Translation") },
+                minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth())
+            TextButton(onClick = { translation = clipboard.getText()?.text?.take(16_000) ?: translation }) { Text("Paste translation") }
+            Button(enabled = source.isNotEmpty() && source.size == target.size, onClick = { index = 0; reading = true }) {
+                Text("Read in parallel")
+            }
+            if (source.isNotEmpty() && target.isNotEmpty() && source.size != target.size) {
+                ChildParagraph("The two versions need the same number of paragraphs.", ink)
+            }
+        } else if (index in source.indices && index in target.indices) {
+            ChildParagraph("Paragraph ${index + 1} of ${source.size}", ink)
+            Text("Original", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
+            SelectionContainer { ChildParagraph(source[index], ink) }
+            Text("Translation", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
+            SelectionContainer { ChildParagraph(target[index], ink) }
+            Row {
+                TextButton(enabled = index > 0, onClick = { index-- }) { Text("Previous") }
+                TextButton(enabled = index < source.lastIndex, onClick = { index++ }) { Text("Next") }
+                TextButton(onClick = { reading = false }) { Text("Edit texts") }
+            }
+            TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 5)) }) {
+                Text("Look up selected text")
+            }
+        }
     }
 }
