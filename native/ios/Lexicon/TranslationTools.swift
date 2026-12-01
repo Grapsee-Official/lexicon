@@ -6,73 +6,204 @@ import UniformTypeIdentifiers
 
 struct TranslationStudioForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
-    @State private var draft: String
+    @Environment(\.colorScheme) private var scheme
+    @State private var session: StudioSession
+    @State private var restored = false
+    @State private var lookup = StudioLookup(sources: [], matches: [])
+    @AppStorage("lexora.pair.target") private var defaultTarget = ""
+    @AppStorage("lexora.pair.sourceName") private var defaultSource = ""
+    @AppStorage("lexora.studio.recentPairs") private var recentEncoded = ""
+    let pageId: UUID
 
-    init(initialText: String) { _draft = State(initialValue: initialText) }
-    @State private var submitted = ""
-    @AppStorage("lexora.pair.target") private var target = ""
-    @AppStorage("lexora.pair.sourceName") private var sourceName = ""
-
-    private var matches: [(WordEntry, WordTranslation)] {
-        guard !submitted.isEmpty else { return [] }
-        return vm.translationEntries(submitted)
-            .flatMap { entry in vm.translationsFor(entry).map { (entry, $0) } }
-            .sorted { left, right in
-                let a = (left.1.code == target ? 2 : 0) + (left.0.language == sourceName ? 1 : 0)
-                let b = (right.1.code == target ? 2 : 0) + (right.0.language == sourceName ? 1 : 0)
-                return a != b ? a > b : left.1.language < right.1.language
-            }
+    init(initialText: String, pageId: UUID) {
+        self.pageId = pageId
+        _session = State(initialValue: StudioSession(draft: String(initialText.prefix(512))))
     }
+
+    private var languages: [StudioLanguage] {
+        let installed = vm.catalogInfo?.languages.map { StudioLanguage(code: $0.code, name: $0.name) } ?? []
+        let starter = [StudioLanguage(code: "en", name: "English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code: $0.1, name: $0.0) }
+        var seen = Set<String>()
+        return (installed + starter).filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
+    }
+    private func name(_ code: String) -> String { languages.first { $0.code == code }?.name ?? code }
+    private var recent: [StudioPair] {
+        recentEncoded.components(separatedBy: ",").compactMap(StudioPair.decode).filter { pair in
+            languages.contains { $0.code == pair.source } && languages.contains { $0.code == pair.target }
+        }
+    }
+    private var detectedCode: String? {
+        guard lookup.sources.count == 1 else { return nil }
+        return studioLanguageCode(lookup.sources[0], languages: languages)
+    }
+    private var swapSource: String { session.source.isEmpty ? (detectedCode ?? "") : session.source }
+    private var clean: String { session.draft.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        let results = matches
-        VStack(alignment: .leading, spacing: 12) {
-            Button("Scan a printed word") { vm.openChild(ChildPage(kind: .translationStudio, index: 1)) }
-            Button("Import a text document") { vm.openChild(ChildPage(kind: .translationStudio, index: 3)) }
-            Button("Translation history") { vm.openChild(ChildPage(kind: .translationStudio, index: 4)) }
-            Button("Selected Text Companion") { vm.openChild(ChildPage(kind: .translationStudio, index: 5)) }
-            Button("Bring text from another app") { vm.openChild(ChildPage(kind: .translationStudio, index: 6)) }
-            TextField("Source word", text: $draft)
-                .textFieldStyle(.roundedBorder)
-                .submitLabel(.search)
-                .onSubmit(findTranslations)
-                .onChange(of: draft) { _ in submitted = "" }
-            ViewThatFits {
-                HStack(spacing: 16) { actions }
-                VStack(alignment: .leading, spacing: 12) { actions }
-            }
-            if !submitted.isEmpty {
-                Text(results.isEmpty ? "No offline translation is available for this word." : "Choose a destination language")
-                    .font(.lexiconLong(15))
-            }
-            ForEach(Array(results.enumerated()), id: \.offset) { _, pair in
-                Button {
-                    vm.openChild(ChildPage(kind: .translation, key: pair.1.id), word: pair.0)
-                } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(pair.1.language).font(.lexiconDisplay(18))
-                        Text(pair.0.language + " · " + pair.0.partOfSpeech.displayValue)
-                            .font(.lexiconBody(12))
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        let p = lexiconPalette(scheme)
+        VStack(alignment: .leading, spacing: 14) {
+            Text("THE CORRESPONDENCE DESK").font(.lexiconDisplay(12)).tracking(1.5).foregroundStyle(p.accent)
+            paper {
+                languagePicker("From", current: session.source.isEmpty ? "Detect from word" : name(session.source), automatic: "Detect from word") { code in
+                    session.source = code
+                    if !code.isEmpty && code == session.target { session.target = "" }
+                    clearLookup()
                 }
-                .buttonStyle(.bordered)
+                TextEditor(text: Binding(get: { session.draft }, set: changeText))
+                    .font(.lexiconLong(18)).foregroundStyle(p.foreground)
+                    .scrollContentBackground(.hidden).frame(minHeight: 105)
+                    .padding(5).background(p.background, in: RoundedRectangle(cornerRadius: 9))
+                    .accessibilityLabel("Word or recorded phrase").accessibilityIdentifier("studio-input")
+                Text("\(session.draft.count) / 512 · exact dictionary entries")
+                    .font(.lexiconBody(12)).foregroundStyle(p.mutedForeground)
+                HStack {
+                    Button("Paste") { if let value = UIPasteboard.general.string { changeText(value) } }
+                    Spacer()
+                    Button("Clear") { changeText("") }.disabled(session.draft.isEmpty)
+                }.buttonStyle(.borderless)
+                if session.source.isEmpty {
+                    Text("Choose a source language to use the microphone.").font(.lexiconLong(13)).foregroundStyle(p.mutedForeground)
+                } else {
+                    InterpreterMicrophoneView(language: session.source, onTranscript: changeText)
+                }
+                Button { vm.openChild(ChildPage(kind: .translationStudio, index: 1)) } label: {
+                    Label("Camera / scan", systemImage: "camera")
+                }.buttonStyle(.borderless)
+            }
+            Button {
+                let previous = swapSource
+                session.source = session.target
+                session.target = previous
+                clearLookup()
+            } label: {
+                Label("Swap languages", systemImage: "arrow.up.arrow.down").frame(maxWidth: .infinity, minHeight: 44)
+            }.buttonStyle(.bordered).tint(p.primary)
+                .disabled(swapSource.isEmpty || session.target.isEmpty || swapSource == session.target)
+                .accessibilityIdentifier("studio-swap")
+            paper {
+                languagePicker("To", current: session.target.isEmpty ? "All destinations" : name(session.target), automatic: "All destinations") { code in
+                    session.target = code
+                    if !code.isEmpty && code == session.source { session.source = "" }
+                    clearLookup()
+                }
+                Text(vm.catalogLoading ? "Checking the offline library…" :
+                    vm.catalogInfo == nil ? "Starter dictionary · translation coverage varies by language." :
+                    vm.catalogInfo?.developmentOnly == true ? "Partial development library · only recorded equivalents." :
+                    "Offline dictionary · only recorded equivalents.")
+                    .font(.lexiconLong(14)).foregroundStyle(p.foreground)
+                Button("Find translations", action: submit)
+                    .font(.lexiconBody(16)).frame(maxWidth: .infinity, minHeight: 44)
+                    .buttonStyle(.borderedProminent).tint(p.primary).disabled(clean.isEmpty)
+                    .accessibilityIdentifier("studio-translate")
+                Text("Dictionary equivalents, not automatic sentence translation.")
+                    .font(.lexiconLong(13)).foregroundStyle(p.mutedForeground)
+            }
+            if !session.submitted.isEmpty {
+                Text("From the dictionary").font(.lexiconDisplay(22))
+                if session.source.isEmpty {
+                    Text(lookup.sources.isEmpty ? "No exact source language match." :
+                         lookup.sources.count == 1 ? "Matching source: " + lookup.sources[0] + "." :
+                         "This spelling occurs in: " + lookup.sources.joined(separator: ", ") + ". Choose a source to narrow it.")
+                        .font(.lexiconLong(15))
+                }
+                if lookup.matches.isEmpty {
+                    Text("No recorded equivalent for this selection. Try another language or a single dictionary word.").font(.lexiconLong(15))
+                }
+                ForEach(lookup.matches, id: \.self) { match in
+                    Button {
+                        vm.rememberStudioSession(session, for: pageId)
+                        vm.openChild(ChildPage(kind: .translation, key: match.translation.id), word: match.entry)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(match.translation.translated).font(.lexiconDisplay(21)).foregroundStyle(p.foreground)
+                            Text(studioLanguageName(match.entry.language) + " → " + match.translation.language + " · " + match.entry.partOfSpeechLabel)
+                                .font(.lexiconBody(12)).foregroundStyle(p.accent)
+                            if let sense = match.translation.sense ?? match.entry.definitions.first, !sense.isEmpty {
+                                Text(sense).font(.lexiconLong(14)).foregroundStyle(p.foreground)
+                            }
+                        }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                            .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
+                    }.buttonStyle(.plain)
+                        .accessibilityIdentifier("studio-result:" + match.entry.id + ":" + match.translation.code)
+                }
+            }
+            if !recent.isEmpty {
+                Text("Recent language pairs").font(.lexiconDisplay(20))
+                ForEach(recent, id: \.self) { pair in
+                    Button(name(pair.source) + " → " + name(pair.target)) {
+                        session.source = pair.source; session.target = pair.target; clearLookup()
+                    }.buttonStyle(.bordered)
+                }
+                Button("Clear recent pairs") { recentEncoded = "" }.font(.lexiconBody(13))
+            }
+            Text("Letters & manuscripts").font(.lexiconDisplay(20))
+            ForEach([3, 4, 5, 6], id: \.self) { index in
+                Button(["Import a text document", "Translation history", "Selected Text Companion", "Bring text from another app"][index - 3]) {
+                    vm.rememberStudioSession(session, for: pageId)
+                    vm.openChild(ChildPage(kind: .translationStudio, index: index))
+                }.buttonStyle(.bordered)
             }
         }
-    }
-
-    @ViewBuilder private var actions: some View {
-        Button("Paste") {
-            if let text = UIPasteboard.general.string { draft = text }
+        .foregroundStyle(p.foreground).tint(p.primary)
+        .onAppear {
+            guard !restored else { return }
+            if let saved = vm.studioSession(for: pageId) { session = saved }
+            else {
+                session.source = studioLanguageCode(defaultSource, languages: languages) ?? ""
+                session.target = languages.contains { $0.code == defaultTarget } ? defaultTarget : ""
+                if session.source == session.target { session.target = "" }
+            }
+            refreshLookup()
+            restored = true
         }
-        Button("Clear") { draft = ""; submitted = "" }
-            .disabled(draft.isEmpty)
-        Button("Find translations", action: findTranslations)
-            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        .onChange(of: session) { value in if restored { vm.rememberStudioSession(value, for: pageId) } }
+        .onChange(of: vm.catalogInfo) { _ in refreshLookup() }
     }
 
-    private func findTranslations() {
-        submitted = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func paper<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        let p = lexiconPalette(scheme)
+        return VStack(alignment: .leading, spacing: 10, content: content)
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(p.card, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(p.border, lineWidth: 1))
+    }
+
+    private func languagePicker(_ label: String, current: String, automatic: String, select: @escaping (String) -> Void) -> some View {
+        let p = lexiconPalette(scheme)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(label.uppercased()).font(.lexiconDisplay(12)).tracking(1).foregroundStyle(p.accent)
+            Menu {
+                Button(automatic) { select("") }
+                ForEach(languages) { language in Button(language.name) { select(language.code) } }
+            } label: {
+                HStack {
+                    Text(current).font(.lexiconDisplay(19))
+                    Spacer()
+                    Image(systemName: "chevron.down").font(.lexiconBody(12))
+                }.padding(10).frame(minHeight: 44).foregroundStyle(p.foreground)
+                    .background(p.background, in: RoundedRectangle(cornerRadius: 9))
+            }.accessibilityLabel(label + " language").accessibilityIdentifier("studio-language:" + label)
+        }
+    }
+
+    private func changeText(_ text: String) { session.draft = String(text.prefix(512)); clearLookup() }
+    private func clearLookup() { session.submitted = ""; lookup = StudioLookup(sources: [], matches: []) }
+    private func refreshLookup() {
+        guard !session.submitted.isEmpty else { return }
+        let sourceName = session.source.isEmpty ? nil : name(session.source)
+        lookup = studioLookup(vm.translationEntries(session.submitted, sourceName: sourceName),
+                              source: session.source, target: session.target, languages: languages, translations: vm.translationsFor)
+    }
+    private func submit() {
+        guard !clean.isEmpty else { return }
+        session.submitted = clean
+        refreshLookup()
+        let actual = session.source.isEmpty ? (detectedCode ?? "") : session.source
+        if !lookup.matches.isEmpty && !actual.isEmpty && !session.target.isEmpty && actual != session.target {
+            recentEncoded = rememberStudioPair(recent, pair: StudioPair(source: actual, target: session.target)).map(\.encoded).joined(separator: ",")
+        }
+        vm.rememberStudioSession(session, for: pageId)
     }
 }
 

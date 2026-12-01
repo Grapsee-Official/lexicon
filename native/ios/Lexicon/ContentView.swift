@@ -435,7 +435,7 @@ private struct ChildReadingScreen: View {
             if page.index == 4 { return "Your recent offline word translations" }
             if page.index == 5 { return "Look up or keep a selection" }
             if page.index == 6 { return "Read, translate, or save pasted text" }
-            return page.index == 0 ? "Offline word translation" : "Read printed words on this device"
+            return page.index == 0 ? "Two languages, one quiet desk." : "Read printed words on this device"
         case .languages, .language: return vm.catalogInfo != nil ? "Offline dictionary" : "Available offline word translations"
         case .collection: return "Your saved words"
         case .idiom, .idiomPassage: return idiom?.phrase ?? ""
@@ -477,6 +477,7 @@ private struct ChildReadingScreen: View {
             case 1, 2: return "ill-open-book-meadow"
             case 3: return "ill-hero-books"
             case 4: return "ill-thumb-lavender"
+            case 0: return "ill-tpl-write"
             default: return "ill-hero-notes"
             }
         case .translation, .languages, .language, .sources: return "ill-hero-books"
@@ -491,7 +492,7 @@ private struct ChildReadingScreen: View {
                     Button("Back to book") { vm.navigateBack() }.padding(.horizontal, 18)
                 } else {
                 CountrysideHeroHeader(title: heading, subtitle: subtitle, illustrationBase: illustration,
-                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
+                    onHistoryClick: { vm.openChild(page.kind == .translationStudio ? ChildPage(kind: .translationStudio, index: 4) : ChildPage(kind: .history)) },
                     onBack: { vm.navigateBack() },
                     showHistory: ![.history, .noteEditor, .templateDraft, .newNote, .newStudyList, .newTemplate, .editStudyList, .editTemplate].contains(page.kind), forceStacked: true, preserveComposition: true)
                     .readingAnchor("header")
@@ -592,7 +593,7 @@ private struct ChildReadingScreen: View {
         case .draftEditor: WritingDraftForm(initial: page.key)
         case .conversation: ConversationTranslatorForm(voice: page.index == 1)
         case .translationStudio:
-            if page.index == 0 { TranslationStudioForm(initialText: page.key) }
+            if page.index == 0 { TranslationStudioForm(initialText: page.key, pageId: pageId) }
             else if page.index == 3 { DocumentTranslationForm() }
             else if page.index == 4 { TranslationHistoryForm() }
             else if (5...6).contains(page.index) { SelectedTextCompanionForm(initialText: page.key, shared: page.index == 6) }

@@ -36,6 +36,7 @@ final class LexiconViewModel: ObservableObject {
     @Published var childPage: ChildPage? = nil
     @Published private(set) var pageId = UUID()
     private var readingAnchors: [UUID: String] = [:]
+    private var studioSessions: [UUID: StudioSession] = [:]
     @Published var browse = BrowseState()
 
     @Published var selectedWord: WordEntry? = nil
@@ -238,6 +239,7 @@ final class LexiconViewModel: ObservableObject {
         routeHistory = []
         readingHistory = []
         readingAnchors.removeAll()
+        studioSessions.removeAll()
         pageId = UUID()
         libraryOpen = true
         activeTab = .home
@@ -321,6 +323,7 @@ final class LexiconViewModel: ObservableObject {
         if !routeHistory.isEmpty { routeHistory.removeLast() }
         let reading = readingHistory.popLast()
         readingAnchors.removeValue(forKey: pageId)
+        studioSessions.removeValue(forKey: pageId)
         pageId = reading?.pageId ?? UUID()
         switch prev {
         case .home: activeTab = .home
@@ -356,6 +359,7 @@ final class LexiconViewModel: ObservableObject {
         routeHistory = []
         readingHistory = []
         readingAnchors.removeAll()
+        studioSessions.removeAll()
         pageId = UUID()
         childPage = nil
         searchOpen = false
@@ -366,6 +370,13 @@ final class LexiconViewModel: ObservableObject {
         case .collections: route = .collections
         case .more: route = .more
         }
+    }
+
+    func studioSession(for id: UUID) -> StudioSession? { studioSessions[id] }
+
+    func rememberStudioSession(_ session: StudioSession, for id: UUID) {
+        guard id == pageId || readingHistory.contains(where: { $0.pageId == id }) else { return }
+        studioSessions[id] = session
     }
 
     func readingAnchor(for id: UUID) -> String? { readingAnchors[id] }
@@ -385,13 +396,16 @@ final class LexiconViewModel: ObservableObject {
             ?? engine.getWordById(id: id).flatMap { $0.id == id ? $0 : nil }
     }
 
-    func translationEntries(_ word: String) -> [WordEntry] {
-        let bundled = LexiconData.dictionary
-        let installed = catalog?.exact(word) ?? []
-        var seen = Set<String>()
-        return (installed + bundled).filter {
-            $0.word.compare(word, options: .caseInsensitive) == .orderedSame && seen.insert($0.id).inserted
+    func translationEntries(_ word: String, sourceName: String? = nil) -> [WordEntry] {
+        let clean = word.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return [] }
+        let bundled = LexiconData.dictionary.filter {
+            $0.word.compare(clean, options: .caseInsensitive) == .orderedSame &&
+            (sourceName == nil || studioLanguageName($0.language).caseInsensitiveCompare(sourceName ?? "") == .orderedSame)
         }
+        let installed = catalog?.exact(clean, preferredLanguage: sourceName) ?? []
+        var seen = Set<String>()
+        return (installed + bundled).filter { seen.insert($0.id).inserted }
     }
 
     func translationsFor(_ word: WordEntry) -> [WordTranslation] {

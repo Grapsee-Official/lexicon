@@ -207,3 +207,47 @@ fun StudyListItem.removingWord(id: String): StudyListItem {
     return copy(wordIds = remaining, totalWords = remaining.size,
         completedWords = (learned - removedLearned).coerceIn(0, remaining.size))
 }
+
+
+/** Translation Studio resolves actual dictionary entries; it never guesses a sentence translation. */
+data class StudioLanguage(val code: String, val name: String)
+data class StudioPair(val source: String, val target: String) {
+    val encoded: String get() = "$source|$target"
+    companion object {
+        fun decode(value: String): StudioPair? {
+            val pieces = value.split('|')
+            return if (pieces.size == 2 && pieces.all { it.matches(Regex("[a-z]{2,8}(-[a-z0-9]{2,8})*")) } &&
+                pieces[0] != pieces[1]) StudioPair(pieces[0], pieces[1]) else null
+        }
+    }
+}
+data class StudioMatch(val entry: WordEntry, val translation: WordTranslation)
+data class StudioLookup(val sources: List<String>, val matches: List<StudioMatch>)
+
+fun studioLanguageName(value: String): String = value.substringBefore(" (").trim()
+
+fun studioLanguageCode(value: String, languages: List<StudioLanguage>): String? {
+    val name = studioLanguageName(value)
+    return languages.firstOrNull { it.name.equals(name, true) || it.code.equals(name, true) }?.code
+}
+
+/** Preserve ambiguous source languages and senses. Never silently choose a homonym. */
+fun studioLookup(entries: List<WordEntry>, source: String, target: String, languages: List<StudioLanguage>,
+                 translations: (WordEntry) -> List<WordTranslation>): StudioLookup {
+    val selected = entries.filter { source.isEmpty() || studioLanguageCode(it.language, languages) == source }
+    val sources = selected.map { studioLanguageName(it.language) }.distinct().sorted()
+    val matches = selected.flatMap { entry ->
+        val sourceCode = studioLanguageCode(entry.language, languages)
+        translations(entry).filter { match ->
+            match.translated.isNotBlank() && match.code != sourceCode &&
+                (target.isEmpty() || match.code == target) &&
+                (match.sourceLanguage.isBlank() ||
+                    studioLanguageCode(match.sourceLanguage, languages) == sourceCode ||
+                    studioLanguageName(match.sourceLanguage).equals(studioLanguageName(entry.language), true))
+        }.map { StudioMatch(entry, it) }
+    }.distinctBy { it.entry.id to it.translation.identity }
+    return StudioLookup(sources, matches)
+}
+
+fun rememberStudioPair(recent: List<StudioPair>, pair: StudioPair): List<StudioPair> =
+    (listOf(pair) + recent.filterNot { it == pair }).take(6)

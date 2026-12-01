@@ -324,7 +324,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.WRITING_STUDIO, ChildKind.DRAFT_EDITOR -> "A quiet place to write"
         ChildKind.CONVERSATION -> "Take turns looking up words"
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
-            0 -> "Offline word translation"
+            0 -> "Two languages, one quiet desk."
             3 -> "Import a plain-text document for offline reading"
             4 -> "Your recent offline word translations"
             5 -> "Look up or keep a selection"
@@ -370,6 +370,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             1, 2 -> "ill_open_book_meadow"
             3 -> "ill_hero_books"
             4 -> "ill_thumb_lavender"
+            0 -> "ill_tpl_write"
             else -> "ill_hero_notes"
         }
         ChildKind.TRANSLATION, ChildKind.LANGUAGES, ChildKind.LANGUAGE, ChildKind.SOURCES -> "ill_hero_books"
@@ -379,17 +380,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     val accent = if (state.isDark) DarkAccent else BrandGreen
     val card = if (state.isDark) DarkCard.copy(alpha = .55f) else Color(0xFFFFF8EA).copy(alpha = .36f)
     val rule = if (state.isDark) DarkChipBorder else OldWoodGold.copy(alpha = .32f)
-    var draft by rememberSaveable { mutableStateOf(if (page.kind == ChildKind.TRANSLATION_STUDIO) page.key else "") }
-    var submitted by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
-    val pairPreferences = context.getSharedPreferences("language_pair", android.content.Context.MODE_PRIVATE)
-    val preferredTarget = pairPreferences.getString("target", null)
-    val preferredSource = pairPreferences.getString("sourceName", null)
-    val matches = remember(submitted, state.catalogInfo, preferredSource, preferredTarget) {
-        if (page.kind != ChildKind.TRANSLATION_STUDIO || submitted.isEmpty()) emptyList() else vm.translationEntries(submitted)
-            .flatMap { entry -> vm.translationsFor(entry).map { entry to it } }
-            .sortedByDescending { (if (it.second.code == preferredTarget) 2 else 0) + (if (it.first.language == preferredSource) 1 else 0) }
-    }
     var languageQuery by rememberSaveable { mutableStateOf("") }
     var phraseQuery by rememberSaveable { mutableStateOf("") }
     val clipboard = LocalClipboardManager.current
@@ -413,7 +404,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             if (page.kind == ChildKind.READING_LIBRARY && page.index == 3) {
                 TextButton(onClick = { vm.navigateBack() }) { Text("Back to book") }
             } else CountrysideHeroHeader(title, subtitle, art, state.isDark,
-                onHistoryClick = { vm.openChild(ChildPage(ChildKind.HISTORY)) },
+                onHistoryClick = { vm.openChild(if (page.kind == ChildKind.TRANSLATION_STUDIO) ChildPage(ChildKind.TRANSLATION_STUDIO, index = 4) else ChildPage(ChildKind.HISTORY)) },
                 onBack = { vm.navigateBack() },
                 showHistory = page.kind !in setOf(ChildKind.HISTORY, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT, ChildKind.NEW_NOTE, ChildKind.NEW_STUDY_LIST, ChildKind.NEW_TEMPLATE, ChildKind.EDIT_STUDY_LIST, ChildKind.EDIT_TEMPLATE),
                 forceStacked = true, preserveComposition = true)
@@ -773,37 +764,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             } else if (page.index != 0) {
                 item { ScanTranslationForm(vm, page, ink) }
             } else {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 1)) }) { Text("Scan a printed word") }
-                        TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 3)) }) { Text("Import a text document") }
-                        TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 4)) }) { Text("Translation history") }
-                        TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 5)) }) { Text("Selected Text Companion") }
-                        OutlinedTextField(
-                            value = draft,
-                            onValueChange = { draft = it; submitted = "" },
-                            label = { Text("Source word") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { clipboard.getText()?.text?.let { draft = it; submitted = "" } }) { Text("Paste") }
-                            TextButton(onClick = { draft = ""; submitted = "" }, enabled = draft.isNotEmpty()) { Text("Clear") }
-                            TextButton(onClick = { submitted = draft.trim() }, enabled = draft.isNotBlank()) { Text("Find translations") }
-                        }
-                    }
-                }
-                if (submitted.isNotEmpty()) {
-                    if (matches.isEmpty()) item { ChildParagraph("No offline translation is available for this word.", ink) }
-                    else item { ChildParagraph("Choose a destination language", ink) }
-                }
-                matches.forEach { (entry, match) ->
-                    item {
-                        row(match.language, entry.language + " · " + entry.partOfSpeech, true) {
-                            vm.openChild(ChildPage(ChildKind.TRANSLATION, match.identity), entry)
-                        }
-                    }
-                }
+                item { TranslationStudioForm(vm, page.key, ink, accent, card, rule) }
             }
             ChildKind.TRANSLATION -> {
                 if (translation == null) item { ChildParagraph("No offline translation is available.", ink) }

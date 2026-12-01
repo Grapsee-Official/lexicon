@@ -297,12 +297,16 @@ class LexiconViewModel : ViewModel() {
         ?: catalog?.byId(id)
         ?: runCatching { engine.getWordById(id)?.let(::mapEngineEntry) }.getOrNull()?.takeIf { it.id == id }
 
-    fun translationEntries(word: String): List<WordEntry> {
-        val bundled = LexiconData.dictionary.filter { it.word.equals(word, ignoreCase = true) }
-        val installed = catalog?.exact(word).orEmpty()
-        return (installed + bundled)
-            .filter { it.word.equals(word, ignoreCase = true) }
-            .distinctBy { it.id }
+    fun translationEntries(word: String, sourceName: String? = null): List<WordEntry> {
+        val clean = word.trim()
+        if (clean.isEmpty()) return emptyList()
+        val bundled = LexiconData.dictionary.filter {
+            it.word.equals(clean, ignoreCase = true) &&
+                (sourceName == null || studioLanguageName(it.language).equals(sourceName, true))
+        }
+        // The catalog's normalized exact index handles full Unicode case-folding.
+        val installed = catalog?.exact(clean, sourceName).orEmpty()
+        return (installed + bundled).distinctBy { it.id }
     }
 
     fun translationsFor(word: WordEntry): List<WordTranslation> {

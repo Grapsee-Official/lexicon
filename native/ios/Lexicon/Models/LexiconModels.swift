@@ -230,3 +230,66 @@ extension StudyListItem {
         return next
     }
 }
+
+
+// Translation Studio keeps exact dictionary identities and never invents sentence translations.
+struct StudioLanguage: Hashable, Identifiable {
+    var id: String { code }
+    let code: String
+    let name: String
+}
+struct StudioPair: Hashable {
+    let source: String
+    let target: String
+    var encoded: String { source + "|" + target }
+    static func decode(_ value: String) -> StudioPair? {
+        let parts = value.components(separatedBy: "|")
+        guard parts.count == 2, parts[0] != parts[1],
+              parts.allSatisfy({ $0.range(of: "^[a-z]{2,8}(-[a-z0-9]{2,8})*$", options: .regularExpression) != nil }) else { return nil }
+        return StudioPair(source: parts[0], target: parts[1])
+    }
+}
+struct StudioMatch: Hashable {
+    let entry: WordEntry
+    let translation: WordTranslation
+}
+struct StudioLookup {
+    let sources: [String]
+    let matches: [StudioMatch]
+}
+struct StudioSession: Equatable {
+    var draft: String
+    var source = ""
+    var target = ""
+    var submitted = ""
+}
+func studioLanguageName(_ value: String) -> String {
+    (value.components(separatedBy: " (").first ?? value).trimmingCharacters(in: .whitespacesAndNewlines)
+}
+func studioLanguageCode(_ value: String, languages: [StudioLanguage]) -> String? {
+    let name = studioLanguageName(value)
+    return languages.first { $0.name.caseInsensitiveCompare(name) == .orderedSame || $0.code.caseInsensitiveCompare(name) == .orderedSame }?.code
+}
+func studioLookup(_ entries: [WordEntry], source: String, target: String, languages: [StudioLanguage],
+                  translations: (WordEntry) -> [WordTranslation]) -> StudioLookup {
+    let selected = entries.filter { source.isEmpty || studioLanguageCode($0.language, languages: languages) == source }
+    let sources = Array(Set(selected.map { studioLanguageName($0.language) })).sorted()
+    var seen = Set<StudioMatch>()
+    var matches: [StudioMatch] = []
+    for entry in selected {
+        let sourceCode = studioLanguageCode(entry.language, languages: languages)
+        for match in translations(entry) {
+            let declared = match.sourceLanguage ?? ""
+            guard !match.translated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  match.code != sourceCode, target.isEmpty || match.code == target,
+                  declared.isEmpty || studioLanguageCode(declared, languages: languages) == sourceCode ||
+                    studioLanguageName(declared).caseInsensitiveCompare(studioLanguageName(entry.language)) == .orderedSame else { continue }
+            let candidate = StudioMatch(entry: entry, translation: match)
+            if seen.insert(candidate).inserted { matches.append(candidate) }
+        }
+    }
+    return StudioLookup(sources: sources, matches: matches)
+}
+func rememberStudioPair(_ recent: [StudioPair], pair: StudioPair) -> [StudioPair] {
+    Array(([pair] + recent.filter { $0 != pair }).prefix(6))
+}

@@ -1,5 +1,17 @@
 package com.lexicon.ui.screens
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
+import com.lexicon.data.StudioLanguage
+import com.lexicon.data.StudioPair
+import com.lexicon.data.StudioLookup
+import com.lexicon.data.studioLanguageName
+import com.lexicon.data.studioLanguageCode
+import com.lexicon.data.studioLookup
+import com.lexicon.data.rememberStudioPair
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -52,6 +64,136 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.lexicon.data.LexiconViewModel
+
+
+@Composable
+internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, ink: Color, accent: Color, card: Color, rule: Color) {
+    val state by vm.uiState.collectAsState()
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val preferences = remember(context) { context.getSharedPreferences("language_pair", android.content.Context.MODE_PRIVATE) }
+    val languages = remember(state.catalogInfo) {
+        (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code, it.name) } +
+            listOf(StudioLanguage("en", "English")) +
+            LexiconData.thirtySixLanguages.map { StudioLanguage(it.second, it.first) })
+            .distinctBy { it.code }.sortedBy { it.name }
+    }
+    fun name(code: String) = languages.firstOrNull { it.code == code }?.name ?: code
+    var draft by rememberSaveable { mutableStateOf(initialText.take(512)) }
+    var source by rememberSaveable { mutableStateOf(studioLanguageCode(preferences.getString("sourceName", "").orEmpty(), languages).orEmpty()) }
+    var target by rememberSaveable { mutableStateOf(preferences.getString("target", "").orEmpty().takeIf { code -> languages.any { it.code == code } } ?: "") }
+    var submitted by rememberSaveable { mutableStateOf("") }
+    var recentEncoded by rememberSaveable { mutableStateOf(preferences.getString("studioRecentPairs", "").orEmpty()) }
+    val recent = recentEncoded.split(',').mapNotNull(StudioPair::decode).filter { pair ->
+        languages.any { it.code == pair.source } && languages.any { it.code == pair.target }
+    }
+    val lookup = remember(submitted, source, target, state.catalogInfo) {
+        if (submitted.isEmpty()) StudioLookup(emptyList(), emptyList())
+        else studioLookup(vm.translationEntries(submitted, source.takeIf { it.isNotEmpty() }?.let(::name)),
+            source, target, languages, vm::translationsFor)
+    }
+    fun changeText(value: String) { draft = value.take(512); submitted = "" }
+    fun chooseSource(code: String) { source = code; if (code.isNotEmpty() && code == target) target = ""; submitted = "" }
+    fun chooseTarget(code: String) { target = code; if (code.isNotEmpty() && code == source) source = ""; submitted = "" }
+    val detectedCode = lookup.sources.singleOrNull()?.let { studioLanguageCode(it, languages) }
+    val swapSource = source.ifBlank { detectedCode.orEmpty() }
+    LaunchedEffect(submitted, lookup.matches, source, target) {
+        if (submitted.isEmpty() || lookup.matches.isEmpty() || target.isEmpty()) return@LaunchedEffect
+        val actual = source.ifBlank { detectedCode.orEmpty() }
+        if (actual.isEmpty() || actual == target) return@LaunchedEffect
+        val updated = rememberStudioPair(recent, StudioPair(actual, target)).joinToString(",") { it.encoded }
+        recentEncoded = updated
+        preferences.edit().putString("studioRecentPairs", updated).apply()
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("THE CORRESPONDENCE DESK", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.5.sp)
+        Column(Modifier.fillMaxWidth().border(1.dp, rule, RoundedCornerShape(14.dp))
+            .background(card, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            StudioLanguagePicker("From", if (source.isBlank()) "Detect from word" else name(source), languages, "Detect from word", ink, accent, ::chooseSource)
+            OutlinedTextField(draft, ::changeText,
+                modifier = Modifier.fillMaxWidth().testTag("studio-input"),
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = LongFontFamily, fontSize = 17.sp, color = ink),
+                label = { Text("Word or recorded phrase") }, minLines = 3, maxLines = 6,
+                supportingText = { Text("${draft.length} / 512 · exact dictionary entries") })
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { clipboard.getText()?.text?.let(::changeText) }) { Text("Paste") }
+                TextButton(onClick = { changeText("") }, enabled = draft.isNotEmpty()) { Text("Clear") }
+            }
+            if (source.isNotBlank()) InterpreterMicrophone(source, ::changeText)
+            else ChildParagraph("Choose a source language to use the microphone.", ink)
+            TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 1)) }) { Text("Camera / scan") }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            OutlinedButton(enabled = swapSource.isNotEmpty() && target.isNotEmpty() && swapSource != target,
+                onClick = { source = target; target = swapSource; submitted = "" },
+                modifier = Modifier.testTag("studio-swap")) { Text("⇅  Swap languages") }
+        }
+        Column(Modifier.fillMaxWidth().border(1.dp, rule, RoundedCornerShape(14.dp))
+            .background(card, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            StudioLanguagePicker("To", if (target.isBlank()) "All destinations" else name(target), languages, "All destinations", ink, accent, ::chooseTarget)
+            ChildParagraph(if (state.catalogLoading) "Checking the offline library…" else if (state.catalogInfo == null)
+                "Starter dictionary · translation coverage varies by language."
+            else if (state.catalogInfo?.developmentOnly == true) "Partial development library · only recorded equivalents."
+            else "Offline dictionary · only recorded equivalents.", ink)
+            Button(onClick = { submitted = draft.trim() }, enabled = draft.isNotBlank(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("studio-translate")) { Text("Find translations") }
+            Text("Dictionary equivalents, not automatic sentence translation.", color = accent, fontFamily = LongFontFamily, fontSize = 13.sp)
+        }
+        if (submitted.isNotEmpty()) {
+            Text("From the dictionary", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
+            if (source.isBlank()) ChildParagraph(when (lookup.sources.size) {
+                0 -> "No exact source language match."
+                1 -> "Matching source: " + lookup.sources.first() + "."
+                else -> "This spelling occurs in: " + lookup.sources.joinToString(", ") + ". Choose a source to narrow it."
+            }, ink)
+            if (lookup.matches.isEmpty()) ChildParagraph("No recorded equivalent for this selection. Try another language or a single dictionary word.", ink)
+            lookup.matches.forEach { match ->
+                OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION, match.translation.identity), match.entry) },
+                    modifier = Modifier.fillMaxWidth().testTag("studio-result:" + match.entry.id + ":" + match.translation.code),
+                    shape = RoundedCornerShape(12.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(match.translation.translated, color = ink, fontFamily = DisplayFontFamily, fontSize = 21.sp)
+                        Text(studioLanguageName(match.entry.language) + " → " + match.translation.language + " · " + match.entry.partOfSpeechLabel, color = accent, fontSize = 12.sp)
+                        val sense = match.translation.sense.ifBlank { match.entry.definitions.firstOrNull().orEmpty() }
+                        if (sense.isNotBlank()) Text(sense, color = ink, fontFamily = LongFontFamily, fontSize = 14.sp)
+                    }
+                }
+            }
+        }
+        if (recent.isNotEmpty()) {
+            Text("Recent language pairs", color = ink, fontFamily = DisplayFontFamily, fontSize = 20.sp)
+            recent.forEach { pair ->
+                OutlinedButton(onClick = { source = pair.source; target = pair.target; submitted = "" },
+                    modifier = Modifier.fillMaxWidth()) { Text(name(pair.source) + " → " + name(pair.target)) }
+            }
+            TextButton(onClick = { recentEncoded = ""; preferences.edit().remove("studioRecentPairs").apply() }) { Text("Clear recent pairs") }
+        }
+        Text("Letters & manuscripts", color = ink, fontFamily = DisplayFontFamily, fontSize = 20.sp)
+        listOf(3 to "Import a text document", 4 to "Translation history", 5 to "Selected Text Companion", 6 to "Bring text from another app").forEach { (index, title) ->
+            OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = index)) }, modifier = Modifier.fillMaxWidth()) { Text(title) }
+        }
+    }
+}
+
+@Composable
+private fun StudioLanguagePicker(label: String, current: String, languages: List<StudioLanguage>, auto: String,
+                                 ink: Color, accent: Color, select: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label.uppercase(), color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.sp)
+        Box(Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("studio-language:" + label)) {
+                Text(current + "  ▾", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
+            }
+            androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                androidx.compose.material3.DropdownMenuItem(text = { Text(auto) }, onClick = { select(""); open = false })
+                languages.forEach { language ->
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(language.name) }, onClick = { select(language.code); open = false })
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, card: Color, voice: Boolean) {
