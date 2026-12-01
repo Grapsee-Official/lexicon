@@ -379,9 +379,13 @@ func acceptConversationTurn(_ session: ConversationSession, candidate: StudioMat
     return next
 }
 func conversationNote(_ turns: [ConversationTurn]) -> String {
-    turns.map { turn in
-        ["Correspondent " + String(turn.speaker + 1),
-         turn.sourceLanguage + ": " + turn.original, turn.targetLanguage + ": " + turn.translated,
-         turn.sense.isEmpty ? "" : "Recorded sense: " + turn.sense].filter { !$0.isEmpty }.joined(separator: "\n")
-    }.joined(separator: "\n\n")
+    var letters: [String] = []
+    for turn in turns {
+        var lines = ["Correspondent " + String(turn.speaker + 1)]
+        lines.append(turn.sourceLanguage + ": " + turn.original)
+        lines.append(turn.targetLanguage + ": " + turn.translated)
+        if !turn.sense.isEmpty { lines.append("Recorded sense: " + turn.sense) }
+        letters.append(lines.joined(separator: "\n"))
+    }
+    return letters.joined(separator: "\n\n")
 }
