@@ -198,6 +198,22 @@ final class LexiconViewModel: ObservableObject {
             openLibrary()
         case "library_article":
             openLibrary(articleId: LexiconData.articles.first?.id)
+        case "translation_studio":
+            openChild(ChildPage(kind: .translationStudio, key: "serendipity", index: 0))
+        case "conversation":
+            openChild(ChildPage(kind: .conversation, key: "", index: 0))
+        case "voice_interpreter":
+            openChild(ChildPage(kind: .conversation, key: "", index: 1))
+        case "camera_translator":
+            openChild(ChildPage(kind: .translationStudio, key: "", index: 1))
+        case "scan_review":
+            openChild(ChildPage(kind: .translationStudio, key: "serendipity", index: 2))
+        case "document_translation":
+            openChild(ChildPage(kind: .translationStudio, key: "", index: 3))
+        case "selected_text":
+            openChild(ChildPage(kind: .translationStudio, key: "serendipity", index: 5))
+        case "draft_editor":
+            openChild(ChildPage(kind: .draftEditor, key: "", index: 0))
         case "more":
             setActiveTab(.more)
         default:

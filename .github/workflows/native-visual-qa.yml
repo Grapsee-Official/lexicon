@@ -132,7 +132,7 @@ jobs:
           retention-days: 7
       - name: Reject blank or missing Android visual evidence
         run: |
-          "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py qa-captures/android --expected-count 30
+          "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py qa-captures/android --expected-count 46
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_home_bookplate_geometry.py qa-captures/android/light-home.png
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_screen_diversity.py qa-captures/android
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py qa-captures/android-adaptive/compact --expected-count 26
@@ -147,7 +147,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lexicon-android-30-screen-evidence
+          name: lexicon-android-46-screen-evidence
           path: qa-captures/android/*.png
           if-no-files-found: warn
           retention-days: 7
@@ -208,7 +208,7 @@ jobs:
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" -m pip install --disable-pip-version-check "Pillow==11.3.0"
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/test_capture_quality.py
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_template_paper_alpha.py
-      - name: Boot a simulator and capture 30 actual SwiftUI screens
+      - name: Boot a simulator and capture 46 actual SwiftUI screens
         run: |
           set -eu
           APP="${RUNNER_TEMP}/DerivedData/Build/Products/Debug-iphonesimulator/Lexicon.app"
@@ -224,7 +224,7 @@ jobs:
           # A booted simulator can still fail to foreground a newly launched
           # process: the screenshot is pure white, with only system chrome.
           # If two fresh app launches do not paint, reset that simulator once.
-          # Never accept a blank frame or bypass the 30-screen quality gate.
+          # Never accept a blank frame or bypass the 46-screen quality gate.
           recover_white_simulator() {
             echo "::warning::iOS $mode/$screen has no visible app frame; rebooting the simulator before a final capture attempt"
             xcrun simctl terminate "$DEVICE" com.lexicon.app >/dev/null 2>&1 || true
@@ -238,7 +238,7 @@ jobs:
           # snapshot-sync task disguising a navigation regression as a PNG.
           serial=0
           for mode in light dark; do
-            for screen in home dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration more translations library library_article; do
+            for screen in home dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration more translations library library_article translation_studio conversation voice_interpreter camera_translator scan_review document_translation selected_text draft_editor; do
               serial=$((serial+1))
               valid=0
               for launch_attempt in 1 2 3; do
@@ -276,8 +276,8 @@ jobs:
               echo "CAPTURE $serial: native iOS $mode/$screen"
             done
           done
-          test "$(find qa-captures/ios -type f -name '*.png' | wc -l)" -eq 30
-          "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py qa-captures/ios --expected-count 30
+          test "$(find qa-captures/ios -type f -name '*.png' | wc -l)" -eq 46
+          "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py qa-captures/ios --expected-count 46
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_home_bookplate_geometry.py qa-captures/ios/light-home.png
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_screen_diversity.py qa-captures/ios
           find qa-captures/ios -type f -name '*.png' | sort
@@ -309,7 +309,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lexicon-ios-30-screen-evidence
+          name: lexicon-ios-46-screen-evidence
           path: qa-captures/ios/*.png
           if-no-files-found: warn
           retention-days: 7
