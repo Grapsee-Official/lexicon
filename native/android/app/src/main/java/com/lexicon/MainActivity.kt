@@ -11,6 +11,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lexicon.data.ChildKind
+import com.lexicon.data.ChildPage
 import com.lexicon.data.LexiconData
 import com.lexicon.data.LexiconViewModel
 import com.lexicon.data.ScreenRoute
@@ -104,7 +106,7 @@ class MainActivity : ComponentActivity() {
             else -> null
         }?.trim()?.take(4096)
         if (!rawWord.isNullOrEmpty()) {
-            viewModel.lookupSelectedText(rawWord)
+            viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, rawWord, index = 5))
         }
     }
 }

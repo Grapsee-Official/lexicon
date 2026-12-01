@@ -266,6 +266,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             2 -> "Scan Review"
             3 -> "Document Translation"
             4 -> "Translation History"
+            5 -> "Selected Text Companion"
             else -> "Translation Studio"
         }
         ChildKind.TRANSLATION -> if (page.index == 1) "Translation Nuance" else translation?.language ?: "Translation"
@@ -284,6 +285,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             0 -> "Offline word translation"
             3 -> "Import a plain-text document for offline reading"
             4 -> "Your recent offline word translations"
+            5 -> "Look up or keep a selection"
             else -> "Read printed words on this device"
         }
         ChildKind.LANGUAGES, ChildKind.LANGUAGE -> if (state.catalogInfo != null) "Offline dictionary" else "Available offline word translations"
@@ -595,7 +597,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 } }
             }
             ChildKind.CONVERSATION -> item { ConversationTranslator(vm, ink, card, voice = page.index == 1) }
-            ChildKind.TRANSLATION_STUDIO -> if (page.index == 4) {
+            ChildKind.TRANSLATION_STUDIO -> if (page.index == 5) {
+                item { SelectedTextCompanion(vm, page.key, ink) }
+            } else if (page.index == 4) {
                 item { TranslationHistoryForm(vm, ink) }
             } else if (page.index == 3) {
                 item { DocumentTranslationForm(vm, ink) }
@@ -607,6 +611,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                         TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 1)) }) { Text("Scan a printed word") }
                         TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 3)) }) { Text("Import a text document") }
                         TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 4)) }) { Text("Translation history") }
+                        TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 5)) }) { Text("Selected Text Companion") }
                         OutlinedTextField(
                             value = draft,
                             onValueChange = { draft = it; submitted = "" },
@@ -1093,5 +1098,38 @@ private fun TranslationHistoryForm(vm: LexiconViewModel, ink: Color) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SelectedTextCompanion(vm: LexiconViewModel, initialText: String, ink: Color) {
+    val clipboard = LocalClipboardManager.current
+    var selection by rememberSaveable { mutableStateOf(initialText) }
+    var lookup by rememberSaveable { mutableStateOf(false) }
+    val term = selection.trim()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(selection, { selection = it.take(4096); lookup = false },
+            label = { Text("Selected text") }, modifier = Modifier.fillMaxWidth(), maxLines = 8)
+        TextButton(onClick = {
+            clipboard.getText()?.text?.take(4096)?.let { selection = it; lookup = false }
+        }) { Text("Paste selection") }
+        Button(enabled = term.isNotEmpty(), onClick = {
+            vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = term))
+        }) { Text("Find word translations") }
+        OutlinedButton(enabled = term.isNotEmpty(), onClick = { lookup = true }) { Text("Definitions and synonyms") }
+        if (lookup) {
+            val matches = remember(term) { vm.translationEntries(term) }
+            if (matches.isEmpty()) ChildParagraph("No exact offline dictionary entry for this selection.", ink)
+            matches.forEach { entry ->
+                ChildParagraph(entry.word + " · " + entry.language, ink)
+                entry.definitions.forEach { ChildParagraph(it, ink) }
+                if (entry.synonyms.isNotEmpty()) ChildParagraph("Synonyms: " + entry.synonyms.joinToString(", "), ink)
+                TextButton(onClick = { vm.pronounce(entry.word, entry.language) }) { Text("Pronounce") }
+            }
+        }
+        TextButton(enabled = term.isNotEmpty(), onClick = {
+            vm.addNote(NoteCategory.WORD_NOTE, term.take(72), term)
+            vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
+        }) { Text("Save selection as a note") }
     }
 }

@@ -270,10 +270,9 @@ struct ContentView: View {
             return
         }
         if let entry = raw as? WordEntry {
-            vm.addRecentSearch(entry.word)
-            vm.openWord(LexiconData.getWordById(entry.id) ?? entry)
+            vm.openChild(ChildPage(kind: .translationStudio, key: entry.word, index: 5))
         } else if let wordString = extractWordString(from: raw) {
-            vm.lookupSelectedText(wordString)
+            vm.openChild(ChildPage(kind: .translationStudio, key: String(wordString.prefix(4096)), index: 5))
         } else {
             showToast("Word not found in Lexora")
         }
@@ -281,7 +280,7 @@ struct ContentView: View {
 
     private func handleWordNotFound(_ note: Notification) {
         if let word = note.userInfo?["word"] as? String {
-            vm.lookupSelectedText(word)
+            vm.openChild(ChildPage(kind: .translationStudio, key: String(word.prefix(4096)), index: 5))
         } else {
             showToast("Word not found in Lexora")
         }
@@ -355,6 +354,7 @@ private struct ChildReadingScreen: View {
             case 2: return "Scan Review"
             case 3: return "Document Translation"
             case 4: return "Translation History"
+            case 5: return "Selected Text Companion"
             default: return "Translation Studio"
             }
         case .translation: return page.index == 1 ? "Translation Nuance" : (translation?.language ?? "Translation")
@@ -374,6 +374,7 @@ private struct ChildReadingScreen: View {
         case .translationStudio:
             if page.index == 3 { return "Import a plain-text document for offline reading" }
             if page.index == 4 { return "Your recent offline word translations" }
+            if page.index == 5 { return "Look up or keep a selection" }
             return page.index == 0 ? "Offline word translation" : "Read printed words on this device"
         case .languages, .language: return vm.catalogInfo != nil ? "Offline dictionary" : "Available offline word translations"
         case .collection: return "Your saved words"
@@ -479,6 +480,7 @@ private struct ChildReadingScreen: View {
             if page.index == 0 { TranslationStudioForm(initialText: page.key) }
             else if page.index == 3 { DocumentTranslationForm() }
             else if page.index == 4 { TranslationHistoryForm() }
+            else if page.index == 5 { SelectedTextCompanionForm(initialText: page.key) }
             else { ScanTranslationForm(page: page) }
         case .translation: translationContent
         case .languages: languagesContent
@@ -1008,6 +1010,7 @@ private struct TranslationStudioForm: View {
             Button("Scan a printed word") { vm.openChild(ChildPage(kind: .translationStudio, index: 1)) }
             Button("Import a text document") { vm.openChild(ChildPage(kind: .translationStudio, index: 3)) }
             Button("Translation history") { vm.openChild(ChildPage(kind: .translationStudio, index: 4)) }
+            Button("Selected Text Companion") { vm.openChild(ChildPage(kind: .translationStudio, index: 5)) }
             TextField("Source word", text: $draft)
                 .textFieldStyle(.roundedBorder)
                 .submitLabel(.search)
@@ -1446,6 +1449,50 @@ private struct TranslationHistoryForm: View {
         Button("Remove from history") {
             history.removeAll { $0.id == entry.id }
             TranslationHistoryItem.save(history)
+        }
+    }
+}
+
+private struct SelectedTextCompanionForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @State private var selection: String
+    @State private var lookup = false
+
+    init(initialText: String) { _selection = State(initialValue: initialText) }
+
+    var body: some View {
+        let term = selection.trimmingCharacters(in: .whitespacesAndNewlines)
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Selected text", text: $selection, axis: .vertical)
+                .lineLimit(2...8)
+                .textFieldStyle(.roundedBorder)
+                .onChange(of: selection) { value in
+                    if value.count > 4096 { selection = String(value.prefix(4096)) }
+                    lookup = false
+                }
+            Button("Paste selection") {
+                if let text = UIPasteboard.general.string { selection = String(text.prefix(4096)) }
+            }
+            Button("Find word translations") {
+                vm.openChild(ChildPage(kind: .translationStudio, key: term))
+            }.buttonStyle(.borderedProminent).disabled(term.isEmpty)
+            Button("Definitions and synonyms") { lookup = true }.disabled(term.isEmpty)
+            if lookup {
+                let matches = vm.translationEntries(term)
+                if matches.isEmpty { Text("No exact offline dictionary entry for this selection.") }
+                ForEach(matches, id: \.id) { entry in
+                    Text(entry.word + " · " + entry.language).font(.lexiconDisplay(18))
+                    ForEach(Array(entry.definitions.enumerated()), id: \.offset) { _, definition in
+                        Text(definition).font(.lexiconLong(16))
+                    }
+                    if !entry.synonyms.isEmpty { Text("Synonyms: " + entry.synonyms.joined(separator: ", ")) }
+                    Button("Pronounce") { vm.pronounce(entry.word, language: entry.language) }
+                }
+            }
+            Button("Save selection as a note") {
+                vm.addNote(category: .wordNote, title: String(term.prefix(72)), body: term)
+                if let note = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: note.id)) }
+            }.disabled(term.isEmpty)
         }
     }
 }
