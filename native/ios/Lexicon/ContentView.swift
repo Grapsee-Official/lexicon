@@ -345,6 +345,7 @@ private struct ChildReadingScreen: View {
         case .template: return template?.title ?? "Template"
         case .templateDraft: return "Write from template"
         case .history: return "Search history"
+        case .translationStudio: return "Translation Studio"
         case .translation: return translation?.language ?? "Translation"
         case .languages: return "Language library"
         case .language: return catalogLanguage?.name ?? entries.first { $0.1.code == page.key }?.1.language ?? "Language"
@@ -358,6 +359,7 @@ private struct ChildReadingScreen: View {
         case .studyList, .practice, .editStudyList: return list.map { "\($0.completedWords) of \($0.totalWords) learned" } ?? ""
         case .template: return template?.category.rawValue ?? ""
         case .history: return "Return to words you have discovered."
+        case .translationStudio: return "Offline word translation"
         case .languages, .language: return vm.catalogInfo != nil ? "Offline dictionary" : "Available offline word translations"
         case .collection: return "Your saved words"
         case .idiom, .idiomPassage: return idiom?.phrase ?? ""
@@ -373,6 +375,7 @@ private struct ChildReadingScreen: View {
         case .collection: return page.key == "Favorites" ? "ill-col-favorites" : "ill-col-bookmarks"
         case .wordSection, .wordPassage: return page.key == "Etymology" ? "ill-books-daisies" : "ill-hero-bridge"
         case .idiom, .idiomPassage: return "ill-hero-bridge"
+        case .translationStudio: return "ill-hero-notes"
         case .translation, .languages, .language, .sources: return "ill-hero-books"
         default: return "ill-hero-cottage"
         }
@@ -455,6 +458,7 @@ private struct ChildReadingScreen: View {
         case .practice: practiceContent
         case .template: templateContent
         case .history: historyContent
+        case .translationStudio: TranslationStudioForm()
         case .translation: translationContent
         case .languages: languagesContent
         case .language: languageContent
@@ -930,5 +934,64 @@ private struct ChildEditTemplate: View {
             }.buttonStyle(.borderedProminent).tint(p.primary)
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }.foregroundStyle(p.foreground)
+    }
+}
+
+private struct TranslationStudioForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @State private var draft = ""
+    @State private var submitted = ""
+
+    private var matches: [(WordEntry, WordTranslation)] {
+        guard !submitted.isEmpty else { return [] }
+        return vm.searchWords(submitted)
+            .filter { $0.word.compare(submitted, options: .caseInsensitive) == .orderedSame }
+            .flatMap { entry in vm.translationsFor(entry).map { (entry, $0) } }
+    }
+
+    var body: some View {
+        let results = matches
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Source word", text: $draft)
+                .textFieldStyle(.roundedBorder)
+                .submitLabel(.search)
+                .onSubmit(findTranslations)
+                .onChange(of: draft) { _ in submitted = "" }
+            ViewThatFits {
+                HStack(spacing: 16) { actions }
+                VStack(alignment: .leading, spacing: 12) { actions }
+            }
+            if !submitted.isEmpty {
+                Text(results.isEmpty ? "No offline translation is available for this word." : "Choose a destination language")
+                    .font(.lexiconLong(15))
+            }
+            ForEach(Array(results.enumerated()), id: \.offset) { _, pair in
+                Button {
+                    vm.openChild(ChildPage(kind: .translation, key: pair.1.id), word: pair.0)
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(pair.1.language).font(.lexiconDisplay(18))
+                        Text(pair.0.language + " · " + pair.0.partOfSpeech.displayValue)
+                            .font(.lexiconBody(12))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button("Paste") {
+            if let text = UIPasteboard.general.string { draft = text }
+        }
+        Button("Clear") { draft = ""; submitted = "" }
+            .disabled(draft.isEmpty)
+        Button("Find translations", action: findTranslations)
+            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+
+    private func findTranslations() {
+        submitted = draft.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

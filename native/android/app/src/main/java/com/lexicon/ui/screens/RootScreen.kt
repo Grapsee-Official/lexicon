@@ -242,6 +242,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.TEMPLATE -> template?.title ?: "Template"
         ChildKind.TEMPLATE_DRAFT -> "Write from template"
         ChildKind.HISTORY -> "Search history"
+        ChildKind.TRANSLATION_STUDIO -> "Translation Studio"
         ChildKind.TRANSLATION -> translation?.language ?: "Translation"
         ChildKind.LANGUAGES -> "Language library"
         ChildKind.LANGUAGE -> catalogLanguage?.name ?: entries.firstOrNull { it.second.code == page.key }?.second?.language ?: "Language"
@@ -253,6 +254,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.STUDY_LIST, ChildKind.PRACTICE, ChildKind.EDIT_STUDY_LIST -> list?.let { it.completedWords.toString() + " of " + it.totalWords + " learned" }.orEmpty()
         ChildKind.TEMPLATE -> template?.category?.label.orEmpty()
         ChildKind.HISTORY -> "Return to words you have discovered."
+        ChildKind.TRANSLATION_STUDIO -> "Offline word translation"
         ChildKind.LANGUAGES, ChildKind.LANGUAGE -> if (state.catalogInfo != null) "Offline dictionary" else "Available offline word translations"
         ChildKind.COLLECTION -> "Your saved words"
         ChildKind.IDIOM, ChildKind.IDIOM_PASSAGE -> idiom?.phrase.orEmpty()
@@ -267,6 +269,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.COLLECTION -> if (page.key == "Favorites") "ill_col_favorites" else "ill_col_bookmarks"
         ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE -> if (page.key == "Etymology") "ill_books_daisies" else "ill_hero_bridge"
         ChildKind.IDIOM, ChildKind.IDIOM_PASSAGE -> "ill_hero_bridge"
+        ChildKind.TRANSLATION_STUDIO -> "ill_hero_notes"
         ChildKind.TRANSLATION, ChildKind.LANGUAGES, ChildKind.LANGUAGE, ChildKind.SOURCES -> "ill_hero_books"
         else -> "ill_hero_cottage"
     }
@@ -542,6 +545,42 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 state.recentlyViewedIds.forEach { id -> item {
                     vm.resolveWord(id)?.let { entry -> row(entry.word, "Word profile", true) { vm.openWord(entry) } }
                 } }
+            }
+            ChildKind.TRANSLATION_STUDIO -> {
+                var draft by rememberSaveable { mutableStateOf("") }
+                var submitted by rememberSaveable { mutableStateOf("") }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = draft,
+                            onValueChange = { draft = it; submitted = "" },
+                            label = { Text("Source word") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { clipboard.getText()?.text?.let { draft = it; submitted = "" } }) { Text("Paste") }
+                            TextButton(onClick = { draft = ""; submitted = "" }, enabled = draft.isNotEmpty()) { Text("Clear") }
+                            TextButton(onClick = { submitted = draft.trim() }, enabled = draft.isNotBlank()) { Text("Find translations") }
+                        }
+                    }
+                }
+                val matches = remember(submitted, state.catalogInfo) {
+                    if (submitted.isEmpty()) emptyList() else vm.searchWords(submitted)
+                        .filter { it.word.equals(submitted, ignoreCase = true) }
+                        .flatMap { entry -> vm.translationsFor(entry).map { entry to it } }
+                }
+                if (submitted.isNotEmpty()) {
+                    if (matches.isEmpty()) item { ChildParagraph("No offline translation is available for this word.", ink) }
+                    else item { ChildParagraph("Choose a destination language", ink) }
+                }
+                matches.forEach { (entry, match) ->
+                    item {
+                        row(match.language, entry.language + " · " + entry.partOfSpeech, true) {
+                            vm.openChild(ChildPage(ChildKind.TRANSLATION, match.identity), entry)
+                        }
+                    }
+                }
             }
             ChildKind.TRANSLATION -> {
                 if (translation == null) item { ChildParagraph("No offline translation is available.", ink) }

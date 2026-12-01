@@ -58,6 +58,12 @@ struct MoreScreen: View {
 
                 SettingsGroup(title: "Dictionary", rows: [
                     SettingsRowSpec(
+                        icon: "character.bubble",
+                        label: "Translation Studio",
+                        value: "Offline",
+                        action: { vm.openChild(ChildPage(kind: .translationStudio)) }
+                    ),
+                    SettingsRowSpec(
                         icon: "globe",
                         label: "Language pairs",
                         value: "Browse",
