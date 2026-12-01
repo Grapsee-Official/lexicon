@@ -95,18 +95,13 @@
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
 
-    <!--
-      ITSAppUsesNonExemptEncryption = false + the NS... usage descriptions
-      below are reserved for Phase 3 features (camera search, microphone voice
-      search, photo library). They are commented out for now.
-    -->
-    <!--
     <key>NSCameraUsageDescription</key>
-    <string>Lexicon uses the camera to scan and look up words.</string>
+    <string>Lexora reads printed words on your device when you choose to scan a page.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Lexicon uses the microphone for voice search.</string>
+    <string>Lexora listens only when you choose voice search.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Lexora recognises spoken words on this device without sending them to a server.</string>
     <key>NSPhotoLibraryUsageDescription</key>
-    <string>Lexicon can save word illustrations to your photo library.</string>
-    -->
+    <string>Choose a photograph to read its printed words locally.</string>
 </dict>
 </plist>

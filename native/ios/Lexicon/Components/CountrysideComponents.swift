@@ -192,24 +192,12 @@ struct CountrysideSearchPill: View {
                 .buttonStyle(.plain)
             }
 
-            if showCameraMic {
-                Image(systemName: "camera")
-                    .font(.system(size: 14.5))
-                    .foregroundStyle(iconTint)
-                Image(systemName: "mic")
-                    .font(.system(size: 14.5))
-                    .foregroundStyle(iconTint)
-            } else if showMicOnly {
-                Button {
-                    searchFocused = true
-                } label: {
-                    Image(systemName: "mic")
-                        .font(.system(size: 16))
-                        .foregroundStyle(iconTint)
-                        .frame(width: 26, height: 28)
+            if showCameraMic || showMicOnly {
+                LexiconSearchInputButtons(iconSize: showMicOnly ? 16 : 14.5,
+                                          tint: iconTint, includeCamera: showCameraMic,
+                                          targetSize: showMicOnly ? 26 : nil) { captured in
+                    text = captured
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Open keyboard for voice dictation")
             }
 
             if showFilter {

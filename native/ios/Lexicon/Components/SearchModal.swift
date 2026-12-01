@@ -163,33 +163,10 @@ struct SearchModal: View {
                         }
                     }
 
-                // Mic icon — 28×28 visual, 44×44 hit area.
-                Button {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                } label: {
-                    Image(systemName: "mic")
-                        .font(.system(size: 14, weight: .regular))
-                        .foregroundStyle(palette.foreground.opacity(0.5))
-                        .frame(width: 28, height: 28)
-                        .lexiconMinTouchTarget()
+                LexiconSearchInputButtons(iconSize: 14, tint: palette.foreground.opacity(0.5),
+                                          cameraFirst: false, targetSize: 28) { text in
+                    query = text
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(LexiconAccessibilityLabels.voiceSearch))
-                .accessibilityAddTraits(.isButton)
-
-                // Camera icon — 28×28 visual, 44×44 hit area.
-                Button {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                } label: {
-                    Image(systemName: "camera")
-                        .font(.system(size: 14, weight: .regular))
-                        .foregroundStyle(palette.foreground.opacity(0.5))
-                        .frame(width: 28, height: 28)
-                        .lexiconMinTouchTarget()
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(LexiconAccessibilityLabels.imageSearch))
-                .accessibilityAddTraits(.isButton)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
