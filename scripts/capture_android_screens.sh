@@ -2,6 +2,12 @@
 # Native QA evidence only. Internal debug APK; never signs or publishes a release.
 set -euo pipefail
 
+case "${1:-}" in
+  light|dark) themes=("$1") ;;
+  "") themes=(light dark) ;;
+  *) echo "Usage: $0 [light|dark]" >&2; exit 2 ;;
+esac
+
 mkdir -p qa-captures/android
 PYTHON="${RUNNER_TEMP}/lexicon-qa-venv/bin/python"
 test -x "$PYTHON" || { echo "::error::Screenshot validator is not installed"; exit 1; }
@@ -12,7 +18,7 @@ adb shell wm size 1080x2400
 adb shell wm density 420
 adb shell settings put system accelerometer_rotation 0
 
-for theme in light dark; do
+for theme in "${themes[@]}"; do
   for screen in home dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration more translations library library_article; do
     output="qa-captures/android/$theme-$screen.png"
     valid=0
@@ -50,6 +56,8 @@ for theme in light dark; do
     echo "Verified native Android screenshot: $output"
   done
 done
-count=$(find qa-captures/android -type f -name '*.png' | wc -l)
-test "$count" -eq 30
-echo "Captured $count validated native Android screens without publication."
+for theme in "${themes[@]}"; do
+  count=$(find qa-captures/android -maxdepth 1 -type f -name "$theme-*.png" | wc -l)
+  test "$count" -eq 15
+  echo "Captured $count validated native Android $theme screens."
+done

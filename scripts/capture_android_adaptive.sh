@@ -4,6 +4,8 @@
 set -euo pipefail
 PYTHON="${RUNNER_TEMP}/lexicon-qa-venv/bin/python"
 test -x "$PYTHON"
+timeout 120 adb install -r native/android/app/build/outputs/apk/debug/app-debug.apk
+adb shell settings put system accelerometer_rotation 0
 
 restore_screen() {
   adb shell wm size 1080x2400 || true
