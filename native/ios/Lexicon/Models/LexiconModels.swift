@@ -155,7 +155,7 @@ enum ScreenRoute: String, CaseIterable, Codable {
 
 
 enum ChildKind: String, Codable, Hashable {
-    case wordSection, wordPassage, note, noteEditor, studyList, practice, template, templateDraft, history, translation, languages, language, collection, idiom, idiomPassage, newNote, newStudyList, newTemplate, wordActions, addToStudy
+    case wordSection, wordPassage, note, noteEditor, studyList, practice, template, templateDraft, history, translation, languages, language, collection, idiom, idiomPassage, newNote, newStudyList, newTemplate, wordActions, addToStudy, editStudyList, editTemplate
 }
 struct ChildPage: Hashable {
     let kind: ChildKind
@@ -210,6 +210,19 @@ extension StudyListItem {
         next.wordIds.append(id)
         next.totalWords = next.wordIds.count
         next.completedWords = min(max(0, completedWords), wordIds.count)
+        return next
+    }
+}
+
+extension StudyListItem {
+    func removingWord(_ id: String) -> StudyListItem {
+        guard wordIds.contains(id) else { return self }
+        let learned = min(max(0, completedWords), wordIds.count)
+        let removedLearned = wordIds.prefix(learned).filter { $0 == id }.count
+        var next = self
+        next.wordIds.removeAll { $0 == id }
+        next.totalWords = next.wordIds.count
+        next.completedWords = min(max(0, learned - removedLearned), next.totalWords)
         return next
     }
 }

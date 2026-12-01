@@ -528,6 +528,18 @@ class LexiconViewModel : ViewModel() {
         return true
     }
 
+    fun renameStudyList(id: String, title: String) {
+        val name = title.trim()
+        if (name.isEmpty()) return
+        _uiState.update { s -> s.copy(studyLists = s.studyLists.map { if (it.id == id) it.copy(title = name) else it }) }
+        prefs?.saveStudyLists(_uiState.value.studyLists)
+    }
+
+    fun removeWordFromStudyList(listId: String, wordId: String) {
+        _uiState.update { s -> s.copy(studyLists = s.studyLists.map { if (it.id == listId) it.removingWord(wordId) else it }) }
+        prefs?.saveStudyLists(_uiState.value.studyLists)
+    }
+
     fun resetStudyList(id: String) {
         _uiState.update { s ->
             s.copy(studyLists = s.studyLists.map {
@@ -580,6 +592,23 @@ class LexiconViewModel : ViewModel() {
             starred = true,
         )
         _uiState.update { it.copy(templates = listOf(tpl) + it.templates) }
+        prefs?.saveTemplates(_uiState.value.templates)
+    }
+
+    fun updateCustomTemplate(id: String, title: String, subtitle: String, category: TemplateCategory, sampleText: String) {
+        if (!id.startsWith("tpl_") || title.isBlank()) return
+        val seen = mutableSetOf<String>()
+        val words = sampleText.split(',', ';', '\n').map { it.trim() }
+            .filter { it.isNotEmpty() && seen.add(it.lowercase(Locale.ROOT)) }
+        _uiState.update { s -> s.copy(templates = s.templates.map {
+            if (it.id == id) it.copy(title = title.trim(), subtitle = subtitle.trim(), category = category, sampleWords = words) else it
+        }) }
+        prefs?.saveTemplates(_uiState.value.templates)
+    }
+
+    fun deleteCustomTemplate(id: String) {
+        if (!id.startsWith("tpl_")) return
+        _uiState.update { s -> s.copy(templates = s.templates.filterNot { it.id == id }) }
         prefs?.saveTemplates(_uiState.value.templates)
     }
 

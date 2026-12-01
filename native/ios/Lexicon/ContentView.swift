@@ -298,6 +298,7 @@ private struct ChildReadingScreen: View {
     @EnvironmentObject private var vm: LexiconViewModel
     @Environment(\.colorScheme) private var scheme
     @State private var confirmation: String? = nil
+    @State private var removeWordId = ""
     private var p: LexiconPalette { lexiconPalette(scheme) }
     private var word: WordEntry { vm.detailWord }
     private var note: NoteItem? { vm.notes.first { $0.id == page.key } }
@@ -322,6 +323,8 @@ private struct ChildReadingScreen: View {
         case .newTemplate: return "New template"
         case .wordActions: return "Keep this word"
         case .addToStudy: return "Choose a study list"
+        case .editStudyList: return "Edit study list"
+        case .editTemplate: return "Edit template"
         case .studyList: return list?.title ?? "Study list"
         case .practice: return "Practice"
         case .template: return template?.title ?? "Template"
@@ -336,7 +339,7 @@ private struct ChildReadingScreen: View {
         switch page.kind {
         case .wordSection, .wordPassage, .translation, .wordActions, .addToStudy: return word.word
         case .note: return note?.category.rawValue ?? ""
-        case .studyList, .practice: return list.map { "\($0.completedWords) of \($0.totalWords) learned" } ?? ""
+        case .studyList, .practice, .editStudyList: return list.map { "\($0.completedWords) of \($0.totalWords) learned" } ?? ""
         case .template: return template?.category.rawValue ?? ""
         case .history: return "Return to words you have discovered."
         case .languages, .language: return "Available offline word translations"
@@ -348,9 +351,9 @@ private struct ChildReadingScreen: View {
     private var illustration: String {
         switch page.kind {
         case .note, .noteEditor, .newNote: return "ill-hero-notes"
-        case .template, .templateDraft: return template?.illustration ?? "ill-tpl-write"
+        case .template, .templateDraft, .editTemplate: return template?.illustration ?? "ill-tpl-write"
         case .newTemplate, .newStudyList, .wordActions, .addToStudy: return "ill-hero-books"
-        case .studyList, .practice: return list?.thumbnail ?? "ill-books-daisies"
+        case .studyList, .practice, .editStudyList: return list?.thumbnail ?? "ill-books-daisies"
         case .collection: return page.key == "Favorites" ? "ill-col-favorites" : "ill-col-bookmarks"
         case .wordSection, .wordPassage: return page.key == "Etymology" ? "ill-books-daisies" : "ill-hero-bridge"
         case .idiom, .idiomPassage: return "ill-hero-bridge"
@@ -364,23 +367,37 @@ private struct ChildReadingScreen: View {
                 CountrysideHeroHeader(title: heading, subtitle: subtitle, illustrationBase: illustration,
                     onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onBack: { vm.navigateBack() },
-                    showHistory: ![.history, .noteEditor, .templateDraft, .newNote, .newStudyList, .newTemplate].contains(page.kind), forceStacked: true)
+                    showHistory: ![.history, .noteEditor, .templateDraft, .newNote, .newStudyList, .newTemplate, .editStudyList, .editTemplate].contains(page.kind), forceStacked: true)
                 VStack(alignment: .leading, spacing: 10) { contents }.padding(.horizontal, 18)
             }.padding(.bottom, 24)
         }
-        .alert(confirmation == "delete" ? "Delete this note?" : confirmation == "reset" ? "Reset study progress?" : "Clear search history?",
+        .alert(confirmationTitle,
                isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } })) {
             Button("Cancel", role: .cancel) { confirmation = nil }
             Button("Confirm", role: .destructive) {
                 switch confirmation {
                 case "delete": if let note { vm.deleteNote(note.id) }; vm.navigateBack()
                 case "reset": if let list { vm.resetStudyList(list.id) }
+                case "remove_word": if let list { vm.removeWordFromStudyList(list.id, wordId: removeWordId) }
+                case "delete_list": if let list { vm.deleteStudyList(list.id) }; vm.navigateBack(); vm.navigateBack()
+                case "delete_template": if let template { vm.deleteCustomTemplate(template.id) }; vm.navigateBack()
                 case "history": vm.clearRecentSearches()
                 default: break
                 }
                 confirmation = nil
             }
         } message: { Text("This action cannot be undone.") }
+    }
+
+    private var confirmationTitle: String {
+        switch confirmation {
+        case "delete": return "Delete this note?"
+        case "reset": return "Reset study progress?"
+        case "remove_word": return "Remove this word?"
+        case "delete_list": return "Delete this study list?"
+        case "delete_template": return "Delete this template?"
+        default: return "Clear search history?"
+        }
     }
 
     @ViewBuilder private var contents: some View {
@@ -397,6 +414,8 @@ private struct ChildReadingScreen: View {
         case .wordActions: wordActionsContent
         case .addToStudy: addToStudyContent
         case .newTemplate: ChildCreateTemplate()
+        case .editStudyList: editStudyContent
+        case .editTemplate: editTemplateContent
         case .studyList: studyContent
         case .practice: practiceContent
         case .template: templateContent
@@ -513,6 +532,23 @@ private struct ChildReadingScreen: View {
             }
         } else { paragraph("This item is no longer available.") }
     }
+    @ViewBuilder private var editStudyContent: some View {
+        if let list {
+            ChildRenameStudyList(list: list)
+            paragraph("Remove words below. Learned progress adjusts automatically.")
+            ForEach(Array(Set(list.wordIds)).sorted(), id: \.self) { id in
+                link("Remove " + (LexiconData.getWordById(id)?.word ?? id), trailing: false) {
+                    removeWordId = id
+                    confirmation = "remove_word"
+                }
+            }
+            if list.id.hasPrefix("sl_custom_") { link("Delete study list", trailing: false) { confirmation = "delete_list" } }
+        } else { paragraph("This study list no longer exists.") }
+    }
+    @ViewBuilder private var editTemplateContent: some View {
+        if let template, template.id.hasPrefix("tpl_") { ChildEditTemplate(template: template) }
+        else { paragraph("This template cannot be edited.") }
+    }
     @ViewBuilder private var studyContent: some View {
         if let list {
             if list.completedWords < list.wordIds.count {
@@ -523,6 +559,7 @@ private struct ChildReadingScreen: View {
                     link(entry.word, index < list.completedWords ? "Learned" : "To learn") { vm.openWord(entry) }
                 }
             }
+            link("Edit study list") { vm.openChild(ChildPage(kind: .editStudyList, key: list.id)) }
             if list.completedWords > 0 { link("Reset progress", "Start this list again", trailing: false) { confirmation = "reset" } }
         } else { paragraph("This study list no longer exists.") }
     }
@@ -543,6 +580,10 @@ private struct ChildReadingScreen: View {
                 link(term, "Look up in the dictionary") { vm.lookupSelectedText(term) }
             }
             link(template.starred ? "Unstar template" : "Star template", trailing: false) { vm.toggleTemplateStar(template.id) }
+            if template.id.hasPrefix("tpl_") {
+                link("Edit template") { vm.openChild(ChildPage(kind: .editTemplate, key: template.id)) }
+                link("Delete template", trailing: false) { confirmation = "delete_template" }
+            }
         } else { paragraph("This template is no longer available.") }
     }
     @ViewBuilder private var historyContent: some View {
@@ -732,6 +773,66 @@ private struct ChildCreateTemplate: View {
                 let created = vm.templates.first
                 vm.navigateBack()
                 if let created { vm.openChild(ChildPage(kind: .template, key: created.id)) }
+            }.buttonStyle(.borderedProminent).tint(p.primary)
+                .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }.foregroundStyle(p.foreground)
+    }
+}
+
+
+private struct ChildRenameStudyList: View {
+    let list: StudyListItem
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    @State private var name: String
+    init(list: StudyListItem) { self.list = list; _name = State(initialValue: list.title) }
+    var body: some View {
+        let p = lexiconPalette(scheme)
+        VStack(alignment: .leading, spacing: 10) {
+            TextField("List name", text: $name).font(.lexiconDisplay(18))
+                .padding(12).background(p.card, in: RoundedRectangle(cornerRadius: 12))
+            Button("Save name") { vm.renameStudyList(list.id, title: name) }
+                .buttonStyle(.borderedProminent).tint(p.primary)
+                .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name == list.title)
+        }.foregroundStyle(p.foreground)
+    }
+}
+private struct ChildEditTemplate: View {
+    let template: VocabTemplate
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    @State private var title: String
+    @State private var description: String
+    @State private var words: String
+    @State private var category: TemplateCategory
+    init(template: VocabTemplate) {
+        self.template = template
+        _title = State(initialValue: template.title)
+        _description = State(initialValue: template.subtitle)
+        _words = State(initialValue: template.sampleWords.joined(separator: ", "))
+        _category = State(initialValue: template.category)
+    }
+    var body: some View {
+        let p = lexiconPalette(scheme)
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Template name", text: $title).font(.lexiconDisplay(18))
+                .padding(12).background(p.card, in: RoundedRectangle(cornerRadius: 12))
+            TextField("Description", text: $description, axis: .vertical).font(.lexiconLong(16))
+                .padding(12).background(p.card, in: RoundedRectangle(cornerRadius: 12))
+            TextField("Sample words, separated by commas", text: $words, axis: .vertical).font(.lexiconLong(16))
+                .padding(12).background(p.card, in: RoundedRectangle(cornerRadius: 12))
+            ForEach(TemplateCategory.allCases, id: \.self) { choice in
+                Button { category = choice } label: {
+                    HStack {
+                        Text(choice.rawValue).font(.lexiconLong(16))
+                        Spacer()
+                        if category == choice { Image(systemName: "checkmark") }
+                    }.padding(12).background(p.card, in: RoundedRectangle(cornerRadius: 12))
+                }.buttonStyle(.plain)
+            }
+            Button("Save template") {
+                vm.updateCustomTemplate(template.id, title: title, subtitle: description, category: category, sampleText: words)
+                vm.navigateBack()
             }.buttonStyle(.borderedProminent).tint(p.primary)
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }.foregroundStyle(p.foreground)

@@ -569,6 +569,19 @@ final class LexiconViewModel: ObservableObject {
         return true
     }
 
+    func renameStudyList(_ id: String, title: String) {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let index = studyLists.firstIndex(where: { $0.id == id }) else { return }
+        studyLists[index].title = name
+        persistLibrary()
+    }
+
+    func removeWordFromStudyList(_ listId: String, wordId: String) {
+        guard let index = studyLists.firstIndex(where: { $0.id == listId }) else { return }
+        studyLists[index] = studyLists[index].removingWord(wordId)
+        persistLibrary()
+    }
+
     func resetStudyList(_ id: String) {
         guard let index = studyLists.firstIndex(where: { $0.id == id }) else { return }
         studyLists[index].completedWords = 0
@@ -626,6 +639,26 @@ final class LexiconViewModel: ObservableObject {
             starred: true
         )
         templates.insert(tpl, at: 0)
+        persistLibrary()
+    }
+
+    func updateCustomTemplate(_ id: String, title: String, subtitle: String, category: TemplateCategory, sampleText: String) {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard id.hasPrefix("tpl_"), !name.isEmpty, let index = templates.firstIndex(where: { $0.id == id }) else { return }
+        var seen = Set<String>()
+        let words = sampleText.components(separatedBy: CharacterSet(charactersIn: ",;\n"))
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+        templates[index].title = name
+        templates[index].subtitle = subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        templates[index].category = category
+        templates[index].sampleWords = words
+        persistLibrary()
+    }
+
+    func deleteCustomTemplate(_ id: String) {
+        guard id.hasPrefix("tpl_") else { return }
+        templates.removeAll { $0.id == id }
         persistLibrary()
     }
 

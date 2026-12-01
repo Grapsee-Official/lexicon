@@ -221,6 +221,8 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.NEW_TEMPLATE -> "New template"
         ChildKind.WORD_ACTIONS -> "Keep this word"
         ChildKind.ADD_TO_STUDY -> "Choose a study list"
+        ChildKind.EDIT_STUDY_LIST -> "Edit study list"
+        ChildKind.EDIT_TEMPLATE -> "Edit template"
         ChildKind.STUDY_LIST -> list?.title ?: "Study list"
         ChildKind.PRACTICE -> "Practice"
         ChildKind.TEMPLATE -> template?.title ?: "Template"
@@ -233,7 +235,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     val subtitle = when (page.kind) {
         ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE, ChildKind.TRANSLATION, ChildKind.WORD_ACTIONS, ChildKind.ADD_TO_STUDY -> word.word
         ChildKind.NOTE -> note?.category?.label.orEmpty()
-        ChildKind.STUDY_LIST, ChildKind.PRACTICE -> list?.let { it.completedWords.toString() + " of " + it.totalWords + " learned" }.orEmpty()
+        ChildKind.STUDY_LIST, ChildKind.PRACTICE, ChildKind.EDIT_STUDY_LIST -> list?.let { it.completedWords.toString() + " of " + it.totalWords + " learned" }.orEmpty()
         ChildKind.TEMPLATE -> template?.category?.label.orEmpty()
         ChildKind.HISTORY -> "Return to words you have discovered."
         ChildKind.LANGUAGES, ChildKind.LANGUAGE -> "Available offline word translations"
@@ -243,9 +245,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     }
     val art = when (page.kind) {
         ChildKind.NOTE, ChildKind.NOTE_EDITOR, ChildKind.NEW_NOTE -> "ill_hero_notes"
-        ChildKind.TEMPLATE, ChildKind.TEMPLATE_DRAFT -> template?.illustration ?: "ill_tpl_write"
+        ChildKind.TEMPLATE, ChildKind.TEMPLATE_DRAFT, ChildKind.EDIT_TEMPLATE -> template?.illustration ?: "ill_tpl_write"
         ChildKind.NEW_TEMPLATE -> "ill_hero_books"
-        ChildKind.STUDY_LIST, ChildKind.PRACTICE -> list?.thumbnail ?: "ill_books_daisies"
+        ChildKind.STUDY_LIST, ChildKind.PRACTICE, ChildKind.EDIT_STUDY_LIST -> list?.thumbnail ?: "ill_books_daisies"
         ChildKind.NEW_STUDY_LIST, ChildKind.WORD_ACTIONS, ChildKind.ADD_TO_STUDY -> "ill_hero_books"
         ChildKind.COLLECTION -> if (page.key == "Favorites") "ill_col_favorites" else "ill_col_bookmarks"
         ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE -> if (page.key == "Etymology") "ill_books_daisies" else "ill_hero_bridge"
@@ -259,6 +261,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     val rule = if (state.isDark) DarkChipBorder else OldWoodGold.copy(alpha = .32f)
     val clipboard = LocalClipboardManager.current
     var confirm by remember(page) { mutableStateOf("") }
+    var removeWordId by remember(page) { mutableStateOf("") }
     val row: @Composable (String, String?, Boolean, () -> Unit) -> Unit = { heading, sub, arrow, action ->
         ChildLink(heading, sub, ink, accent, card, rule, arrow, action)
     }
@@ -268,7 +271,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             CountrysideHeroHeader(title, subtitle, art, state.isDark,
                 onHistoryClick = { vm.openChild(ChildPage(ChildKind.HISTORY)) },
                 onBack = { vm.navigateBack() },
-                showHistory = page.kind !in setOf(ChildKind.HISTORY, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT, ChildKind.NEW_NOTE, ChildKind.NEW_STUDY_LIST, ChildKind.NEW_TEMPLATE),
+                showHistory = page.kind !in setOf(ChildKind.HISTORY, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT, ChildKind.NEW_NOTE, ChildKind.NEW_STUDY_LIST, ChildKind.NEW_TEMPLATE, ChildKind.EDIT_STUDY_LIST, ChildKind.EDIT_TEMPLATE),
                 forceStacked = true)
         }
         when (page.kind) {
@@ -421,6 +424,45 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     }
                 }
             }
+            ChildKind.EDIT_STUDY_LIST -> {
+                if (list == null) item { ChildParagraph("This study list no longer exists.", ink) }
+                else {
+                    item {
+                        var name by rememberSaveable(list.id) { mutableStateOf(list.title) }
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(name, { name = it }, modifier = Modifier.fillMaxWidth(), label = { Text("List name") }, singleLine = true)
+                            Button(enabled = name.isNotBlank() && name.trim() != list.title, onClick = { vm.renameStudyList(list.id, name) }) { Text("Save name") }
+                        }
+                    }
+                    item { ChildParagraph("Remove words below. Learned progress adjusts automatically.", ink) }
+                    list.wordIds.distinct().forEach { id -> item(key = "remove:" + id) {
+                        val name = LexiconData.getWordById(id)?.word ?: id
+                        row("Remove " + name, null, false) { removeWordId = id; confirm = "remove_word" }
+                    } }
+                    if (list.id.startsWith("sl_custom_")) item { row("Delete study list", null, false) { confirm = "delete_list" } }
+                }
+            }
+            ChildKind.EDIT_TEMPLATE -> {
+                if (template == null || !template.id.startsWith("tpl_")) item { ChildParagraph("This template cannot be edited.", ink) }
+                else item {
+                    var heading by rememberSaveable(template.id) { mutableStateOf(template.title) }
+                    var description by rememberSaveable(template.id) { mutableStateOf(template.subtitle) }
+                    var samples by rememberSaveable(template.id) { mutableStateOf(template.sampleWords.joinToString(", ")) }
+                    var category by rememberSaveable(template.id) { mutableStateOf(template.category) }
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(heading, { heading = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Template name") }, singleLine = true)
+                        OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 3)
+                        OutlinedTextField(samples, { samples = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Sample words, separated by commas") }, minLines = 2)
+                        TemplateCategory.entries.forEach { choice ->
+                            OutlinedButton(onClick = { category = choice }, modifier = Modifier.fillMaxWidth()) { Text((if (category == choice) "✓ " else "") + choice.label) }
+                        }
+                        Button(enabled = heading.isNotBlank(), onClick = {
+                            vm.updateCustomTemplate(template.id, heading, description, category, samples)
+                            vm.navigateBack()
+                        }) { Text("Save template") }
+                    }
+                }
+            }
             ChildKind.STUDY_LIST -> {
                 if (list == null) item { ChildParagraph("This study list no longer exists.", ink) }
                 else {
@@ -431,6 +473,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                         val entry = LexiconData.getWordById(id)
                         if (entry != null) row(entry.word, if (index < list.completedWords) "Learned" else "To learn", true) { vm.openWord(entry) }
                     } }
+                    item { row("Edit study list", null, true) { vm.openChild(ChildPage(ChildKind.EDIT_STUDY_LIST, list.id)) } }
                     if (list.completedWords > 0) item { row("Reset progress", "Start this list again", false) { confirm = "reset" } }
                 }
             }
@@ -467,6 +510,10 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     item { row("Write from this template", "Open an editable note", true) { vm.openChild(ChildPage(ChildKind.TEMPLATE_DRAFT, template.id)) } }
                     template.sampleWords.forEach { term -> item { row(term, "Look up in the dictionary", true) { vm.lookupSelectedText(term) } } }
                     item { row(if (template.starred) "Unstar template" else "Star template", null, false) { vm.toggleTemplateStar(template.id) } }
+                    if (template.id.startsWith("tpl_")) {
+                        item { row("Edit template", null, true) { vm.openChild(ChildPage(ChildKind.EDIT_TEMPLATE, template.id)) } }
+                        item { row("Delete template", null, false) { confirm = "delete_template" } }
+                    }
                 }
             }
             ChildKind.HISTORY -> {
@@ -509,12 +556,15 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     }
     if (confirm.isNotEmpty()) AlertDialog(
         onDismissRequest = { confirm = "" },
-        title = { Text(when (confirm) { "delete" -> "Delete this note?"; "reset" -> "Reset study progress?"; else -> "Clear search history?" }) },
+        title = { Text(when (confirm) { "delete" -> "Delete this note?"; "reset" -> "Reset study progress?"; "delete_list" -> "Delete this study list?"; "remove_word" -> "Remove this word?"; "delete_template" -> "Delete this template?"; else -> "Clear search history?" }) },
         text = { Text("This action cannot be undone.") },
         confirmButton = { TextButton(onClick = {
             when (confirm) {
                 "delete" -> { if (note != null) vm.deleteNote(note.id); vm.navigateBack() }
                 "reset" -> if (list != null) vm.resetStudyList(list.id)
+                "remove_word" -> if (list != null) vm.removeWordFromStudyList(list.id, removeWordId)
+                "delete_list" -> { if (list != null) vm.deleteStudyList(list.id); vm.navigateBack(); vm.navigateBack() }
+                "delete_template" -> { if (template != null) vm.deleteCustomTemplate(template.id); vm.navigateBack() }
                 "history" -> vm.clearRecentSearches()
             }
             confirm = ""
