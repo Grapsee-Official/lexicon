@@ -37,8 +37,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -217,13 +215,9 @@ fun HomeNightScene(
 ) {
     val configuration = LocalConfiguration.current
     val largeText = stackedLayout ?: referenceHeroStacks(configuration.screenWidthDp.toFloat(), configuration.fontScale)
-    // The actual reference composition, not a regraded standalone PNG.
-    var sceneWidthPx by remember { mutableIntStateOf(0) }
-    val maxAccessibleWidth = with(LocalDensity.current) { 210.dp.toPx() * 381f / 361f }
-    val requestedWidth = (if (largeText) minOf(sceneWidthPx * 0.645f, maxAccessibleWidth)
-        else sceneWidthPx * (381f / 591f)).roundToInt()
-    val painting = rememberReferenceVector(R.drawable.ref_home_hero, requestedWidth, 381, 361)
-    Canvas(modifier.onSizeChanged { sceneWidthPx = it.width }
+    // Pre-render the reference paths so opening Home does not parse the full vector.
+    val painting = painterResource(R.drawable.home_night_reference)
+    Canvas(modifier
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
         val header = headerInset.toPx().coerceIn(0f, size.height)
