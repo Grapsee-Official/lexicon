@@ -260,6 +260,8 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.TEMPLATE -> template?.title ?: "Template"
         ChildKind.TEMPLATE_DRAFT -> "Write from template"
         ChildKind.HISTORY -> "Search history"
+        ChildKind.WRITING_STUDIO -> "Writing Studio"
+        ChildKind.DRAFT_EDITOR -> "Draft Editor"
         ChildKind.CONVERSATION -> if (page.index == 1) "Live Voice Interpreter" else "Conversation Translator"
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
             1 -> "Camera Translator"
@@ -285,6 +287,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.STUDY_LIST, ChildKind.PRACTICE, ChildKind.EDIT_STUDY_LIST -> list?.let { it.completedWords.toString() + " of " + it.totalWords + " learned" }.orEmpty()
         ChildKind.TEMPLATE -> template?.category?.label.orEmpty()
         ChildKind.HISTORY -> "Return to words you have discovered."
+        ChildKind.WRITING_STUDIO, ChildKind.DRAFT_EDITOR -> "A quiet place to write"
         ChildKind.CONVERSATION -> "Take turns looking up words"
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
             0 -> "Offline word translation"
@@ -308,6 +311,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.COLLECTION -> if (page.key == "Favorites") "ill_col_favorites" else "ill_col_bookmarks"
         ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE -> if (page.key == "Etymology") "ill_books_daisies" else "ill_hero_bridge"
         ChildKind.IDIOM, ChildKind.IDIOM_PASSAGE -> "ill_hero_bridge"
+        ChildKind.WRITING_STUDIO, ChildKind.DRAFT_EDITOR -> "ill_hero_notes"
         ChildKind.CONVERSATION -> "ill_hero_books"
         ChildKind.TRANSLATION_STUDIO -> "ill_hero_notes"
         ChildKind.TRANSLATION, ChildKind.LANGUAGES, ChildKind.LANGUAGE, ChildKind.SOURCES -> "ill_hero_books"
@@ -602,6 +606,15 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     vm.resolveWord(id)?.let { entry -> row(entry.word, "Word profile", true) { vm.openWord(entry) } }
                 } }
             }
+            ChildKind.WRITING_STUDIO -> {
+                item { row("New draft", "An empty page", true) { vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR)) } }
+                item { row("Quick templates", "Start from a writing prompt", true) { vm.navigate(ScreenRoute.QUICK_TEMPLATES) } }
+                item { row("Dictionary", "Find a more precise word", true) { vm.navigate(ScreenRoute.DICTIONARY_HOME) } }
+                state.notes.filter { it.category == NoteCategory.PERSONAL }.forEach { draft ->
+                    item { row(draft.title, "Personal note", true) { vm.openChild(ChildPage(ChildKind.NOTE_EDITOR, draft.id)) } }
+                }
+            }
+            ChildKind.DRAFT_EDITOR -> item { WritingDraftForm(vm, ink) }
             ChildKind.CONVERSATION -> item { ConversationTranslator(vm, ink, card, voice = page.index == 1) }
             ChildKind.TRANSLATION_STUDIO -> if (page.index in 5..6) {
                 item { SelectedTextCompanion(vm, page.key, ink, shared = page.index == 6) }
@@ -1154,5 +1167,38 @@ private fun SelectedTextCompanion(vm: LexiconViewModel, initialText: String, ink
             vm.addNote(NoteCategory.WORD_NOTE, term.take(72), term)
             vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
         }) { Text("Save selection as a note") }
+    }
+}
+
+@Composable
+private fun WritingDraftForm(vm: LexiconViewModel, ink: Color) {
+    var title by rememberSaveable { mutableStateOf("") }
+    var body by rememberSaveable { mutableStateOf("") }
+    var undo by remember { mutableStateOf(listOf<String>()) }
+    var redo by remember { mutableStateOf(listOf<String>()) }
+    val count = remember(body) { body.splitToSequence(Regex("\\s+")).count { it.isNotBlank() } }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedTextField(title, { title = it.take(160) }, label = { Text("Title") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(body, {
+            if (it.length <= 16_000) { undo = (undo + body).takeLast(24); redo = emptyList(); body = it }
+        }, label = { Text("Draft") }, minLines = 8, maxLines = 20, modifier = Modifier.fillMaxWidth())
+        ChildParagraph("$count words", ink)
+        Row {
+            TextButton(enabled = undo.isNotEmpty(), onClick = {
+                redo = redo + body
+                body = undo.last()
+                undo = undo.dropLast(1)
+            }) { Text("Undo") }
+            TextButton(enabled = redo.isNotEmpty(), onClick = {
+                undo = undo + body
+                body = redo.last()
+                redo = redo.dropLast(1)
+            }) { Text("Redo") }
+        }
+        Button(enabled = body.isNotBlank(), onClick = {
+            vm.addNote(NoteCategory.PERSONAL, title.trim().ifEmpty { "Untitled draft" }, body)
+            vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
+        }) { Text("Save to Notes") }
     }
 }

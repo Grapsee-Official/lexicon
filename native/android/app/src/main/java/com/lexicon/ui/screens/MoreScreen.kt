@@ -197,6 +197,16 @@ fun MoreScreen(viewModel: LexiconViewModel) {
 
         // === Dictionary ===
         item(key = "dictionary") {
+            SettingsGroup(title = "Writing") {
+                SettingsRow(
+                    icon = Icons.Outlined.Info,
+                    iconLabel = "Writing Studio",
+                    label = "Writing Studio",
+                    value = "Drafts",
+                    onClick = { viewModel.openChild(ChildPage(ChildKind.WRITING_STUDIO)) },
+                    isLast = true,
+                )
+            }
             SettingsGroup(title = "Dictionary") {
                 SettingsRow(
                     icon = Icons.Outlined.Language,

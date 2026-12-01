@@ -347,6 +347,8 @@ private struct ChildReadingScreen: View {
         case .template: return template?.title ?? "Template"
         case .templateDraft: return "Write from template"
         case .history: return "Search history"
+        case .writingStudio: return "Writing Studio"
+        case .draftEditor: return "Draft Editor"
         case .conversation: return page.index == 1 ? "Live Voice Interpreter" : "Conversation Translator"
         case .translationStudio:
             switch page.index {
@@ -374,6 +376,7 @@ private struct ChildReadingScreen: View {
         case .studyList, .practice, .editStudyList: return list.map { "\($0.completedWords) of \($0.totalWords) learned" } ?? ""
         case .template: return template?.category.rawValue ?? ""
         case .history: return "Return to words you have discovered."
+        case .writingStudio, .draftEditor: return "A quiet place to write"
         case .conversation: return "Take turns looking up words"
         case .translationStudio:
             if page.index == 3 { return "Import a plain-text document for offline reading" }
@@ -396,6 +399,7 @@ private struct ChildReadingScreen: View {
         case .collection: return page.key == "Favorites" ? "ill-col-favorites" : "ill-col-bookmarks"
         case .wordSection, .wordPassage: return page.key == "Etymology" ? "ill-books-daisies" : "ill-hero-bridge"
         case .idiom, .idiomPassage: return "ill-hero-bridge"
+        case .writingStudio, .draftEditor: return "ill-hero-notes"
         case .conversation: return "ill-hero-books"
         case .translationStudio: return "ill-hero-notes"
         case .translation, .languages, .language, .sources: return "ill-hero-books"
@@ -480,6 +484,14 @@ private struct ChildReadingScreen: View {
         case .practice: practiceContent
         case .template: templateContent
         case .history: historyContent
+        case .writingStudio:
+            link("New draft", "An empty page") { vm.openChild(ChildPage(kind: .draftEditor)) }
+            link("Quick templates", "Start from a writing prompt") { vm.navigate(to: .quickTemplates) }
+            link("Dictionary", "Find a more precise word") { vm.navigate(to: .dictionaryHome) }
+            ForEach(vm.notes.filter { $0.category == .personal }) { draft in
+                link(draft.title, "Personal note") { vm.openChild(ChildPage(kind: .noteEditor, key: draft.id)) }
+            }
+        case .draftEditor: WritingDraftForm()
         case .conversation: ConversationTranslatorForm(voice: page.index == 1)
             case .translationStudio:
             if page.index == 0 { TranslationStudioForm(initialText: page.key) }
@@ -1516,6 +1528,49 @@ private struct SelectedTextCompanionForm: View {
                 vm.addNote(category: .wordNote, title: String(term.prefix(72)), body: term)
                 if let note = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: note.id)) }
             }.disabled(term.isEmpty)
+        }
+    }
+}
+
+private struct WritingDraftForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @State private var title = ""
+    @State private var draft = ""
+    @State private var undo: [String] = []
+    @State private var redo: [String] = []
+
+    private var editing: Binding<String> {
+        Binding(get: { draft }, set: { value in
+            guard value.count <= 16_000, value != draft else { return }
+            undo = Array((undo + [draft]).suffix(24))
+            redo = []
+            draft = value
+        })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Title", text: $title).textFieldStyle(.roundedBorder)
+            TextEditor(text: editing)
+                .font(.lexiconLong(17))
+                .frame(minHeight: 225)
+                .accessibilityLabel("Draft")
+            Text("\(draft.split(whereSeparator: \.isWhitespace).count) words").font(.lexiconBody(13))
+            HStack {
+                Button("Undo") {
+                    if let previous = undo.popLast() { redo.append(draft); draft = previous }
+                }.disabled(undo.isEmpty)
+                Button("Redo") {
+                    if let next = redo.popLast() { undo.append(draft); draft = next }
+                }.disabled(redo.isEmpty)
+            }
+            Button("Save to Notes") {
+                let label = String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(160))
+                vm.addNote(category: .personal, title: label.isEmpty ? "Untitled draft" : label, body: draft)
+                if let note = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: note.id)) }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
     }
 }

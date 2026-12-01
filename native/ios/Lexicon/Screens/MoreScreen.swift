@@ -56,6 +56,10 @@ struct MoreScreen: View {
                     ),
                 ])
 
+                SettingsGroup(title: "Writing", rows: [
+                    SettingsRowSpec(icon: "pencil.and.outline", label: "Writing Studio", value: "Drafts",
+                                    action: { vm.openChild(ChildPage(kind: .writingStudio)) }),
+                ])
                 SettingsGroup(title: "Dictionary", rows: [
                     SettingsRowSpec(
                         icon: "bubble.left.and.bubble.right",
