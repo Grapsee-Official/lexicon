@@ -91,6 +91,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        if (incoming.action == DailyWordReminder.ACTION_OPEN) {
+            viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY)
+            return
+        }
         val rawWord = when {
             incoming.action == Intent.ACTION_PROCESS_TEXT ->
                 incoming.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()

@@ -1,6 +1,17 @@
 package com.lexicon.ui.screens
 
 import android.content.Intent
+import android.Manifest
+import android.os.Build
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.lexicon.DailyWordReminder
 import android.provider.Settings
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -97,6 +108,26 @@ fun MoreScreen(viewModel: LexiconViewModel) {
     val isDark = state.isDark
     val context = LocalContext.current
     var infoDialog by remember { mutableStateOf<String?>(null) }
+    var reminderEnabled by remember { mutableStateOf(DailyWordReminder.enabled(context)) }
+    var reminderAllowed by remember { mutableStateOf(DailyWordReminder.allowed(context)) }
+    val owner = LocalLifecycleOwner.current
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        reminderAllowed = DailyWordReminder.allowed(context)
+        if (granted && reminderAllowed) {
+            reminderEnabled = DailyWordReminder.enable(context)
+            if (!reminderEnabled) infoDialog = "reminder_failed"
+        } else infoDialog = "reminder_permission"
+    }
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                reminderEnabled = DailyWordReminder.enabled(context)
+                reminderAllowed = DailyWordReminder.allowed(context)
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
 
     // Screen entrance animation: fadeIn + slideUp (y: 12dp → 0dp)
     var visible by remember { mutableStateOf(false) }
@@ -154,7 +185,7 @@ fun MoreScreen(viewModel: LexiconViewModel) {
                     icon = Icons.Outlined.Notifications,
                     iconLabel = "Notifications",
                     label = "Notifications",
-                    value = "Not scheduled",
+                    value = if (!reminderEnabled) "Not scheduled" else if (reminderAllowed) "Daily · 9 AM" else "Blocked",
                     onClick = { infoDialog = "notifications" },
                     isLast = true,
                 )
@@ -250,6 +281,8 @@ fun MoreScreen(viewModel: LexiconViewModel) {
         val title = when (infoDialog) {
             "text" -> "Comfortable reading"
             "notifications" -> "Daily-word reminders"
+            "reminder_permission" -> "Allow notifications"
+            "reminder_failed" -> "Reminder not scheduled"
             "storage" -> "Your offline library"
             "packs" -> "Language packs"
             "recent" -> "Clear search history?"
@@ -260,7 +293,9 @@ fun MoreScreen(viewModel: LexiconViewModel) {
         }
         val description = when (infoDialog) {
             "text" -> "Lexora follows Android font-size and accessibility settings. Open device Display settings to adjust reading size."
-            "notifications" -> "Daily notifications are not currently scheduled. Your Word of the Day remains available offline."
+            "notifications" -> if (reminderEnabled) "Your daily letter is scheduled for about 9 AM, local time. Turn it off whenever you wish." else "Receive one quiet reminder around 9 AM, local time. It opens your Word of the Day, works offline, and can be turned off at any time."
+            "reminder_permission" -> "Notifications are blocked by your device. You can enable them in app notification settings."
+            "reminder_failed" -> "The device could not schedule the reminder. No reminder was enabled."
             "storage" -> "Saved words, notes, study lists and templates are stored on this device. The bundled dictionary works offline."
             "packs" -> "The English dictionary is bundled. Additional downloadable language packs are not yet supported. The translation view shows only curated available translations."
             "recent" -> "Remove recent searches on this device? Your saved words and notes will be kept."
@@ -279,6 +314,27 @@ fun MoreScreen(viewModel: LexiconViewModel) {
                         "text" -> context.startActivity(
                             Intent(Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
+                        "notifications" -> {
+                            if (reminderEnabled) {
+                                DailyWordReminder.disable(context)
+                                reminderEnabled = false
+                            } else if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                                infoDialog = null
+                                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                return@TextButton
+                            } else if (!DailyWordReminder.allowed(context)) {
+                                infoDialog = "reminder_permission"
+                                return@TextButton
+                            } else {
+                                reminderEnabled = DailyWordReminder.enable(context)
+                                reminderAllowed = DailyWordReminder.allowed(context)
+                                if (!reminderEnabled) {
+                                    infoDialog = "reminder_failed"
+                                    return@TextButton
+                                }
+                            }
+                        }
+                        "reminder_permission" -> runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
                         "recent" -> viewModel.clearRecentSearches()
                         "cache" -> context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
                     }
@@ -286,6 +342,8 @@ fun MoreScreen(viewModel: LexiconViewModel) {
                 }) {
                     Text(when (infoDialog) {
                         "text" -> "Display settings"
+                        "notifications" -> if (reminderEnabled) "Turn off" else "Enable daily reminder"
+                        "reminder_permission" -> "Notification settings"
                         "recent" -> "Clear history"
                         "cache" -> "Clear cache"
                         else -> "Done"
@@ -293,7 +351,7 @@ fun MoreScreen(viewModel: LexiconViewModel) {
                 }
             },
             dismissButton = {
-                if (infoDialog == "text" || infoDialog == "recent" || infoDialog == "cache") {
+                if (infoDialog in listOf("text", "recent", "cache", "notifications", "reminder_permission")) {
                     TextButton(onClick = { infoDialog = null }) { Text("Cancel") }
                 }
             },

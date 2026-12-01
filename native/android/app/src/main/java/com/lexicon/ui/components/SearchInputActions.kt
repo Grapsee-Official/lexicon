@@ -29,6 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.compose.runtime.saveable.rememberSaveable
+import android.net.Uri
+import java.io.File
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -86,8 +90,16 @@ internal fun rememberSearchInputActions(onText: (String) -> Unit): SearchInputAc
             }
     }
 
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
-        if (bitmap != null && active) readImage(InputImage.fromBitmap(bitmap, 0))
+    var pendingPhoto by rememberSaveable { mutableStateOf<String?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        val file = pendingPhoto?.let(::File)
+        pendingPhoto = null
+        if (success && active && file != null) {
+            runCatching { InputImage.fromFilePath(context, Uri.fromFile(file)) }
+                .onSuccess { readImage(it) }
+                .onFailure { message = "This photograph could not be opened." }
+        }
+        file?.delete()
     }
     val photo = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null && active) {
@@ -175,7 +187,16 @@ internal fun rememberSearchInputActions(onText: (String) -> Unit): SearchInputAc
             text = { Text("Photograph a word or choose a photograph. Latin-script text is recognised entirely on your device.") },
             confirmButton = { TextButton(onClick = {
                 sourcePicker = false
-                runCatching { camera.launch(null) }.onFailure { message = "No camera is available." }
+                runCatching {
+                    val dir = File(context.cacheDir, "word_scan").apply { mkdirs() }
+                    val file = File.createTempFile("scan_", ".jpg", dir)
+                    pendingPhoto = file.absolutePath
+                    camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.scanfiles", file))
+                }.onFailure {
+                    pendingPhoto?.let { File(it).delete() }
+                    pendingPhoto = null
+                    message = "No camera is available."
+                }
             }) { Text("Camera") } },
             dismissButton = { TextButton(onClick = {
                 sourcePicker = false

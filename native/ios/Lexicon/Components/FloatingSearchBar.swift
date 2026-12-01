@@ -98,6 +98,7 @@ struct FloatingSearchBar: View {
 
 // The same native input actions are used by Home, Search Discovery, and
 // the legacy search modal. Captured words remain editable before lookup.
+@MainActor
 struct LexiconSearchInputButtons: View {
     let iconSize: CGFloat
     let tint: Color
