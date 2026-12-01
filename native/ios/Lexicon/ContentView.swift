@@ -954,8 +954,7 @@ private struct TranslationStudioForm: View {
 
     private var matches: [(WordEntry, WordTranslation)] {
         guard !submitted.isEmpty else { return [] }
-        return vm.searchWords(submitted)
-            .filter { $0.word.compare(submitted, options: .caseInsensitive) == .orderedSame }
+        return vm.translationEntries(submitted)
             .flatMap { entry in vm.translationsFor(entry).map { (entry, $0) } }
     }
 

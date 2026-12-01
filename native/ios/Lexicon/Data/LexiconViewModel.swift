@@ -363,6 +363,15 @@ final class LexiconViewModel: ObservableObject {
             ?? engine.getWordById(id: id).flatMap { $0.id == id ? $0 : nil }
     }
 
+    func translationEntries(_ word: String) -> [WordEntry] {
+        let bundled = LexiconData.dictionary
+        let installed = catalog?.search(word, scope: "Words", language: "All Languages", limit: 100, partOfSpeech: "All Types") ?? []
+        var seen = Set<String>()
+        return (installed + bundled).filter {
+            $0.word.compare(word, options: .caseInsensitive) == .orderedSame && seen.insert($0.id).inserted
+        }
+    }
+
     func translationsFor(_ word: WordEntry) -> [WordTranslation] {
         guard let catalog else { return LexiconData.translationsFor(word) }
         // Spelling and grammatical class alone cannot prove sense identity.

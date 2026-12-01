@@ -282,8 +282,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     var draft by rememberSaveable { mutableStateOf("") }
     var submitted by rememberSaveable { mutableStateOf("") }
     val matches = remember(submitted, state.catalogInfo) {
-        if (page.kind != ChildKind.TRANSLATION_STUDIO || submitted.isEmpty()) emptyList() else vm.searchWords(submitted)
-            .filter { it.word.equals(submitted, ignoreCase = true) }
+        if (page.kind != ChildKind.TRANSLATION_STUDIO || submitted.isEmpty()) emptyList() else vm.translationEntries(submitted)
             .flatMap { entry -> vm.translationsFor(entry).map { entry to it } }
     }
     val clipboard = LocalClipboardManager.current

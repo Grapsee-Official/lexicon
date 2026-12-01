@@ -293,6 +293,14 @@ class LexiconViewModel : ViewModel() {
         ?: catalog?.byId(id)
         ?: runCatching { engine.getWordById(id)?.let(::mapEngineEntry) }.getOrNull()?.takeIf { it.id == id }
 
+    fun translationEntries(word: String): List<WordEntry> {
+        val bundled = LexiconData.dictionary.filter { it.word.equals(word, ignoreCase = true) }
+        val installed = catalog?.search(word, "Words", "All Languages", 100, "All Types").orEmpty()
+        return (installed + bundled)
+            .filter { it.word.equals(word, ignoreCase = true) }
+            .distinctBy { it.id }
+    }
+
     fun translationsFor(word: WordEntry): List<WordTranslation> {
         val reader = catalog ?: return LexiconData.translationsFor(word)
         // A matching spelling and part of speech do not establish matching senses.
