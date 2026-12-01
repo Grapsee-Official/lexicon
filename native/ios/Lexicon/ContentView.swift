@@ -779,11 +779,11 @@ private struct ChildReadingScreen: View {
         if let list {
             if list.completedWords < list.wordIds.count {
                 link("Continue practice", "\(list.percentComplete)% complete") { vm.openChild(ChildPage(kind: .practice, key: list.id)) }
-                link("Review all words") { vm.openChild(ChildPage(kind: .practice, key: list.id, index: 1)) }
-                link("Learning goals") { vm.openChild(ChildPage(kind: .studyList, index: 1)) }
-                link("Learning progress") { vm.openChild(ChildPage(kind: .studyList, index: 2)) }
-                link("Personal study plan") { vm.openChild(ChildPage(kind: .studyList, index: 3)) }
             }
+            link("Review all words") { vm.openChild(ChildPage(kind: .practice, key: list.id, index: 1)) }
+            link("Learning goals") { vm.openChild(ChildPage(kind: .studyList, index: 1)) }
+            link("Learning progress") { vm.openChild(ChildPage(kind: .studyList, index: 2)) }
+            link("Personal study plan") { vm.openChild(ChildPage(kind: .studyList, index: 3)) }
             ForEach(Array(list.wordIds.enumerated()), id: \.offset) { index, id in
                 if let entry = vm.resolveWord(id) {
                     link(entry.word, index < list.completedWords ? "Learned" : "To learn") { vm.openWord(entry) }

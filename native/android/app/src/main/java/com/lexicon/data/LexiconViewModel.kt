@@ -390,7 +390,7 @@ class LexiconViewModel : ViewModel() {
                 .thenByDescending { it.quality }.thenBy { it.name }).firstOrNull()
         }.getOrNull()
         if (voice == null || speech.setVoice(voice) != TextToSpeech.SUCCESS ||
-        speech.setSpeechRate(if (slow) 0.72f else 1f)
+            speech.setSpeechRate(if (slow) 0.72f else 1f) != TextToSpeech.SUCCESS ||
             speech.speak(word, TextToSpeech.QUEUE_FLUSH, null, "lexicon-dictionary-word") != TextToSpeech.SUCCESS) {
             speechUnavailable()
         }

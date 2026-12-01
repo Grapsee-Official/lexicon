@@ -668,11 +668,11 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 else {
                     if (list.completedWords < list.wordIds.size) item {
                         row("Continue practice", list.percentComplete.toString() + "% complete", true) { vm.openChild(ChildPage(ChildKind.PRACTICE, list.id)) }
+                    }
                     item { row("Review all words", null, true) { vm.openChild(ChildPage(ChildKind.PRACTICE, list.id, 1)) } }
                     item { row("Learning goals", null, true) { vm.openChild(ChildPage(ChildKind.STUDY_LIST, index = 1)) } }
                     item { row("Learning progress", null, true) { vm.openChild(ChildPage(ChildKind.STUDY_LIST, index = 2)) } }
                     item { row("Personal study plan", null, true) { vm.openChild(ChildPage(ChildKind.STUDY_LIST, index = 3)) } }
-                    }
                     list.wordIds.forEachIndexed { index, id -> item {
                         val entry = vm.resolveWord(id)
                         if (entry != null) row(entry.word, if (index < list.completedWords) "Learned" else "To learn", true) { vm.openWord(entry) }
@@ -820,6 +820,21 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                         }
                         context.startActivity(Intent.createChooser(intent, "Share result"))
                     } }
+                    val activity = context as? android.app.Activity
+                    val sourceIntent = activity?.intent
+                    val selectedExternally = sourceIntent?.action == Intent.ACTION_PROCESS_TEXT
+                    val replaceable = selectedExternally && activity?.callingActivity != null &&
+                        sourceIntent?.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true) == false
+                    if (replaceable && activity != null) item {
+                        row("Replace selected text", null, false) {
+                            activity.setResult(android.app.Activity.RESULT_OK,
+                                Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, translation.translated))
+                            activity.finish()
+                        }
+                    }
+                    if (activity != null && (selectedExternally || sourceIntent?.action == Intent.ACTION_SEND)) item {
+                        row("Return to source app", null, false) { activity.finish() }
+                    }
                     item { row("Return to translation", null, false) { vm.navigateBack() } }
                 } else if (page.index == 1) {
                     translation.sense.takeIf { it.isNotBlank() }?.let { sense ->

@@ -66,6 +66,7 @@ jobs:
         with:
           packages: 'platforms;android-34 build-tools;34.0.0 ndk;26.3.11579264 cmake;3.22.1'
       - name: Compile and test internal debug app (never published)
+        id: build_android
         working-directory: native/android
         run: |
           chmod +x gradlew
@@ -93,7 +94,7 @@ jobs:
           disable-linux-hw-accel: false
           script: bash scripts/capture_android_screens.sh light
       - name: Capture dark Android emulator screens
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build_android.outcome == 'success' }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -105,7 +106,7 @@ jobs:
           disable-linux-hw-accel: false
           script: bash scripts/capture_android_screens.sh dark
       - name: Capture adaptive Android emulator screens
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build_android.outcome == 'success' }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
