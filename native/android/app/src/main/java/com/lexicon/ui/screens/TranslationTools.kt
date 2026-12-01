@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import com.lexicon.data.StudioLanguage
 import com.lexicon.data.StudioPair
 import com.lexicon.data.StudioLookup
@@ -230,6 +233,7 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
     var confirm by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var visibleCount by rememberSaveable { mutableStateOf(20) }
+    var microphoneBusy by remember { mutableStateOf(false) }
     val sourceLanguage = name(session.source)
     val targetLanguage = name(session.target)
     val clean = session.draft.trim()
@@ -259,9 +263,9 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
         vm.editConversation { if (it == session) updated else it }
         submitted = ""; status = ""; visibleCount = 20
     }
-    LaunchedEffect(clean, session.source, session.target, session.autoLookup) {
+    LaunchedEffect(clean, session.source, session.target, session.autoLookup, microphoneBusy) {
         submitted = ""
-        if (session.autoLookup && clean.isNotBlank()) {
+        if (session.autoLookup && clean.isNotBlank() && !microphoneBusy) {
             delay(450)
             submitted = clean
         }
@@ -281,15 +285,18 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
         Column(Modifier.fillMaxWidth().border(1.dp, rule, RoundedCornerShape(12.dp)).background(card, RoundedCornerShape(12.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Letter from " + sourceLanguage, color = ink, fontFamily = DisplayFontFamily, fontSize = 20.sp)
-            OutlinedTextField(session.draft, ::updateDraft, label = { Text("Word or recorded phrase") },
+            OutlinedTextField(session.draft, ::updateDraft, enabled = !microphoneBusy, label = { Text("Word or recorded phrase") },
                 modifier = Modifier.fillMaxWidth().testTag("conversation-input"), minLines = 2, maxLines = 5)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { clipboard.getText()?.text?.let(::updateDraft) }) { Text("Paste") }
                 TextButton(onClick = { updateDraft("") }, enabled = session.draft.isNotEmpty()) { Text("Clear") }
             }
-            if (voice) InterpreterMicrophone(session.source, ::updateDraft)
+            if (voice) {
+                ChildParagraph("Speak in " + sourceLanguage + ". Review the completed transcript before choosing an equivalent.", ink)
+                InterpreterMicrophone(session.source, ::updateDraft, onBusyChange = { microphoneBusy = it })
+            }
             Button(onClick = { submitted = clean; visibleCount = 20 },
-                enabled = clean.isNotEmpty() && session.turns.size < CONVERSATION_TURN_LIMIT,
+                enabled = !microphoneBusy && clean.isNotEmpty() && session.turns.size < CONVERSATION_TURN_LIMIT,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("conversation-lookup")) { Text("Find an equivalent") }
             TextButton(onClick = { vm.editConversation { it.copy(autoLookup = !it.autoLookup) } }) {
                 Text("Automatic lookup: " + if (session.autoLookup) "On" else "Off")
@@ -299,7 +306,7 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
             }
         }
         if (session.turns.size >= CONVERSATION_TURN_LIMIT) ChildParagraph("This journal holds 100 turns. Save or copy it, then start a new exchange.", ink)
-        if (submitted == clean && submitted.isNotBlank()) {
+        if (!microphoneBusy && submitted == clean && submitted.isNotBlank()) {
             Text("Choose what to send", color = ink, fontFamily = DisplayFontFamily, fontSize = 21.sp)
             if (matches.isEmpty()) ChildParagraph("No direct offline equivalent for this selection in the chosen language pair.", ink)
             matches.take(visibleCount).forEach { candidate ->
@@ -365,25 +372,40 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
 }
 
 @Composable
-private fun InterpreterMicrophone(language: String, onTranscript: (String) -> Unit) {
+private fun InterpreterMicrophone(language: String, onTranscript: (String) -> Unit, onBusyChange: (Boolean) -> Unit = {}) {
     val context = LocalContext.current
+    val deliver by rememberUpdatedState(onTranscript)
+    val busyChanged by rememberUpdatedState(onBusyChange)
     var recognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
     var listening by remember { mutableStateOf(false) }
+    var finishing by remember { mutableStateOf(false) }
+    var waitingPermission by remember { mutableStateOf(false) }
+    var requestedLanguage by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
+    var preview by remember { mutableStateOf("") }
+    var level by remember { mutableStateOf(0f) }
+    val busy = listening || waitingPermission
 
-    fun stop() {
+    fun stop(message: String = "", keepPreview: Boolean = false) {
         val previous = recognizer
         recognizer = null
-        previous?.cancel()
-        previous?.destroy()
+        // Invalidate the instance before calling cancel so late callbacks cannot publish.
+        runCatching { previous?.cancel() }
+        runCatching { previous?.destroy() }
         listening = false
+        finishing = false
+        waitingPermission = false
+        requestedLanguage = ""
+        level = 0f
+        if (!keepPreview) preview = ""
+        status = message
     }
     fun start() {
+        stop()
         if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
-            status = "On-device speech recognition is unavailable. You can type a word above."
+            status = "On-device speech recognition is unavailable. You can type above."
             return
         }
-        stop()
         val active = runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }.getOrNull()
         if (active == null) {
             status = "Could not open the offline recognizer."
@@ -391,53 +413,103 @@ private fun InterpreterMicrophone(language: String, onTranscript: (String) -> Un
         }
         recognizer = active
         active.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) = Unit
+            override fun onReadyForSpeech(params: Bundle?) { if (recognizer === active) status = "Listening on this device…" }
             override fun onBeginningOfSpeech() = Unit
-            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onRmsChanged(rmsdB: Float) {
+                if (recognizer === active && rmsdB.isFinite() && !finishing) level = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
+            }
             override fun onBufferReceived(buffer: ByteArray?) = Unit
-            override fun onEndOfSpeech() { if (recognizer === active) status = "Finishing transcription…" }
+            override fun onEndOfSpeech() {
+                if (recognizer === active) { finishing = true; level = 0f; status = "Finishing transcription…" }
+            }
             override fun onError(error: Int) {
                 if (recognizer !== active) return
-                status = "Speech could not be recognized offline for this language."
-                stop()
+                stop("Speech could not be recognized offline for this language.", keepPreview = true)
             }
             override fun onResults(results: Bundle?) {
                 if (recognizer !== active) return
-                results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let(onTranscript)
-                status = ""
-                stop()
+                val finalText = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()?.trim().orEmpty()
+                if (finalText.isEmpty()) stop("No completed transcript was returned.", keepPreview = true)
+                else {
+                    stop("Transcript ready. Review the text before translation.")
+                    deliver(finalText)
+                }
             }
             override fun onPartialResults(partialResults: Bundle?) {
                 if (recognizer !== active) return
-                partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let(onTranscript)
+                preview = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
             }
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
         listening = true
-        status = "Listening offline…"
+        status = "Preparing the offline microphone…"
         runCatching {
             active.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             })
-        }.onFailure { stop(); status = "Could not start offline speech recognition." }
+        }.onFailure { stop("Could not start offline speech recognition.") }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) start() else status = "Allow microphone access to transcribe speech."
+        if (waitingPermission && requestedLanguage == language) {
+            waitingPermission = false
+            if (granted) start() else stop("Allow microphone access to transcribe speech.")
+        }
+    }
+    LaunchedEffect(busy) { busyChanged(busy) }
+    LaunchedEffect(listening) {
+        if (listening) {
+            delay(60_000)
+            stop("Recording ended. Please start again or use the available draft.", keepPreview = true)
+        }
     }
     DisposableEffect(language) {
-        onDispose { stop() }
+        onDispose { stop(); busyChanged(false) }
     }
-    OutlinedButton(onClick = {
-        if (listening) recognizer?.stopListening()
-        else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED) start()
-        else permission.launch(Manifest.permission.RECORD_AUDIO)
-    }) {
-        Text(if (listening) "Stop listening" else "Start microphone")
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (listening) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.height(30.dp)) {
+                val bars = listOf(.35f, .58f, .83f, 1f, .72f, .45f, .25f)
+                bars.forEach { scale ->
+                    Box(Modifier.width(4.dp).height((4f + 25f * level * scale).dp)
+                        .background(androidx.compose.material3.MaterialTheme.colorScheme.primary, RoundedCornerShape(3.dp)))
+                }
+                Spacer(Modifier.width(4.dp))
+                Text(if (finishing) "Finishing" else "Microphone level", fontSize = 12.sp)
+            }
+        }
+        OutlinedButton(enabled = !waitingPermission && !finishing, onClick = {
+            if (listening) {
+                finishing = true
+                level = 0f
+                status = "Finishing transcription…"
+                runCatching { recognizer?.stopListening() }.onFailure { stop("Could not finish the recording.", keepPreview = true) }
+            } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED) start()
+            else {
+                waitingPermission = true
+                requestedLanguage = language
+                status = "Microphone permission required."
+                permission.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }, modifier = Modifier.heightIn(min = 48.dp).testTag("voice-record")) {
+            Text(if (listening) "Finish listening" else "Start microphone")
+        }
+        if (busy) TextButton(onClick = { stop("Recording cancelled.") }) { Text("Cancel recording") }
+        if (status.isNotEmpty()) Text(status, fontSize = 13.sp)
+        if (preview.isNotBlank()) {
+            Text(if (busy) "Live transcript · provisional" else "Unconfirmed transcript", fontSize = 12.sp)
+            SelectionContainer { Text(preview, fontFamily = LongFontFamily, fontSize = 17.sp) }
+            if (!busy) TextButton(onClick = {
+                deliver(preview)
+                preview = ""
+                status = "Draft copied from an unconfirmed transcript. Review it carefully."
+            }) { Text("Use provisional text") }
+        }
     }
-    if (status.isNotEmpty()) Text(status)
 }
 
 @Composable

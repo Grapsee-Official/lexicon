@@ -54,6 +54,16 @@ fun main() {
     check(groups.last().records == listOf(unsensed))
     check(translationMatchesQuery(current,"PRESENT"))
     check(!translationMatchesQuery(current,"talent"))
+    val session = ConversationSession(draft = "gift")
+    val chosen = lookup("en","fr").matches.first()
+    val sent = acceptConversationTurn(session,chosen,languages) ?: error("expected valid turn")
+    check(sent.speaker == 1 && sent.draft.isEmpty() && sent.turns.single().translationId == chosen.translation.identity)
+    check(acceptConversationTurn(session.copy(second="de"),chosen,languages) == null)
+    check(acceptConversationTurn(session.copy(speaker=1),chosen,languages) == null)
+    check(acceptConversationTurn(session.copy(draft=""),chosen,languages) == null)
+    check(acceptConversationTurn(session.copy(autoAdvance=false),chosen,languages)?.speaker == 0)
+    check(acceptConversationTurn(session.copy(turns=List(100){sent.turns.first()}),chosen,languages) == null)
+    check(conversationNote(sent.turns) == "Correspondent 1\nEnglish: gift\nFrench: cadeau\nRecorded sense: present")
     println("PASS Kotlin Translation Studio contract: language ambiguity, exact filters, target variants, sense identity, missing coverage, recent pairs")
 }
 '''
@@ -107,6 +117,22 @@ precondition(groups.map(\.sense) == ["present","talent",""])
 precondition(groups.last?.records == [unsensed])
 precondition(translationMatchesQuery(current,query:"PRESENT"))
 precondition(!translationMatchesQuery(current,query:"talent"))
+let session = ConversationSession(draft:"gift")
+let chosen = lookup("en","fr").matches[0]
+let sent = acceptConversationTurn(session,candidate:chosen,languages:languages)!
+precondition(sent.speaker == 1 && sent.draft.isEmpty && sent.turns.first?.translationId == chosen.translation.id)
+var modified = session
+modified.second = "de"
+precondition(acceptConversationTurn(modified,candidate:chosen,languages:languages) == nil)
+modified = session; modified.speaker = 1
+precondition(acceptConversationTurn(modified,candidate:chosen,languages:languages) == nil)
+modified = session; modified.draft = ""
+precondition(acceptConversationTurn(modified,candidate:chosen,languages:languages) == nil)
+modified = session; modified.autoAdvance = false
+precondition(acceptConversationTurn(modified,candidate:chosen,languages:languages)?.speaker == 0)
+modified = session; modified.turns = Array(repeating:sent.turns[0],count:100)
+precondition(acceptConversationTurn(modified,candidate:chosen,languages:languages) == nil)
+precondition(conversationNote(sent.turns) == "Correspondent 1\nEnglish: gift\nFrench: cadeau\nRecorded sense: present")
 print("PASS Swift Translation Studio contract: language ambiguity, exact filters, target variants, sense identity, missing coverage, recent pairs")
 '''
 with tempfile.TemporaryDirectory(prefix="lexicon-studio-") as tmp:

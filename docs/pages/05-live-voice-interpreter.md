@@ -1,0 +1,7 @@
+# Page 05 — Live Voice Interpreter
+
+A quiet lantern room within the same correspondence journal. The existing day/night lantern illustration is paired with a restrained audio meter driven by the real microphone signal, not a simulated waveform. The chosen participant language is explicit and the same conversation session survives the transition between typed and spoken modes.
+
+Speech starts only after an explicit action and permission. Android uses createOnDeviceSpeechRecognizer when available (https://developer.android.com/reference/android/speech/SpeechRecognizer). iOS requires supportsOnDeviceRecognition and sets requiresOnDeviceRecognition=true (https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition). No cloud fallback. Live partial results remain provisional and separate from the editable draft; only final text or an explicitly accepted partial can enter it. Lookup and send are unavailable during recording; cancellations, timeouts and stale callbacks cannot silently send a turn. The actual recorded dictionary equivalents still require selection. No microphone audio is stored by the app.
+
+Physical microphone, permission-denial, interruption, audio-route, and airplane-mode device tests remain required. Availability varies by OS/device/language; this is a dictionary-based voice workflow, not a complete natural-language interpretation engine.

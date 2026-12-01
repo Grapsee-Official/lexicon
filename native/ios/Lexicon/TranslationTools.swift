@@ -218,6 +218,7 @@ struct ConversationTranslatorForm: View {
     @State private var visibleCount = 20
     @State private var confirm = false
     @State private var status = ""
+    @State private var microphoneBusy = false
 
     private var p: LexiconPalette { lexiconPalette(scheme) }
     private var session: ConversationSession { vm.conversation }
@@ -229,7 +230,7 @@ struct ConversationTranslatorForm: View {
         return (installed + starter).filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
     }
     private func name(_ code: String) -> String { languages.first { $0.code == code }?.name ?? code }
-    private var lookupKey: [String] { [clean, session.source, session.target, String(session.autoLookup)] }
+    private var lookupKey: [String] { [clean, session.source, session.target, String(session.autoLookup), String(microphoneBusy)] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -245,15 +246,18 @@ struct ConversationTranslatorForm: View {
             paper {
                 Text("Letter from " + name(session.source)).font(.lexiconDisplay(20))
                 TextField("Word or recorded phrase", text: Binding(get: { session.draft }, set: updateDraft), axis: .vertical)
-                    .lineLimit(2...5).textFieldStyle(.roundedBorder).accessibilityIdentifier("conversation-input")
+                    .lineLimit(2...5).textFieldStyle(.roundedBorder).disabled(microphoneBusy).accessibilityIdentifier("conversation-input")
                 HStack {
                     Button("Paste") { if let value = UIPasteboard.general.string { updateDraft(value) } }
                     Spacer()
                     Button("Clear") { updateDraft("") }.disabled(session.draft.isEmpty)
                 }
-                if voice { InterpreterMicrophoneView(language: session.source, onTranscript: updateDraft) }
+                if voice {
+                    Text("Speak in " + name(session.source) + ". Review the completed transcript before choosing an equivalent.").font(.lexiconLong(14))
+                    InterpreterMicrophoneView(language: session.source, onTranscript: updateDraft, onBusyChange: { microphoneBusy = $0 })
+                }
                 Button("Find an equivalent", action: find).buttonStyle(.borderedProminent)
-                    .disabled(clean.isEmpty || session.turns.count >= conversationTurnLimit)
+                    .disabled(microphoneBusy || clean.isEmpty || session.turns.count >= conversationTurnLimit)
                     .accessibilityIdentifier("conversation-lookup")
                 Toggle("Automatic lookup", isOn: Binding(get: { session.autoLookup }, set: { vm.conversation.autoLookup = $0 }))
                 Toggle("Pass the turn after sending", isOn: Binding(get: { session.autoAdvance }, set: { vm.conversation.autoAdvance = $0 }))
@@ -261,7 +265,7 @@ struct ConversationTranslatorForm: View {
             if session.turns.count >= conversationTurnLimit {
                 Text("This journal holds 100 turns. Save or copy it, then start a new exchange.").font(.lexiconLong(15))
             }
-            if !submitted.isEmpty && submitted == clean {
+            if !microphoneBusy && !submitted.isEmpty && submitted == clean {
                 Text("Choose what to send").font(.lexiconDisplay(21))
                 if lookup.matches.isEmpty { Text("No direct offline equivalent for this selection in the chosen language pair.").font(.lexiconLong(15)) }
                 ForEach(Array(lookup.matches.prefix(visibleCount)), id: \.self) { candidate in
@@ -296,9 +300,9 @@ struct ConversationTranslatorForm: View {
             }
         }.foregroundStyle(p.foreground).tint(p.primary)
             .task(id: lookupKey) {
-                guard session.autoLookup, !clean.isEmpty else { return }
+                guard session.autoLookup, !microphoneBusy, !clean.isEmpty else { return }
                 do { try await Task.sleep(nanoseconds: 450_000_000) } catch { return }
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, !microphoneBusy else { return }
                 find()
             }
             .onChange(of: vm.catalogInfo) { _ in if !submitted.isEmpty { find() } }
@@ -370,28 +374,59 @@ struct ConversationTranslatorForm: View {
 private struct InterpreterMicrophoneView: View {
     let language: String
     let onTranscript: (String) -> Void
+    var onBusyChange: (Bool) -> Void = { _ in }
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var scheme
     @StateObject private var microphone = InterpreterMicrophone()
 
     var body: some View {
-        Button(microphone.active ? "Stop listening" : "Start microphone") {
-            if microphone.active { microphone.finish() }
-            else { microphone.start(language: language, onTranscript: onTranscript) }
-        }
-        .buttonStyle(.bordered)
-        if !microphone.status.isEmpty { Text(microphone.status).font(.lexiconBody(13)) }
-        Color.clear.frame(height: 0)
-            .onDisappear { microphone.stop() }
+        let p = lexiconPalette(scheme)
+        VStack(alignment: .leading, spacing: 7) {
+            if microphone.active {
+                HStack(spacing: 4) {
+                    ForEach(Array([0.35, 0.58, 0.83, 1.0, 0.72, 0.45, 0.25].enumerated()), id: \.offset) { _, scale in
+                        RoundedRectangle(cornerRadius: 3).fill(p.primary)
+                            .frame(width: 4, height: 4 + 25 * CGFloat(microphone.level * scale))
+                    }
+                    Text(microphone.finishing ? "Finishing" : "Microphone level").font(.lexiconBody(12))
+                }.frame(height: 30)
+            }
+            Button(microphone.active ? "Finish listening" : "Start microphone") {
+                if microphone.active { microphone.finish() }
+                else { microphone.start(language: language, onTranscript: onTranscript) }
+            }.buttonStyle(.bordered).disabled(microphone.finishing || (microphone.busy && !microphone.active))
+                .accessibilityIdentifier("voice-record")
+            if microphone.busy { Button("Cancel recording") { microphone.stop(message: "Recording cancelled.") } }
+            if !microphone.status.isEmpty { Text(microphone.status).font(.lexiconBody(13)) }
+            if !microphone.preview.isEmpty {
+                Text(microphone.busy ? "Live transcript · provisional" : "Unconfirmed transcript").font(.lexiconBody(12))
+                Text(microphone.preview).font(.lexiconLong(17)).textSelection(.enabled)
+                if !microphone.busy {
+                    Button("Use provisional text") {
+                        onTranscript(microphone.preview)
+                        microphone.stop(message: "Draft copied from an unconfirmed transcript. Review it carefully.")
+                    }
+                }
+            }
+        }.onChange(of: microphone.busy) { onBusyChange($0) }
+            .onDisappear { microphone.stop(); onBusyChange(false) }
             .onChange(of: language) { _ in microphone.stop() }
+            .onChange(of: scenePhase) { phase in if phase != .active { microphone.stop(message: "Recording stopped.") } }
     }
 }
 
 @MainActor
 private final class InterpreterMicrophone: ObservableObject {
     @Published private(set) var active = false
+    @Published private(set) var busy = false
+    @Published private(set) var finishing = false
     @Published private(set) var status = ""
+    @Published private(set) var preview = ""
+    @Published private(set) var level: Double = 0
     private let engine = AVAudioEngine()
     private var task: SFSpeechRecognitionTask?
     private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var timeout: Task<Void, Never>?
     private var hasTap = false
     private var audioActive = false
     private var attempt = UUID()
@@ -404,18 +439,20 @@ private final class InterpreterMicrophone: ObservableObject {
             return
         }
         let token = attempt
+        busy = true
+        status = "Preparing the offline microphone…"
         SFSpeechRecognizer.requestAuthorization { permission in
             Task { @MainActor in
                 guard token == self.attempt else { return }
                 guard permission == .authorized else {
-                    self.status = "Allow speech recognition to transcribe speech."
+                    self.stop(message: "Allow speech recognition to transcribe speech.")
                     return
                 }
                 AVAudioSession.sharedInstance().requestRecordPermission { granted in
                     Task { @MainActor in
                         guard token == self.attempt else { return }
                         guard granted else {
-                            self.status = "Allow microphone access to transcribe speech."
+                            self.stop(message: "Allow microphone access to transcribe speech.")
                             return
                         }
                         self.listen(recognizer, token: token, onTranscript: onTranscript)
@@ -434,55 +471,91 @@ private final class InterpreterMicrophone: ObservableObject {
             let node = engine.inputNode
             let format = node.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else {
-                stop()
-                status = "No microphone input is available."
+                stop(message: "No microphone input is available.")
                 return
             }
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.requiresOnDeviceRecognition = true
             request.shouldReportPartialResults = true
             self.request = request
-            node.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in request.append(buffer) }
+            node.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, time in
+                request.append(buffer)
+                // Derive the meter from the captured signal, not an animated placeholder.
+                guard time.isSampleTimeValid, time.sampleTime >= 0, buffer.frameLength > 0,
+                      (time.sampleTime / Int64(buffer.frameLength)) % 5 == 0,
+                      let samples = buffer.floatChannelData?[0] else { return }
+                var energy: Double = 0
+                for index in 0..<Int(buffer.frameLength) {
+                    let value = Double(samples[index])
+                    energy += value * value
+                }
+                let rms = sqrt(energy / Double(buffer.frameLength))
+                let value = max(0, min(1, (20 * log10(max(rms, 0.00001)) + 60) / 60))
+                Task { @MainActor in
+                    guard let self, self.attempt == token, self.active, !self.finishing else { return }
+                    self.level = value
+                }
+            }
             hasTap = true
             try engine.start()
             active = true
-            status = "Listening offline…"
+            status = "Listening on this device…"
+            timeout = Task { [weak self] in
+                do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch { return }
+                guard let self, token == self.attempt else { return }
+                self.stop(message: "Recording ended. Start again or use the available draft.", keepPreview: true)
+            }
             task = recognizer.recognitionTask(with: request) { result, error in
                 Task { @MainActor in
                     guard token == self.attempt else { return }
-                    if let result { onTranscript(result.bestTranscription.formattedString) }
-                    if result?.isFinal == true || error != nil {
-                        self.stop()
-                        if result == nil { self.status = "Speech could not be recognized offline." }
+                    if let result {
+                        let text = result.bestTranscription.formattedString
+                        if result.isFinal {
+                            if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                self.stop(message: "No completed transcript was returned.", keepPreview: true)
+                            } else {
+                                self.stop(message: "Transcript ready. Review the text before translation.")
+                                onTranscript(text)
+                            }
+                            return
+                        }
+                        self.preview = text
                     }
+                    if error != nil { self.stop(message: "Speech could not be recognized offline.", keepPreview: true) }
                 }
             }
         } catch {
-            stop()
-            status = "Could not start microphone recording."
+            stop(message: "Could not start microphone recording.")
         }
     }
 
     func finish() {
+        guard active, !finishing else { return }
+        finishing = true
+        level = 0
         engine.stop()
         request?.endAudio()
         status = "Finishing transcription…"
     }
 
-    func stop() {
+    func stop(message: String = "", keepPreview: Bool = false) {
         attempt = UUID()
+        timeout?.cancel()
+        timeout = nil
         engine.stop()
         if hasTap { engine.inputNode.removeTap(onBus: 0); hasTap = false }
         request?.endAudio()
         task?.cancel()
         task = nil
-        if audioActive {
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        }
+        if audioActive { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
         audioActive = false
         request = nil
         active = false
-        status = ""
+        busy = false
+        finishing = false
+        level = 0
+        if !keepPreview { preview = "" }
+        status = message
     }
 }
 
