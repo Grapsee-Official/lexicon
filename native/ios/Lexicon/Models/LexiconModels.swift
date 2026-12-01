@@ -152,3 +152,37 @@ enum ScreenRoute: String, CaseIterable, Codable {
     case categoryDetail      = "category_detail"
     case more                = "more"
 }
+
+
+enum ChildKind: String, Codable, Hashable {
+    case wordSection, wordPassage, note, noteEditor, studyList, practice, template, templateDraft, history, translation, languages, language
+}
+struct ChildPage: Hashable {
+    let kind: ChildKind
+    var key: String = ""
+    var index: Int = 0
+}
+extension WordEntry {
+    func sectionItems(_ section: String) -> [String] {
+        let values: [String]
+        switch section {
+        case "Meanings": values = definitions
+        case "Synonyms": values = synonyms
+        case "Antonyms": values = antonyms
+        case "Etymology": values = [etymology]
+        case "Usage Examples": values = examples
+        case "Related Words": values = relatedWords
+        default: values = []
+        }
+        return values.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+}
+extension TemplateCategory {
+    var noteCategory: NoteCategory {
+        switch self {
+        case .learning, .exam: return .study
+        case .writing: return .wordNote
+        case .dailyLife: return .personal
+        }
+    }
+}

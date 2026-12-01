@@ -16,7 +16,7 @@ struct ContentView: View {
     @State private var homeHeaderHeight: CGFloat = 0
     @State private var homeHeroHeight: CGFloat = 0
 
-    private var isHome: Bool { vm.route == .home && !vm.libraryOpen }
+    private var isHome: Bool { vm.route == .home && !vm.libraryOpen && vm.childPage == nil }
 
     private var selectedWordBinding: Binding<WordEntry?> {
         Binding(
@@ -27,7 +27,7 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            if scheme == .dark && vm.route == .home && !vm.libraryOpen {
+            if scheme == .dark && isHome {
                 HomeNightBackdrop()
 
                 // The sky belongs to the entire page, not to a clipped hero.
@@ -55,7 +55,7 @@ struct ContentView: View {
             }
 
             VStack(spacing: 0) {
-                if !vm.libraryOpen && (vm.route == .home || vm.route == .more) {
+                if !vm.libraryOpen && vm.childPage == nil && (vm.route == .home || vm.route == .more) {
                     LexiconHeader()
                         .frame(maxWidth: isHome ? 640 : .infinity)
                         .background {
@@ -202,6 +202,8 @@ struct ContentView: View {
     private var activeScreen: some View {
         if vm.libraryOpen {
             LibraryReadingScreen()
+        } else if let child = vm.childPage {
+            ChildReadingScreen(page: child).id(child)
         } else {
             switch vm.route {
         case .home:
@@ -285,5 +287,298 @@ struct ContentView: View {
 
     private func showToast(_ message: String) {
         toastMessage = message
+    }
+}
+
+
+/// Full-height native children share the original countryside visual system.
+private struct ChildReadingScreen: View {
+    let page: ChildPage
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    @State private var confirmation: String? = nil
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var word: WordEntry { vm.detailWord }
+    private var note: NoteItem? { vm.notes.first { $0.id == page.key } }
+    private var list: StudyListItem? { vm.studyLists.first { $0.id == page.key } }
+    private var template: VocabTemplate? { vm.templates.first { $0.id == page.key } }
+    private var translation: WordTranslation? { LexiconData.translationsFor(word).first { $0.code == page.key } }
+    private var entries: [(WordEntry, WordTranslation)] {
+        LexiconData.dictionary.flatMap { entry in LexiconData.translationsFor(entry).map { (entry, $0) } }
+    }
+    private var heading: String {
+        switch page.kind {
+        case .wordSection: return page.key
+        case .wordPassage: return "\(page.key) · \(page.index + 1)"
+        case .note: return note?.title ?? "Note"
+        case .noteEditor: return "Edit note"
+        case .studyList: return list?.title ?? "Study list"
+        case .practice: return "Practice"
+        case .template: return template?.title ?? "Template"
+        case .templateDraft: return "Write from template"
+        case .history: return "Search history"
+        case .translation: return translation?.language ?? "Translation"
+        case .languages: return "Language library"
+        case .language: return entries.first { $0.1.code == page.key }?.1.language ?? "Language"
+        }
+    }
+    private var subtitle: String {
+        switch page.kind {
+        case .wordSection, .wordPassage, .translation: return word.word
+        case .note: return note?.category.rawValue ?? ""
+        case .studyList, .practice: return list.map { "\($0.completedWords) of \($0.totalWords) learned" } ?? ""
+        case .template: return template?.category.rawValue ?? ""
+        case .history: return "Return to words you have discovered."
+        case .languages, .language: return "Available offline word translations"
+        default: return "Your private notebook"
+        }
+    }
+    private var illustration: String {
+        switch page.kind {
+        case .note, .noteEditor, .template, .templateDraft: return "ill-hero-notes"
+        default: return "ill-hero-cottage"
+        }
+    }
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                CountrysideHeroHeader(title: heading, subtitle: subtitle, illustrationBase: illustration,
+                    onHistoryClick: { if page.kind != .history { vm.openChild(ChildPage(kind: .history)) } },
+                    onBack: { vm.navigateBack() })
+                VStack(alignment: .leading, spacing: 10) { contents }.padding(.horizontal, 18)
+            }.padding(.bottom, 24)
+        }
+        .alert(confirmation == "delete" ? "Delete this note?" : confirmation == "reset" ? "Reset study progress?" : "Clear search history?",
+               isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } })) {
+            Button("Cancel", role: .cancel) { confirmation = nil }
+            Button("Confirm", role: .destructive) {
+                switch confirmation {
+                case "delete": if let note { vm.deleteNote(note.id) }; vm.navigateBack()
+                case "reset": if let list { vm.resetStudyList(list.id) }
+                case "history": vm.clearRecentSearches()
+                default: break
+                }
+                confirmation = nil
+            }
+        } message: { Text("This action cannot be undone.") }
+    }
+
+    @ViewBuilder private var contents: some View {
+        switch page.kind {
+        case .wordSection: sectionContent
+        case .wordPassage: passageContent
+        case .note: noteContent
+        case .noteEditor, .templateDraft: editorContent
+        case .studyList: studyContent
+        case .practice: practiceContent
+        case .template: templateContent
+        case .history: historyContent
+        case .translation: translationContent
+        case .languages: languagesContent
+        case .language: languageContent
+        }
+    }
+
+    @ViewBuilder private var sectionContent: some View {
+        let passages = word.sectionItems(page.key)
+        if passages.isEmpty { paragraph("No \(page.key.lowercased()) are available for this word.") }
+        ForEach(Array(passages.enumerated()), id: \.offset) { index, value in
+            link(value) { vm.openChild(ChildPage(kind: .wordPassage, key: page.key, index: index), word: word) }
+        }
+        link("Word profile", word.word) { vm.openWord(word) }
+    }
+    @ViewBuilder private var passageContent: some View {
+        let passages = word.sectionItems(page.key)
+        if passages.indices.contains(page.index) {
+            let passage = passages[page.index]
+            paragraph(passage)
+            if ["Synonyms", "Antonyms", "Related Words"].contains(page.key) {
+                link("Look up this word", passage) { vm.lookupSelectedText(passage) }
+            }
+            link("Copy passage", trailing: false) { UIPasteboard.general.string = passage }
+            link("Save to notes", "Create a word note") {
+                vm.addNote(category: .wordNote, title: "\(word.word) — \(page.key)", body: passage)
+                if let created = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: created.id)) }
+            }
+        } else { paragraph("This passage is no longer available.") }
+    }
+    @ViewBuilder private var noteContent: some View {
+        if let note {
+            paragraph(note.body.isEmpty ? "This note is empty." : note.body)
+            link("Edit note", note.dateLabel) { vm.openChild(ChildPage(kind: .noteEditor, key: note.id)) }
+            link(note.bookmarked ? "Remove bookmark" : "Bookmark note", trailing: false) { vm.toggleNoteBookmark(note.id) }
+            link("Copy note", trailing: false) { UIPasteboard.general.string = note.body }
+            link("Delete note", trailing: false) { confirmation = "delete" }
+        } else { paragraph("This note has been removed.") }
+    }
+    @ViewBuilder private var editorContent: some View {
+        if page.kind == .noteEditor, let note {
+            ChildNoteEditor(initialTitle: note.title, initialBody: note.body) { title, body in
+                vm.updateNote(note.id, title: title, body: body)
+                vm.navigateBack()
+            }
+        } else if page.kind == .templateDraft, let template {
+            ChildNoteEditor(initialTitle: template.title, initialBody: template.sampleWords.isEmpty ? template.subtitle : template.sampleWords.joined(separator: ", ")) { title, body in
+                vm.addNote(category: template.category.noteCategory, title: title, body: body)
+                let created = vm.notes.first
+                vm.navigateBack()
+                if let created { vm.openChild(ChildPage(kind: .note, key: created.id)) }
+            }
+        } else { paragraph("This item is no longer available.") }
+    }
+    @ViewBuilder private var studyContent: some View {
+        if let list {
+            if list.completedWords < list.wordIds.count {
+                link("Continue practice", "\(list.percentComplete)% complete") { vm.openChild(ChildPage(kind: .practice, key: list.id)) }
+            }
+            ForEach(Array(list.wordIds.enumerated()), id: \.offset) { index, id in
+                if let entry = LexiconData.getWordById(id) {
+                    link(entry.word, index < list.completedWords ? "Learned" : "To learn") { vm.openWord(entry) }
+                }
+            }
+            if list.completedWords > 0 { link("Reset progress", "Start this list again", trailing: false) { confirmation = "reset" } }
+        } else { paragraph("This study list no longer exists.") }
+    }
+    @ViewBuilder private var practiceContent: some View {
+        if let list {
+            if list.completedWords >= list.wordIds.count {
+                paragraph("All words learned. Return to your list to revisit them.")
+            } else if let entry = LexiconData.getWordById(list.wordIds[list.completedWords]) {
+                ChildPracticeCard(list: list, entry: entry).id(list.completedWords)
+            } else { paragraph("The next word is unavailable in the offline dictionary.") }
+        } else { paragraph("This study list no longer exists.") }
+    }
+    @ViewBuilder private var templateContent: some View {
+        if let template {
+            paragraph(template.subtitle)
+            link("Write from this template", "Open an editable note") { vm.openChild(ChildPage(kind: .templateDraft, key: template.id)) }
+            ForEach(Array(template.sampleWords.enumerated()), id: \.offset) { _, term in
+                link(term, "Look up in the dictionary") { vm.lookupSelectedText(term) }
+            }
+            link(template.starred ? "Unstar template" : "Star template", trailing: false) { vm.toggleTemplateStar(template.id) }
+        } else { paragraph("This template is no longer available.") }
+    }
+    @ViewBuilder private var historyContent: some View {
+        if vm.recentSearches.isEmpty { paragraph("Your search history is empty.") }
+        ForEach(Array(vm.recentSearches.enumerated()), id: \.offset) { _, term in
+            link(term, "Search again") { vm.lookupCategoryTerm(term) }
+        }
+        if !vm.recentSearches.isEmpty { link("Clear search history", trailing: false) { confirmation = "history" } }
+        paragraph("Recently viewed words")
+        ForEach(vm.recentlyViewedIds, id: \.self) { id in
+            if let entry = LexiconData.getWordById(id) { link(entry.word, "Word profile") { vm.openWord(entry) } }
+        }
+    }
+    @ViewBuilder private var translationContent: some View {
+        if let translation {
+            paragraph(translation.translated)
+            if !translation.transliteration.isEmpty { paragraph(translation.transliteration) }
+            link("Copy translation", trailing: false) { UIPasteboard.general.string = translation.translated }
+            link("Look up translation", translation.translated) { vm.lookupSelectedText(translation.translated) }
+            link("Save bilingual note") {
+                vm.addNote(category: .wordNote, title: "\(word.word) — \(translation.language)", body: translation.translated)
+                if let created = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: created.id)) }
+            }
+        } else { paragraph("No offline translation is available.") }
+    }
+    @ViewBuilder private var languagesContent: some View {
+        let groups = Dictionary(grouping: entries, by: { $0.1.code })
+        let codes = groups.keys.sorted { (groups[$0]?.first?.1.language ?? $0) < (groups[$1]?.first?.1.language ?? $1) }
+        paragraph("Only translations present in the bundled library are listed. Full language packs are not installed.")
+        ForEach(codes, id: \.self) { code in
+            if let group = groups[code], let sample = group.first?.1 {
+                link(sample.language, "\(group.count) available word translations") { vm.openChild(ChildPage(kind: .language, key: code)) }
+            }
+        }
+    }
+    @ViewBuilder private var languageContent: some View {
+        let matching = entries.filter { $0.1.code == page.key }.sorted { $0.0.word.localizedCaseInsensitiveCompare($1.0.word) == .orderedAscending }
+        if matching.isEmpty { paragraph("No translations are available for this language.") }
+        ForEach(Array(matching.enumerated()), id: \.offset) { _, pair in
+            link(pair.0.word, pair.1.translated) { vm.openChild(ChildPage(kind: .translation, key: pair.1.code), word: pair.0) }
+        }
+    }
+    private func paragraph(_ value: String) -> some View {
+        Text(value).font(.lexiconLong(17)).foregroundStyle(p.foreground)
+            .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
+    }
+    private func link(_ title: String, _ subtitle: String? = nil, trailing: Bool = true,
+                      action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                BotanicalSprig(color: p.highlight).frame(width: 18, height: 18).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.lexiconDisplay(16)).foregroundStyle(p.foreground)
+                    if let subtitle, !subtitle.isEmpty {
+                        Text(subtitle).font(.lexiconLong(13)).foregroundStyle(p.mutedForeground)
+                    }
+                }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                if trailing { Image(systemName: "chevron.right").foregroundStyle(p.primary) }
+            }
+            .padding(13).frame(minHeight: 56)
+            .background(scheme == .dark ? p.card.opacity(0.55) : Color(hex: "FFF8EA").opacity(0.36),
+                        in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(p.border, lineWidth: 1))
+        }.buttonStyle(.plain)
+    }
+}
+
+private struct ChildNoteEditor: View {
+    @State private var title: String
+    @State private var text: String
+    let onSave: (String, String) -> Void
+    @Environment(\.colorScheme) private var scheme
+    init(initialTitle: String, initialBody: String, onSave: @escaping (String, String) -> Void) {
+        _title = State(initialValue: initialTitle)
+        _text = State(initialValue: initialBody)
+        self.onSave = onSave
+    }
+    var body: some View {
+        let p = lexiconPalette(scheme)
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Title", text: $title).font(.lexiconDisplay(19)).padding(12)
+                .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
+            TextEditor(text: $text).font(.lexiconLong(16)).frame(minHeight: 200)
+                .scrollContentBackground(.hidden).padding(8)
+                .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
+                .accessibilityLabel("Your note")
+            Button("Save note") { onSave(title, text) }
+                .buttonStyle(.borderedProminent).tint(p.primary)
+                .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }.foregroundStyle(p.foreground)
+    }
+}
+
+private struct ChildPracticeCard: View {
+    let list: StudyListItem
+    let entry: WordEntry
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    @State private var revealed = false
+    var body: some View {
+        let p = lexiconPalette(scheme)
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Word \(list.completedWords + 1) of \(list.wordIds.count)").font(.lexiconLong(13)).foregroundStyle(p.primary)
+            Text(entry.word).font(.lexiconDisplay(30))
+            Button("Pronounce") { vm.pronounce(entry.word) }.buttonStyle(.bordered)
+            if revealed {
+                ForEach(Array(entry.definitions.enumerated()), id: \.offset) { _, definition in
+                    Text(definition).font(.lexiconLong(17)).fixedSize(horizontal: false, vertical: true)
+                }
+                Button("Mark learned & continue") {
+                    if revealed, vm.studyLists.first(where: { $0.id == list.id })?.completedWords == list.completedWords {
+                        revealed = false
+                        vm.advanceStudyList(list.id)
+                    }
+                }.buttonStyle(.borderedProminent)
+                Button("Read word profile") { vm.openWord(entry) }.buttonStyle(.bordered)
+            } else { Button("Reveal meaning") { revealed = true }.buttonStyle(.borderedProminent) }
+        }.tint(p.primary).foregroundStyle(p.foreground).padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(p.card.opacity(0.55), in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(p.border, lineWidth: 1))
     }
 }

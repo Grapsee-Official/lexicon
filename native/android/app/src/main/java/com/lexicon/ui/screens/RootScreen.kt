@@ -1,5 +1,51 @@
 package com.lexicon.ui.screens
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
+import com.lexicon.data.ChildKind
+import com.lexicon.data.ChildPage
+import com.lexicon.data.LexiconData
+import com.lexicon.data.NoteCategory
+import com.lexicon.data.sectionItems
+import com.lexicon.data.noteCategory
+import com.lexicon.ui.components.CountrysideHeroHeader
+import com.lexicon.ui.components.LeafSprig
+import com.lexicon.ui.theme.DisplayFontFamily
+import com.lexicon.ui.theme.LongFontFamily
+import com.lexicon.ui.theme.DarkAccent
+import com.lexicon.ui.theme.DarkCard
+import com.lexicon.ui.theme.DarkChipBorder
+import com.lexicon.ui.theme.DarkForeground
+import com.lexicon.ui.theme.DeepForest
+import com.lexicon.ui.theme.OldWoodGold
+import com.lexicon.ui.theme.BrandGreen
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -43,7 +89,8 @@ import com.lexicon.ui.theme.WarmCream
 fun RootScreen(viewModel: LexiconViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val route = state.route
-    val bg = if (state.isDark) DarkBackground else if (route == ScreenRoute.HOME) WarmCream else Color(0xFFF3EBDD)
+    val isHome = route == ScreenRoute.HOME && state.childPage == null
+    val bg = if (state.isDark) DarkBackground else if (isHome) WarmCream else Color(0xFFF3EBDD)
 
     BackHandler(enabled = state.routeHistory.isNotEmpty()) {
         viewModel.navigateBack()
@@ -54,20 +101,22 @@ fun RootScreen(viewModel: LexiconViewModel) {
             .fillMaxSize()
             .background(bg),
     ) {
-        if (route != ScreenRoute.HOME) {
+        if (!isHome) {
             if (!state.isDark) Image(painterResource(R.drawable.paper_texture), null,
                 Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, alpha = .20f)
             CountrysideMaterialOverlay(isDark = state.isDark, modifier = Modifier.fillMaxSize())
         }
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         AnimatedContent(
-            targetState = route,
+            targetState = route to state.childPage,
             transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(150)) },
             contentKey = { it },
-            modifier = Modifier.weight(1f).then(if (route == ScreenRoute.HOME) Modifier else Modifier.widthIn(max = 640.dp)).fillMaxWidth(),
+            modifier = Modifier.weight(1f).then(if (isHome) Modifier else Modifier.widthIn(max = 640.dp)).fillMaxWidth(),
             label = "routeTransition",
-        ) { currentRoute ->
-            when (currentRoute) {
+        ) { (currentRoute, child) ->
+            if (child != null) {
+                androidx.compose.runtime.key(child, state.detailWord.id) { ChildReadingScreen(viewModel, child) }
+            } else when (currentRoute) {
                 ScreenRoute.HOME -> HomeScreen(viewModel = viewModel)
                 ScreenRoute.DICTIONARY_HOME -> DictionaryHomeScreen(viewModel = viewModel)
                 ScreenRoute.CATEGORY_DIRECTORY -> CategoryDirectoryScreen(viewModel)
@@ -93,7 +142,7 @@ fun RootScreen(viewModel: LexiconViewModel) {
 
         // All non-Home destinations reserve the dock's actual measured height.
         // Home owns its own dock; no duplicate navigation while scrolling.
-        if (route != ScreenRoute.HOME) {
+        if (!isHome) {
             BottomNav(viewModel = viewModel, modifier = Modifier.widthIn(max = 640.dp))
         }
         }
@@ -138,5 +187,254 @@ private fun NonHomeTab(
         ) {
             content()
         }
+    }
+}
+
+
+/** All children use the same dock, paper, typography, and real native data. */
+@Composable
+private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val word = state.detailWord
+    val note = state.notes.firstOrNull { it.id == page.key }
+    val list = state.studyLists.firstOrNull { it.id == page.key }
+    val template = state.templates.firstOrNull { it.id == page.key }
+    val translation = LexiconData.translationsFor(word).firstOrNull { it.code == page.key }
+    val entries = remember(page) {
+        if (page.kind in setOf(ChildKind.LANGUAGE, ChildKind.LANGUAGES))
+            LexiconData.dictionary.flatMap { entry -> LexiconData.translationsFor(entry).map { entry to it } }
+        else emptyList()
+    }
+    val title = when (page.kind) {
+        ChildKind.WORD_SECTION -> page.key
+        ChildKind.WORD_PASSAGE -> page.key + " · " + (page.index + 1)
+        ChildKind.NOTE -> note?.title ?: "Note"
+        ChildKind.NOTE_EDITOR -> "Edit note"
+        ChildKind.STUDY_LIST -> list?.title ?: "Study list"
+        ChildKind.PRACTICE -> "Practice"
+        ChildKind.TEMPLATE -> template?.title ?: "Template"
+        ChildKind.TEMPLATE_DRAFT -> "Write from template"
+        ChildKind.HISTORY -> "Search history"
+        ChildKind.TRANSLATION -> translation?.language ?: "Translation"
+        ChildKind.LANGUAGES -> "Language library"
+        ChildKind.LANGUAGE -> entries.firstOrNull { it.second.code == page.key }?.second?.language ?: "Language"
+    }
+    val subtitle = when (page.kind) {
+        ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE, ChildKind.TRANSLATION -> word.word
+        ChildKind.NOTE -> note?.category?.label.orEmpty()
+        ChildKind.STUDY_LIST, ChildKind.PRACTICE -> list?.let { it.completedWords.toString() + " of " + it.totalWords + " learned" }.orEmpty()
+        ChildKind.TEMPLATE -> template?.category?.label.orEmpty()
+        ChildKind.HISTORY -> "Return to words you have discovered."
+        ChildKind.LANGUAGES, ChildKind.LANGUAGE -> "Available offline word translations"
+        else -> "Your private notebook"
+    }
+    val art = when (page.kind) {
+        ChildKind.NOTE, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE, ChildKind.TEMPLATE_DRAFT -> "ill_hero_notes"
+        else -> "ill_hero_cottage"
+    }
+    val ink = if (state.isDark) DarkForeground else DeepForest
+    val accent = if (state.isDark) DarkAccent else BrandGreen
+    val card = if (state.isDark) DarkCard.copy(alpha = .55f) else Color(0xFFFFF8EA).copy(alpha = .36f)
+    val rule = if (state.isDark) DarkChipBorder else OldWoodGold.copy(alpha = .32f)
+    val clipboard = LocalClipboardManager.current
+    var confirm by remember(page) { mutableStateOf("") }
+    val row: @Composable (String, String?, Boolean, () -> Unit) -> Unit = { heading, sub, arrow, action ->
+        ChildLink(heading, sub, ink, accent, card, rule, arrow, action)
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            CountrysideHeroHeader(title, subtitle, art, state.isDark,
+                onHistoryClick = { if (page.kind != ChildKind.HISTORY) vm.openChild(ChildPage(ChildKind.HISTORY)) },
+                onBack = { vm.navigateBack() })
+        }
+        when (page.kind) {
+            ChildKind.WORD_SECTION -> {
+                val passages = word.sectionItems(page.key)
+                if (passages.isEmpty()) item { ChildParagraph("No " + page.key.lowercase() + " are available for this word.", ink) }
+                passages.forEachIndexed { index, value -> item {
+                    row(value, null, true) { vm.openChild(ChildPage(ChildKind.WORD_PASSAGE, page.key, index), word) }
+                } }
+                item { row("Word profile", word.word, true) { vm.openWord(word) } }
+            }
+            ChildKind.WORD_PASSAGE -> {
+                val passage = word.sectionItems(page.key).getOrNull(page.index)
+                if (passage == null) item { ChildParagraph("This passage is no longer available.", ink) }
+                else {
+                    item { ChildParagraph(passage, ink) }
+                    if (page.key in setOf("Synonyms", "Antonyms", "Related Words")) item {
+                        row("Look up this word", passage, true) { vm.lookupSelectedText(passage) }
+                    }
+                    item { row("Copy passage", null, false) { clipboard.setText(AnnotatedString(passage)) } }
+                    item { row("Save to notes", "Create a word note", true) {
+                        vm.addNote(NoteCategory.WORD_NOTE, word.word + " — " + page.key, passage)
+                        vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
+                    } }
+                }
+            }
+            ChildKind.NOTE -> {
+                if (note == null) item { ChildParagraph("This note has been removed.", ink) }
+                else {
+                    item { ChildParagraph(note.body.ifBlank { "This note is empty." }, ink) }
+                    item { row("Edit note", note.dateLabel, true) { vm.openChild(ChildPage(ChildKind.NOTE_EDITOR, note.id)) } }
+                    item { row(if (note.bookmarked) "Remove bookmark" else "Bookmark note", null, false) { vm.toggleNoteBookmark(note.id) } }
+                    item { row("Copy note", null, false) { clipboard.setText(AnnotatedString(note.body)) } }
+                    item { row("Delete note", null, false) { confirm = "delete" } }
+                }
+            }
+            ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT -> {
+                val valid = if (page.kind == ChildKind.NOTE_EDITOR) note != null else template != null
+                if (!valid) item { ChildParagraph("This item is no longer available.", ink) }
+                else item {
+                    ChildEditor(note?.title ?: template?.title.orEmpty(),
+                        note?.body ?: template?.let { it.sampleWords.joinToString(", ").ifBlank { it.subtitle } }.orEmpty()) { heading, body ->
+                        if (page.kind == ChildKind.NOTE_EDITOR && note != null) {
+                            vm.updateNote(note.id, heading, body); vm.navigateBack()
+                        } else if (template != null) {
+                            vm.addNote(template.category.noteCategory(), heading, body)
+                            val created = vm.uiState.value.notes.firstOrNull()
+                            vm.navigateBack()
+                            if (created != null) vm.openChild(ChildPage(ChildKind.NOTE, created.id))
+                        }
+                    }
+                }
+            }
+            ChildKind.STUDY_LIST -> {
+                if (list == null) item { ChildParagraph("This study list no longer exists.", ink) }
+                else {
+                    if (list.completedWords < list.wordIds.size) item {
+                        row("Continue practice", list.percentComplete.toString() + "% complete", true) { vm.openChild(ChildPage(ChildKind.PRACTICE, list.id)) }
+                    }
+                    list.wordIds.forEachIndexed { index, id -> item {
+                        val entry = LexiconData.getWordById(id)
+                        if (entry != null) row(entry.word, if (index < list.completedWords) "Learned" else "To learn", true) { vm.openWord(entry) }
+                    } }
+                    if (list.completedWords > 0) item { row("Reset progress", "Start this list again", false) { confirm = "reset" } }
+                }
+            }
+            ChildKind.PRACTICE -> {
+                val index = list?.completedWords ?: 0
+                val entry = list?.wordIds?.getOrNull(index)?.let { LexiconData.getWordById(it) }
+                if (list == null) item { ChildParagraph("This list no longer exists.", ink) }
+                else if (index >= list.wordIds.size) item { ChildParagraph("All words learned. Return to your list to revisit them.", ink) }
+                else if (entry == null) item { ChildParagraph("The next word is unavailable in the offline dictionary.", ink) }
+                else item(key = "practice-" + index) {
+                    var revealed by rememberSaveable(list.id, index) { mutableStateOf(false) }
+                    Column(Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .background(card).border(1.dp, rule, RoundedCornerShape(18.dp)).padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text("Word " + (index + 1) + " of " + list.wordIds.size, color = accent, fontFamily = LongFontFamily, fontSize = 13.sp)
+                        Text(entry.word, color = ink, fontFamily = DisplayFontFamily, fontSize = 30.sp)
+                        OutlinedButton(onClick = { vm.pronounce(entry.word) }) { Text("Pronounce") }
+                        if (revealed) {
+                            entry.definitions.forEach { Text(it, color = ink, fontFamily = LongFontFamily, fontSize = 17.sp) }
+                            Button(onClick = {
+                                if (revealed && vm.uiState.value.studyLists.firstOrNull { it.id == list.id }?.completedWords == index) {
+                                    revealed = false; vm.advanceStudyList(list.id)
+                                }
+                            }) { Text("Mark learned & continue") }
+                            OutlinedButton(onClick = { vm.openWord(entry) }) { Text("Read word profile") }
+                        } else Button(onClick = { revealed = true }) { Text("Reveal meaning") }
+                    }
+                }
+            }
+            ChildKind.TEMPLATE -> {
+                if (template == null) item { ChildParagraph("This template is no longer available.", ink) }
+                else {
+                    item { ChildParagraph(template.subtitle, ink) }
+                    item { row("Write from this template", "Open an editable note", true) { vm.openChild(ChildPage(ChildKind.TEMPLATE_DRAFT, template.id)) } }
+                    template.sampleWords.forEach { term -> item { row(term, "Look up in the dictionary", true) { vm.lookupSelectedText(term) } } }
+                    item { row(if (template.starred) "Unstar template" else "Star template", null, false) { vm.toggleTemplateStar(template.id) } }
+                }
+            }
+            ChildKind.HISTORY -> {
+                if (state.recentSearches.isEmpty()) item { ChildParagraph("Your search history is empty.", ink) }
+                state.recentSearches.forEach { term -> item { row(term, "Search again", true) { vm.lookupCategoryTerm(term) } } }
+                if (state.recentSearches.isNotEmpty()) item { row("Clear search history", null, false) { confirm = "history" } }
+                item { ChildParagraph("Recently viewed words", ink) }
+                state.recentlyViewedIds.forEach { id -> item {
+                    LexiconData.getWordById(id)?.let { entry -> row(entry.word, "Word profile", true) { vm.openWord(entry) } }
+                } }
+            }
+            ChildKind.TRANSLATION -> {
+                if (translation == null) item { ChildParagraph("No offline translation is available.", ink) }
+                else {
+                    item { ChildParagraph(translation.translated, ink) }
+                    if (translation.transliteration.isNotBlank()) item { ChildParagraph(translation.transliteration, ink) }
+                    item { row("Copy translation", null, false) { clipboard.setText(AnnotatedString(translation.translated)) } }
+                    item { row("Look up translation", translation.translated, true) { vm.lookupSelectedText(translation.translated) } }
+                    item { row("Save bilingual note", null, true) {
+                        vm.addNote(NoteCategory.WORD_NOTE, word.word + " — " + translation.language, translation.translated)
+                        vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
+                    } }
+                }
+            }
+            ChildKind.LANGUAGES -> {
+                item { ChildParagraph("Only translations present in the bundled library are listed. Full language packs are not installed.", ink) }
+                entries.groupBy { it.second.code }.values.sortedBy { it.first().second.language }.forEach { group -> item {
+                    val t = group.first().second
+                    row(t.language, group.size.toString() + " available word translations", true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, t.code)) }
+                } }
+            }
+            ChildKind.LANGUAGE -> {
+                val matching = entries.filter { it.second.code == page.key }.sortedBy { it.first.word.lowercase() }
+                if (matching.isEmpty()) item { ChildParagraph("No translations are available for this language.", ink) }
+                matching.forEach { pair -> item {
+                    row(pair.first.word, pair.second.translated, true) { vm.openChild(ChildPage(ChildKind.TRANSLATION, pair.second.code), pair.first) }
+                } }
+            }
+        }
+    }
+    if (confirm.isNotEmpty()) AlertDialog(
+        onDismissRequest = { confirm = "" },
+        title = { Text(when (confirm) { "delete" -> "Delete this note?"; "reset" -> "Reset study progress?"; else -> "Clear search history?" }) },
+        text = { Text("This action cannot be undone.") },
+        confirmButton = { TextButton(onClick = {
+            when (confirm) {
+                "delete" -> { if (note != null) vm.deleteNote(note.id); vm.navigateBack() }
+                "reset" -> if (list != null) vm.resetStudyList(list.id)
+                "history" -> vm.clearRecentSearches()
+            }
+            confirm = ""
+        }) { Text("Confirm") } },
+        dismissButton = { TextButton(onClick = { confirm = "" }) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun ChildParagraph(text: String, ink: Color) {
+    SelectionContainer {
+        Text(text, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+            color = ink, style = TextStyle(fontFamily = LongFontFamily, fontSize = 17.sp, lineHeight = 25.sp))
+    }
+}
+
+@Composable
+private fun ChildLink(title: String, subtitle: String?, ink: Color, accent: Color, card: Color, rule: Color,
+                      trailing: Boolean, action: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clip(shape).background(card)
+        .border(1.dp, rule, shape).clickable(role = Role.Button, onClick = action)
+        .heightIn(min = 56.dp).padding(13.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LeafSprig(color = accent, modifier = Modifier.size(18.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = ink, fontFamily = DisplayFontFamily, fontSize = 16.sp)
+            if (!subtitle.isNullOrBlank()) Text(subtitle, color = ink.copy(alpha = .75f), fontFamily = LongFontFamily, fontSize = 13.sp)
+        }
+        if (trailing) Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = accent, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun ChildEditor(initialTitle: String, initialBody: String, onSave: (String, String) -> Unit) {
+    var title by rememberSaveable(initialTitle) { mutableStateOf(initialTitle) }
+    var body by rememberSaveable(initialBody) { mutableStateOf(initialBody) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Title") },
+            singleLine = true, textStyle = TextStyle(fontFamily = DisplayFontFamily, fontSize = 19.sp))
+        OutlinedTextField(body, { body = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp),
+            label = { Text("Your note") }, minLines = 7, textStyle = TextStyle(fontFamily = LongFontFamily, fontSize = 16.sp))
+        Button(onClick = { onSave(title, body) }, enabled = title.isNotBlank()) { Text("Save note") }
     }
 }

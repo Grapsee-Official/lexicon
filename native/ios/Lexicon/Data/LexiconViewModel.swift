@@ -26,8 +26,12 @@ final class LexiconViewModel: ObservableObject {
         let partOfSpeech: String
         let difficulty: String
         let sort: String
+        let childPage: ChildPage?
+        let tab: LexiconTab
+        let draft: String
     }
     private var readingHistory: [ReadingContext] = []
+    @Published var childPage: ChildPage? = nil
 
     @Published var selectedWord: WordEntry? = nil
     @Published var detailWord: WordEntry = LexiconData.serendipityEntry
@@ -182,6 +186,9 @@ final class LexiconViewModel: ObservableObject {
         searchOpen = false
         menuOpen = false
         libraryArticleId = validArticle
+        childPage = nil
+        routeHistory = []
+        readingHistory = []
         libraryOpen = true
         activeTab = .home
         route = .home
@@ -201,7 +208,18 @@ final class LexiconViewModel: ObservableObject {
                        categoryId: selectedCategoryId, collectionFilter: collectionFilter,
                        expanded: detailExpanded36, scope: searchScopeTab,
                        language: filterLanguage, partOfSpeech: filterPos,
-                       difficulty: filterDifficulty, sort: filterSort)
+                       difficulty: filterDifficulty, sort: filterSort,
+                       childPage: childPage, tab: activeTab, draft: discoveryDraft)
+    }
+
+    func openChild(_ page: ChildPage, word: WordEntry? = nil) {
+        guard childPage != page || (word != nil && word?.id != detailWord.id) else { return }
+        routeHistory.append(route)
+        readingHistory.append(readingContext())
+        if let word { detailWord = word }
+        childPage = page
+        selectedWord = nil
+        searchOpen = false
     }
 
     func navigate(to target: ScreenRoute, word: WordEntry? = nil, expand36: Bool = false,
@@ -220,9 +238,10 @@ final class LexiconViewModel: ObservableObject {
         case .more:
             nextTab = .more
         }
-        routeHistory = Array((routeHistory + [route]).suffix(12))
+        routeHistory.append(route)
         let reading = readingContext()
-        readingHistory = Array((readingHistory + [reading]).suffix(12))
+        readingHistory.append(reading)
+        childPage = nil
         if let query { searchQuery = query }
         if let categoryId { selectedCategoryId = categoryId }
         if let collection { collectionFilter = collection }
@@ -258,7 +277,10 @@ final class LexiconViewModel: ObservableObject {
         case .more: activeTab = .more
         }
         searchOpen = false
+        childPage = reading?.childPage
         if let reading {
+            activeTab = reading.tab
+            discoveryDraft = reading.draft
             detailWord = reading.word
             searchQuery = reading.query
             selectedCategoryId = reading.categoryId
@@ -278,6 +300,7 @@ final class LexiconViewModel: ObservableObject {
         activeTab = tab
         routeHistory = []
         readingHistory = []
+        childPage = nil
         searchOpen = false
         switch tab {
         case .home: route = .home
@@ -373,7 +396,7 @@ final class LexiconViewModel: ObservableObject {
         addRecentSearch(trimmed)
         let top = searchWords(trimmed, limit: 1).first
         selectedWord = nil
-        if !dictionaryLookup && route == .searchResults && previous.query == trimmed {
+        if !dictionaryLookup && childPage == nil && route == .searchResults && previous.query == trimmed {
             searchQuery = trimmed
             if let top { detailWord = top }
             detailExpanded36 = false

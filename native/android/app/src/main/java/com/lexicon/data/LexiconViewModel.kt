@@ -29,6 +29,9 @@ data class ReadingContext(
     val partOfSpeech: String,
     val difficulty: String,
     val sort: String,
+    val childPage: ChildPage?,
+    val tab: TabKey,
+    val draft: String,
 )
 
 data class LexiconUiState(
@@ -36,6 +39,7 @@ data class LexiconUiState(
     val route: ScreenRoute = ScreenRoute.HOME,
     val routeHistory: List<ScreenRoute> = emptyList(),
     val readingHistory: List<ReadingContext> = emptyList(),
+    val childPage: ChildPage? = null,
     val selectedWord: WordEntry? = null,
     val detailWord: WordEntry = LexiconData.serendipityEntry,
     val detailExpanded36: Boolean = false,
@@ -120,8 +124,21 @@ class LexiconViewModel : ViewModel() {
 
     private fun LexiconUiState.readingContext() = ReadingContext(
         detailWord, searchQuery, selectedCategoryId, collectionFilter, detailExpanded36,
-        searchScopeTab, filterLanguage, filterPos, filterDifficulty, filterSort
+        searchScopeTab, filterLanguage, filterPos, filterDifficulty, filterSort,
+        childPage, activeTab, discoveryDraft
     )
+
+    /** Child pages retain the parent route, tab, query and selected word. */
+    fun openChild(page: ChildPage, word: WordEntry? = null) {
+        _uiState.update { s ->
+            if (s.childPage == page && (word == null || word.id == s.detailWord.id)) s else s.copy(
+                childPage = page, detailWord = word ?: s.detailWord,
+                routeHistory = s.routeHistory + s.route,
+                readingHistory = s.readingHistory + s.readingContext(),
+                searchOpen = false, selectedWord = null,
+            )
+        }
+    }
 
     fun navigate(to: ScreenRoute, word: WordEntry? = null, expand36: Boolean = false,
                  categoryId: String? = null, collection: String? = null) {
@@ -149,8 +166,9 @@ class LexiconViewModel : ViewModel() {
             s.copy(
                 activeTab = nextTab,
                 route = to,
-                routeHistory = (s.routeHistory + s.route).takeLast(12),
-                readingHistory = (s.readingHistory + s.readingContext()).takeLast(12),
+                childPage = null,
+                routeHistory = (s.routeHistory + s.route),
+                readingHistory = (s.readingHistory + s.readingContext()),
                 selectedCategoryId = categoryId ?: s.selectedCategoryId,
                 collectionFilter = collection ?: s.collectionFilter,
                 detailWord = resolvedWord,
@@ -178,7 +196,9 @@ class LexiconViewModel : ViewModel() {
             }
             s.copy(
                 route = prev,
-                activeTab = previousTab,
+                activeTab = reading?.tab ?: previousTab,
+                childPage = reading?.childPage,
+                discoveryDraft = reading?.draft ?: s.discoveryDraft,
                 routeHistory = s.routeHistory.dropLast(1),
                 readingHistory = s.readingHistory.dropLast(1),
                 detailWord = reading?.word ?: s.detailWord,
@@ -215,6 +235,7 @@ class LexiconViewModel : ViewModel() {
             it.copy(
                 activeTab = tab,
                 route = targetRoute,
+                childPage = null,
                 routeHistory = emptyList(),
                 readingHistory = emptyList(),
                 searchOpen = false,
@@ -326,10 +347,11 @@ class LexiconViewModel : ViewModel() {
                 detailWord = topMatch ?: current.detailWord,
                 selectedWord = null,
                 route = ScreenRoute.SEARCH_RESULTS,
-                routeHistory = if (!dictionaryLookup && previous.route == ScreenRoute.SEARCH_RESULTS && previous.searchQuery == trimmed)
-                    previous.routeHistory else (previous.routeHistory + previous.route).takeLast(12),
-                readingHistory = if (!dictionaryLookup && previous.route == ScreenRoute.SEARCH_RESULTS && previous.searchQuery == trimmed)
-                    previous.readingHistory else (previous.readingHistory + previous.readingContext()).takeLast(12),
+                childPage = null,
+                routeHistory = if (!dictionaryLookup && previous.childPage == null && previous.route == ScreenRoute.SEARCH_RESULTS && previous.searchQuery == trimmed)
+                    previous.routeHistory else (previous.routeHistory + previous.route),
+                readingHistory = if (!dictionaryLookup && previous.childPage == null && previous.route == ScreenRoute.SEARCH_RESULTS && previous.searchQuery == trimmed)
+                    previous.readingHistory else (previous.readingHistory + previous.readingContext()),
                 detailExpanded36 = false,
                 searchOpen = false,
                 activeTab = TabKey.DICTIONARY,

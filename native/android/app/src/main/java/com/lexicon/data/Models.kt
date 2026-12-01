@@ -146,3 +146,23 @@ enum class ScreenRoute {
     CATEGORY_DETAIL,
     MORE,                   // Settings & Appearance
 }
+
+
+enum class ChildKind { WORD_SECTION, WORD_PASSAGE, NOTE, NOTE_EDITOR, STUDY_LIST, PRACTICE, TEMPLATE, TEMPLATE_DRAFT, HISTORY, TRANSLATION, LANGUAGES, LANGUAGE }
+data class ChildPage(val kind: ChildKind, val key: String = "", val index: Int = 0)
+
+fun WordEntry.sectionItems(section: String): List<String> = when (section) {
+    "Meanings" -> definitions
+    "Synonyms" -> synonyms
+    "Antonyms" -> antonyms
+    "Etymology" -> listOf(etymology)
+    "Usage Examples" -> examples
+    "Related Words" -> relatedWords
+    else -> emptyList()
+}.filter { it.isNotBlank() }
+
+fun TemplateCategory.noteCategory(): NoteCategory = when (this) {
+    TemplateCategory.LEARNING, TemplateCategory.EXAM -> NoteCategory.STUDY
+    TemplateCategory.WRITING -> NoteCategory.WORD_NOTE
+    TemplateCategory.DAILY_LIFE -> NoteCategory.PERSONAL
+}
