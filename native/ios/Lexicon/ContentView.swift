@@ -80,17 +80,9 @@ struct ContentView: View {
                         .clipped().lexiconEditMenu(engine: vm.engine)
                 }
 
-                if !vm.libraryOpen {
-                    BottomNav(docked: true)
-                        .frame(maxWidth: 640)
-                        .background(isHome && scheme == .dark ? Color(hex: "08111A") : (isHome || scheme == .dark ? lexiconPalette(scheme).background : Color(hex: "F3EBDD")))
-                }
-            }
-
-            // The reader keeps its existing floating dock; all reference
-            // destinations use the reserved navigation above.
-            if vm.libraryOpen {
-                BottomNav().environmentObject(vm).environmentObject(theme).zIndex(2)
+                BottomNav(docked: true)
+                    .frame(maxWidth: 640)
+                    .background(isHome && scheme == .dark ? Color(hex: "08111A") : (isHome || scheme == .dark ? lexiconPalette(scheme).background : Color(hex: "F3EBDD")))
             }
 
             if vm.searchOpen {

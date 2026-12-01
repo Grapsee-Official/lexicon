@@ -544,7 +544,7 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
                 Box(layout.clip(shape).background(cardBg).border(1.dp, border, shape)) {
                     Box(Modifier.matchParentSize()) {
                         CountrysidePainting(rememberCountrysidePainter(booksRes, 110.dp),
-                            Modifier.align(Alignment.BottomEnd).fillMaxWidth(if (shortOrigin) .45f else .36f).height(76.dp),
+                            Modifier.align(Alignment.BottomEnd).fillMaxWidth(.38f).height(76.dp),
                             fadeLeft = .15f, fadeBottom = 0f)
                     }
                     Column(Modifier.fillMaxWidth().padding(11.dp)
@@ -553,8 +553,8 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
                             LeafSprig(color = accent, modifier = Modifier.size(17.dp))
                             Text("Etymology", color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 15.sp))
                         }
-                        Text(origin, color = fg, modifier = Modifier.fillMaxWidth(if (shortOrigin) .70f else 1f)
-                            .padding(bottom = if (shortOrigin) 0.dp else 48.dp),
+                        Text(origin, color = fg, modifier = Modifier.fillMaxWidth(if (shortOrigin) .59f else 1f)
+                            .padding(bottom = if (shortOrigin) 0.dp else 76.dp),
                             style = TextStyle(fontFamily = LongFontFamily, fontSize = 12.sp, lineHeight = 16.sp))
                     }
                 }

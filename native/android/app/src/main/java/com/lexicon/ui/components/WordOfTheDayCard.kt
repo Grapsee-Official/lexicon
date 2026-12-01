@@ -29,10 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.layout.onSizeChanged
-import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,7 +38,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Color
@@ -330,11 +325,9 @@ private fun AccessibleDailyWord(
 // foreground controls; the divider no longer separates two painted surfaces.
 @Composable
 private fun WordOfDayNightScene(modifier: Modifier, accessible: Boolean, fullWidth: Boolean = false) {
-    var sceneWidthPx by remember { mutableIntStateOf(0) }
     val fraction = if (fullWidth) 1f else if (accessible) 0.57f else 0.61f
-    val artwork = rememberReferenceVector(R.drawable.ref_home_daily,
-        (sceneWidthPx * fraction).roundToInt(), 323, 174)
-    Canvas(modifier.onSizeChanged { sceneWidthPx = it.width }) {
+    val artwork = painterResource(R.drawable.home_night_daily_reference)
+    Canvas(modifier) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
         val width = size.width * fraction
         // Scale the drawing uniformly, align the tree and path to the lower

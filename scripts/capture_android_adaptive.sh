@@ -32,7 +32,12 @@ for layout in compact tablet; do
   outdir="qa-captures/android-adaptive/$layout"
   mkdir -p "$outdir"
   for theme in light dark; do
-    for screen in home dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration more library_article; do
+    if [ "$theme" = dark ]; then
+      screens=(dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration more library_article home)
+    else
+      screens=(home dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration more library_article)
+    fi
+    for screen in "${screens[@]}"; do
       output="$outdir/$theme-$screen.png"
       valid=0
       for attempt in 1 2 3; do

@@ -363,10 +363,11 @@ private struct IllustratedDailyWordScreen: View {
     // for Swift's type checker. Reserve space for the complete watercolor
     // below the etymology copy rather than cutting the painting or text.
     private func etymologyUsageCards(word: WordEntry, p: LexiconPalette) -> some View {
-        let layout = enlarged || pageWidth < 324 ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        let stacked = enlarged || pageWidth < 324
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
         return layout {
             let origin = word.etymology.isEmpty ? "Origin information is not available." : word.etymology
-            let shortOrigin = origin.count <= 160
+            let useSideArtwork = origin.count <= 160 && !stacked
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 5) {
                     BotanicalSprig(color: p.highlight).frame(width: 17, height: 17)
@@ -374,15 +375,15 @@ private struct IllustratedDailyWordScreen: View {
                 }
                 Text(origin)
                     .font(.lexiconLong(12)).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: shortOrigin && !enlarged ? (pageWidth - 48) * 0.35 : .infinity, alignment: .leading)
-                    .padding(.bottom, shortOrigin && !enlarged ? 0 : 48)
+                    .frame(maxWidth: useSideArtwork ? (pageWidth - 52) * 0.27 : .infinity, alignment: .leading)
+                    .padding(.bottom, useSideArtwork ? 0 : 76)
             }
             .padding(11).frame(maxWidth: .infinity, minHeight: 126, alignment: .topLeading)
             .foregroundStyle(p.foreground)
             .background(alignment: .bottomTrailing) {
                 CountrysidePainting(name: countrysideImageName("ill-books-daisies", isDark: isDark, scene: "study-books"),
                     fadeLeft: 0.15, fadeBottom: 0)
-                    .frame(width: min(88, pageWidth * 0.22), height: 76)
+                    .frame(width: min(88, (pageWidth - 52) * 0.17), height: 76)
             }
             .background(isDark ? p.card.opacity(0.45) : Color.clear)
             .clipShape(RoundedRectangle(cornerRadius: 15))
