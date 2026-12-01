@@ -18,6 +18,12 @@ adb shell wm size 1080x2400
 adb shell wm density 420
 adb shell settings put system accelerometer_rotation 0
 
+# Preserve crash and ANR evidence before an emulator disconnects.
+mkdir -p qa-captures/android-diagnostics
+adb logcat -b main -b system -b crash -v threadtime > "qa-captures/android-diagnostics/standard-${1:-both}-live.log" 2>&1 &
+logcat_pid=$!
+trap 'kill "$logcat_pid" 2>/dev/null || true' EXIT
+
 for theme in "${themes[@]}"; do
   if [ "$theme" = dark ]; then
     screens=(dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration more translations library library_article home)

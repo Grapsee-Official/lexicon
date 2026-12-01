@@ -7,7 +7,13 @@ test -x "$PYTHON"
 timeout 120 adb install -r native/android/app/build/outputs/apk/debug/app-debug.apk
 adb shell settings put system accelerometer_rotation 0
 
+# Preserve crash and ANR evidence before an emulator disconnects.
+mkdir -p qa-captures/android-diagnostics
+adb logcat -b main -b system -b crash -v threadtime > "qa-captures/android-diagnostics/adaptive-live.log" 2>&1 &
+logcat_pid=$!
+
 restore_screen() {
+  kill "$logcat_pid" 2>/dev/null || true
   adb shell wm size 1080x2400 || true
   adb shell wm density 420 || true
   adb shell settings put system font_scale 1.0 || true
