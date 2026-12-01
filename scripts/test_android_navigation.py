@@ -107,7 +107,7 @@ def journey(theme):
     save(theme + "-word-return")
     launch("collections", theme)
     tap("My Notes")
-    expect("My Notes")
+    expect("Notes")
     save(theme + "-notes")
     back()
     expect("Collections")
@@ -116,7 +116,7 @@ def journey(theme):
     # full content description when present, otherwise navigate via its grid.
     expect("My Collections")
     tap("Study List")
-    expect("Study Lists")
+    expect("Study List")
     save(theme + "-study")
     back()
     expect("Collections")

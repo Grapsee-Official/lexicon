@@ -259,9 +259,9 @@ private struct IllustratedDailyWordScreen: View {
                 VStack(alignment: .leading, spacing: 9) {
                     HStack(spacing: 6) {
                         BotanicalSprig(color: p.highlight).frame(width: 14, height: 14)
-                        Text("Meanings")
-                            .font(.lexiconDisplay(16))
-                            .foregroundStyle(p.foreground)
+                        Button { vm.openChild(ChildPage(kind: .wordSection, key: "Meanings"), word: word) } label: {
+                            Text("Meanings").font(.lexiconDisplay(16)).foregroundStyle(p.foreground)
+                        }.buttonStyle(.plain)
                     }
                     ForEach(Array((word.definitions.count > 1 ? Array(word.definitions.dropFirst()) : word.definitions).enumerated()), id: \.offset) { idx, def in
                         HStack(alignment: .top, spacing: 9) {
@@ -374,7 +374,7 @@ private struct IllustratedDailyWordScreen: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 5) {
                     BotanicalSprig(color: p.highlight).frame(width: 17, height: 17)
-                    Text("Etymology").font(.lexiconDisplay(15))
+                    Button { vm.openChild(ChildPage(kind: .wordSection, key: "Etymology"), word: word) } label: { Text("Etymology").font(.lexiconDisplay(15)) }.buttonStyle(.plain)
                 }
                 Text(origin)
                     .font(.lexiconLong(12)).fixedSize(horizontal: false, vertical: true)
@@ -394,7 +394,7 @@ private struct IllustratedDailyWordScreen: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 5) {
                     BotanicalSprig(color: p.highlight).frame(width: 15, height: 15)
-                    Text("Usage Examples").font(.lexiconDisplay(15))
+                    Button { vm.openChild(ChildPage(kind: .wordSection, key: "Usage Examples"), word: word) } label: { Text("Usage Examples").font(.lexiconDisplay(15)) }.buttonStyle(.plain)
                 }
                 ForEach(Array(word.examples.enumerated()), id: \.offset) { index, example in
                     if index > 0 { Rectangle().fill(p.border).frame(height: 1) }
@@ -437,19 +437,19 @@ private struct IllustratedDailyWordScreen: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
                 BotanicalSprig(color: p.highlight).frame(width: 14, height: 14)
-                Text(title).font(.lexiconDisplay(15)).foregroundStyle(p.foreground)
+                Button { vm.openChild(ChildPage(kind: .wordSection, key: title), word: vm.detailWord) } label: { Text(title).font(.lexiconDisplay(15)).foregroundStyle(p.foreground) }.buttonStyle(.plain)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(items, id: \.self) { item in
-                        Text(item)
+                        Button { vm.lookupSelectedText(item) } label: { Text(item)
                             .font(.lexiconBody(11))
                             .foregroundStyle(p.foreground)
                             .padding(.horizontal, 11)
                             .padding(.vertical, 4.5)
                             .background(p.background.opacity(0.7))
                             .clipShape(Capsule())
-                            .overlay(Capsule().stroke(p.border, lineWidth: 1))
+                            .overlay(Capsule().stroke(p.border, lineWidth: 1)) }.buttonStyle(.plain)
                     }
                 }
             }
