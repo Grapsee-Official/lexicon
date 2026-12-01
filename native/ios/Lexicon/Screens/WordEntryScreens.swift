@@ -897,6 +897,9 @@ struct ExpandedExplorationScreen: View {
                                     .font(.lexiconDisplay(12))
                                     .foregroundStyle(p.foreground)
                                     .fixedSize(horizontal: false, vertical: true)
+                                if let sense = tr.sense, !sense.isEmpty {
+                                    Text(sense).font(.lexiconBody(10)).foregroundStyle(p.mutedForeground)
+                                }
                             }
                             .padding(.horizontal, 9)
                             .padding(.vertical, 6)

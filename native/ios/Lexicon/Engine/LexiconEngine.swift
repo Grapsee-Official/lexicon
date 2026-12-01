@@ -199,7 +199,7 @@ public class LexiconEngine {
         // case the ABI ever yields mixed case, and fall back to `.noun` so we
         // always produce a valid app model entry — the app's `WordEntry`
         // requires a non-optional `PartOfSpeech`.
-        let partOfSpeech = PartOfSpeech(rawValue: engineEntry.partOfSpeech.lowercased()) ?? .noun
+        let partOfSpeech = PartOfSpeech(rawValue: engineEntry.partOfSpeech.lowercased()) ?? .other
 
         return WordEntry(
             id: engineEntry.id,

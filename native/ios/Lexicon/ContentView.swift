@@ -631,11 +631,11 @@ private struct ChildReadingScreen: View {
         if let translation {
             paragraph(translation.translated)
             if !translation.transliteration.isEmpty { paragraph(translation.transliteration) }
-            if !translation.sense.isEmpty { paragraph(translation.sense) }
+            if let sense = translation.sense, !sense.isEmpty { paragraph(sense) }
             link("Copy translation", trailing: false) { UIPasteboard.general.string = translation.translated }
             link("Look up translation", translation.translated) { vm.lookupSelectedText(translation.translated) }
             link("Save bilingual note") {
-                vm.addNote(category: .wordNote, title: "\(word.word) — \(translation.language)", body: [translation.translated, translation.transliteration, translation.sense].filter { !$0.isEmpty }.joined(separator: "\n"))
+                vm.addNote(category: .wordNote, title: "\(word.word) — \(translation.language)", body: [translation.translated, translation.transliteration, translation.sense ?? ""].filter { !$0.isEmpty }.joined(separator: "\n"))
                 if let created = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: created.id)) }
             }
         } else { paragraph("No offline translation is available.") }
