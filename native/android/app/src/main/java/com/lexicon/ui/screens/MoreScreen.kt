@@ -200,6 +200,13 @@ fun MoreScreen(viewModel: LexiconViewModel) {
             SettingsGroup(title = "Dictionary") {
                 SettingsRow(
                     icon = Icons.Outlined.Language,
+                    iconLabel = "Conversation Translator",
+                    label = "Conversation Translator",
+                    value = "Offline words",
+                    onClick = { viewModel.openChild(ChildPage(ChildKind.CONVERSATION)) },
+                )
+                SettingsRow(
+                    icon = Icons.Outlined.Language,
                     iconLabel = "Translation Studio",
                     label = "Translation Studio",
                     value = "Offline",

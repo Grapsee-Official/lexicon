@@ -244,6 +244,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.TEMPLATE -> template?.title ?: "Template"
         ChildKind.TEMPLATE_DRAFT -> "Write from template"
         ChildKind.HISTORY -> "Search history"
+        ChildKind.CONVERSATION -> "Conversation Translator"
         ChildKind.TRANSLATION_STUDIO -> "Translation Studio"
         ChildKind.TRANSLATION -> if (page.index == 1) "Translation Nuance" else translation?.language ?: "Translation"
         ChildKind.LANGUAGES -> "Language library"
@@ -256,6 +257,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.STUDY_LIST, ChildKind.PRACTICE, ChildKind.EDIT_STUDY_LIST -> list?.let { it.completedWords.toString() + " of " + it.totalWords + " learned" }.orEmpty()
         ChildKind.TEMPLATE -> template?.category?.label.orEmpty()
         ChildKind.HISTORY -> "Return to words you have discovered."
+        ChildKind.CONVERSATION -> "Take turns looking up words"
         ChildKind.TRANSLATION_STUDIO -> "Offline word translation"
         ChildKind.LANGUAGES, ChildKind.LANGUAGE -> if (state.catalogInfo != null) "Offline dictionary" else "Available offline word translations"
         ChildKind.COLLECTION -> "Your saved words"
@@ -271,6 +273,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.COLLECTION -> if (page.key == "Favorites") "ill_col_favorites" else "ill_col_bookmarks"
         ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE -> if (page.key == "Etymology") "ill_books_daisies" else "ill_hero_bridge"
         ChildKind.IDIOM, ChildKind.IDIOM_PASSAGE -> "ill_hero_bridge"
+        ChildKind.CONVERSATION -> "ill_hero_books"
         ChildKind.TRANSLATION_STUDIO -> "ill_hero_notes"
         ChildKind.TRANSLATION, ChildKind.LANGUAGES, ChildKind.LANGUAGE, ChildKind.SOURCES -> "ill_hero_books"
         else -> "ill_hero_cottage"
@@ -555,6 +558,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     vm.resolveWord(id)?.let { entry -> row(entry.word, "Word profile", true) { vm.openWord(entry) } }
                 } }
             }
+            ChildKind.CONVERSATION -> item { ConversationTranslator(vm, ink, card) }
             ChildKind.TRANSLATION_STUDIO -> {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -719,5 +723,77 @@ private fun ChildEditor(initialTitle: String, initialBody: String, onSave: (Stri
         OutlinedTextField(body, { body = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp).testTag("child-editor-body"),
             label = { Text("Your note") }, minLines = 7, textStyle = TextStyle(fontFamily = LongFontFamily, fontSize = 16.sp))
         Button(onClick = { onSave(title, body) }, enabled = title.isNotBlank(), modifier = Modifier.testTag("child-editor-save")) { Text("Save note") }
+    }
+}
+
+@Composable
+private fun ConversationTranslator(vm: LexiconViewModel, ink: Color, card: Color) {
+    val languages = remember {
+        LexiconData.dictionary.flatMap { entry -> LexiconData.translationsFor(entry) }
+            .distinctBy { it.code }.sortedBy { it.language }
+    }
+    if (languages.isEmpty()) {
+        ChildParagraph("No conversation languages are installed.", ink)
+        return
+    }
+    var code by rememberSaveable { mutableStateOf(languages.first().code) }
+    val partner = languages.firstOrNull { it.code == code } ?: languages.first()
+    var reverse by rememberSaveable { mutableStateOf(false) }
+    var draft by rememberSaveable { mutableStateOf("") }
+    var turns by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var missing by rememberSaveable { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
+    val sourceLanguage = if (reverse) partner.language else "English"
+    val targetLanguage = if (reverse) "English" else partner.language
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box {
+            OutlinedButton(onClick = { expanded = true }) { Text("Partner language: " + partner.language) }
+            androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                languages.forEach { language ->
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(language.language) },
+                        onClick = { code = language.code; expanded = false; missing = false },
+                    )
+                }
+            }
+        }
+        OutlinedButton(onClick = { reverse = !reverse; missing = false }) {
+            Text("$sourceLanguage → $targetLanguage · Swap")
+        }
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { draft = it; missing = false },
+            label = { Text("Word in $sourceLanguage") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(enabled = draft.isNotBlank(), onClick = {
+            val input = draft.trim()
+            val candidates = if (reverse) LexiconData.dictionary else vm.translationEntries(input)
+            val answers = candidates.filter { it.language.substringBefore(" (").equals("English", ignoreCase = true) }
+                .flatMap { entry ->
+                    vm.translationsFor(entry).filter { match ->
+                        match.code == partner.code && (!reverse || match.translated.equals(input, ignoreCase = true))
+                    }.map { match -> if (reverse) entry.word else match.translated }
+                }.distinct()
+            if (answers.isEmpty()) missing = true
+            else {
+                turns = ArrayList(turns + listOf(sourceLanguage, input, targetLanguage, answers.joinToString(" / ")))
+                draft = ""
+                reverse = !reverse
+                missing = false
+            }
+        }) { Text("Translate turn") }
+        if (missing) ChildParagraph("No offline match for this word and language pair.", ink)
+        if (turns.isNotEmpty()) {
+            Text("Conversation", color = ink, fontFamily = DisplayFontFamily, fontSize = 20.sp)
+            turns.chunked(4).asReversed().forEach { turn ->
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(card).padding(12.dp)) {
+                    Text(turn[0] + " · " + turn[1], color = ink)
+                    SelectionContainer { Text(turn[3], color = ink, fontFamily = LongFontFamily) }
+                    TextButton(onClick = { vm.pronounce(turn[3], turn[2]) }) { Text("Speak in " + turn[2]) }
+                }
+            }
+        }
     }
 }

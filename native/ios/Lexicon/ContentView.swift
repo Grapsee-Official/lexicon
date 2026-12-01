@@ -345,6 +345,7 @@ private struct ChildReadingScreen: View {
         case .template: return template?.title ?? "Template"
         case .templateDraft: return "Write from template"
         case .history: return "Search history"
+        case .conversation: return "Conversation Translator"
         case .translationStudio: return "Translation Studio"
         case .translation: return page.index == 1 ? "Translation Nuance" : (translation?.language ?? "Translation")
         case .languages: return "Language library"
@@ -359,6 +360,7 @@ private struct ChildReadingScreen: View {
         case .studyList, .practice, .editStudyList: return list.map { "\($0.completedWords) of \($0.totalWords) learned" } ?? ""
         case .template: return template?.category.rawValue ?? ""
         case .history: return "Return to words you have discovered."
+        case .conversation: return "Take turns looking up words"
         case .translationStudio: return "Offline word translation"
         case .languages, .language: return vm.catalogInfo != nil ? "Offline dictionary" : "Available offline word translations"
         case .collection: return "Your saved words"
@@ -375,6 +377,7 @@ private struct ChildReadingScreen: View {
         case .collection: return page.key == "Favorites" ? "ill-col-favorites" : "ill-col-bookmarks"
         case .wordSection, .wordPassage: return page.key == "Etymology" ? "ill-books-daisies" : "ill-hero-bridge"
         case .idiom, .idiomPassage: return "ill-hero-bridge"
+        case .conversation: return "ill-hero-books"
         case .translationStudio: return "ill-hero-notes"
         case .translation, .languages, .language, .sources: return "ill-hero-books"
         default: return "ill-hero-cottage"
@@ -458,7 +461,8 @@ private struct ChildReadingScreen: View {
         case .practice: practiceContent
         case .template: templateContent
         case .history: historyContent
-        case .translationStudio: TranslationStudioForm()
+        case .conversation: ConversationTranslatorForm()
+            case .translationStudio: TranslationStudioForm()
         case .translation: translationContent
         case .languages: languagesContent
         case .language: languageContent
@@ -1022,5 +1026,84 @@ private struct TranslationStudioForm: View {
 
     private func findTranslations() {
         submitted = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+private struct ConversationTranslatorForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    @State private var code = ""
+    @State private var reverse = false
+    @State private var draft = ""
+    @State private var turns: [Turn] = []
+    @State private var missing = false
+
+    private struct Turn: Identifiable {
+        let id = UUID()
+        let source: String
+        let original: String
+        let target: String
+        let translation: String
+    }
+
+    private static let languages: [WordTranslation] = {
+        let candidates = LexiconData.dictionary.flatMap { LexiconData.translationsFor($0) }
+        var seen = Set<String>()
+        return candidates.filter { seen.insert($0.code).inserted }.sorted { $0.language < $1.language }
+    }()
+
+    var body: some View {
+        if let partner = Self.languages.first(where: { $0.code == code }) ?? Self.languages.first {
+            let source = reverse ? partner.language : "English"
+            let target = reverse ? "English" : partner.language
+            VStack(alignment: .leading, spacing: 12) {
+                Menu("Partner language: " + partner.language) {
+                    ForEach(Self.languages, id: \.code) { item in
+                        Button(item.language) { code = item.code; missing = false }
+                    }
+                }
+                Button(source + " → " + target + " · Swap") { reverse.toggle(); missing = false }
+                TextField("Word in " + source, text: $draft)
+                    .textFieldStyle(.roundedBorder)
+                    .onChange(of: draft) { _ in missing = false }
+                Button("Translate turn") { translate(partner, source: source, target: target) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if missing { Text("No offline match for this word and language pair.").font(.lexiconLong(15)) }
+                if !turns.isEmpty { Text("Conversation").font(.lexiconDisplay(20)) }
+                ForEach(Array(turns.reversed())) { turn in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(turn.source + " · " + turn.original).font(.lexiconBody(13))
+                        Text(turn.translation).font(.lexiconLong(17)).textSelection(.enabled)
+                        Button("Speak in " + turn.target) { vm.pronounce(turn.translation, language: turn.target) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(lexiconPalette(scheme).card, in: RoundedRectangle(cornerRadius: 14))
+                }
+            }
+        } else {
+            Text("No conversation languages are installed.")
+        }
+    }
+
+    private func translate(_ partner: WordTranslation, source: String, target: String) {
+        let input = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !input.isEmpty else { return }
+        let candidates = reverse ? LexiconData.dictionary : vm.translationEntries(input)
+        let answers = candidates.filter {
+            $0.language.components(separatedBy: " (").first?.caseInsensitiveCompare("English") == .orderedSame
+        }.flatMap { entry in
+            vm.translationsFor(entry).filter {
+                $0.code == partner.code && (!reverse || $0.translated.caseInsensitiveCompare(input) == .orderedSame)
+            }.map { reverse ? entry.word : $0.translated }
+        }
+        var seen = Set<String>()
+        let distinct = answers.filter { seen.insert($0).inserted }
+        guard !distinct.isEmpty else { missing = true; return }
+        turns.append(Turn(source: source, original: input, target: target, translation: distinct.joined(separator: " / ")))
+        draft = ""
+        missing = false
+        reverse.toggle()
     }
 }
