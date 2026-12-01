@@ -50,3 +50,13 @@ python3 -m unittest discover -s native/etl/scripts -p 'test_*.py' -v
 ```
 
 Tests use a small synthetic fixture only to validate the extraction and packaging contracts; they are not dictionary content.
+
+## Local application packaging
+
+Native catalog v2 replaces the staging FTS5 index with a single FTS4 Unicode index (including usage examples), compatible with older Android system SQLite. Language browsing uses indexed normalized spelling. Install the verified catalog into both application source trees before a native build:
+
+```sh
+python3 native/etl/scripts/package_native_catalog.py --catalog /path/to/native-catalog
+```
+
+The command validates the manifest, checksums, schema and coverage. Generated databases and manifests are ignored by Git; the packaged application must be built after staging. Partial catalogs require explicit `--allow-development` and are not production dictionaries. No corpus is downloaded by this command.

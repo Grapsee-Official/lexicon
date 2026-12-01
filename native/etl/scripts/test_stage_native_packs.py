@@ -17,7 +17,7 @@ class CatalogTests(unittest.TestCase):
         self.output = self.root / "catalog"
         source = self.root / "input.jsonl"
         source.write_text("\n".join(json.dumps(entry) for entry in [
-            {"word":"café","lang_code":"en","pos":"noun","senses":[{"glosses":["coffee shop"]}],
+            {"word":"café","lang_code":"en","pos":"noun","senses":[{"glosses":["coffee shop"],"examples":[{"text":"A quiet café."}]}],
              "translations":[{"code":"fr","word":"café","sense":"establishment"}]},
             {"word":"café","lang_code":"fr","pos":"noun","senses":[{"glosses":["coffee"]}]},
         ]), encoding="utf-8")
@@ -37,6 +37,12 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(("café","establishment"), conn.execute("SELECT translated,sense FROM translations").fetchone())
             self.assertEqual(2, conn.execute("SELECT count(*) FROM word_sources").fetchone()[0])
             self.assertEqual(1, conn.execute("SELECT count(*) FROM words_fts WHERE words_fts MATCH ?", ("shop",)).fetchone()[0])
+            self.assertEqual(2, info["catalog_version"])
+            self.assertEqual(1, conn.execute("SELECT count(*) FROM words_fts WHERE examples MATCH ?", ('"quiet café"',)).fetchone()[0])
+            self.assertEqual(1, conn.execute("SELECT count(*) FROM words_fts WHERE definitions MATCH ?", ('"coffee shop"',)).fetchone()[0])
+            self.assertEqual(0, conn.execute("SELECT count(*) FROM words_fts WHERE examples MATCH ?", ('"coffee shop"',)).fetchone()[0])
+            self.assertEqual(37, conn.execute("SELECT count(*) FROM catalog_language_registry").fetchone()[0])
+            self.assertEqual(1, conn.execute("SELECT count(*) FROM catalog_word_languages WHERE code=? AND sort_key>=?", ("en","caf")).fetchone()[0])
 
     def test_production_refuses_partial(self):
         with self.assertRaisesRegex(ValueError, "Coverage gate"):

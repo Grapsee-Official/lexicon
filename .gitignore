@@ -62,3 +62,9 @@ agent-ctx/
 *.db-journal
 *.db-wal
 *.db-shm
+
+# Locally generated verified offline catalogs (never commit production corpus binaries)
+/native/android/app/src/main/assets/offline_catalog/lexicon.sqlite
+/native/android/app/src/main/assets/offline_catalog/catalog.json
+/native/ios/Lexicon/OfflineCatalog/lexicon.sqlite
+/native/ios/Lexicon/OfflineCatalog/catalog.json

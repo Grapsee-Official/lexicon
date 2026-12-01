@@ -18,7 +18,7 @@ import zstandard as zstd
 from etl_pipeline import SCHEMA, SCHEMA_VERSION, digest
 from wiktextract_records import SUPPORTED_LANGUAGES
 
-CATALOG_VERSION = 1
+CATALOG_VERSION = 2
 CATALOG_SCHEMA = """
 CREATE TABLE catalog_languages (
     code TEXT PRIMARY KEY,
@@ -28,9 +28,14 @@ CREATE TABLE catalog_languages (
 );
 CREATE TABLE catalog_word_languages (
     id TEXT PRIMARY KEY REFERENCES words(id) ON DELETE CASCADE,
-    code TEXT NOT NULL REFERENCES catalog_languages(code)
+    code TEXT NOT NULL REFERENCES catalog_languages(code),
+    sort_key TEXT NOT NULL
 );
-CREATE INDEX idx_catalog_word_lang ON catalog_word_languages(code,id);
+CREATE INDEX idx_catalog_word_lang ON catalog_word_languages(code,sort_key,id);
+CREATE TABLE catalog_language_registry (
+    code TEXT PRIMARY KEY,
+    name TEXT NOT NULL
+);
 CREATE TABLE catalog_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 WORD_COLUMNS = ("id,word,phonetic,part_of_speech,definitions,etymology,"
@@ -109,7 +114,7 @@ def merge(conn, raw, item):
             conn.execute(f"INSERT INTO words({WORD_COLUMNS}) SELECT {WORD_COLUMNS} FROM source_pack.words")
             for table, columns in TABLE_COLUMNS.items():
                 conn.execute(f"INSERT INTO {table}({columns}) SELECT {columns} FROM source_pack.{table}")
-            conn.execute("INSERT INTO catalog_word_languages SELECT id,? FROM source_pack.words", (code,))
+            conn.execute("INSERT INTO catalog_word_languages SELECT id,?,folded FROM source_pack.word_lookup", (code,))
     finally:
         conn.execute("DETACH DATABASE source_pack")
 
@@ -129,6 +134,7 @@ def build_catalog(pack_dir, output_dir, *, allow_partial=False):
             conn.executescript(SCHEMA.read_text(encoding="utf-8"))
             conn.execute("PRAGMA journal_mode=DELETE")
             conn.executescript(CATALOG_SCHEMA)
+            conn.executemany("INSERT INTO catalog_language_registry VALUES(?,?)", SUPPORTED_LANGUAGES.items())
             for item in sorted(items, key=lambda i: i["language_code"]):
                 raw = temp / "pack.db"
                 extract(pack_dir / item["file"], raw, item)
@@ -149,6 +155,22 @@ def build_catalog(pack_dir, output_dir, *, allow_partial=False):
             conn.executemany("INSERT INTO catalog_metadata VALUES(?,?)",
                              [(key, json.dumps(value, ensure_ascii=False)) for key, value in info.items()])
             conn.execute("INSERT INTO words_fts(words_fts,rank) VALUES('integrity-check',1)")
+            conn.commit()
+            # The per-language build uses FTS5, but Android system SQLite on
+            # older supported devices does not guarantee FTS5. Publish a single
+            # portable read-only FTS4 index instead, including usage examples.
+            conn.executescript("""
+                DROP TRIGGER IF EXISTS words_ai;
+                DROP TRIGGER IF EXISTS words_ad;
+                DROP TRIGGER IF EXISTS words_au;
+                DROP TABLE words_fts;
+                CREATE VIRTUAL TABLE words_fts USING fts4(
+                    word,definitions,etymology,synonyms,examples,
+                    content='words',tokenize=unicode61
+                );
+                INSERT INTO words_fts(words_fts) VALUES('rebuild');
+                INSERT INTO words_fts(words_fts) VALUES('integrity-check');
+            """)
             conn.commit()
             if conn.execute("PRAGMA integrity_check").fetchone() != ("ok",):
                 raise ValueError("Merged catalog integrity check failed")
