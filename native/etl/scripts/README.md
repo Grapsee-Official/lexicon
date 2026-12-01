@@ -35,6 +35,14 @@ These are dictionary databases, not an arbitrary-sentence translation engine. No
 
 See Wikimedia's [Terms of Use](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use) for attribution and licensing obligations before bundling the real dataset.
 
+## Native catalog staging
+
+```sh
+python3 native/etl/scripts/stage_native_packs.py --packs /path/to/pack-output --output /path/to/native-catalog
+```
+
+The staging tool checks each pack's declared identity, compressed hash, exact decompressed size, row counts and database integrity before assembling a single indexed `lexicon.sqlite` and `catalog.json`. It preserves translations, source URLs and distinct language membership for identically spelled words. Production staging requires the full coverage gate and pinned source metadata; `--allow-partial` creates an explicitly development-only catalog. The tool stages data only, not native app assets. Native readers and actual corpus bundling are separate integration work.
+
 ## Tests
 
 ```sh
