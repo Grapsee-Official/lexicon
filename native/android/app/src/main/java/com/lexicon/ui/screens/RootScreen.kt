@@ -26,6 +26,16 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clip
 import android.content.Intent
+import android.Manifest
+import android.os.Build
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
@@ -244,7 +254,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.TEMPLATE -> template?.title ?: "Template"
         ChildKind.TEMPLATE_DRAFT -> "Write from template"
         ChildKind.HISTORY -> "Search history"
-        ChildKind.CONVERSATION -> "Conversation Translator"
+        ChildKind.CONVERSATION -> if (page.index == 1) "Live Voice Interpreter" else "Conversation Translator"
         ChildKind.TRANSLATION_STUDIO -> "Translation Studio"
         ChildKind.TRANSLATION -> if (page.index == 1) "Translation Nuance" else translation?.language ?: "Translation"
         ChildKind.LANGUAGES -> "Language library"
@@ -558,7 +568,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     vm.resolveWord(id)?.let { entry -> row(entry.word, "Word profile", true) { vm.openWord(entry) } }
                 } }
             }
-            ChildKind.CONVERSATION -> item { ConversationTranslator(vm, ink, card) }
+            ChildKind.CONVERSATION -> item { ConversationTranslator(vm, ink, card, voice = page.index == 1) }
             ChildKind.TRANSLATION_STUDIO -> {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -727,7 +737,7 @@ private fun ChildEditor(initialTitle: String, initialBody: String, onSave: (Stri
 }
 
 @Composable
-private fun ConversationTranslator(vm: LexiconViewModel, ink: Color, card: Color) {
+private fun ConversationTranslator(vm: LexiconViewModel, ink: Color, card: Color, voice: Boolean) {
     val languages = remember {
         LexiconData.dictionary.flatMap { entry -> LexiconData.translationsFor(entry) }
             .distinctBy { it.code }.sortedBy { it.language }
@@ -784,6 +794,13 @@ private fun ConversationTranslator(vm: LexiconViewModel, ink: Color, card: Color
                 missing = false
             }
         }) { Text("Translate turn") }
+        if (voice) {
+            InterpreterMicrophone(if (reverse) partner.code else "en") { draft = it; missing = false }
+        } else {
+            TextButton(onClick = { vm.openChild(ChildPage(ChildKind.CONVERSATION, index = 1)) }) {
+                Text("Open Live Voice Interpreter")
+            }
+        }
         if (missing) ChildParagraph("No offline match for this word and language pair.", ink)
         if (turns.isNotEmpty()) {
             Text("Conversation", color = ink, fontFamily = DisplayFontFamily, fontSize = 20.sp)
@@ -796,4 +813,80 @@ private fun ConversationTranslator(vm: LexiconViewModel, ink: Color, card: Color
             }
         }
     }
+}
+
+@Composable
+private fun InterpreterMicrophone(language: String, onTranscript: (String) -> Unit) {
+    val context = LocalContext.current
+    var recognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
+    var listening by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+
+    fun stop() {
+        val previous = recognizer
+        recognizer = null
+        previous?.cancel()
+        previous?.destroy()
+        listening = false
+    }
+    fun start() {
+        if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
+            status = "On-device speech recognition is unavailable. You can type a word above."
+            return
+        }
+        stop()
+        val active = runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }.getOrNull()
+        if (active == null) {
+            status = "Could not open the offline recognizer."
+            return
+        }
+        recognizer = active
+        active.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) = Unit
+            override fun onBeginningOfSpeech() = Unit
+            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+            override fun onEndOfSpeech() { if (recognizer === active) status = "Finishing transcription…" }
+            override fun onError(error: Int) {
+                if (recognizer !== active) return
+                status = "Speech could not be recognized offline for this language."
+                stop()
+            }
+            override fun onResults(results: Bundle?) {
+                if (recognizer !== active) return
+                results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let(onTranscript)
+                status = ""
+                stop()
+            }
+            override fun onPartialResults(partialResults: Bundle?) {
+                if (recognizer !== active) return
+                partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let(onTranscript)
+            }
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+        })
+        listening = true
+        status = "Listening offline…"
+        runCatching {
+            active.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            })
+        }.onFailure { stop(); status = "Could not start offline speech recognition." }
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) start() else status = "Allow microphone access to transcribe speech."
+    }
+    DisposableEffect(language) {
+        onDispose { stop() }
+    }
+    OutlinedButton(onClick = {
+        if (listening) recognizer?.stopListening()
+        else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED) start()
+        else permission.launch(Manifest.permission.RECORD_AUDIO)
+    }) {
+        Text(if (listening) "Stop listening" else "Start microphone")
+    }
+    if (status.isNotEmpty()) Text(status)
 }

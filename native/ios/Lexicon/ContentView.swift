@@ -4,6 +4,8 @@
 //
 
 import SwiftUI
+import Speech
+import AVFoundation
 import UIKit
 
 struct ContentView: View {
@@ -345,7 +347,7 @@ private struct ChildReadingScreen: View {
         case .template: return template?.title ?? "Template"
         case .templateDraft: return "Write from template"
         case .history: return "Search history"
-        case .conversation: return "Conversation Translator"
+        case .conversation: return page.index == 1 ? "Live Voice Interpreter" : "Conversation Translator"
         case .translationStudio: return "Translation Studio"
         case .translation: return page.index == 1 ? "Translation Nuance" : (translation?.language ?? "Translation")
         case .languages: return "Language library"
@@ -461,7 +463,7 @@ private struct ChildReadingScreen: View {
         case .practice: practiceContent
         case .template: templateContent
         case .history: historyContent
-        case .conversation: ConversationTranslatorForm()
+        case .conversation: ConversationTranslatorForm(voice: page.index == 1)
             case .translationStudio: TranslationStudioForm()
         case .translation: translationContent
         case .languages: languagesContent
@@ -1030,6 +1032,7 @@ private struct TranslationStudioForm: View {
 }
 
 private struct ConversationTranslatorForm: View {
+    let voice: Bool
     @EnvironmentObject private var vm: LexiconViewModel
     @Environment(\.colorScheme) private var scheme
     @State private var code = ""
@@ -1069,6 +1072,13 @@ private struct ConversationTranslatorForm: View {
                 Button("Translate turn") { translate(partner, source: source, target: target) }
                     .buttonStyle(.borderedProminent)
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if voice {
+                    InterpreterMicrophoneView(language: reverse ? partner.code : "en") { draft = $0 }
+                } else {
+                    Button("Open Live Voice Interpreter") {
+                        vm.openChild(ChildPage(kind: .conversation, index: 1))
+                    }
+                }
                 if missing { Text("No offline match for this word and language pair.").font(.lexiconLong(15)) }
                 if !turns.isEmpty { Text("Conversation").font(.lexiconDisplay(20)) }
                 ForEach(Array(turns.reversed())) { turn in
@@ -1105,5 +1115,124 @@ private struct ConversationTranslatorForm: View {
         draft = ""
         missing = false
         reverse.toggle()
+    }
+}
+
+private struct InterpreterMicrophoneView: View {
+    let language: String
+    let onTranscript: (String) -> Void
+    @StateObject private var microphone = InterpreterMicrophone()
+
+    var body: some View {
+        Button(microphone.active ? "Stop listening" : "Start microphone") {
+            if microphone.active { microphone.finish() }
+            else { microphone.start(language: language, onTranscript: onTranscript) }
+        }
+        .buttonStyle(.bordered)
+        if !microphone.status.isEmpty { Text(microphone.status).font(.lexiconBody(13)) }
+        Color.clear.frame(height: 0)
+            .onDisappear { microphone.stop() }
+            .onChange(of: language) { _ in microphone.stop() }
+    }
+}
+
+@MainActor
+private final class InterpreterMicrophone: ObservableObject {
+    @Published private(set) var active = false
+    @Published private(set) var status = ""
+    private let engine = AVAudioEngine()
+    private var task: SFSpeechRecognitionTask?
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var hasTap = false
+    private var audioActive = false
+    private var attempt = UUID()
+
+    func start(language: String, onTranscript: @escaping (String) -> Void) {
+        stop()
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)),
+              recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else {
+            status = "On-device speech recognition is unavailable for this language."
+            return
+        }
+        let token = attempt
+        SFSpeechRecognizer.requestAuthorization { permission in
+            Task { @MainActor in
+                guard token == self.attempt else { return }
+                guard permission == .authorized else {
+                    self.status = "Allow speech recognition to transcribe speech."
+                    return
+                }
+                AVAudioSession.sharedInstance().requestRecordPermission { granted in
+                    Task { @MainActor in
+                        guard token == self.attempt else { return }
+                        guard granted else {
+                            self.status = "Allow microphone access to transcribe speech."
+                            return
+                        }
+                        self.listen(recognizer, token: token, onTranscript: onTranscript)
+                    }
+                }
+            }
+        }
+    }
+
+    private func listen(_ recognizer: SFSpeechRecognizer, token: UUID, onTranscript: @escaping (String) -> Void) {
+        let audio = AVAudioSession.sharedInstance()
+        do {
+            try audio.setCategory(.record, mode: .measurement)
+            try audio.setActive(true)
+            audioActive = true
+            let node = engine.inputNode
+            let format = node.outputFormat(forBus: 0)
+            guard format.sampleRate > 0, format.channelCount > 0 else {
+                stop()
+                status = "No microphone input is available."
+                return
+            }
+            let request = SFSpeechAudioBufferRecognitionRequest()
+            request.requiresOnDeviceRecognition = true
+            request.shouldReportPartialResults = true
+            self.request = request
+            node.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in request.append(buffer) }
+            hasTap = true
+            try engine.start()
+            active = true
+            status = "Listening offline…"
+            task = recognizer.recognitionTask(with: request) { result, error in
+                Task { @MainActor in
+                    guard token == self.attempt else { return }
+                    if let result { onTranscript(result.bestTranscription.formattedString) }
+                    if result?.isFinal == true || error != nil {
+                        self.stop()
+                        if result == nil { self.status = "Speech could not be recognized offline." }
+                    }
+                }
+            }
+        } catch {
+            stop()
+            status = "Could not start microphone recording."
+        }
+    }
+
+    func finish() {
+        engine.stop()
+        request?.endAudio()
+        status = "Finishing transcription…"
+    }
+
+    func stop() {
+        attempt = UUID()
+        engine.stop()
+        if hasTap { engine.inputNode.removeTap(onBus: 0); hasTap = false }
+        request?.endAudio()
+        task?.cancel()
+        task = nil
+        if audioActive {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+        audioActive = false
+        request = nil
+        active = false
+        status = ""
     }
 }
