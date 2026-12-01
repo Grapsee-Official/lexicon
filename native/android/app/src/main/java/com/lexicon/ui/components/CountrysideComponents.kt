@@ -101,9 +101,10 @@ fun CountrysidePainting(
     modifier: Modifier = Modifier,
     fadeLeft: Float = .12f,
     fadeBottom: Float = .08f,
+    alignment: Alignment = Alignment.BottomEnd,
 ) {
     if (fadeLeft <= 0f && fadeBottom <= 0f) {
-        Image(painter, null, modifier, contentScale = ContentScale.Fit, alignment = Alignment.BottomEnd)
+        Image(painter, null, modifier, contentScale = ContentScale.Fit, alignment = alignment)
         return
     }
     Image(painter, null, modifier.graphicsLayer {
@@ -185,6 +186,7 @@ fun CountrysideHeroHeader(
     onBack: (() -> Unit)? = null,
     showHistory: Boolean = true,
     forceStacked: Boolean = false,
+    preserveComposition: Boolean = false,
     bottomContent: (@Composable () -> Unit)? = null,
 ) {
     val titleColor = if (isDark) DarkForeground else Color(0xFF31462F)
@@ -210,7 +212,17 @@ fun CountrysideHeroHeader(
         // their own title, subtitle and painting.
         val inset = w * (42f / 832f)
         val stacked = forceStacked || fontScale >= 1.25f || w.value / fontScale.coerceAtLeast(1f) < 280f
-        val height = (w * (if (onBack != null) 255f / 832f else 285f / 832f)).coerceIn(110.dp, 275.dp)
+        val sourcePainter = rememberCountrysidePainter(resId, if (preserveComposition) w else w * .76f)
+        val intrinsic = sourcePainter.intrinsicSize
+        val originalHeight = (w * (if (onBack != null) 255f / 832f else 285f / 832f)).coerceIn(110.dp, 275.dp)
+        // A standalone illustration has its own measured composition. It is
+        // never forced into the small shared masthead's landscape viewport.
+        val height = if (preserveComposition) {
+            val ratio = if (intrinsic != Size.Unspecified && intrinsic.width.isFinite() &&
+                intrinsic.height.isFinite() && intrinsic.width > 0f && intrinsic.height > 0f)
+                intrinsic.height / intrinsic.width else .52f
+            (w * ratio).coerceIn(120.dp, 420.dp)
+        } else originalHeight
         val overlap = if (bottomContent != null) (w * .085f).coerceIn(24.dp, 42.dp) else 0.dp
         val titleSize = (w.value * (if (title == "Quick Templates") 43f / 832f else 48f / 832f)).coerceIn(18f, 37f)
         val subtitleSize = (w.value * (23f / 832f)).coerceIn(11f, 18f)
@@ -245,9 +257,10 @@ fun CountrysideHeroHeader(
             }
         }
         val painting: @Composable (Modifier) -> Unit = { position ->
-            CountrysidePainting(rememberCountrysidePainter(resId, w * .76f), position,
-                fadeLeft = if (approved) 0f else .14f,
-                fadeBottom = if (approved) 0f else .12f)
+            CountrysidePainting(sourcePainter, position,
+                fadeLeft = if (approved || preserveComposition) 0f else .14f,
+                fadeBottom = if (approved || preserveComposition) 0f else .12f,
+                alignment = if (preserveComposition) Alignment.Center else Alignment.BottomEnd)
         }
         if (stacked) {
             Column(Modifier.fillMaxWidth()) {

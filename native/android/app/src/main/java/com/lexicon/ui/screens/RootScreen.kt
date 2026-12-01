@@ -272,7 +272,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 onHistoryClick = { vm.openChild(ChildPage(ChildKind.HISTORY)) },
                 onBack = { vm.navigateBack() },
                 showHistory = page.kind !in setOf(ChildKind.HISTORY, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT, ChildKind.NEW_NOTE, ChildKind.NEW_STUDY_LIST, ChildKind.NEW_TEMPLATE, ChildKind.EDIT_STUDY_LIST, ChildKind.EDIT_TEMPLATE),
-                forceStacked = true)
+                forceStacked = true, preserveComposition = true)
         }
         when (page.kind) {
             ChildKind.COLLECTION -> {

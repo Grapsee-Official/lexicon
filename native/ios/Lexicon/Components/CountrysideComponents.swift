@@ -24,6 +24,7 @@ struct CountrysidePainting: View {
     let name: String
     var fadeLeft: CGFloat = 0.12
     var fadeBottom: CGFloat = 0.08
+    var alignment: Alignment = .bottomTrailing
     var body: some View {
         GeometryReader { geo in
             let intrinsic = UIImage(named: name)?.size ?? CGSize(width: 1, height: 1)
@@ -33,7 +34,7 @@ struct CountrysidePainting: View {
             let painting = Image(name).resizable().renderingMode(.original).scaledToFit()
                 .frame(width: w, height: h)
             Group {
-                if name.hasPrefix("paint-light-") {
+                if name.hasPrefix("paint-light-") || (fadeLeft == 0 && fadeBottom == 0) {
                     painting
                 } else {
                     painting
@@ -45,7 +46,7 @@ struct CountrysidePainting: View {
                             startPoint: .top, endPoint: .bottom))
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
         }.accessibilityHidden(true).allowsHitTesting(false)
     }
 }
@@ -60,6 +61,7 @@ struct CountrysideHeroHeader: View {
     var onBack: (() -> Void)? = nil
     var showHistory: Bool = true
     var forceStacked: Bool = false
+    var preserveComposition: Bool = false
     var bottomContent: (() -> AnyView)? = nil
 
     @Environment(\.colorScheme) private var scheme
@@ -67,7 +69,14 @@ struct CountrysideHeroHeader: View {
     private var isDark: Bool { scheme == .dark }
     @State private var measuredWidth: CGFloat = 390
     private var stacked: Bool { forceStacked || dynamicTypeSize >= .xxLarge || measuredWidth < 280 }
-    private var height: CGFloat { min(275, max(112, measuredWidth * (onBack != nil ? 255 : 285) / 832)) }
+    private var height: CGFloat {
+        if preserveComposition {
+            let size = UIImage(named: artworkName)?.size
+            let ratio = size.map { $0.height / max(1, $0.width) } ?? 0.52
+            return min(420, max(120, measuredWidth * ratio))
+        }
+        return min(275, max(112, measuredWidth * (onBack != nil ? 255 : 285) / 832))
+    }
     private var overlap: CGFloat { bottomContent == nil ? 0 : min(42, max(24, measuredWidth * 0.085)) }
     private var inset: CGFloat { measuredWidth * 42 / 832 }
     private var titleSize: CGFloat { min(37, max(19, measuredWidth * (title == "Quick Templates" ? 43 : 48) / 832)) }
@@ -118,8 +127,11 @@ struct CountrysideHeroHeader: View {
         default: return nil
         }
     }
+    private var artworkName: String { countrysideImageName(illustrationBase, isDark: isDark, scene: scene) }
     private var painting: some View {
-        CountrysidePainting(name: countrysideImageName(illustrationBase, isDark: isDark, scene: scene), fadeLeft: 0.14, fadeBottom: 0.12)
+        CountrysidePainting(name: artworkName, fadeLeft: preserveComposition ? 0 : 0.14,
+                            fadeBottom: preserveComposition ? 0 : 0.12,
+                            alignment: preserveComposition ? .center : .bottomTrailing)
     }
 
     var body: some View {
