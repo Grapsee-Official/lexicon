@@ -1278,7 +1278,7 @@ struct SettingsTools: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TranslationWorkshopArtwork(motif: artwork)
+            if mode<17 { TranslationWorkshopArtwork(motif: artwork) }
             switch mode {
             case 0:
                 settingsGroup("Reading and language", pages: [1, 2, 7])
@@ -1366,8 +1366,8 @@ struct SettingsTools: View {
             case 14: WritingBackupForm()
             case 15: ReadingBackupForm(preferred:key)
             case 16: HelpArticle(key:key)
-            case 17: FamilyDirectory()
-            case 18: FamilySourceWord(key:key)
+            case 17: FamilyDirectory(pageId:vm.pageId)
+            case 18: FamilySourceWord(key:key,pageId:vm.pageId)
             case 6:
                 Text("Word of the Day · 9:00 AM local time").font(.lexiconLong(16))
                 Button(reminders ? "Turn off daily reminder" : "Turn on daily reminder") {
@@ -2585,7 +2585,7 @@ private let familyEntries:[FamilyEntry]=[
     FamilyEntry(id:6,group:0,title:"Camera Translator",detail:"Capture printed text or choose a photo.",page:ChildPage(kind:.translationStudio,index:1),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:7,group:0,title:"Scan Review & OCR",detail:"Capture or import a page before reviewing recognized text.",page:ChildPage(kind:.translationStudio,index:1),route:nil,context:-1,action:"Acquire source page"),
     FamilyEntry(id:8,group:0,title:"Document Translation Import",detail:"Open a supported document and prepare its manuscript.",page:ChildPage(kind:.translationStudio,index:3),route:nil,context:-1,action:"Open"),
-    FamilyEntry(id:9,group:0,title:"Bilingual Document Reader",detail:"Choose a manuscript before opening its facing leaves.",page:ChildPage(kind:.translationStudio,index:3),route:nil,context:-1,action:"Choose manuscript"),
+    FamilyEntry(id:9,group:0,title:"Bilingual Document Reader",detail:"Choose a manuscript before opening its facing leaves.",page:ChildPage(kind:.translationStudio,index:3),route:nil,context:100,action:"Choose manuscript"),
     FamilyEntry(id:10,group:0,title:"Translation History",detail:"Find or remove past translation records.",page:ChildPage(kind:.translationStudio,index:4),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:11,group:1,title:"Selected Text Companion",detail:"Look up selected or pasted text.",page:ChildPage(kind:.translationStudio,index:5),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:12,group:1,title:"Share to Lexora",detail:"Review shared or pasted content.",page:ChildPage(kind:.translationStudio,index:6),route:nil,context:-1,action:"Open"),
@@ -2600,20 +2600,20 @@ private let familyEntries:[FamilyEntry]=[
     FamilyEntry(id:21,group:2,title:"Creative Writing & Story Desk",detail:"Develop a literary draft.",page:ChildPage(kind:.writingStudio,index:6),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:22,group:3,title:"Reading Library",detail:"Browse personal books and documents.",page:ChildPage(kind:.readingLibrary,index:0),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:23,group:3,title:"Import Book & Document",detail:"Acquire a supported reading volume.",page:ChildPage(kind:.readingLibrary,index:1),route:nil,context:-1,action:"Open"),
-    FamilyEntry(id:24,group:3,title:"Book Detail",detail:"Choose an imported volume to inspect its details.",page:ChildPage(kind:.readingLibrary,index:0),route:nil,context:-1,action:"Choose a book"),
-    FamilyEntry(id:25,group:3,title:"Immersive Reader",detail:"Choose an imported volume before reading.",page:ChildPage(kind:.readingLibrary,index:0),route:nil,context:-1,action:"Choose a book"),
+    FamilyEntry(id:24,group:3,title:"Book Detail",detail:"Choose an imported volume to inspect its details.",page:ChildPage(kind:.readingLibrary,index:0),route:nil,context:100,action:"Choose a book"),
+    FamilyEntry(id:25,group:3,title:"Immersive Reader",detail:"Choose an imported volume before reading.",page:ChildPage(kind:.readingLibrary,index:0),route:nil,context:100,action:"Choose a book"),
     FamilyEntry(id:26,group:3,title:"Passage Explanation",detail:"Bring text for lexical exploration.",page:ChildPage(kind:.readingLibrary,index:4),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:27,group:3,title:"Parallel Reading",detail:"Prepare and review two aligned versions.",page:ChildPage(kind:.readingLibrary,index:5),route:nil,context:-1,action:"Open"),
-    FamilyEntry(id:28,group:3,title:"Highlights & Reading Notes",detail:"Choose a volume to find its annotated passages.",page:ChildPage(kind:.readingLibrary,index:0),route:nil,context:-1,action:"Choose a book"),
+    FamilyEntry(id:28,group:3,title:"Highlights & Reading Notes",detail:"Choose a volume to find its annotated passages.",page:ChildPage(kind:.readingLibrary,index:0),route:nil,context:100,action:"Choose a book"),
     FamilyEntry(id:29,group:3,title:"Reading Preferences",detail:"Adjust typography and reading comfort.",page:ChildPage(kind:.readingLibrary,index:7),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:30,group:4,title:"Language Explorer",detail:"Explore the language atlas.",page:ChildPage(kind:.languages,index:0),route:nil,context:-1,action:"Open"),
-    FamilyEntry(id:31,group:4,title:"Language Profile",detail:"Choose a language from the atlas.",page:ChildPage(kind:.languages,index:0),route:nil,context:-1,action:"Choose language"),
+    FamilyEntry(id:31,group:4,title:"Language Profile",detail:"Choose a language from the atlas.",page:ChildPage(kind:.languages,index:0),route:nil,context:100,action:"Choose language"),
     FamilyEntry(id:32,group:4,title:"Language Pair Manager",detail:"Manage preferred translation directions.",page:ChildPage(kind:.languages,index:1),route:nil,context:-1,action:"Open"),
-    FamilyEntry(id:33,group:4,title:"Offline Language Pack Detail",detail:"Choose a language to inspect local coverage.",page:ChildPage(kind:.languages,index:2),route:nil,context:-1,action:"Choose resource"),
+    FamilyEntry(id:33,group:4,title:"Offline Language Pack Detail",detail:"Choose a language to inspect local coverage.",page:ChildPage(kind:.languages,index:2),route:nil,context:100,action:"Choose resource"),
     FamilyEntry(id:34,group:4,title:"Download Manager",detail:"Inspect and manage offline catalogue resources.",page:ChildPage(kind:.languages,index:2),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:35,group:4,title:"Pronunciation Studio",detail:"Choose a word for pronunciation and phonetics.",page:nil,route:nil,context:1,action:"Choose a word"),
     FamilyEntry(id:36,group:4,title:"Phrase & Idiom Explorer",detail:"Browse recorded expressions.",page:ChildPage(kind:.idiom,index:0),route:nil,context:-1,action:"Open"),
-    FamilyEntry(id:37,group:4,title:"Phrase & Idiom Detail",detail:"Choose a real phrase from the expression library.",page:ChildPage(kind:.idiom,index:0),route:nil,context:-1,action:"Choose expression"),
+    FamilyEntry(id:37,group:4,title:"Phrase & Idiom Detail",detail:"Choose a real phrase from the expression library.",page:ChildPage(kind:.idiom,index:0),route:nil,context:100,action:"Choose expression"),
     FamilyEntry(id:38,group:4,title:"Word Builder",detail:"Choose a word to inspect its recorded components.",page:nil,route:nil,context:2,action:"Choose a word"),
     FamilyEntry(id:39,group:4,title:"Word Relationships Explorer",detail:"Choose a word to explore recorded relationships.",page:nil,route:nil,context:3,action:"Choose a word"),
     FamilyEntry(id:40,group:4,title:"Etymology Journey",detail:"Choose a word to inspect its recorded origin.",page:nil,route:nil,context:4,action:"Choose a word"),
@@ -2623,10 +2623,10 @@ private let familyEntries:[FamilyEntry]=[
     FamilyEntry(id:44,group:5,title:"Learning Goals",detail:"Set learning targets and preferred practice days.",page:ChildPage(kind:.studyList,index:1),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:45,group:5,title:"Learning Progress",detail:"Inspect recorded study activity.",page:ChildPage(kind:.studyList,index:2),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:46,group:5,title:"Personal Study Plan",detail:"Choose a study volume or daily review.",page:ChildPage(kind:.studyList,index:3),route:nil,context:-1,action:"Open"),
-    FamilyEntry(id:47,group:6,title:"Collection Detail",detail:"Choose a personal collection from the bookcase.",page:ChildPage(kind:.collection,index:1),route:nil,context:-1,action:"Choose collection"),
-    FamilyEntry(id:48,group:6,title:"Create & Edit Collection",detail:"Bind a new collection; existing collections can be edited from their detail.",page:ChildPage(kind:.collection,index:2),route:nil,context:-1,action:"Open"),
-    FamilyEntry(id:49,group:6,title:"Note Editor",detail:"Choose a notebook entry to edit, or create a new note.",page:nil,route:.myNotes,context:-1,action:"Open"),
-    FamilyEntry(id:50,group:6,title:"Study List Detail",detail:"Choose a study list to manage its contents.",page:nil,route:.studyLists,context:-1,action:"Open"),
+    FamilyEntry(id:47,group:6,title:"Collection Detail",detail:"Choose a personal collection from the bookcase.",page:ChildPage(kind:.collection,index:1),route:nil,context:100,action:"Choose collection"),
+    FamilyEntry(id:48,group:6,title:"Create & Edit Collection",detail:"Bind a new collection; existing collections can be edited from their detail.",page:ChildPage(kind:.collection,index:2),route:nil,context:100,action:"Open"),
+    FamilyEntry(id:49,group:6,title:"Note Editor",detail:"Choose a notebook entry to edit, or create a new note.",page:nil,route:.myNotes,context:100,action:"Open"),
+    FamilyEntry(id:50,group:6,title:"Study List Detail",detail:"Choose a study list to manage its contents.",page:nil,route:.studyLists,context:100,action:"Open"),
     FamilyEntry(id:51,group:6,title:"Full Activity History",detail:"Find dictionary, reading and writing activity.",page:ChildPage(kind:.history,index:1),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:52,group:7,title:"Welcome & Onboarding",detail:"Revisit the introduction.",page:ChildPage(kind:.onboarding,index:0),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:53,group:7,title:"Native Language Setup",detail:"Choose your familiar language.",page:ChildPage(kind:.onboarding,index:1),route:nil,context:-1,action:"Open"),
@@ -2648,10 +2648,19 @@ private let familyEntries:[FamilyEntry]=[
 
 func familySourceTitle(_ key:String)->String {familyEntries.first{$0.id.description==key && $0.context>=0}?.title ?? "Choose a source word"}
 
+struct FamilyNavigationSession:Equatable {
+    var query=""
+    var group = -1
+    var searched=""
+    var chosenId=""
+}
 private struct FamilyDirectory:View {
     @EnvironmentObject private var vm:LexiconViewModel
-    @State private var query=""
-    @State private var group = -1
+    let pageId:UUID
+    @State private var session=FamilyNavigationSession()
+    @State private var restored=false
+    private var query:String { session.query }
+    private var group:Int { session.group }
     private var matches:[FamilyEntry] {
         let term=query.trimmingCharacters(in:.whitespacesAndNewlines)
         return familyEntries.filter { row in (group<0 || row.group==group) &&
@@ -2660,12 +2669,12 @@ private struct FamilyDirectory:View {
     var body:some View {
         VStack(alignment:.leading,spacing:12){
             Text("Explore the rooms of the library. Some destinations need a real source record first; the directory will take you to its chooser rather than opening an empty detail.").font(.lexiconLong(16))
-            TextField("Find a room or tool",text:Binding(get:{query},set:{query=boundedEditorText($0,limit:160)})).textFieldStyle(.roundedBorder)
-            Picker("Room",selection:$group){
+            TextField("Find a room or tool",text:Binding(get:{query},set:{session.query=boundedEditorText($0,limit:160)})).textFieldStyle(.roundedBorder)
+            Picker("Room",selection:$session.group){
                 Text("All rooms").tag(-1)
                 ForEach(familyGroups.indices,id:\.self){Text(familyGroups[$0]).tag($0)}
             }.pickerStyle(.menu)
-            Button("Show every room"){group = -1;query=""}
+            Button("Show every room"){session.group = -1;session.query=""}
             Text("\(matches.count) of \(familyEntries.count) screen families").font(.lexiconBody(14))
             if matches.isEmpty{Text("No matching room. Try a different search.").font(.lexiconLong(15))}
             ForEach(familyGroups.indices,id:\.self){index in
@@ -2688,28 +2697,36 @@ private struct FamilyDirectory:View {
                 }
             }
         }
+        .onAppear {
+            if !restored {session=vm.familyNavigationSession(for:pageId) ?? FamilyNavigationSession();restored=true}
+        }.onChange(of:session){value in if restored{vm.rememberFamilyNavigationSession(value,for:pageId)}}
     }
 }
 private struct FamilySourceWord:View {
     @EnvironmentObject private var vm:LexiconViewModel
     let key:String
-    @State private var query=""
-    @State private var searched=""
-    @State private var chosenId=""
+    let pageId:UUID
+    @State private var session=FamilyNavigationSession()
+    @State private var restored=false
+    private var query:String {session.query}
+    private var searched:String {session.searched}
+    private var chosenId:String {session.chosenId}
     private var matches:[WordEntry]{searched.isEmpty ? [] : Array(vm.translationEntries(searched).prefix(100))}
     var body:some View{
         VStack(alignment:.leading,spacing:12){
             if let entry=familyEntries.first(where:{String($0.id)==key && $0.context>=0}){
+                if entry.context==100 { FamilyRecordChooser(entry:entry,query:$session.query) }
+                else {
                 let translating=[2,3,13].contains(entry.id)
                 let records=matches
                 Text(entry.detail+" Enter an exact spelling and select its language and meaning.").font(.lexiconLong(16))
-                TextField("Word or expression",text:Binding(get:{query},set:{query=boundedEditorText($0,limit:160);searched="";chosenId=""})).textFieldStyle(.roundedBorder)
-                Button("Find exact entries"){searched=query.trimmingCharacters(in:.whitespacesAndNewlines);chosenId=""}
+                TextField("Word or expression",text:Binding(get:{query},set:{session.query=boundedEditorText($0,limit:160);session.searched="";session.chosenId=""})).textFieldStyle(.roundedBorder)
+                Button("Find exact entries"){session.searched=query.trimmingCharacters(in:.whitespacesAndNewlines);session.chosenId=""}
                     .buttonStyle(.borderedProminent).disabled(query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || vm.catalogLoading)
                 if !searched.isEmpty && records.isEmpty{Text("No exact entry was found in the available dictionary.").font(.lexiconLong(15))}
                 ForEach(records){record in
                     Button{
-                        if translating{chosenId=record.id}
+                        if translating{session.chosenId=record.id}
                         else{vm.openChild(ChildPage(kind:.wordActions,index:entry.context),word:record)}
                     }label:{
                         VStack(alignment:.leading,spacing:4){
@@ -2729,7 +2746,81 @@ private struct FamilySourceWord:View {
                         }.buttonStyle(.bordered)
                     }
                 }
+                }
             }else{Text("This destination is no longer available.").font(.lexiconLong(15))}
+        }
+        .onAppear{
+            if !restored{session=vm.familyNavigationSession(for:pageId) ?? FamilyNavigationSession();restored=true}
+        }.onChange(of:session){value in if restored{vm.rememberFamilyNavigationSession(value,for:pageId)}}
+    }
+}
+
+
+private struct FamilyRecord:Identifiable {
+    let id:String
+    let title:String
+    let detail:String
+    let route:ChildPage
+}
+private struct FamilyRecordChooser:View {
+    @EnvironmentObject private var vm:LexiconViewModel
+    let entry:FamilyEntry
+    @Binding var query:String
+    private var rows:[FamilyRecord] {
+        switch entry.id {
+        case 9:
+            return vm.manuscripts.map { FamilyRecord(id:$0.id,title:$0.name,detail:$0.source+" → "+$0.target,route:ChildPage(kind:.translationStudio,key:$0.id,index:7)) }
+        case 24,25,28:
+            let index=entry.id==24 ? 2 : entry.id==25 ? 3 : 6
+            return ReadingLibraryForm.directoryBooks().filter{$0.available || index==2}.map{
+                FamilyRecord(id:$0.id,title:$0.title,detail:$0.author+" · "+$0.language,route:ChildPage(kind:.readingLibrary,key:$0.id,index:index))
+            }
+        case 31,33:
+            let all=(vm.catalogInfo?.languages.map{StudioLanguage(code:$0.code,name:$0.name)} ?? []) +
+                [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map{StudioLanguage(code:$0.1,name:$0.0)}
+            var seen=Set<String>()
+            return all.filter{seen.insert($0.code).inserted}.map{ item in
+                let local=vm.catalogInfo?.languages.first{$0.code==item.code}
+                return FamilyRecord(id:item.code,title:item.name,detail:local.map{String($0.wordCount)+" catalogued entries"} ?? "Inspect available resources",
+                    route:ChildPage(kind:.language,key:item.code,index:entry.id==33 ? -1 : 0))
+            }
+        case 37:
+            return LexiconData.idiomsAndPhrases.map{FamilyRecord(id:$0.id,title:$0.phrase,detail:$0.meaning,route:ChildPage(kind:.idiom,key:$0.id))}
+        case 47,48:
+            return PersonalCollections.Shelf.load().map{FamilyRecord(id:$0.id,title:$0.title,detail:$0.description,route:ChildPage(kind:.collection,key:$0.id,index:entry.id==48 ? 2 : 3))}
+        case 49:
+            return vm.notes.map{FamilyRecord(id:$0.id,title:$0.title,detail:$0.category.rawValue,route:ChildPage(kind:.noteEditor,key:$0.id))}
+        case 50:
+            return vm.studyLists.map{FamilyRecord(id:$0.id,title:$0.title,detail:String($0.wordIds.count)+" word references",route:ChildPage(kind:.studyList,key:$0.id))}
+        default:return []
+        }
+    }
+    var body:some View {
+        VStack(alignment:.leading,spacing:10){
+            Text(entry.detail).font(.lexiconLong(16))
+            switch entry.id{
+            case 9:Button("Import manuscript"){vm.openChild(ChildPage(kind:.translationStudio,index:3))}
+            case 24,25,28:Button("Bring a book"){vm.openChild(ChildPage(kind:.readingLibrary,index:1))}
+            case 47,48:Button("Bind a new volume"){vm.openChild(ChildPage(kind:.collection,index:2))}
+            case 49:Button("Write a new note"){vm.openChild(ChildPage(kind:.newNote))}
+            case 50:Button("Create a study list"){vm.openChild(ChildPage(kind:.newStudyList))}
+            default:EmptyView()
+            }
+            TextField("Find a record",text:Binding(get:{query},set:{query=boundedEditorText($0,limit:160)})).textFieldStyle(.roundedBorder)
+            let term=query.trimmingCharacters(in:.whitespacesAndNewlines)
+            let source=rows
+            let matches=source.filter{term.isEmpty || $0.title.localizedCaseInsensitiveContains(term) || $0.detail.localizedCaseInsensitiveContains(term)}
+                .sorted{$0.title.localizedStandardCompare($1.title)==.orderedAscending}
+            Text("\(matches.count) matching records").font(.lexiconBody(14))
+            if matches.isEmpty{Text(source.isEmpty ? "No source records are available yet." : "No matching records. Change the search.").font(.lexiconLong(15))}
+            ForEach(matches){item in
+                Button{vm.openChild(item.route)}label:{
+                    VStack(alignment:.leading,spacing:4){
+                        Text(item.title).font(.lexiconDisplay(18))
+                        if !item.detail.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty{Text(item.detail).font(.lexiconLong(14))}
+                    }.frame(maxWidth:.infinity,alignment:.leading)
+                }.buttonStyle(.bordered)
+            }
         }
     }
 }

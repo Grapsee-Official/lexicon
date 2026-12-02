@@ -83,6 +83,19 @@ struct ReadingLibraryForm: View {
         let position:Int
         let opened:Date
     }
+    struct DirectoryBook:Identifiable {
+        let id:String
+        let title:String
+        let author:String
+        let language:String
+        let available:Bool
+    }
+    static func directoryBooks()->[DirectoryBook] {
+        Book.load().map { book in
+            DirectoryBook(id:book.id.uuidString,title:book.title,author:book.author ?? "",language:book.language ?? "",
+                available:(try? Book.file(book.id)).map { FileManager.default.fileExists(atPath:$0.path) } ?? false)
+        }
+    }
     static func recentReading()->[ReadingActivity] {
         Book.load().compactMap { book in
             guard let opened = book.opened else { return nil }

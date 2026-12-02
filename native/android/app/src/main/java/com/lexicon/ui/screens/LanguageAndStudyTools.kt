@@ -1238,7 +1238,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
         else -> TranslationMotif.quillInk
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TranslationWorkshopArtwork(motif, colors.primary, colors.surface)
+        if(mode<17) TranslationWorkshopArtwork(motif, colors.primary, colors.surface)
         when (mode) {
             0 -> listOf("Reading and language" to listOf(1, 2, 7),
                 "On this device" to listOf(3, 4, 5), "Support" to listOf(6, 8)).forEach { (group, pages) ->
@@ -2302,7 +2302,7 @@ private val familyEntries=listOf(
     FamilyEntry(6,0,"Camera Translator","Capture printed text or choose a photo.",ChildPage(ChildKind.TRANSLATION_STUDIO,index=1),null,-1,"Open"),
     FamilyEntry(7,0,"Scan Review & OCR","Capture or import a page before reviewing recognized text.",ChildPage(ChildKind.TRANSLATION_STUDIO,index=1),null,-1,"Acquire source page"),
     FamilyEntry(8,0,"Document Translation Import","Open a supported document and prepare its manuscript.",ChildPage(ChildKind.TRANSLATION_STUDIO,index=3),null,-1,"Open"),
-    FamilyEntry(9,0,"Bilingual Document Reader","Choose a manuscript before opening its facing leaves.",ChildPage(ChildKind.TRANSLATION_STUDIO,index=3),null,-1,"Choose manuscript"),
+    FamilyEntry(9,0,"Bilingual Document Reader","Choose a manuscript before opening its facing leaves.",ChildPage(ChildKind.TRANSLATION_STUDIO,index=3),null,100,"Choose manuscript"),
     FamilyEntry(10,0,"Translation History","Find or remove past translation records.",ChildPage(ChildKind.TRANSLATION_STUDIO,index=4),null,-1,"Open"),
     FamilyEntry(11,1,"Selected Text Companion","Look up selected or pasted text.",ChildPage(ChildKind.TRANSLATION_STUDIO,index=5),null,-1,"Open"),
     FamilyEntry(12,1,"Share to Lexora","Review shared or pasted content.",ChildPage(ChildKind.TRANSLATION_STUDIO,index=6),null,-1,"Open"),
@@ -2317,20 +2317,20 @@ private val familyEntries=listOf(
     FamilyEntry(21,2,"Creative Writing & Story Desk","Develop a literary draft.",ChildPage(ChildKind.WRITING_STUDIO,index=6),null,-1,"Open"),
     FamilyEntry(22,3,"Reading Library","Browse personal books and documents.",ChildPage(ChildKind.READING_LIBRARY,index=0),null,-1,"Open"),
     FamilyEntry(23,3,"Import Book & Document","Acquire a supported reading volume.",ChildPage(ChildKind.READING_LIBRARY,index=1),null,-1,"Open"),
-    FamilyEntry(24,3,"Book Detail","Choose an imported volume to inspect its details.",ChildPage(ChildKind.READING_LIBRARY,index=0),null,-1,"Choose a book"),
-    FamilyEntry(25,3,"Immersive Reader","Choose an imported volume before reading.",ChildPage(ChildKind.READING_LIBRARY,index=0),null,-1,"Choose a book"),
+    FamilyEntry(24,3,"Book Detail","Choose an imported volume to inspect its details.",ChildPage(ChildKind.READING_LIBRARY,index=0),null,100,"Choose a book"),
+    FamilyEntry(25,3,"Immersive Reader","Choose an imported volume before reading.",ChildPage(ChildKind.READING_LIBRARY,index=0),null,100,"Choose a book"),
     FamilyEntry(26,3,"Passage Explanation","Bring text for lexical exploration.",ChildPage(ChildKind.READING_LIBRARY,index=4),null,-1,"Open"),
     FamilyEntry(27,3,"Parallel Reading","Prepare and review two aligned versions.",ChildPage(ChildKind.READING_LIBRARY,index=5),null,-1,"Open"),
-    FamilyEntry(28,3,"Highlights & Reading Notes","Choose a volume to find its annotated passages.",ChildPage(ChildKind.READING_LIBRARY,index=0),null,-1,"Choose a book"),
+    FamilyEntry(28,3,"Highlights & Reading Notes","Choose a volume to find its annotated passages.",ChildPage(ChildKind.READING_LIBRARY,index=0),null,100,"Choose a book"),
     FamilyEntry(29,3,"Reading Preferences","Adjust typography and reading comfort.",ChildPage(ChildKind.READING_LIBRARY,index=7),null,-1,"Open"),
     FamilyEntry(30,4,"Language Explorer","Explore the language atlas.",ChildPage(ChildKind.LANGUAGES,index=0),null,-1,"Open"),
-    FamilyEntry(31,4,"Language Profile","Choose a language from the atlas.",ChildPage(ChildKind.LANGUAGES,index=0),null,-1,"Choose language"),
+    FamilyEntry(31,4,"Language Profile","Choose a language from the atlas.",ChildPage(ChildKind.LANGUAGES,index=0),null,100,"Choose language"),
     FamilyEntry(32,4,"Language Pair Manager","Manage preferred translation directions.",ChildPage(ChildKind.LANGUAGES,index=1),null,-1,"Open"),
-    FamilyEntry(33,4,"Offline Language Pack Detail","Choose a language to inspect local coverage.",ChildPage(ChildKind.LANGUAGES,index=2),null,-1,"Choose resource"),
+    FamilyEntry(33,4,"Offline Language Pack Detail","Choose a language to inspect local coverage.",ChildPage(ChildKind.LANGUAGES,index=2),null,100,"Choose resource"),
     FamilyEntry(34,4,"Download Manager","Inspect and manage offline catalogue resources.",ChildPage(ChildKind.LANGUAGES,index=2),null,-1,"Open"),
     FamilyEntry(35,4,"Pronunciation Studio","Choose a word for pronunciation and phonetics.",null,null,1,"Choose a word"),
     FamilyEntry(36,4,"Phrase & Idiom Explorer","Browse recorded expressions.",ChildPage(ChildKind.IDIOM,index=0),null,-1,"Open"),
-    FamilyEntry(37,4,"Phrase & Idiom Detail","Choose a real phrase from the expression library.",ChildPage(ChildKind.IDIOM,index=0),null,-1,"Choose expression"),
+    FamilyEntry(37,4,"Phrase & Idiom Detail","Choose a real phrase from the expression library.",ChildPage(ChildKind.IDIOM,index=0),null,100,"Choose expression"),
     FamilyEntry(38,4,"Word Builder","Choose a word to inspect its recorded components.",null,null,2,"Choose a word"),
     FamilyEntry(39,4,"Word Relationships Explorer","Choose a word to explore recorded relationships.",null,null,3,"Choose a word"),
     FamilyEntry(40,4,"Etymology Journey","Choose a word to inspect its recorded origin.",null,null,4,"Choose a word"),
@@ -2340,10 +2340,10 @@ private val familyEntries=listOf(
     FamilyEntry(44,5,"Learning Goals","Set learning targets and preferred practice days.",ChildPage(ChildKind.STUDY_LIST,index=1),null,-1,"Open"),
     FamilyEntry(45,5,"Learning Progress","Inspect recorded study activity.",ChildPage(ChildKind.STUDY_LIST,index=2),null,-1,"Open"),
     FamilyEntry(46,5,"Personal Study Plan","Choose a study volume or daily review.",ChildPage(ChildKind.STUDY_LIST,index=3),null,-1,"Open"),
-    FamilyEntry(47,6,"Collection Detail","Choose a personal collection from the bookcase.",ChildPage(ChildKind.COLLECTION,index=1),null,-1,"Choose collection"),
-    FamilyEntry(48,6,"Create & Edit Collection","Bind a new collection; existing collections can be edited from their detail.",ChildPage(ChildKind.COLLECTION,index=2),null,-1,"Open"),
-    FamilyEntry(49,6,"Note Editor","Choose a notebook entry to edit, or create a new note.",null,com.lexicon.data.ScreenRoute.MY_NOTES,-1,"Open"),
-    FamilyEntry(50,6,"Study List Detail","Choose a study list to manage its contents.",null,com.lexicon.data.ScreenRoute.STUDY_LISTS,-1,"Open"),
+    FamilyEntry(47,6,"Collection Detail","Choose a personal collection from the bookcase.",ChildPage(ChildKind.COLLECTION,index=1),null,100,"Choose collection"),
+    FamilyEntry(48,6,"Create & Edit Collection","Bind a new collection; existing collections can be edited from their detail.",ChildPage(ChildKind.COLLECTION,index=2),null,100,"Open"),
+    FamilyEntry(49,6,"Note Editor","Choose a notebook entry to edit, or create a new note.",null,com.lexicon.data.ScreenRoute.MY_NOTES,100,"Open"),
+    FamilyEntry(50,6,"Study List Detail","Choose a study list to manage its contents.",null,com.lexicon.data.ScreenRoute.STUDY_LISTS,100,"Open"),
     FamilyEntry(51,6,"Full Activity History","Find dictionary, reading and writing activity.",ChildPage(ChildKind.HISTORY,index=1),null,-1,"Open"),
     FamilyEntry(52,7,"Welcome & Onboarding","Revisit the introduction.",ChildPage(ChildKind.ONBOARDING,index=0),null,-1,"Open"),
     FamilyEntry(53,7,"Native Language Setup","Choose your familiar language.",ChildPage(ChildKind.ONBOARDING,index=1),null,-1,"Open"),
@@ -2406,6 +2406,7 @@ private fun FamilyDirectory(vm:LexiconViewModel,ink:Color) {
 private fun FamilySourceWord(vm:LexiconViewModel,key:String,ink:Color) {
     val entry=familyEntries.firstOrNull { it.id.toString()==key && it.context>=0 }
     if(entry==null){ChildParagraph("This destination is no longer available.",ink);return}
+    if(entry.context==100){FamilyRecordChooser(vm,entry,ink);return}
     var query by rememberSaveable(key){mutableStateOf("")}
     var searched by rememberSaveable(key){mutableStateOf("")}
     var chosenId by rememberSaveable(key){mutableStateOf("")}
@@ -2436,6 +2437,67 @@ private fun FamilySourceWord(vm:LexiconViewModel,key:String,ink:Color) {
         translations.take(100).forEach { translation ->
             OutlinedButton(onClick={vm.openChild(ChildPage(ChildKind.TRANSLATION,key=translation.identity,index=entry.context),word)},modifier=Modifier.fillMaxWidth()){
                 Text(translation.language+" · "+translation.translated)
+            }
+        }
+    }
+}
+
+
+private data class FamilyRecord(val id:String,val title:String,val detail:String,val route:ChildPage)
+@Composable
+private fun FamilyRecordChooser(vm:LexiconViewModel,entry:FamilyEntry,ink:Color) {
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val context=LocalContext.current
+    var query by rememberSaveable(entry.id){mutableStateOf("")}
+    val rows:List<FamilyRecord> = when(entry.id) {
+        9 -> state.manuscripts.map { FamilyRecord(it.id,it.name,it.source+" → "+it.target,ChildPage(ChildKind.TRANSLATION_STUDIO,it.id,7)) }
+        24,25,28 -> {
+            val store=context.getSharedPreferences("reader_library",android.content.Context.MODE_PRIVATE)
+            val root=java.io.File(context.filesDir,"reading_library")
+            val index=when(entry.id){24->2;25->3;else->6}
+            store.getStringSet("books",emptySet()).orEmpty().mapNotNull { id->
+                if(!id.matches(Regex("[0-9a-f-]{36}")))return@mapNotNull null
+                val title=store.getString(id+":title",null) ?: return@mapNotNull null
+                if(!java.io.File(root,id).isFile && index!=2)return@mapNotNull null
+                FamilyRecord(id,title,store.getString(id+":author","").orEmpty()+" · "+store.getString(id+":language","").orEmpty(),
+                    ChildPage(ChildKind.READING_LIBRARY,id,index))
+            }
+        }
+        31,33 -> {
+            val languages=(state.catalogInfo?.languages.orEmpty().map{StudioLanguage(it.code,it.name)}+
+                listOf(StudioLanguage("en","English"))+LexiconData.thirtySixLanguages.map{StudioLanguage(it.second,it.first)}).distinctBy{it.code}
+            languages.map { item ->
+                val local=state.catalogInfo?.languages?.firstOrNull{it.code==item.code}
+                FamilyRecord(item.code,item.name,local?.let{it.wordCount.toString()+" catalogued entries"} ?: "Inspect available resources",
+                    ChildPage(ChildKind.LANGUAGE,item.code,if(entry.id==33)-1 else 0))
+            }
+        }
+        37 -> LexiconData.idiomsAndPhrases.map{FamilyRecord(it.id,it.phrase,it.meaning,ChildPage(ChildKind.IDIOM,it.id))}
+        47,48 -> readShelves(context.getSharedPreferences("personal_shelves",android.content.Context.MODE_PRIVATE)).map{
+            FamilyRecord(it.id,it.title,it.description,ChildPage(ChildKind.COLLECTION,it.id,if(entry.id==48)2 else 3))
+        }
+        49 -> state.notes.map{FamilyRecord(it.id,it.title,it.category.label,ChildPage(ChildKind.NOTE_EDITOR,it.id))}
+        50 -> state.studyLists.map{FamilyRecord(it.id,it.title,it.wordIds.size.toString()+" word references",ChildPage(ChildKind.STUDY_LIST,it.id))}
+        else -> emptyList()
+    }
+    val term=query.trim()
+    val matches=rows.filter{term.isEmpty() || it.title.contains(term,true) || it.detail.contains(term,true)}.sortedBy{it.title.lowercase()}
+    ChildParagraph(entry.detail,ink)
+    when(entry.id){
+        9 -> TextButton(onClick={vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index=3))}){Text("Import manuscript")}
+        24,25,28 -> TextButton(onClick={vm.openChild(ChildPage(ChildKind.READING_LIBRARY,index=1))}){Text("Bring a book")}
+        47,48 -> TextButton(onClick={vm.openChild(ChildPage(ChildKind.COLLECTION,index=2))}){Text("Bind a new volume")}
+        49 -> TextButton(onClick={vm.openChild(ChildPage(ChildKind.NEW_NOTE))}){Text("Write a new note")}
+        50 -> TextButton(onClick={vm.openChild(ChildPage(ChildKind.NEW_STUDY_LIST))}){Text("Create a study list")}
+    }
+    OutlinedTextField(query,{query=it.take(160)},label={Text("Find a record")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    ChildParagraph(matches.size.toString()+" matching records",ink)
+    if(matches.isEmpty())ChildParagraph(if(rows.isEmpty())"No source records are available yet." else "No matching records. Change the search.",ink)
+    matches.forEach { item ->
+        OutlinedButton(onClick={vm.openChild(item.route)},modifier=Modifier.fillMaxWidth()){
+            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Text(item.title,fontFamily=DisplayFontFamily,fontSize=18.sp)
+                if(item.detail.isNotBlank())Text(item.detail,fontFamily=LongFontFamily,fontSize=14.sp)
             }
         }
     }
