@@ -908,11 +908,7 @@ private struct ChildReadingScreen: View {
             link("Learning goals") { vm.openChild(ChildPage(kind: .studyList, index: 1)) }
             link("Learning progress") { vm.openChild(ChildPage(kind: .studyList, index: 2)) }
             link("Personal study plan") { vm.openChild(ChildPage(kind: .studyList, index: 3)) }
-            ForEach(Array(list.wordIds.enumerated()), id: \.offset) { index, id in
-                if let entry = vm.resolveWord(id) {
-                    link(entry.word, index < list.completedWords ? "Learned" : "To learn") { vm.openWord(entry) }
-                }
-            }
+            StudyVolumeDetails(list:list)
             link("Edit study list") { vm.openChild(ChildPage(kind: .editStudyList, key: list.id)) }
             if list.completedWords > 0 { link("Reset progress", "Start this list again", trailing: false) { confirmation = "reset" } }
         } else { paragraph("This study list no longer exists.") }

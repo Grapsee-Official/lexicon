@@ -1006,3 +1006,77 @@ struct NotebookEditor:View {
         }.foregroundStyle(p.foreground).tint(p.primary).onChange(of:text) { _ in save() }
     }
 }
+
+struct StudyVolumeDetails:View {
+    @EnvironmentObject private var vm:LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    let list:StudyListItem
+    @State private var filter = "All words"
+    @State private var query = ""
+    @State private var adding = false
+    @State private var addQuery = ""
+    @State private var status = ""
+    private var p:LexiconPalette { lexiconPalette(scheme) }
+    var body:some View {
+        let now = Date()
+        let total = list.wordIds.count
+        let learned = min(total,max(0,list.completedWords))
+        let due = Set(list.wordIds).filter { vm.resolveWord($0) != nil && RecallJournal.due($0,now:now) }.count
+        VStack(alignment:.leading,spacing:12) {
+            Text("THE STUDY VOLUME").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text(list.title).font(.lexiconDisplay(26))
+            if total > 0 { ProgressView(value:Double(learned),total:Double(total)).tint(p.primary) }
+            Text("\(learned) of \(total) completed in first practice · \(due) available for review").font(.lexiconLong(16))
+            Text("The review journal is shared by word identity across study lists. First-practice completion and recall are separate.").font(.lexiconLong(14))
+            Button("Review due words") { vm.openChild(ChildPage(kind:.practice,key:list.id,index:2)) }.buttonStyle(.borderedProminent).disabled(due == 0)
+            Picker("Show",selection:$filter) { ForEach(["All words","To learn","Completed","Due for review","Unavailable"],id:\.self) { Text($0).tag($0) } }
+            TextField("Find a word in this volume",text:$query).textFieldStyle(.roundedBorder)
+            let rows = list.wordIds.enumerated().filter { pair in
+                let entry = vm.resolveWord(pair.element)
+                guard query.isEmpty || (entry?.word ?? pair.element).localizedCaseInsensitiveContains(query) || entry?.language.localizedCaseInsensitiveContains(query) == true else { return false }
+                switch filter {
+                case "To learn": return pair.offset >= learned
+                case "Completed": return pair.offset < learned
+                case "Due for review": return entry != nil && RecallJournal.due(pair.element,now:now)
+                case "Unavailable": return entry == nil
+                default: return true
+                }
+            }
+            if rows.isEmpty { Text("No words match this view.").font(.lexiconLong(15)) }
+            ForEach(rows,id:\.offset) { pair in
+                wordCard(pair.element,completed:pair.offset < learned,now:now)
+            }
+            Button(adding ? "Close word catalogue" : "Add a word to this volume") { adding.toggle() }.buttonStyle(.bordered)
+            if adding {
+                TextField("Exact word or spelling",text:$addQuery).textFieldStyle(.roundedBorder)
+                let candidates = addQuery.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ?
+                    Array(Set(vm.savedWordIds).union(vm.favoriteWordIds)).compactMap { vm.resolveWord($0) } :
+                    Array(vm.translationEntries(addQuery.trimmingCharacters(in:.whitespacesAndNewlines)).prefix(20))
+                let available = candidates.filter { !list.wordIds.contains($0.id) }
+                if available.isEmpty { Text("No additional matching entries.").font(.lexiconLong(15)) }
+                ForEach(available) { entry in
+                    Button("Add "+entry.word+" · "+entry.language+" · "+entry.partOfSpeechLabel) {
+                        status = vm.addWordToStudyList(list.id,wordId:entry.id) ? "Added "+entry.word : "Could not add this entry."
+                    }
+                }
+            }
+            if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
+            Text("Resetting first practice does not erase the separate recall journal. Difficulty is not inferred from an unrecorded level.").font(.lexiconLong(14))
+        }.foregroundStyle(p.foreground).tint(p.primary)
+    }
+    private func wordCard(_ id:String,completed:Bool,now:Date)->some View {
+        let entry = vm.resolveWord(id)
+        let recall = RecallJournal.record(id)
+        return VStack(alignment:.leading,spacing:6) {
+            Text(entry?.word ?? "Unavailable entry").font(.lexiconDisplay(22))
+            Text((entry?.language ?? id)+" · "+(completed ? "First practice completed" : "To learn")).font(.lexiconLong(15))
+            if let recall {
+                Text("Remembered without help: \(recall.recalled) of \(recall.attempts) ratings").font(.lexiconLong(15))
+                Text("Review: "+(recall.due <= now ? "Due now" : recall.due.formatted(date:.abbreviated,time:.shortened))).font(.lexiconLong(15))
+                Text(recall.interval == 0 ? "Current interval: 10 minutes" : "Current interval: \(recall.interval) days").font(.lexiconLong(15))
+            } else { Text("No recall rating recorded yet.").font(.lexiconLong(15)) }
+            if let entry { Button("Read word profile") { vm.openWord(entry) } }
+        }.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:10))
+            .overlay(RoundedRectangle(cornerRadius:10).stroke(p.border,lineWidth:1))
+    }
+}

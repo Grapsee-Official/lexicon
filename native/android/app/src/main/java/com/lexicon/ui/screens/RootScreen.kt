@@ -801,10 +801,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     item { row("Learning goals", null, true) { vm.openChild(ChildPage(ChildKind.STUDY_LIST, index = 1)) } }
                     item { row("Learning progress", null, true) { vm.openChild(ChildPage(ChildKind.STUDY_LIST, index = 2)) } }
                     item { row("Personal study plan", null, true) { vm.openChild(ChildPage(ChildKind.STUDY_LIST, index = 3)) } }
-                    list.wordIds.forEachIndexed { index, id -> item {
-                        val entry = vm.resolveWord(id)
-                        if (entry != null) row(entry.word, if (index < list.completedWords) "Learned" else "To learn", true) { vm.openWord(entry) }
-                    } }
+                    item { StudyVolumeDetails(vm,list,ink,accent,card,rule) }
                     item { row("Edit study list", null, true) { vm.openChild(ChildPage(ChildKind.EDIT_STUDY_LIST, list.id)) } }
                     if (list.completedWords > 0) item { row("Reset progress", "Start this list again", false) { confirm = "reset" } }
                 }

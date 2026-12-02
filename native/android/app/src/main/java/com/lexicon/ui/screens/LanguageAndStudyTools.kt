@@ -919,3 +919,68 @@ internal fun NotebookEditor(vm:LexiconViewModel,note:com.lexicon.data.NoteItem,i
         if (status.isNotBlank()) ChildParagraph(status,ink)
     }
 }
+
+@Composable
+internal fun StudyVolumeDetails(vm:LexiconViewModel,list:com.lexicon.data.StudyListItem,ink:Color,accent:Color,card:Color,rule:Color) {
+    val context = LocalContext.current
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val journal = remember(context) { RecallJournal(context) }
+    var filter by rememberSaveable(list.id) { mutableStateOf("All words") }
+    var query by rememberSaveable(list.id) { mutableStateOf("") }
+    var adding by rememberSaveable(list.id) { mutableStateOf(false) }
+    var addQuery by rememberSaveable(list.id) { mutableStateOf("") }
+    var status by rememberSaveable(list.id) { mutableStateOf("") }
+    val now = System.currentTimeMillis()
+    val dueCount = list.wordIds.distinct().count { vm.resolveWord(it) != null && journal.due(it,now) }
+    val total = list.wordIds.size
+    val learned = list.completedWords.coerceIn(0,total)
+    val formatter = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("THE STUDY VOLUME",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+        Text(list.title,color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
+        if (total > 0) androidx.compose.material3.LinearProgressIndicator(progress = learned.toFloat()/total,modifier = Modifier.fillMaxWidth(),color = accent)
+        ChildParagraph("$learned of $total completed in first practice · $dueCount available for review",ink)
+        ChildParagraph("The review journal is shared by word identity across study lists. First-practice completion and recall are separate.",ink)
+        Button(enabled = dueCount > 0,onClick = { vm.openChild(ChildPage(ChildKind.PRACTICE,list.id,2)) },modifier = Modifier.fillMaxWidth()) { Text("Review due words") }
+        StudioLanguagePicker("Show",filter,listOf("All words","To learn","Completed","Due for review","Unavailable").map { StudioLanguage(it,it) },"",ink,accent) { filter = it }
+        OutlinedTextField(query,{ query = it.take(128) },label = { Text("Find a word in this volume") },modifier = Modifier.fillMaxWidth(),singleLine = true)
+        val rows = list.wordIds.mapIndexed { index,id -> Triple(index,id,vm.resolveWord(id)) }.filter { (index,id,entry) ->
+            (query.isBlank() || (entry?.word ?: id).contains(query.trim(),true) || entry?.language?.contains(query.trim(),true) == true) &&
+            when(filter) {
+                "To learn" -> index >= learned
+                "Completed" -> index < learned
+                "Due for review" -> entry != null && journal.due(id,now)
+                "Unavailable" -> entry == null
+                else -> true
+            }
+        }
+        if (rows.isEmpty()) ChildParagraph("No words match this view.",ink)
+        rows.forEach { (index,id,entry) ->
+            val recall = journal.record(id)
+            Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(10.dp)).border(1.dp,rule,RoundedCornerShape(10.dp)).padding(12.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(entry?.word ?: "Unavailable entry",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                ChildParagraph((entry?.language ?: id)+" · "+if (index < learned) "First practice completed" else "To learn",ink)
+                if (recall == null) ChildParagraph("No recall rating recorded yet.",ink)
+                else {
+                    ChildParagraph("Remembered without help: "+recall.recalled+" of "+recall.attempts+" ratings",ink)
+                    ChildParagraph("Review: "+if (recall.due <= now) "Due now" else formatter.format(java.util.Date(recall.due)),ink)
+                    ChildParagraph(if (recall.interval == 0) "Current interval: 10 minutes" else "Current interval: "+recall.interval+" days",ink)
+                }
+                if (entry != null) TextButton(onClick = { vm.openWord(entry) }) { Text("Read word profile") }
+            }
+        }
+        OutlinedButton(onClick = { adding = !adding },modifier = Modifier.fillMaxWidth()) { Text(if (adding) "Close word catalogue" else "Add a word to this volume") }
+        if (adding) {
+            OutlinedTextField(addQuery,{ addQuery = it.take(128) },label = { Text("Exact word or spelling") },modifier = Modifier.fillMaxWidth(),singleLine = true)
+            val candidates = if (addQuery.isBlank()) (state.savedWordIds+state.favoriteWordIds).distinct().mapNotNull { vm.resolveWord(it) }
+                else vm.translationEntries(addQuery.trim()).take(20)
+            val available = candidates.filter { it.id !in list.wordIds }
+            if (available.isEmpty()) ChildParagraph("No additional matching entries.",ink)
+            available.forEach { entry ->
+                TextButton(onClick = { status = if (vm.addWordToStudyList(list.id,entry.id)) "Added "+entry.word else "Could not add this entry." }) { Text("Add "+entry.word+" · "+entry.language+" · "+entry.partOfSpeechLabel) }
+            }
+        }
+        if (status.isNotBlank()) ChildParagraph(status,ink)
+        ChildParagraph("Resetting first practice does not erase the separate recall journal. Difficulty is not inferred from an unrecorded level.",ink)
+    }
+}
