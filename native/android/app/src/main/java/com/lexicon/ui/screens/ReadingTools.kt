@@ -640,7 +640,7 @@ internal fun PassageForm(vm: LexiconViewModel, initial: String, ink: Color, acce
 }
 
 private data class KeptParallelReading(val id:String,val title:String,val original:String,val translation:String,
-    val sourceCode:String,val targetCode:String,val position:Int,val display:String,val updated:Long) {
+    val sourceCode:String,val targetCode:String,val position:Int,val display:String,val updated:Long,val machineAssisted:Boolean=false) {
     fun valid():Boolean {
         val count = original.lineSequence().count { it.isNotBlank() }
         return id.matches(Regex("[A-Za-z0-9-]{1,100}")) && title.isNotBlank() && title.length <= 160 &&
@@ -657,7 +657,7 @@ private class ParallelReadingStore(context:android.content.Context) {
         (0 until rows.length()).map { index ->
             val row = rows.getJSONObject(index)
             KeptParallelReading(row.getString("id"),row.getString("title"),row.getString("original"),row.getString("translation"),
-                row.getString("sourceCode"),row.getString("targetCode"),row.getInt("position"),row.getString("display"),row.getLong("updated"))
+                row.getString("sourceCode"),row.getString("targetCode"),row.getInt("position"),row.getString("display"),row.getLong("updated"),row.optBoolean("machineAssisted",false))
                 .also { require(it.valid()) }
         }.also { require(it.distinctBy { row -> row.id }.size == it.size) }
     }.getOrThrow()
@@ -666,7 +666,7 @@ private class ParallelReadingStore(context:android.content.Context) {
         val json = org.json.JSONArray()
         rows.forEach { row -> json.put(org.json.JSONObject().put("id",row.id).put("title",row.title)
             .put("original",row.original).put("translation",row.translation).put("sourceCode",row.sourceCode)
-            .put("targetCode",row.targetCode).put("position",row.position).put("display",row.display).put("updated",row.updated)) }
+            .put("targetCode",row.targetCode).put("position",row.position).put("display",row.display).put("updated",row.updated).put("machineAssisted",row.machineAssisted)) }
         prefs.edit().putString("volumes",json.toString()).commit()
     }.getOrDefault(false)
 }
@@ -701,6 +701,7 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
     var status by rememberSaveable { mutableStateOf("") }
     var display by rememberSaveable { mutableStateOf("Both") }
     var confirmed by rememberSaveable { mutableStateOf(false) }
+    var machineAssisted by rememberSaveable { mutableStateOf(false) }
     fun name(code:String) = languages.firstOrNull { it.code == code }?.name ?: "Not specified"
     fun update(text:String,source:Boolean) {
         if (text.length > 16000) { status = "Choose a shorter text of up to 16,000 text units per version."; return }
@@ -736,11 +737,11 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
     val target = translation.lineSequence().filter { it.isNotBlank() }.toList()
     val active = archive?.firstOrNull { it.id == volumeId }
     fun snapshot() = KeptParallelReading(volumeId,volumeTitle.trim(),original,translation,sourceCode,targetCode,
-        index.coerceIn(0,(source.size-1).coerceAtLeast(0)),display,System.currentTimeMillis())
+        index.coerceIn(0,(source.size-1).coerceAtLeast(0)),display,System.currentTimeMillis(),machineAssisted)
     val dirty = active?.let { snapshot().copy(updated = it.updated) != it } ?: (original.isNotBlank() || translation.isNotBlank() || volumeTitle.isNotBlank())
     fun openVolume(row:KeptParallelReading) {
         volumeId = row.id; volumeTitle = row.title; original = row.original; translation = row.translation
-        sourceCode = row.sourceCode; targetCode = row.targetCode; index = row.position; display = row.display
+        sourceCode = row.sourceCode; targetCode = row.targetCode; index = row.position; display = row.display; machineAssisted = row.machineAssisted
         confirmed = true; reading = true; status = ""; pendingOpen = null
     }
     fun saveVolume() {
@@ -783,13 +784,13 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
             }
             OutlinedTextField(volumeTitle,{ volumeTitle = it.take(160) },label = { Text("Paired volume title") },modifier = Modifier.fillMaxWidth())
             if (active != null) TextButton(onClick = { volumeId = java.util.UUID.randomUUID().toString(); status = "Editing a separate copy. Save it under a new name." }) { Text("Keep as a new volume instead") }
-            ChildParagraph("Bring two existing versions of a text. Each non-empty line on the first leaf must correspond to a line on the second. Lexora does not automatically translate or align them.",ink)
-            StudioLanguagePicker("Original language",name(sourceCode),languages,"Not specified",ink,accent) { sourceCode = it }
+            ChildParagraph("Bring two existing versions, or prepare a machine-translated draft of the original lines on this device. Review every pair before confirming the alignment.",ink)
+            StudioLanguagePicker("Original language",name(sourceCode),languages,"Not specified",ink,accent) { sourceCode = it; confirmed = false }
             OutlinedTextField(original,{ update(it,true) },label = { Text("Original text") },minLines = 4,maxLines = 12,modifier = Modifier.fillMaxWidth())
             TextButton(onClick = { clipboard.getText()?.text?.let { update(it,true) } }) { Text("Paste original") }
             if (!importBusy) OcrScriptPicker("Original PDF script",originalScript,ink,accent) { originalScript = it }
             OutlinedButton(enabled = !importBusy && pendingText == null,onClick = { pick("Original") },modifier = Modifier.fillMaxWidth()) { Text("Import original from file") }
-            StudioLanguagePicker("Translation language",name(targetCode),languages,"Not specified",ink,accent) { targetCode = it }
+            StudioLanguagePicker("Translation language",name(targetCode),languages,"Not specified",ink,accent) { targetCode = it; confirmed = false }
             OutlinedTextField(translation,{ update(it,false) },label = { Text("Supplied translation") },minLines = 4,maxLines = 12,modifier = Modifier.fillMaxWidth())
             TextButton(onClick = { clipboard.getText()?.text?.let { update(it,false) } }) { Text("Paste translation") }
             if (!importBusy) OcrScriptPicker("Translation PDF script",translationScript,ink,accent) { translationScript = it }
@@ -802,10 +803,19 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
                 if (document.text.length > 1800) ChildParagraph("Preview shows the first 1,800 text units; the whole extracted text will be used.",ink)
                 ChildParagraph("Applying this text replaces only the " + side.lowercase() + " leaf and requires a new alignment confirmation.",ink)
                 Button(onClick = {
-                    update(document.text,side == "Original"); pendingText = null
+                    update(document.text,side == "Original"); if(side == "Translation") machineAssisted = false; pendingText = null
                 },modifier = Modifier.fillMaxWidth()) { Text("Use imported " + side.lowercase()) }
                 TextButton(onClick = { pendingText = null }) { Text("Discard import") }
             }
+            if(!importBusy && pendingText == null) {
+                androidx.compose.runtime.key(original,translation,sourceCode,targetCode,volumeId) {
+                    ParallelDeviceTranslation(original,translation,sourceCode,targetCode,ink,accent,card) { proposed ->
+                        update(proposed,false); machineAssisted = true
+                        status = "Machine-translated draft inserted. Review and confirm the alignment."
+                    }
+                }
+            }
+            if(machineAssisted) ChildParagraph("The translated text includes machine-generated wording. Review it against the original.",ink)
             ChildParagraph(source.size.toString() + " original lines · " + target.size + " translated lines",ink)
             if (source.isNotEmpty() && target.isNotEmpty() && source.size != target.size) ChildParagraph("The two texts need the same number of non-empty lines.",ink)
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -817,6 +827,7 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
             },modifier = Modifier.fillMaxWidth()) { Text("Open the paired leaves") }
         } else if (index in source.indices && index in target.indices) {
             Text("Paired leaf " + (index+1) + " of " + source.size,color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+            if(machineAssisted) ChildParagraph("Machine-assisted translation · reviewed alignment",ink)
             androidx.compose.material3.LinearProgressIndicator(progress = (index+1).toFloat()/source.size,modifier = Modifier.fillMaxWidth(),color = accent)
             StudioLanguagePicker("Show",display,listOf("Both","Original","Translation").map { StudioLanguage(it,it) },"",ink,accent) { display = it }
             listOf(Triple("Original",source[index],sourceCode),Triple("Translation",target[index],targetCode)).filter { display == "Both" || it.first == display }.forEach { (heading,text,code) ->
@@ -1265,4 +1276,80 @@ internal fun ReadingBackupForm(vm:LexiconViewModel,preferred:String,ink:Color) {
     if(busy)androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
     if(status.isNotBlank())ChildParagraph(status,ink)
     if(selected in ids && !busy)TextButton(onClick={vm.openChild(ChildPage(ChildKind.READING_LIBRARY,selected,2))}){Text("Open selected volume")}
+}
+
+
+@Composable
+private fun ParallelDeviceTranslation(original:String,existing:String,sourceCode:String,targetCode:String,ink:Color,accent:Color,card:Color,onApply:(String)->Unit) {
+    val context=LocalContext.current
+    val scope=rememberCoroutineScope()
+    val lines=remember(original){original.lineSequence().filter{it.isNotBlank()}.toList()}
+    val valid=sourceCode.isNotBlank() && targetCode.isNotBlank() && sourceCode!=targetCode && lines.size in 1..32 && lines.all{it.length<=4096}
+    var ready by remember{mutableStateOf(false)}
+    var checked by remember{mutableStateOf(false)}
+    var refresh by remember{mutableStateOf(0)}
+    var busy by remember{mutableStateOf(false)}
+    var completed by remember{mutableStateOf(0)}
+    var job by remember{mutableStateOf<kotlinx.coroutines.Job?>(null)}
+    var preview by remember{mutableStateOf<List<String>?>(null)}
+    var status by remember{mutableStateOf("")}
+    androidx.compose.runtime.LaunchedEffect(refresh){
+        checked=false;ready=false
+        if(valid && android.os.Build.VERSION.SDK_INT>=31) ready=LocalPassageTranslator.ready(context,sourceCode,targetCode)
+        checked=true
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        TranslationWorkshopArtwork(TranslationMotif.pairedLetters,accent,card)
+        Text("Prepare the facing leaf",color=ink,fontFamily=DisplayFontFamily,fontSize=22.sp)
+        ChildParagraph("Optional local machine translation: up to 32 lines, 4,096 text units per line and 16,000 in the resulting text. Each original line remains paired with its own translation.",ink)
+        ChildParagraph(when{
+            android.os.Build.VERSION.SDK_INT<31 -> "System translation requires Android 12 or newer."
+            !valid -> "Choose two different languages and a passage within the limits."
+            !checked -> "Checking installed resources…"
+            ready -> "Installed on-device translation pair is available."
+            else -> "No installed provider reports this pair. You can still supply your own translation."
+        },ink)
+        if(busy){
+            androidx.compose.material3.LinearProgressIndicator(progress=completed.toFloat()/lines.size.coerceAtLeast(1),modifier=Modifier.fillMaxWidth())
+            ChildParagraph(completed.toString()+" of "+lines.size+" lines translated",ink)
+            OutlinedButton(onClick={job?.cancel();status="Preparation cancelled. Existing text is unchanged."}){Text("Cancel preparation")}
+        }else{
+            if(valid && !ready && android.os.Build.VERSION.SDK_INT>=31)TextButton(onClick={refresh++}){Text("Check resources again")}
+            Button(enabled=valid && ready && checked,onClick={
+                if(android.os.Build.VERSION.SDK_INT>=31){
+                    busy=true;completed=0;preview=null;status=""
+                    job=scope.launch{
+                        try{
+                            val translated=mutableListOf<String>()
+                            var units=0
+                            for((index,line) in lines.withIndex()){
+                                val result=LocalPassageTranslator.translate(context,sourceCode,targetCode,line)
+                                val clean=result?.lineSequence()?.map{it.trim()}?.filter{it.isNotEmpty()}?.joinToString(" ").orEmpty()
+                                if(clean.isBlank() || '\u0000' in clean){status="No usable translation for line "+(index+1)+". Existing text is unchanged.";return@launch}
+                                units+=clean.length+if(index==0)0 else 1
+                                if(units>16000){status="The result exceeds the reading limit. Choose a shorter passage.";return@launch}
+                                translated.add(clean);completed=translated.size
+                            }
+                            preview=translated.toList()
+                        }catch(error:kotlinx.coroutines.CancellationException){throw error}
+                        catch(_:Exception){status="Translation could not finish. Existing text is unchanged."}
+                        finally{busy=false;job=null}
+                    }
+                }
+            },modifier=Modifier.fillMaxWidth()){Text("Prepare aligned machine translation")}
+        }
+        preview?.let{results->
+            Text("Review each proposed pair",color=ink,fontFamily=DisplayFontFamily,fontSize=20.sp)
+            results.forEachIndexed{index,translated->
+                Column(Modifier.fillMaxWidth().border(1.dp,accent.copy(alpha=.35f),RoundedCornerShape(10.dp)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                    Text("Leaf "+(index+1),color=accent,fontSize=12.sp)
+                    ChildParagraph(lines[index],ink);ChildParagraph(translated,ink)
+                }
+            }
+            ChildParagraph(if(existing.isNotBlank())"Applying replaces only the current translated draft. Saved volumes remain unchanged until explicitly saved." else "Machine translations may contain errors. Review all pairs before applying.",ink)
+            Button(onClick={onApply(results.joinToString("\n"));preview=null},modifier=Modifier.fillMaxWidth()){Text(if(existing.isBlank())"Use reviewed draft" else "Replace translated draft")}
+            TextButton(onClick={preview=null}){Text("Discard proposed translation")}
+        }
+        if(status.isNotBlank())ChildParagraph(status,ink)
+    }
 }

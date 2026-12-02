@@ -33,7 +33,7 @@ import kotlin.coroutines.resume
 
 /** Uses only the installed system on-device translation provider. */
 @RequiresApi(31)
-private object LocalPassageTranslator {
+internal object LocalPassageTranslator {
     private fun capability(manager: TranslationManager, source: String, target: String): TranslationCapability? {
         val from = Locale.forLanguageTag(source)
         val to = Locale.forLanguageTag(target)

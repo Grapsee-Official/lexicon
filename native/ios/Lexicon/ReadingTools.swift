@@ -6,6 +6,9 @@ import PDFKit
 import Vision
 import ZIPFoundation
 import CryptoKit
+#if canImport(Translation)
+import Translation
+#endif
 
 struct ReadingLanguageHypothesis: Identifiable {
     let code:String
@@ -905,6 +908,7 @@ struct ParallelReadingSession: Equatable {
     var reading = false
     var index = 0
     var confirmed = false
+    var machineAssisted = false
     var display = "Both"
     var status = ""
 }
@@ -918,6 +922,7 @@ private struct KeptParallelReading: Codable,Identifiable,Equatable {
     let position: Int
     let display: String
     let updated: Date
+    var machineAssisted: Bool? = nil
     var valid: Bool {
         let count = original.components(separatedBy:.newlines).filter { !$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }.count
         let translated = translation.components(separatedBy:.newlines).filter { !$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }.count
@@ -972,17 +977,18 @@ struct ParallelReadingForm: View {
     private func snapshot(date: Date = Date()) -> KeptParallelReading {
         KeptParallelReading(id:session.volumeId,title:session.volumeTitle.trimmingCharacters(in:.whitespacesAndNewlines),
             original:session.original,translation:session.translation,sourceCode:session.sourceCode,targetCode:session.targetCode,
-            position:min(max(0,session.index),max(0,source.count-1)),display:session.display,updated:date)
+            position:min(max(0,session.index),max(0,source.count-1)),display:session.display,updated:date,machineAssisted:session.machineAssisted)
     }
     private var dirty: Bool {
-        if let active { return snapshot(date:active.updated) != active }
+        if let active { return snapshot(date:active.updated) != normalized(active) }
         return !session.original.isEmpty || !session.translation.isEmpty || !session.volumeTitle.isEmpty
     }
+    private func normalized(_ row:KeptParallelReading) -> KeptParallelReading { var copy=row;copy.machineAssisted=row.machineAssisted ?? false;return copy }
     private func openVolume(_ row:KeptParallelReading) {
         session.volumeId = row.id; session.volumeTitle = row.title
         session.original = row.original; session.translation = row.translation
         session.sourceCode = row.sourceCode; session.targetCode = row.targetCode
-        session.index = row.position; session.display = row.display; session.confirmed = true; session.reading = true
+        session.index = row.position; session.display = row.display; session.machineAssisted = row.machineAssisted ?? false; session.confirmed = true; session.reading = true
         sourceSelection = NSRange(location:0,length:0); targetSelection = sourceSelection
         session.status = ""; pendingOpen = nil
     }
@@ -1065,12 +1071,12 @@ struct ParallelReadingForm: View {
             if active != nil {
                 Button("Keep as a new volume instead") { session.volumeId = UUID().uuidString; session.status = "Editing a separate copy. Save it under a new name." }
             }
-            Text("Bring two existing versions of a text. Each non-empty line on the first leaf must correspond to a line on the second. Lexora does not automatically translate or align them.").font(.lexiconLong(15))
-            languagePicker("Original language",$session.sourceCode)
+            Text("Bring two existing versions, or prepare a machine-translated draft of the original lines on this device. Review every pair before confirming the alignment.").font(.lexiconLong(15))
+            languagePicker("Original language",Binding(get:{session.sourceCode},set:{session.sourceCode=$0;session.confirmed=false}))
             TextEditor(text:Binding(get:{ session.original },set:{ update($0,original:true) })).font(.lexiconLong(17)).frame(minHeight:160).accessibilityLabel("Original text")
             Button("Paste original") { if let text = UIPasteboard.general.string { update(text,original:true) } }
             Button("Import original from file") { chooseText("Original") }.buttonStyle(.bordered).disabled(importBusy || pendingText != nil)
-            languagePicker("Translation language",$session.targetCode)
+            languagePicker("Translation language",Binding(get:{session.targetCode},set:{session.targetCode=$0;session.confirmed=false}))
             TextEditor(text:Binding(get:{ session.translation },set:{ update($0,original:false) })).font(.lexiconLong(17)).frame(minHeight:160).accessibilityLabel("Supplied translation")
             Button("Paste translation") { if let text = UIPasteboard.general.string { update(text,original:false) } }
             Button("Import translation from file") { chooseText("Translation") }.buttonStyle(.bordered).disabled(importBusy || pendingText != nil)
@@ -1082,10 +1088,28 @@ struct ParallelReadingForm: View {
                 if document.text.utf16.count > 1800 { Text("Preview shows the first 1,800 text units; the whole extracted text will be used.").font(.lexiconLong(14)) }
                 Text("Applying this text replaces only the " + pendingSide.lowercased() + " leaf and requires a new alignment confirmation.").font(.lexiconLong(15))
                 Button("Use imported " + pendingSide.lowercased()) {
-                    update(document.text,original:pendingSide == "Original"); pendingText = nil
+                    update(document.text,original:pendingSide == "Original"); if pendingSide == "Translation" {session.machineAssisted=false}; pendingText = nil
                 }.buttonStyle(.borderedProminent)
                 Button("Discard import") { pendingText = nil }.buttonStyle(.bordered)
             }
+            #if canImport(Translation)
+            if #available(iOS 18.0, *) {
+                if !importBusy && pendingText == nil {
+                    let input=ParallelTranslationInput(original:session.original,existing:session.translation,source:session.sourceCode,target:session.targetCode,volumeId:session.volumeId)
+                    ParallelDeviceTranslation(input:input){proposed in
+                        guard session.original==input.original,session.translation==input.existing,session.sourceCode==input.source,
+                            session.targetCode==input.target,session.volumeId==input.volumeId else{return}
+                        update(proposed,original:false);session.machineAssisted=true
+                        session.status="Machine-translated draft inserted. Review and confirm the alignment."
+                    }.id(input)
+                }
+            } else {
+                Text("System translation requires iOS 18 or newer. You can supply both versions yourself.").font(.lexiconLong(14))
+            }
+            #else
+            Text("System translation is unavailable in this build. You can supply both versions yourself.").font(.lexiconLong(14))
+            #endif
+            if session.machineAssisted {Text("The translated text includes machine-generated wording. Review it against the original.").font(.lexiconLong(14))}
             Text("\(source.count) original lines · \(target.count) translated lines").font(.lexiconBody(13))
             if !source.isEmpty && !target.isEmpty && source.count != target.count { Text("The two texts need the same number of non-empty lines.").font(.lexiconLong(15)) }
             Toggle("I have checked the alignment of the two versions.",isOn:$session.confirmed)
@@ -1096,6 +1120,7 @@ struct ParallelReadingForm: View {
     private var pairedLeaves: some View {
         VStack(alignment:.leading,spacing:12) {
             Text("Paired leaf \(session.index+1) of \(source.count)").font(.lexiconDisplay(23))
+            if session.machineAssisted {Text("Machine-assisted translation · reviewed alignment").font(.lexiconLong(14))}
             ProgressView(value:Double(session.index+1),total:Double(source.count))
             Picker("Show",selection:$session.display) { ForEach(["Both","Original","Translation"],id:\.self) { Text($0).tag($0) } }.pickerStyle(.segmented)
             if session.display != "Translation" { leaf("Original",source[session.index],session.sourceCode,$sourceSelection) }
@@ -1722,3 +1747,103 @@ struct ReadingBackupForm:View{
         }
     }
 }
+
+
+#if canImport(Translation)
+private struct ParallelTranslationInput:Hashable {
+    let original:String
+    let existing:String
+    let source:String
+    let target:String
+    let volumeId:String
+    var lines:[String] { original.components(separatedBy:.newlines).filter{!$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty} }
+    var valid:Bool { !source.isEmpty && !target.isEmpty && source != target && (1...32).contains(lines.count) && lines.allSatisfy{$0.utf16.count<=4096} }
+}
+@available(iOS 18.0, *)
+private struct ParallelDeviceTranslation:View {
+    @Environment(\.colorScheme) private var scheme
+    let input:ParallelTranslationInput
+    let onApply:(String)->Void
+    @State private var availability:LanguageAvailability.Status?
+    @State private var configuration:TranslationSession.Configuration?
+    @State private var operation:UUID?
+    @State private var preparing=false
+    @State private var completed=0
+    @State private var refresh=0
+    @State private var preview:[String]?
+    @State private var status=""
+    private var installed:Bool { if case .installed = availability{return true};return false }
+    private var downloadable:Bool { if case .supported = availability{return true};return false }
+    private func begin(prepare:Bool) {
+        guard input.valid,operation==nil else{return}
+        operation=UUID();preparing=prepare;completed=0;preview=nil;status=""
+        configuration=TranslationSession.Configuration(source:Locale.Language(identifier:input.source),target:Locale.Language(identifier:input.target))
+    }
+    var body:some View {
+        let p=lexiconPalette(scheme)
+        VStack(alignment:.leading,spacing:8){
+            TranslationWorkshopArtwork(motif:.pairedLetters)
+            Text("Prepare the facing leaf").font(.lexiconDisplay(22))
+            Text("Optional local machine translation: up to 32 lines, 4,096 text units per line and 16,000 in the resulting text. Each original line remains paired with its own translation.").font(.lexiconLong(15))
+            Text(!input.valid ? "Choose two different languages and a passage within the limits." : installed ? "Installed on-device translation pair is available." : downloadable ? "Prepare the pair using Apple's system download prompt." : availability==nil ? "Checking translation resources…" : "This device does not support this pair. Supply your own translation instead.").font(.lexiconLong(14))
+            if operation != nil {
+                if preparing {ProgressView("Preparing language resources…")}
+                else {ProgressView(value:Double(completed),total:Double(max(1,input.lines.count)));Text("\(completed) of \(input.lines.count) lines translated").font(.lexiconLong(14))}
+                Button("Cancel preparation"){operation=nil;configuration=nil;status="Preparation cancelled. Existing text is unchanged."}.buttonStyle(.bordered)
+            }else{
+                if downloadable {Button("Prepare language pair"){begin(prepare:true)}.buttonStyle(.bordered)}
+                Button("Prepare aligned machine translation"){begin(prepare:false)}.buttonStyle(.borderedProminent).disabled(!input.valid || !installed)
+                if input.valid && !installed {Button("Check resources again"){refresh+=1}}
+            }
+            if let preview {
+                Text("Review each proposed pair").font(.lexiconDisplay(20))
+                ForEach(Array(preview.enumerated()),id:\.offset){index,translated in
+                    VStack(alignment:.leading,spacing:5){
+                        Text("Leaf \(index+1)").font(.lexiconBody(12)).foregroundStyle(p.accent)
+                        Text(input.lines[index]).font(.lexiconLong(16)).textSelection(.enabled)
+                        Text(translated).font(.lexiconLong(16)).textSelection(.enabled)
+                    }.padding(10).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:10))
+                }
+                Text(input.existing.isEmpty ? "Machine translations may contain errors. Review all pairs before applying." : "Applying replaces only the current translated draft. Saved volumes remain unchanged until explicitly saved.").font(.lexiconLong(14))
+                Button(input.existing.isEmpty ? "Use reviewed draft" : "Replace translated draft"){onApply(preview.joined(separator:"\n"));self.preview=nil}.buttonStyle(.borderedProminent)
+                Button("Discard proposed translation"){self.preview=nil}.buttonStyle(.bordered)
+            }
+            if !status.isEmpty{Text(status).font(.lexiconLong(14))}
+        }
+        .task(id:refresh){
+            availability=nil
+            if input.valid {
+                let value=await LanguageAvailability().status(from:Locale.Language(identifier:input.source),to:Locale.Language(identifier:input.target))
+                if !Task.isCancelled {availability=value}
+            }
+        }
+        .translationTask(configuration){session in
+            guard let id=operation else{return}
+            defer{if operation==id{operation=nil;configuration=nil;refresh+=1}}
+            do {
+                if preparing {
+                    try await session.prepareTranslation()
+                    if operation==id,!Task.isCancelled{status="Language preparation finished."}
+                }else{
+                    let available=await LanguageAvailability().status(from:Locale.Language(identifier:input.source),to:Locale.Language(identifier:input.target))
+                    guard operation==id,!Task.isCancelled else{return}
+                    guard case .installed=available else{status="Prepare the language pair first.";return}
+                    var results:[String]=[]
+                    var units=0
+                    for(index,line) in input.lines.enumerated(){
+                        guard operation==id,!Task.isCancelled else{return}
+                        let response=try await session.translate(line)
+                        guard operation==id,!Task.isCancelled else{return}
+                        let clean=response.targetText.components(separatedBy:.newlines).map{$0.trimmingCharacters(in:.whitespacesAndNewlines)}.filter{!$0.isEmpty}.joined(separator:" ")
+                        guard !clean.isEmpty,!clean.contains("\u{0}") else{status="No usable translation for line \(index+1). Existing text is unchanged.";return}
+                        units+=clean.utf16.count+(index==0 ? 0 : 1)
+                        guard units<=16000 else{status="The result exceeds the reading limit. Choose a shorter passage.";return}
+                        results.append(clean);completed=results.count
+                    }
+                    if operation==id,!Task.isCancelled{preview=results}
+                }
+            }catch{if operation==id,!Task.isCancelled{status="Translation could not finish. Existing text is unchanged."}}
+        }.onDisappear{operation=nil;configuration=nil}
+    }
+}
+#endif
