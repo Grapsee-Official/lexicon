@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct WritingDraftSession: Equatable {
     var id: String
@@ -24,6 +25,12 @@ struct WritingDraftForm: View {
     @State private var restored = false
     @State private var undo: [String] = []
     @State private var redo: [String] = []
+    @State private var choosingFile = false
+    @State private var exportingFile = false
+    @State private var fileBusy = false
+    @State private var pendingFile: ImportedReadingText?
+    @State private var pendingFilename = ""
+    @State private var exportFile = WritingTextDocument(text: "")
 
     init(route: ChildPage,pageId: UUID) {
         self.route = route; self.pageId = pageId
@@ -61,6 +68,7 @@ struct WritingDraftForm: View {
                 Text(dirty ? "Unsaved changes · Save your manuscript before leaving the desk." : "Saved manuscript").font(.lexiconLong(14))
                 languageMenu
                 manuscript
+                fileImportControls
                 Button("Save manuscript") { _ = save() }.buttonStyle(.borderedProminent).disabled(!nonempty && session.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                 if !session.status.isEmpty { Text(session.status).font(.lexiconLong(14)) }
                 Text("Words in the margin").font(.lexiconDisplay(22))
@@ -84,6 +92,9 @@ struct WritingDraftForm: View {
                     let note = vm.addNote(category:.personal,title:title.isEmpty ? "Untitled manuscript" : title,body:session.body)
                     vm.openChild(ChildPage(kind:.note,key:note.id))
                 }.buttonStyle(.bordered).disabled(!nonempty)
+                Button("Export as text file") {
+                    exportFile = WritingTextDocument(text:session.body); exportingFile = true
+                }.buttonStyle(.bordered).disabled(!nonempty || fileBusy)
                 Button("Copy manuscript") { UIPasteboard.general.string = session.body; session.status = "Manuscript copied." }.buttonStyle(.bordered).disabled(!nonempty)
                 if nonempty { ShareLink(item:session.body) { Label("Share manuscript",systemImage:"square.and.arrow.up") }.buttonStyle(.bordered) }
                 Button("Save and return") { if save() { vm.navigateBack() } }.buttonStyle(.bordered).disabled(!nonempty && session.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
@@ -94,6 +105,14 @@ struct WritingDraftForm: View {
                     restored = true
                 }
                 .onChange(of:session) { _ in if restored { persist() } }
+                .fileImporter(isPresented:$choosingFile,allowedContentTypes:readingDocumentTypes,onCompletion:loadFile)
+                .fileExporter(isPresented:$exportingFile,document:exportFile,contentType:.plainText,defaultFilename:exportFilename) { result in
+                    exportFile = WritingTextDocument(text:"")
+                    switch result {
+                    case .success: session.status = "Text file exported."
+                    case .failure: session.status = "The text file could not be written. Your manuscript is unchanged."
+                    }
+                }
         }
     }
     private var languageMenu: some View {
@@ -136,6 +155,66 @@ struct WritingDraftForm: View {
         }.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:12))
             .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
     }
+    private var exportFilename: String {
+        let clean = session.title.unicodeScalars.map { scalar in
+            CharacterSet.alphanumerics.contains(scalar) || scalar == " " || scalar == "-" || scalar == "_" ? String(scalar) : "_"
+        }.joined().trimmingCharacters(in:.whitespacesAndNewlines)
+        return clean.isEmpty ? "lexora-manuscript" : boundedEditorText(clean,limit:80)
+    }
+    private var fileImportControls: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Text("Bring a written leaf").font(.lexiconDisplay(22))
+            Button("Import text or PDF") { choosingFile = true }.buttonStyle(.bordered)
+                .disabled(fileBusy || pendingFile != nil)
+            if fileBusy { ProgressView("Reading file…") }
+            if let document = pendingFile {
+                Text(pendingFilename + " · " + document.description).font(.lexiconLong(15))
+                Text("Review this extracted text. The existing manuscript will only change if you insert it. The source file is untouched.").font(.lexiconLong(14))
+                Text(boundedEditorText(document.text,limit:1800)).font(.lexiconLong(17)).textSelection(.enabled)
+                if document.text.utf16.count > 1800 {
+                    Text("Preview shows the first 1,800 text units; insertion uses the entire extracted passage.").font(.lexiconLong(14))
+                }
+                let original = session.body as NSString
+                let range = session.selection
+                let valid = range.location <= original.length && range.length <= original.length - range.location
+                let fits = valid && original.length - range.length + document.text.utf16.count <= 16000
+                if !fits { Text("This text would exceed the editor limit or the selected range is unavailable. Adjust the manuscript first.").font(.lexiconLong(14)) }
+                Button(range.length > 0 ? "Replace selected text" : "Insert at cursor") {
+                    guard fits else { return }
+                    change(original.replacingCharacters(in:range,with:document.text))
+                    session.selection = NSRange(location:range.location+document.text.utf16.count,length:0)
+                    if session.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty { session.title = pendingFilename }
+                    pendingFile = nil
+                    session.status = "Imported text inserted. Save the manuscript to keep it."
+                }.buttonStyle(.borderedProminent).disabled(!fits || fileBusy)
+                Button("Discard extracted text") { pendingFile = nil }.buttonStyle(.bordered)
+            }
+        }
+    }
+    private func loadFile(_ result: Result<URL,Error>) {
+        guard case .success(let url) = result else { return }
+        fileBusy = true; pendingFile = nil; session.status = ""
+        DispatchQueue.global(qos:.userInitiated).async {
+            let loaded = Result<ImportedReadingText,Error> {
+                let document = try importReadingText(url)
+                guard document.text.utf16.count <= 16000 else {
+                    throw ReadingImportFailure(message:"The extracted text exceeds the 16,000-text-unit editor limit. No existing text has changed.")
+                }
+                return document
+            }
+            DispatchQueue.main.async {
+                fileBusy = false
+                guard vm.childPage == route else { return }
+                switch loaded {
+                case .success(let document):
+                    pendingFilename = boundedEditorText(url.lastPathComponent,limit:160)
+                    pendingFile = document
+                case .failure(let error):
+                    session.status = (error as? ReadingImportFailure)?.message ?? "The file could not be opened. Your manuscript is unchanged."
+                }
+            }
+        }
+    }
     private func change(_ value: String) {
         guard value != session.body else { return }
         guard value.utf16.count <= 16000 else { session.status = "The manuscript limit is 16,000 text units. The previous text is unchanged."; return }
@@ -153,6 +232,22 @@ struct WritingDraftForm: View {
         vm.openChild(ChildPage(kind:.writingStudio,key:selection.isEmpty ? session.body : selection,index:index,sourceCode:session.language))
     }
     private func persist() { vm.rememberWritingDraftSession(session,for:pageId) }
+}
+
+private struct WritingTextDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.plainText] }
+    var text: String
+    init(text: String) { self.text = text }
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents, data.count <= 64000,
+              let decoded = String(data:data,encoding:.utf8), decoded.utf16.count <= 16000 else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        text = decoded
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents:Data(text.utf8))
+    }
 }
 
 struct EditorialMark: Identifiable {

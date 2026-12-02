@@ -41,6 +41,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.lexicon.data.LexiconViewModel
+import com.lexicon.data.ImportedReadingText
+import com.lexicon.data.importReadingText
+import com.lexicon.data.readingDocumentMimeTypes
+import com.lexicon.data.DocumentImportFailure
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val DRAFT_LIMIT = 16000
 private fun draftPrefix(text: String, limit: Int): String {
@@ -73,6 +83,10 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
         "The opening text exceeded the editor limit. Only its first 16,000 text units were loaded." else "") }
     var undo by remember { mutableStateOf(listOf<TextFieldValue>()) }
     var redo by remember { mutableStateOf(listOf<TextFieldValue>()) }
+    val scope = rememberCoroutineScope()
+    var pendingFile by remember { mutableStateOf<Pair<String,ImportedReadingText>?>(null) }
+    var exportPayload by remember { mutableStateOf<String?>(null) }
+    var fileBusy by remember { mutableStateOf(false) }
     val languages = remember(state.catalogInfo) {
         (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) } +
             listOf(StudioLanguage("en","English")) + LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) })
@@ -90,6 +104,43 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
         }
         if (value.text != field.text) { undo = (undo + field).takeLast(24); redo = emptyList(); status = "" }
         field = value
+    }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null || fileBusy) return@rememberLauncherForActivityResult
+        fileBusy = true; status = ""; pendingFile = null
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching {
+                    val label = context.contentResolver.query(uri,arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),null,null,null)?.use {
+                        if (it.moveToFirst()) it.getString(0) else null
+                    }.orEmpty().ifBlank { "Imported manuscript" }
+                    val imported = importReadingText(context,uri,label)
+                    if (imported.text.length > DRAFT_LIMIT) throw DocumentImportFailure("The extracted text exceeds the 16,000-text-unit editor limit. No existing text has changed.")
+                    draftPrefix(label,160) to imported
+                }
+            }
+            fileBusy = false
+            loaded.onSuccess { pendingFile = it }.onFailure {
+                status = (it as? DocumentImportFailure)?.message ?: "The file could not be opened. Your manuscript is unchanged."
+            }
+        }
+    }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val text = exportPayload
+        exportPayload = null
+        if (uri == null) return@rememberLauncherForActivityResult
+        if (text == null) { status = "Export was interrupted. Start it again."; return@rememberLauncherForActivityResult }
+        fileBusy = true
+        scope.launch {
+            val written = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri,"wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                        ?: error("No writable stream")
+                }.isSuccess
+            }
+            fileBusy = false
+            status = if (written) "Text file exported." else "The text file could not be written. Your manuscript is unchanged."
+        }
     }
     fun save(): Boolean {
         if (field.text.isBlank() && title.isBlank()) { status = "Write a title or a passage first."; return false }
@@ -130,6 +181,27 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
                 }) { Text("Paste") }
             }
         }
+        Text("Bring a written leaf",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+        OutlinedButton(enabled = !fileBusy && pendingFile == null,onClick = {
+            runCatching { importer.launch(readingDocumentMimeTypes) }.onFailure { status = "The document picker could not open." }
+        },modifier = Modifier.fillMaxWidth()) { Text("Import text or PDF") }
+        if (fileBusy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+        pendingFile?.let { (filename,document) ->
+            ChildParagraph(filename + " · " + document.description,ink)
+            ChildParagraph("Review this extracted text. The existing manuscript will only change if you insert it. The source file is untouched.",ink)
+            SelectionContainer { Text(draftPrefix(document.text,1800),color = ink,fontFamily = LongFontFamily,fontSize = 17.sp) }
+            if (document.text.length > 1800) ChildParagraph("Preview shows the first 1,800 text units; insertion uses the entire extracted passage.",ink)
+            val fits = field.text.length - (end-start) + document.text.length <= DRAFT_LIMIT
+            if (!fits) ChildParagraph("This text would exceed the editor limit. Select a larger replacement range or shorten the current manuscript.",ink)
+            Button(enabled = fits && !fileBusy,onClick = {
+                val next = field.text.replaceRange(start,end,document.text)
+                change(TextFieldValue(next,TextRange(start+document.text.length)))
+                if (title.isBlank()) title = filename
+                pendingFile = null
+                status = "Imported text inserted. Save the manuscript to keep it."
+            },modifier = Modifier.fillMaxWidth()) { Text(if (end > start) "Replace selected text" else "Insert at cursor") }
+            TextButton(onClick = { pendingFile = null }) { Text("Discard extracted text") }
+        }
         Button(enabled = field.text.isNotBlank() || title.isNotBlank(),onClick = { save() },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Save manuscript") }
         if (status.isNotBlank()) ChildParagraph(status,ink)
         Text("Words in the margin",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
@@ -150,6 +222,11 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
         OutlinedButton(enabled = field.text.isNotBlank(),onClick = {
             vm.addNote(NoteCategory.PERSONAL,title.trim().ifEmpty { "Untitled manuscript" },field.text).let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
         },modifier = Modifier.fillMaxWidth()) { Text("Keep a separate copy in Notes") }
+        OutlinedButton(enabled = field.text.isNotBlank() && !fileBusy,onClick = {
+            exportPayload = field.text
+            val filename = title.trim().replace(Regex("[^\\p{L}\\p{N} _-]"),"_").take(80).ifBlank { "lexora-manuscript" }
+            runCatching { exporter.launch(filename + ".txt") }.onFailure { exportPayload = null; status = "The document picker could not open." }
+        },modifier = Modifier.fillMaxWidth()) { Text("Export as text file") }
         OutlinedButton(enabled = field.text.isNotBlank(),onClick = { clipboard.setText(AnnotatedString(field.text)); status = "Manuscript copied." },modifier = Modifier.fillMaxWidth()) { Text("Copy manuscript") }
         OutlinedButton(enabled = field.text.isNotBlank(),onClick = {
             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
