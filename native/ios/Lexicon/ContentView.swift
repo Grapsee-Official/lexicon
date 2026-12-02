@@ -594,7 +594,7 @@ private struct ChildReadingScreen: View {
             else if page.index == 7 { ReaderPreferencesForm() }
             else { ReadingLibraryForm(route: page) }
         case .writingStudio:
-            if page.index == 0 { writingContents }
+            if page.index == 0 { WritingStudioDesk() }
             else if (4...6).contains(page.index) { GuidedWritingForm(mode: page.index) }
             else { WritingRevisionForm(page: page) }
         case .draftEditor: WritingDraftForm(initial: page.key)

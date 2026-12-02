@@ -1,5 +1,14 @@
 package com.lexicon.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.collectAsState
+import com.lexicon.data.StudioLanguage
+import com.lexicon.data.LexiconData
+import com.lexicon.ui.theme.LongFontFamily
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -156,6 +165,115 @@ internal fun GuidedWritingForm(vm: LexiconViewModel, mode: Int, ink: Color) {
                 }
                 context.startActivity(Intent.createChooser(intent, "Share draft"))
             }) { Text("Share draft") }
+        }
+    }
+}
+
+
+/** Drafts are separate from the personal notebook, never inferred from ordinary notes. */
+internal data class DeskDraft(val id: String, val title: String, val body: String, val language: String, val updated: Long)
+internal class WritingDeskStore(context: android.content.Context) {
+    private val prefs = context.getSharedPreferences("writing_desk", android.content.Context.MODE_PRIVATE)
+    fun load(): List<DeskDraft> = runCatching {
+        val json = org.json.JSONArray(prefs.getString("drafts","[]"))
+        (0 until json.length()).mapNotNull { n ->
+            json.optJSONObject(n)?.let { row ->
+                DeskDraft(row.getString("id"),row.optString("title"),row.optString("body"),
+                    row.optString("language","en"),row.optLong("updated"))
+            }
+        }.sortedByDescending { it.updated }
+    }.getOrElse { emptyList() }
+    private fun write(items: List<DeskDraft>): Boolean {
+        val json = org.json.JSONArray()
+        items.forEach { row -> json.put(org.json.JSONObject().put("id",row.id).put("title",row.title)
+            .put("body",row.body).put("language",row.language).put("updated",row.updated)) }
+        return prefs.edit().putString("drafts",json.toString()).commit()
+    }
+    fun save(row: DeskDraft): Boolean {
+        val existing = load()
+        if (existing.size >= 50 && existing.none { it.id == row.id }) return false
+        return write(listOf(row) + existing.filterNot { it.id == row.id })
+    }
+    fun remove(id: String): Boolean = write(load().filterNot { it.id == id })
+}
+
+@Composable
+internal fun WritingStudioDesk(vm: LexiconViewModel, ink: Color, accent: Color, card: Color, rule: Color) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val store = remember(context) { WritingDeskStore(context) }
+    var drafts by remember { mutableStateOf(store.load()) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var status by rememberSaveable { mutableStateOf("") }
+    var pending by remember { mutableStateOf<DeskDraft?>(null) }
+    val state by vm.uiState.collectAsState()
+    val languages = remember(state.catalogInfo) {
+        (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) } +
+            listOf(StudioLanguage("en","English")) + LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) })
+            .distinctBy { it.code }.sortedBy { it.name }
+    }
+    fun open(index: Int) = vm.openChild(ChildPage(ChildKind.WRITING_STUDIO,index = index))
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        Text("THE LITERARY WRITING ROOM",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.4.sp)
+        Text("A place for your own words",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
+        ChildParagraph("Begin with a thought, a letter or a scene. Keep your voice; use the dictionary and editorial tools only when you need them.",ink)
+        Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(14.dp)).border(1.dp,rule,RoundedCornerShape(14.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR)) },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open a blank manuscript") }
+            OutlinedButton(onClick = {
+                val input = clipboard.getText()?.text.orEmpty()
+                if (input.isBlank()) status = "There is no text to paste."
+                else if (input.length > 16000) status = "Select a shorter passage of up to 16,000 text units."
+                else vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR,key = input))
+            },modifier = Modifier.fillMaxWidth()) { Text("Begin with copied text") }
+            if (status.isNotBlank()) ChildParagraph(status,ink)
+        }
+        Text("The editor's desk",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+        WritingDeskAction("Rewrite & Tone","Compare a few recorded English wording rules",ink,accent,card,rule) { open(1) }
+        WritingDeskAction("Grammar & Proofreading","Review spacing and punctuation; not a full grammar engine",ink,accent,card,rule) { open(2) }
+        WritingDeskAction("Paraphrase & Clarity","Review simpler expressions without replacing your meaning",ink,accent,card,rule) { open(3) }
+        Text("The correspondence table",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+        WritingDeskAction("Email & professional replies","Write beside the incoming letter",ink,accent,card,rule) { open(4) }
+        WritingDeskAction("Social & message composer","Prepare a message in your own voice",ink,accent,card,rule) { open(5) }
+        Text("The storyteller's corner",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+        WritingDeskAction("Creative writing desk","Find a scene, character or expression",ink,accent,card,rule) { open(6) }
+        WritingDeskAction("Quick templates","Choose a starting point from your templates",ink,accent,card,rule) { vm.navigate(com.lexicon.data.ScreenRoute.QUICK_TEMPLATES) }
+        WritingDeskAction("Vocabulary & expression","Find exact meanings, synonyms and pronunciation",ink,accent,card,rule) {
+            vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 5))
+        }
+        Text("Your manuscripts",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+        OutlinedTextField(query,{ query = it.take(160) },label = { Text("Find a draft") },singleLine = true,modifier = Modifier.fillMaxWidth())
+        val visible = drafts.filter { it.title.contains(query.trim(),true) || it.body.contains(query.trim(),true) }
+        if (visible.isEmpty()) ChildParagraph(if (drafts.isEmpty()) "No saved drafts yet. Your first manuscript begins with a blank page." else "No matching drafts.",ink)
+        visible.forEach { draft ->
+            Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(draft.title.ifBlank { "Untitled manuscript" },color = ink,fontFamily = DisplayFontFamily,fontSize = 21.sp)
+                Text((languages.firstOrNull { it.code == draft.language }?.name ?: draft.language) + " · " +
+                    java.text.DateFormat.getDateInstance().format(java.util.Date(draft.updated)),color = accent,fontSize = 12.sp)
+                ChildParagraph(draft.body.take(140) + if (draft.body.length > 140) "…" else "",ink)
+                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR,key = draft.id,index = 1)) }) { Text("Continue manuscript") }
+                TextButton(onClick = { pending = draft }) { Text("Remove draft") }
+            }
+        }
+        if (drafts.size >= 50) ChildParagraph("Your desk holds 50 saved manuscripts. Remove an old draft or keep it in Notes before saving another.",ink)
+        ChildParagraph("Drafts stay on this device in the writing desk. Editorial rules are limited to English; other languages can still be written and explored in the dictionary.",ink)
+    }
+    if (pending != null) androidx.compose.material3.AlertDialog(onDismissRequest = { pending = null },
+        title = { Text("Remove manuscript?") },text = { Text("Only this saved draft will be removed. Notes and previously exported copies are unchanged.") },
+        confirmButton = { TextButton(onClick = {
+            if (pending?.let { store.remove(it.id) } == true) { drafts = store.load(); status = "Draft removed." }
+            else status = "The draft could not be removed."
+            pending = null
+        }) { Text("Remove") } },dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } })
+}
+
+@Composable
+private fun WritingDeskAction(title: String, detail: String, ink: Color, accent: Color, card: Color, rule: Color, action: () -> Unit) {
+    OutlinedButton(onClick = action,modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),shape = RoundedCornerShape(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 5.dp),verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title,color = ink,fontFamily = DisplayFontFamily,fontSize = 19.sp)
+            Text(detail,color = ink.copy(alpha = .78f),fontFamily = LongFontFamily,fontSize = 13.sp)
         }
     }
 }

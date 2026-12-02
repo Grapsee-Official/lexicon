@@ -748,18 +748,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             } else if (page.index != 0) {
                 item { WritingRevisionForm(vm, page, ink) }
             } else {
-                item { row("New draft", "An empty page", true) { vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR)) } }
-                item { row("Rewrite & Tone", "Try a different register", true) { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 1)) } }
-                item { row("Proofreading", "Review spacing and punctuation", true) { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 2)) } }
-                item { row("Paraphrase & Clarity", "Simplify familiar phrases", true) { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 3)) } }
-                item { row("Email & professional replies", "Draft a reply beside the original", true) { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 4)) } }
-                item { row("Social & message composer", "Compose a message, reply, or caption", true) { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 5)) } }
-                item { row("Creative writing desk", "Shape a scene or character", true) { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 6)) } }
-                item { row("Quick templates", "Start from a writing prompt", true) { vm.navigate(ScreenRoute.QUICK_TEMPLATES) } }
-                item { row("Dictionary", "Find a more precise word", true) { vm.navigate(ScreenRoute.DICTIONARY_HOME) } }
-                state.notes.filter { it.category == NoteCategory.PERSONAL }.forEach { draft ->
-                    item { row(draft.title, "Personal note", true) { vm.openChild(ChildPage(ChildKind.NOTE_EDITOR, draft.id)) } }
-                }
+                item { WritingStudioDesk(vm, ink, accent, card, rule) }
             }
             ChildKind.DRAFT_EDITOR -> item { WritingDraftForm(vm, ink, page.key) }
             ChildKind.CONVERSATION -> item { ConversationTranslator(vm, ink, accent, card, rule, voice = page.index == 1) }

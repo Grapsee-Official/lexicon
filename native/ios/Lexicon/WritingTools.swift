@@ -158,3 +158,122 @@ struct GuidedWritingForm: View {
         }
     }
 }
+
+
+struct DeskDraft: Codable, Identifiable {
+    let id: String
+    var title: String
+    var body: String
+    var language: String
+    var updated: Date
+}
+
+enum WritingDeskStore {
+    private static let key = "lexora.writing-desk.drafts"
+    static func load() -> [DeskDraft] {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let drafts = try? JSONDecoder().decode([DeskDraft].self, from: data) else { return [] }
+        return drafts.sorted { $0.updated > $1.updated }
+    }
+    private static func write(_ items: [DeskDraft]) -> Bool {
+        guard let data = try? JSONEncoder().encode(items) else { return false }
+        UserDefaults.standard.set(data,forKey:key)
+        return true
+    }
+    static func save(_ draft: DeskDraft) -> Bool {
+        let existing = load()
+        guard existing.count < 50 || existing.contains(where: { $0.id == draft.id }) else { return false }
+        return write([draft] + existing.filter { $0.id != draft.id })
+    }
+    static func remove(_ id: String) -> Bool { write(load().filter { $0.id != id }) }
+}
+
+struct WritingStudioDesk: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    @State private var drafts = WritingDeskStore.load()
+    @State private var query = ""
+    @State private var status = ""
+    @State private var pending: DeskDraft?
+    @State private var confirming = false
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var languages: [StudioLanguage] {
+        let all = (vm.catalogInfo?.languages.map { StudioLanguage(code:$0.code,name:$0.name) } ?? []) +
+            [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code:$0.1,name:$0.0) }
+        var seen = Set<String>()
+        return all.filter { seen.insert($0.code).inserted }
+    }
+    private var visible: [DeskDraft] {
+        let needle = query.trimmingCharacters(in:.whitespacesAndNewlines)
+        return drafts.filter { needle.isEmpty || $0.title.localizedCaseInsensitiveContains(needle) || $0.body.localizedCaseInsensitiveContains(needle) }
+    }
+    var body: some View {
+        VStack(alignment:.leading,spacing:13) {
+            Text("THE LITERARY WRITING ROOM").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
+            Text("A place for your own words").font(.lexiconDisplay(26))
+            Text("Begin with a thought, a letter or a scene. Keep your voice; use the dictionary and editorial tools only when you need them.").font(.lexiconLong(16))
+            paper {
+                Button("Open a blank manuscript") { vm.openChild(ChildPage(kind:.draftEditor)) }.buttonStyle(.borderedProminent)
+                Button("Begin with copied text") {
+                    let input = UIPasteboard.general.string ?? ""
+                    if input.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty { status = "There is no text to paste." }
+                    else if input.utf16.count > 16000 { status = "Select a shorter passage of up to 16,000 text units." }
+                    else { vm.openChild(ChildPage(kind:.draftEditor,key:input)) }
+                }.buttonStyle(.bordered)
+                if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
+            }
+            Text("The editor's desk").font(.lexiconDisplay(22))
+            action("Rewrite & Tone","Compare a few recorded English wording rules") { open(1) }
+            action("Grammar & Proofreading","Review spacing and punctuation; not a full grammar engine") { open(2) }
+            action("Paraphrase & Clarity","Review simpler expressions without replacing your meaning") { open(3) }
+            Text("The correspondence table").font(.lexiconDisplay(22))
+            action("Email & professional replies","Write beside the incoming letter") { open(4) }
+            action("Social & message composer","Prepare a message in your own voice") { open(5) }
+            Text("The storyteller's corner").font(.lexiconDisplay(22))
+            action("Creative writing desk","Find a scene, character or expression") { open(6) }
+            action("Quick templates","Choose a starting point from your templates") { vm.navigate(to:.quickTemplates) }
+            action("Vocabulary & expression","Find exact meanings, synonyms and pronunciation") {
+                vm.openChild(ChildPage(kind:.translationStudio,index:5))
+            }
+            Text("Your manuscripts").font(.lexiconDisplay(23))
+            TextField("Find a draft",text:$query).textFieldStyle(.roundedBorder)
+                .onChange(of:query) { value in if value.count > 160 { query = String(value.prefix(160)) } }
+            if visible.isEmpty { Text(drafts.isEmpty ? "No saved drafts yet. Your first manuscript begins with a blank page." : "No matching drafts.").font(.lexiconLong(15)) }
+            ForEach(visible) { draft in
+                paper {
+                    Text(draft.title.isEmpty ? "Untitled manuscript" : draft.title).font(.lexiconDisplay(21))
+                    Text((languages.first { $0.code == draft.language }?.name ?? draft.language) + " · " + draft.updated.formatted(date:.abbreviated,time:.omitted))
+                        .font(.lexiconBody(12)).foregroundStyle(p.accent)
+                    Text(String(draft.body.prefix(140)) + (draft.body.count > 140 ? "…" : "")).font(.lexiconLong(15))
+                    Button("Continue manuscript") { vm.openChild(ChildPage(kind:.draftEditor,key:draft.id,index:1)) }
+                    Button("Remove draft",role:.destructive) { pending = draft; confirming = true }
+                }
+            }
+            if drafts.count >= 50 { Text("Your desk holds 50 saved manuscripts. Remove an old draft or keep it in Notes before saving another.").font(.lexiconLong(15)) }
+            Text("Drafts stay in your writing desk. Editorial rules are limited to English; other languages can still be written and explored in the dictionary.").font(.lexiconLong(14))
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .onAppear { drafts = WritingDeskStore.load() }
+            .confirmationDialog("Remove manuscript?",isPresented:$confirming,titleVisibility:.visible) {
+                Button("Remove",role:.destructive) {
+                    if let pending, WritingDeskStore.remove(pending.id) { drafts = WritingDeskStore.load(); status = "Draft removed." }
+                    else { status = "The draft could not be removed." }
+                    pending = nil
+                }
+                Button("Cancel",role:.cancel) { pending = nil }
+            } message: { Text("Only this saved draft will be removed. Notes and previously exported copies are unchanged.") }
+    }
+    private func open(_ index: Int) { vm.openChild(ChildPage(kind:.writingStudio,index:index)) }
+    private func paper<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment:.leading,spacing:8,content:content).padding(14).frame(maxWidth:.infinity,alignment:.leading)
+            .background(p.card,in:RoundedRectangle(cornerRadius:14))
+            .overlay(RoundedRectangle(cornerRadius:14).stroke(p.border,lineWidth:1))
+    }
+    private func action(_ title: String,_ detail: String,perform: @escaping () -> Void) -> some View {
+        Button(action:perform) {
+            paper {
+                Text(title).font(.lexiconDisplay(19)).foregroundStyle(p.foreground)
+                Text(detail).font(.lexiconLong(13)).foregroundStyle(p.mutedForeground)
+            }
+        }.buttonStyle(.plain)
+    }
+}
