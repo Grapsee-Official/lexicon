@@ -64,13 +64,17 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
     var importTitle by rememberSaveable { mutableStateOf("") }
     var importAuthor by rememberSaveable { mutableStateOf("") }
     var importLanguage by rememberSaveable { mutableStateOf("") }
+    var editingMetadata by rememberSaveable { mutableStateOf(false) }
+    var jumpQuery by rememberSaveable { mutableStateOf("") }
     val languages = remember(state.catalogInfo) {
         (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) } + listOf(StudioLanguage("en","English")) +
             LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) }).distinctBy { it.code }.sortedBy { it.name }
     }
     var savedSections by remember(route.key) { mutableStateOf(store.getStringSet(route.key + ":marks", emptySet()).orEmpty().toSet()) }
     val id = route.key.takeIf { it.matches(Regex("[0-9a-f-]{36}")) }
-    val title = id?.let { store.getString(it + ":title", null) }
+    var title by remember(id) { mutableStateOf(id?.let { store.getString(it + ":title",null) }) }
+    var author by remember(id) { mutableStateOf(id?.let { store.getString(it + ":author","") }.orEmpty()) }
+    var bookLanguage by remember(id) { mutableStateOf(id?.let { store.getString(it + ":language","") }.orEmpty()) }
     val sections = remember(id) {
         id?.let { key ->
             runCatching { java.io.File(root, key).readText().lineSequence()
@@ -192,18 +196,47 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
             } else {
                 val position = index.coerceIn(sections.indices)
                 androidx.compose.runtime.LaunchedEffect(id,route.index) {
+                    index = store.getInt(id + ":page",0).coerceIn(sections.indices)
                     if (route.index == 3) store.edit().putLong(id + ":opened",System.currentTimeMillis()).apply()
                 }
                 fun move(to: Int) {
                     index = to
                     store.edit().putInt(id + ":page", to).apply()
                 }
-                Text(title, color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
+                val volumeTitle = title ?: "Untitled volume"
+                Text(volumeTitle, color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
                 ChildParagraph("Section ${position + 1} of ${sections.size}", ink)
                 if (route.index == 6) {
-                    BookPassageNotes(vm, id, title, sections, store, ink)
+                    BookPassageNotes(vm, id, volumeTitle, sections, store, ink)
                 } else if (route.index == 2) {
-                    Button(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, id, 3)) }) { Text("Continue reading") }
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("THE VOLUME RECORD",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+                        ChildParagraph(author.ifBlank { "Author not recorded" },ink)
+                        ChildParagraph((languages.firstOrNull { it.code == bookLanguage }?.name ?: "Language not specified") + " · UTF-8 text",ink)
+                        ChildParagraph(java.io.File(root,id).length().toString() + " bytes · " + sections.size + " reading sections",ink)
+                        Text("Reading position",color = ink,fontFamily = DisplayFontFamily,fontSize = 20.sp)
+                        androidx.compose.material3.LinearProgressIndicator(progress = (position+1).toFloat()/sections.size,modifier = Modifier.fillMaxWidth(),color = accent)
+                        ChildParagraph("Section " + (position+1) + " of " + sections.size + " · position, not mastery",ink)
+                        Button(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,3)) },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Continue reading") }
+                        OutlinedButton(onClick = { move(0); vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,3)) },modifier = Modifier.fillMaxWidth()) { Text("Read from the beginning") }
+                        OutlinedTextField(jumpQuery,{ jumpQuery = it.filter { c -> c in '0'..'9' }.take(7) },label = { Text("Go to section (1–" + sections.size + ")") },singleLine = true,modifier = Modifier.fillMaxWidth())
+                        val jump = jumpQuery.toIntOrNull()?.takeIf { it in 1..sections.size }
+                        OutlinedButton(enabled = jump != null,onClick = { jump?.let { move(it-1); vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,3)) } },modifier = Modifier.fillMaxWidth()) { Text("Open selected section") }
+                        Text("Opening passage",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                        SelectionContainer { ChildParagraph(sections.first().take(480),ink) }
+                        TextButton(onClick = { importTitle = volumeTitle; importAuthor = author; importLanguage = bookLanguage; editingMetadata = !editingMetadata }) { Text(if (editingMetadata) "Cancel metadata edits" else "Edit volume record") }
+                        if (editingMetadata) {
+                            OutlinedTextField(importTitle,{ importTitle = it.take(160) },label = { Text("Title") },modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(importAuthor,{ importAuthor = it.take(160) },label = { Text("Author") },modifier = Modifier.fillMaxWidth())
+                            StudioLanguagePicker("Reading language",languages.firstOrNull { it.code == importLanguage }?.name ?: "Not specified",languages,"Not specified",ink,accent) { importLanguage = it }
+                            Button(enabled = importTitle.isNotBlank(),onClick = {
+                                if (store.edit().putString(id + ":title",importTitle.trim()).putString(id + ":author",importAuthor.trim()).putString(id + ":language",importLanguage).commit()) {
+                                    title = importTitle.trim(); author = importAuthor.trim(); bookLanguage = importLanguage; editingMetadata = false
+                                } else message = "The volume record could not be saved."
+                            }) { Text("Save volume record") }
+                        }
+                        ChildParagraph("Plain-text files have reading sections rather than verified chapter metadata. Language settings guide dictionary lookup.",ink)
+                    }
                     TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, id, 6)) }) { Text("Highlights and notes") }
                     TextButton(onClick = { confirmRemoval = true }) { Text("Remove from library") }
                     if (message.isNotEmpty()) ChildParagraph(message, ink)
@@ -231,7 +264,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                     }) { Text(if (position.toString() in savedSections) "Remove bookmark" else "Bookmark section") }
                     TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, id, 6)) }) { Text("Highlights and notes") }
                     TextButton(onClick = {
-                        vm.openChild(ChildPage(ChildKind.READING_LIBRARY, sections[position], index = 4))
+                        vm.openChild(ChildPage(ChildKind.READING_LIBRARY, sections[position], index = 4,sourceCode = bookLanguage))
                     }) { Text("Explore this passage") }
                     TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 5)) }) {
                         Text("Look up selected text")

@@ -22,10 +22,12 @@ struct ReadingLibraryForm: View {
     @State private var importAuthor = ""
     @State private var importLanguage = ""
     @State private var importing = false
+    @State private var editingMetadata = false
+    @State private var jumpQuery = ""
 
     private struct Book: Codable, Identifiable {
         let id: UUID
-        let title: String
+        var title: String
         var position = 0
         var bookmarks: Set<Int> = []
         var sectionNotes: [Int: String]?
@@ -171,7 +173,7 @@ struct ReadingLibraryForm: View {
         if route.index == 6 {
             sectionNotes(book, position: position)
         } else if route.index == 2 {
-            Button("Continue reading") { open(book, index: 3) }.buttonStyle(.borderedProminent)
+            volumeRecord(book,position:position)
             Button("Highlights and notes") { open(book, index: 6) }
             Button("Remove from library", role: .destructive) { confirmRemoval = true }
                 .confirmationDialog("Remove this document?", isPresented: $confirmRemoval, titleVisibility: .visible) {
@@ -202,10 +204,55 @@ struct ReadingLibraryForm: View {
             }
             Button("Highlights and notes") { open(book, index: 6) }
             Button("Explore this passage") {
-                vm.openChild(ChildPage(kind: .readingLibrary, key: sections[position], index: 4))
+                vm.openChild(ChildPage(kind: .readingLibrary, key: sections[position], index: 4,sourceCode:book.language))
             }
             Button("Look up selected text") { vm.openChild(ChildPage(kind: .translationStudio, index: 5)) }
         }
+    }
+
+    private func volumeRecord(_ book: Book,position: Int) -> some View {
+        VStack(alignment:.leading,spacing:10) {
+            Text("THE VOLUME RECORD").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text(book.author.flatMap { $0.isEmpty ? nil : $0 } ?? "Author not recorded").font(.lexiconLong(16))
+            Text((languages.first { $0.code == book.language }?.name ?? "Language not specified") + " · UTF-8 text").font(.lexiconBody(13))
+            Text("\(sections.count) reading sections").font(.lexiconBody(13))
+            Text("Reading position").font(.lexiconDisplay(20))
+            ProgressView(value:Double(position+1),total:Double(sections.count)).tint(p.primary)
+            Text("Section \(position+1) of \(sections.count) · position, not mastery").font(.lexiconLong(15))
+            Button("Continue reading") { open(book,index:3) }.buttonStyle(.borderedProminent)
+            Button("Read from the beginning") { update(book,position:0); open(book,index:3) }.buttonStyle(.bordered)
+            TextField("Go to section (1–\(sections.count))",text:$jumpQuery).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
+                .onChange(of:jumpQuery) { value in jumpQuery = String(value.filter { "0123456789".contains($0) }.prefix(7)) }
+            let jump = Int(jumpQuery).flatMap { (1...sections.count).contains($0) ? $0 : nil }
+            Button("Open selected section") {
+                if let jump { update(book,position:jump-1); open(book,index:3) }
+            }.buttonStyle(.bordered).disabled(jump == nil)
+            Text("Opening passage").font(.lexiconDisplay(22))
+            Text(String(sections.first?.prefix(480) ?? "")).font(.lexiconLong(16)).textSelection(.enabled)
+            Button(editingMetadata ? "Cancel metadata edits" : "Edit volume record") {
+                importTitle = book.title; importAuthor = book.author ?? ""; importLanguage = book.language ?? ""; editingMetadata.toggle()
+            }
+            if editingMetadata {
+                TextField("Title",text:$importTitle).textFieldStyle(.roundedBorder)
+                    .onChange(of:importTitle) { value in importTitle = boundedEditorText(value,limit:160) }
+                TextField("Author",text:$importAuthor).textFieldStyle(.roundedBorder)
+                    .onChange(of:importAuthor) { value in importAuthor = boundedEditorText(value,limit:160) }
+                Picker("Reading language",selection:$importLanguage) {
+                    Text("Not specified").tag("")
+                    ForEach(languages) { item in Text(item.name).tag(item.code) }
+                }.pickerStyle(.menu)
+                Button("Save volume record") {
+                    guard let index = books.firstIndex(where:{ $0.id == book.id }) else { return }
+                    books[index].title = importTitle.trimmingCharacters(in:.whitespacesAndNewlines)
+                    books[index].author = importAuthor.trimmingCharacters(in:.whitespacesAndNewlines)
+                    books[index].language = importLanguage
+                    save(); editingMetadata = false
+                }.buttonStyle(.borderedProminent).disabled(importTitle.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            }
+            Text("Plain-text files have reading sections rather than verified chapter metadata. Language settings guide dictionary lookup.").font(.lexiconLong(14))
+        }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
+            .background(p.card,in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
     }
 
     @ViewBuilder private func sectionNotes(_ book: Book, position: Int) -> some View {
