@@ -2522,7 +2522,7 @@ private fun oldCacheFiles(context:android.content.Context):Pair<List<java.io.Fil
             if(++visited>10000)break
             if(runCatching{child.canonicalFile!=child.absoluteFile}.getOrDefault(true))continue
             if(child.isDirectory)queue.add(child)
-            else if(child.isFile && child.lastModified() in 1 until cutoff)files.add(child)
+            else if(child.isFile && child.lastModified() in 1L until cutoff)files.add(child)
         }
     }
     return files to (queue.isNotEmpty() || visited>=10000)
@@ -2546,7 +2546,7 @@ private fun CacheMaintenanceForm(ink:Color) {
                     if(clear) {
                         val cutoff=System.currentTimeMillis()-86400000L
                         files.forEach{file->
-                            if(file.isFile && file.lastModified() in 1 until cutoff &&
+                            if(file.isFile && file.lastModified() in 1L until cutoff &&
                                 file.canonicalFile==file.absoluteFile && file.delete())removed++
                         }
                     }

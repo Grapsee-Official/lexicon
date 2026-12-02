@@ -714,7 +714,7 @@ private fun ScanReviewForm(vm: LexiconViewModel, draft: ScanDraft, ink: Color, a
     var confirmRestore by remember { mutableStateOf(false) }
     var status by rememberSaveable(draft.id) { mutableStateOf("") }
     var shown by rememberSaveable(draft.id) { mutableStateOf(12) }
-    val original = draft.lines.withIndex().filter { !uncertainOnly || it.value.confidence == null || it.value.confidence < .65f }
+    val original = draft.lines.withIndex().filter { !uncertainOnly || (it.value.confidence ?: 0f) < .65f }
     val from = minOf(field.selection.start, field.selection.end).coerceIn(0, field.text.length)
     val to = maxOf(field.selection.start, field.selection.end).coerceIn(from, field.text.length)
     val selected = field.text.substring(from, to)
