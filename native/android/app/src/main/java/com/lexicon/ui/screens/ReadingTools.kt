@@ -36,6 +36,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import com.google.mlkit.nl.languageid.LanguageIdentification
+import com.google.mlkit.nl.languageid.LanguageIdentificationOptions
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
@@ -59,6 +64,27 @@ import com.lexicon.data.manuscriptSections
 import com.lexicon.data.importReadingText
 import com.lexicon.data.readingDocumentMimeTypes
 import com.lexicon.data.DocumentImportFailure
+
+/** Deliberately bounded, optional local language identification; a hypothesis never changes metadata automatically. */
+private suspend fun readingLanguageHypotheses(text:String):List<Pair<String,Float>> {
+    val sample=text.take(4000).let { if(it.lastOrNull()?.isHighSurrogate()==true) it.dropLast(1) else it }
+    if(sample.count { it.isLetter() } < 40) return emptyList()
+    val client=LanguageIdentification.getClient(LanguageIdentificationOptions.Builder().setConfidenceThreshold(0.20f).build())
+    return try {
+        withTimeoutOrNull(10000L) {
+            suspendCancellableCoroutine<List<Pair<String,Float>>> { continuation ->
+                client.identifyPossibleLanguages(sample)
+                    .addOnSuccessListener { rows ->
+                        val values=rows.filter { it.languageTag != "und" && it.confidence >= 0.20f }
+                            .sortedByDescending { it.confidence }.take(3).map { it.languageTag to it.confidence }
+                        if(continuation.isActive) continuation.resume(values)
+                    }
+                    .addOnFailureListener { if(continuation.isActive) continuation.resume(emptyList()) }
+                    .addOnCanceledListener { if(continuation.isActive) continuation.resume(emptyList()) }
+            }
+        }.orEmpty()
+    } finally { client.close() }
+}
 
 private data class ReadingHighlight(val id:String,val section:Int,val start:Int,val end:Int,val quote:String,val note:String = "") {
     fun matches(text:String):Boolean = start >= 0 && end > start && end <= text.length && text.substring(start,end) == quote
@@ -142,6 +168,8 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
     var importLanguage by rememberSaveable { mutableStateOf(incoming?.source.orEmpty()) }
     var pendingImport by remember(route) { mutableStateOf<Pair<String,com.lexicon.data.ImportedReadingText>?>(null) }
     var importPreviewExpanded by remember(route) { mutableStateOf(false) }
+    var identifyingLanguage by remember(route) { mutableStateOf(false) }
+    var languageSuggestions by remember(route) { mutableStateOf<List<Pair<String,Float>>?>(null) }
     var editingMetadata by rememberSaveable { mutableStateOf(false) }
     var jumpQuery by rememberSaveable { mutableStateOf("") }
     val languages = remember(state.catalogInfo) {
@@ -164,6 +192,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
         if (store.getStringSet("books",emptySet()).orEmpty().size >= 100) { message = "Your reading shelf holds 100 volumes. Remove one before importing another."; return@rememberLauncherForActivityResult }
         pendingImport = null
         importPreviewExpanded = false
+        languageSuggestions = null
         busy = true
         message = ""
         scope.launch {
@@ -242,11 +271,38 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                         OutlinedTextField(importTitle,{ importTitle = it.take(160) },enabled = !busy,label = { Text("Title (optional, defaults to filename)") },modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(importAuthor,{ importAuthor = it.take(160) },enabled = !busy,label = { Text("Author (if known)") },modifier = Modifier.fillMaxWidth())
                         if (!busy) StudioLanguagePicker("Text language",languages.firstOrNull { it.code == importLanguage }?.name ?: "Not specified",languages,"Not specified",ink,accent) { importLanguage = it }
-                        ChildParagraph("Language is supplied by you. No automatic book-language detection is currently available.",ink)
+                        ChildParagraph("Choose the reading language yourself, or request a local language suggestion from the extracted text.",ink)
+                        val sample = incoming?.text ?: pendingImport?.second?.text
+                        if (sample != null) {
+                            OutlinedButton(enabled = !busy && !identifyingLanguage,onClick = {
+                                identifyingLanguage = true; languageSuggestions = null
+                                scope.launch {
+                                    try {
+                                        languageSuggestions = readingLanguageHypotheses(sample)
+                                    } catch (error:kotlinx.coroutines.CancellationException) { throw error }
+                                    catch (_:Exception) { languageSuggestions = emptyList() }
+                                    finally { identifyingLanguage = false }
+                                }
+                            },modifier=Modifier.fillMaxWidth()) { Text("Suggest language on this device") }
+                            if (identifyingLanguage) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                            languageSuggestions?.let { suggestions ->
+                                if(suggestions.isEmpty()) ChildParagraph("No reliable suggestion. Choose the language manually.",ink)
+                                else {
+                                    ChildParagraph("These are estimates from the first 4,000 text units. Choose one only if it matches the volume.",ink)
+                                    suggestions.forEach { (code,confidence) ->
+                                        val choice=languages.firstOrNull { it.code.equals(code,true) }
+                                        val name=choice?.name ?: java.util.Locale.forLanguageTag(code).getDisplayLanguage(java.util.Locale.getDefault()).ifBlank { code }
+                                        TextButton(enabled=choice != null,onClick={ if(choice != null) importLanguage=choice.code }) {
+                                            Text(name+" · "+(confidence*100).toInt()+"% model confidence"+if(choice==null) " · Not listed" else if(importLanguage==choice.code) " · Selected" else "")
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                     ChildParagraph("Destination: your personal reading shelf · " + store.getStringSet("books",emptySet()).orEmpty().size + " of 100 volumes",ink)
                     if (incoming != null) {
-                        Button(enabled = !busy, onClick = {
+                        Button(enabled = !busy && !identifyingLanguage, onClick = {
                             val title = importTitle.trim().ifBlank { incoming.name.take(160) }
                             val author = importAuthor.trim()
                             val language = importLanguage
@@ -277,7 +333,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                         if (document.text.length > 2000) TextButton(onClick = { importPreviewExpanded = !importPreviewExpanded }) {
                             Text(if (importPreviewExpanded) "Show shorter preview" else "Read the entire extracted text")
                         }
-                        Button(enabled = !busy,onClick = {
+                        Button(enabled = !busy && !identifyingLanguage,onClick = {
                             val selectedTitle = importTitle.trim().ifBlank { filename }
                             val selectedAuthor = importAuthor.trim()
                             val selectedLanguage = importLanguage
@@ -294,7 +350,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                                 }.onFailure { message = "The reading copy could not be saved. Your extracted text is still available to retry." }
                             }
                         },modifier = Modifier.fillMaxWidth()) { Text("Keep reviewed volume") }
-                        TextButton(enabled = !busy,onClick = { pendingImport = null; importPreviewExpanded = false; message = "Import cancelled. No volume was created." }) { Text("Discard import") }
+                        TextButton(enabled = !busy && !identifyingLanguage,onClick = { pendingImport = null; importPreviewExpanded = false; languageSuggestions = null; message = "Import cancelled. No volume was created." }) { Text("Discard import") }
                     }
                     if (busy) { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()); ChildParagraph("Preparing your reading copy…",ink) }
                     if (message.isNotEmpty()) ChildParagraph(message,ink)

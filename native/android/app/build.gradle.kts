@@ -103,6 +103,8 @@ dependencies {
 
     // Bundled Latin-script OCR: no image upload or model download at runtime.
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Bundled language identification; no model download or network permission.
+    implementation("com.google.mlkit:language-id:17.0.6")
 
     debugImplementation(libs.androidx.ui.tooling)
 

@@ -5,6 +5,21 @@ import NaturalLanguage
 import PDFKit
 import Vision
 
+private struct ReadingLanguageHypothesis: Identifiable {
+    let code:String
+    let confidence:Double
+    var id:String { code }
+}
+private func readingLanguageHypotheses(_ text:String) -> [ReadingLanguageHypothesis] {
+    let sample=boundedEditorText(text,limit:4000)
+    guard sample.unicodeScalars.filter({CharacterSet.letters.contains($0)}).count >= 40 else { return [] }
+    let recognizer=NLLanguageRecognizer()
+    recognizer.processString(sample)
+    return recognizer.languageHypotheses(withMaximum:3)
+        .filter { $0.key != .undetermined && $0.value >= 0.20 }
+        .map { ReadingLanguageHypothesis(code:$0.key.rawValue,confidence:$0.value) }
+        .sorted { $0.confidence > $1.confidence }
+}
 struct ReadingLibraryForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
     @Environment(\.colorScheme) private var scheme
@@ -32,6 +47,8 @@ struct ReadingLibraryForm: View {
     @State private var pendingImport: ImportedReadingText?
     @State private var pendingFilename = ""
     @State private var importPreviewExpanded = false
+    @State private var languageSuggestions: [ReadingLanguageHypothesis]?
+    @State private var identifyingLanguage = false
     @State private var editingMetadata = false
     @State private var jumpQuery = ""
     @State private var readingSelection = NSRange(location:0,length:0)
@@ -173,14 +190,41 @@ struct ReadingLibraryForm: View {
                     Text("Not specified").tag("")
                     ForEach(languages) { item in Text(item.name).tag(item.code) }
                 }.pickerStyle(.menu)
-                Text("Language is supplied by you. No automatic book-language detection is currently available.").font(.lexiconLong(14))
+                Text("Choose the reading language yourself, or request a local language suggestion from the extracted text.").font(.lexiconLong(14))
+                if let sample=incoming?.text ?? pendingImport?.text {
+                    Button("Suggest language on this device") {
+                        identifyingLanguage=true; languageSuggestions=nil
+                        DispatchQueue.global(qos:.userInitiated).async {
+                            let suggestions=readingLanguageHypotheses(sample)
+                            DispatchQueue.main.async {
+                                identifyingLanguage=false
+                                guard vm.childPage == route else { return }
+                                languageSuggestions=suggestions
+                            }
+                        }
+                    }.buttonStyle(.bordered).disabled(identifyingLanguage || importing)
+                    if identifyingLanguage { ProgressView("Reading language…") }
+                    if let suggestions=languageSuggestions {
+                        if suggestions.isEmpty { Text("No reliable suggestion. Choose the language manually.").font(.lexiconLong(14)) }
+                        else {
+                            Text("These are estimates from the first 4,000 text units. Choose one only if it matches the volume.").font(.lexiconLong(14))
+                            ForEach(suggestions) { suggestion in
+                                let choice=languages.first { $0.code.caseInsensitiveCompare(suggestion.code) == .orderedSame }
+                                let name=choice?.name ?? Locale.current.localizedString(forLanguageCode:suggestion.code) ?? suggestion.code
+                                Button(name + " · \(Int(suggestion.confidence*100))% model confidence" + (choice == nil ? " · Not listed" : importLanguage == choice?.code ? " · Selected" : "")) {
+                                    if let choice { importLanguage=choice.code }
+                                }.disabled(choice == nil)
+                            }
+                        }
+                    }
+                }
             }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
                 .background(p.card,in:RoundedRectangle(cornerRadius:12))
                 .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
                 .disabled(importing)
             Text("Destination: your personal reading shelf · \(books.count) of 100 volumes").font(.lexiconLong(15))
             if let incoming {
-                Button("Keep original in reading library") { keepOriginal(incoming) }.buttonStyle(.borderedProminent).disabled(importing)
+                Button("Keep original in reading library") { keepOriginal(incoming) }.buttonStyle(.borderedProminent).disabled(importing || identifyingLanguage)
             } else if let document = pendingImport {
                 Text("THE ACQUISITION LEAF").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
                 TranslationWorkshopArtwork(motif: .sealedVolume)
@@ -201,10 +245,10 @@ struct ReadingLibraryForm: View {
                         pendingImport = nil
                         open(book,index:2)
                     } catch { message = "The reading copy could not be saved. Your extracted text is still available to retry." }
-                }.buttonStyle(.borderedProminent).disabled(importing)
+                }.buttonStyle(.borderedProminent).disabled(importing || identifyingLanguage)
                 Button("Discard import",role:.destructive) {
-                    pendingImport = nil; importPreviewExpanded = false; message = "Import cancelled. No volume was created."
-                }.buttonStyle(.bordered).disabled(importing)
+                    pendingImport = nil; importPreviewExpanded = false; languageSuggestions = nil; message = "Import cancelled. No volume was created."
+                }.buttonStyle(.bordered).disabled(importing || identifyingLanguage)
             } else {
                 Button("Choose text or PDF") { choosing = true }.buttonStyle(.borderedProminent).disabled(importing || books.count >= 100)
             }
@@ -614,7 +658,7 @@ struct ReadingLibraryForm: View {
         guard !importing else { return }
         guard books.count < 100 else { message = "Your reading shelf holds 100 volumes."; return }
         guard case .success(let url) = result else { message = "No document was imported."; return }
-        message = ""; importing = true; pendingImport = nil; importPreviewExpanded = false
+        message = ""; importing = true; pendingImport = nil; importPreviewExpanded = false; languageSuggestions = nil
         DispatchQueue.global(qos:.userInitiated).async {
             let loaded = Result<ImportedReadingText,Error> { try importReadingText(url) }
             DispatchQueue.main.async {
