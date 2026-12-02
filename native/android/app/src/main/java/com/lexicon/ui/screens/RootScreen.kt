@@ -465,6 +465,14 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     val rule = if (state.isDark) DarkChipBorder else OldWoodGold.copy(alpha = .32f)
     val context = LocalContext.current
     var languageQuery by rememberSaveable { mutableStateOf("") }
+    var languageEntryQuery by rememberSaveable { mutableStateOf("") }
+    var languageEntryScope by rememberSaveable { mutableStateOf("Words") }
+    var languageEntryLimit by rememberSaveable { mutableStateOf(50) }
+    val entrySearch = remember(page.key,page.kind,languageEntryQuery,languageEntryScope,languageEntryLimit,state.catalogInfo) {
+        if (page.kind == ChildKind.LANGUAGE && page.index >= 0 && catalogLanguage != null && languageEntryQuery.isNotBlank())
+            vm.searchCatalogLanguage(page.key,languageEntryQuery,languageEntryScope,languageEntryLimit)
+        else emptyList()
+    }
     var atlasFilter by rememberSaveable { mutableStateOf("All languages") }
     var offlineAvailabilityFilter by rememberSaveable { mutableStateOf("All languages") }
     var familyFilter by rememberSaveable { mutableStateOf("All families") }
@@ -1179,12 +1187,37 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     item { row("Offline library and integrity checks",null,true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 2)) } }
                 } else if (catalogLanguage != null) {
                     item { row("Offline pack details", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key, -1)) } }
-                    if (catalogWords.isEmpty()) item { ChildParagraph("No entries are available on this page.", ink) }
-                    else item { ChildParagraph("Entries " + (page.index + 1) + "–" + (page.index + catalogWords.size) + " of " + catalogLanguage.wordCount, ink) }
-                    catalogWords.forEach { entry -> item { row(entry.word, entry.definitions.firstOrNull(), true) { vm.openWord(entry) } } }
-                    if (page.index > 0) item { row("First page", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key)) } }
-                    if (catalogWords.isNotEmpty() && page.index.toLong() + catalogWords.size < catalogLanguage.wordCount) item {
-                        row("Next page", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key, page.index + catalogWords.size)) }
+                    item {
+                        Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(languageEntryQuery,{ languageEntryQuery = it.take(256); languageEntryLimit = 50 },
+                                label = { Text("Search within " + catalogLanguage.name) },singleLine = true,modifier = Modifier.fillMaxWidth())
+                            StudioLanguagePicker("Search field",languageEntryScope,listOf("Words","Meanings","Examples").map { StudioLanguage(it,it) },"",ink,accent) {
+                                languageEntryScope = it; languageEntryLimit = 50
+                            }
+                            if (languageEntryQuery.isNotBlank()) {
+                                ChildParagraph("Showing " + entrySearch.size + " matching records from this language only.",ink)
+                                TextButton(onClick = { languageEntryQuery = ""; languageEntryLimit = 50 }) { Text("Return to alphabetical browsing") }
+                            }
+                        }
+                    }
+                    if (languageEntryQuery.isNotBlank()) {
+                        if (entrySearch.isEmpty()) item { ChildParagraph("No matching records in this language.",ink) }
+                        entrySearch.forEach { entry -> item(key = "language-search:" + entry.id) {
+                            row(entry.word,entry.definitions.firstOrNull(),true) { vm.openWord(entry) }
+                        } }
+                        if (entrySearch.size == languageEntryLimit && languageEntryLimit < 1000) item {
+                            row("Show more matches",null,true) { languageEntryLimit = (languageEntryLimit + 50).coerceAtMost(1000) }
+                        }
+                        if (entrySearch.size == 1000) item { ChildParagraph("Showing the first 1,000 matches. Narrow the search for additional precision.",ink) }
+                    } else {
+                        if (catalogWords.isEmpty()) item { ChildParagraph("No entries are available on this page.", ink) }
+                        else item { ChildParagraph("Entries " + (page.index + 1) + "–" + (page.index + catalogWords.size) + " of " + catalogLanguage.wordCount, ink) }
+                        catalogWords.forEach { entry -> item { row(entry.word, entry.definitions.firstOrNull(), true) { vm.openWord(entry) } } }
+                        if (page.index > 0) item { row("Previous page",null,true) { vm.openChild(ChildPage(ChildKind.LANGUAGE,page.key,(page.index-100).coerceAtLeast(0))) } }
+                        if (page.index > 100) item { row("First page", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key)) } }
+                        if (catalogWords.isNotEmpty() && page.index.toLong() + catalogWords.size < catalogLanguage.wordCount) item {
+                            row("Next page", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key, page.index + catalogWords.size)) }
+                        }
                     }
                 } else {
                 item { row("Offline pack details", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key, -1)) } }

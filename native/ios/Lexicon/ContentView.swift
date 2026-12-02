@@ -1245,17 +1245,40 @@ private struct ChildReadingScreen: View {
             link("Offline library and integrity checks") { vm.openChild(ChildPage(kind:.languages,index:2)) }
         } else if let language = catalogLanguage {
             link("Offline pack details") { vm.openChild(ChildPage(kind: .language, key: page.key, index: -1)) }
-            let words = vm.catalogWords(page.key, offset: page.index, limit: 100)
-            if words.isEmpty { paragraph("No entries are available on this page.") }
-            else { paragraph("Entries \(page.index + 1)–\(page.index + words.count) of \(language.wordCount)") }
-            ForEach(words) { entry in
-                link(entry.word, entry.definitions.first) { vm.openWord(entry) }
-            }
-            if page.index > 0 {
-                link("First page") { vm.openChild(ChildPage(kind: .language, key: page.key)) }
-            }
-            if !words.isEmpty && page.index + words.count < language.wordCount {
-                link("Next page") { vm.openChild(ChildPage(kind: .language, key: page.key, index: page.index + words.count)) }
+            TextField("Search within " + language.name,text:Binding(get:{filters.languageEntryQuery},set:{
+                filters.languageEntryQuery = boundedEditorText($0,limit:256); filters.languageEntryLimit = 50
+            })).textFieldStyle(.roundedBorder)
+            Picker("Search field",selection:Binding(get:{filters.languageEntryScope},set:{
+                filters.languageEntryScope = $0; filters.languageEntryLimit = 50
+            })) {
+                ForEach(["Words","Meanings","Examples"],id:\.self) { Text($0).tag($0) }
+            }.pickerStyle(.menu)
+            if !filters.languageEntryQuery.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+                let matches = vm.searchCatalogLanguage(page.key,query:filters.languageEntryQuery,scope:filters.languageEntryScope,limit:filters.languageEntryLimit)
+                paragraph("Showing \(matches.count) matching records from this language only.")
+                Button("Return to alphabetical browsing") { filters.languageEntryQuery = ""; filters.languageEntryLimit = 50 }
+                if matches.isEmpty { paragraph("No matching records in this language.") }
+                ForEach(matches) { entry in link(entry.word,entry.definitions.first) { vm.openWord(entry) } }
+                if matches.count == filters.languageEntryLimit && filters.languageEntryLimit < 1000 {
+                    Button("Show more matches") { filters.languageEntryLimit = min(1000,filters.languageEntryLimit+50) }
+                }
+                if matches.count == 1000 { paragraph("Showing the first 1,000 matches. Narrow the search for additional precision.") }
+            } else {
+                let words = vm.catalogWords(page.key, offset: page.index, limit: 100)
+                if words.isEmpty { paragraph("No entries are available on this page.") }
+                else { paragraph("Entries \(page.index + 1)–\(page.index + words.count) of \(language.wordCount)") }
+                ForEach(words) { entry in
+                    link(entry.word, entry.definitions.first) { vm.openWord(entry) }
+                }
+                if page.index > 0 {
+                    link("Previous page") { vm.openChild(ChildPage(kind:.language,key:page.key,index:max(0,page.index-100))) }
+                }
+                if page.index > 100 {
+                    link("First page") { vm.openChild(ChildPage(kind: .language, key: page.key)) }
+                }
+                if !words.isEmpty && page.index + words.count < language.wordCount {
+                    link("Next page") { vm.openChild(ChildPage(kind: .language, key: page.key, index: page.index + words.count)) }
+                }
             }
         } else {
             link("Offline pack details") { vm.openChild(ChildPage(kind: .language, key: page.key, index: -1)) }

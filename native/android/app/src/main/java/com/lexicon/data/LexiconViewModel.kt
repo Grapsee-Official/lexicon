@@ -409,6 +409,13 @@ class LexiconViewModel : ViewModel() {
     fun catalogWords(code: String, offset: Int, limit: Int = 100): List<WordEntry> =
         catalog?.browse(code, offset, limit).orEmpty()
 
+    fun searchCatalogLanguage(code:String,query:String,scope:String,limit:Int): List<WordEntry> {
+        val reader = catalog ?: return emptyList()
+        val language = reader.info.languages.firstOrNull { it.code == code } ?: return emptyList()
+        if (query.isBlank() || scope !in setOf("Words","Meanings","Examples")) return emptyList()
+        return reader.search(query,scope,language.name,limit.coerceIn(1,1000))
+    }
+
     fun wordSources(word: WordEntry): List<String> = catalog?.sources(word.id).orEmpty()
 
     fun lookupCategoryTerm(term: String) = submitSearch(term, dictionaryLookup = true)
