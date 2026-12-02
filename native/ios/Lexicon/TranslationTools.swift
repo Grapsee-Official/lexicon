@@ -1703,6 +1703,55 @@ struct SelectedTextCompanionForm: View {
 }
 
 /// The paired leaves stay selectable and reflow vertically on small screens.
+private struct TranslationPageArtwork: View {
+    @Environment(\.colorScheme) private var scheme
+    var marginalia = false
+
+    var body: some View {
+        let p = lexiconPalette(scheme)
+        Canvas { context, size in
+            let scale = min(size.width / 216, size.height / 128)
+            let origin = CGPoint(x: (size.width - 216 * scale) / 2, y: (size.height - 128 * scale) / 2)
+            let wash = Path(ellipseIn: CGRect(x: origin.x + 3 * scale, y: origin.y + 19 * scale,
+                                              width: 210 * scale, height: 94 * scale))
+            context.fill(wash, with: .color(p.accent.opacity(0.10)))
+            let strokes: [[CGPoint]] = marginalia ? [
+                [CGPoint(x: 41, y: 19), CGPoint(x: 153, y: 19), CGPoint(x: 153, y: 106), CGPoint(x: 41, y: 106), CGPoint(x: 41, y: 19)],
+                [CGPoint(x: 64, y: 20), CGPoint(x: 64, y: 106)],
+                [CGPoint(x: 77, y: 39), CGPoint(x: 135, y: 39)],
+                [CGPoint(x: 77, y: 51), CGPoint(x: 135, y: 51)],
+                [CGPoint(x: 77, y: 63), CGPoint(x: 118, y: 63)],
+                [CGPoint(x: 77, y: 75), CGPoint(x: 105, y: 75)],
+                [CGPoint(x: 118, y: 95), CGPoint(x: 124, y: 76), CGPoint(x: 174, y: 31), CGPoint(x: 185, y: 29), CGPoint(x: 187, y: 40), CGPoint(x: 137, y: 88), CGPoint(x: 118, y: 95)],
+                [CGPoint(x: 124, y: 76), CGPoint(x: 137, y: 88)],
+                [CGPoint(x: 169, y: 36), CGPoint(x: 181, y: 46)],
+                [CGPoint(x: 118, y: 95), CGPoint(x: 129, y: 91)]
+            ] : [
+                [CGPoint(x: 16, y: 32), CGPoint(x: 42, y: 22), CGPoint(x: 78, y: 27), CGPoint(x: 107, y: 42), CGPoint(x: 136, y: 27), CGPoint(x: 172, y: 22), CGPoint(x: 200, y: 32), CGPoint(x: 200, y: 96), CGPoint(x: 169, y: 88), CGPoint(x: 136, y: 92), CGPoint(x: 107, y: 106), CGPoint(x: 78, y: 92), CGPoint(x: 45, y: 88), CGPoint(x: 16, y: 96), CGPoint(x: 16, y: 32)],
+                [CGPoint(x: 107, y: 42), CGPoint(x: 107, y: 106)],
+                [CGPoint(x: 27, y: 47), CGPoint(x: 47, y: 39), CGPoint(x: 72, y: 42), CGPoint(x: 94, y: 52)],
+                [CGPoint(x: 27, y: 58), CGPoint(x: 47, y: 50), CGPoint(x: 72, y: 53), CGPoint(x: 94, y: 63)],
+                [CGPoint(x: 27, y: 69), CGPoint(x: 47, y: 61), CGPoint(x: 72, y: 64), CGPoint(x: 94, y: 74)],
+                [CGPoint(x: 120, y: 52), CGPoint(x: 144, y: 42), CGPoint(x: 169, y: 39), CGPoint(x: 189, y: 47)],
+                [CGPoint(x: 120, y: 63), CGPoint(x: 144, y: 53), CGPoint(x: 169, y: 50), CGPoint(x: 189, y: 58)],
+                [CGPoint(x: 120, y: 74), CGPoint(x: 144, y: 64), CGPoint(x: 169, y: 61), CGPoint(x: 189, y: 69)],
+                [CGPoint(x: 164, y: 23), CGPoint(x: 164, y: 54), CGPoint(x: 171, y: 49), CGPoint(x: 178, y: 56), CGPoint(x: 178, y: 25)]
+            ]
+            for (index, points) in strokes.enumerated() {
+                let path = Path { path in
+                    path.addLines(points.map { CGPoint(x: origin.x + $0.x * scale, y: origin.y + $0.y * scale) })
+                }
+                let detail = index == (marginalia ? 6 : 8)
+                if index == 0 || detail { context.fill(path, with: .color(p.card)) }
+                if detail { context.fill(path, with: .color(p.accent.opacity(0.22))) }
+                context.stroke(path, with: .color(p.accent), lineWidth: 1.5 * scale)
+            }
+        }
+        .frame(height: 88)
+        .accessibilityHidden(true)
+    }
+}
+
 struct TranslationResultForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
     @Environment(\.colorScheme) private var scheme
@@ -1724,6 +1773,7 @@ struct TranslationResultForm: View {
     var body: some View {
         let alternatives = translationAlternatives(translation, records: vm.translationsFor(word))
         VStack(alignment: .leading, spacing: 13) {
+            TranslationPageArtwork()
             Text("A BILINGUAL FOLIO").font(.lexiconDisplay(12)).tracking(1.5).foregroundStyle(p.accent)
             if sizeClass == .regular && typeSize < .xLarge {
                 HStack(alignment: .top, spacing: 8) { original; translated }
@@ -1817,11 +1867,12 @@ struct TranslationResultForm: View {
             }.buttonStyle(.bordered)
             TextField("Selected word or phrase", text: Binding(get: { lookupDraft }, set: changeLookup), axis: .vertical)
                 .lineLimit(1...3).textFieldStyle(.roundedBorder)
-            HStack {
+            VStack(alignment: .leading) {
                 Button("Paste") { if let text = UIPasteboard.general.string { changeLookup(text) } }
-                Spacer()
+                    .frame(minHeight: 44)
                 Button("Use entry") { changeLookup(targetLookup ? translation.translated : word.word) }
-            }
+                    .frame(minHeight: 44)
+            }.buttonStyle(.borderless)
             Button("Find dictionary entry", action: find).buttonStyle(.borderedProminent)
                 .disabled(lookupDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             if !lookupTerm.isEmpty && matches.isEmpty { Text("No exact entry in " + lookupLanguage + ".") }
@@ -1864,6 +1915,7 @@ struct TranslationNuanceForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            TranslationPageArtwork(marginalia: true)
             Text("THE SCHOLAR'S MARGINALIA").font(.lexiconDisplay(12)).tracking(1.2).foregroundStyle(p.accent)
             Text(word.word + " · " + studioLanguageName(word.language) + " → " + translation.language).font(.lexiconDisplay(23))
             Text("Words may share a meaning without being interchangeable. Compare the exact equivalents recorded for this entry.").font(.lexiconLong(15))

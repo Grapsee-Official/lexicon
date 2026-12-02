@@ -283,6 +283,53 @@ private fun CorrespondenceArtwork(accent: Color, paper: Color, rule: Color) {
 }
 
 @Composable
+private fun TranslationPageArtwork(accent: Color, paper: Color, marginalia: Boolean = false) {
+    val strokes = remember(marginalia) {
+        if (marginalia) listOf(
+            listOf(Offset(41f, 19f), Offset(153f, 19f), Offset(153f, 106f), Offset(41f, 106f), Offset(41f, 19f)),
+            listOf(Offset(64f, 20f), Offset(64f, 106f)),
+            listOf(Offset(77f, 39f), Offset(135f, 39f)),
+            listOf(Offset(77f, 51f), Offset(135f, 51f)),
+            listOf(Offset(77f, 63f), Offset(118f, 63f)),
+            listOf(Offset(77f, 75f), Offset(105f, 75f)),
+            listOf(Offset(118f, 95f), Offset(124f, 76f), Offset(174f, 31f), Offset(185f, 29f), Offset(187f, 40f), Offset(137f, 88f), Offset(118f, 95f)),
+            listOf(Offset(124f, 76f), Offset(137f, 88f)),
+            listOf(Offset(169f, 36f), Offset(181f, 46f)),
+            listOf(Offset(118f, 95f), Offset(129f, 91f))
+        ) else listOf(
+            listOf(Offset(16f, 32f), Offset(42f, 22f), Offset(78f, 27f), Offset(107f, 42f), Offset(136f, 27f), Offset(172f, 22f), Offset(200f, 32f), Offset(200f, 96f), Offset(169f, 88f), Offset(136f, 92f), Offset(107f, 106f), Offset(78f, 92f), Offset(45f, 88f), Offset(16f, 96f), Offset(16f, 32f)),
+            listOf(Offset(107f, 42f), Offset(107f, 106f)),
+            listOf(Offset(27f, 47f), Offset(47f, 39f), Offset(72f, 42f), Offset(94f, 52f)),
+            listOf(Offset(27f, 58f), Offset(47f, 50f), Offset(72f, 53f), Offset(94f, 63f)),
+            listOf(Offset(27f, 69f), Offset(47f, 61f), Offset(72f, 64f), Offset(94f, 74f)),
+            listOf(Offset(120f, 52f), Offset(144f, 42f), Offset(169f, 39f), Offset(189f, 47f)),
+            listOf(Offset(120f, 63f), Offset(144f, 53f), Offset(169f, 50f), Offset(189f, 58f)),
+            listOf(Offset(120f, 74f), Offset(144f, 64f), Offset(169f, 61f), Offset(189f, 69f)),
+            listOf(Offset(164f, 23f), Offset(164f, 54f), Offset(171f, 49f), Offset(178f, 56f), Offset(178f, 25f))
+        )
+    }
+    Canvas(Modifier.fillMaxWidth().height(88.dp)) {
+        val scale = minOf(size.width / 216f, size.height / 128f)
+        val origin = Offset((size.width - 216f * scale) / 2, (size.height - 128f * scale) / 2)
+        drawOval(accent.copy(alpha = .10f), origin + Offset(3f, 19f) * scale, Size(210f * scale, 94f * scale))
+        strokes.forEachIndexed { index, points ->
+            val path = Path().apply {
+                val first = origin + points.first() * scale
+                moveTo(first.x, first.y)
+                points.drop(1).forEach { point ->
+                    val next = origin + point * scale
+                    lineTo(next.x, next.y)
+                }
+            }
+            val detail = index == if (marginalia) 6 else 8
+            if (index == 0 || detail) drawPath(path, paper)
+            if (detail) drawPath(path, accent.copy(alpha = .22f))
+            drawPath(path, accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f * scale))
+        }
+    }
+}
+
+@Composable
 internal fun StudioLanguagePicker(label: String, current: String, languages: List<StudioLanguage>, auto: String,
                                  ink: Color, accent: Color, select: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
@@ -1493,6 +1540,7 @@ internal fun TranslationResultForm(vm: LexiconViewModel, word: WordEntry, transl
         copied = label
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        TranslationPageArtwork(accent, card)
         Text("A BILINGUAL FOLIO", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.5.sp)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val original: @Composable (Modifier) -> Unit = { modifier ->
@@ -1555,9 +1603,12 @@ internal fun TranslationResultForm(vm: LexiconViewModel, word: WordEntry, transl
             OutlinedButton(onClick = { targetLookup = !targetLookup; lookupTerm = "" }) { Text("Look up in $lookupLanguage · Change") }
             OutlinedTextField(lookupDraft, { lookupDraft = it.take(256); lookupTerm = "" },
                 label = { Text("Selected word or phrase") }, modifier = Modifier.fillMaxWidth(), maxLines = 3)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column {
                 TextButton(onClick = { clipboard.getText()?.text?.let { lookupDraft = it.take(256); lookupTerm = "" } }) { Text("Paste") }
-                TextButton(onClick = { lookupDraft = if (targetLookup) translation.translated else word.word; lookupTerm = "" }) { Text("Use entry") }
+                TextButton(onClick = {
+                    lookupDraft = (if (targetLookup) translation.translated else word.word).take(256)
+                    lookupTerm = ""
+                }) { Text("Use entry") }
             }
             Button(onClick = { lookupTerm = lookupDraft.trim() }, enabled = lookupDraft.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Find dictionary entry") }
             if (lookupTerm.isNotBlank() && matches.isEmpty()) ChildParagraph("No exact entry in $lookupLanguage.", ink)
@@ -1609,6 +1660,7 @@ internal fun TranslationNuanceForm(vm: LexiconViewModel, word: WordEntry, transl
         if (rows.isEmpty()) null else group.copy(records = rows)
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TranslationPageArtwork(accent, card, marginalia = true)
         Text("THE SCHOLAR'S MARGINALIA", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.2.sp)
         Text(word.word + " · " + studioLanguageName(word.language) + " → " + translation.language,
             fontFamily = DisplayFontFamily, fontSize = 23.sp, color = ink)

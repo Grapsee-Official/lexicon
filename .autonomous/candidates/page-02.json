@@ -1,0 +1,12 @@
+{
+  "id": "page-02",
+  "files": {
+    "native/android/app/src/main/java/com/lexicon/ui/screens/TranslationTools.kt": "bdd4c0f09142d773dab2c1cc589a9ae38a227c5c9df22ca8741924fcb28c72fe",
+    "native/ios/Lexicon/TranslationTools.swift": "4378daea942b18019f4275a73f425c6a95d8415073e44ce93441f77044e7e6ae"
+  },
+  "evidence": [
+    "Theme-aware open-book Canvas artwork on the native result screen.",
+    "Lookup controls stack on compact widths. Both lookup paths honor the same 256-character input limit.",
+    "Routes retained for alternatives, dictionary entries, sources and handoff. Native verification pending."
+  ]
+}
