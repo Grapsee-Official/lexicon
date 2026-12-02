@@ -778,7 +778,8 @@ private val engravingScenes = mapOf(
     107 to EngravingScene("d",listOf(EngravingPlacement("folio",78f,28f,266f,211f),EngravingPlacement("quill",360f,8f,121f,222f),EngravingPlacement("bookmarkRibbon",493f,25f,100f,202f))),
     108 to EngravingScene("w",listOf(EngravingPlacement("bookIndex",78f,18f,243f,224f),EngravingPlacement("globe",351f,19f,208f,218f),EngravingPlacement("compass",534f,121f,88f,88f))),
     109 to EngravingScene("d",listOf(EngravingPlacement("quotationSlip",57f,35f,259f,208f),EngravingPlacement("botanicalTwin",344f,7f,193f,235f),EngravingPlacement("quill",527f,10f,86f,191f))),
-    110 to EngravingScene("d",listOf(EngravingPlacement("bookIndex",65f,13f,233f,229f),EngravingPlacement("ledger",307f,30f,217f,211f),EngravingPlacement("libraryStamp",512f,132f,102f,106f)))
+    110 to EngravingScene("d",listOf(EngravingPlacement("bookIndex",65f,13f,233f,229f),EngravingPlacement("ledger",307f,30f,217f,211f),EngravingPlacement("libraryStamp",512f,132f,102f,106f))),
+    111 to EngravingScene("d",listOf(EngravingPlacement("cardPacket",74f,27f,230f,213f),EngravingPlacement("hourglass",325f,12f,140f,228f),EngravingPlacement("bookmarkRibbon",504f,12f,89f,221f)))
 )
 private val engravingDay = mapOf("ink" to Color(0xFF554937), "paper" to Color(0xFFE8D9B7), "light" to Color(0xFFF6EDD4), "shade" to Color(0xFFD2C5A8), "leather" to Color(0xFF7D5D4B), "wood" to Color(0xFFAA8259), "sage" to Color(0xFF87977A), "leaf" to Color(0xFF536C51), "gold" to Color(0xFFB99A65), "rose" to Color(0xFFB87567), "sky" to Color(0xFFA6B9B7), "stone" to Color(0xFFC2AC88), "muted" to Color(0xFF8D806A), "flame" to Color(0xFFE1BD77))
 private val engravingNight = mapOf("ink" to Color(0xFF978D7B), "paper" to Color(0xFF726C61), "light" to Color(0xFFD5C69D), "shade" to Color(0xFF253443), "leather" to Color(0xFF513F43), "wood" to Color(0xFF665345), "sage" to Color(0xFF445D53), "leaf" to Color(0xFF6F8C76), "gold" to Color(0xFFBE9A5B), "rose" to Color(0xFF8B5E59), "sky" to Color(0xFF384E62), "stone" to Color(0xFF746E67), "muted" to Color(0xFF6F7774), "flame" to Color(0xFFE9BF76))
@@ -808,7 +809,7 @@ internal fun heritageScene(page: ChildPage): Int = when (page.kind) {
         first + if(page.kind == ChildKind.WORD_PASSAGE) 1 else 0
     }
     ChildKind.SOURCES -> 101
-    ChildKind.PRACTICE -> when(page.index) { 1 -> 43; 2 -> 102; else -> 42 }
+    ChildKind.PRACTICE -> when(page.index) { 1 -> 43; 2 -> 102; 3 -> 111; else -> 42 }
     ChildKind.STUDY_LIST -> when (page.index) { 1 -> 44; 2 -> 45; 3 -> 46; else -> 50 }
     ChildKind.COLLECTION -> when (page.index) { 2 -> 48; 1 -> 75; 3 -> 104; 4 -> 87; else -> if(page.key == "Favorites") 103 else 47 }
     ChildKind.NOTE_EDITOR -> 49

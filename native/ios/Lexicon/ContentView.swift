@@ -365,7 +365,7 @@ private struct ChildReadingScreen: View {
             case 3: return "Personal Study Plan"
             default: return list?.title ?? "Study list"
             }
-        case .practice: return (1...2).contains(page.index) ? "Review Session" : "Flashcards & Practice"
+        case .practice: return page.index == 3 ? "Daily Review Desk" : (1...2).contains(page.index) ? "Review Session" : "Flashcards & Practice"
         case .template: return template?.title ?? "Template"
         case .templateDraft: return "Write from template"
         case .history: return page.index == 1 ? "Activity History" : "Search history"
@@ -669,7 +669,8 @@ private struct ChildReadingScreen: View {
         case .studyList:
             if (1...3).contains(page.index) { LearningTools(mode: page.index) } else { studyContent }
         case .practice:
-            if (1...2).contains(page.index) {
+            if page.index == 3 { ReviewStudyList(listId:"",ids:vm.studyLists.flatMap(\.wordIds),dueOnly:true,preferredCode:page.sourceCode,acrossVolumes:true) }
+            else if (1...2).contains(page.index) {
                 if let list { ReviewStudyList(listId:list.id,ids:list.wordIds,dueOnly:page.index == 2,preferredCode:page.sourceCode) }
                 else { paragraph("This study list no longer exists.") }
             } else { practiceContent }

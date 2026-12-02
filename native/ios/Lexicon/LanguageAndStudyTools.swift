@@ -353,6 +353,9 @@ struct ReviewStudyList: View {
     let ids:[String]
     let dueOnly:Bool
     var preferredCode:String? = nil
+    var acrossVolumes = false
+    @State private var beyondGoal = false
+    @State private var discard = false
     @State private var queue:[String] = []
     @State private var started = false
     @State private var restored = false
@@ -362,7 +365,7 @@ struct ReviewStudyList: View {
     @State private var filterDue = false
     @State private var now = Date()
     private var p:LexiconPalette { lexiconPalette(scheme) }
-    private var key:String { "lexora.learning.session." + listId + "." + String(dueOnly) + (preferredCode.map { "." + $0 } ?? "") }
+    private var key:String { (acrossVolumes ? "lexora.learning.session.all-volumes." : "lexora.learning.session." + listId + ".") + String(dueOnly) + (preferredCode.map { "." + $0 } ?? "") }
     private var available:[String] {
         var seen = Set<String>()
         return ids.filter { id in
@@ -372,11 +375,11 @@ struct ReviewStudyList: View {
         }
     }
     private var eligible:[String] {
-        available.filter { !filterDue || RecallJournal.due($0,now:now) }.sorted { lhs,rhs in
-            let l = RecallJournal.record(lhs)?.due ?? .distantPast
-            let r = RecallJournal.record(rhs)?.due ?? .distantPast
-            return l == r ? (ids.firstIndex(of:lhs) ?? 0) < (ids.firstIndex(of:rhs) ?? 0) : l < r
+        let rows = available.enumerated().compactMap { index,id -> (String,Date,Int)? in
+            let due = RecallJournal.record(id)?.due ?? .distantPast
+            return !filterDue || due <= now ? (id,due,index) : nil
         }
+        return rows.sorted { $0.1 == $1.1 ? $0.2 < $1.2 : $0.1 < $1.1 }.map { $0.0 }
     }
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
@@ -387,11 +390,17 @@ struct ReviewStudyList: View {
                 Text("Return to words whose meanings you wish to keep. The review uses your own confidence ratings, not a timed examination.").font(.lexiconLong(16))
                 Toggle("Only words due for review",isOn:$filterDue)
                 Text("\(eligible.count) available · \(Set(ids).count-available.count) outside scope, unavailable or without definitions").font(.lexiconLong(15))
-                let goal = UserDefaults.standard.object(forKey:"lexora.learning.daily-goal") as? Int ?? 10
-                let limit = min(50,max(1,goal))
+                let goal = min(50,max(1,vm.todayGoalWords))
+                let day = Calendar.current.startOfDay(for:now)
+                let reviewed = available.filter { id in RecallJournal.record(id).map { $0.last >= day && $0.last <= now } ?? false }.count
+                let limit = acrossVolumes && !beyondGoal ? max(0,goal-reviewed) : goal
+                if acrossVolumes {
+                    Text("Across all study volumes · each word appears once. \\(reviewed) distinct words reviewed today of \\(goal).").font(.lexiconLong(15))
+                    Toggle("Continue beyond today’s target",isOn:$beyondGoal)
+                }
                 Button("Begin up to \(min(limit,eligible.count)) leaves") {
                     save(Array(eligible.prefix(limit))); started = true; completed = 0; remembered = 0; status = ""
-                }.buttonStyle(.borderedProminent).disabled(eligible.isEmpty || vm.catalogLoading)
+                }.buttonStyle(.borderedProminent).disabled(eligible.isEmpty || limit == 0 || vm.catalogLoading)
                 Button("Refresh due words") { now = Date() }
             } else if queue.isEmpty {
                 Text("The desk is quiet again").font(.lexiconDisplay(25))
@@ -400,13 +409,23 @@ struct ReviewStudyList: View {
                 Button("Choose another review") { started = false; now = Date() }.buttonStyle(.borderedProminent)
             } else if let id = queue.first {
                 Text("\(queue.count) leaves remaining in this visit").font(.lexiconBody(13)).foregroundStyle(p.accent)
+                if acrossVolumes {
+                    let volumes = vm.studyLists.filter { $0.wordIds.contains(id) }.map(\.title)
+                    if !volumes.isEmpty { Text("From: " + volumes.prefix(3).joined(separator:" · ") + (volumes.count > 3 ? " · and \(volumes.count-3) more" : "")).font(.lexiconLong(14)) }
+                }
                 if let entry = vm.resolveWord(id), !entry.definitions.isEmpty {
                     RecallLeaf(entry:entry,practiceWords:Array(available.prefix(100)).compactMap { vm.resolveWord($0) }) { rating in
                         guard queue.first == id, RecallJournal.rate(id,rating) else { return false }
-                        save(Array(queue.dropFirst())); completed += 1; if rating == 2 { remembered += 1 }; return true
+                        save(Array(queue.dropFirst())); completed += 1; now = Date(); if rating == 2 { remembered += 1 }; return true
                     }.id(id)
                 } else { Text("This entry is not currently available for recall.").font(.lexiconLong(15)) }
                 Button("Leave this word for another visit") { save(Array(queue.dropFirst())) }
+                if discard {
+                    Text("Discard only the remaining queue? Previously recorded ratings are retained.").font(.lexiconLong(15))
+                    Button("Discard remaining queue",role:.destructive) { save([]);started = false;discard = false;now = Date() }
+                    Button("Keep reviewing") { discard = false }
+                } else { Button("Start a different review") { discard = true } }
+                Button("Close the desk and resume later") { vm.navigateBack() }
                 Text("The remaining queue is saved on this device. Review does not change the older ordered-list completion counter.").font(.lexiconLong(14))
             }
             if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
@@ -501,6 +520,7 @@ struct LearningTools: View {
             ProgressView(value:Double(min(reviewedToday,vm.todayGoalWords)),total:Double(max(1,vm.todayGoalWords))).tint(p.accent)
             Text("\(dueIds.count) words due or awaiting first review. Suggested next visit: \(min(remainingGoal,dueIds.count)) words.").font(.lexiconLong(16))
             if remainingGoal == 0 { Text("Your chosen target has been met. You may stop or continue without pressure.").font(.lexiconLong(15)) }
+            Button("Review across all study volumes") { vm.openChild(ChildPage(kind:.practice,index:3,sourceCode:preferred.isEmpty ? nil : preferred)) }.buttonStyle(.borderedProminent).disabled(eligible.isEmpty)
             Text("Return to a study volume").font(.lexiconDisplay(22))
             if ranked.allSatisfy({ $0.1 == 0 }) { Text("No matching words are due. Return later or explore your study lists.").font(.lexiconLong(15)) }
             ForEach(Array(ranked.enumerated()),id:\.offset) { _,row in

@@ -316,13 +316,13 @@ internal fun FirstPracticeLeaf(vm:LexiconViewModel,list:com.lexicon.data.StudyLi
 }
 
 @Composable
-internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,ink:Color,accent:Color,card:Color,rule:Color,dueOnly:Boolean = false,preferredCode:String? = null) {
+internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,ink:Color,accent:Color,card:Color,rule:Color,dueOnly:Boolean = false,preferredCode:String? = null,acrossVolumes:Boolean = false) {
     val context = LocalContext.current
     val state by vm.uiState.collectAsStateWithLifecycle()
     val journal = remember(context) { RecallJournal(context) }
     val store = remember(context) { context.getSharedPreferences("learning_recall",android.content.Context.MODE_PRIVATE) }
     val oldStore = remember(context) { context.getSharedPreferences("learning_sessions",android.content.Context.MODE_PRIVATE) }
-    val sessionKey = "session:" + listId + ":" + dueOnly + (preferredCode?.takeIf { it.isNotBlank() }?.let { ":" + it } ?: "")
+    val sessionKey = (if (acrossVolumes) "session:all-volumes:" else "session:" + listId + ":") + dueOnly + (preferredCode?.takeIf { it.isNotBlank() }?.let { ":" + it } ?: "")
     val available = remember(ids,state.catalogInfo,preferredCode) {
         ids.distinct().filter { id -> vm.resolveWord(id)?.let { word ->
             word.definitions.isNotEmpty() && (preferredCode.isNullOrBlank() || learningLanguageCode(word.language,state.catalogInfo?.languages.orEmpty().map { it.code to it.name }) == preferredCode)
@@ -339,9 +339,16 @@ internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,
     var status by rememberSaveable(sessionKey) { mutableStateOf("") }
     var filterDue by rememberSaveable(sessionKey) { mutableStateOf(dueOnly) }
     var refresh by remember { mutableStateOf(0) }
-    val eligible = remember(available,filterDue,refresh) {
-        available.filter { !filterDue || journal.due(it) }.sortedWith(compareBy<String> { journal.record(it)?.due ?: Long.MIN_VALUE }.thenBy { ids.indexOf(it) })
+    val records = remember(available,refresh,completed) { available.associateWith { journal.record(it) } }
+    val today = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0) }.timeInMillis
+    val reviewedToday = records.values.count { it != null && it.last >= today && it.last <= System.currentTimeMillis() }
+    val remaining = (state.todayGoalWords.coerceIn(1,50) - reviewedToday).coerceAtLeast(0)
+    val eligible = remember(available,filterDue,refresh,records) {
+        val now = System.currentTimeMillis()
+        available.filter { !filterDue || (records[it]?.due ?: Long.MIN_VALUE) <= now }
+            .sortedBy { records[it]?.due ?: Long.MIN_VALUE }
     }
+    var beyondGoal by rememberSaveable(sessionKey) { mutableStateOf(false) }
     fun save(next:List<String>):Boolean {
         if (!store.edit().putString(sessionKey,org.json.JSONArray(next).toString()).commit()) { status = "Unable to save review position."; return false }
         queue = ArrayList(next); return true
@@ -357,8 +364,16 @@ internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,
                 Text("Only words due for review",color = ink)
             }
             ChildParagraph(eligible.size.toString() + " available · " + (ids.distinct().size-available.size) + " outside scope, unavailable or without definitions",ink)
-            val limit = context.getSharedPreferences("learning",android.content.Context.MODE_PRIVATE).getInt("dailyGoal",10).coerceIn(1,50)
-            Button(enabled = eligible.isNotEmpty() && !state.catalogLoading,onClick = {
+            val goal = state.todayGoalWords.coerceIn(1,50)
+            val limit = if(acrossVolumes && !beyondGoal) remaining else goal
+            if(acrossVolumes) {
+                ChildParagraph("Across all study volumes · each word appears once. " + reviewedToday + " distinct words reviewed today of " + goal + ".",ink)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Checkbox(checked = beyondGoal,onCheckedChange = { beyondGoal = it })
+                    Text("Continue beyond today’s target",color = ink)
+                }
+            }
+            Button(enabled = eligible.isNotEmpty() && limit > 0 && !state.catalogLoading,onClick = {
                 if (save(eligible.take(limit))) { started = true; completed = 0; remembered = 0; status = "" }
             },modifier = Modifier.fillMaxWidth()) { Text("Begin up to " + minOf(limit,eligible.size) + " leaves") }
             TextButton(onClick = { refresh++ }) { Text("Refresh due words") }
@@ -371,6 +386,10 @@ internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,
             val id = queue.first()
             val entry = vm.resolveWord(id)
             ChildParagraph(queue.size.toString() + " leaves remaining in this visit",accent)
+            if(acrossVolumes) {
+                val volumes = state.studyLists.filter { id in it.wordIds }.map { it.title }
+                if(volumes.isNotEmpty()) ChildParagraph("From: " + volumes.take(3).joinToString(" · ") + if(volumes.size > 3) " · and " + (volumes.size-3) + " more" else "",ink)
+            }
             if (entry == null || entry.definitions.isEmpty()) {
                 ChildParagraph("This entry is not currently available for recall.",ink)
                 OutlinedButton(onClick = { save(queue.drop(1)) }) { Text("Leave this word for another visit") }
@@ -385,6 +404,12 @@ internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,
                 }
                 TextButton(onClick = { save(queue.drop(1)) }) { Text("Leave this word for another visit") }
             }
+            var discard by rememberSaveable(sessionKey) { mutableStateOf(false) }
+            if(discard) {
+                ChildParagraph("Discard only the remaining queue? Previously recorded ratings are retained.",ink)
+                TextButton(onClick = { if(save(emptyList())) { started = false;discard = false;refresh++ } }) { Text("Discard remaining queue") }
+                TextButton(onClick = { discard = false }) { Text("Keep reviewing") }
+            } else TextButton(onClick = { discard = true }) { Text("Start a different review") }
             TextButton(onClick = { vm.navigateBack() }) { Text("Close the desk and resume later") }
             ChildParagraph("The remaining queue is saved on this device. Review does not change the older ordered-list completion counter.",ink)
         }
@@ -506,6 +531,7 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
                 val remainingGoal = (goal-reviewedToday).coerceAtLeast(0)
                 ChildParagraph(dueIds.size.toString() + " words due or awaiting first review. Suggested next visit: " + minOf(remainingGoal,dueIds.size) + " words.",ink)
                 if (remainingGoal == 0) ChildParagraph("Your chosen target has been met. You may stop or continue without pressure.",ink)
+                Button(enabled = eligible.isNotEmpty(),onClick = { vm.openChild(ChildPage(ChildKind.PRACTICE,index = 3,sourceCode = preferred.takeIf { it.isNotBlank() })) },modifier = Modifier.fillMaxWidth()) { Text("Review across all study volumes") }
                 Text("Return to a study volume",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
                 val ranked = state.studyLists.map { list -> list to list.wordIds.distinct().count { it in dueIds } }.sortedByDescending { it.second }
                 ranked.filter { it.second > 0 }.forEach { (list,count) ->
