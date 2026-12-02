@@ -404,12 +404,15 @@ struct ConversationTranslatorForm: View {
             if !voice {
                 Button("Open Live Voice Interpreter") { vm.openChild(ChildPage(kind: .conversation, index: 1)) }.buttonStyle(.bordered)
             } else { Button("Back to conversation") { vm.navigateBack() } }
+            Button("Correspondence archive") { vm.openChild(ChildPage(kind:.conversation,index:2)) }.buttonStyle(.bordered).disabled(microphoneBusy)
             Text("Letters exchanged · " + String(session.turns.count)).font(.lexiconDisplay(22))
             if session.turns.isEmpty { Text("Your letters will be gathered here as you exchange words.").font(.lexiconLong(15)) }
             ForEach(Array(session.turns.enumerated().reversed()), id: \.offset) { _, turn in letter(turn) }
             if !status.isEmpty { Text(status).font(.lexiconBody(13)) }
             if !session.turns.isEmpty {
-                Text("The conversation stays in this app session unless you choose to save or share it.").font(.lexiconLong(14))
+                Text("The conversation stays in this app session unless you explicitly keep an archive snapshot, save a note or share it.").font(.lexiconLong(14))
+                let transcript = conversationNote(session.turns)
+                if transcript.utf16.count > 32000 { Text("This exchange is too long for a portable note. Keep the complete correspondence in the archive instead.").font(.lexiconLong(14)) }
                 Button("Save correspondence") {
                     let note = vm.addNote(category: .personal, title: "Correspondence", body: conversationNote(session.turns))
                     do {
@@ -420,9 +423,9 @@ struct ConversationTranslatorForm: View {
                             source: sources,kind: "Correspondence",saved: true),explicit: true)
                         vm.openChild(ChildPage(kind: .note, key: note.id))
                     }
-                }.buttonStyle(.bordered)
-                Button("Copy correspondence") { UIPasteboard.general.string = conversationNote(session.turns); status = "Correspondence copied." }.buttonStyle(.bordered)
-                ShareLink(item: conversationNote(session.turns)) { Label("Share correspondence", systemImage: "square.and.arrow.up") }.buttonStyle(.bordered)
+                }.buttonStyle(.bordered).disabled(transcript.utf16.count > 32000)
+                Button("Copy correspondence") { UIPasteboard.general.string = transcript; status = "Correspondence copied." }.buttonStyle(.bordered).disabled(transcript.utf16.count > 262144)
+                if transcript.utf16.count <= 262144 { ShareLink(item: transcript) { Label("Share correspondence", systemImage: "square.and.arrow.up") }.buttonStyle(.bordered) }
                 Button("Clear correspondence", role: .destructive) { confirm = true }
             }
         }.foregroundStyle(p.foreground).tint(p.primary)
@@ -2783,3 +2786,111 @@ private struct DevicePassageTranslationForm: View {
     }
 }
 #endif
+
+
+private struct SavedCorrespondence: Codable, Identifiable {
+    let id:String
+    let title:String
+    let savedAt:Date
+    let session:ConversationSession
+    var valid:Bool {
+        UUID(uuidString:id) != nil && !title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && title.utf16.count <= 160 &&
+        !session.first.isEmpty && !session.second.isEmpty && session.first != session.second &&
+        session.first.utf16.count <= 40 && session.second.utf16.count <= 40 && (0...1).contains(session.speaker) &&
+        session.draft.utf16.count <= 4096 && session.turns.count <= conversationTurnLimit &&
+        session.turns.allSatisfy { turn in
+            (0...1).contains(turn.speaker) && !turn.original.isEmpty && turn.original.utf16.count <= 4096 &&
+            !turn.translated.isEmpty && turn.translated.utf16.count <= 16384 && turn.sense.utf16.count <= 16384 &&
+            turn.sourceLanguage.utf16.count <= 160 && turn.targetLanguage.utf16.count <= 160 &&
+            turn.wordId.utf16.count <= 1024 && turn.translationId.utf16.count <= 65536
+        }
+    }
+}
+private enum CorrespondenceShelf {
+    private struct Archive: Codable { let version:Int; let records:[SavedCorrespondence] }
+    private static let maxBytes = 16*1024*1024
+    private static func file(create:Bool) throws -> URL {
+        guard let base=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask).first else { throw CocoaError(.fileNoSuchFile) }
+        var root=base.appendingPathComponent("CorrespondenceShelf",isDirectory:true)
+        if create {
+            try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
+            var values=URLResourceValues()
+            values.isExcludedFromBackup=true
+            try root.setResourceValues(values)
+        }
+        return root.appendingPathComponent("archive.json")
+    }
+    static func load()->[SavedCorrespondence]? {
+        do {
+            let url=try file(create:false)
+            guard FileManager.default.fileExists(atPath:url.path) else { return [] }
+            let handle=try FileHandle(forReadingFrom:url)
+            defer { try? handle.close() }
+            guard let bytes=try handle.read(upToCount:maxBytes+1),bytes.count <= maxBytes else { return nil }
+            let archive=try JSONDecoder().decode(Archive.self,from:bytes)
+            guard archive.version == 1,archive.records.count <= 20,archive.records.allSatisfy(\.valid),
+                Set(archive.records.map(\.id)).count == archive.records.count else { return nil }
+            return archive.records
+        } catch { return nil }
+    }
+    static func write(_ rows:[SavedCorrespondence])->Bool {
+        do {
+            guard rows.count <= 20,rows.allSatisfy(\.valid),Set(rows.map(\.id)).count == rows.count else { return false }
+            let bytes=try JSONEncoder().encode(Archive(version:1,records:rows))
+            guard bytes.count <= maxBytes else { return false }
+            try bytes.write(to:file(create:true),options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication])
+            return true
+        } catch { return false }
+    }
+}
+
+struct CorrespondenceArchive: View {
+    @EnvironmentObject private var vm:LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    @State private var records=CorrespondenceShelf.load()
+    @State private var title=""
+    @State private var query=""
+    @State private var status=""
+    @State private var pending:SavedCorrespondence?
+    @State private var removing=false
+    private var p:LexiconPalette { lexiconPalette(scheme) }
+    var body:some View {
+        VStack(alignment:.leading,spacing:12) {
+            TranslationWorkshopArtwork(motif:.archive)
+            Text("LETTERS KEPT UNDER SEAL").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text("Keep a complete private snapshot of exchanged turns, the language direction and any unfinished letter. These snapshots are excluded from device backup and are saved only when you choose.").font(.lexiconLong(15))
+            if let rows=records {
+                Text("\(rows.count) of 20 volumes · 16 MiB total storage limit").font(.lexiconLong(14))
+                TextField("Correspondence title",text:Binding(get:{title},set:{title=boundedEditorText($0,limit:160)})).textFieldStyle(.roundedBorder)
+                Button("Keep current correspondence") {
+                    let row=SavedCorrespondence(id:UUID().uuidString,title:title.trimmingCharacters(in:.whitespacesAndNewlines),savedAt:Date(),session:vm.conversation)
+                    let next=[row]+rows
+                    if CorrespondenceShelf.write(next) { records=next;title="";status="Correspondence kept in the archive." }
+                    else { status="The snapshot could not be saved within the archive limits. No existing volume was removed." }
+                }.buttonStyle(.borderedProminent).disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || rows.count >= 20 || (vm.conversation.turns.isEmpty && vm.conversation.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty))
+                TextField("Find kept correspondence",text:Binding(get:{query},set:{query=boundedEditorText($0,limit:160)})).textFieldStyle(.roundedBorder)
+                ForEach(rows.filter { query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || $0.title.localizedCaseInsensitiveContains(query) }) { row in
+                    VStack(alignment:.leading,spacing:5) {
+                        Text(row.title).font(.lexiconDisplay(23))
+                        Text("\(row.session.turns.count) turns · \(row.session.first) / \(row.session.second) · "+row.savedAt.formatted(date:.abbreviated,time:.shortened)).font(.lexiconLong(14))
+                        Button("Resume a copy"){removing=false;pending=row}
+                        Button("Remove snapshot",role:.destructive){removing=true;pending=row}
+                    }.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:12))
+                        .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
+                }
+                if let row=pending {
+                    Text(removing ? "Remove "+row.title+" from the private archive? Other notes and the current exchange remain unchanged." : "Resume "+row.title+"? This replaces the current in-memory exchange. The saved snapshot remains unchanged.").font(.lexiconLong(15))
+                    Button(removing ? "Confirm removal" : "Confirm resume",role:removing ? .destructive : nil) {
+                        if removing {
+                            let next=rows.filter{$0.id != row.id}
+                            if CorrespondenceShelf.write(next){records=next;status="Snapshot removed."}else{status="Unable to remove the snapshot."}
+                            pending=nil
+                        }else{vm.conversation=row.session;pending=nil;vm.navigateBack()}
+                    }.buttonStyle(.borderedProminent)
+                    Button("Cancel"){pending=nil}
+                }
+            } else { Text("The archive cannot be read. Existing stored data has not been overwritten.").font(.lexiconLong(15)) }
+            if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
+        }.foregroundStyle(p.foreground).tint(p.primary)
+    }
+}

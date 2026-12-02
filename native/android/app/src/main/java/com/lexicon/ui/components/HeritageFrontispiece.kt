@@ -681,7 +681,8 @@ private val engravingScenes = mapOf(
     84 to EngravingScene("d",listOf(EngravingPlacement("folio",88f,22f,265f,219f), EngravingPlacement("letter",366f,71f,210f,167f), EngravingPlacement("wax",491f,9f,109f,108f))),
     85 to EngravingScene("l",listOf(EngravingPlacement("gate",218f,17f,212f,227f), EngravingPlacement("books",35f,105f,164f,139f), EngravingPlacement("tree",470f,17f,137f,221f))),
     86 to EngravingScene("d",listOf(EngravingPlacement("folio",91f,29f,283f,210f), EngravingPlacement("specimen",365f,10f,177f,232f), EngravingPlacement("quill",529f,19f,75f,181f))),
-    87 to EngravingScene("d",listOf(EngravingPlacement("books",58f,54f,253f,190f), EngravingPlacement("letter",336f,52f,239f,185f), EngravingPlacement("wax",450f,8f,125f,102f)))
+    87 to EngravingScene("d",listOf(EngravingPlacement("books",58f,54f,253f,190f), EngravingPlacement("letter",336f,52f,239f,185f), EngravingPlacement("wax",450f,8f,125f,102f))),
+    88 to EngravingScene("d",listOf(EngravingPlacement("chest",65f,50f,260f,194f),EngravingPlacement("letter",330f,71f,251f,168f),EngravingPlacement("key",497f,12f,101f,110f)))
 )
 private val engravingDay = mapOf("ink" to Color(0xFF554937), "paper" to Color(0xFFE8D9B7), "light" to Color(0xFFF6EDD4), "shade" to Color(0xFFD2C5A8), "leather" to Color(0xFF7D5D4B), "wood" to Color(0xFFAA8259), "sage" to Color(0xFF87977A), "leaf" to Color(0xFF536C51), "gold" to Color(0xFFB99A65), "rose" to Color(0xFFB87567), "sky" to Color(0xFFA6B9B7), "stone" to Color(0xFFC2AC88), "muted" to Color(0xFF8D806A), "flame" to Color(0xFFE1BD77))
 private val engravingNight = mapOf("ink" to Color(0xFF978D7B), "paper" to Color(0xFF726C61), "light" to Color(0xFFD5C69D), "shade" to Color(0xFF253443), "leather" to Color(0xFF513F43), "wood" to Color(0xFF665345), "sage" to Color(0xFF445D53), "leaf" to Color(0xFF6F8C76), "gold" to Color(0xFFBE9A5B), "rose" to Color(0xFF8B5E59), "sky" to Color(0xFF384E62), "stone" to Color(0xFF746E67), "muted" to Color(0xFF6F7774), "flame" to Color(0xFFE9BF76))
@@ -689,7 +690,7 @@ private val engravingNight = mapOf("ink" to Color(0xFF978D7B), "paper" to Color(
 internal fun heritageScene(page: ChildPage): Int = when (page.kind) {
     ChildKind.TRANSLATION_STUDIO -> when (page.index) { 0 -> 1; 1 -> 6; 2 -> 7; 3 -> 8; 4 -> 10; 5 -> 11; 6 -> 12; 7 -> 9; 8 -> 68; 9 -> 69; else -> 1 }
     ChildKind.TRANSLATION -> when (page.index) { 1 -> 3; 2 -> 13; else -> 2 }
-    ChildKind.CONVERSATION -> if (page.index == 1) 5 else 4
+    ChildKind.CONVERSATION -> if (page.index == 2) 88 else if (page.index == 1) 5 else 4
     ChildKind.WRITING_STUDIO -> when (page.index) { 1 -> 16; 2 -> 17; 3 -> 18; 4 -> 19; 5 -> 20; 6 -> 21; else -> 14 }
     ChildKind.DRAFT_EDITOR -> 15
     ChildKind.READING_LIBRARY -> when (page.index) { 1 -> 23; 2 -> 24; 3 -> 25; 4 -> 26; 5 -> 27; 6 -> 28; 7 -> 29; else -> 22 }

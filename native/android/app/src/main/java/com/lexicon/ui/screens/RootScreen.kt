@@ -296,7 +296,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             else -> "Writing Studio"
         }
         ChildKind.DRAFT_EDITOR -> "Draft Editor"
-        ChildKind.CONVERSATION -> if (page.index == 1) "Live Voice Interpreter" else "Conversation Translator"
+        ChildKind.CONVERSATION -> when(page.index) { 1 -> "Live Voice Interpreter"; 2 -> "Correspondence Archive"; else -> "Conversation Translator" }
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
             1 -> "Camera Translator"
             2 -> "Scan Review"
@@ -332,7 +332,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.SETTINGS, ChildKind.ONBOARDING -> ""
         ChildKind.READING_LIBRARY -> if (page.index == 0) "Your books and documents" else ""
         ChildKind.WRITING_STUDIO, ChildKind.DRAFT_EDITOR -> "A quiet place to write"
-        ChildKind.CONVERSATION -> if (page.index == 1) "Speak, review, and choose an equivalent" else "An exchange of words, letter by letter."
+        ChildKind.CONVERSATION -> when(page.index) { 1 -> "Speak, review, and choose an equivalent"; 2 -> "Letters kept under seal"; else -> "An exchange of words, letter by letter." }
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
             0 -> "Two languages, one quiet desk."
             3 -> "A private shelf for your manuscripts"
@@ -1029,7 +1029,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 item { WritingStudioDesk(vm, ink, accent, card, rule) }
             }
             ChildKind.DRAFT_EDITOR -> item { WritingDraftForm(vm, page, ink, accent, card, rule) }
-            ChildKind.CONVERSATION -> item { ConversationTranslator(vm, ink, accent, card, rule, voice = page.index == 1) }
+            ChildKind.CONVERSATION -> item { if (page.index == 2) CorrespondenceArchive(vm,ink,accent,card,rule) else ConversationTranslator(vm, ink, accent, card, rule, voice = page.index == 1) }
             ChildKind.TRANSLATION_STUDIO -> if (page.index == 6) {
                 item { ShareInboxForm(vm, page, ink, accent, card, rule) }
             } else if (page.index == 5) {

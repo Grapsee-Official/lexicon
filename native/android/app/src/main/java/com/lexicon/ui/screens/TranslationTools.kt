@@ -52,6 +52,7 @@ import com.lexicon.data.translationAlternatives
 import com.lexicon.data.translationSenseGroups
 import com.lexicon.data.translationMatchesQuery
 import com.lexicon.data.ConversationSession
+import com.lexicon.data.ConversationTurn
 import com.lexicon.data.CONVERSATION_TURN_LIMIT
 import com.lexicon.data.acceptConversationTurn
 import com.lexicon.data.conversationNote
@@ -482,6 +483,7 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
         }
         if (!voice) OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.CONVERSATION, index = 1)) }, modifier = Modifier.fillMaxWidth()) { Text("Open Live Voice Interpreter") }
         else TextButton(onClick = { vm.navigateBack() }) { Text("Back to conversation") }
+        OutlinedButton(enabled = !microphoneBusy,onClick = { vm.openChild(ChildPage(ChildKind.CONVERSATION,index = 2)) },modifier = Modifier.fillMaxWidth()) { Text("Correspondence archive") }
         Text("Letters exchanged · " + session.turns.size, color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
         if (session.turns.isEmpty()) ChildParagraph("Your letters will be gathered here as you exchange words.", ink)
         session.turns.asReversed().forEach { turn ->
@@ -508,9 +510,11 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
         }
         if (status.isNotBlank()) ChildParagraph(status, ink)
         if (session.turns.isNotEmpty()) {
-            ChildParagraph("The conversation stays in this app session unless you choose to save or share it.", ink)
-            OutlinedButton(onClick = {
-                vm.addNote(NoteCategory.PERSONAL, "Correspondence", conversationNote(session.turns)).let {
+            ChildParagraph("The conversation stays in this app session unless you explicitly keep an archive snapshot, save a note or share it.", ink)
+            val transcript = remember(session.turns) { conversationNote(session.turns) }
+            if (transcript.length > 32000) ChildParagraph("This exchange is too long for a portable note. Keep the complete correspondence in the archive instead.",ink)
+            OutlinedButton(enabled = transcript.length <= 32000,onClick = {
+                vm.addNote(NoteCategory.PERSONAL, "Correspondence", transcript).let {
                     recordTranslationHistory(context,TranslationHistoryItem(it.id,"Correspondence","note",
                         session.turns.map { turn -> turn.targetLanguage }.distinct().joinToString(" / "),
                         session.turns.size.toString() + " saved turns",System.currentTimeMillis(),
@@ -518,10 +522,10 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
                     vm.openChild(ChildPage(ChildKind.NOTE, it.id))
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("Save correspondence") }
-            OutlinedButton(onClick = { clipboard.setText(AnnotatedString(conversationNote(session.turns))); status = "Correspondence copied." }, modifier = Modifier.fillMaxWidth()) { Text("Copy correspondence") }
-            OutlinedButton(onClick = {
+            OutlinedButton(enabled = transcript.length <= 262144,onClick = { clipboard.setText(AnnotatedString(transcript)); status = "Correspondence copied." }, modifier = Modifier.fillMaxWidth()) { Text("Copy correspondence") }
+            OutlinedButton(enabled = transcript.length <= 262144,onClick = {
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"; putExtra(Intent.EXTRA_TEXT, conversationNote(session.turns))
+                    type = "text/plain"; putExtra(Intent.EXTRA_TEXT, transcript)
                 }, "Share correspondence"))
             }, modifier = Modifier.fillMaxWidth()) { Text("Share correspondence") }
             TextButton(onClick = { confirm = true }) { Text("Clear correspondence") }
@@ -2298,5 +2302,127 @@ internal fun TranslationWorkshopArtwork(motif: TranslationMotif, accent: Color, 
             }
             drawPath(path, accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6f * scale))
         }
+    }
+}
+
+
+private data class SavedCorrespondence(val id:String,val title:String,val savedAt:Long,val session:ConversationSession)
+private class CorrespondenceShelf(context:android.content.Context) {
+    private val root = File(context.noBackupFilesDir,"correspondence-shelf")
+    private val file = android.util.AtomicFile(File(root,"archive.json"))
+    private val maxBytes = 16*1024*1024
+    private fun valid(row:SavedCorrespondence):Boolean {
+        val session = row.session
+        return row.id.matches(Regex("[A-Za-z0-9-]{1,100}")) && row.title.isNotBlank() && row.title.length <= 160 &&
+            session.first.isNotBlank() && session.second.isNotBlank() && session.first != session.second &&
+            session.first.length <= 40 && session.second.length <= 40 && session.speaker in 0..1 &&
+            session.draft.length <= 4096 && session.turns.size <= CONVERSATION_TURN_LIMIT &&
+            session.turns.all { it.speaker in 0..1 && it.original.isNotBlank() && it.original.length <= 4096 &&
+                it.translated.isNotBlank() && it.translated.length <= 16384 && it.sense.length <= 16384 &&
+                it.sourceLanguage.length <= 160 && it.targetLanguage.length <= 160 &&
+                it.wordId.length <= 1024 && it.translationId.length <= 65536 }
+    }
+    fun load():List<SavedCorrespondence>? = runCatching {
+        if (!file.baseFile.exists() && !File(file.baseFile.path+".bak").exists()) return@runCatching emptyList()
+        val bytes = file.openRead().use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(16384)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                require(output.size()+n <= maxBytes)
+                output.write(buffer,0,n)
+            }
+            output.toByteArray()
+        }
+        val json = org.json.JSONObject(Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString())
+        require(json.getInt("version") == 1)
+        val records = json.getJSONArray("records")
+        require(records.length() <= 20)
+        (0 until records.length()).map { n ->
+            val item = records.getJSONObject(n)
+            val value = item.getJSONObject("session")
+            val turns = value.getJSONArray("turns")
+            require(turns.length() <= CONVERSATION_TURN_LIMIT)
+            SavedCorrespondence(item.getString("id"),item.getString("title"),item.getLong("savedAt"),
+                ConversationSession(value.getString("first"),value.getString("second"),value.getInt("speaker"),
+                    value.getString("draft"),value.getBoolean("autoAdvance"),value.getBoolean("autoLookup"),
+                    (0 until turns.length()).map { j -> turns.getJSONObject(j).let { turn ->
+                        ConversationTurn(turn.getInt("speaker"),turn.getString("sourceLanguage"),turn.getString("original"),
+                            turn.getString("targetLanguage"),turn.getString("translated"),turn.getString("sense"),
+                            turn.getString("wordId"),turn.getString("translationId"),turn.getBoolean("machineTranslated"))
+                    } })).also { require(valid(it)) }
+        }.also { require(it.distinctBy { row -> row.id }.size == it.size) }
+    }.getOrNull()
+    @Synchronized
+    fun write(records:List<SavedCorrespondence>):Boolean = runCatching {
+        require(records.size <= 20 && records.all { valid(it) } && records.distinctBy { it.id }.size == records.size)
+        val rows = org.json.JSONArray()
+        records.forEach { record ->
+            val session = record.session
+            val turns = org.json.JSONArray()
+            session.turns.forEach { turn -> turns.put(org.json.JSONObject().put("speaker",turn.speaker)
+                .put("sourceLanguage",turn.sourceLanguage).put("original",turn.original).put("targetLanguage",turn.targetLanguage)
+                .put("translated",turn.translated).put("sense",turn.sense).put("wordId",turn.wordId)
+                .put("translationId",turn.translationId).put("machineTranslated",turn.machineTranslated)) }
+            rows.put(org.json.JSONObject().put("id",record.id).put("title",record.title).put("savedAt",record.savedAt)
+                .put("session",org.json.JSONObject().put("first",session.first).put("second",session.second)
+                    .put("speaker",session.speaker).put("draft",session.draft).put("autoAdvance",session.autoAdvance)
+                    .put("autoLookup",session.autoLookup).put("turns",turns)))
+        }
+        val bytes = org.json.JSONObject().put("version",1).put("records",rows).toString().toByteArray(Charsets.UTF_8)
+        require(bytes.size <= maxBytes && (root.isDirectory || root.mkdirs()))
+        val stream = file.startWrite()
+        try { stream.write(bytes); file.finishWrite(stream) }
+        catch (error:Exception) { file.failWrite(stream); throw error }
+    }.isSuccess
+}
+
+@Composable
+internal fun CorrespondenceArchive(vm:LexiconViewModel,ink:Color,accent:Color,card:Color,rule:Color) {
+    val context = LocalContext.current
+    val state by vm.uiState.collectAsState()
+    val store = remember(context) { CorrespondenceShelf(context) }
+    var records by remember { mutableStateOf(store.load()) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
+    var status by rememberSaveable { mutableStateOf("") }
+    var pending by remember { mutableStateOf<Pair<String,SavedCorrespondence>?>(null) }
+    val current = state.conversation
+    val format = java.text.DateFormat.getDateTimeInstance()
+    Column(Modifier.fillMaxWidth().padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(TranslationMotif.archive,accent,card)
+        Text("LETTERS KEPT UNDER SEAL",color=accent,fontFamily=DisplayFontFamily,fontSize=12.sp,letterSpacing=1.3.sp)
+        ChildParagraph("Keep a complete private snapshot of exchanged turns, the language direction and any unfinished letter. These snapshots are excluded from device backup and are saved only when you choose.",ink)
+        if (records == null) ChildParagraph("The archive cannot be read. Existing stored data has not been overwritten.",ink)
+        else {
+            ChildParagraph(records.orEmpty().size.toString()+" of 20 volumes · 16 MiB total storage limit",ink)
+            OutlinedTextField(title,{title=it.take(160)},label={Text("Correspondence title")},modifier=Modifier.fillMaxWidth())
+            Button(enabled=title.isNotBlank() && (current.turns.isNotEmpty() || current.draft.isNotBlank()) && records.orEmpty().size < 20,onClick={
+                val snapshot=SavedCorrespondence(UUID.randomUUID().toString(),title.trim(),System.currentTimeMillis(),current)
+                val next=listOf(snapshot)+records.orEmpty()
+                if(store.write(next)){records=next;title="";status="Correspondence kept in the archive."}
+                else status="The snapshot could not be saved within the archive limits. No existing volume was removed."
+            },modifier=Modifier.fillMaxWidth()){Text("Keep current correspondence")}
+            OutlinedTextField(query,{query=it.take(160)},label={Text("Find kept correspondence")},modifier=Modifier.fillMaxWidth())
+            records.orEmpty().filter { it.title.contains(query.trim(),true) }.forEach { row ->
+                Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
+                    verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                    Text(row.title,color=ink,fontFamily=DisplayFontFamily,fontSize=23.sp)
+                    ChildParagraph(row.session.turns.size.toString()+" turns · "+row.session.first+" / "+row.session.second+" · "+format.format(java.util.Date(row.savedAt)),ink)
+                    TextButton(onClick={pending="resume" to row}){Text("Resume a copy")}
+                    TextButton(onClick={pending="remove" to row}){Text("Remove snapshot")}
+                }
+            }
+            pending?.let { (action,row) ->
+                ChildParagraph(if(action=="resume") "Resume "+row.title+"? This replaces the current in-memory exchange. The saved snapshot remains unchanged." else "Remove "+row.title+" from the private archive? Other notes and the current exchange remain unchanged.",ink)
+                Button(onClick={
+                    if(action=="resume"){vm.editConversation{row.session};pending=null;vm.navigateBack()}
+                    else {val next=records.orEmpty().filterNot{it.id==row.id};if(store.write(next)){records=next;status="Snapshot removed."}else status="Unable to remove the snapshot.";pending=null}
+                }){Text(if(action=="resume")"Confirm resume" else "Confirm removal")}
+                TextButton(onClick={pending=null}){Text("Cancel")}
+            }
+        }
+        if(status.isNotBlank()) ChildParagraph(status,ink)
     }
 }

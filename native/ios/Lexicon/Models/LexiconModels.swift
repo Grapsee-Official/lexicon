@@ -421,7 +421,7 @@ func translationMatchesQuery(_ record: WordTranslation, query: String) -> Bool {
 }
 
 
-struct ConversationTurn: Hashable {
+struct ConversationTurn: Hashable, Codable {
     let speaker: Int
     let sourceLanguage: String
     let original: String
@@ -432,7 +432,7 @@ struct ConversationTurn: Hashable {
     let translationId: String
     var machineTranslated = false
 }
-struct ConversationSession: Equatable {
+struct ConversationSession: Equatable, Codable {
     var first = "en"
     var second = "fr"
     var speaker = 0
