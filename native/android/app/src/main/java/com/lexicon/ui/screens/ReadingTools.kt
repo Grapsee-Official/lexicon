@@ -27,7 +27,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -528,7 +527,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
         }
     }
     if (confirmRemoval && id != null) {
-        AlertDialog(
+        InlineConfirmation(
             onDismissRequest = { confirmRemoval = false },
             title = { Text("Remove this document?") },
             text = { Text("The imported copy, reading position, and bookmarks will be removed from Lexora.") },
@@ -986,7 +985,7 @@ private fun BookPassageNotes(vm: LexiconViewModel, id: String, title: String, se
             }
         }
     }
-    if (pendingHighlight != null) AlertDialog(onDismissRequest = { pendingHighlight = null },title = { Text("Remove this highlight?") },
+    if (pendingHighlight != null) InlineConfirmation(onDismissRequest = { pendingHighlight = null },title = { Text("Remove this highlight?") },
         text = { Text("The passage in the original book is unchanged. Its saved highlight and annotation will be removed.") },
         confirmButton = { TextButton(onClick = {
             val next = highlights.filterNot { it.id == pendingHighlight?.id }

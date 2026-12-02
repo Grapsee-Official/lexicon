@@ -11,7 +11,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
 import com.lexicon.DailyWordReminder
 import com.lexicon.StudyReminder
 import androidx.compose.foundation.background
@@ -927,7 +926,7 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
         }
         if (status.isNotBlank()) ChildParagraph(status,ink)
     }
-    if (deleting && shelf != null) AlertDialog(onDismissRequest = { deleting = false },title = { Text("Remove this volume?") },
+    if (deleting && shelf != null) InlineConfirmation(onDismissRequest = { deleting = false },title = { Text("Remove this volume?") },
         text = { Text("Only the collection and its links are removed. Your original words, phrases and notes remain.") },
         confirmButton = { TextButton(onClick = { if (persist(shelves.filterNot { it.id == shelf.id })) vm.navigateBack(); deleting = false }) { Text("Remove") } },
         dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } })
@@ -1027,7 +1026,7 @@ internal fun ActivityHistoryForm(vm:LexiconViewModel,ink:Color,accent:Color,card
         }
     }
     pending?.let { (kind,id) ->
-        AlertDialog(onDismissRequest = { pending = null },title = { Text("Forget this activity?") },
+        InlineConfirmation(onDismissRequest = { pending = null },title = { Text("Forget this activity?") },
             text = { Text(if (kind == "Translations") "This removes the translation history record, including its saved copy if present." else "This removes only the recent activity marker, not your saved vocabulary or reading position.") },
             confirmButton = { TextButton(onClick = {
                 when(kind) {
@@ -1387,7 +1386,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
             }
         }
     }
-    confirm?.let { selected -> AlertDialog(
+    confirm?.let { selected -> InlineConfirmation(
         onDismissRequest = { confirm = null },
         title = { Text("Clear " + selected + "?") },
         text = { Text("Only the selected discovery history is removed. Saved records, translation history and study progress remain unchanged.") },
@@ -1950,7 +1949,7 @@ private fun ManuscriptStorage(vm: LexiconViewModel, ink: Color) {
     OutlinedButton(enabled = !busy && (state.manuscripts.isNotEmpty() || state.manuscriptStorageWarning),onClick = { clearAll = true },modifier = Modifier.fillMaxWidth()) { Text("Remove entire manuscript archive") }
     if (status.isNotEmpty()) ChildParagraph(status,ink)
     val pending = pendingId
-    if (clearAll || pending != null) AlertDialog(
+    if (clearAll || pending != null) InlineConfirmation(
         onDismissRequest = { pendingId = null; clearAll = false },
         title = { Text(if (clearAll) "Remove the entire archive?" else "Remove this manuscript?") },
         text = { Text("The selected manuscript data, including saved snapshots and unsaved session changes, will be removed. Original files, separate reading-library copies and notebook entries are unchanged.") },

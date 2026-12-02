@@ -924,9 +924,9 @@ struct PersonalCollections: View {
                 ShareLink(item:export) { Label("Share a text copy",systemImage:"square.and.arrow.up") }
             } else { Text("This volume exceeds the text-sharing limit. Copy individual records instead.").font(.lexiconLong(14)) }
             Button("Remove collection",role:.destructive) { deleting = true }
-        }.confirmationDialog("Remove this volume?",isPresented:$deleting,titleVisibility:.visible) {
-            Button("Remove",role:.destructive) { if persist(shelves.filter { $0.id != item.id }) { vm.navigateBack() } }
-            Button("Cancel",role:.cancel) {}
+        }.inlineConfirmation("Remove this volume?",isPresented:$deleting,titleVisibility:.visible) {
+            Button("Remove",role:.destructive) { deleting = false;  if persist(shelves.filter { $0.id != item.id }) { vm.navigateBack() } }
+            Button("Cancel",role:.cancel) { deleting = false; }
         } message: { Text("Only the collection and its links are removed. Your original words, phrases and notes remain.") }
     }
 }
@@ -942,6 +942,7 @@ struct ActivityHistoryForm:View {
     @State private var drafts = WritingDeskStore.load()
     @State private var books = ReadingLibraryForm.recentReading()
     @State private var pending:String?
+    @State private var pendingSection = ""
     @State private var confirming = false
     private var p:LexiconPalette { lexiconPalette(scheme) }
     private func matches(_ values:String...)->Bool {
@@ -957,7 +958,7 @@ struct ActivityHistoryForm:View {
     private func reload() {
         history = TranslationHistoryItem.load(); drafts = WritingDeskStore.load(); books = ReadingLibraryForm.recentReading()
     }
-    private func forget(_ id:String) { pending = id; confirming = true }
+    private func forget(_ id:String) { pending = id; pendingSection = section; confirming = true }
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
             TranslationWorkshopArtwork(motif: .archive)
@@ -971,10 +972,10 @@ struct ActivityHistoryForm:View {
             }
             records
         }.foregroundStyle(p.foreground).tint(p.primary).onAppear { reload() }
-            .confirmationDialog("Forget this activity?",isPresented:$confirming,titleVisibility:.visible) {
-                Button("Forget",role:.destructive) {
+            .inlineConfirmation("Forget this activity?",isPresented:$confirming,titleVisibility:.visible) {
+                Button("Forget",role:.destructive) { confirming = false; 
                     if let id = pending {
-                        switch section {
+                        switch pendingSection {
                         case "Searches": vm.forgetSearch(id)
                         case "Viewed words": vm.forgetViewedWord(id)
                         case "Translations": TranslationHistoryItem.save(TranslationHistoryItem.load().filter { $0.id != id })
@@ -984,8 +985,8 @@ struct ActivityHistoryForm:View {
                     }
                     pending = nil; reload()
                 }
-                Button("Cancel",role:.cancel) { pending = nil }
-            } message: { Text(section == "Translations" ? "This removes the translation history record, including its saved copy if present." : "This removes only the recent activity marker, not your saved vocabulary or reading position.") }
+                Button("Cancel",role:.cancel) { confirming = false;  pending = nil }
+            } message: { Text(pendingSection == "Translations" ? "This removes the translation history record, including its saved copy if present." : "This removes only the recent activity marker, not your saved vocabulary or reading position.") }
     }
     private func leaf(_ title:String,_ detail:String,open:(()->Void)?,forgetId:String? = nil)->some View {
         VStack(alignment:.leading,spacing:5) {
@@ -1335,12 +1336,12 @@ struct SettingsTools: View {
                 Button("Clear recently viewed words",role:.destructive) { historyToClear = "viewed words"; confirm = true }.disabled(vm.recentlyViewedIds.isEmpty)
                 Button("Clear both discovery histories",role:.destructive) { historyToClear = "dictionary activity"; confirm = true }
                     .disabled(vm.recentSearches.isEmpty && vm.recentlyViewedIds.isEmpty)
-                    .confirmationDialog("Clear " + historyToClear + "?",isPresented:$confirm) {
-                        Button("Clear",role:.destructive) {
+                    .inlineConfirmation("Clear " + historyToClear + "?",isPresented:$confirm) {
+                        Button("Clear",role:.destructive) { confirm = false; 
                             if historyToClear != "viewed words" { vm.clearRecentSearches() }
                             if historyToClear != "searches" { vm.clearViewedHistory() }
                         }
-                        Button("Cancel",role:.cancel) {}
+                        Button("Cancel",role:.cancel) { confirm = false; }
                     } message: { Text("Only the selected discovery history is removed. Saved records, translation history and study progress remain unchanged.") }
             case 5:
                 Text("Keep a private copy of your work outside this device. Backups are local files you choose to create; no account or cloud service is connected.").font(.lexiconLong(16))
@@ -2032,13 +2033,13 @@ private struct ManuscriptStorage: View {
                 DispatchQueue.main.async{busy=false;incoming=loaded;if loaded==nil{status="Invalid or unsupported manuscript copy."}}
             }
         }
-        .confirmationDialog(clearAll ? "Remove the entire archive?" : "Remove this manuscript?",isPresented: $confirming,titleVisibility: .visible) {
-            Button("Remove",role: .destructive) {
+        .inlineConfirmation(clearAll ? "Remove the entire archive?" : "Remove this manuscript?",isPresented: $confirming,titleVisibility: .visible) {
+            Button("Remove",role: .destructive) { confirming = false; 
                 let success = clearAll ? vm.clearManuscriptShelf() : pendingId.map { vm.removeManuscript($0) } ?? false
                 status = success ? "Manuscript data removed." : "Unable to remove all selected data. Please retry."
                 pendingId = nil; clearAll = false
             }
-            Button("Cancel",role: .cancel) { pendingId = nil; clearAll = false }
+            Button("Cancel",role: .cancel) { confirming = false;  pendingId = nil; clearAll = false }
         } message: {
             Text("The selected manuscript data, including saved snapshots and unsaved session changes, will be removed. Original files, separate reading-library copies and notebook entries are unchanged.")
         }

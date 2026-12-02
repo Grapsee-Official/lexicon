@@ -4,7 +4,6 @@ import com.lexicon.data.OcrScript
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
-import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
@@ -533,7 +532,7 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
             TextButton(onClick = { confirm = true }) { Text("Clear correspondence") }
         }
     }
-    if (confirm) androidx.compose.material3.AlertDialog(onDismissRequest = { confirm = false },
+    if (confirm) InlineConfirmation(onDismissRequest = { confirm = false },
         title = { Text("Clear this correspondence?") }, text = { Text("The current draft and exchanged turns will be removed. Saved notes are not affected.") },
         confirmButton = { TextButton(onClick = {
             vm.editConversation { it.copy(draft = "", turns = emptyList(), speaker = 0) }
@@ -786,7 +785,7 @@ private fun ScanReviewForm(vm: LexiconViewModel, draft: ScanDraft, ink: Color, a
         if (status.isNotBlank()) ChildParagraph(status, ink)
         ChildParagraph("The original scan stays separate. Nothing is added to your library unless you choose to keep it.", ink)
     }
-    if (confirmRestore) androidx.compose.material3.AlertDialog(onDismissRequest = { confirmRestore = false },
+    if (confirmRestore) InlineConfirmation(onDismissRequest = { confirmRestore = false },
         title = { Text("Restore recognized text?") }, text = { Text("Your corrections will be replaced by the original scan.") },
         confirmButton = { TextButton(onClick = { field = TextFieldValue(draft.text); status = "Original recognition restored."; confirmRestore = false }) { Text("Restore") } },
         dismissButton = { TextButton(onClick = { confirmRestore = false }) { Text("Cancel") } })
@@ -1070,7 +1069,7 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
         }
         ChildParagraph("Supported formats: UTF-8 and BOM-marked UTF-16 text, Markdown source, and PDFs up to 16 MiB and 12 pages. PDF text is recognised using the selected local script model; review for errors. Reading text is limited to 256 KiB. Unprotected EPUB and DOCX main text can also be imported (16 MiB package limit). Images, layout, and protected resources are not retained. Use Keep manuscript to retain the original, supplied translations, reading position and notes on this device. Unsaved changes remain in the session. No document is uploaded by Lexora.", ink)
     }
-    if (confirmRemoval && document != null) androidx.compose.material3.AlertDialog(
+    if (confirmRemoval && document != null) InlineConfirmation(
         onDismissRequest = { confirmRemoval = false }, title = { Text("Remove this manuscript?") },
         text = { Text("This removes the session and any saved manuscript snapshot, including its notes and supplied translations. Original files, notebook entries and reading-library copies are unchanged.") },
         confirmButton = { TextButton(onClick = {
@@ -1300,7 +1299,7 @@ private fun ManuscriptAnnotations(vm: LexiconViewModel, doc: TranslationManuscri
         ManuscriptKeepControls(vm, doc.id, ink)
         OutlinedButton(onClick = { vm.navigateBack() }, modifier = Modifier.fillMaxWidth()) { Text("Return to the reading room") }
     }
-    if (confirmClear) androidx.compose.material3.AlertDialog(onDismissRequest = { confirmClear = false }, title = { Text("Remove supplied translation?") },
+    if (confirmClear) InlineConfirmation(onDismissRequest = { confirmClear = false }, title = { Text("Remove supplied translation?") },
         text = { Text("Only the attached translation of this leaf will be removed. The original manuscript is unchanged.") },
         confirmButton = { TextButton(onClick = {
             vm.editManuscript(doc.id) { it.copy(translatedSections = it.translatedSections - position, machineTranslatedLeaves = it.machineTranslatedLeaves - position) }
@@ -1437,7 +1436,7 @@ internal fun TranslationHistoryForm(vm: LexiconViewModel, ink: Color, accent: Co
         ChildParagraph("Turning off automatic history stops new word-view records. Explicitly saved letters and manuscript notes may still be indexed. Existing records remain until removed.",ink)
         TextButton(enabled = history.isNotEmpty(),onClick = { pending = "all" }) { Text("Clear entire archive") }
     }
-    if (pending != null) androidx.compose.material3.AlertDialog(onDismissRequest = { pending = null },
+    if (pending != null) InlineConfirmation(onDismissRequest = { pending = null },
         title = { Text(if (pending == "all") "Clear translation archive?" else "Remove archive record?") },
         text = { Text("Only archive records will be removed. Saved notebook entries and original files are unaffected.") },
         confirmButton = { TextButton(onClick = {
@@ -1861,7 +1860,7 @@ internal fun TextHandoffForm(vm: LexiconViewModel, word: WordEntry, translation:
         if (status.isNotBlank()) ChildParagraph(status,ink)
         OutlinedButton(onClick = { vm.navigateBack() },modifier = Modifier.fillMaxWidth()) { Text("Return to translation") }
     }
-    if (confirm) androidx.compose.material3.AlertDialog(onDismissRequest = { confirm = false },
+    if (confirm) InlineConfirmation(onDismissRequest = { confirm = false },
         title = { Text("Replace the selected text?") },
         text = { Text(word.word + "\n→ " + translation.translated + "\n\nThe calling app will receive only this replacement. Review the wording before continuing.") },
         confirmButton = { TextButton(onClick = {

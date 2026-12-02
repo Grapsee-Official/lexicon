@@ -593,9 +593,29 @@ private struct ChildReadingScreen: View {
                     showHistory: !(page.kind == .translationStudio && page.index == 4) && ![.history, .noteEditor, .templateDraft, .newNote, .newStudyList, .newTemplate, .editStudyList, .editTemplate].contains(page.kind), forceStacked: true, preserveComposition: true, frontispiece: heritageScene(page))
                     .readingAnchor("header")
                 }
-                VStack(alignment: .leading, spacing: 10) { contents }.padding(.horizontal, 18)
+                VStack(alignment: .leading, spacing: 10) { contents }
+                    .inlineConfirmation(confirmationTitle,
+                           isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } })) {
+                        Button("Cancel", role: .cancel) { confirmation = nil }
+                        Button("Confirm", role: .destructive) {
+                            switch confirmation {
+                            case "delete": if let note { vm.deleteNote(note.id) }; vm.navigateBack()
+                            case "reset": if let list { vm.resetStudyList(list.id) }
+                            case "remove_word": if let list { vm.removeWordFromStudyList(list.id, wordId: removeWordId) }
+                            case "delete_list": if let list { vm.deleteStudyList(list.id) }; vm.navigateBack(); vm.navigateBack()
+                            case "delete_template": if let template { vm.deleteCustomTemplate(template.id) }; vm.navigateBack()
+                            case "history": vm.clearRecentSearches()
+                            default: break
+                            }
+                            confirmation = nil
+                        }
+                    } message: { Text("This action cannot be undone.") }
+                    .padding(.horizontal, 18)
             }.padding(.bottom, 24)
         }
+        .environment(\.revealConfirmation, { anchor in
+            DispatchQueue.main.async { proxy.scrollTo(anchor, anchor: .center) }
+        })
         .coordinateSpace(name: "child-reading-scroll")
         .onAppear {
             guard !didRestoreAnchor else { return }
@@ -617,22 +637,7 @@ private struct ChildReadingScreen: View {
             }
         }
         }
-        .alert(confirmationTitle,
-               isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } })) {
-            Button("Cancel", role: .cancel) { confirmation = nil }
-            Button("Confirm", role: .destructive) {
-                switch confirmation {
-                case "delete": if let note { vm.deleteNote(note.id) }; vm.navigateBack()
-                case "reset": if let list { vm.resetStudyList(list.id) }
-                case "remove_word": if let list { vm.removeWordFromStudyList(list.id, wordId: removeWordId) }
-                case "delete_list": if let list { vm.deleteStudyList(list.id) }; vm.navigateBack(); vm.navigateBack()
-                case "delete_template": if let template { vm.deleteCustomTemplate(template.id) }; vm.navigateBack()
-                case "history": vm.clearRecentSearches()
-                default: break
-                }
-                confirmation = nil
-            }
-        } message: { Text("This action cannot be undone.") }
+
     }
 
     private var confirmationTitle: String {
@@ -1572,9 +1577,57 @@ private struct LocalCatalogueInstallForm: View {
         .fileImporter(isPresented:$choosing,allowedContentTypes:[.folder]) { result in
             switch result { case .success(let url):selected = url;pickerError = "";case .failure:pickerError = "Folder could not be opened." }
         }
-        .confirmationDialog("Return to bundled dictionary?",isPresented:$confirmRestore,titleVisibility:.visible) {
-            Button("Remove catalogue",role:.destructive) { vm.restoreBundledCatalog() }
-            Button("Keep",role:.cancel) { }
+        .inlineConfirmation("Return to bundled dictionary?",isPresented:$confirmRestore,titleVisibility:.visible) {
+            Button("Remove catalogue",role:.destructive) { confirmRestore = false;  vm.restoreBundledCatalog() }
+            Button("Keep",role:.cancel) { confirmRestore = false;  }
         } message: { Text("The imported database will be removed. Your personal records remain.") }
+    }
+}
+
+
+// App-owned confirmations remain in the same scrolling reading surface.
+private struct ConfirmationScrollKey: EnvironmentKey {
+    static let defaultValue: (UUID) -> Void = { _ in }
+}
+extension EnvironmentValues {
+    fileprivate var revealConfirmation: (UUID) -> Void {
+        get { self[ConfirmationScrollKey.self] }
+        set { self[ConfirmationScrollKey.self] = newValue }
+    }
+}
+private struct InlineConfirmationPanel<Actions: View, Message: View>: View {
+    let title: String
+    let actions: Actions
+    let message: Message
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.revealConfirmation) private var reveal
+    @State private var anchor = UUID()
+    var body: some View {
+        let p = lexiconPalette(scheme)
+        VStack(alignment:.leading,spacing:12) {
+            Text(title).font(.lexiconDisplay(23)).accessibilityAddTraits(.isHeader)
+            message.font(.lexiconLong(16))
+            VStack(alignment:.leading,spacing:8) { actions }
+                .buttonStyle(.bordered)
+        }
+        .padding(16).frame(maxWidth:.infinity,alignment:.leading)
+        .foregroundStyle(p.foreground).background(p.card,in:RoundedRectangle(cornerRadius:12))
+        .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
+        .id(anchor)
+        .onAppear { reveal(anchor) }
+    }
+}
+extension View {
+    /// Button actions explicitly clear the binding after the requested action or cancellation.
+    func inlineConfirmation<Actions: View, Message: View>(
+        _ title: String,isPresented: Binding<Bool>,titleVisibility: Visibility = .visible,
+        @ViewBuilder actions: () -> Actions,@ViewBuilder message: () -> Message
+    ) -> some View {
+        VStack(alignment:.leading,spacing:10) {
+            self
+            if isPresented.wrappedValue {
+                InlineConfirmationPanel(title:title,actions:actions(),message:message())
+            }
+        }
     }
 }

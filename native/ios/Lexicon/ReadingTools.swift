@@ -380,9 +380,11 @@ struct ReadingLibraryForm: View {
             Button("Highlights and notes") { open(book, index: 6) }
             Button("Back up this volume"){vm.openChild(ChildPage(kind:.settings,key:book.id.uuidString,index:15))}
             Button("Remove from library", role: .destructive) { confirmRemoval = true }
-                .confirmationDialog("Remove this document?", isPresented: $confirmRemoval, titleVisibility: .visible) {
-                    Button("Remove", role: .destructive) { remove(book) }
-                } message: {
+                .inlineConfirmation("Remove this document?", isPresented: $confirmRemoval, titleVisibility: .visible) {
+                    Button("Remove", role: .destructive) { confirmRemoval = false;  remove(book) }
+                
+                Button("Cancel",role:.cancel) { confirmRemoval = false }
+            } message: {
                     Text("The imported copy, reading position, and bookmarks will be removed from Lexora.")
                 }
             if !book.bookmarks.isEmpty { Text("Bookmarks").font(.lexiconDisplay(19)) }
@@ -574,14 +576,14 @@ struct ReadingLibraryForm: View {
                 }.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:12))
                     .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
             }
-        }.confirmationDialog("Remove this highlight?",isPresented:$confirmHighlight,titleVisibility:.visible) {
-            Button("Remove",role:.destructive) {
+        }.inlineConfirmation("Remove this highlight?",isPresented:$confirmHighlight,titleVisibility:.visible) {
+            Button("Remove",role:.destructive) { confirmHighlight = false; 
                 if let index = books.firstIndex(where:{ $0.id == book.id }),let pendingHighlight {
                     books[index].highlights?.removeAll { $0.id == pendingHighlight }; save()
                 }
                 pendingHighlight = nil
             }
-            Button("Cancel",role:.cancel) { pendingHighlight = nil }
+            Button("Cancel",role:.cancel) { confirmHighlight = false;  pendingHighlight = nil }
         } message: { Text("The original passage is unchanged. Its saved highlight and annotation will be removed.") }
     }
 

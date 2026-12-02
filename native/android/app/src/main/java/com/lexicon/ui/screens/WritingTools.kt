@@ -902,7 +902,7 @@ internal fun WritingStudioDesk(vm: LexiconViewModel, ink: Color, accent: Color, 
         if (drafts.size >= 50) ChildParagraph("Your desk holds 50 saved manuscripts. Remove an old draft or keep it in Notes before saving another.",ink)
         ChildParagraph("Drafts stay on this device in the writing desk. Editorial rules are limited to English; other languages can still be written and explored in the dictionary.",ink)
     }
-    if (pending != null) androidx.compose.material3.AlertDialog(onDismissRequest = { pending = null },
+    if (pending != null) InlineConfirmation(onDismissRequest = { pending = null },
         title = { Text("Remove manuscript?") },text = { Text("Only this saved draft will be removed. Notes and previously exported copies are unchanged.") },
         confirmButton = { TextButton(onClick = {
             if (pending?.let { store.remove(it.id) } == true) { drafts = store.load(); status = "Draft removed." }

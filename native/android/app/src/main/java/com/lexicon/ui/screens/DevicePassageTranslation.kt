@@ -234,7 +234,7 @@ internal fun DevicePassageTranslationForm(vm: LexiconViewModel, route: ChildPage
             }, modifier = Modifier.fillMaxWidth()) { Text("Keep in my notebook") }
         }
     }
-    if (confirmHandoff) AlertDialog(onDismissRequest = { confirmHandoff = false },
+    if (confirmHandoff) InlineConfirmation(onDismissRequest = { confirmHandoff = false },
         title = { Text("Replace the selected text?") },
         text = { Text("The original selection in the calling app will be replaced by this machine translation. Review it before continuing.") },
         confirmButton = { TextButton(onClick = {
@@ -242,7 +242,7 @@ internal fun DevicePassageTranslationForm(vm: LexiconViewModel, route: ChildPage
             if (caller?.replaceOriginalSelection(draft,result) != true) message = "The original selection is no longer eligible for replacement. Copy the result instead."
         }) { Text("Replace selection") } },
         dismissButton = { TextButton(onClick = { confirmHandoff = false }) { Text("Cancel") } })
-    if (confirmReplace) AlertDialog(onDismissRequest = { confirmReplace = false },
+    if (confirmReplace) InlineConfirmation(onDismissRequest = { confirmReplace = false },
         title = { Text("Replace existing leaf translation?") },
         text = { Text("The existing translation will be replaced with this machine translation. The original text and reading notes will stay unchanged.") },
         confirmButton = { TextButton(onClick = { confirmReplace = false; attach() }) { Text("Replace translation") } },

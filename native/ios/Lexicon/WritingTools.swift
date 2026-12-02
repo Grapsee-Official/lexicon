@@ -1023,13 +1023,13 @@ struct WritingStudioDesk: View {
             Text("Drafts stay in your writing desk. Editorial rules are limited to English; other languages can still be written and explored in the dictionary.").font(.lexiconLong(14))
         }.foregroundStyle(p.foreground).tint(p.primary)
             .onAppear { drafts = WritingDeskStore.load() }
-            .confirmationDialog("Remove manuscript?",isPresented:$confirming,titleVisibility:.visible) {
-                Button("Remove",role:.destructive) {
+            .inlineConfirmation("Remove manuscript?",isPresented:$confirming,titleVisibility:.visible) {
+                Button("Remove",role:.destructive) { confirming = false; 
                     if let pending, WritingDeskStore.remove(pending.id) { drafts = WritingDeskStore.load(); status = "Draft removed." }
                     else { status = "The draft could not be removed." }
                     pending = nil
                 }
-                Button("Cancel",role:.cancel) { pending = nil }
+                Button("Cancel",role:.cancel) { confirming = false;  pending = nil }
             } message: { Text("Only this saved draft will be removed. Notes and previously exported copies are unchanged.") }
     }
     private func open(_ index: Int) { vm.openChild(ChildPage(kind:.writingStudio,index:index)) }

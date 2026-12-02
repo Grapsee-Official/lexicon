@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
@@ -16,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -529,7 +531,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     val row: @Composable (String, String?, Boolean, () -> Unit) -> Unit = { heading, sub, arrow, action ->
         ChildLink(heading, sub, ink, accent, card, rule, arrow, action)
     }
-    LazyColumn(Modifier.fillMaxSize().testTag("child:" + page.kind.name), contentPadding = PaddingValues(bottom = 24.dp),
+    val childListState = rememberLazyListState()
+    LaunchedEffect(confirm) { if (confirm.isNotEmpty()) childListState.scrollToItem(1) }
+    LazyColumn(Modifier.fillMaxSize().testTag("child:" + page.kind.name), state = childListState, contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             if ((page.kind == ChildKind.READING_LIBRARY && page.index == 3) || (page.kind == ChildKind.TRANSLATION_STUDIO && page.index == 7)) {
@@ -542,6 +546,25 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 onBack = { vm.navigateBack() },
                 showHistory = !(page.kind == ChildKind.TRANSLATION_STUDIO && page.index == 4) && page.kind !in setOf(ChildKind.HISTORY, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT, ChildKind.NEW_NOTE, ChildKind.NEW_STUDY_LIST, ChildKind.NEW_TEMPLATE, ChildKind.EDIT_STUDY_LIST, ChildKind.EDIT_TEMPLATE),
                 forceStacked = true, preserveComposition = true, frontispiece = heritageScene(page))
+        }
+        if (confirm.isNotEmpty()) item(key = "inline-confirmation") {
+            if (confirm.isNotEmpty()) InlineConfirmation(
+                onDismissRequest = { confirm = "" },
+                title = { Text(when (confirm) { "delete" -> "Delete this note?"; "reset" -> "Reset study progress?"; "delete_list" -> "Delete this study list?"; "remove_word" -> "Remove this word?"; "delete_template" -> "Delete this template?"; else -> "Clear search history?" }) },
+                text = { Text("This action cannot be undone.") },
+                confirmButton = { TextButton(onClick = {
+                    when (confirm) {
+                        "delete" -> { if (note != null) vm.deleteNote(note.id); vm.navigateBack() }
+                        "reset" -> if (list != null) vm.resetStudyList(list.id)
+                        "remove_word" -> if (list != null) vm.removeWordFromStudyList(list.id, removeWordId)
+                        "delete_list" -> { if (list != null) vm.deleteStudyList(list.id); vm.navigateBack(); vm.navigateBack() }
+                        "delete_template" -> { if (template != null) vm.deleteCustomTemplate(template.id); vm.navigateBack() }
+                        "history" -> vm.clearRecentSearches()
+                    }
+                    confirm = ""
+                }) { Text("Confirm") } },
+                dismissButton = { TextButton(onClick = { confirm = "" }) { Text("Cancel") } }
+            )
         }
         when (page.kind) {
             ChildKind.COLLECTION -> if (page.index > 0) {
@@ -1248,23 +1271,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             }
         }
     }
-    if (confirm.isNotEmpty()) AlertDialog(
-        onDismissRequest = { confirm = "" },
-        title = { Text(when (confirm) { "delete" -> "Delete this note?"; "reset" -> "Reset study progress?"; "delete_list" -> "Delete this study list?"; "remove_word" -> "Remove this word?"; "delete_template" -> "Delete this template?"; else -> "Clear search history?" }) },
-        text = { Text("This action cannot be undone.") },
-        confirmButton = { TextButton(onClick = {
-            when (confirm) {
-                "delete" -> { if (note != null) vm.deleteNote(note.id); vm.navigateBack() }
-                "reset" -> if (list != null) vm.resetStudyList(list.id)
-                "remove_word" -> if (list != null) vm.removeWordFromStudyList(list.id, removeWordId)
-                "delete_list" -> { if (list != null) vm.deleteStudyList(list.id); vm.navigateBack(); vm.navigateBack() }
-                "delete_template" -> { if (template != null) vm.deleteCustomTemplate(template.id); vm.navigateBack() }
-                "history" -> vm.clearRecentSearches()
-            }
-            confirm = ""
-        }) { Text("Confirm") } },
-        dismissButton = { TextButton(onClick = { confirm = "" }) { Text("Cancel") } }
-    )
+
 }
 
 @Composable
@@ -1327,5 +1334,40 @@ private fun LocalCatalogueInstallForm(vm: LexiconViewModel,ink: Color,accent: Co
             OutlinedButton(enabled = !state.catalogLoading,onClick = { confirmRestore = true },modifier = Modifier.fillMaxWidth()) { Text("Remove local catalogue") }
         }
     }
-    if (confirmRestore) AlertDialog(onDismissRequest = { confirmRestore = false },title = { Text("Return to bundled dictionary?") },text = { Text("The imported database will be removed. Your personal records remain.") },confirmButton = { TextButton(onClick = { confirmRestore = false;vm.restoreBundledCatalog(context) }) { Text("Remove catalogue") } },dismissButton = { TextButton(onClick = { confirmRestore = false }) { Text("Keep") } })
+    if (confirmRestore) InlineConfirmation(onDismissRequest = { confirmRestore = false },title = { Text("Return to bundled dictionary?") },text = { Text("The imported database will be removed. Your personal records remain.") },confirmButton = { TextButton(onClick = { confirmRestore = false;vm.restoreBundledCatalog(context) }) { Text("Remove catalogue") } },dismissButton = { TextButton(onClick = { confirmRestore = false }) { Text("Keep") } })
+}
+
+
+/** Confirmation is a normal, accessible part of the page, not a floating dialog. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+internal fun InlineConfirmation(
+    onDismissRequest: () -> Unit,
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: @Composable () -> Unit,
+) {
+    val request = remember { BringIntoViewRequester() }
+    val colors = androidx.compose.material3.MaterialTheme.colorScheme
+    BackHandler(onBack = onDismissRequest)
+    androidx.compose.material3.OutlinedCard(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp).bringIntoViewRequester(request),
+        colors = androidx.compose.material3.CardDefaults.outlinedCardColors(containerColor = colors.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.outline),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            androidx.compose.material3.ProvideTextStyle(androidx.compose.material3.MaterialTheme.typography.titleLarge) { title() }
+            androidx.compose.material3.ProvideTextStyle(androidx.compose.material3.MaterialTheme.typography.bodyMedium) { text() }
+            Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                confirmButton()
+                dismissButton()
+            }
+        }
+    }
+    LaunchedEffect(request) {
+        androidx.compose.runtime.withFrameNanos { }
+        request.bringIntoView()
+    }
 }

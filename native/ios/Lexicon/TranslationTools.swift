@@ -439,12 +439,12 @@ struct ConversationTranslatorForm: View {
                 find()
             }
             .onChange(of: vm.catalogInfo) { _ in if !submitted.isEmpty { find() } }
-            .confirmationDialog("Clear this correspondence?", isPresented: $confirm, titleVisibility: .visible) {
-                Button("Clear", role: .destructive) {
+            .inlineConfirmation("Clear this correspondence?", isPresented: $confirm, titleVisibility: .visible) {
+                Button("Clear", role: .destructive) { confirm = false; 
                     vm.conversation.draft = ""; vm.conversation.turns = []; vm.conversation.speaker = 0
                     clearLookup()
                 }
-                Button("Cancel", role: .cancel) {}
+                Button("Cancel", role: .cancel) { confirm = false; }
             } message: { Text("The current draft and exchanged turns will be removed. Saved notes are not affected.") }
     }
     private func paper<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
@@ -817,11 +817,11 @@ private struct ScanReviewForm: View {
                 restored = true
             }
             .onChange(of: edit) { _ in if restored { persist() } }
-            .confirmationDialog("Restore recognized text?", isPresented: $confirmRestore, titleVisibility: .visible) {
-                Button("Restore", role: .destructive) {
+            .inlineConfirmation("Restore recognized text?", isPresented: $confirmRestore, titleVisibility: .visible) {
+                Button("Restore", role: .destructive) { confirmRestore = false; 
                     edit.text = draft.text; edit.selection = NSRange(location: 0, length: 0); status = "Original recognition restored."
                 }
-                Button("Cancel", role: .cancel) {}
+                Button("Cancel", role: .cancel) { confirmRestore = false; }
             } message: { Text("Your corrections will be replaced by the original scan.") }
     }
     private func persist() { vm.rememberScanReview(edit, id: draft.id) }
@@ -1146,12 +1146,12 @@ struct DocumentTranslationForm: View {
             }
             .onDisappear { attempt = UUID(); loading = false }
             .fileImporter(isPresented: $choosing, allowedContentTypes: readingDocumentTypes, onCompletion: loadDocument)
-            .confirmationDialog("Remove this manuscript?", isPresented: $confirmRemoval, titleVisibility: .visible) {
-                Button("Remove", role: .destructive) {
+            .inlineConfirmation("Remove this manuscript?", isPresented: $confirmRemoval, titleVisibility: .visible) {
+                Button("Remove", role: .destructive) { confirmRemoval = false; 
                     if vm.removeManuscript(selectedId) { selectedId = "" }
                     else { message = "Unable to remove the saved copy. Nothing has been discarded." }
                 }
-                Button("Cancel", role: .cancel) {}
+                Button("Cancel", role: .cancel) { confirmRemoval = false; }
             } message: { Text("This removes the session and any saved manuscript snapshot, including its notes and supplied translations. Original files, notebook entries and reading-library copies are unchanged.") }
     }
     private func languageMenu(_ doc: TranslationManuscript, source: Bool) -> some View {
@@ -1465,12 +1465,12 @@ private struct ManuscriptAnnotations: View {
             Button("Return to the reading room") { vm.navigateBack() }.buttonStyle(.bordered)
         }.foregroundStyle(p.foreground).tint(p.primary)
             .onChange(of: document.translatedSections[position]) { value in translation = value ?? "" }
-            .confirmationDialog("Remove supplied translation?", isPresented: $confirmClear, titleVisibility: .visible) {
-                Button("Remove", role: .destructive) {
+            .inlineConfirmation("Remove supplied translation?", isPresented: $confirmClear, titleVisibility: .visible) {
+                Button("Remove", role: .destructive) { confirmClear = false; 
                     vm.editManuscript(document.id) { $0.translatedSections[position] = nil; $0.machineTranslatedLeaves?.remove(position) }
                     translation = ""; message = "Supplied translation removed."
                 }
-                Button("Cancel", role: .cancel) {}
+                Button("Cancel", role: .cancel) { confirmClear = false; }
             } message: { Text("Only the attached translation of this leaf will be removed. The original manuscript is unchanged.") }
     }
 }
@@ -1575,15 +1575,15 @@ struct TranslationHistoryForm: View {
                 history = TranslationHistoryItem.load()
                 if !pairs.contains(pair) { pair = "All language pairs" }
             }
-            .confirmationDialog(pending == "all" ? "Clear translation archive?" : "Remove archive record?",isPresented: $confirming,titleVisibility: .visible) {
-                Button("Remove",role: .destructive) {
+            .inlineConfirmation(pending == "all" ? "Clear translation archive?" : "Remove archive record?",isPresented: $confirming,titleVisibility: .visible) {
+                Button("Remove",role: .destructive) { confirming = false; 
                     if pending == "all" { history = [] }
                     else { history.removeAll { $0.id == pending } }
                     TranslationHistoryItem.save(history)
                     if !pairs.contains(pair) { pair = "All language pairs" }
                     pending = nil; status = "Archive updated."
                 }
-                Button("Cancel",role: .cancel) { pending = nil }
+                Button("Cancel",role: .cancel) { confirming = false;  pending = nil }
             } message: { Text("Only archive records will be removed. Saved notebook entries and original files are unaffected.") }
     }
     private func archiveCard(_ item: TranslationHistoryItem) -> some View {
@@ -2789,9 +2789,9 @@ private struct DevicePassageTranslationForm: View {
             }
             if operation?.id == request.id { operation = nil; configuration = nil; refresh += 1 }
         }
-        .confirmationDialog("Replace existing leaf translation?", isPresented: $confirmReplace, titleVisibility: .visible) {
-            Button("Replace translation", role: .destructive) { attach() }
-            Button("Cancel", role: .cancel) {}
+        .inlineConfirmation("Replace existing leaf translation?", isPresented: $confirmReplace, titleVisibility: .visible) {
+            Button("Replace translation", role: .destructive) { confirmReplace = false;  attach() }
+            Button("Cancel", role: .cancel) { confirmReplace = false; }
         } message: { Text("The existing translation will be replaced with this machine translation. The original text and reading notes will stay unchanged.") }
         .onDisappear { operation = nil; configuration = nil }
     }
