@@ -430,6 +430,7 @@ struct LearningTools: View {
     @Environment(\.colorScheme) private var scheme
     @AppStorage("lexora.learning.preferredLanguage") private var preferred = ""
     @AppStorage("lexora.learning.practiceDays") private var days = "Mon,Tue,Wed,Thu,Fri,Sat,Sun"
+    @State private var scheduleStatus = ""
     @State private var now = Date()
     let mode: Int
     private var p:LexiconPalette { lexiconPalette(scheme) }
@@ -457,11 +458,13 @@ struct LearningTools: View {
                         var values = Set(days.split(separator:",").map(String.init))
                         if selected { values.insert(day) } else { values.remove(day) }
                         days = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].filter { values.contains($0) }.joined(separator:",")
+                        Task { scheduleStatus = await StudyReminderSchedule.refresh() ? "" : "Study reminders could not be rescheduled. Open reminder settings to retry." }
                     }))
                 }
                 Text("Chosen days guide your personal study plan; they do not prevent study on other days.").font(.lexiconLong(14))
                 Button("Manage learning reminders") { vm.openChild(ChildPage(kind:.settings,index:6)) }
-                Text("Daily study reminders are optional and independent of your chosen practice days.").font(.lexiconLong(14))
+                Text("Optional study reminders follow these selected days. Selecting no days pauses them.").font(.lexiconLong(14))
+                if !scheduleStatus.isEmpty { Text(scheduleStatus).font(.lexiconLong(14)) }
                 Button("Open my study plan") { vm.openChild(ChildPage(kind:.studyList,index:3)) }.buttonStyle(.bordered)
             } else if mode == 2 {
                 progressJournal
@@ -1059,6 +1062,7 @@ struct SettingsTools: View {
     @State private var confirm = false
     @State private var reminders = false
     @State private var studyReminder = false
+    @State private var studyTime = StudyReminderSchedule.time
     @State private var updatingReminder = false
     @State private var message = ""
 
@@ -1147,10 +1151,26 @@ struct SettingsTools: View {
                 Button(reminders ? "Turn off daily reminder" : "Turn on daily reminder") {
                     Task { await changeReminder() }
                 }.buttonStyle(.borderedProminent).disabled(updatingReminder)
-                Text("Study reminder · 6:00 PM local time, every day").font(.lexiconLong(16))
+                Text("Study reminder").font(.lexiconDisplay(22))
+                let chosen = StudyReminderSchedule.chosenDays
+                Text(chosen.isEmpty ? "Paused until at least one practice day is chosen." : "On your chosen days: " + chosen.joined(separator: ", ")).font(.lexiconLong(15))
+                DatePicker("Local reminder time",selection:$studyTime,displayedComponents:.hourAndMinute).disabled(updatingReminder)
+                Button("Save reminder time") {
+                    Task {
+                        updatingReminder = true
+                        let success = await StudyReminderSchedule.setTime(studyTime)
+                        if !success { studyTime = StudyReminderSchedule.time }
+                        message = success ? "Study reminder time saved." : "Unable to reschedule. The previous time remains selected."
+                        updatingReminder = false
+                    }
+                }.buttonStyle(.bordered).disabled(updatingReminder)
+                Button("Choose practice days") { open(.studyList, 1) }
                 Button(studyReminder ? "Turn off study reminder" : "Turn on study reminder") {
                     Task { await changeReminder(study: true) }
                 }.buttonStyle(.borderedProminent).disabled(updatingReminder)
+                if studyReminder { Button("Refresh study reminder schedule") {
+                    Task { updatingReminder = true; message = await StudyReminderSchedule.refresh() ? "Study reminder schedule refreshed." : "Unable to refresh the reminder."; updatingReminder = false }
+                }.disabled(updatingReminder) }
                 Button("Open personal study plan") { open(.studyList, 3) }
                 Button("Open system notification settings") { openSystemSettings() }
                 if !message.isEmpty { Text(message).font(.lexiconBody(13)) }
@@ -1170,7 +1190,8 @@ struct SettingsTools: View {
             if mode == 6 {
                 let pending = await UNUserNotificationCenter.current().pendingNotificationRequests()
                 reminders = pending.contains { $0.identifier == "lexora.daily-word" }
-                studyReminder = pending.contains { $0.identifier == "lexora.study-reminder" }
+                studyReminder = await StudyReminderSchedule.enabled()
+                studyTime = StudyReminderSchedule.time
             }
         }
     }
@@ -1204,8 +1225,14 @@ struct SettingsTools: View {
         updatingReminder = true
         defer { updatingReminder = false }
         let center = UNUserNotificationCenter.current()
-        let id = study ? "lexora.study-reminder" : "lexora.daily-word"
         message = ""
+        if study {
+            let desired = !studyReminder
+            if await StudyReminderSchedule.setEnabled(desired) { studyReminder = desired }
+            else { message = "Lexora could not update the study reminder. Check notification permission and try again." }
+            return
+        }
+        let id = "lexora.daily-word"
         if study ? studyReminder : reminders {
             center.removePendingNotificationRequests(withIdentifiers: [id])
             center.removeDeliveredNotifications(withIdentifiers: [id])
@@ -1737,6 +1764,109 @@ private struct ManuscriptStorage: View {
             Button("Cancel",role: .cancel) { pendingId = nil; clearAll = false }
         } message: {
             Text("The selected manuscript data, including saved snapshots and unsaved session changes, will be removed. Original files, separate reading-library copies and notebook entries are unchanged.")
+        }
+    }
+}
+
+
+/// Weekly local notifications, serialized so rapid preference changes cannot restore stale schedules.
+@MainActor
+enum StudyReminderSchedule {
+    private static let prefix = "lexora.study-reminder"
+    private static let key = "lexora.study-reminder.enabled"
+    private static let hourKey = "lexora.study-reminder.hour"
+    private static let minuteKey = "lexora.study-reminder.minute"
+    private static let weekdays = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]
+    private static let identifiers = [prefix] + (1...7).map { prefix + "." + String($0) }
+    private static var tail: Task<Bool,Never>?
+    static var chosenDays: [String] {
+        let saved = UserDefaults.standard.string(forKey:"lexora.learning.practiceDays") ?? "Mon,Tue,Wed,Thu,Fri,Sat,Sun"
+        let chosen = Set(saved.split(separator:",").map(String.init))
+        return ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].filter { chosen.contains($0) }
+    }
+    static var time: Date {
+        let defaults = UserDefaults.standard
+        let hour = min(23,max(0,defaults.object(forKey:hourKey) as? Int ?? 18))
+        let minute = min(59,max(0,defaults.object(forKey:minuteKey) as? Int ?? 0))
+        return Calendar.current.date(bySettingHour:hour,minute:minute,second:0,of:Date()) ?? Date()
+    }
+    static func enabled() async -> Bool {
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey:key) != nil { return defaults.bool(forKey:key) }
+        let pending = await UNUserNotificationCenter.current().pendingNotificationRequests()
+        if defaults.object(forKey:key) != nil { return defaults.bool(forKey:key) }
+        let value = pending.contains { identifiers.contains($0.identifier) }
+        defaults.set(value,forKey:key)
+        return value
+    }
+    private static func enqueue(_ work: @escaping @MainActor () async -> Bool) async -> Bool {
+        let previous = tail
+        let next = Task { @MainActor in
+            if let previous { _ = await previous.value }
+            return await work()
+        }
+        tail = next
+        return await next.value
+    }
+    private static func apply(enabled: Bool) async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        if !enabled {
+            center.removePendingNotificationRequests(withIdentifiers:identifiers)
+            center.removeDeliveredNotifications(withIdentifiers:identifiers)
+            return true
+        }
+        let chosen = Set(chosenDays)
+        let components = Calendar.current.dateComponents([.hour,.minute],from:time)
+        let desired = weekdays.enumerated().filter { chosen.contains($0.element) }
+        do {
+            for (index,_) in desired {
+                let content = UNMutableNotificationContent()
+                content.title = "A moment at your study desk"
+                content.body = "Visit your study plan and revisit a few words."
+                content.sound = .default
+                content.userInfo = ["lexoraRoute":"studyPlan"]
+                let trigger = UNCalendarNotificationTrigger(dateMatching:DateComponents(hour:components.hour,minute:components.minute,weekday:index+1),repeats:true)
+                try await center.add(UNNotificationRequest(identifier:prefix + "." + String(index+1),content:content,trigger:trigger))
+            }
+            let keep = Set(desired.map { prefix + "." + String($0.offset+1) })
+            center.removePendingNotificationRequests(withIdentifiers:identifiers.filter { !keep.contains($0) })
+            return true
+        } catch { return false }
+    }
+    static func refresh() async -> Bool {
+        await enqueue {
+            let active = await enabled()
+            return await apply(enabled:active)
+        }
+    }
+    static func setEnabled(_ desired: Bool) async -> Bool {
+        await enqueue {
+            if desired {
+                do { guard try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound]) else { return false } }
+                catch { return false }
+            }
+            let old = await enabled()
+            guard await apply(enabled:desired) else {
+                _ = await apply(enabled:old)
+                return false
+            }
+            UserDefaults.standard.set(desired,forKey:key)
+            return true
+        }
+    }
+    static func setTime(_ date: Date) async -> Bool {
+        await enqueue {
+            let defaults = UserDefaults.standard
+            let previous = Calendar.current.dateComponents([.hour,.minute],from:time)
+            let value = Calendar.current.dateComponents([.hour,.minute],from:date)
+            defaults.set(value.hour ?? 18,forKey:hourKey)
+            defaults.set(value.minute ?? 0,forKey:minuteKey)
+            let active = await enabled()
+            if await apply(enabled:active) { return true }
+            defaults.set(previous.hour ?? 18,forKey:hourKey)
+            defaults.set(previous.minute ?? 0,forKey:minuteKey)
+            _ = await apply(enabled:active)
+            return false
         }
     }
 }

@@ -67,7 +67,7 @@ final class LexiconNotificationDelegate: NSObject, UIApplicationDelegate, UNUser
         let route = response.notification.request.content.userInfo["lexoraRoute"] as? String
         if route == "dailyWord" || response.notification.request.identifier == "lexora.daily-word" {
             DispatchQueue.main.async { self.openDailyWord = true }
-        } else if route == "studyPlan" || response.notification.request.identifier == "lexora.study-reminder" {
+        } else if route == "studyPlan" || response.notification.request.identifier.hasPrefix("lexora.study-reminder") {
             DispatchQueue.main.async { self.openStudyPlan = true }
         }
         completionHandler()

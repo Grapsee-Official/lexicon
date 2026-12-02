@@ -397,6 +397,7 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
     val state by vm.uiState.collectAsStateWithLifecycle()
     val preferences = remember(context) { context.getSharedPreferences("learning", android.content.Context.MODE_PRIVATE) }
     val goal = state.todayGoalWords
+    var scheduleStatus by rememberSaveable { mutableStateOf("") }
     var preferred by rememberSaveable { mutableStateOf(preferences.getString("preferredLanguage","").orEmpty()) }
     var days by rememberSaveable { mutableStateOf(ArrayList(preferences.getStringSet("practiceDays",setOf("Mon","Tue","Wed","Thu","Fri","Sat","Sun")).orEmpty())) }
     val languages = remember(state.catalogInfo) {
@@ -424,13 +425,15 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
                         androidx.compose.material3.Checkbox(checked = day in days,onCheckedChange = { selected ->
                             days = ArrayList(if (selected) days + day else days.filterNot { it == day })
                             preferences.edit().putStringSet("practiceDays",days.toSet()).apply()
+                            scheduleStatus = if (StudyReminder.reschedule(context)) "" else "Study reminders could not be rescheduled. Open reminder settings to retry."
                         })
                         Text(day,color = ink)
                     }
                 }
                 ChildParagraph("Chosen days guide your personal study plan; they do not prevent study on other days.",ink)
                 TextButton(onClick = { vm.openChild(ChildPage(ChildKind.SETTINGS,index = 6)) }) { Text("Manage learning reminders") }
-                ChildParagraph("Daily study reminders are optional and independent of your chosen practice days.",ink)
+                ChildParagraph("Optional study reminders follow these selected days. Selecting no days pauses them.",ink)
+                if (scheduleStatus.isNotBlank()) ChildParagraph(scheduleStatus,ink)
                 OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,index = 3)) }) { Text("Open my study plan") }
             }
             2 -> {
@@ -946,6 +949,8 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
         else message = "Notifications are disabled in system settings."
     }
     var studyReminder by remember { mutableStateOf(StudyReminder.enabled(context)) }
+    var studyHour by rememberSaveable { mutableStateOf(StudyReminder.hour(context)) }
+    var studyMinute by rememberSaveable { mutableStateOf(StudyReminder.minute(context)) }
     val askStudy = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { approved ->
         if (approved) {
             studyReminder = StudyReminder.enable(context)
@@ -1036,7 +1041,22 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
                         else -> message = "Notifications are disabled in system settings."
                     }
                 }) { Text(if (reminders) "Turn off daily reminder" else "Turn on daily reminder") }
-                ChildParagraph("Study reminder · around 6:00 PM local time, every day", ink)
+                Text("Study reminder",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                val time = remember(studyHour,studyMinute) {
+                    java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(Calendar.getInstance().apply {
+                        set(Calendar.HOUR_OF_DAY,studyHour); set(Calendar.MINUTE,studyMinute)
+                    }.time)
+                }
+                val chosen = listOf("Mon","Tue","Wed","Thu","Fri","Sat","Sun").filter { it in StudyReminder.practiceDays(context) }
+                ChildParagraph(if (chosen.isEmpty()) "Paused until at least one practice day is chosen." else "Around " + time + " local time · " + chosen.joinToString(", "),ink)
+                OutlinedButton(onClick = {
+                    android.app.TimePickerDialog(context,{ _,hour,minute ->
+                        if (StudyReminder.setTime(context,hour,minute)) {
+                            studyHour = hour; studyMinute = minute; message = "Study reminder time saved."
+                        } else message = "Unable to reschedule the reminder. The previous time remains selected."
+                    },studyHour,studyMinute,android.text.format.DateFormat.is24HourFormat(context)).show()
+                },modifier = Modifier.fillMaxWidth()) { Text("Choose reminder time") }
+                TextButton(onClick = { navigate(ChildKind.STUDY_LIST, 1) }) { Text("Choose practice days") }
                 Button(onClick = {
                     message = ""
                     when {
@@ -1049,6 +1069,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
                         else -> message = "Enable study notifications in system settings."
                     }
                 }) { Text(if (studyReminder) "Turn off study reminder" else "Turn on study reminder") }
+                if (studyReminder) TextButton(onClick = { message = if (StudyReminder.reschedule(context)) "Study reminder schedule refreshed." else "Unable to refresh the reminder." }) { Text("Refresh study reminder schedule") }
                 TextButton(onClick = { navigate(ChildKind.STUDY_LIST, 3) }) { Text("Open personal study plan") }
                 TextButton(onClick = {
                     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)

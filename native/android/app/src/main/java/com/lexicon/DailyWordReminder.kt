@@ -118,16 +118,39 @@ object StudyReminder {
             Intent(context, DailyWordReminderReceiver::class.java).setAction(ACTION_ALARM),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-    private fun scheduleNext(context: Context) {
-        val now = System.currentTimeMillis()
-        val next = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 18); set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-            if (timeInMillis <= now) add(Calendar.DAY_OF_YEAR, 1)
-        }
-        context.getSystemService(AlarmManager::class.java)
-            .setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.timeInMillis, alarmIntent(context))
+    private val weekdays = listOf("Sun","Mon","Tue","Wed","Thu","Fri","Sat")
+    fun practiceDays(context: Context): Set<String> =
+        context.getSharedPreferences("learning",Context.MODE_PRIVATE)
+            .getStringSet("practiceDays",weekdays.toSet()).orEmpty().intersect(weekdays.toSet())
+    fun hour(context: Context): Int = context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getInt("hour",18).coerceIn(0,23)
+    fun minute(context: Context): Int = context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getInt("minute",0).coerceIn(0,59)
+    fun setTime(context: Context, hour: Int, minute: Int): Boolean {
+        val store = context.getSharedPreferences(PREFS,Context.MODE_PRIVATE)
+        val oldHour = hour(context); val oldMinute = minute(context)
+        if (!store.edit().putInt("hour",hour.coerceIn(0,23)).putInt("minute",minute.coerceIn(0,59)).commit()) return false
+        if (!enabled(context) || reschedule(context)) return true
+        store.edit().putInt("hour",oldHour).putInt("minute",oldMinute).commit()
+        reschedule(context)
+        return false
     }
+    private fun scheduleNext(context: Context) {
+        val days = practiceDays(context)
+        val manager = context.getSystemService(AlarmManager::class.java)
+        if (days.isEmpty()) { manager.cancel(alarmIntent(context)); return }
+        val now = System.currentTimeMillis()
+        // Use a fresh local calendar for each candidate to honour daylight-saving transitions.
+        val candidate = (0..7).asSequence().map { offset ->
+            Calendar.getInstance().apply {
+                add(Calendar.DAY_OF_YEAR,offset)
+                set(Calendar.HOUR_OF_DAY,hour(context)); set(Calendar.MINUTE,minute(context))
+                set(Calendar.SECOND,0); set(Calendar.MILLISECOND,0)
+            }
+        }.firstOrNull { it.timeInMillis > now && weekdays[it.get(Calendar.DAY_OF_WEEK)-1] in days }
+        if (candidate == null) manager.cancel(alarmIntent(context))
+        else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,candidate.timeInMillis,alarmIntent(context))
+    }
+    fun reschedule(context: Context): Boolean =
+        runCatching { if (enabled(context)) scheduleNext(context); true }.getOrDefault(false)
 
     fun enable(context: Context): Boolean {
         if (!allowed(context)) return false
@@ -150,14 +173,13 @@ object StudyReminder {
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
     }
 
-    fun restore(context: Context) {
-        if (enabled(context)) runCatching { scheduleNext(context) }
-    }
+    fun restore(context: Context) { reschedule(context) }
 
     fun deliver(context: Context) {
         if (!enabled(context)) return
         restore(context)
-        if (!allowed(context)) return
+        val today = weekdays[Calendar.getInstance().get(Calendar.DAY_OF_WEEK)-1]
+        if (!allowed(context) || today !in practiceDays(context)) return
         val launch = PendingIntent.getActivity(context, 104,
             Intent(context, MainActivity::class.java).setAction(ACTION_OPEN)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
