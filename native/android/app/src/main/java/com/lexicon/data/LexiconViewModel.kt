@@ -877,11 +877,18 @@ class LexiconViewModel : ViewModel() {
                 ids.add(entry.id)
             }
         }
-        if (ids.isEmpty()) return null
+        return createStudyListFromIds(name,ids.toList())
+    }
+
+    fun createStudyListFromIds(title:String, wordIds:List<String>): StudyListItem? {
+        val name = title.trim()
+        val ids = wordIds.distinct()
+        if (name.isBlank() || name.length > 160 || ids.isEmpty() || ids.size > 5000 ||
+            ids.any { resolveWord(it) == null } || _uiState.value.studyLists.size >= 200) return null
         val list = StudyListItem(
             id = "sl_custom_" + java.util.UUID.randomUUID().toString(),
             title = name, totalWords = ids.size, completedWords = 0,
-            thumbnail = "ill_thumb_books", wordIds = ids.toList(),
+            thumbnail = "ill_thumb_books", wordIds = ids,
         )
         _uiState.update { it.copy(studyLists = it.studyLists + list) }
         prefs?.saveStudyLists(_uiState.value.studyLists)

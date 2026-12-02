@@ -704,12 +704,26 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
                         TextButton(onClick = { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }) { Text(it.title) }
                     }
                 }
+                val studyEntries = ordered(entries.filter { matches(it.word,it.language,it.definitions.joinToString(" ")) },{ it.word })
+                if (section == "Words") {
+                    OutlinedButton(enabled = studyEntries.isNotEmpty(),onClick = {
+                        val created = vm.createStudyListFromIds(shelf.title.take(160),studyEntries.map { it.id })
+                        if (created != null) vm.openChild(ChildPage(ChildKind.STUDY_LIST,created.id))
+                        else status = "Unable to create a study list. Check the list capacity and dictionary availability."
+                    },modifier = Modifier.fillMaxWidth()) { Text("Create study list from matching words") }
+                    ChildParagraph("The new study list contains only the " + studyEntries.size + " readable matching words, in the selected order. This collection is unchanged.",ink)
+                }
                 val export = listOf(shelf.title,shelf.description,"WORDS\n"+entries.joinToString("\n") { it.word+" · "+it.language },
                     "PHRASES\n"+expressions.joinToString("\n") { it.phrase+" — "+it.meaning },
                     "NOTES\n"+annotations.joinToString("\n\n") { it.title+"\n"+it.body }).joinToString("\n\n")
                 OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.COLLECTION,shelf.id,2)) },modifier = Modifier.fillMaxWidth()) { Text("Edit collection") }
-                TextButton(onClick = { clipboard.setText(AnnotatedString(export)); status = "Volume copied." }) { Text("Copy entire volume") }
-                TextButton(onClick = { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT,export) },"Share collection")) }) { Text("Share a text copy") }
+                val exportFits = export.length <= 262144
+                if (!exportFits) ChildParagraph("This volume exceeds the text-sharing limit. Copy individual records instead.",ink)
+                TextButton(enabled = exportFits,onClick = { clipboard.setText(AnnotatedString(export)); status = "Volume copied." }) { Text("Copy entire volume") }
+                TextButton(enabled = exportFits,onClick = {
+                    runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT,export) },"Share collection")) }
+                        .onFailure { status = "No sharing destination is available." }
+                }) { Text("Share a text copy") }
                 TextButton(onClick = { deleting = true }) { Text("Remove collection") }
             }
         }

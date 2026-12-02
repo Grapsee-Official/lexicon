@@ -791,9 +791,20 @@ struct PersonalCollections: View {
                     Button(note.title) { vm.openChild(ChildPage(kind:.note,key:note.id)) }
                 }
             }
+            if section == "Words" {
+                let studyEntries = ordered(words.filter { matches($0.word,$0.language,$0.definitions.joined(separator:" ")) },{ $0.word })
+                Button("Create study list from matching words") {
+                    if let created = vm.createStudyListFromIds(title:boundedEditorText(item.title,limit:160),wordIds:studyEntries.map(\.id)) {
+                        vm.openChild(ChildPage(kind:.studyList,key:created.id))
+                    } else { status = "Unable to create a study list. Check the list capacity and dictionary availability." }
+                }.buttonStyle(.bordered).disabled(studyEntries.isEmpty)
+                Text("The new study list contains only the \(studyEntries.count) readable matching words, in the selected order. This collection is unchanged.").font(.lexiconLong(14))
+            }
             Button("Edit collection") { open(item,index:2) }.buttonStyle(.bordered)
-            Button("Copy entire volume") { UIPasteboard.general.string = export; status = "Volume copied." }
-            ShareLink(item:export) { Label("Share a text copy",systemImage:"square.and.arrow.up") }
+            if export.utf16.count <= 262144 {
+                Button("Copy entire volume") { UIPasteboard.general.string = export; status = "Volume copied." }
+                ShareLink(item:export) { Label("Share a text copy",systemImage:"square.and.arrow.up") }
+            } else { Text("This volume exceeds the text-sharing limit. Copy individual records instead.").font(.lexiconLong(14)) }
             Button("Remove collection",role:.destructive) { deleting = true }
         }.confirmationDialog("Remove this volume?",isPresented:$deleting,titleVisibility:.visible) {
             Button("Remove",role:.destructive) { if persist(shelves.filter { $0.id != item.id }) { vm.navigateBack() } }

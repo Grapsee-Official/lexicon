@@ -977,7 +977,15 @@ final class LexiconViewModel: ObservableObject {
                 if seen.insert(entry.id).inserted { ids.append(entry.id) }
             }
         }
-        guard !ids.isEmpty else { return nil }
+        return createStudyListFromIds(title:name,wordIds:ids)
+    }
+
+    func createStudyListFromIds(title:String,wordIds:[String]) -> StudyListItem? {
+        let name = title.trimmingCharacters(in:.whitespacesAndNewlines)
+        var seen = Set<String>()
+        let ids = wordIds.filter { seen.insert($0).inserted }
+        guard !name.isEmpty,name.utf16.count <= 160,!ids.isEmpty,ids.count <= 5000,
+              ids.allSatisfy({ resolveWord($0) != nil }),studyLists.count < 200 else { return nil }
         let list = StudyListItem(
             id: "sl_custom_\(UUID().uuidString)", title: name,
             totalWords: ids.count, completedWords: 0,
