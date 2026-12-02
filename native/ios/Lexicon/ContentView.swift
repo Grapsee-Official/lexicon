@@ -418,7 +418,7 @@ private struct ChildReadingScreen: View {
             return "Translation Result"
         case .languages:
             if page.index == 1 { return "Language Pair Manager" }
-            return page.index == 2 ? "Offline Packs" : "Language Explorer"
+            return page.index == 2 ? "Offline Library & Downloads" : "Language Explorer"
         case .language: return page.index < 0 ? "Offline Pack Detail" : (catalogLanguage?.name ?? LexiconData.thirtySixLanguages.first { $0.1 == page.key }?.0 ?? (page.key == "en" ? "English" : entries.first { $0.1.code == page.key }?.1.language ?? "Language"))
         case .sources: return "Word sources"
         }
@@ -874,18 +874,39 @@ private struct ChildReadingScreen: View {
         }
     }
     @ViewBuilder private var offlinePackContents: some View {
-        if vm.catalogLoading { ProgressView("Checking bundled resources…") }
-        else if let info = vm.catalogInfo {
-            paragraph("\(info.languages.count) languages · \(info.wordCount) dictionary entries")
-            ForEach(info.languages) { language in
-                link(language.name, "Installed · \(language.wordCount) entries") {
-                    vm.openChild(ChildPage(kind: .language, key: language.code, index: -1))
-                }
-            }
-        } else {
-            paragraph("Starter translations are available. No full offline catalog is installed.")
+        let info = vm.catalogInfo
+        let installed = Dictionary(uniqueKeysWithValues:(info?.languages ?? []).map { ($0.code,$0) })
+        let all = (info?.languages.map { ($0.code,$0.name) } ?? []) + [("en","English")] + LexiconData.thirtySixLanguages.map { ($0.1,$0.0) }
+        let names = all.enumerated().filter { pair in !all.prefix(pair.offset).contains { $0.0 == pair.element.0 } }.map(\.element).sorted { $0.1 < $1.1 }
+        let starter = Dictionary(grouping:LexiconData.dictionary.flatMap { LexiconData.translationsFor($0) },by:{ $0.code })
+        Text("THE OFFLINE CATALOGUE").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+        paragraph("Local resources, kept together in one verified dictionary volume.")
+        Text("Integrity and storage").font(.lexiconDisplay(23))
+        if vm.catalogLoading { ProgressView("Reading and checking bundled resources…") }
+        else if let info {
+            paragraph(info.developmentOnly ? "Development catalog accepted · partial coverage" : "Bundled catalog accepted")
+            paragraph("\(info.languages.count) languages · \(info.wordCount) entries · \(info.translationCount) translation records")
+            paragraph("Shared database: " + ByteCountFormatter.string(fromByteCount:info.fileSizeBytes,countStyle:.file))
+        } else { paragraph("No accepted full catalog. Starter resources remain available.") }
+        if let free = (try? FileManager.default.attributesOfFileSystem(forPath:NSHomeDirectory()))?[.systemFreeSize] as? NSNumber {
+            paragraph("Device free space: " + ByteCountFormatter.string(fromByteCount:free.int64Value,countStyle:.file))
         }
-        Button("Check bundled resources again") { vm.recheckBundledCatalog() }.disabled(vm.catalogLoading)
+        Button("Recheck bundled resources") { vm.recheckBundledCatalog() }.buttonStyle(.borderedProminent).disabled(vm.catalogLoading)
+        Text("Acquisition and updates").font(.lexiconDisplay(23))
+        paragraph("No remote pack source or transfer queue is configured. The shared catalog arrives with the app; no independent download, pause, cancellation or removal is offered.")
+        TextField("Find a language volume",text:$languageQuery).textFieldStyle(.roundedBorder)
+        Picker("Show",selection:$atlasFilter) { ForEach(["All languages","Catalog installed","Starter only","Not available"],id:\.self) { Text($0).tag($0) } }.pickerStyle(.menu)
+        let query = languageQuery.trimmingCharacters(in:.whitespacesAndNewlines)
+        let visible = names.filter { pair in
+            let status = installed[pair.0] != nil ? "Catalog installed" : (pair.0 == "en" || starter[pair.0] != nil ? "Starter only" : "Not available")
+            return (query.isEmpty || pair.0.localizedCaseInsensitiveContains(query) || pair.1.localizedCaseInsensitiveContains(query)) &&
+                (atlasFilter == "All languages" || atlasFilter == status)
+        }
+        if visible.isEmpty { paragraph("No matching volumes.") }
+        ForEach(Array(visible.enumerated()),id:\.offset) { _,pair in
+            let status = installed[pair.0].map { "\($0.wordCount) catalog entries" } ?? (pair.0 == "en" ? "Starter dictionary" : starter[pair.0].map { "\($0.count) starter equivalents" } ?? "Not installed")
+            link(pair.1,status) { vm.openChild(ChildPage(kind:.language,key:pair.0,index:-1)) }
+        }
     }
 
     @ViewBuilder private var languagesContent: some View {

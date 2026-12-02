@@ -309,7 +309,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         }
         ChildKind.LANGUAGES -> when (page.index) {
             1 -> "Language Pair Manager"
-            2 -> "Offline Packs"
+            2 -> "Offline Library & Downloads"
             else -> "Language Explorer"
         }
         ChildKind.LANGUAGE -> if (page.index < 0) "Offline Pack Detail" else catalogLanguage?.name ?: LexiconData.thirtySixLanguages.firstOrNull { it.second == page.key }?.first ?: if (page.key == "en") "English" else entries.firstOrNull { it.second.code == page.key }?.second?.language ?: "Language"
@@ -788,22 +788,41 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             }
             ChildKind.LANGUAGES -> if (page.index == 2) {
                 val info = state.catalogInfo
+                val names = (info?.languages.orEmpty().map { it.code to it.name } + listOf("en" to "English") +
+                    LexiconData.thirtySixLanguages.map { it.second to it.first }).distinctBy { it.first }.sortedBy { it.second }
+                val installed = info?.languages.orEmpty().associateBy { it.code }
+                val starter = LexiconData.dictionary.flatMap { LexiconData.translationsFor(it) }.groupingBy { it.code }.eachCount()
                 item {
-                    ChildParagraph(when {
-                        state.catalogLoading -> "Checking bundled resources…"
-                        info != null -> "${info.languages.size} languages · ${info.wordCount} dictionary entries"
-                        else -> "Starter translations are available. No full offline catalog is installed."
-                    }, ink)
-                }
-                info?.languages.orEmpty().forEach { language ->
-                    item { row(language.name, "Installed · ${language.wordCount} entries", true) {
-                        vm.openChild(ChildPage(ChildKind.LANGUAGE, language.code, -1))
-                    } }
-                }
-                item {
-                    TextButton(enabled = !state.catalogLoading, onClick = { vm.recheckBundledCatalog(context) }) {
-                        Text("Check bundled resources again")
+                    Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("THE OFFLINE CATALOGUE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+                        ChildParagraph("Local resources, kept together in one verified dictionary volume.",ink)
+                        Text("Integrity and storage",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+                        if (state.catalogLoading) {
+                            androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                            ChildParagraph("Reading and checking bundled resources…",ink)
+                        } else if (info != null) {
+                            ChildParagraph(if (info.developmentOnly) "Development catalog accepted · partial coverage" else "Bundled catalog accepted",ink)
+                            ChildParagraph(info.languages.size.toString() + " languages · " + info.wordCount + " entries · " + info.translationCount + " translation records",ink)
+                            ChildParagraph("Shared database: " + android.text.format.Formatter.formatFileSize(context,info.fileSizeBytes),ink)
+                        } else ChildParagraph("No accepted full catalog. Starter resources remain available.",ink)
+                        ChildParagraph("Device free space: " + android.text.format.Formatter.formatFileSize(context,context.filesDir.usableSpace),ink)
+                        Button(enabled = !state.catalogLoading,onClick = { vm.recheckBundledCatalog(context) },modifier = Modifier.fillMaxWidth()) { Text("Recheck bundled resources") }
+                        Text("Acquisition and updates",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+                        ChildParagraph("No remote pack source or transfer queue is configured. The shared catalog arrives with the app; no independent download, pause, cancellation or removal is offered.",ink)
+                        OutlinedTextField(languageQuery,{ languageQuery = it.take(100) },label = { Text("Find a language volume") },singleLine = true,modifier = Modifier.fillMaxWidth())
+                        StudioLanguagePicker("Show",atlasFilter,listOf("All languages","Catalog installed","Starter only","Not available").map { StudioLanguage(it,it) },"",ink,accent) { atlasFilter = it }
                     }
+                }
+                val visible = names.filter { (code,name) ->
+                    val status = when { code in installed -> "Catalog installed"; code == "en" || code in starter -> "Starter only"; else -> "Not available" }
+                    (name.contains(languageQuery.trim(),true) || code.contains(languageQuery.trim(),true)) &&
+                        (atlasFilter == "All languages" || atlasFilter == status)
+                }
+                if (visible.isEmpty()) item { ChildParagraph("No matching volumes.",ink) }
+                visible.forEach { (code,name) ->
+                    item { row(name,installed[code]?.let { it.wordCount.toString() + " catalog entries" } ?: if (code == "en") "Starter dictionary" else starter[code]?.let { it.toString() + " starter equivalents" } ?: "Not installed",true) {
+                        vm.openChild(ChildPage(ChildKind.LANGUAGE,code,-1))
+                    } }
                 }
             } else if (page.index == 1) {
                 item { LanguagePairForm(vm,page.sourceCode,ink,accent) }
