@@ -177,19 +177,93 @@ private let formalRules = [
     EditorialRule("won't","will not","An expanded contraction may suit formal prose."),
     EditorialRule("isn't","is not","An expanded contraction may suit formal prose."),
     EditorialRule("aren't","are not","An expanded contraction may suit formal prose."),
-    EditorialRule("haven't","have not","An expanded contraction may suit formal prose.")]
+    EditorialRule("haven't","have not","An expanded contraction may suit formal prose."),
+    EditorialRule("couldn't","could not","An expanded contraction may suit formal prose."),
+    EditorialRule("wouldn't","would not","An expanded contraction may suit formal prose."),
+    EditorialRule("shouldn't","should not","An expanded contraction may suit formal prose."),
+    EditorialRule("wasn't","was not","An expanded contraction may suit formal prose."),
+    EditorialRule("weren't","were not","An expanded contraction may suit formal prose."),
+    EditorialRule("doesn't","does not","An expanded contraction may suit formal prose."),
+    EditorialRule("didn't","did not","An expanded contraction may suit formal prose."),
+    EditorialRule("hasn't","has not","An expanded contraction may suit formal prose."),
+    EditorialRule("hadn't","had not","An expanded contraction may suit formal prose."),
+    EditorialRule("mustn't","must not","An expanded contraction may suit formal prose.")]
 private let conversationalRules = [
     EditorialRule("approximately","about","A shorter familiar equivalent; check precision in technical contexts."),
     EditorialRule("inquire","ask","A more conversational alternative; check the intended sense."),
     EditorialRule("commence","begin","A familiar alternative to this formal verb."),
-    EditorialRule("subsequently","afterwards","A less formal alternative when describing sequence.")]
+    EditorialRule("subsequently","afterwards","A less formal alternative when describing sequence."),
+    EditorialRule("utilise","use","A familiar alternative; confirm the intended sense and register."),
+    EditorialRule("utilize","use","A familiar alternative; confirm the intended sense and register."),
+    EditorialRule("assistance","help","A familiar alternative; confirm the intended sense and register."),
+    EditorialRule("endeavour","try","A familiar alternative; confirm the intended sense and register."),
+    EditorialRule("endeavor","try","A familiar alternative; confirm the intended sense and register."),
+    EditorialRule("terminate","end","A familiar alternative; confirm the intended sense and register."),
+    EditorialRule("purchase","buy","A familiar alternative; confirm the intended sense and register."),
+    EditorialRule("reside","live","A familiar alternative; confirm the intended sense and register."),
+    EditorialRule("ascertain","find out","A familiar alternative; confirm the intended sense and register.")]
 private let clarityRules = [
     EditorialRule("in order to","to","The shorter phrase often expresses the same purpose."),
     EditorialRule("at this point in time","now","A shorter expression for the present moment."),
     EditorialRule("due to the fact that","because","A shorter expression of cause; check the sentence."),
     EditorialRule("in the event that","if","A shorter conditional expression."),
     EditorialRule("prior to","before","A shorter expression of time or order."),
-    EditorialRule("subsequent to","after","A shorter expression of time or order.")]
+    EditorialRule("subsequent to","after","A shorter expression of time or order."),
+    EditorialRule("with regard to","regarding","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("for the purpose of","for","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("in spite of the fact that","although","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("on the grounds that","because","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("at a later date","later","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("a period of time","a period","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("in the near future","soon","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("in relation to","about","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("make a decision","decide","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("give consideration to","consider","A shorter expression may preserve the meaning in context. Review before accepting.")]
+
+private struct GrammarRule {
+    let phrase: String, replacement: String, label: String, reason: String
+    init(_ phrase: String,_ replacement: String,_ label: String,_ reason: String) {
+        self.phrase = phrase; self.replacement = replacement; self.label = label; self.reason = reason
+    }
+}
+private let grammarRules = [
+    GrammarRule("could of","could have","Possible auxiliary verb error","After the modal 'could', the perfect auxiliary is 'have', not 'of'. Review dialect and dialogue."),
+    GrammarRule("would of","would have","Possible auxiliary verb error","After 'would', the perfect auxiliary is 'have'."),
+    GrammarRule("should of","should have","Possible auxiliary verb error","After 'should', the perfect auxiliary is 'have'."),
+    GrammarRule("must of","must have","Possible auxiliary verb error","After 'must', the perfect auxiliary is 'have'."),
+    GrammarRule("might of","might have","Possible auxiliary verb error","After 'might', the perfect auxiliary is 'have'."),
+    GrammarRule("may of","may have","Possible auxiliary verb error","After 'may', the perfect auxiliary is 'have'."),
+    GrammarRule("more better","better","Possible double comparative","In standard English, 'better' already expresses comparison. Preserve deliberate dialect."),
+    GrammarRule("more worse","worse","Possible double comparative","In standard English, 'worse' already expresses comparison."),
+    GrammarRule("most easiest","easiest","Possible double superlative","'Easiest' already expresses the superlative."),
+    GrammarRule("most hardest","hardest","Possible double superlative","'Hardest' already expresses the superlative."),
+    GrammarRule("between you and I","between you and me","Possible pronoun case","Standard English ordinarily uses the object form after the preposition 'between'.")
+]
+
+/// Exclude complete fenced code blocks, inline code and paired quotations.
+private func protectedEditorialRanges(_ text: String) -> [NSRange] {
+    let original = text as NSString
+    var ranges: [NSRange] = []
+    var fence: (start: Int, marker: Character, size: Int)?
+    var offset = 0
+    for line in text.components(separatedBy:"\n") {
+        let trimmed = line.trimmingCharacters(in:.whitespacesAndNewlines)
+        let first = trimmed.first
+        let size = first == "`" || first == "~" ? trimmed.prefix(while: { $0 == first }).count : 0
+        if let active = fence {
+            if first == active.marker && size >= active.size && trimmed.dropFirst(size).trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+                ranges.append(NSRange(location:active.start,length:offset + line.utf16.count - active.start))
+                fence = nil
+            }
+        } else if size >= 3, let first { fence = (offset,first,size) }
+        offset += line.utf16.count + 1
+    }
+    if let fence { ranges.append(NSRange(location:fence.start,length:original.length-fence.start)) }
+    if let regex = try? NSRegularExpression(pattern:"`+[^`\\r\\n]+`+|\"[^\"\\r\\n]*\"|“[^”]*”|‘[^’]*’") {
+        ranges += regex.matches(in:text,range:NSRange(location:0,length:original.length)).map(\.range)
+    }
+    return ranges
+}
 
 func editorialMarks(_ text: String,mode: Int,style: String) -> [EditorialMark] {
     let original = text as NSString
@@ -198,13 +272,24 @@ func editorialMarks(_ text: String,mode: Int,style: String) -> [EditorialMark] {
     func matches(_ pattern: String) -> [NSTextCheckingResult] {
         (try? NSRegularExpression(pattern:pattern))?.matches(in:text,range:whole) ?? []
     }
-    let protected = matches("(?m)^(?:[ \\t]{4,}|\\t|[ \\t]*\u{0060}\u{0060}\u{0060}).*$|(?i:https?://\\S+|www\\.\\S+|[\\w.+-]+@[\\w.-]+\\.[\\w-]+)").map(\.range)
+    let protected = matches("(?m)^(?:[ \\t]{4,}|\\t|[ \\t]*\u{0060}\u{0060}\u{0060}).*$|(?i:https?://\\S+|www\\.\\S+|[\\w.+-]+@[\\w.-]+\\.[\\w-]+)").map(\.range) + protectedEditorialRanges(text)
     func add(_ match: NSTextCheckingResult,_ replacement: String,_ label: String,_ reason: String) {
         let old = original.substring(with:match.range)
         guard old != replacement, !protected.contains(where:{ NSIntersectionRange($0,match.range).length > 0 }) else { return }
         marks.append(EditorialMark(range:match.range,original:old,replacement:replacement,label:label,reason:reason))
     }
+    func preserveCase(_ old: String,_ replacement: String) -> String {
+        if old == old.uppercased() { return replacement.uppercased() }
+        if old.first?.isUppercase == true { return replacement.prefix(1).uppercased() + String(replacement.dropFirst()) }
+        return replacement
+    }
     if mode == 2 {
+        for rule in grammarRules {
+            let phrase = NSRegularExpression.escapedPattern(for:rule.phrase)
+            for match in matches("(?i)(?<![\\p{L}\\p{M}\\p{N}_])" + phrase + "(?![\\p{L}\\p{M}\\p{N}_])") {
+                add(match,preserveCase(original.substring(with:match.range),rule.replacement),rule.label,rule.reason)
+            }
+        }
         for match in matches("(?<=[^\\s]) {2,}(?=[^\\s])") { add(match," ","Extra spacing","A single space is customary between prose words. Keep intentional alignment.") }
         for match in matches("(?<=[\\p{L}\\p{N}]) +(?=[,;!?])") { add(match,"","Punctuation spacing","English prose usually has no space before this punctuation.") }
         for match in matches("(?m)(?<=[^\\s]) +(?=\\r?$)") { add(match,"","Trailing space","A trailing space is often unnecessary. Keep intentional line-break formatting.") }
@@ -248,7 +333,7 @@ func editorialPreview(_ original: String,marks: [EditorialMark],accepted: Set<St
 }
 private func editorialPurpose(_ mode: Int) -> String {
     if mode == 1 { return "Compare recorded wording alternatives. Your tone and intention remain yours." }
-    if mode == 2 { return "Read the manuscript with marginal notes. This is a limited typography and repetition review, not a full grammar or spelling checker." }
+    if mode == 2 { return "Read the manuscript with marginal notes. Review common grammatical constructions, punctuation and repetition. This rule-based review is not a comprehensive grammar checker." }
     return "Look for shorter familiar English expressions. Preserve deliberate rhythm, imagery and meaning."
 }
 private func toneGuidance(_ style: String) -> String {
@@ -313,7 +398,7 @@ struct WritingRevisionForm: View {
                 Text(toneGuidance(session.style)).font(.lexiconLong(15))
                 if ["Confident","Persuasive","Expressive"].contains(session.style) { Text("This intention provides a writing guide only; no automated transformation is available.").font(.lexiconLong(14)) }
             }
-            if page.index == 2 { Text("Checks: extra spaces, punctuation spacing, trailing spaces and possible repeated words. Proper names, quotations and intentional formatting require a reader's judgement.").font(.lexiconLong(15)) }
+            if page.index == 2 { Text("Checks include common auxiliary-verb and comparison errors, pronoun case, spacing and repetition. Quoted text and fenced code are protected; every suggestion still needs judgement.").font(.lexiconLong(15)) }
             if page.index == 3 { Text("The rules compare fixed phrases, not entire sentence meanings. Review each alternative in its context.").font(.lexiconLong(15)) }
             Button("Examine manuscript") { reset(); session.submitted = true }.buttonStyle(.borderedProminent)
                 .disabled(!english || session.original.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
@@ -681,8 +766,8 @@ struct WritingStudioDesk: View {
                 if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
             }
             Text("The editor's desk").font(.lexiconDisplay(22))
-            action("Rewrite & Tone","Compare a few recorded English wording rules") { open(1) }
-            action("Grammar & Proofreading","Review spacing and punctuation; not a full grammar engine") { open(2) }
+            action("Rewrite & Tone","Compare English register and wording alternatives") { open(1) }
+            action("Grammar & Proofreading","Review common grammar patterns, spacing and punctuation") { open(2) }
             action("Paraphrase & Clarity","Review simpler expressions without replacing your meaning") { open(3) }
             Text("The correspondence table").font(.lexiconDisplay(22))
             action("Email & professional replies","Write beside the incoming letter") { open(4) }

@@ -172,30 +172,111 @@ private val formalRules = listOf(
     EditorialRule("won't","will not","An expanded contraction may suit formal prose."),
     EditorialRule("isn't","is not","An expanded contraction may suit formal prose."),
     EditorialRule("aren't","are not","An expanded contraction may suit formal prose."),
-    EditorialRule("haven't","have not","An expanded contraction may suit formal prose."))
+    EditorialRule("haven't","have not","An expanded contraction may suit formal prose."),
+    EditorialRule("couldn't","could not","An expanded contraction may suit formal prose."),
+    EditorialRule("wouldn't","would not","An expanded contraction may suit formal prose."),
+    EditorialRule("shouldn't","should not","An expanded contraction may suit formal prose."),
+    EditorialRule("wasn't","was not","An expanded contraction may suit formal prose."),
+    EditorialRule("weren't","were not","An expanded contraction may suit formal prose."),
+    EditorialRule("doesn't","does not","An expanded contraction may suit formal prose."),
+    EditorialRule("didn't","did not","An expanded contraction may suit formal prose."),
+    EditorialRule("hasn't","has not","An expanded contraction may suit formal prose."),
+    EditorialRule("hadn't","had not","An expanded contraction may suit formal prose."),
+    EditorialRule("mustn't","must not","An expanded contraction may suit formal prose."))
 private val conversationalRules = listOf(
     EditorialRule("approximately","about","A shorter familiar equivalent; check precision in technical contexts."),
     EditorialRule("inquire","ask","A more conversational alternative; check the intended sense."),
     EditorialRule("commence","begin","A familiar alternative to this formal verb."),
-    EditorialRule("subsequently","afterwards","A less formal alternative when describing sequence."))
+    EditorialRule("subsequently","afterwards","A less formal alternative when describing sequence."),
+    EditorialRule("utilise","use","A familiar alternative; confirm the intended sense and register."),
+    EditorialRule("utilize","use","A familiar alternative; confirm the intended sense and register."),
+    EditorialRule("assistance","help","A familiar alternative; confirm the intended sense and register."),
+    EditorialRule("endeavour","try","A familiar alternative; confirm the intended sense and register."),
+    EditorialRule("endeavor","try","A familiar alternative; confirm the intended sense and register."),
+    EditorialRule("terminate","end","A familiar alternative; confirm the intended sense and register."),
+    EditorialRule("purchase","buy","A familiar alternative; confirm the intended sense and register."),
+    EditorialRule("reside","live","A familiar alternative; confirm the intended sense and register."),
+    EditorialRule("ascertain","find out","A familiar alternative; confirm the intended sense and register."))
 private val clarityRules = listOf(
     EditorialRule("in order to","to","The shorter phrase often expresses the same purpose."),
     EditorialRule("at this point in time","now","A shorter expression for the present moment."),
     EditorialRule("due to the fact that","because","A shorter expression of cause; check the sentence."),
     EditorialRule("in the event that","if","A shorter conditional expression."),
     EditorialRule("prior to","before","A shorter expression of time or order."),
-    EditorialRule("subsequent to","after","A shorter expression of time or order."))
+    EditorialRule("subsequent to","after","A shorter expression of time or order."),
+    EditorialRule("with regard to","regarding","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("for the purpose of","for","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("in spite of the fact that","although","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("on the grounds that","because","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("at a later date","later","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("a period of time","a period","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("in the near future","soon","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("in relation to","about","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("make a decision","decide","A shorter expression may preserve the meaning in context. Review before accepting."),
+    EditorialRule("give consideration to","consider","A shorter expression may preserve the meaning in context. Review before accepting."))
+
+private data class GrammarRule(val phrase: String, val replacement: String, val label: String, val reason: String)
+private val grammarRules = listOf(
+    GrammarRule("could of","could have","Possible auxiliary verb error","After the modal 'could', the perfect auxiliary is 'have', not 'of'. Review dialect and dialogue."),
+    GrammarRule("would of","would have","Possible auxiliary verb error","After 'would', the perfect auxiliary is 'have'."),
+    GrammarRule("should of","should have","Possible auxiliary verb error","After 'should', the perfect auxiliary is 'have'."),
+    GrammarRule("must of","must have","Possible auxiliary verb error","After 'must', the perfect auxiliary is 'have'."),
+    GrammarRule("might of","might have","Possible auxiliary verb error","After 'might', the perfect auxiliary is 'have'."),
+    GrammarRule("may of","may have","Possible auxiliary verb error","After 'may', the perfect auxiliary is 'have'."),
+    GrammarRule("more better","better","Possible double comparative","In standard English, 'better' already expresses comparison. Preserve deliberate dialect."),
+    GrammarRule("more worse","worse","Possible double comparative","In standard English, 'worse' already expresses comparison."),
+    GrammarRule("most easiest","easiest","Possible double superlative","'Easiest' already expresses the superlative."),
+    GrammarRule("most hardest","hardest","Possible double superlative","'Hardest' already expresses the superlative."),
+    GrammarRule("between you and I","between you and me","Possible pronoun case","Standard English ordinarily uses the object form after the preposition 'between'.")
+)
+
+/** Exclude complete fenced code blocks, inline code, and paired quotations from proposed edits. */
+private fun protectedEditorialRanges(text: String): List<IntRange> {
+    val ranges = mutableListOf<IntRange>()
+    var fenceStart: Int? = null
+    var fenceChar = ' '
+    var fenceSize = 0
+    var cursor = 0
+    for (line in text.split('\n')) {
+        val trimmed = line.trimStart()
+        val first = trimmed.firstOrNull()
+        val size = if (first == '`' || first == '~') trimmed.takeWhile { it == first }.length else 0
+        val start = fenceStart
+        if (start != null) {
+            if (first == fenceChar && size >= fenceSize && trimmed.drop(size).isBlank()) {
+                ranges.add(start until (cursor + line.length))
+                fenceStart = null
+            }
+        } else if (size >= 3 && first != null) {
+            fenceStart = cursor; fenceChar = first; fenceSize = size
+        }
+        cursor += line.length + 1
+    }
+    fenceStart?.let { ranges.add(it until text.length) }
+    val literal = Regex("(?m)`+[^`\\r\\n]+`+|\"[^\"\\r\\n]*\"|“[^”]*”|‘[^’]*’")
+    ranges.addAll(literal.findAll(text).map { it.range })
+    return ranges
+}
 
 internal fun editorialMarks(text: String,mode: Int,style: String): List<EditorialMark> {
     val marks = mutableListOf<EditorialMark>()
     // Avoid proposing changes to entire code-like lines and literal web/email addresses.
     val protected = Regex("(?m)^(?:[ \\t]{4,}|\\t|[ \\t]*\u0060\u0060\u0060).*$|(?i:https?://\\S+|www\\.\\S+|[\\w.+-]+@[\\w.-]+\\.[\\w-]+)")
-        .findAll(text).map { it.range }.toList()
+        .findAll(text).map { it.range }.toList() + protectedEditorialRanges(text)
     fun add(match: MatchResult,replacement: String,label: String,reason: String) {
         if (match.value == replacement || protected.any { match.range.first <= it.last && match.range.last >= it.first }) return
         marks.add(EditorialMark(match.range.first,match.range.last + 1,match.value,replacement,label,reason))
     }
+    fun preserveCase(value: String, replacement: String): String = when {
+        value.all { !it.isLetter() || it.isUpperCase() } -> replacement.uppercase(java.util.Locale.ROOT)
+        value.firstOrNull()?.isUpperCase() == true -> replacement.replaceFirstChar { it.titlecase(java.util.Locale.ROOT) }
+        else -> replacement
+    }
     if (mode == 2) {
+        grammarRules.forEach { rule ->
+            Regex("(?<![\\p{L}\\p{M}\\p{N}_])" + Regex.escape(rule.phrase) + "(?![\\p{L}\\p{M}\\p{N}_])",RegexOption.IGNORE_CASE)
+                .findAll(text).forEach { match -> add(match,preserveCase(match.value,rule.replacement),rule.label,rule.reason) }
+        }
         Regex("(?<=[^\\s]) {2,}(?=[^\\s])").findAll(text).forEach { add(it," ","Extra spacing","A single space is customary between prose words. Keep intentional alignment.") }
         Regex("(?<=[\\p{L}\\p{N}]) +(?=[,;!?])").findAll(text).forEach { add(it,"","Punctuation spacing","English prose usually has no space before this punctuation.") }
         Regex("(?m)(?<=[^\\s]) +(?=\\r?$)").findAll(text).forEach { add(it,"","Trailing space","A trailing space is often unnecessary. Keep intentional line-break formatting.") }
@@ -240,7 +321,7 @@ internal fun editorialPreview(original: String,marks: List<EditorialMark>,accept
 
 private fun editorialPurpose(mode: Int): String = when (mode) {
     1 -> "Compare recorded wording alternatives. Your tone and intention remain yours."
-    2 -> "Read the manuscript with marginal notes. This is a limited typography and repetition review, not a full grammar or spelling checker."
+    2 -> "Read the manuscript with marginal notes. Review common grammatical constructions, punctuation and repetition. This rule-based review is not a comprehensive grammar checker."
     else -> "Look for shorter familiar English expressions. Preserve deliberate rhythm, imagery and meaning."
 }
 private fun toneGuidance(style: String): String = when (style) {
@@ -298,7 +379,7 @@ internal fun WritingRevisionForm(vm: LexiconViewModel, page: ChildPage, ink: Col
             ChildParagraph(toneGuidance(style),ink)
             if (style in setOf("Confident","Persuasive","Expressive")) ChildParagraph("This intention provides a writing guide only; no automated transformation is available.",ink)
         }
-        if (page.index == 2) ChildParagraph("Checks: extra spaces, punctuation spacing, trailing spaces and possible repeated words. Proper names, quotations and intentional formatting require a reader's judgement.",ink)
+        if (page.index == 2) ChildParagraph("Checks include common auxiliary-verb and comparison errors, pronoun case, spacing and repetition. Quoted text and fenced code are protected; every suggestion still needs judgement.",ink)
         if (page.index == 3) ChildParagraph("The rules compare fixed phrases, not entire sentence meanings. Review each alternative in its context.",ink)
         Button(enabled = original.isNotBlank() && english,onClick = { reset(); submitted = true },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Examine manuscript") }
         if (submitted) {
@@ -585,8 +666,8 @@ internal fun WritingStudioDesk(vm: LexiconViewModel, ink: Color, accent: Color, 
             if (status.isNotBlank()) ChildParagraph(status,ink)
         }
         Text("The editor's desk",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
-        WritingDeskAction("Rewrite & Tone","Compare a few recorded English wording rules",ink,accent,card,rule) { open(1) }
-        WritingDeskAction("Grammar & Proofreading","Review spacing and punctuation; not a full grammar engine",ink,accent,card,rule) { open(2) }
+        WritingDeskAction("Rewrite & Tone","Compare English register and wording alternatives",ink,accent,card,rule) { open(1) }
+        WritingDeskAction("Grammar & Proofreading","Review common grammar patterns, spacing and punctuation",ink,accent,card,rule) { open(2) }
         WritingDeskAction("Paraphrase & Clarity","Review simpler expressions without replacing your meaning",ink,accent,card,rule) { open(3) }
         Text("The correspondence table",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
         WritingDeskAction("Email & professional replies","Write beside the incoming letter",ink,accent,card,rule) { open(4) }
