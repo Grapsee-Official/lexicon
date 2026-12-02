@@ -655,46 +655,115 @@ struct PersonalCollections: View {
     }
 }
 
-struct ActivityHistoryForm: View {
-    @EnvironmentObject private var vm: LexiconViewModel
+struct ActivityHistoryForm:View {
+    @EnvironmentObject private var vm:LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
     @State private var query = ""
     @State private var section = "Searches"
-
-    private func matches(_ text: String) -> Bool {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return term.isEmpty || text.localizedCaseInsensitiveContains(term)
+    @State private var period = "Any date"
+    @State private var pair = "All pairs"
+    @State private var history = TranslationHistoryItem.load()
+    @State private var drafts = WritingDeskStore.load()
+    @State private var books = ReadingLibraryForm.recentReading()
+    @State private var pending:String?
+    @State private var confirming = false
+    private var p:LexiconPalette { lexiconPalette(scheme) }
+    private func matches(_ values:String...)->Bool {
+        let term = query.trimmingCharacters(in:.whitespacesAndNewlines)
+        return term.isEmpty || values.contains { $0.localizedCaseInsensitiveContains(term) }
     }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TextField("Search activity", text: $query).textFieldStyle(.roundedBorder)
-            Picker("Activity type", selection: $section) {
-                ForEach(["Searches", "Translations", "Notes"], id: \.self) { Text($0).tag($0) }
+    private func within(_ date:Date)->Bool {
+        if period == "Any date" { return true }
+        let today = Calendar.current.startOfDay(for:Date())
+        let start = period == "Last 7 days" ? Calendar.current.date(byAdding:.day,value:-6,to:today) ?? today : today
+        return date >= start && date <= Date()
+    }
+    private func reload() {
+        history = TranslationHistoryItem.load(); drafts = WritingDeskStore.load(); books = ReadingLibraryForm.recentReading()
+    }
+    private func forget(_ id:String) { pending = id; confirming = true }
+    var body:some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("THE JOURNAL OF DISCOVERIES").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text("Return to words, correspondence, reading places and manuscripts kept on this device. This is an index of existing records, not a record of every action.").font(.lexiconLong(16))
+            Picker("Activity",selection:$section) { ForEach(["Searches","Viewed words","Translations","Reading","Writing","Notes"],id:\.self) { Text($0).tag($0) } }
+                .onChange(of:section) { _ in query = ""; period = "Any date"; pair = "All pairs"; pending = nil }
+            TextField("Find in this journal",text:$query).textFieldStyle(.roundedBorder)
+            if ["Translations","Reading","Writing"].contains(section) {
+                Picker("Date",selection:$period) { ForEach(["Any date","Today","Last 7 days"],id:\.self) { Text($0).tag($0) } }
             }
-            if section == "Searches" {
-                let results = vm.recentSearches.filter(matches)
-                if results.isEmpty { Text("No matching searches.") }
-                ForEach(Array(results.enumerated()), id: \.offset) { _, search in
-                    Button(search) { vm.lookupCategoryTerm(search) }
-                }
-            } else if section == "Translations" {
-                let results = TranslationHistoryItem.load().filter { [ $0.original, $0.translated, $0.language ].contains(where: matches) }
-                if results.isEmpty { Text("No matching translations.") }
-                ForEach(results) { entry in
-                    Button(entry.original + " → " + entry.translated) {
-                        if let word = vm.resolveWord(entry.wordId) {
-                            vm.openChild(ChildPage(kind: .translation, key: entry.translationId), word: word)
+            records
+        }.foregroundStyle(p.foreground).tint(p.primary).onAppear { reload() }
+            .confirmationDialog("Forget this activity?",isPresented:$confirming,titleVisibility:.visible) {
+                Button("Forget",role:.destructive) {
+                    if let id = pending {
+                        switch section {
+                        case "Searches": vm.forgetSearch(id)
+                        case "Viewed words": vm.forgetViewedWord(id)
+                        case "Translations": TranslationHistoryItem.save(TranslationHistoryItem.load().filter { $0.id != id })
+                        case "Reading": ReadingLibraryForm.forgetReadingActivity(id)
+                        default: break
                         }
                     }
+                    pending = nil; reload()
                 }
-                Button("Manage translation history") { vm.openChild(ChildPage(kind: .translationStudio, index: 4)) }
-            } else {
-                let results = vm.notes.filter { matches($0.title) || matches($0.body) }
-                if results.isEmpty { Text("No matching notes.") }
-                ForEach(results) { note in
-                    Button(note.title + " · " + note.dateLabel) { vm.openChild(ChildPage(kind: .note, key: note.id)) }
-                }
+                Button("Cancel",role:.cancel) { pending = nil }
+            } message: { Text(section == "Translations" ? "This removes the translation history record, including its saved copy if present." : "This removes only the recent activity marker, not your saved vocabulary or reading position.") }
+    }
+    private func leaf(_ title:String,_ detail:String,open:(()->Void)?,forgetId:String? = nil)->some View {
+        VStack(alignment:.leading,spacing:5) {
+            Text(title).font(.lexiconDisplay(21))
+            Text(detail).font(.lexiconLong(15))
+            if let open { Button("Return to record",action:open) }
+            if let forgetId { Button("Forget activity",role:.destructive) { forget(forgetId) } }
+        }.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:10))
+            .overlay(RoundedRectangle(cornerRadius:10).stroke(p.border,lineWidth:1))
+    }
+    @ViewBuilder private var records:some View {
+        switch section {
+        case "Searches":
+            Text("Recent searches are stored in recency order without individual dates.").font(.lexiconLong(14))
+            let rows = vm.recentSearches.filter { matches($0) }
+            if rows.isEmpty { Text("No matching searches.") }
+            ForEach(Array(rows.enumerated()),id:\.offset) { _,term in leaf(term,"Search again",open:{ vm.lookupCategoryTerm(term) },forgetId:term) }
+        case "Viewed words":
+            Text("Recent dictionary entries, without recorded timestamps.").font(.lexiconLong(14))
+            let rows = vm.recentlyViewedIds.filter { id in let entry = vm.resolveWord(id); return matches(entry?.word ?? id,entry?.language ?? "") }
+            if rows.isEmpty { Text("No matching viewed words.") }
+            ForEach(rows,id:\.self) { id in
+                let word = vm.resolveWord(id)
+                leaf(word?.word ?? "Unavailable entry",word?.language ?? id,open:word.map { entry in { vm.openWord(entry) } },forgetId:id)
             }
+        case "Translations":
+            Picker("Language pair",selection:$pair) { ForEach(["All pairs"]+Set(history.map(\.pair)).sorted(),id:\.self) { Text($0).tag($0) } }
+            let rows = history.filter { within($0.date) && (pair == "All pairs" || pair == $0.pair) && matches($0.original,$0.translated,$0.pair) }.sorted { $0.date > $1.date }
+            if rows.isEmpty { Text("No matching translation records.") }
+            ForEach(rows) { row in
+                let word = row.recordKind == "Word" ? vm.resolveWord(row.wordId) : nil
+                leaf(row.original+" → "+row.translated,row.pair+" · "+row.recordKind+" · "+row.date.formatted(date:.abbreviated,time:.shortened)+(row.isSaved ? " · Saved" : ""),
+                    open:word.map { entry in { vm.openChild(ChildPage(kind:.translation,key:row.translationId),word:entry) } },forgetId:row.id)
+            }
+            Button("Open correspondence archive") { vm.openChild(ChildPage(kind:.translationStudio,index:4)) }
+        case "Reading":
+            let rows = books.filter { within($0.opened) && matches($0.title,$0.language) }
+            if rows.isEmpty { Text("No matching recently opened books.") }
+            ForEach(rows) { row in
+                leaf(row.title,"Last opened "+row.opened.formatted(date:.abbreviated,time:.shortened)+" · Section \(row.position+1)",
+                    open:{ vm.openChild(ChildPage(kind:.readingLibrary,key:row.id,index:3)) },forgetId:row.id)
+            }
+        case "Writing":
+            let rows = drafts.filter { within($0.updated) && matches($0.title,$0.body,$0.language) }
+            if rows.isEmpty { Text("No matching saved manuscripts.") }
+            ForEach(rows) { row in leaf(row.title,row.language+" · Last edited "+row.updated.formatted(date:.abbreviated,time:.shortened),open:{ vm.openChild(ChildPage(kind:.draftEditor,key:row.id,index:1)) }) }
+            Text("These are saved manuscripts, not separate writing-assistance logs. Manage or remove the original in Writing Studio.").font(.lexiconLong(14))
+            Button("Open writing desk") { vm.openChild(ChildPage(kind:.writingStudio)) }
+        default:
+            let rows = vm.notes.filter { matches($0.title,$0.body) }
+            if rows.isEmpty { Text("No matching notes.") }
+            ForEach(rows) { note in
+                leaf(note.title,note.updatedAt.map { "Last edited "+$0.formatted(date:.abbreviated,time:.shortened) } ?? "First kept "+note.dateLabel,open:{ vm.openChild(ChildPage(kind:.note,key:note.id)) })
+            }
+            Text("Notes are personal records, not disposable history. Remove them only from the note itself.").font(.lexiconLong(14))
         }
     }
 }

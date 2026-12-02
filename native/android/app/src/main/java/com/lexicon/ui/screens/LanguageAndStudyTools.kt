@@ -618,45 +618,106 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
 }
 
 @Composable
-internal fun ActivityHistoryForm(vm: LexiconViewModel, ink: Color) {
+internal fun ActivityHistoryForm(vm:LexiconViewModel,ink:Color,accent:Color,card:Color,rule:Color) {
     val context = LocalContext.current
     val state by vm.uiState.collectAsStateWithLifecycle()
-    val preferences = remember(context) { context.getSharedPreferences("translation_history", android.content.Context.MODE_PRIVATE) }
+    val translations = remember(context) { context.getSharedPreferences("translation_history",android.content.Context.MODE_PRIVATE) }
+    val reading = remember(context) { context.getSharedPreferences("reader_library",android.content.Context.MODE_PRIVATE) }
+    var revision by remember { mutableStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
     var section by rememberSaveable { mutableStateOf("Searches") }
-    val term = query.trim()
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedTextField(query, { query = it }, label = { Text("Search activity") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth())
-        listOf("Searches", "Translations", "Notes").forEach { label ->
-            TextButton(onClick = { section = label }) { Text(if (section == label) "✓ $label" else label) }
+    var period by rememberSaveable { mutableStateOf("Any date") }
+    var pair by rememberSaveable { mutableStateOf("All pairs") }
+    var pending by remember { mutableStateOf<Pair<String,String>?>(null) }
+    val history = remember(revision) { readTranslationHistory(translations).sortedByDescending { it.date } }
+    val drafts = remember(revision) { WritingDeskStore(context).load() }
+    val books = remember(revision) { reading.getStringSet("books",emptySet()).orEmpty().filter { reading.getLong(it+":opened",0) > 0 }.sortedByDescending { reading.getLong(it+":opened",0) } }
+    val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT)
+    fun matches(vararg values:String) = values.any { it.contains(query.trim(),true) }
+    fun within(date:Long):Boolean {
+        if (period == "Any date") return true
+        val start = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY,0); set(java.util.Calendar.MINUTE,0); set(java.util.Calendar.SECOND,0); set(java.util.Calendar.MILLISECOND,0)
+            if (period == "Last 7 days") add(java.util.Calendar.DAY_OF_YEAR,-6)
+        }.timeInMillis
+        return date >= start && date <= System.currentTimeMillis()
+    }
+    @Composable fun leaf(title:String,detail:String,open:(()->Unit)?,forget:(()->Unit)? = null) {
+        Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(10.dp)).border(1.dp,rule,RoundedCornerShape(10.dp)).padding(12.dp),verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title,color = ink,fontFamily = DisplayFontFamily,fontSize = 21.sp)
+            ChildParagraph(detail,ink)
+            if (open != null) TextButton(onClick = open) { Text("Return to record") }
+            if (forget != null) TextButton(onClick = forget) { Text("Forget activity") }
         }
-        when (section) {
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("THE JOURNAL OF DISCOVERIES",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+        ChildParagraph("Return to words, correspondence, reading places and manuscripts kept on this device. This is an index of existing records, not a record of every action.",ink)
+        StudioLanguagePicker("Activity",section,listOf("Searches","Viewed words","Translations","Reading","Writing","Notes").map { StudioLanguage(it,it) },"",ink,accent) { section = it; query = ""; period = "Any date"; pair = "All pairs" }
+        OutlinedTextField(query,{ query = it.take(160) },label = { Text("Find in this journal") },modifier = Modifier.fillMaxWidth(),singleLine = true)
+        if (section in listOf("Translations","Reading","Writing")) StudioLanguagePicker("Date",period,listOf("Any date","Today","Last 7 days").map { StudioLanguage(it,it) },"",ink,accent) { period = it }
+        when(section) {
             "Searches" -> {
-                val results = state.recentSearches.filter { it.contains(term, ignoreCase = true) }
-                if (results.isEmpty()) ChildParagraph("No matching searches.", ink)
-                results.forEach { search -> TextButton(onClick = { vm.lookupCategoryTerm(search) }) { Text(search) } }
+                ChildParagraph("Recent searches are stored in recency order without individual dates.",ink)
+                val rows = state.recentSearches.filter { matches(it) }
+                if (rows.isEmpty()) ChildParagraph("No matching searches.",ink)
+                rows.forEach { term -> leaf(term,"Search again",{ vm.lookupCategoryTerm(term) },{ pending = "Searches" to term }) }
+            }
+            "Viewed words" -> {
+                ChildParagraph("Recent dictionary entries, without recorded timestamps.",ink)
+                val rows = state.recentlyViewedIds.filter { id -> val entry = vm.resolveWord(id); matches(entry?.word ?: id,entry?.language.orEmpty()) }
+                if (rows.isEmpty()) ChildParagraph("No matching viewed words.",ink)
+                rows.forEach { id ->
+                    val word = vm.resolveWord(id)
+                    leaf(word?.word ?: "Unavailable entry",word?.language ?: id,word?.let { { vm.openWord(it) } },{ pending = "Viewed words" to id })
+                }
             }
             "Translations" -> {
-                val results = readTranslationHistory(preferences).filter { entry ->
-                    listOf(entry.original, entry.language, entry.translated).any { it.contains(term, ignoreCase = true) }
+                StudioLanguagePicker("Language pair",pair,(listOf("All pairs")+history.map { it.pair }.distinct().sorted()).map { StudioLanguage(it,it) },"",ink,accent) { pair = it }
+                val rows = history.filter { within(it.date) && (pair == "All pairs" || pair == it.pair) && matches(it.original,it.translated,it.pair) }
+                if (rows.isEmpty()) ChildParagraph("No matching translation records.",ink)
+                rows.forEach { row ->
+                    val word = if (row.kind == "Word") vm.resolveWord(row.wordId) else null
+                    leaf(row.original+" → "+row.translated,row.pair+" · "+row.kind+" · "+format.format(java.util.Date(row.date))+(if (row.saved) " · Saved" else ""),
+                        word?.let { { vm.openChild(ChildPage(ChildKind.TRANSLATION,row.translationId),it) } },{ pending = "Translations" to row.identity })
                 }
-                if (results.isEmpty()) ChildParagraph("No matching translations.", ink)
-                results.forEach { entry -> TextButton(onClick = {
-                    vm.resolveWord(entry.wordId)?.let { word ->
-                        vm.openChild(ChildPage(ChildKind.TRANSLATION, entry.translationId), word)
-                    }
-                }) { Text(entry.original + " → " + entry.translated) } }
-                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 4)) }) { Text("Manage translation history") }
+                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 4)) }) { Text("Open correspondence archive") }
+            }
+            "Reading" -> {
+                val rows = books.filter { id -> within(reading.getLong(id+":opened",0)) && matches(reading.getString(id+":title","").orEmpty(),reading.getString(id+":language","").orEmpty()) }
+                if (rows.isEmpty()) ChildParagraph("No matching recently opened books.",ink)
+                rows.forEach { id ->
+                    leaf(reading.getString(id+":title","Untitled volume").orEmpty(),"Last opened "+format.format(java.util.Date(reading.getLong(id+":opened",0)))+" · Section "+(reading.getInt(id+":page",0)+1),
+                        { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,3)) },{ pending = "Reading" to id })
+                }
+            }
+            "Writing" -> {
+                val rows = drafts.filter { within(it.updated) && matches(it.title,it.body,it.language) }
+                if (rows.isEmpty()) ChildParagraph("No matching saved manuscripts.",ink)
+                rows.forEach { row -> leaf(row.title,row.language+" · Last edited "+format.format(java.util.Date(row.updated)),{ vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR,key = row.id,index = 1)) }) }
+                ChildParagraph("These are saved manuscripts, not separate writing-assistance logs. Manage or remove the original in Writing Studio.",ink)
+                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO)) }) { Text("Open writing desk") }
             }
             else -> {
-                val results = state.notes.filter { it.title.contains(term, true) || it.body.contains(term, true) }
-                if (results.isEmpty()) ChildParagraph("No matching notes.", ink)
-                results.forEach { note ->
-                    TextButton(onClick = { vm.openChild(ChildPage(ChildKind.NOTE, note.id)) }) { Text(note.title + " · " + note.dateLabel) }
-                }
+                val rows = state.notes.filter { matches(it.title,it.body) }
+                if (rows.isEmpty()) ChildParagraph("No matching notes.",ink)
+                rows.forEach { note -> leaf(note.title,note.updatedAt?.let { "Last edited "+format.format(java.util.Date(it)) } ?: "First kept "+note.dateLabel,{ vm.openChild(ChildPage(ChildKind.NOTE,note.id)) }) }
+                ChildParagraph("Notes are personal records, not disposable history. Remove them only from the note itself.",ink)
             }
         }
+    }
+    pending?.let { (kind,id) ->
+        AlertDialog(onDismissRequest = { pending = null },title = { Text("Forget this activity?") },
+            text = { Text(if (kind == "Translations") "This removes the translation history record, including its saved copy if present." else "This removes only the recent activity marker, not your saved vocabulary or reading position.") },
+            confirmButton = { TextButton(onClick = {
+                when(kind) {
+                    "Searches" -> vm.forgetSearch(id)
+                    "Viewed words" -> vm.forgetViewedWord(id)
+                    "Translations" -> writeTranslationHistory(translations,readTranslationHistory(translations).filterNot { it.identity == id })
+                    "Reading" -> reading.edit().remove(id+":opened").apply()
+                }
+                revision++; pending = null
+            }) { Text("Forget") } },dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } })
     }
 }
 

@@ -797,6 +797,15 @@ class LexiconViewModel : ViewModel() {
         }
     }
 
+    fun forgetSearch(term:String) {
+        _uiState.update { s -> s.copy(recentSearches = s.recentSearches.filterNot { it == term }) }
+        prefs?.saveRecentSearches(_uiState.value.recentSearches)
+    }
+    fun forgetViewedWord(id:String) {
+        _uiState.update { s -> s.copy(recentlyViewedIds = s.recentlyViewedIds.filterNot { it == id }) }
+        prefs?.saveViewedIds(_uiState.value.recentlyViewedIds)
+    }
+
     fun clearRecentSearches() {
         _uiState.update { s ->
             prefs?.saveRecentSearches(emptyList())

@@ -49,6 +49,26 @@ struct ReadingLibraryForm: View {
             return start >= 0 && end > start && end <= value.length && value.substring(with:range) == quote
         }
     }
+    struct ReadingActivity:Identifiable {
+        let id:String
+        let title:String
+        let language:String
+        let position:Int
+        let opened:Date
+    }
+    static func recentReading()->[ReadingActivity] {
+        Book.load().compactMap { book in
+            guard let opened = book.opened else { return nil }
+            return ReadingActivity(id:book.id.uuidString,title:book.title,language:book.language ?? "",position:book.position,opened:opened)
+        }.sorted { $0.opened > $1.opened }
+    }
+    static func forgetReadingActivity(_ id:String) {
+        var books = Book.load()
+        guard let index = books.firstIndex(where:{ $0.id.uuidString == id }) else { return }
+        books[index].opened = nil
+        if let data = try? JSONEncoder().encode(books) { UserDefaults.standard.set(data,forKey:Book.storage) }
+    }
+
     private struct Book: Codable, Identifiable {
         let id: UUID
         var title: String

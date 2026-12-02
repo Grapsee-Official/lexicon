@@ -909,6 +909,14 @@ final class LexiconViewModel: ObservableObject {
         persistRecent()
     }
 
+    func forgetSearch(_ term:String) {
+        recentSearches.removeAll { $0 == term }; persistRecent()
+    }
+    func forgetViewedWord(_ id:String) {
+        recentlyViewedIds.removeAll { $0 == id }
+        UserDefaults.standard.set(recentlyViewedIds,forKey:viewedKey)
+    }
+
     func clearRecentSearches() {
         recentSearches = []
         persistRecent()
