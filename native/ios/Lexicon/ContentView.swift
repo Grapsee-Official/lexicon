@@ -589,7 +589,7 @@ private struct ChildReadingScreen: View {
         case .settings: SettingsTools(mode: page.index)
         case .onboarding: WelcomeForm(mode: page.index)
         case .readingLibrary:
-            if page.index == 4 { PassageForm(initial: page.key) }
+            if page.index == 4 { PassageForm(initial: page.key, sourceCode: page.sourceCode) }
             else if page.index == 5 { ParallelReadingForm() }
             else if page.index == 7 { ReaderPreferencesForm() }
             else { ReadingLibraryForm(route: page) }
@@ -855,14 +855,7 @@ private struct ChildReadingScreen: View {
 
     @ViewBuilder private var translationContent: some View {
         if let translation, page.index == 2 {
-            Text("Original · " + word.language).font(.lexiconBody(13))
-            paragraph(word.word).textSelection(.enabled)
-            Text("Result · " + translation.language).font(.lexiconBody(13))
-            paragraph(translation.translated).textSelection(.enabled)
-            link("Copy result", trailing: false) { UIPasteboard.general.string = translation.translated }
-            ShareLink(item: translation.translated) { Label("Share result", systemImage: "square.and.arrow.up") }
-                .buttonStyle(.bordered)
-            link("Return to translation", trailing: false) { vm.navigateBack() }
+            TextHandoffForm(word: word, translation: translation)
         } else if let translation, page.index == 1 {
             TranslationNuanceForm(word: word, translation: translation)
         } else if let translation {

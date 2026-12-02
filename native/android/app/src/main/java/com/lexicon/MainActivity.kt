@@ -29,11 +29,43 @@ import com.lexicon.ui.theme.WarmCream
 class MainActivity : ComponentActivity() {
 
     private val viewModel: LexiconViewModel by viewModels()
+    private var originalProcessText: String? = null
+    private var originalProcessCaller: android.content.ComponentName? = null
+    private var originalProcessWritable = false
+
+    fun hasOriginalTextCaller(): Boolean = originalProcessCaller != null &&
+        callingActivity == originalProcessCaller && intent.action == Intent.ACTION_PROCESS_TEXT && !isFinishing
+
+    fun canReplaceOriginalSelection(original: String): Boolean =
+        hasOriginalTextCaller() && originalProcessWritable && original.isNotBlank() &&
+            originalProcessText == original
+
+    fun replaceOriginalSelection(original: String, replacement: String): Boolean {
+        if (!canReplaceOriginalSelection(original) || replacement.isBlank()) return false
+        originalProcessWritable = false
+        setResult(RESULT_OK, Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, replacement))
+        finish()
+        return true
+    }
+
+    fun returnToTextCaller(): Boolean {
+        if (!hasOriginalTextCaller()) return false
+        originalProcessWritable = false
+        setResult(RESULT_CANCELED)
+        finish()
+        return true
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         viewModel.attachPrefs(applicationContext)
+        if (intent.action == Intent.ACTION_PROCESS_TEXT && callingActivity != null) {
+            originalProcessCaller = callingActivity
+            originalProcessText = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+            originalProcessWritable = originalProcessText?.length?.let { it in 1..512 } == true &&
+                !intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+        }
         handleIncomingIntent(intent)
 
         setContent {
@@ -51,6 +83,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // A singleTop delivery is not a new activity-for-result contract.
+        // Never reuse the old caller for a later, unrelated selection.
+        originalProcessCaller = null
+        originalProcessText = null
+        originalProcessWritable = false
         setIntent(intent)
         handleIncomingIntent(intent)
     }

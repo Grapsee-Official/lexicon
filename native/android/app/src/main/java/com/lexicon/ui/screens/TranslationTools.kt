@@ -548,7 +548,7 @@ private fun InterpreterMicrophone(language: String, onTranscript: (String) -> Un
 internal fun ScanTranslationForm(vm: LexiconViewModel, page: ChildPage, ink: Color, accent: Color, card: Color, rule: Color) {
     val state by vm.uiState.collectAsState()
     if (page.index == 1) {
-        ScanCaptureForm(vm, ink, accent, card, rule, route.key.takeIf { route.shareKind == "image" })
+        ScanCaptureForm(vm, ink, accent, card, rule, page.key.takeIf { page.shareKind == "image" })
     } else {
         val draft = state.scanDrafts.firstOrNull { it.id == page.key }
         if (draft == null) {
@@ -1619,4 +1619,65 @@ internal fun ShareInboxForm(vm: LexiconViewModel, route: ChildPage, ink: Color, 
         OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 5)) },modifier = Modifier.fillMaxWidth()) { Text("Paste text instead") }
         ChildParagraph("No link is fetched, no external app is inspected, and the file is not uploaded. Access may expire when the sender closes the shared file.",ink)
     }
+}
+
+
+private fun findHandoffActivity(context: android.content.Context): com.lexicon.MainActivity? {
+    var current = context
+    while (current is android.content.ContextWrapper) {
+        if (current is com.lexicon.MainActivity) return current
+        val next = current.baseContext
+        if (next === current) break
+        current = next
+    }
+    return current as? com.lexicon.MainActivity
+}
+
+@Composable
+internal fun TextHandoffForm(vm: LexiconViewModel, word: WordEntry, translation: WordTranslation,
+                             ink: Color, accent: Color, card: Color, rule: Color) {
+    val context = LocalContext.current
+    val activity = findHandoffActivity(context)
+    val clipboard = LocalClipboardManager.current
+    var confirm by remember { mutableStateOf(false) }
+    var status by rememberSaveable { mutableStateOf("") }
+    val mayReplace = activity?.canReplaceOriginalSelection(word.word) == true
+    val bilingual = bilingualNoteBody(word,translation)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("THE RETURNING LETTER",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.4.sp)
+        ChildParagraph("Review both words before carrying the result back to your conversation or manuscript.",ink)
+        ManuscriptLeaf(Modifier.fillMaxWidth(),"I · ORIGINAL",word.language,word.word,false,true,ink,accent,card,rule)
+        ManuscriptLeaf(Modifier.fillMaxWidth(),"II · RECORDED EQUIVALENT",translation.language,translation.translated,false,true,ink,accent,card,rule)
+        if (translation.sense.isNotBlank()) {
+            Text("Recorded sense",color = ink,fontFamily = DisplayFontFamily,fontSize = 18.sp)
+            SelectionContainer { ChildParagraph(translation.sense,ink) }
+        }
+        ChildParagraph("A dictionary equivalent may have a different register or grammatical form. Check that it fits your sentence.",ink)
+        Button(onClick = { clipboard.setText(AnnotatedString(translation.translated)); status = "Result copied. Paste it where needed." },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Copy result") }
+        OutlinedButton(onClick = { clipboard.setText(AnnotatedString(bilingual)); status = "Bilingual entry copied." },
+            modifier = Modifier.fillMaxWidth()) { Text("Copy both languages") }
+        OutlinedButton(onClick = {
+            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"; putExtra(Intent.EXTRA_TEXT,translation.translated)
+            },"Share result"))
+        },modifier = Modifier.fillMaxWidth()) { Text("Share result") }
+        if (mayReplace) {
+            OutlinedButton(onClick = { confirm = true },modifier = Modifier.fillMaxWidth()) { Text("Replace the original selection") }
+            ChildParagraph("The calling app permits replacement and the selected original exactly matches this dictionary entry. You must confirm the change.",ink)
+        } else ChildParagraph("Direct replacement is unavailable for this result. Copy or share it instead; Lexora never edits another app without an authorized text-selection request.",ink)
+        if (activity?.hasOriginalTextCaller() == true) {
+            OutlinedButton(onClick = { if (!activity.returnToTextCaller()) status = "The original caller is no longer available." },
+                modifier = Modifier.fillMaxWidth()) { Text("Return to source app without replacing") }
+        } else ChildParagraph("Switch back to your original app after copying the result.",ink)
+        if (status.isNotBlank()) ChildParagraph(status,ink)
+        OutlinedButton(onClick = { vm.navigateBack() },modifier = Modifier.fillMaxWidth()) { Text("Return to translation") }
+    }
+    if (confirm) androidx.compose.material3.AlertDialog(onDismissRequest = { confirm = false },
+        title = { Text("Replace the selected text?") },
+        text = { Text(word.word + "\n→ " + translation.translated + "\n\nThe calling app will receive only this replacement. Review the wording before continuing.") },
+        confirmButton = { TextButton(onClick = {
+            confirm = false
+            if (activity?.replaceOriginalSelection(word.word,translation.translated) != true) status = "The replacement request is no longer available. Copy the result instead."
+        }) { Text("Replace") } },dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
 }

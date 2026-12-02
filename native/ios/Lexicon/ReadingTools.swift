@@ -233,13 +233,21 @@ struct PassageForm: View {
     @State private var passage: String
     @State private var submitted = ""
 
-    init(initial: String) { _passage = State(initialValue: initial) }
+    let sourceCode: String?
+    init(initial: String, sourceCode: String? = nil) { self.sourceCode = sourceCode; _passage = State(initialValue: initial) }
 
+    private var sourceName: String? {
+        guard let code = sourceCode, !code.isEmpty else { return nil }
+        return vm.catalogInfo?.languages.first { $0.code == code }?.name ??
+            (code == "en" ? "English" : LexiconData.thirtySixLanguages.first { $0.1 == code }?.0)
+    }
     private var terms: [WordEntry] {
         let tokens = submitted.split { !$0.isLetter && $0 != "'" && $0 != "’" && $0 != "-" }
         var seen = Set<String>()
+        var ids = Set<String>()
         return tokens.filter { $0.count >= 4 && seen.insert($0.lowercased()).inserted }.prefix(16)
-            .compactMap { vm.translationEntries(String($0)).first { !$0.definitions.isEmpty } }
+            .flatMap { vm.translationEntries(String($0),sourceName: sourceName).filter { !$0.definitions.isEmpty }.prefix(4) }
+            .filter { ids.insert($0.id).inserted }
     }
 
     var body: some View {
@@ -259,7 +267,8 @@ struct PassageForm: View {
             if !submitted.isEmpty && matches.isEmpty { Text("No offline entries found for these words.") }
             ForEach(Array(matches.enumerated()), id: \.offset) { _, entry in
                 Text(entry.word).font(.lexiconDisplay(18))
-                Text(entry.definitions.first ?? "").font(.lexiconLong(16))
+                Text(entry.language + " · " + entry.partOfSpeechLabel).font(.lexiconBody(12))
+                ForEach(Array(entry.definitions.enumerated()),id: \.offset) { _, definition in Text(definition).font(.lexiconLong(16)) }
                 Button("Open word entry") { vm.openWord(entry) }
             }
         }

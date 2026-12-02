@@ -1846,3 +1846,33 @@ struct ShareInboxForm: View {
         }.foregroundStyle(p.foreground).tint(p.primary)
     }
 }
+
+
+struct TextHandoffForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    let word: WordEntry
+    let translation: WordTranslation
+    @State private var status = ""
+
+    var body: some View {
+        let p = lexiconPalette(scheme)
+        VStack(alignment:.leading,spacing:12) {
+            Text("THE RETURNING LETTER").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
+            Text("Review both words before carrying the result back to your conversation or manuscript.").font(.lexiconLong(15))
+            ManuscriptLeaf(heading:"I · ORIGINAL",language:word.language,text:word.word,large:false,spacious:true)
+            ManuscriptLeaf(heading:"II · RECORDED EQUIVALENT",language:translation.language,text:translation.translated,large:false,spacious:true)
+            if let sense = translation.sense, !sense.isEmpty {
+                Text("Recorded sense").font(.lexiconDisplay(18))
+                Text(sense).font(.lexiconLong(16)).textSelection(.enabled)
+            }
+            Text("A dictionary equivalent may have a different register or grammatical form. Check that it fits your sentence.").font(.lexiconLong(15))
+            Button("Copy result") { UIPasteboard.general.string = translation.translated; status = "Result copied. Paste it where needed." }.buttonStyle(.borderedProminent)
+            Button("Copy both languages") { UIPasteboard.general.string = bilingualNoteBody(word,translation); status = "Bilingual entry copied." }.buttonStyle(.bordered)
+            ShareLink(item:translation.translated) { Label("Share result",systemImage:"square.and.arrow.up") }.buttonStyle(.bordered)
+            Text("Switch back to your original app and paste the result. Lexora cannot directly replace text in another iOS app from this screen.").font(.lexiconLong(15))
+            if !status.isEmpty { Text(status).font(.lexiconBody(13)).foregroundStyle(p.accent) }
+            Button("Return to translation") { vm.navigateBack() }.buttonStyle(.bordered)
+        }.foregroundStyle(p.foreground).tint(p.primary)
+    }
+}

@@ -194,16 +194,19 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
 }
 
 @Composable
-internal fun PassageForm(vm: LexiconViewModel, initial: String, ink: Color) {
+internal fun PassageForm(vm: LexiconViewModel, initial: String, ink: Color, sourceCode: String? = null) {
     val clipboard = LocalClipboardManager.current
     var passage by rememberSaveable { mutableStateOf(initial) }
     var submitted by rememberSaveable { mutableStateOf("") }
-    val terms = remember(submitted) {
+    val sourceName = sourceCode?.takeIf { it.isNotBlank() }?.let { code ->
+        vm.uiState.value.catalogInfo?.languages?.firstOrNull { it.code == code }?.name
+            ?: if (code == "en") "English" else com.lexicon.data.LexiconData.thirtySixLanguages.firstOrNull { it.second == code }?.first
+    }
+    val terms = remember(submitted,sourceName) {
         Regex("[\\p{L}][\\p{L}\\p{M}'’\\-]*").findAll(submitted).map { it.value }
             .filter { it.length >= 4 }.distinctBy { it.lowercase() }.take(16)
-            .mapNotNull { word ->
-                vm.translationEntries(word).firstOrNull { it.definitions.isNotEmpty() }
-            }.toList()
+            .flatMap { word -> vm.translationEntries(word,sourceName).filter { it.definitions.isNotEmpty() }.take(4).asSequence() }
+            .distinctBy { it.id }.toList()
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ChildParagraph("Find recorded meanings for words in a passage.", ink)
@@ -216,7 +219,8 @@ internal fun PassageForm(vm: LexiconViewModel, initial: String, ink: Color) {
         if (submitted.isNotEmpty() && terms.isEmpty()) ChildParagraph("No offline entries found for these words.", ink)
         terms.forEach { entry ->
             Text(entry.word, color = ink, fontFamily = DisplayFontFamily, fontSize = 17.sp)
-            ChildParagraph(entry.definitions.first(), ink)
+            ChildParagraph(entry.language + " · " + entry.partOfSpeechLabel,ink)
+            entry.definitions.forEach { ChildParagraph(it,ink) }
             TextButton(onClick = { vm.openWord(entry) }) { Text("Open word entry") }
         }
     }

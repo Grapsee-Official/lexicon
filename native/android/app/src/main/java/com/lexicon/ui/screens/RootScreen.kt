@@ -737,7 +737,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             ChildKind.ONBOARDING -> item { WelcomeForm(vm, page.index, ink) }
             ChildKind.READING_LIBRARY -> item {
                 when (page.index) {
-                    4 -> PassageForm(vm, page.key, ink)
+                    4 -> PassageForm(vm, page.key, ink, page.sourceCode)
                     5 -> ParallelReadingForm(vm, ink)
                     7 -> ReaderPreferencesForm(ink)
                     else -> ReadingLibraryForm(vm, page, ink)
@@ -781,34 +781,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             ChildKind.TRANSLATION -> {
                 if (translation == null) item { ChildParagraph("No offline translation is available.", ink) }
                 else if (page.index == 2) {
-                    item { ChildParagraph("Original · " + word.language, accent) }
-                    item { SelectionContainer { ChildParagraph(word.word, ink) } }
-                    item { ChildParagraph("Result · " + translation.language, accent) }
-                    item { SelectionContainer { ChildParagraph(translation.translated, ink) } }
-                    item { row("Copy result", null, false) { clipboard.setText(AnnotatedString(translation.translated)) } }
-                    item { row("Share result", null, false) {
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, translation.translated)
-                        }
-                        context.startActivity(Intent.createChooser(intent, "Share result"))
-                    } }
-                    val activity = context as? android.app.Activity
-                    val sourceIntent = activity?.intent
-                    val selectedExternally = sourceIntent?.action == Intent.ACTION_PROCESS_TEXT
-                    val replaceable = selectedExternally && activity?.callingActivity != null &&
-                        sourceIntent?.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true) == false
-                    if (replaceable && activity != null) item {
-                        row("Replace selected text", null, false) {
-                            activity.setResult(android.app.Activity.RESULT_OK,
-                                Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, translation.translated))
-                            activity.finish()
-                        }
-                    }
-                    if (activity != null && (selectedExternally || sourceIntent?.action == Intent.ACTION_SEND)) item {
-                        row("Return to source app", null, false) { activity.finish() }
-                    }
-                    item { row("Return to translation", null, false) { vm.navigateBack() } }
+                    item { TextHandoffForm(vm, word, translation, ink, accent, card, rule) }
                 } else if (page.index == 1) {
                     item { TranslationNuanceForm(vm, word, translation, ink, accent, card, rule) }
                 } else {
