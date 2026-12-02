@@ -617,7 +617,10 @@ enum ManuscriptShelf {
             guard valid(item) else { return false }
             let data = try JSONEncoder().encode(Archive(version: 1, manuscript: item))
             guard data.count <= maxBytes else { return false }
-            let url = try directory(create: true).appendingPathComponent(item.id + ".json")
+            let folder = try directory(create: true)
+            let url = folder.appendingPathComponent(item.id + ".json")
+            let names = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".json") }
+            guard names.contains(url.lastPathComponent) || names.count < 8 else { return false }
             try data.write(to: url, options: [.atomic,.completeFileProtectionUntilFirstUserAuthentication])
             return true
         } catch { return false }

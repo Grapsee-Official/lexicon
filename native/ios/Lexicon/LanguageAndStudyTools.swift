@@ -1048,7 +1048,7 @@ struct WelcomeForm:View {
 let settingsPageNames = [
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
     "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
-    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup",
+    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage",
 ]
 
 struct SettingsTools: View {
@@ -1074,6 +1074,7 @@ struct SettingsTools: View {
         case 8: return .openGuide
         case 9: return .quillInk
         case 10: return .rootHerbarium
+        case 11: return .sealedVolume
         default: return .quillInk
         }
     }
@@ -1125,6 +1126,7 @@ struct SettingsTools: View {
                 Button("Manage app permissions", action: openSystemSettings)
                 Button("View activity history") { open(.history, 1) }
                 Button("Manage translation history") { open(.translationStudio, 4) }
+                Button("Manage private manuscripts") { open(.settings, 11) }
                 Button("Clear recent searches", role: .destructive) { confirm = true }.disabled(vm.recentSearches.isEmpty)
                     .confirmationDialog("Clear recent searches?", isPresented: $confirm) {
                         Button("Clear", role: .destructive) { vm.clearRecentSearches() }
@@ -1139,6 +1141,7 @@ struct SettingsTools: View {
                 Button("Open vocabulary backup") { open(.settings, 10) }.buttonStyle(.borderedProminent)
             case 9: PortableNotesBackup()
             case 10: VocabularyBackup()
+            case 11: ManuscriptStorage()
             case 6:
                 Text("Word of the Day · 9:00 AM local time").font(.lexiconLong(16))
                 Button(reminders ? "Turn off daily reminder" : "Turn on daily reminder") {
@@ -1686,6 +1689,54 @@ private struct VocabularyBackup: View {
                 return text
             }()
             DispatchQueue.main.async { busy = false; review(raw) }
+        }
+    }
+}
+
+
+private struct ManuscriptStorage: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    @State private var pendingId: String?
+    @State private var clearAll = false
+    @State private var confirming = false
+    @State private var status = ""
+    var body: some View {
+        let palette = lexiconPalette(scheme)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("THE PRIVATE ARCHIVE").font(.lexiconDisplay(23))
+            Text("Only manuscripts you explicitly keep are restored after restart. Their snapshots include supplied translations, notes, bookmarks and reading position. These files are excluded from iOS system backup.").font(.lexiconLong(16))
+            Text("\(vm.keptManuscriptIds.count) saved · \(vm.manuscripts.count - vm.keptManuscriptIds.count) session only").font(.lexiconLong(15))
+            if vm.manuscriptStorageWarning {
+                Text("Some saved files could not be read. They remain in private storage. Removing the entire archive also removes these unreadable files.").font(.lexiconLong(14))
+            }
+            if vm.manuscripts.isEmpty { Text("No readable manuscripts on the desk.").font(.lexiconLong(15)) }
+            ForEach(vm.manuscripts) { manuscript in
+                let kept = vm.keptManuscriptIds.contains(manuscript.id)
+                let changed = vm.dirtyManuscriptIds.contains(manuscript.id)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(manuscript.name).font(.lexiconDisplay(20))
+                    Text("\(manuscript.sections.count) leaves · " + (!kept ? "Session only" : changed ? "Unsaved changes" : "Saved on this device")).font(.lexiconLong(15))
+                    Button("Open manuscript") { vm.openChild(ChildPage(kind: .translationStudio, key: manuscript.id, index: 3)) }.buttonStyle(.bordered)
+                    Button("Remove manuscript",role: .destructive) { pendingId = manuscript.id; clearAll = false; confirming = true }
+                }.padding(12).frame(maxWidth: .infinity,alignment: .leading)
+                    .background(palette.card,in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border,lineWidth: 1))
+            }
+            Button("Remove entire manuscript archive",role: .destructive) {
+                pendingId = nil; clearAll = true; confirming = true
+            }.buttonStyle(.bordered).disabled(vm.manuscripts.isEmpty && !vm.manuscriptStorageWarning)
+            if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
+        }
+        .confirmationDialog(clearAll ? "Remove the entire archive?" : "Remove this manuscript?",isPresented: $confirming,titleVisibility: .visible) {
+            Button("Remove",role: .destructive) {
+                let success = clearAll ? vm.clearManuscriptShelf() : pendingId.map { vm.removeManuscript($0) } ?? false
+                status = success ? "Manuscript data removed." : "Unable to remove all selected data. Please retry."
+                pendingId = nil; clearAll = false
+            }
+            Button("Cancel",role: .cancel) { pendingId = nil; clearAll = false }
+        } message: {
+            Text("The selected manuscript data, including saved snapshots and unsaved session changes, will be removed. Original files, separate reading-library copies and notebook entries are unchanged.")
         }
     }
 }

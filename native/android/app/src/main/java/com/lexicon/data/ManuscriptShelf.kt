@@ -80,6 +80,9 @@ internal class ManuscriptShelf(context: Context) {
         val bytes = encode(item)
         require(directory.isDirectory || directory.mkdirs())
         val destination = file(item.id)
+        val names = directory.listFiles()?.map { it.name.removeSuffix(".bak").removeSuffix(".new") }
+            ?.filter { it.endsWith(".json") }?.distinct() ?: error("Shelf unavailable")
+        require(destination.baseFile.name in names || names.size < 8)
         val output = destination.startWrite()
         try { output.write(bytes); destination.finishWrite(output) }
         catch (error:Exception) { destination.failWrite(output); throw error }

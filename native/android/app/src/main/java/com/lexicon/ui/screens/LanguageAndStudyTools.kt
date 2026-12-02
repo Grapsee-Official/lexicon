@@ -931,7 +931,7 @@ internal fun WelcomeForm(vm:LexiconViewModel,mode:Int,ink:Color,accent:Color,car
 internal val settingsPageNames = listOf(
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
     "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
-    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup",
+    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage",
 )
 
 @Composable
@@ -965,6 +965,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
         8 -> TranslationMotif.openGuide
         9 -> TranslationMotif.quillInk
         10 -> TranslationMotif.rootHerbarium
+        11 -> TranslationMotif.sealedVolume
         else -> TranslationMotif.quillInk
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1006,6 +1007,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
                 }) { Text("Manage app permissions") }
                 TextButton(onClick = { navigate(ChildKind.HISTORY, 1) }) { Text("View activity history") }
                 TextButton(onClick = { navigate(ChildKind.TRANSLATION_STUDIO, 4) }) { Text("Manage translation history") }
+                TextButton(onClick = { navigate(ChildKind.SETTINGS, 11) }) { Text("Manage private manuscripts") }
                 TextButton(enabled = state.recentSearches.isNotEmpty(), onClick = { confirm = true }) { Text("Clear recent searches") }
             }
             5 -> {
@@ -1019,6 +1021,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
             }
             9 -> PortableNotesBackup(vm, ink)
             10 -> VocabularyBackup(vm, ink)
+            11 -> ManuscriptStorage(vm, ink)
             6 -> {
                 ChildParagraph("Word of the Day · 9:00 AM local time", ink)
                 Button(onClick = {
@@ -1537,4 +1540,42 @@ private fun VocabularyBackup(vm: LexiconViewModel, ink: Color) {
         TextButton(onClick = { pending = null }) { Text("Cancel restore") }
     }
     if (status.isNotEmpty()) ChildParagraph(status, ink)
+}
+
+
+@Composable
+private fun ManuscriptStorage(vm: LexiconViewModel, ink: Color) {
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    var pendingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var clearAll by rememberSaveable { mutableStateOf(false) }
+    var status by rememberSaveable { mutableStateOf("") }
+    Text("THE PRIVATE ARCHIVE", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
+    ChildParagraph("Only manuscripts you explicitly keep are restored after restart. Their snapshots include supplied translations, notes, bookmarks and reading position. These files are excluded from Android system backup.",ink)
+    ChildParagraph("${state.keptManuscriptIds.size} saved · ${state.manuscripts.size - state.keptManuscriptIds.size} session only",ink)
+    if (state.manuscriptStorageWarning) ChildParagraph("Some saved files could not be read. They remain in private storage. Removing the entire archive also removes these unreadable files.",ink)
+    if (state.manuscripts.isEmpty()) ChildParagraph("No readable manuscripts on the desk.",ink)
+    state.manuscripts.forEach { manuscript ->
+        val kept = manuscript.id in state.keptManuscriptIds
+        val changed = manuscript.id in state.dirtyManuscriptIds
+        Column(Modifier.fillMaxWidth().border(1.dp,ink.copy(alpha = .16f),RoundedCornerShape(12.dp)).padding(12.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(manuscript.name,color = ink,fontFamily = DisplayFontFamily,fontSize = 20.sp)
+            ChildParagraph("${manuscript.sections.size} leaves · " + if (!kept) "Session only" else if (changed) "Unsaved changes" else "Saved on this device",ink)
+            OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,manuscript.id,3)) },modifier = Modifier.fillMaxWidth()) { Text("Open manuscript") }
+            TextButton(onClick = { pendingId = manuscript.id }) { Text("Remove manuscript") }
+        }
+    }
+    OutlinedButton(enabled = state.manuscripts.isNotEmpty() || state.manuscriptStorageWarning,onClick = { clearAll = true },modifier = Modifier.fillMaxWidth()) { Text("Remove entire manuscript archive") }
+    if (status.isNotEmpty()) ChildParagraph(status,ink)
+    val pending = pendingId
+    if (clearAll || pending != null) AlertDialog(
+        onDismissRequest = { pendingId = null; clearAll = false },
+        title = { Text(if (clearAll) "Remove the entire archive?" else "Remove this manuscript?") },
+        text = { Text("The selected manuscript data, including saved snapshots and unsaved session changes, will be removed. Original files, separate reading-library copies and notebook entries are unchanged.") },
+        confirmButton = { TextButton(onClick = {
+            val success = if (clearAll) vm.clearManuscriptShelf() else pending?.let { vm.removeManuscript(it) } == true
+            status = if (success) "Manuscript data removed." else "Unable to remove all selected data. Please retry."
+            pendingId = null; clearAll = false
+        }) { Text("Remove") } },
+        dismissButton = { TextButton(onClick = { pendingId = null; clearAll = false }) { Text("Cancel") } }
+    )
 }
