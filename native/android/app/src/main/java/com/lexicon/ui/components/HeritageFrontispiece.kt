@@ -24,6 +24,80 @@ private data class EngravingPlacement(val objectName:String,val x:Float,val y:Fl
 private data class EngravingScene(val setting:String,val items:List<EngravingPlacement>)
 private data class EngravingLayer(val path:Path,val fill:String,val stroke:String,val width:Float,val background:Boolean)
 private val engravingObjects = mapOf(
+    "bookIndex" to listOf(
+        EngravingShape("M 10 18 L 78 18 Q 87 18 87 26 L 87 85 L 14 88 Q 8 86 8 80 Z","leather","ink",0.9f),
+        EngravingShape("M 15 20 L 74 20 L 74 80 L 15 84 Z","paper","ink",0.8f),
+        EngravingShape("M 19 25 L 68 25 L 68 76 L 19 79 Z","light","gold",0.6f),
+        EngravingShape("M 74 26 L 91 25 L 91 34 L 74 34 Z","rose","ink",0.6f),
+        EngravingShape("M 74 40 L 96 40 L 96 49 L 74 49 Z","sage","ink",0.6f),
+        EngravingShape("M 74 55 L 89 55 L 89 65 L 74 65 Z","gold","ink",0.6f),
+        EngravingShape("M 24 32 L 62 32 M 24 40 L 55 40 M 24 48 L 62 48 M 24 56 L 58 56 M 24 64 L 61 64","","muted",0.9f),
+        EngravingShape("M 9 18 L 14 20 L 14 83 M 12 90 L 88 87","","gold",0.9f)
+    ),
+    "botanicalTwin" to listOf(
+        EngravingShape("M 48 94 Q 38 60 17 15 M 49 94 Q 57 57 83 13","","leaf",1.4f),
+        EngravingShape("M 35 60 Q 14 62 12 41 Q 28 42 35 60 Z","sage","ink",0.7f),
+        EngravingShape("M 28 44 Q 28 20 10 15 Q 9 34 28 44 Z","leaf","ink",0.7f),
+        EngravingShape("M 39 76 Q 18 81 11 64 Q 31 60 39 76 Z","sage","ink",0.7f),
+        EngravingShape("M 65 54 Q 81 56 93 35 Q 72 37 65 54 Z","sage","ink",0.7f),
+        EngravingShape("M 72 37 Q 73 16 91 8 Q 94 25 72 37 Z","leaf","ink",0.7f),
+        EngravingShape("M 56 78 Q 78 80 87 62 Q 67 59 56 78 Z","sage","ink",0.7f),
+        EngravingShape("M 30 82 Q 52 89 72 81 L 65 88 Q 48 94 33 89 Z","gold","ink",0.6f),
+        EngravingShape("M 21 45 L 34 59 M 19 22 L 28 42 M 79 45 L 66 53 M 83 18 L 73 35 M 17 67 L 38 75 M 80 65 L 57 77","","gold",0.55f)
+    ),
+    "balance" to listOf(
+        EngravingShape("M 46 13 L 54 13 L 54 85 L 46 85 Z","wood","ink",0.8f),
+        EngravingShape("M 31 85 Q 50 77 69 85 L 74 93 L 26 93 Z","wood","ink",0.8f),
+        EngravingShape("M 9 30 Q 30 23 50 30 Q 70 35 91 30","","gold",2.1f),
+        EngravingShape("M 18 28 L 5 63 M 18 28 L 31 63 M 81 31 L 67 66 M 81 31 L 95 66","","ink",0.8f),
+        EngravingShape("M 3 63 Q 18 77 33 63 Z","gold","ink",0.9f),
+        EngravingShape("M 65 66 Q 81 80 97 66 Z","gold","ink",0.9f),
+        EngravingShape("M 44 11 Q 50 2 56 11 L 54 18 L 46 18 Z","gold","ink",0.7f),
+        EngravingShape("M 39 89 L 62 89 M 48 23 L 48 78","","gold",0.6f)
+    ),
+    "rootChart" to listOf(
+        EngravingShape("M 9 7 L 91 7 L 91 93 L 9 93 Z","paper","ink",0.8f),
+        EngravingShape("M 15 13 L 85 13 L 85 87 L 15 87 Z","light","gold",0.6f),
+        EngravingShape("M 50 83 C 49 66 49 51 50 22 M 50 63 Q 34 55 24 35 M 50 53 Q 67 45 76 27 M 50 41 Q 39 34 35 21","","wood",1.5f),
+        EngravingShape("M 50 22 Q 38 12 50 15 Q 62 12 50 22 Z","sage","ink",0.6f),
+        EngravingShape("M 24 35 Q 12 31 20 23 Q 33 23 24 35 Z","sage","ink",0.6f),
+        EngravingShape("M 76 27 Q 70 18 82 17 Q 88 25 76 27 Z","sage","ink",0.6f),
+        EngravingShape("M 35 21 Q 25 18 29 13 Q 39 11 35 21 Z","leaf","ink",0.6f),
+        EngravingShape("M 50 72 L 35 82 M 50 72 L 64 82 M 50 76 L 45 85 M 50 76 L 56 85","","wood",1f),
+        EngravingShape("M 18 69 L 34 69 M 65 65 L 82 65 M 18 75 L 28 75 M 70 71 L 82 71","","muted",0.65f)
+    ),
+    "quotationSlip" to listOf(
+        EngravingShape("M 12 20 L 88 12 L 91 81 L 15 89 Z","paper","ink",0.9f),
+        EngravingShape("M 20 27 L 80 21 L 83 74 L 23 80 Z","light","gold",0.6f),
+        EngravingShape("M 28 40 Q 21 32 29 29 L 33 31 Q 27 34 31 37 L 34 37 L 34 43 L 28 43 Z","ink","",0f),
+        EngravingShape("M 39 39 Q 32 31 40 28 L 44 30 Q 38 33 42 36 L 45 36 L 45 42 L 39 42 Z","ink","",0f),
+        EngravingShape("M 29 52 L 74 48 M 29 59 L 70 55 M 30 66 L 74 62","","muted",0.8f),
+        EngravingShape("M 70 69 L 75 69 Q 80 78 72 80 L 69 78 Q 74 75 70 73 Z","ink","",0f),
+        EngravingShape("M 14 22 L 89 14 M 17 85 L 89 78","","gold",0.8f)
+    ),
+    "libraryStamp" to listOf(
+        EngravingShape("M 27 65 L 73 65 L 80 82 L 80 91 L 20 91 L 20 82 Z","wood","ink",0.8f),
+        EngravingShape("M 31 65 Q 31 50 40 43 L 40 31 Q 27 24 36 13 Q 50 3 64 13 Q 73 24 60 31 L 60 43 Q 69 50 69 65 Z","leather","ink",0.9f),
+        EngravingShape("M 23 82 L 77 82 L 77 88 L 23 88 Z","gold","ink",0.6f),
+        EngravingShape("M 37 19 Q 50 11 63 19 M 44 38 L 56 38 M 35 60 L 65 60","","gold",0.8f),
+        EngravingShape("M 7 93 L 93 93 L 93 97 L 7 97 Z","ink","ink",0.6f)
+    ),
+    "bookmarkRibbon" to listOf(
+        EngravingShape("M 27 7 L 73 7 L 73 94 L 50 76 L 27 94 Z","rose","ink",0.9f),
+        EngravingShape("M 33 13 L 67 13 L 67 83 L 50 70 L 33 83 Z","","gold",0.8f),
+        EngravingShape("M 50 26 Q 39 37 50 48 Q 61 37 50 26 Z","gold","ink",0.6f),
+        EngravingShape("M 50 48 L 50 65 M 50 59 Q 39 51 37 58 Q 43 64 50 64 M 50 57 Q 61 49 63 56 Q 57 62 50 62","","gold",0.8f),
+        EngravingShape("M 31 8 L 69 8 M 29 91 L 50 74 L 71 91","","light",0.55f)
+    ),
+    "cardPacket" to listOf(
+        EngravingShape("M 16 16 L 80 12 L 88 80 L 24 88 Z","shade","ink",0.8f),
+        EngravingShape("M 10 27 L 75 18 L 84 86 L 20 95 Z","paper","ink",0.8f),
+        EngravingShape("M 19 9 L 89 21 L 79 87 L 9 75 Z","light","ink",0.8f),
+        EngravingShape("M 24 16 L 83 26 L 74 80 L 15 70 Z","","gold",0.7f),
+        EngravingShape("M 30 30 L 73 37 M 28 39 L 67 46 M 26 48 L 70 55 M 24 57 L 58 63","","muted",0.9f),
+        EngravingShape("M 17 45 L 84 56 L 81 65 L 15 54 Z","sage","ink",0.7f),
+        EngravingShape("M 46 49 Q 53 45 59 52 Q 59 59 53 61 Q 46 60 46 49 Z","gold","ink",0.7f)
+    ),
     "openBook" to listOf(
         EngravingShape("M 4 31 Q 28 21 50 34 Q 75 21 96 31 L 97 85 Q 74 78 50 91 Q 28 80 3 85 Z","leather","ink",0.8f),
         EngravingShape("M 8 25 Q 29 16 50 28 Q 72 16 92 25 L 92 80 Q 71 73 50 86 Q 28 74 8 80 Z","paper","ink",0.8f),
@@ -682,7 +756,27 @@ private val engravingScenes = mapOf(
     85 to EngravingScene("l",listOf(EngravingPlacement("gate",218f,17f,212f,227f), EngravingPlacement("books",35f,105f,164f,139f), EngravingPlacement("tree",470f,17f,137f,221f))),
     86 to EngravingScene("d",listOf(EngravingPlacement("folio",91f,29f,283f,210f), EngravingPlacement("specimen",365f,10f,177f,232f), EngravingPlacement("quill",529f,19f,75f,181f))),
     87 to EngravingScene("d",listOf(EngravingPlacement("books",58f,54f,253f,190f), EngravingPlacement("letter",336f,52f,239f,185f), EngravingPlacement("wax",450f,8f,125f,102f))),
-    88 to EngravingScene("d",listOf(EngravingPlacement("chest",65f,50f,260f,194f),EngravingPlacement("letter",330f,71f,251f,168f),EngravingPlacement("key",497f,12f,101f,110f)))
+    88 to EngravingScene("d",listOf(EngravingPlacement("chest",65f,50f,260f,194f),EngravingPlacement("letter",330f,71f,251f,168f),EngravingPlacement("key",497f,12f,101f,110f))),
+    89 to EngravingScene("d",listOf(EngravingPlacement("bookIndex",65f,7f,250f,237f),EngravingPlacement("spectacles",330f,94f,245f,123f),EngravingPlacement("quill",522f,10f,84f,177f))),
+    90 to EngravingScene("d",listOf(EngravingPlacement("quotationSlip",76f,28f,272f,216f),EngravingPlacement("magnifier",368f,37f,190f,190f),EngravingPlacement("inkwell",538f,153f,76f,88f))),
+    91 to EngravingScene("g",listOf(EngravingPlacement("botanicalTwin",83f,10f,256f,231f),EngravingPlacement("openBook",352f,58f,244f,184f))),
+    92 to EngravingScene("d",listOf(EngravingPlacement("botanicalTwin",366f,11f,222f,231f),EngravingPlacement("quotationSlip",66f,44f,272f,190f),EngravingPlacement("wax",243f,131f,102f,102f))),
+    93 to EngravingScene("d",listOf(EngravingPlacement("balance",203f,12f,244f,232f),EngravingPlacement("boundBook",30f,91f,173f,150f),EngravingPlacement("scroll",478f,51f,125f,190f))),
+    94 to EngravingScene("d",listOf(EngravingPlacement("balance",70f,15f,216f,224f),EngravingPlacement("quotationSlip",330f,42f,265f,194f))),
+    95 to EngravingScene("w",listOf(EngravingPlacement("rootChart",82f,6f,231f,239f),EngravingPlacement("scroll",357f,27f,180f,213f),EngravingPlacement("fern",523f,41f,86f,193f))),
+    96 to EngravingScene("d",listOf(EngravingPlacement("rootChart",344f,8f,220f,233f),EngravingPlacement("openBook",56f,64f,266f,177f),EngravingPlacement("quill",570f,10f,54f,170f))),
+    97 to EngravingScene("d",listOf(EngravingPlacement("quotationSlip",52f,24f,290f,220f),EngravingPlacement("quill",370f,9f,132f,218f),EngravingPlacement("inkwell",488f,150f,105f,94f))),
+    98 to EngravingScene("d",listOf(EngravingPlacement("quotationSlip",203f,19f,283f,220f),EngravingPlacement("spectacles",28f,119f,187f,96f),EngravingPlacement("flowers",505f,26f,112f,206f))),
+    99 to EngravingScene("g",listOf(EngravingPlacement("botanicalTwin",187f,7f,261f,237f),EngravingPlacement("rootChart",32f,63f,154f,176f),EngravingPlacement("bookIndex",464f,34f,137f,206f))),
+    100 to EngravingScene("d",listOf(EngravingPlacement("botanicalTwin",383f,4f,213f,238f),EngravingPlacement("bookIndex",69f,25f,230f,214f),EngravingPlacement("bookmarkRibbon",270f,55f,73f,171f))),
+    101 to EngravingScene("a",listOf(EngravingPlacement("ledger",65f,14f,259f,227f),EngravingPlacement("libraryStamp",356f,48f,151f,191f),EngravingPlacement("scroll",525f,45f,96f,188f))),
+    102 to EngravingScene("d",listOf(EngravingPlacement("cardPacket",72f,22f,256f,221f),EngravingPlacement("hourglass",355f,20f,126f,219f),EngravingPlacement("quill",510f,29f,91f,184f))),
+    103 to EngravingScene("d",listOf(EngravingPlacement("bookmarkRibbon",83f,15f,125f,225f),EngravingPlacement("boundBook",237f,11f,220f,230f),EngravingPlacement("fern",497f,16f,117f,224f))),
+    104 to EngravingScene("a",listOf(EngravingPlacement("bookIndex",343f,9f,218f,231f),EngravingPlacement("shelf",46f,31f,262f,207f),EngravingPlacement("key",526f,128f,85f,112f))),
+    105 to EngravingScene("d",listOf(EngravingPlacement("ledger",71f,24f,264f,212f),EngravingPlacement("clock",372f,33f,175f,175f),EngravingPlacement("bookmarkRibbon",544f,14f,77f,202f))),
+    106 to EngravingScene("d",listOf(EngravingPlacement("cardPacket",343f,18f,234f,219f),EngravingPlacement("calendar",70f,17f,229f,225f))),
+    107 to EngravingScene("d",listOf(EngravingPlacement("folio",78f,28f,266f,211f),EngravingPlacement("quill",360f,8f,121f,222f),EngravingPlacement("bookmarkRibbon",493f,25f,100f,202f))),
+    108 to EngravingScene("w",listOf(EngravingPlacement("bookIndex",78f,18f,243f,224f),EngravingPlacement("globe",351f,19f,208f,218f),EngravingPlacement("compass",534f,121f,88f,88f)))
 )
 private val engravingDay = mapOf("ink" to Color(0xFF554937), "paper" to Color(0xFFE8D9B7), "light" to Color(0xFFF6EDD4), "shade" to Color(0xFFD2C5A8), "leather" to Color(0xFF7D5D4B), "wood" to Color(0xFFAA8259), "sage" to Color(0xFF87977A), "leaf" to Color(0xFF536C51), "gold" to Color(0xFFB99A65), "rose" to Color(0xFFB87567), "sky" to Color(0xFFA6B9B7), "stone" to Color(0xFFC2AC88), "muted" to Color(0xFF8D806A), "flame" to Color(0xFFE1BD77))
 private val engravingNight = mapOf("ink" to Color(0xFF978D7B), "paper" to Color(0xFF726C61), "light" to Color(0xFFD5C69D), "shade" to Color(0xFF253443), "leather" to Color(0xFF513F43), "wood" to Color(0xFF665345), "sage" to Color(0xFF445D53), "leaf" to Color(0xFF6F8C76), "gold" to Color(0xFFBE9A5B), "rose" to Color(0xFF8B5E59), "sky" to Color(0xFF384E62), "stone" to Color(0xFF746E67), "muted" to Color(0xFF6F7774), "flame" to Color(0xFFE9BF76))
@@ -692,29 +786,40 @@ internal fun heritageScene(page: ChildPage): Int = when (page.kind) {
     ChildKind.TRANSLATION -> when (page.index) { 1 -> 3; 2 -> 13; else -> 2 }
     ChildKind.CONVERSATION -> if (page.index == 2) 88 else if (page.index == 1) 5 else 4
     ChildKind.WRITING_STUDIO -> when (page.index) { 1 -> 16; 2 -> 17; 3 -> 18; 4 -> 19; 5 -> 20; 6 -> 21; else -> 14 }
-    ChildKind.DRAFT_EDITOR -> 15
+    ChildKind.DRAFT_EDITOR -> if(page.index == 1) 107 else 15
     ChildKind.READING_LIBRARY -> when (page.index) { 1 -> 23; 2 -> 24; 3 -> 25; 4 -> 26; 5 -> 27; 6 -> 28; 7 -> 29; else -> 22 }
     ChildKind.LANGUAGES -> when (page.index) { 1 -> 32; 2 -> 34; else -> 30 }
-    ChildKind.LANGUAGE -> if (page.index < 0) 33 else 31
+    ChildKind.LANGUAGE -> if (page.index < 0) 33 else if(page.index > 0) 108 else 31
     ChildKind.WORD_ACTIONS -> when (page.index) { 1 -> 35; 2 -> 38; 3 -> 39; 4 -> 40; 5 -> 41; else -> 74 }
     ChildKind.IDIOM -> if (page.key.isBlank()) 36 else 37
     ChildKind.IDIOM_PASSAGE -> if (page.index == 0) 77 else 78
-    ChildKind.WORD_SECTION -> 74
-    ChildKind.WORD_PASSAGE,ChildKind.SOURCES -> 78
-    ChildKind.PRACTICE -> if (page.index in 1..2) 43 else 42
+    ChildKind.WORD_SECTION,ChildKind.WORD_PASSAGE -> {
+        val first = when(page.key) {
+            "Meanings" -> 89
+            "Synonyms" -> 91
+            "Antonyms" -> 93
+            "Etymology" -> 95
+            "Usage Examples" -> 97
+            "Related Words" -> 99
+            else -> 89
+        }
+        first + if(page.kind == ChildKind.WORD_PASSAGE) 1 else 0
+    }
+    ChildKind.SOURCES -> 101
+    ChildKind.PRACTICE -> when(page.index) { 1 -> 43; 2 -> 102; else -> 42 }
     ChildKind.STUDY_LIST -> when (page.index) { 1 -> 44; 2 -> 45; 3 -> 46; else -> 50 }
-    ChildKind.COLLECTION -> when (page.index) { 2 -> 48; 1 -> 75; 4 -> 87; else -> 47 }
+    ChildKind.COLLECTION -> when (page.index) { 2 -> 48; 1 -> 75; 3 -> 104; 4 -> 87; else -> if(page.key == "Favorites") 103 else 47 }
     ChildKind.NOTE_EDITOR -> 49
     ChildKind.NOTE -> if (page.index == 1) 86 else 70
     ChildKind.NEW_NOTE -> 71
-    ChildKind.NEW_STUDY_LIST -> 72
+    ChildKind.NEW_STUDY_LIST -> if(page.index == 1) 106 else 72
     ChildKind.ADD_TO_STUDY -> 83
     ChildKind.EDIT_STUDY_LIST -> 76
     ChildKind.NEW_TEMPLATE -> 73
     ChildKind.EDIT_TEMPLATE -> 79
     ChildKind.TEMPLATE -> 84
     ChildKind.TEMPLATE_DRAFT -> 85
-    ChildKind.HISTORY -> if (page.index == 1) 51 else 10
+    ChildKind.HISTORY -> if (page.index == 1) 51 else 105
     ChildKind.ONBOARDING -> when (page.index) { 1 -> 53; 2 -> 54; 3 -> 55; 4 -> 56; 5 -> 57; else -> 52 }
     ChildKind.SETTINGS -> when (page.index) { 1 -> 60; 2 -> 61; 3 -> 62; 4 -> 63; 5 -> 64; 6 -> 65; 7 -> 66; 8 -> 67; 9 -> 80; 10 -> 81; 11 -> 82; else -> 59 }
 }

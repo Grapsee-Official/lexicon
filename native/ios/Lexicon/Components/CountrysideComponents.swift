@@ -588,6 +588,80 @@ private struct EngravingPlacement { let object:String; let x:CGFloat; let y:CGFl
 private struct EngravingScene { let setting:String; let items:[EngravingPlacement] }
 private struct EngravingLayer { let path:Path; let fill:String; let stroke:String; let width:CGFloat; let background:Bool }
 private let engravingObjects:[String:[EngravingShape]] = [
+    "bookIndex": [
+        EngravingShape(path:"M 10 18 L 78 18 Q 87 18 87 26 L 87 85 L 14 88 Q 8 86 8 80 Z",fill:"leather",stroke:"ink",width:0.9),
+        EngravingShape(path:"M 15 20 L 74 20 L 74 80 L 15 84 Z",fill:"paper",stroke:"ink",width:0.8),
+        EngravingShape(path:"M 19 25 L 68 25 L 68 76 L 19 79 Z",fill:"light",stroke:"gold",width:0.6),
+        EngravingShape(path:"M 74 26 L 91 25 L 91 34 L 74 34 Z",fill:"rose",stroke:"ink",width:0.6),
+        EngravingShape(path:"M 74 40 L 96 40 L 96 49 L 74 49 Z",fill:"sage",stroke:"ink",width:0.6),
+        EngravingShape(path:"M 74 55 L 89 55 L 89 65 L 74 65 Z",fill:"gold",stroke:"ink",width:0.6),
+        EngravingShape(path:"M 24 32 L 62 32 M 24 40 L 55 40 M 24 48 L 62 48 M 24 56 L 58 56 M 24 64 L 61 64",fill:"",stroke:"muted",width:0.9),
+        EngravingShape(path:"M 9 18 L 14 20 L 14 83 M 12 90 L 88 87",fill:"",stroke:"gold",width:0.9)
+    ],
+    "botanicalTwin": [
+        EngravingShape(path:"M 48 94 Q 38 60 17 15 M 49 94 Q 57 57 83 13",fill:"",stroke:"leaf",width:1.4),
+        EngravingShape(path:"M 35 60 Q 14 62 12 41 Q 28 42 35 60 Z",fill:"sage",stroke:"ink",width:0.7),
+        EngravingShape(path:"M 28 44 Q 28 20 10 15 Q 9 34 28 44 Z",fill:"leaf",stroke:"ink",width:0.7),
+        EngravingShape(path:"M 39 76 Q 18 81 11 64 Q 31 60 39 76 Z",fill:"sage",stroke:"ink",width:0.7),
+        EngravingShape(path:"M 65 54 Q 81 56 93 35 Q 72 37 65 54 Z",fill:"sage",stroke:"ink",width:0.7),
+        EngravingShape(path:"M 72 37 Q 73 16 91 8 Q 94 25 72 37 Z",fill:"leaf",stroke:"ink",width:0.7),
+        EngravingShape(path:"M 56 78 Q 78 80 87 62 Q 67 59 56 78 Z",fill:"sage",stroke:"ink",width:0.7),
+        EngravingShape(path:"M 30 82 Q 52 89 72 81 L 65 88 Q 48 94 33 89 Z",fill:"gold",stroke:"ink",width:0.6),
+        EngravingShape(path:"M 21 45 L 34 59 M 19 22 L 28 42 M 79 45 L 66 53 M 83 18 L 73 35 M 17 67 L 38 75 M 80 65 L 57 77",fill:"",stroke:"gold",width:0.55)
+    ],
+    "balance": [
+        EngravingShape(path:"M 46 13 L 54 13 L 54 85 L 46 85 Z",fill:"wood",stroke:"ink",width:0.8),
+        EngravingShape(path:"M 31 85 Q 50 77 69 85 L 74 93 L 26 93 Z",fill:"wood",stroke:"ink",width:0.8),
+        EngravingShape(path:"M 9 30 Q 30 23 50 30 Q 70 35 91 30",fill:"",stroke:"gold",width:2.1),
+        EngravingShape(path:"M 18 28 L 5 63 M 18 28 L 31 63 M 81 31 L 67 66 M 81 31 L 95 66",fill:"",stroke:"ink",width:0.8),
+        EngravingShape(path:"M 3 63 Q 18 77 33 63 Z",fill:"gold",stroke:"ink",width:0.9),
+        EngravingShape(path:"M 65 66 Q 81 80 97 66 Z",fill:"gold",stroke:"ink",width:0.9),
+        EngravingShape(path:"M 44 11 Q 50 2 56 11 L 54 18 L 46 18 Z",fill:"gold",stroke:"ink",width:0.7),
+        EngravingShape(path:"M 39 89 L 62 89 M 48 23 L 48 78",fill:"",stroke:"gold",width:0.6)
+    ],
+    "rootChart": [
+        EngravingShape(path:"M 9 7 L 91 7 L 91 93 L 9 93 Z",fill:"paper",stroke:"ink",width:0.8),
+        EngravingShape(path:"M 15 13 L 85 13 L 85 87 L 15 87 Z",fill:"light",stroke:"gold",width:0.6),
+        EngravingShape(path:"M 50 83 C 49 66 49 51 50 22 M 50 63 Q 34 55 24 35 M 50 53 Q 67 45 76 27 M 50 41 Q 39 34 35 21",fill:"",stroke:"wood",width:1.5),
+        EngravingShape(path:"M 50 22 Q 38 12 50 15 Q 62 12 50 22 Z",fill:"sage",stroke:"ink",width:0.6),
+        EngravingShape(path:"M 24 35 Q 12 31 20 23 Q 33 23 24 35 Z",fill:"sage",stroke:"ink",width:0.6),
+        EngravingShape(path:"M 76 27 Q 70 18 82 17 Q 88 25 76 27 Z",fill:"sage",stroke:"ink",width:0.6),
+        EngravingShape(path:"M 35 21 Q 25 18 29 13 Q 39 11 35 21 Z",fill:"leaf",stroke:"ink",width:0.6),
+        EngravingShape(path:"M 50 72 L 35 82 M 50 72 L 64 82 M 50 76 L 45 85 M 50 76 L 56 85",fill:"",stroke:"wood",width:1),
+        EngravingShape(path:"M 18 69 L 34 69 M 65 65 L 82 65 M 18 75 L 28 75 M 70 71 L 82 71",fill:"",stroke:"muted",width:0.65)
+    ],
+    "quotationSlip": [
+        EngravingShape(path:"M 12 20 L 88 12 L 91 81 L 15 89 Z",fill:"paper",stroke:"ink",width:0.9),
+        EngravingShape(path:"M 20 27 L 80 21 L 83 74 L 23 80 Z",fill:"light",stroke:"gold",width:0.6),
+        EngravingShape(path:"M 28 40 Q 21 32 29 29 L 33 31 Q 27 34 31 37 L 34 37 L 34 43 L 28 43 Z",fill:"ink",stroke:"",width:0),
+        EngravingShape(path:"M 39 39 Q 32 31 40 28 L 44 30 Q 38 33 42 36 L 45 36 L 45 42 L 39 42 Z",fill:"ink",stroke:"",width:0),
+        EngravingShape(path:"M 29 52 L 74 48 M 29 59 L 70 55 M 30 66 L 74 62",fill:"",stroke:"muted",width:0.8),
+        EngravingShape(path:"M 70 69 L 75 69 Q 80 78 72 80 L 69 78 Q 74 75 70 73 Z",fill:"ink",stroke:"",width:0),
+        EngravingShape(path:"M 14 22 L 89 14 M 17 85 L 89 78",fill:"",stroke:"gold",width:0.8)
+    ],
+    "libraryStamp": [
+        EngravingShape(path:"M 27 65 L 73 65 L 80 82 L 80 91 L 20 91 L 20 82 Z",fill:"wood",stroke:"ink",width:0.8),
+        EngravingShape(path:"M 31 65 Q 31 50 40 43 L 40 31 Q 27 24 36 13 Q 50 3 64 13 Q 73 24 60 31 L 60 43 Q 69 50 69 65 Z",fill:"leather",stroke:"ink",width:0.9),
+        EngravingShape(path:"M 23 82 L 77 82 L 77 88 L 23 88 Z",fill:"gold",stroke:"ink",width:0.6),
+        EngravingShape(path:"M 37 19 Q 50 11 63 19 M 44 38 L 56 38 M 35 60 L 65 60",fill:"",stroke:"gold",width:0.8),
+        EngravingShape(path:"M 7 93 L 93 93 L 93 97 L 7 97 Z",fill:"ink",stroke:"ink",width:0.6)
+    ],
+    "bookmarkRibbon": [
+        EngravingShape(path:"M 27 7 L 73 7 L 73 94 L 50 76 L 27 94 Z",fill:"rose",stroke:"ink",width:0.9),
+        EngravingShape(path:"M 33 13 L 67 13 L 67 83 L 50 70 L 33 83 Z",fill:"",stroke:"gold",width:0.8),
+        EngravingShape(path:"M 50 26 Q 39 37 50 48 Q 61 37 50 26 Z",fill:"gold",stroke:"ink",width:0.6),
+        EngravingShape(path:"M 50 48 L 50 65 M 50 59 Q 39 51 37 58 Q 43 64 50 64 M 50 57 Q 61 49 63 56 Q 57 62 50 62",fill:"",stroke:"gold",width:0.8),
+        EngravingShape(path:"M 31 8 L 69 8 M 29 91 L 50 74 L 71 91",fill:"",stroke:"light",width:0.55)
+    ],
+    "cardPacket": [
+        EngravingShape(path:"M 16 16 L 80 12 L 88 80 L 24 88 Z",fill:"shade",stroke:"ink",width:0.8),
+        EngravingShape(path:"M 10 27 L 75 18 L 84 86 L 20 95 Z",fill:"paper",stroke:"ink",width:0.8),
+        EngravingShape(path:"M 19 9 L 89 21 L 79 87 L 9 75 Z",fill:"light",stroke:"ink",width:0.8),
+        EngravingShape(path:"M 24 16 L 83 26 L 74 80 L 15 70 Z",fill:"",stroke:"gold",width:0.7),
+        EngravingShape(path:"M 30 30 L 73 37 M 28 39 L 67 46 M 26 48 L 70 55 M 24 57 L 58 63",fill:"",stroke:"muted",width:0.9),
+        EngravingShape(path:"M 17 45 L 84 56 L 81 65 L 15 54 Z",fill:"sage",stroke:"ink",width:0.7),
+        EngravingShape(path:"M 46 49 Q 53 45 59 52 Q 59 59 53 61 Q 46 60 46 49 Z",fill:"gold",stroke:"ink",width:0.7)
+    ],
     "openBook": [
         EngravingShape(path:"M 4 31 Q 28 21 50 34 Q 75 21 96 31 L 97 85 Q 74 78 50 91 Q 28 80 3 85 Z",fill:"leather",stroke:"ink",width:0.8),
         EngravingShape(path:"M 8 25 Q 29 16 50 28 Q 72 16 92 25 L 92 80 Q 71 73 50 86 Q 28 74 8 80 Z",fill:"paper",stroke:"ink",width:0.8),
@@ -1246,7 +1320,27 @@ private let engravingScenes:[Int:EngravingScene] = [
     85: EngravingScene(setting:"l",items:[EngravingPlacement(object:"gate",x:218,y:17,w:212,h:227), EngravingPlacement(object:"books",x:35,y:105,w:164,h:139), EngravingPlacement(object:"tree",x:470,y:17,w:137,h:221)]),
     86: EngravingScene(setting:"d",items:[EngravingPlacement(object:"folio",x:91,y:29,w:283,h:210), EngravingPlacement(object:"specimen",x:365,y:10,w:177,h:232), EngravingPlacement(object:"quill",x:529,y:19,w:75,h:181)]),
     87: EngravingScene(setting:"d",items:[EngravingPlacement(object:"books",x:58,y:54,w:253,h:190), EngravingPlacement(object:"letter",x:336,y:52,w:239,h:185), EngravingPlacement(object:"wax",x:450,y:8,w:125,h:102)]),
-    88: EngravingScene(setting:"d",items:[EngravingPlacement(object:"chest",x:65,y:50,w:260,h:194),EngravingPlacement(object:"letter",x:330,y:71,w:251,h:168),EngravingPlacement(object:"key",x:497,y:12,w:101,h:110)])
+    88: EngravingScene(setting:"d",items:[EngravingPlacement(object:"chest",x:65,y:50,w:260,h:194),EngravingPlacement(object:"letter",x:330,y:71,w:251,h:168),EngravingPlacement(object:"key",x:497,y:12,w:101,h:110)]),
+    89: EngravingScene(setting:"d",items:[EngravingPlacement(object:"bookIndex",x:65,y:7,w:250,h:237),EngravingPlacement(object:"spectacles",x:330,y:94,w:245,h:123),EngravingPlacement(object:"quill",x:522,y:10,w:84,h:177)]),
+    90: EngravingScene(setting:"d",items:[EngravingPlacement(object:"quotationSlip",x:76,y:28,w:272,h:216),EngravingPlacement(object:"magnifier",x:368,y:37,w:190,h:190),EngravingPlacement(object:"inkwell",x:538,y:153,w:76,h:88)]),
+    91: EngravingScene(setting:"g",items:[EngravingPlacement(object:"botanicalTwin",x:83,y:10,w:256,h:231),EngravingPlacement(object:"openBook",x:352,y:58,w:244,h:184)]),
+    92: EngravingScene(setting:"d",items:[EngravingPlacement(object:"botanicalTwin",x:366,y:11,w:222,h:231),EngravingPlacement(object:"quotationSlip",x:66,y:44,w:272,h:190),EngravingPlacement(object:"wax",x:243,y:131,w:102,h:102)]),
+    93: EngravingScene(setting:"d",items:[EngravingPlacement(object:"balance",x:203,y:12,w:244,h:232),EngravingPlacement(object:"boundBook",x:30,y:91,w:173,h:150),EngravingPlacement(object:"scroll",x:478,y:51,w:125,h:190)]),
+    94: EngravingScene(setting:"d",items:[EngravingPlacement(object:"balance",x:70,y:15,w:216,h:224),EngravingPlacement(object:"quotationSlip",x:330,y:42,w:265,h:194)]),
+    95: EngravingScene(setting:"w",items:[EngravingPlacement(object:"rootChart",x:82,y:6,w:231,h:239),EngravingPlacement(object:"scroll",x:357,y:27,w:180,h:213),EngravingPlacement(object:"fern",x:523,y:41,w:86,h:193)]),
+    96: EngravingScene(setting:"d",items:[EngravingPlacement(object:"rootChart",x:344,y:8,w:220,h:233),EngravingPlacement(object:"openBook",x:56,y:64,w:266,h:177),EngravingPlacement(object:"quill",x:570,y:10,w:54,h:170)]),
+    97: EngravingScene(setting:"d",items:[EngravingPlacement(object:"quotationSlip",x:52,y:24,w:290,h:220),EngravingPlacement(object:"quill",x:370,y:9,w:132,h:218),EngravingPlacement(object:"inkwell",x:488,y:150,w:105,h:94)]),
+    98: EngravingScene(setting:"d",items:[EngravingPlacement(object:"quotationSlip",x:203,y:19,w:283,h:220),EngravingPlacement(object:"spectacles",x:28,y:119,w:187,h:96),EngravingPlacement(object:"flowers",x:505,y:26,w:112,h:206)]),
+    99: EngravingScene(setting:"g",items:[EngravingPlacement(object:"botanicalTwin",x:187,y:7,w:261,h:237),EngravingPlacement(object:"rootChart",x:32,y:63,w:154,h:176),EngravingPlacement(object:"bookIndex",x:464,y:34,w:137,h:206)]),
+    100: EngravingScene(setting:"d",items:[EngravingPlacement(object:"botanicalTwin",x:383,y:4,w:213,h:238),EngravingPlacement(object:"bookIndex",x:69,y:25,w:230,h:214),EngravingPlacement(object:"bookmarkRibbon",x:270,y:55,w:73,h:171)]),
+    101: EngravingScene(setting:"a",items:[EngravingPlacement(object:"ledger",x:65,y:14,w:259,h:227),EngravingPlacement(object:"libraryStamp",x:356,y:48,w:151,h:191),EngravingPlacement(object:"scroll",x:525,y:45,w:96,h:188)]),
+    102: EngravingScene(setting:"d",items:[EngravingPlacement(object:"cardPacket",x:72,y:22,w:256,h:221),EngravingPlacement(object:"hourglass",x:355,y:20,w:126,h:219),EngravingPlacement(object:"quill",x:510,y:29,w:91,h:184)]),
+    103: EngravingScene(setting:"d",items:[EngravingPlacement(object:"bookmarkRibbon",x:83,y:15,w:125,h:225),EngravingPlacement(object:"boundBook",x:237,y:11,w:220,h:230),EngravingPlacement(object:"fern",x:497,y:16,w:117,h:224)]),
+    104: EngravingScene(setting:"a",items:[EngravingPlacement(object:"bookIndex",x:343,y:9,w:218,h:231),EngravingPlacement(object:"shelf",x:46,y:31,w:262,h:207),EngravingPlacement(object:"key",x:526,y:128,w:85,h:112)]),
+    105: EngravingScene(setting:"d",items:[EngravingPlacement(object:"ledger",x:71,y:24,w:264,h:212),EngravingPlacement(object:"clock",x:372,y:33,w:175,h:175),EngravingPlacement(object:"bookmarkRibbon",x:544,y:14,w:77,h:202)]),
+    106: EngravingScene(setting:"d",items:[EngravingPlacement(object:"cardPacket",x:343,y:18,w:234,h:219),EngravingPlacement(object:"calendar",x:70,y:17,w:229,h:225)]),
+    107: EngravingScene(setting:"d",items:[EngravingPlacement(object:"folio",x:78,y:28,w:266,h:211),EngravingPlacement(object:"quill",x:360,y:8,w:121,h:222),EngravingPlacement(object:"bookmarkRibbon",x:493,y:25,w:100,h:202)]),
+    108: EngravingScene(setting:"w",items:[EngravingPlacement(object:"bookIndex",x:78,y:18,w:243,h:224),EngravingPlacement(object:"globe",x:351,y:19,w:208,h:218),EngravingPlacement(object:"compass",x:534,y:121,w:88,h:88)])
 ]
 private let engravingDay:[String:Color] = ["ink":Color(red:0.33333,green:0.28627,blue:0.21569), "paper":Color(red:0.90980,green:0.85098,blue:0.71765), "light":Color(red:0.96471,green:0.92941,blue:0.83137), "shade":Color(red:0.82353,green:0.77255,blue:0.65882), "leather":Color(red:0.49020,green:0.36471,blue:0.29412), "wood":Color(red:0.66667,green:0.50980,blue:0.34902), "sage":Color(red:0.52941,green:0.59216,blue:0.47843), "leaf":Color(red:0.32549,green:0.42353,blue:0.31765), "gold":Color(red:0.72549,green:0.60392,blue:0.39608), "rose":Color(red:0.72157,green:0.45882,blue:0.40392), "sky":Color(red:0.65098,green:0.72549,blue:0.71765), "stone":Color(red:0.76078,green:0.67451,blue:0.53333), "muted":Color(red:0.55294,green:0.50196,blue:0.41569), "flame":Color(red:0.88235,green:0.74118,blue:0.46667)]
 private let engravingNight:[String:Color] = ["ink":Color(red:0.59216,green:0.55294,blue:0.48235), "paper":Color(red:0.44706,green:0.42353,blue:0.38039), "light":Color(red:0.83529,green:0.77647,blue:0.61569), "shade":Color(red:0.14510,green:0.20392,blue:0.26275), "leather":Color(red:0.31765,green:0.24706,blue:0.26275), "wood":Color(red:0.40000,green:0.32549,blue:0.27059), "sage":Color(red:0.26667,green:0.36471,blue:0.32549), "leaf":Color(red:0.43529,green:0.54902,blue:0.46275), "gold":Color(red:0.74510,green:0.60392,blue:0.35686), "rose":Color(red:0.54510,green:0.36863,blue:0.34902), "sky":Color(red:0.21961,green:0.30588,blue:0.38431), "stone":Color(red:0.45490,green:0.43137,blue:0.40392), "muted":Color(red:0.43529,green:0.46667,blue:0.45490), "flame":Color(red:0.91373,green:0.74902,blue:0.46275)]
@@ -1259,32 +1353,43 @@ func heritageScene(_ page: ChildPage) -> Int {
     case .conversation:return page.index == 2 ? 88 : page.index == 1 ? 5 : 4
     case .writingStudio:
         switch page.index { case 1:return 16; case 2:return 17; case 3:return 18; case 4:return 19; case 5:return 20; case 6:return 21; default:return 14 }
-    case .draftEditor:return 15
+    case .draftEditor:return page.index == 1 ? 107 : 15
     case .readingLibrary:
         switch page.index { case 1:return 23; case 2:return 24; case 3:return 25; case 4:return 26; case 5:return 27; case 6:return 28; case 7:return 29; default:return 22 }
     case .languages:return page.index == 1 ? 32 : page.index == 2 ? 34 : 30
-    case .language:return page.index < 0 ? 33 : 31
+    case .language:return page.index < 0 ? 33 : page.index > 0 ? 108 : 31
     case .wordActions:
         switch page.index { case 1:return 35; case 2:return 38; case 3:return 39; case 4:return 40; case 5:return 41; default:return 74 }
     case .idiom:return page.key.isEmpty ? 36 : 37
     case .idiomPassage:return page.index == 0 ? 77 : 78
-    case .wordSection:return 74
-    case .wordPassage,.sources:return 78
-    case .practice:return (1...2).contains(page.index) ? 43 : 42
+    case .wordSection,.wordPassage:
+        let first:Int
+        switch page.key {
+        case "Meanings": first=89
+        case "Synonyms": first=91
+        case "Antonyms": first=93
+        case "Etymology": first=95
+        case "Usage Examples": first=97
+        case "Related Words": first=99
+        default: first=89
+        }
+        return first + (page.kind == .wordPassage ? 1 : 0)
+    case .sources:return 101
+    case .practice:return page.index == 2 ? 102 : page.index == 1 ? 43 : 42
     case .studyList:
         switch page.index { case 1:return 44; case 2:return 45; case 3:return 46; default:return 50 }
-    case .collection:return page.index == 2 ? 48 : page.index == 1 ? 75 : page.index == 4 ? 87 : 47
+    case .collection:return page.index == 2 ? 48 : page.index == 1 ? 75 : page.index == 4 ? 87 : page.index == 3 ? 104 : page.key == "Favorites" ? 103 : 47
     case .noteEditor:return 49
     case .note:return page.index == 1 ? 86 : 70
     case .newNote:return 71
-    case .newStudyList:return 72
+    case .newStudyList:return page.index == 1 ? 106 : 72
     case .addToStudy:return 83
     case .editStudyList:return 76
     case .newTemplate:return 73
     case .editTemplate:return 79
     case .template:return 84
     case .templateDraft:return 85
-    case .history:return page.index == 1 ? 51 : 10
+    case .history:return page.index == 1 ? 51 : 105
     case .onboarding:
         switch page.index { case 1:return 53; case 2:return 54; case 3:return 55; case 4:return 56; case 5:return 57; default:return 52 }
     case .settings:
