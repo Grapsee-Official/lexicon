@@ -312,6 +312,7 @@ private struct ChildReadingScreen: View {
     @State private var familyFilter = "All families"
     @State private var relationshipQuery = ""
     @State private var relationshipFilter = "All relationships"
+    @State private var usageQuery = ""
     private var p: LexiconPalette { lexiconPalette(scheme) }
     private var word: WordEntry { vm.detailWord }
     private var note: NoteItem? { vm.notes.first { $0.id == page.key } }
@@ -736,7 +737,7 @@ private struct ChildReadingScreen: View {
         }.pickerStyle(.menu)
         ForEach(Array(groups.enumerated()),id:\.offset) { _,group in
             if relationshipFilter == "All relationships" || relationshipFilter == group.0 {
-                let terms = group.1.enumerated().filter { pair in !group.1.prefix(pair.offset).contains(pair.element) && (relationshipQuery.isEmpty || pair.element.localizedCaseInsensitiveContains(relationshipQuery)) }.map(\.element)
+                let terms = group.1.enumerated().filter { pair in !group.1.prefix(pair.offset).contains(pair.element) && (relationshipQuery.isEmpty || pair.element.localizedCaseInsensitiveContains(relationshipQuery)) }.map { $0.element }
                 Text(group.0 + " · " + String(terms.count)).font(.lexiconDisplay(22))
                 if terms.isEmpty { paragraph("No matching recorded terms.") }
                 ForEach(Array(terms.prefix(100)),id:\.self) { term in
@@ -789,13 +790,37 @@ private struct ChildReadingScreen: View {
     }
 
     @ViewBuilder private var wordUsageContents: some View {
-        if word.examples.isEmpty { paragraph("No usage examples are recorded for this entry.") }
-        ForEach(Array(word.examples.enumerated()), id: \.offset) { _, example in
-            paragraph(example)
-            link("Explore this example") {
-                vm.openChild(ChildPage(kind: .readingLibrary, key: String(example.prefix(4096)), index: 4))
-            }
+        let code = word.language.caseInsensitiveCompare("English") == .orderedSame ? "en" :
+            vm.catalogInfo?.languages.first { $0.name.caseInsensitiveCompare(word.language) == .orderedSame }?.code ??
+            LexiconData.thirtySixLanguages.first { $0.0.caseInsensitiveCompare(word.language) == .orderedSame }?.1
+        Text("WORDS IN THEIR HABITAT").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+        Text(word.word).font(.lexiconDisplay(32))
+        paragraph(word.language + " · " + word.partOfSpeechLabel)
+        ForEach(Array(word.definitions.enumerated()),id:\.offset) { _,definition in paragraph(definition) }
+        paragraph("Observe the recorded examples and compare their vocabulary and sentence structure. Register and grammatical patterns are not automatically classified.")
+        TextField("Find a phrase in the examples",text:$usageQuery).textFieldStyle(.roundedBorder)
+        let examples = word.examples.enumerated().filter { pair in
+            !word.examples.prefix(pair.offset).contains(pair.element) && (usageQuery.isEmpty || pair.element.localizedCaseInsensitiveContains(usageQuery))
+        }.map { $0.element }
+        Text("\(examples.count) matching recorded examples").font(.lexiconBody(13)).foregroundStyle(p.accent)
+        if examples.isEmpty { paragraph("No recorded examples match. Try clearing the search.") }
+        ForEach(Array(examples.enumerated()),id:\.offset) { _,example in
+            VStack(alignment:.leading,spacing:8) {
+                paragraph(example)
+                Button("Listen to the sentence") { vm.pronounce(example,language:word.language) }
+                Button("Copy sentence") { UIPasteboard.general.string = example }
+                Button("Explore words in this example") { vm.openChild(ChildPage(kind:.readingLibrary,key:boundedEditorText(example,limit:4096),index:4,sourceCode:code)) }.buttonStyle(.bordered)
+                Button("Keep in Notes") {
+                    vm.addNote(category:.wordNote,title:word.word + " — Usage",body:example)
+                    if let note = vm.notes.first { vm.openChild(ChildPage(kind:.note,key:note.id)) }
+                }
+            }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
+                .background(p.card,in:RoundedRectangle(cornerRadius:12))
+                .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
         }
+        paragraph("The examples are supplied by the entry. Literary, academic, professional and conversational categories require explicit source labels, which this catalog does not provide.")
+        link("Compare related words") { vm.openChild(ChildPage(kind:.wordActions,index:3),word:word) }
+        if !sources.isEmpty { link("Word sources") { vm.openChild(ChildPage(kind:.sources),word:word) } }
     }
 
     @ViewBuilder private var wordActionsContent: some View {
@@ -960,7 +985,7 @@ private struct ChildReadingScreen: View {
         let info = vm.catalogInfo
         let installed = Dictionary(uniqueKeysWithValues:(info?.languages ?? []).map { ($0.code,$0) })
         let all = (info?.languages.map { ($0.code,$0.name) } ?? []) + [("en","English")] + LexiconData.thirtySixLanguages.map { ($0.1,$0.0) }
-        let names = all.enumerated().filter { pair in !all.prefix(pair.offset).contains { $0.0 == pair.element.0 } }.map(\.element).sorted { $0.1 < $1.1 }
+        let names = all.enumerated().filter { pair in !all.prefix(pair.offset).contains { $0.0 == pair.element.0 } }.map { $0.element }.sorted { $0.1 < $1.1 }
         let starter = Dictionary(grouping:LexiconData.dictionary.flatMap { LexiconData.translationsFor($0) },by:{ $0.code })
         Text("THE OFFLINE CATALOGUE").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
         paragraph("Local resources, kept together in one verified dictionary volume.")
@@ -996,7 +1021,7 @@ private struct ChildReadingScreen: View {
         let installed = Dictionary(uniqueKeysWithValues:(vm.catalogInfo?.languages ?? []).map { ($0.code,$0) })
         let starter = Dictionary(grouping:entries,by:{ $0.1.code })
         let all = (vm.catalogInfo?.languages.map { ($0.code,$0.name) } ?? []) + [("en","English")] + LexiconData.thirtySixLanguages.map { ($0.1,$0.0) } + entries.map { ($0.1.code,$0.1.language) }
-        let names = all.enumerated().filter { pair in !all.prefix(pair.offset).contains { $0.0 == pair.element.0 } }.map(\.element).sorted { $0.1 < $1.1 }
+        let names = all.enumerated().filter { pair in !all.prefix(pair.offset).contains { $0.0 == pair.element.0 } }.map { $0.element }.sorted { $0.1 < $1.1 }
         let query = languageQuery.trimmingCharacters(in:.whitespacesAndNewlines)
         Text("THE SCHOLAR'S ATLAS").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
         paragraph("Explore the languages of the world, one volume at a time. The atlas includes planned languages as well as resources present on this device.")

@@ -400,6 +400,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     var phraseKind by rememberSaveable { mutableStateOf("All expressions") }
     var relationshipQuery by rememberSaveable { mutableStateOf("") }
     var relationshipFilter by rememberSaveable { mutableStateOf("All relationships") }
+    var usageQuery by rememberSaveable { mutableStateOf("") }
     val clipboard = LocalClipboardManager.current
     if (translation != null && page.index == 0) {
         LaunchedEffect(word.id, translation.identity) {
@@ -593,13 +594,38 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 else item { ChildParagraph("No separate source record is available.",ink) }
                 item { row("Word relationships",null,true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS,index = 3),word) } }
             } else if (page.index == 5) {
-                if (word.examples.isEmpty()) item { ChildParagraph("No usage examples are recorded for this entry.", ink) }
-                word.examples.forEach { example ->
-                    item { ChildParagraph(example, ink) }
-                    item { row("Explore this example", null, true) {
-                        vm.openChild(ChildPage(ChildKind.READING_LIBRARY, example.take(4096), 4))
-                    } }
+                val code = if (word.language.equals("English",true)) "en" else state.catalogInfo?.languages?.firstOrNull { it.name.equals(word.language,true) }?.code
+                    ?: LexiconData.thirtySixLanguages.firstOrNull { it.first.equals(word.language,true) }?.second
+                item {
+                    Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("WORDS IN THEIR HABITAT",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+                        Text(word.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 32.sp)
+                        ChildParagraph(word.language + " · " + word.partOfSpeechLabel,ink)
+                        word.definitions.forEach { ChildParagraph(it,ink) }
+                        ChildParagraph("Observe the recorded examples and compare their vocabulary and sentence structure. Register and grammatical patterns are not automatically classified.",ink)
+                        OutlinedTextField(usageQuery,{ usageQuery = it.take(160) },label = { Text("Find a phrase in the examples") },singleLine = true,modifier = Modifier.fillMaxWidth())
+                    }
                 }
+                val examples = word.examples.distinct().filter { it.contains(usageQuery.trim(),true) }
+                item { ChildParagraph(examples.size.toString() + " matching recorded examples",accent) }
+                if (examples.isEmpty()) item { ChildParagraph("No recorded examples match. Try clearing the search.",ink) }
+                examples.forEach { example -> item {
+                    Column(Modifier.padding(horizontal = 18.dp,vertical = 6.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ChildParagraph(example,ink)
+                        TextButton(onClick = { vm.pronounce(example,word.language) }) { Text("Listen to the sentence") }
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(example)) }) { Text("Copy sentence") }
+                        OutlinedButton(onClick = {
+                            vm.openChild(ChildPage(ChildKind.READING_LIBRARY,example.take(4096),4,sourceCode = code))
+                        },modifier = Modifier.fillMaxWidth()) { Text("Explore words in this example") }
+                        TextButton(onClick = {
+                            vm.addNote(NoteCategory.WORD_NOTE,word.word + " — Usage",example)
+                            vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+                        }) { Text("Keep in Notes") }
+                    }
+                } }
+                item { ChildParagraph("The examples are supplied by the entry. Literary, academic, professional and conversational categories require explicit source labels, which this catalog does not provide.",ink) }
+                item { row("Compare related words",null,true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS,index = 3),word) } }
+                if (sources.isNotEmpty()) item { row("Word sources",null,true) { vm.openChild(ChildPage(ChildKind.SOURCES),word) } }
             } else if (page.index == 1) {
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
