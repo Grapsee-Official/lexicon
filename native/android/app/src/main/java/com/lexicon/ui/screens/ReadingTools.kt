@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.collectAsState
 import com.lexicon.data.StudioLanguage
@@ -81,6 +84,12 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
     var index by rememberSaveable(route.key) { mutableStateOf(store.getInt(route.key + ":page", 0)) }
     var largeType by remember { mutableStateOf(store.getBoolean("largeType", false)) }
     val openLineSpacing = store.getBoolean("openLineSpacing", false)
+    val readerFont = store.getString("readerFont","Literary serif") ?: "Literary serif"
+    val readerWidth = store.getString("readerWidth","Comfortable") ?: "Comfortable"
+    val readerTheme = store.getString("readerTheme","App appearance") ?: "App appearance"
+    val showLanguage = store.getBoolean("showLanguage",true)
+    val readerInk = when(readerTheme) { "Daylight" -> Color(0xFF31462F); "Moonlight" -> Color(0xFFF3EBDD); else -> ink }
+    val readerPaper = when(readerTheme) { "Daylight" -> Color(0xFFF3EBDD); "Moonlight" -> Color(0xFF1A1F28); else -> Color.Transparent }
     var confirmRemoval by remember { mutableStateOf(false) }
     var shelfQuery by rememberSaveable { mutableStateOf("") }
     var shelfFilter by rememberSaveable { mutableStateOf("All books") }
@@ -277,11 +286,11 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                     val to = maxOf(selection.start,selection.end).coerceIn(from,passage.length)
                     val selected = passage.substring(from,to)
                     var highlights by remember(id) { mutableStateOf(readHighlights(store,id)) }
-                    val marked = remember(passage,position,highlights,accent) {
+                    val marked = remember(passage,position,highlights,readerTheme,accent) {
                         buildAnnotatedString {
                             append(passage)
                             highlights.filter { it.section == position && it.matches(passage) }.forEach {
-                                addStyle(SpanStyle(background = accent.copy(alpha = .22f)),it.start,it.end)
+                                addStyle(SpanStyle(background = (if (readerTheme == "Moonlight") Color(0xFFD4A45A) else accent).copy(alpha = .22f)),it.start,it.end)
                             }
                         }
                     }
@@ -295,10 +304,16 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                             TextButton(onClick = { largeType = !largeType; store.edit().putBoolean("largeType",largeType).apply() }) { Text(if (largeType) "Smaller text" else "Larger text") }
                             TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 7)) }) { Text("Reading settings") }
                         }
-                        BasicTextField(value = TextFieldValue(marked,selection),onValueChange = { selection = it.selection },readOnly = true,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                            textStyle = TextStyle(color = ink,fontFamily = LongFontFamily,fontSize = if (largeType) 23.sp else 18.sp,
-                                lineHeight = ((if (largeType) 34 else 28) + if (openLineSpacing) 6 else 0).sp))
+                        Column(Modifier.align(Alignment.CenterHorizontally).then(if (readerWidth == "Comfortable") Modifier.widthIn(max = 540.dp) else Modifier)
+                            .fillMaxWidth().background(readerPaper,RoundedCornerShape(8.dp)).padding(horizontal = if (readerTheme == "App appearance") 0.dp else 12.dp,vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (showLanguage) Text(languages.firstOrNull { it.code == bookLanguage }?.name ?: "Language not specified",color = readerInk,fontSize = 12.sp)
+                            BasicTextField(value = TextFieldValue(marked,selection),onValueChange = { selection = it.selection },readOnly = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                textStyle = TextStyle(color = readerInk,fontFamily = if (readerFont == "System serif") FontFamily.Serif else LongFontFamily,
+                                    fontSize = if (largeType) 23.sp else 18.sp,
+                                    lineHeight = ((if (largeType) 34 else 28) + if (openLineSpacing) 6 else 0).sp))
+                        }
                         if (selected.isNotBlank()) {
                             Text("In the margin",color = accent,fontFamily = DisplayFontFamily,fontSize = 20.sp)
                             ChildParagraph(selected.take(120) + if (selected.length > 120) "…" else "",ink)
@@ -529,22 +544,57 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
 }
 
 @Composable
-internal fun ReaderPreferencesForm(ink: Color) {
+internal fun ReaderPreferencesForm(ink: Color,accent:Color,card:Color,rule:Color) {
     val context = LocalContext.current
-    val store = remember(context) { context.getSharedPreferences("reader_library", android.content.Context.MODE_PRIVATE) }
-    var large by remember { mutableStateOf(store.getBoolean("largeType", false)) }
-    var spacious by remember { mutableStateOf(store.getBoolean("openLineSpacing", false)) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton(onClick = {
-            large = !large
-            store.edit().putBoolean("largeType", large).apply()
-        }) { Text(if (large) "Text size: Large" else "Text size: Standard") }
-        OutlinedButton(onClick = {
-            spacious = !spacious
-            store.edit().putBoolean("openLineSpacing", spacious).apply()
-        }) { Text(if (spacious) "Line spacing: Spacious" else "Line spacing: Standard") }
-        Text("The lane wound quietly towards the river.", color = ink, fontFamily = LongFontFamily,
-            fontSize = if (large) 23.sp else 17.sp, lineHeight = ((if (large) 34 else 27) + if (spacious) 6 else 0).sp)
+    val store = remember(context) { context.getSharedPreferences("reader_library",android.content.Context.MODE_PRIVATE) }
+    var large by remember { mutableStateOf(store.getBoolean("largeType",false)) }
+    var spacious by remember { mutableStateOf(store.getBoolean("openLineSpacing",false)) }
+    var font by remember { mutableStateOf(store.getString("readerFont","Literary serif") ?: "Literary serif") }
+    var width by remember { mutableStateOf(store.getString("readerWidth","Comfortable") ?: "Comfortable") }
+    var theme by remember { mutableStateOf(store.getString("readerTheme","App appearance") ?: "App appearance") }
+    var showLanguage by remember { mutableStateOf(store.getBoolean("showLanguage",true)) }
+    val paper = when(theme) { "Daylight" -> Color(0xFFF3EBDD); "Moonlight" -> Color(0xFF1A1F28); else -> card }
+    val readerInk = when(theme) { "Daylight" -> Color(0xFF31462F); "Moonlight" -> Color(0xFFF3EBDD); else -> ink }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("BESIDE THE READING WINDOW",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.4.sp)
+        Text("Make the page your own",color = ink,fontFamily = DisplayFontFamily,fontSize = 25.sp)
+        ChildParagraph("Choose the type, spacing and light that suit the books you read. These preferences apply to your personal-library reader, not the entire application.",ink)
+        StudioLanguagePicker("Typography",font,listOf("Literary serif","System serif").map { StudioLanguage(it,it) },"",ink,accent) {
+            font = it; store.edit().putString("readerFont",it).apply()
+        }
+        StudioLanguagePicker("Page width",width,listOf("Comfortable","Full width").map { StudioLanguage(it,it) },"",ink,accent) {
+            width = it; store.edit().putString("readerWidth",it).apply()
+        }
+        StudioLanguagePicker("Reading light",theme,listOf("App appearance","Daylight","Moonlight").map { StudioLanguage(it,it) },"",ink,accent) {
+            theme = it; store.edit().putString("readerTheme",it).apply()
+        }
+        Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Checkbox(checked = large,onCheckedChange = { large = it; store.edit().putBoolean("largeType",it).apply() })
+            Text("Larger text",color = ink)
+        }
+        Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Checkbox(checked = spacious,onCheckedChange = { spacious = it; store.edit().putBoolean("openLineSpacing",it).apply() })
+            Text("Spacious lines",color = ink)
+        }
+        Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Checkbox(checked = showLanguage,onCheckedChange = { showLanguage = it; store.edit().putBoolean("showLanguage",it).apply() })
+            Text("Show recorded reading language",color = ink)
+        }
+        Text("A sample leaf",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+        Column(Modifier.align(Alignment.CenterHorizontally).then(if (width == "Comfortable") Modifier.widthIn(max = 540.dp) else Modifier).fillMaxWidth()
+            .background(paper,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (showLanguage) Text("English",color = readerInk,fontSize = 12.sp)
+            Text("The lane wound quietly towards the river. Beyond the old stone bridge, the windows of the cottage caught the last light of the afternoon.",
+                color = readerInk,fontFamily = if (font == "System serif") FontFamily.Serif else LongFontFamily,fontSize = if (large) 23.sp else 18.sp,
+                lineHeight = ((if (large) 34 else 28) + if (spacious) 6 else 0).sp)
+        }
+        TextButton(onClick = {
+            large = false; spacious = false; font = "Literary serif"; width = "Comfortable"; theme = "App appearance"; showLanguage = true
+            store.edit().putBoolean("largeType",false).putBoolean("openLineSpacing",false).putString("readerFont",font)
+                .putString("readerWidth",width).putString("readerTheme",theme).putBoolean("showLanguage",true).apply()
+        }) { Text("Restore reading defaults") }
+        ChildParagraph("Changes are kept on this device. System text scaling remains available.",ink)
     }
 }
 

@@ -13,6 +13,10 @@ struct ReadingLibraryForm: View {
     @State private var message = ""
     @AppStorage("lexora.reader.large-type") private var largeType = false
     @AppStorage("lexora.reader.open-spacing") private var openLineSpacing = false
+    @AppStorage("lexora.reader.font") private var readerFont = "Literary serif"
+    @AppStorage("lexora.reader.width") private var readerWidth = "Comfortable"
+    @AppStorage("lexora.reader.theme") private var readerTheme = "App appearance"
+    @AppStorage("lexora.reader.show-language") private var showLanguage = true
     @State private var noteText = ""
     @State private var noteSection: Int?
     @State private var confirmRemoval = false
@@ -225,10 +229,19 @@ struct ReadingLibraryForm: View {
             }
             ProgressView(value:Double(position+1),total:Double(sections.count)).tint(p.primary)
             Button("Reading settings") { vm.openChild(ChildPage(kind:.readingLibrary,index:7)) }
-            ReaderPassageText(text:passage,selection:$readingSelection,ink:UIColor(p.foreground),
-                pointSize:largeType ? 23 : 18,lineSpacing:openLineSpacing ? 12 : 6,
-                highlights:(book.highlights ?? []).filter { $0.section == position && $0.matches(passage) }.map(\.range))
-                .id(position).padding(.vertical,12)
+            let colors = readerColors(readerTheme,fallbackInk:p.foreground,fallbackPaper:.clear)
+            VStack(alignment:.leading,spacing:8) {
+                if showLanguage {
+                    Text(languages.first { $0.code == book.language }?.name ?? "Language not specified").font(.lexiconBody(12)).foregroundStyle(colors.0)
+                }
+                ReaderPassageText(text:passage,selection:$readingSelection,ink:UIColor(colors.0),
+                    pointSize:largeType ? 23 : 18,lineSpacing:openLineSpacing ? 12 : 6,
+                    highlights:(book.highlights ?? []).filter { $0.section == position && $0.matches(passage) }.map(\.range),
+                    systemSerif:readerFont == "System serif").id(position)
+            }.padding(.horizontal,readerTheme == "App appearance" ? 0 : 12).padding(.vertical,12)
+                .frame(maxWidth:readerWidth == "Comfortable" ? 540 : .infinity,alignment:.leading)
+                .background(colors.1,in:RoundedRectangle(cornerRadius:8))
+                .frame(maxWidth:.infinity)
             if !selected.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
                 Text("In the margin").font(.lexiconDisplay(20)).foregroundStyle(p.accent)
                 Text(String(selected.prefix(120)) + (selected.count > 120 ? "…" : "")).font(.lexiconLong(15))
@@ -504,6 +517,7 @@ private struct ReaderPassageText: UIViewRepresentable {
     let pointSize: CGFloat
     let lineSpacing: CGFloat
     var highlights: [NSRange] = []
+    var systemSerif = false
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeUIView(context:Context) -> UITextView {
         let view = UITextView()
@@ -523,7 +537,9 @@ private struct ReaderPassageText: UIViewRepresentable {
         defer { context.coordinator.updating = false }
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = lineSpacing
-        let font = UIFontMetrics(forTextStyle:.body).scaledFont(for:UIFont(name:"Lora-Regular",size:pointSize) ?? UIFont.systemFont(ofSize:pointSize))
+        let base = UIFont.systemFont(ofSize:pointSize)
+        let serif = base.fontDescriptor.withDesign(.serif).map { UIFont(descriptor:$0,size:pointSize) } ?? base
+        let font = UIFontMetrics(forTextStyle:.body).scaledFont(for:systemSerif ? serif : (UIFont(name:"Lora-Regular",size:pointSize) ?? serif))
         let attributed = NSMutableAttributedString(string:text,attributes:[.font:font,.foregroundColor:ink,.paragraphStyle:paragraph])
         for range in highlights where range.location <= attributed.length && range.length <= attributed.length-range.location {
             attributed.addAttribute(.backgroundColor,value:UIColor(red:0.72,green:0.62,blue:0.29,alpha:0.25),range:range)
@@ -766,17 +782,50 @@ struct ParallelReadingForm: View {
     private func persist() { vm.rememberParallelReadingSession(session,for:pageId) }
 }
 
+private func readerColors(_ theme:String,fallbackInk:Color,fallbackPaper:Color) -> (Color,Color) {
+    switch theme {
+    case "Daylight": return (Color(red:49/255,green:70/255,blue:47/255),Color(red:243/255,green:235/255,blue:221/255))
+    case "Moonlight": return (Color(red:243/255,green:235/255,blue:221/255),Color(red:26/255,green:31/255,blue:40/255))
+    default: return (fallbackInk,fallbackPaper)
+    }
+}
+
 struct ReaderPreferencesForm: View {
+    @Environment(\.colorScheme) private var scheme
     @AppStorage("lexora.reader.large-type") private var largeType = false
     @AppStorage("lexora.reader.open-spacing") private var openLineSpacing = false
-
+    @AppStorage("lexora.reader.font") private var readerFont = "Literary serif"
+    @AppStorage("lexora.reader.width") private var readerWidth = "Comfortable"
+    @AppStorage("lexora.reader.theme") private var readerTheme = "App appearance"
+    @AppStorage("lexora.reader.show-language") private var showLanguage = true
+    private var p: LexiconPalette { lexiconPalette(scheme) }
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Toggle("Larger text", isOn: $largeType)
-            Toggle("Spacious lines", isOn: $openLineSpacing)
-            Text("The lane wound quietly towards the river.")
-                .font(.lexiconLong(largeType ? 23 : 17))
-                .lineSpacing(openLineSpacing ? 12 : (largeType ? 10 : 6))
-        }
+        let colors = readerColors(readerTheme,fallbackInk:p.foreground,fallbackPaper:p.card)
+        VStack(alignment:.leading,spacing:12) {
+            Text("BESIDE THE READING WINDOW").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
+            Text("Make the page your own").font(.lexiconDisplay(25))
+            Text("Choose the type, spacing and light that suit the books you read. These preferences apply to your personal-library reader, not the entire application.").font(.lexiconLong(16))
+            Picker("Typography",selection:$readerFont) { ForEach(["Literary serif","System serif"],id:\.self) { Text($0).tag($0) } }.pickerStyle(.menu)
+            Picker("Page width",selection:$readerWidth) { ForEach(["Comfortable","Full width"],id:\.self) { Text($0).tag($0) } }.pickerStyle(.menu)
+            Picker("Reading light",selection:$readerTheme) { ForEach(["App appearance","Daylight","Moonlight"],id:\.self) { Text($0).tag($0) } }.pickerStyle(.menu)
+            Toggle("Larger text",isOn:$largeType)
+            Toggle("Spacious lines",isOn:$openLineSpacing)
+            Toggle("Show recorded reading language",isOn:$showLanguage)
+            Text("A sample leaf").font(.lexiconDisplay(22))
+            VStack(alignment:.leading,spacing:8) {
+                if showLanguage { Text("English").font(.lexiconBody(12)) }
+                ReaderPassageText(text:"The lane wound quietly towards the river. Beyond the old stone bridge, the windows of the cottage caught the last light of the afternoon.",
+                    selection:.constant(NSRange(location:0,length:0)),ink:UIColor(colors.0),
+                    pointSize:largeType ? 23 : 18,lineSpacing:openLineSpacing ? 12 : 6,systemSerif:readerFont == "System serif")
+            }.padding(16).frame(maxWidth:readerWidth == "Comfortable" ? 540 : .infinity,alignment:.leading)
+                .foregroundStyle(colors.0).background(colors.1,in:RoundedRectangle(cornerRadius:12))
+                .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
+                .frame(maxWidth:.infinity)
+            Button("Restore reading defaults") {
+                largeType = false; openLineSpacing = false; readerFont = "Literary serif"; readerWidth = "Comfortable"
+                readerTheme = "App appearance"; showLanguage = true
+            }
+            Text("Changes are kept on this device. System text scaling remains available.").font(.lexiconLong(14))
+        }.foregroundStyle(p.foreground).tint(p.primary)
     }
 }
