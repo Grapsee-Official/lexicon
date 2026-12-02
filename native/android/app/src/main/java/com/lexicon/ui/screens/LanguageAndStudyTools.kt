@@ -311,20 +311,46 @@ internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,
 }
 
 @Composable
-internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color) {
+internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Color) {
     val context = LocalContext.current
     val state by vm.uiState.collectAsStateWithLifecycle()
     val preferences = remember(context) { context.getSharedPreferences("learning", android.content.Context.MODE_PRIVATE) }
-    var goal by remember { mutableStateOf(preferences.getInt("dailyGoal", 10).coerceIn(1, 50)) }
+    val goal = state.todayGoalWords
+    var preferred by rememberSaveable { mutableStateOf(preferences.getString("preferredLanguage","").orEmpty()) }
+    var days by rememberSaveable { mutableStateOf(ArrayList(preferences.getStringSet("practiceDays",setOf("Mon","Tue","Wed","Thu","Fri","Sat","Sun")).orEmpty())) }
+    val languages = remember(state.catalogInfo) {
+        (listOf(com.lexicon.data.StudioLanguage("en","English")) + state.catalogInfo?.languages.orEmpty().map { com.lexicon.data.StudioLanguage(it.code,it.name) } +
+            LexiconData.thirtySixLanguages.map { com.lexicon.data.StudioLanguage(it.second,it.first) }).distinctBy { it.code }.sortedBy { it.name }
+    }
     val remaining = state.studyLists.sumOf { (it.wordIds.size - it.completedWords).coerceAtLeast(0) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (mode) {
             1 -> {
-                ChildParagraph("$goal words per day", ink)
+                Text("A PACE OF YOUR OWN",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+                Text("A little learning, often",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
+                ChildParagraph("Choose a gentle daily target. This also sets the maximum number of leaves offered in a new review session.",ink)
+                ChildParagraph(goal.toString() + " words per day",ink)
                 Row {
-                    TextButton(enabled = goal > 1, onClick = { goal--; preferences.edit().putInt("dailyGoal", goal).apply() }) { Text("Fewer") }
-                    TextButton(enabled = goal < 50, onClick = { goal++; preferences.edit().putInt("dailyGoal", goal).apply() }) { Text("More") }
+                    TextButton(enabled = goal > 1,onClick = { vm.setDailyStudyGoal(goal-1) }) { Text("Fewer") }
+                    TextButton(enabled = goal < 50,onClick = { vm.setDailyStudyGoal(goal+1) }) { Text("More") }
                 }
+                StudioLanguagePicker("Preferred study language",languages.firstOrNull { it.code == preferred }?.name ?: "All languages",languages,"All languages",ink,accent) {
+                    preferred = it; preferences.edit().putString("preferredLanguage",it).apply()
+                }
+                Text("Days at the desk",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                listOf("Mon","Tue","Wed","Thu","Fri","Sat","Sun").forEach { day ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(checked = day in days,onCheckedChange = { selected ->
+                            days = ArrayList(if (selected) days + day else days.filterNot { it == day })
+                            preferences.edit().putStringSet("practiceDays",days.toSet()).apply()
+                        })
+                        Text(day,color = ink)
+                    }
+                }
+                ChildParagraph("Chosen days guide your personal study plan; they do not prevent study on other days.",ink)
+                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.SETTINGS,index = 6)) }) { Text("Manage daily word reminders") }
+                ChildParagraph("The existing notification is for Word of the Day. Dedicated study notifications are not yet available.",ink)
+                OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,index = 3)) }) { Text("Open my study plan") }
             }
             2 -> {
                 val learned = state.studyLists.sumOf { it.completedWords.coerceIn(0, it.wordIds.size) }

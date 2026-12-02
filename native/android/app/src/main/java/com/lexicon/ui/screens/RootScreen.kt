@@ -788,7 +788,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 }
             }
             ChildKind.STUDY_LIST -> if (page.index in 1..3) {
-                item { LearningTools(vm, page.index, ink) }
+                item { LearningTools(vm, page.index, ink, accent) }
             } else {
                 if (list == null) item { ChildParagraph("This study list no longer exists.", ink) }
                 else {

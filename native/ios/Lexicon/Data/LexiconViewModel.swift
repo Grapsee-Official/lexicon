@@ -171,6 +171,7 @@ final class LexiconViewModel: ObservableObject {
 
     init() {
         loadPersisted()
+        todayGoalWords = min(50,max(1,UserDefaults.standard.object(forKey:"lexora.learning.daily-goal") as? Int ?? 10))
         loadedStudyDate = todayDate
         applyLaunchArguments()
         loadBundledCatalog()
@@ -808,6 +809,11 @@ final class LexiconViewModel: ObservableObject {
     }
 
     /// Refresh local-calendar progress even when the process survives midnight.
+    func setDailyStudyGoal(_ value:Int) {
+        todayGoalWords = min(50,max(1,value))
+        UserDefaults.standard.set(todayGoalWords,forKey:"lexora.learning.daily-goal")
+    }
+
     func refreshStudyDay() {
         let current = todayDate
         guard loadedStudyDate != current else { return }

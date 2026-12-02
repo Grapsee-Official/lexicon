@@ -149,6 +149,7 @@ class LexiconViewModel : ViewModel() {
                     },
                     templates = store.loadTemplates() ?: s.templates,
                     todayStudiedWords = store.loadTodayStudied(),
+                    todayGoalWords = context.getSharedPreferences("learning",Context.MODE_PRIVATE).getInt("dailyGoal",10).coerceIn(1,50),
                     dayStreak = store.loadDayStreak(),
                     isDark = isDark,
                 )
@@ -701,6 +702,12 @@ class LexiconViewModel : ViewModel() {
     }
 
     /** Refresh local-calendar progress even when the process survives midnight. */
+    fun setDailyStudyGoal(value:Int) {
+        val goal = value.coerceIn(1,50)
+        speechContext?.getSharedPreferences("learning",Context.MODE_PRIVATE)?.edit()?.putInt("dailyGoal",goal)?.apply()
+        _uiState.update { it.copy(todayGoalWords = goal) }
+    }
+
     fun refreshStudyDay() {
         val store = prefs ?: return
         val count = store.loadTodayStudied()

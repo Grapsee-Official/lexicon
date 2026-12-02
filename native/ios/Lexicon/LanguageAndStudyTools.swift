@@ -312,16 +312,42 @@ struct ReviewStudyList: View {
 
 struct LearningTools: View {
     @EnvironmentObject private var vm: LexiconViewModel
-    @AppStorage("lexora.learning.daily-goal") private var goal = 10
+    @Environment(\.colorScheme) private var scheme
+    @AppStorage("lexora.learning.preferredLanguage") private var preferred = ""
+    @AppStorage("lexora.learning.practiceDays") private var days = "Mon,Tue,Wed,Thu,Fri,Sat,Sun"
     let mode: Int
+    private var p:LexiconPalette { lexiconPalette(scheme) }
+    private var languages:[StudioLanguage] {
+        let all = (vm.catalogInfo?.languages.map { StudioLanguage(code:$0.code,name:$0.name) } ?? []) + [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code:$0.1,name:$0.0) }
+        var seen = Set<String>(); return all.filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
+    }
 
     var body: some View {
         let remaining = vm.studyLists.reduce(0) { $0 + max(0, $1.wordIds.count - $1.completedWords) }
         let learned = vm.studyLists.reduce(0) { $0 + min(max(0, $1.completedWords), $1.wordIds.count) }
-        let daily = min(max(goal, 1), 50)
+        let daily = min(max(vm.todayGoalWords, 1), 50)
         VStack(alignment: .leading, spacing: 12) {
             if mode == 1 {
-                Stepper("\(daily) words per day", value: $goal, in: 1...50)
+                Text("A PACE OF YOUR OWN").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+                Text("A little learning, often").font(.lexiconDisplay(26))
+                Text("Choose a gentle daily target. This also sets the maximum number of leaves offered in a new review session.").font(.lexiconLong(16))
+                Stepper("\(daily) words per day",value:Binding(get:{ vm.todayGoalWords },set:{ vm.setDailyStudyGoal($0) }),in:1...50)
+                Picker("Preferred study language",selection:$preferred) {
+                    Text("All languages").tag("")
+                    ForEach(languages) { item in Text(item.name).tag(item.code) }
+                }.pickerStyle(.menu)
+                Text("Days at the desk").font(.lexiconDisplay(22))
+                ForEach(["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],id:\.self) { day in
+                    Toggle(day,isOn:Binding(get:{ days.split(separator:",").contains(Substring(day)) },set:{ selected in
+                        var values = Set(days.split(separator:",").map(String.init))
+                        if selected { values.insert(day) } else { values.remove(day) }
+                        days = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].filter { values.contains($0) }.joined(separator:",")
+                    }))
+                }
+                Text("Chosen days guide your personal study plan; they do not prevent study on other days.").font(.lexiconLong(14))
+                Button("Manage daily word reminders") { vm.openChild(ChildPage(kind:.settings,index:6)) }
+                Text("The existing notification is for Word of the Day. Dedicated study notifications are not yet available.").font(.lexiconLong(14))
+                Button("Open my study plan") { vm.openChild(ChildPage(kind:.studyList,index:3)) }.buttonStyle(.bordered)
             } else if mode == 2 {
                 Text("\(learned) learned · \(remaining) still to practice").font(.lexiconDisplay(19))
                 ForEach(vm.studyLists) { list in
