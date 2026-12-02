@@ -243,7 +243,7 @@ struct ContentView: View {
         case .more:
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Settings")
+                    Text("More")
                         .font(.lexiconDisplay(20, weight: .semibold))
                         .foregroundStyle(lexiconPalette(scheme).foreground)
                     Text("Make Lexora yours")
@@ -575,7 +575,7 @@ private struct ChildReadingScreen: View {
                 CountrysideHeroHeader(title: heading, subtitle: subtitle, illustrationBase: illustration,
                     onHistoryClick: { vm.openChild((page.kind == .translationStudio || page.kind == .translation) ? ChildPage(kind: .translationStudio, index: 4) : ChildPage(kind: .history)) },
                     onBack: { vm.navigateBack() },
-                    showHistory: !(page.kind == .translationStudio && page.index == 4) && ![.history, .noteEditor, .templateDraft, .newNote, .newStudyList, .newTemplate, .editStudyList, .editTemplate].contains(page.kind), forceStacked: true, preserveComposition: true)
+                    showHistory: !(page.kind == .translationStudio && page.index == 4) && ![.history, .noteEditor, .templateDraft, .newNote, .newStudyList, .newTemplate, .editStudyList, .editTemplate].contains(page.kind), forceStacked: true, preserveComposition: true, frontispiece: heritageScene(page))
                     .readingAnchor("header")
                 }
                 VStack(alignment: .leading, spacing: 10) { contents }.padding(.horizontal, 18)

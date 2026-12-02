@@ -2,6 +2,7 @@ package com.lexicon.ui.screens
 
 import com.lexicon.data.ChildPage
 import com.lexicon.data.ChildKind
+import com.lexicon.ui.components.HeritageFrontispiece
 
 import android.content.Intent
 import android.Manifest
@@ -159,6 +160,7 @@ fun MoreScreen(viewModel: LexiconViewModel) {
         ),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
+        item(key = "heritage-frontispiece") { HeritageFrontispiece(58,isDark,Modifier.fillMaxWidth().height(148.dp)) }
         // === Profile header ===
         item(key = "profile") {
             ProfileHeader(

@@ -42,6 +42,7 @@ import com.lexicon.data.TemplateCategory
 import com.lexicon.data.sectionItems
 import com.lexicon.data.noteCategory
 import com.lexicon.ui.components.CountrysideHeroHeader
+import com.lexicon.ui.components.heritageScene
 import com.lexicon.ui.components.LeafSprig
 import com.lexicon.ui.theme.DisplayFontFamily
 import com.lexicon.ui.theme.LongFontFamily
@@ -138,8 +139,8 @@ fun RootScreen(viewModel: LexiconViewModel) {
                 ScreenRoute.SEARCH_RESULTS -> SearchResultsScreen(viewModel = viewModel)
                 ScreenRoute.EXPANDED_EXPLORATION -> ExpandedExplorationScreen(viewModel = viewModel)
                 ScreenRoute.MORE -> NonHomeTab(
-                    title = "Settings",
-                    subtitle = "Make Lexora yours",
+                    title = "More",
+                    subtitle = "Your quiet corners",
                     viewModel = viewModel,
                 ) {
                     MoreScreen(viewModel = viewModel)
@@ -488,7 +489,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 onHistoryClick = { vm.openChild(if (page.kind in setOf(ChildKind.TRANSLATION_STUDIO, ChildKind.TRANSLATION)) ChildPage(ChildKind.TRANSLATION_STUDIO, index = 4) else ChildPage(ChildKind.HISTORY)) },
                 onBack = { vm.navigateBack() },
                 showHistory = !(page.kind == ChildKind.TRANSLATION_STUDIO && page.index == 4) && page.kind !in setOf(ChildKind.HISTORY, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT, ChildKind.NEW_NOTE, ChildKind.NEW_STUDY_LIST, ChildKind.NEW_TEMPLATE, ChildKind.EDIT_STUDY_LIST, ChildKind.EDIT_TEMPLATE),
-                forceStacked = true, preserveComposition = true)
+                forceStacked = true, preserveComposition = true, frontispiece = heritageScene(page))
         }
         when (page.kind) {
             ChildKind.COLLECTION -> if (page.index > 0) {

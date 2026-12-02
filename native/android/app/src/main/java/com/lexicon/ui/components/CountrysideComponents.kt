@@ -188,6 +188,7 @@ fun CountrysideHeroHeader(
     showHistory: Boolean = true,
     forceStacked: Boolean = false,
     preserveComposition: Boolean = false,
+    frontispiece: Int? = null,
     bottomContent: (@Composable () -> Unit)? = null,
 ) {
     val titleColor = if (isDark) DarkForeground else Color(0xFF31462F)
@@ -218,7 +219,7 @@ fun CountrysideHeroHeader(
         val originalHeight = (w * (if (onBack != null) 255f / 832f else 285f / 832f)).coerceIn(110.dp, 275.dp)
         // A standalone illustration has its own measured composition. It is
         // never forced into the small shared masthead's landscape viewport.
-        val height = if (preserveComposition) {
+        val height = if (frontispiece != null) (w * (280f / 640f)).coerceIn(120.dp,360.dp) else if (preserveComposition) {
             val ratio = if (intrinsic != Size.Unspecified && intrinsic.width.isFinite() &&
                 intrinsic.height.isFinite() && intrinsic.width > 0f && intrinsic.height > 0f)
                 intrinsic.height / intrinsic.width else .52f
@@ -258,7 +259,8 @@ fun CountrysideHeroHeader(
             }
         }
         val painting: @Composable (Modifier) -> Unit = { position ->
-            CountrysidePainting(sourcePainter, position,
+            if (frontispiece != null) HeritageFrontispiece(frontispiece,isDark,position)
+            else CountrysidePainting(sourcePainter, position,
                 fadeLeft = if (approved || preserveComposition) 0f else .14f,
                 fadeBottom = if (approved || preserveComposition) 0f else .12f,
                 alignment = if (preserveComposition) Alignment.Center else Alignment.BottomEnd)

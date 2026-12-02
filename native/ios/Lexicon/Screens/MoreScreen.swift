@@ -41,6 +41,7 @@ struct MoreScreen: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
+                HeritageFrontispiece(scene:58).frame(height:148)
                 profileHeader
 
                 SettingsGroup(title: "Your Lexora", rows: [
