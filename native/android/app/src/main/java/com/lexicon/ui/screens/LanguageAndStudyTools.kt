@@ -614,6 +614,106 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
 private data class PersonalShelf(val id:String,val title:String,val description:String,val words:List<String>,
     val phrases:List<String> = emptyList(),val notes:List<String> = emptyList(),val category:String = "Personal",
     val language:String = "",val cover:String = "Sage")
+private const val SHELF_BACKUP_BYTES = 4*1024*1024
+private const val NOTE_REFERENCE_PREFIX = "unresolved-note:"
+private fun PersonalShelf.validForBackup():Boolean {
+    fun validIds(values:List<String>,limit:Int)=values.size<=5000 && values.distinct().size==values.size &&
+        values.all { it.isNotBlank() && it.length<=limit && '\u0000' !in it }
+    return runCatching { java.util.UUID.fromString(id).toString().equals(id,true) }.getOrDefault(false) &&
+        title.isNotBlank() && title.length<=400 && description.length<=2000 &&
+        category in listOf("Personal","Literature","Study","Travel","Writing") && language.length<=40 &&
+        cover in listOf("Sage","Leather","Midnight") && validIds(words,512) && validIds(phrases,512) && validIds(notes,1024)
+}
+private fun shelfJson(item:PersonalShelf)=org.json.JSONObject().put("id",item.id).put("title",item.title)
+    .put("description",item.description).put("words",org.json.JSONArray(item.words))
+    .put("phrases",org.json.JSONArray(item.phrases)).put("notes",org.json.JSONArray(item.notes))
+    .put("category",item.category).put("language",item.language).put("cover",item.cover)
+private fun decodeShelves(array:org.json.JSONArray):List<PersonalShelf> {
+    require(array.length()<=100)
+    return (0 until array.length()).map { index ->
+        val item=array.getJSONObject(index)
+        fun text(key:String,fallback:String)=if(item.isNull(key))fallback else item.get(key) as String
+        fun refs(key:String):List<String> {
+            if(item.isNull(key))return emptyList()
+            val list=item.getJSONArray(key)
+            require(list.length()<=5000)
+            return (0 until list.length()).map{list.get(it) as String}
+        }
+        PersonalShelf(item.get("id") as String,item.get("title") as String,item.get("description") as String,
+            refs("words"),refs("phrases"),refs("notes"),text("category","Personal"),text("language",""),text("cover","Sage"))
+            .also{require(it.validForBackup())}
+    }.also{require(it.distinctBy{row->row.id}.size==it.size)}
+}
+private fun checkedShelves(store:android.content.SharedPreferences):List<PersonalShelf> {
+    val raw=store.getString("shelves","[]") ?: "[]"
+    require(raw.toByteArray(Charsets.UTF_8).size<=SHELF_BACKUP_BYTES)
+    return decodeShelves(org.json.JSONArray(raw))
+}
+private fun writeShelves(store:android.content.SharedPreferences,rows:List<PersonalShelf>):Boolean=runCatching {
+    checkedShelves(store)
+    require(rows.size<=100 && rows.distinctBy{it.id}.size==rows.size && rows.all{it.validForBackup()})
+    val json=org.json.JSONArray()
+    rows.forEach{json.put(shelfJson(it))}
+    val raw=json.toString()
+    require(raw.toByteArray(Charsets.UTF_8).size<=SHELF_BACKUP_BYTES)
+    store.edit().putString("shelves",raw).commit()
+}.getOrDefault(false)
+
+private fun notebookFingerprint(note:com.lexicon.data.NoteItem):String {
+    val row=PortableNoteRecord.from(note)
+    val digest=java.security.MessageDigest.getInstance("SHA-256")
+    fun field(value:String) {
+        val bytes=value.toByteArray(Charsets.UTF_8)
+        digest.update((bytes.size.toString()+":").toByteArray(Charsets.US_ASCII));digest.update(bytes)
+    }
+    field("lexora-note-link-v1");field(row.category.label);field(row.title);field(row.body);field(if(row.bookmarked)"1" else "0")
+    val ids=row.linkedWordIds.distinct().sortedWith { first,second ->
+        val a=first.toByteArray(Charsets.UTF_8);val b=second.toByteArray(Charsets.UTF_8)
+        var result=0
+        for(j in 0 until minOf(a.size,b.size)){result=(a[j].toInt() and 255)-(b[j].toInt() and 255);if(result!=0)break}
+        if(result==0)a.size-b.size else result
+    }
+    field(ids.size.toString());ids.forEach(::field)
+    field(row.attachments.size.toString())
+    row.attachments.forEach { field(it.id);field(it.name);field(it.text);field(it.sourceDescription) }
+    return digest.digest().joinToString(""){"%02x".format(it.toInt() and 255)}
+}
+private class CollectionNoteLinks(notes:List<com.lexicon.data.NoteItem>) {
+    private val signatures=notes.associate { it.id to notebookFingerprint(it) }
+    private val bySignature=signatures.entries.groupBy({it.value},{it.key})
+    fun portable(id:String)=if(id.startsWith(NOTE_REFERENCE_PREFIX))id else NOTE_REFERENCE_PREFIX+(signatures[id]?:"-")+":"+id
+    fun resolve(ref:String):String {
+        if(!ref.startsWith(NOTE_REFERENCE_PREFIX))return ref
+        val value=ref.removePrefix(NOTE_REFERENCE_PREFIX)
+        val hash=value.substringBefore(':');val id=value.substringAfter(':',"")
+        if(hash.length!=64 || id.isBlank())return ref
+        if(signatures[id]==hash)return id
+        return bySignature[hash]?.singleOrNull() ?: ref
+    }
+}
+private fun collectionBackup(rows:List<PersonalShelf>,links:CollectionNoteLinks):ByteArray {
+    require(rows.isNotEmpty() && rows.size<=100)
+    val array=org.json.JSONArray()
+    rows.forEach { row ->
+        val exported=row.copy(notes=row.notes.map(links::portable).distinct())
+        require(exported.validForBackup());array.put(shelfJson(exported))
+    }
+    return org.json.JSONObject().put("format","lexora-collections").put("version",1).put("collections",array)
+        .toString().toByteArray(Charsets.UTF_8).also{require(it.size<=SHELF_BACKUP_BYTES)}
+}
+private fun readCollectionBackup(data:ByteArray):List<PersonalShelf> {
+    require(data.size in 1..SHELF_BACKUP_BYTES)
+    val json=org.json.JSONObject(Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(data)).toString())
+    require(json.getString("format")=="lexora-collections" && json.getInt("version")==1)
+    return decodeShelves(json.getJSONArray("collections")).also { rows ->
+        require(rows.isNotEmpty() && rows.all { row -> row.notes.all { ref ->
+            ref.startsWith(NOTE_REFERENCE_PREFIX) && ref.removePrefix(NOTE_REFERENCE_PREFIX).substringBefore(':')
+                .let{it=="-" || it.matches(Regex("[0-9a-f]{64}"))} &&
+                ref.removePrefix(NOTE_REFERENCE_PREFIX).substringAfter(':',"").isNotBlank()
+        } })
+    }
+}
+
 private fun readShelves(store:android.content.SharedPreferences):List<PersonalShelf> {
     val data = runCatching { org.json.JSONArray(store.getString("shelves","[]")) }.getOrElse { org.json.JSONArray() }
     return (0 until minOf(data.length(),100)).mapNotNull { index ->
@@ -653,11 +753,7 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
     }
     fun matches(vararg values:String) = values.any { it.contains(query.trim(),true) }
     fun persist(next:List<PersonalShelf>):Boolean {
-        val json = org.json.JSONArray()
-        next.forEach { item -> json.put(org.json.JSONObject().put("id",item.id).put("title",item.title).put("description",item.description)
-            .put("words",org.json.JSONArray(item.words)).put("phrases",org.json.JSONArray(item.phrases)).put("notes",org.json.JSONArray(item.notes))
-            .put("category",item.category).put("language",item.language).put("cover",item.cover)) }
-        if (!store.edit().putString("shelves",json.toString()).commit()) { status = "Unable to save the shelf."; return false }
+        if (!writeShelves(store,next)) { status = "Unable to save the shelf. Check collection size or storage integrity."; return false }
         shelves = next; return true
     }
     fun selected(ids:ArrayList<String>,id:String) = ArrayList(if (id in ids) ids-id else ids+id)
@@ -724,6 +820,7 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
                 Text("THE PERSONAL BOOKCASE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                 ChildParagraph("Keep the words, expressions and thoughts that you wish to return to.",ink)
                 Button(enabled = shelves.size < 100,onClick = { vm.openChild(ChildPage(ChildKind.COLLECTION,index = 2)) },modifier = Modifier.fillMaxWidth()) { Text("Bind a new volume") }
+                OutlinedButton(onClick={vm.openChild(ChildPage(ChildKind.SETTINGS,index=13))},modifier=Modifier.fillMaxWidth()){Text("Collection backup and note links")}
                 OutlinedTextField(query,{ query = it.take(160) },label = { Text("Find a collection") },modifier = Modifier.fillMaxWidth())
                 val visible = shelves.filter { matches(it.title,it.description,it.category) }.sortedBy { it.title.lowercase() }
                 if (visible.isEmpty()) ChildParagraph("No matching volumes. Your discoveries can begin with an empty shelf.",ink)
@@ -1096,7 +1193,7 @@ internal fun WelcomeForm(vm:LexiconViewModel,mode:Int,ink:Color,accent:Color,car
 internal val settingsPageNames = listOf(
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
     "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
-    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup",
+    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup", "Collection Backup",
 )
 
 @Composable
@@ -1134,6 +1231,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
         10 -> TranslationMotif.rootHerbarium
         11 -> TranslationMotif.sealedVolume
         12 -> TranslationMotif.memoryLeaf
+        13 -> TranslationMotif.bookshelf
         else -> TranslationMotif.quillInk
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1205,11 +1303,13 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
                 Text("Your learning journal",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
                 ChildParagraph("Transfer recorded recall ratings and the next review dates without changing existing records.",ink)
                 Button(onClick = { navigate(ChildKind.SETTINGS, 12) },modifier = Modifier.fillMaxWidth()) { Text("Open learning journal backup") }
+                Button(onClick={navigate(ChildKind.SETTINGS,13)},modifier=Modifier.fillMaxWidth()){Text("Open collection backup")}
             }
             9 -> PortableNotesBackup(vm, ink)
             10 -> VocabularyBackup(vm, ink)
             11 -> ManuscriptStorage(vm, ink)
             12 -> RecallBackupForm(ink)
+            13 -> CollectionBackupForm(vm,ink)
             6 -> {
                 ChildParagraph("Word of the Day · 9:00 AM local time", ink)
                 Button(onClick = {
@@ -1959,4 +2059,86 @@ private fun RecallBackupForm(ink:Color) {
         TextButton(onClick={pending=null;preview=null}){Text("Discard backup preview")}
     }
     if(status.isNotBlank()) ChildParagraph(status,ink)
+}
+
+
+@Composable
+private fun CollectionBackupForm(vm:LexiconViewModel,ink:Color) {
+    val context=LocalContext.current
+    val store=remember(context){context.getSharedPreferences("personal_shelves",android.content.Context.MODE_PRIVATE)}
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val scope=rememberCoroutineScope()
+    var rows by remember{mutableStateOf(runCatching{checkedShelves(store)}.getOrNull())}
+    var pending by remember{mutableStateOf<List<PersonalShelf>?>(null)}
+    var payload by remember{mutableStateOf<ByteArray?>(null)}
+    var busy by remember{mutableStateOf(false)}
+    var status by rememberSaveable{mutableStateOf("")}
+    val exporter=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
+        val data=payload;payload=null
+        if(uri==null)return@rememberLauncherForActivityResult
+        if(data==null){status="Export interrupted. Start again.";return@rememberLauncherForActivityResult}
+        busy=true
+        scope.launch{
+            val saved=withContext(Dispatchers.IO){runCatching{context.contentResolver.openOutputStream(uri,"wt")?.use{it.write(data)} ?: error("No output stream")}.isSuccess}
+            busy=false;status=if(saved)"Collection backup saved." else "Could not write the backup."
+        }
+    }
+    val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri==null)return@rememberLauncherForActivityResult
+        busy=true;pending=null;status=""
+        scope.launch{
+            pending=withContext(Dispatchers.IO){runCatching{
+                val bytes=context.contentResolver.openInputStream(uri)?.use{input->
+                    val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192)
+                    while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=SHELF_BACKUP_BYTES);out.write(buffer,0,n)}
+                    out.toByteArray()
+                } ?: error("No readable stream")
+                readCollectionBackup(bytes)
+            }.getOrNull()}
+            busy=false
+            if(pending==null)status="This collection backup is invalid or exceeds its limits."
+        }
+    }
+    Text("The bookcase, carried with you",color=ink,fontFamily=DisplayFontFamily,fontSize=25.sp)
+    ChildParagraph("Export named collections, binding colours and exact dictionary references. Linked notebook notes are represented by content fingerprints, not their contents. Restore notebook notes separately, then relink them. Keep the unencrypted backup private.",ink)
+    if(rows==null)ChildParagraph("The existing collection store is unreadable. It has not been overwritten.",ink)
+    else {
+        ChildParagraph(rows.orEmpty().size.toString()+" collections · 100 collections and 4 MiB maximum",ink)
+        Button(enabled=!busy && rows.orEmpty().isNotEmpty(),onClick={
+            val data=runCatching{collectionBackup(checkedShelves(store),CollectionNoteLinks(state.notes))}.getOrNull()
+            if(data==null)status="Unable to export the complete bookcase within its limits."
+            else {payload=data;runCatching{exporter.launch("lexora-collections.json")}.onFailure{payload=null;status="Could not open the document picker."}}
+        },modifier=Modifier.fillMaxWidth()){Text("Export collection backup")}
+        OutlinedButton(enabled=!busy,onClick={runCatching{importer.launch(arrayOf("application/json","text/plain"))}.onFailure{status="Could not open the document picker."}},modifier=Modifier.fillMaxWidth()){Text("Choose collection backup")}
+        pending?.let{imported->
+            val existing=rows.orEmpty().map{it.id}.toSet()
+            val missing=imported.filter{it.id !in existing}
+            ChildParagraph(imported.size.toString()+" collections · "+missing.size+" new · "+(imported.size-missing.size)+" existing IDs skipped. Existing collections will not be overwritten.",ink)
+            Button(enabled=!busy && missing.isNotEmpty() && existing.size+missing.size<=100,onClick={
+                val result=runCatching{
+                    val current=checkedShelves(store);val ids=current.map{it.id}.toSet();val links=CollectionNoteLinks(state.notes)
+                    val additions=imported.filter{it.id !in ids}.map{row->row.copy(notes=row.notes.map(links::resolve).distinct())}
+                    val next=current+additions
+                    check(writeShelves(store,next));rows=next
+                    additions.size to additions.sumOf{row->row.notes.count{it.startsWith(NOTE_REFERENCE_PREFIX)}}
+                }
+                result.onSuccess{(added,unresolved)->pending=null;status="$added collections restored · $unresolved unresolved note references retained."}
+                    .onFailure{status="Unable to restore collections. Existing records are unchanged."}
+            },modifier=Modifier.fillMaxWidth()){Text("Restore new collections")}
+            TextButton(onClick={pending=null}){Text("Discard backup preview")}
+        }
+        val unresolved=rows.orEmpty().sumOf{row->row.notes.count{it.startsWith(NOTE_REFERENCE_PREFIX)}}
+        ChildParagraph("$unresolved unresolved imported note references. Relinking uses the exact original ID with matching content, or a unique matching fingerprint.",ink)
+        OutlinedButton(enabled=!busy && unresolved>0,onClick={
+            val result=runCatching{
+                val current=checkedShelves(store);val links=CollectionNoteLinks(state.notes);var repaired=0
+                val next=current.map{row->row.copy(notes=row.notes.map{ref->links.resolve(ref).also{if(it!=ref)repaired++}}.distinct())}
+                check(writeShelves(store,next));rows=next;repaired
+            }
+            result.onSuccess{status="$it note references relinked. Ambiguous or unavailable matches remain unresolved."}
+                .onFailure{status="Unable to save note links."}
+        },modifier=Modifier.fillMaxWidth()){Text("Relink restored notebook notes")}
+    }
+    if(busy)androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+    if(status.isNotBlank())ChildParagraph(status,ink)
 }

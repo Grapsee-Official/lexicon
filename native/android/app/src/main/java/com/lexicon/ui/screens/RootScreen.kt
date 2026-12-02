@@ -460,6 +460,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             10 -> "ill_col_studylist"
             11 -> "ill_thumb_books"
             12 -> "ill_col_studylist"
+            13 -> "ill_hero_books"
             else -> "ill_hero_cottage"
         }
         else -> "ill_hero_cottage"

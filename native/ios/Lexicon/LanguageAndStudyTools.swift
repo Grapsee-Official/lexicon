@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 import UserNotifications
 import UniformTypeIdentifiers
+import CryptoKit
 
 struct LanguagePairForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
@@ -668,7 +669,7 @@ struct PersonalCollections: View {
     @State private var status = ""
     @State private var deleting = false
     @State private var initialized = false
-    private struct Shelf:Codable,Identifiable {
+    fileprivate struct Shelf:Codable,Identifiable {
         let id:String
         let title:String
         let description:String
@@ -679,10 +680,30 @@ struct PersonalCollections: View {
         var language:String?
         var cover:String?
         static let key = "lexora.personal-shelves"
-        static func load()->[Self] {
-            guard let data = UserDefaults.standard.data(forKey:key),let items = try? JSONDecoder().decode([Self].self,from:data) else { return [] }
-            return Array(items.prefix(100))
+        var validForBackup:Bool {
+            func ids(_ values:[String],limit:Int)->Bool {
+                values.count<=5000 && Set(values).count==values.count && values.allSatisfy{
+                    !$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && $0.utf16.count<=limit && !$0.contains("\u{0}")
+                }
+            }
+            return UUID(uuidString:id) != nil && !title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty &&
+                title.utf16.count<=400 && description.utf16.count<=2000 && ["Personal","Literature","Study","Travel","Writing"].contains(category ?? "Personal") &&
+                (language ?? "").utf16.count<=40 && ["Sage","Leather","Midnight"].contains(cover ?? "Sage") &&
+                ids(words,limit:512) && ids(phrases ?? [],limit:512) && ids(notes ?? [],limit:1024)
         }
+        static func checkedLoad()throws->[Self] {
+            guard let data=UserDefaults.standard.data(forKey:key) else{return []}
+            guard data.count<=shelfBackupBytes,let items=try? JSONDecoder().decode([Self].self,from:data),
+                items.count<=100,items.allSatisfy(\.validForBackup),Set(items.map(\.id)).count==items.count else {throw CocoaError(.fileReadCorruptFile)}
+            return items
+        }
+        static func save(_ rows:[Self])->Bool {
+            guard (try? checkedLoad()) != nil,rows.count<=100,rows.allSatisfy(\.validForBackup),
+                Set(rows.map(\.id)).count==rows.count,let data=try? JSONEncoder().encode(rows),data.count<=shelfBackupBytes else{return false}
+            UserDefaults.standard.set(data,forKey:key)
+            return true
+        }
+        static func load()->[Self] { (try? checkedLoad()) ?? [] }
     }
     private var p:LexiconPalette { lexiconPalette(scheme) }
     private var languages:[StudioLanguage] {
@@ -703,8 +724,8 @@ struct PersonalCollections: View {
         return values
     }
     private func persist(_ next:[Shelf])->Bool {
-        guard let data = try? JSONEncoder().encode(next) else { status = "Unable to save the shelf."; return false }
-        UserDefaults.standard.set(data,forKey:Shelf.key); shelves = next; return true
+        guard Shelf.save(next) else { status = "Unable to save the shelf. Check collection size or storage integrity."; return false }
+        shelves = next; return true
     }
     private func open(_ item:Shelf,index:Int) { vm.openChild(ChildPage(kind:.collection,key:item.id,index:index)) }
     var body:some View {
@@ -800,6 +821,7 @@ struct PersonalCollections: View {
             Text("THE PERSONAL BOOKCASE").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text("Keep the words, expressions and thoughts that you wish to return to.").font(.lexiconLong(16))
             Button("Bind a new volume") { vm.openChild(ChildPage(kind:.collection,index:2)) }.buttonStyle(.borderedProminent).disabled(shelves.count >= 100)
+            Button("Collection backup and note links") { vm.openChild(ChildPage(kind:.settings,index:13)) }.buttonStyle(.bordered)
             TextField("Find a collection",text:$query).textFieldStyle(.roundedBorder)
             let visible = shelves.filter { matches($0.title,$0.description,$0.category ?? "") }.sorted { $0.title < $1.title }
             if visible.isEmpty { Text("No matching volumes. Your discoveries can begin with an empty shelf.").font(.lexiconLong(15)) }
@@ -1214,7 +1236,7 @@ struct WelcomeForm:View {
 let settingsPageNames = [
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
     "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
-    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup",
+    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup", "Collection Backup",
 ]
 
 struct SettingsTools: View {
@@ -1244,6 +1266,7 @@ struct SettingsTools: View {
         case 10: return .rootHerbarium
         case 11: return .sealedVolume
         case 12: return .memoryLeaf
+        case 13: return .bookshelf
         default: return .quillInk
         }
     }
@@ -1326,10 +1349,12 @@ struct SettingsTools: View {
                 Text("Your learning journal").font(.lexiconDisplay(23))
                 Text("Transfer recorded recall ratings and the next review dates without changing existing records.").font(.lexiconLong(15))
                 Button("Open learning journal backup") { open(.settings,12) }.buttonStyle(.borderedProminent)
+                Button("Open collection backup"){open(.settings,13)}.buttonStyle(.borderedProminent)
             case 9: PortableNotesBackup()
             case 10: VocabularyBackup()
             case 11: ManuscriptStorage()
             case 12: RecallBackupForm()
+            case 13: CollectionBackupForm()
             case 6:
                 Text("Word of the Day · 9:00 AM local time").font(.lexiconLong(16))
                 Button(reminders ? "Turn off daily reminder" : "Turn on daily reminder") {
@@ -2223,6 +2248,157 @@ private struct RecallBackupForm:View {
                     if let data,let summary=try? RecallJournal.previewBackup(data){pending=data;preview=summary}
                     else{status="This is not a supported learning journal backup or exceeds its limits."}
                 }
+            }
+        }
+    }
+}
+
+
+private let shelfBackupBytes=4*1024*1024
+private let noteReferencePrefix="unresolved-note:"
+private typealias ArchivedShelf=PersonalCollections.Shelf
+private func notebookFingerprint(_ note:NoteItem)->String {
+    let row=PortableNoteRecord(note).normalized()
+    var digest=SHA256()
+    func field(_ value:String){
+        let bytes=Data(value.utf8)
+        digest.update(data:Data((String(bytes.count)+":").utf8));digest.update(data:bytes)
+    }
+    field("lexora-note-link-v1");field(row.category.rawValue);field(row.title);field(row.body);field(row.bookmarked==true ? "1" : "0")
+    let ids=Array(Set(row.linkedWordIds ?? [])).sorted{$0.utf8.lexicographicallyPrecedes($1.utf8)}
+    field(String(ids.count));ids.forEach(field)
+    let attachments=row.attachments ?? []
+    field(String(attachments.count));attachments.forEach{field($0.id);field($0.name);field($0.text);field($0.sourceDescription)}
+    return digest.finalize().map{String(format:"%02x",$0)}.joined()
+}
+private struct CollectionNoteLinks {
+    let signatures:[String:String]
+    let bySignature:[String:[String]]
+    init(_ notes:[NoteItem]){
+        var result:[String:String]=[:];notes.forEach{result[$0.id]=notebookFingerprint($0)}
+        signatures=result;bySignature=Dictionary(grouping:result.keys,by:{result[$0] ?? ""})
+    }
+    func portable(_ id:String)->String{
+        id.hasPrefix(noteReferencePrefix) ? id : noteReferencePrefix+(signatures[id] ?? "-")+":"+id
+    }
+    func resolve(_ ref:String)->String{
+        guard ref.hasPrefix(noteReferencePrefix) else{return ref}
+        let parts=ref.dropFirst(noteReferencePrefix.count).split(separator:":",maxSplits:1,omittingEmptySubsequences:false)
+        guard parts.count==2,parts[0].count==64,!parts[1].isEmpty else{return ref}
+        let hash=String(parts[0]),id=String(parts[1])
+        if signatures[id]==hash{return id}
+        if let matches=bySignature[hash],matches.count==1{return matches[0]}
+        return ref
+    }
+}
+private struct CollectionArchive:Codable {
+    let format:String
+    let version:Int
+    let collections:[ArchivedShelf]
+    static func read(_ data:Data)throws->Self{
+        guard (1...shelfBackupBytes).contains(data.count),let archive=try? JSONDecoder().decode(Self.self,from:data),
+            archive.format=="lexora-collections",archive.version==1,(1...100).contains(archive.collections.count),
+            archive.collections.allSatisfy(\.validForBackup),Set(archive.collections.map(\.id)).count==archive.collections.count,
+            archive.collections.allSatisfy({row in (row.notes ?? []).allSatisfy{ref in
+                guard ref.hasPrefix(noteReferencePrefix) else{return false}
+                let parts=ref.dropFirst(noteReferencePrefix.count).split(separator:":",maxSplits:1,omittingEmptySubsequences:false)
+                return parts.count==2 && !parts[1].isEmpty && (parts[0]=="-" || parts[0].range(of:"^[0-9a-f]{64}$",options:.regularExpression) != nil)
+            }}) else{throw CocoaError(.fileReadCorruptFile)}
+        return archive
+    }
+    static func write(_ rows:[ArchivedShelf],links:CollectionNoteLinks)throws->Data {
+        let exported=rows.map{row->ArchivedShelf in
+            var item=row;var seen=Set<String>()
+            item.notes=(row.notes ?? []).map(links.portable).filter{seen.insert($0).inserted}
+            item.phrases=row.phrases ?? [];item.category=row.category ?? "Personal";item.language=row.language ?? "";item.cover=row.cover ?? "Sage"
+            return item
+        }
+        guard !exported.isEmpty,exported.allSatisfy(\.validForBackup) else{throw CocoaError(.fileReadCorruptFile)}
+        let data=try JSONEncoder().encode(Self(format:"lexora-collections",version:1,collections:exported))
+        guard data.count<=shelfBackupBytes else{throw CocoaError(.fileWriteUnknown)}
+        return data
+    }
+}
+private struct CollectionBackupForm:View {
+    @EnvironmentObject private var vm:LexiconViewModel
+    @State private var rows=try? ArchivedShelf.checkedLoad()
+    @State private var pending:[ArchivedShelf]?
+    @State private var busy=false
+    @State private var importing=false
+    @State private var exporting=false
+    @State private var document=RecallBackupDocument(data:Data())
+    @State private var status=""
+    var body:some View {
+        VStack(alignment:.leading,spacing:12){
+            Text("The bookcase, carried with you").font(.lexiconDisplay(25))
+            Text("Export named collections, binding colours and exact dictionary references. Linked notebook notes are represented by content fingerprints, not their contents. Restore notebook notes separately, then relink them. Keep the unencrypted backup private.").font(.lexiconLong(16))
+            if let rows {
+                Text("\(rows.count) collections · 100 collections and 4 MiB maximum").font(.lexiconLong(14))
+                Button("Export collection backup"){
+                    do{document=RecallBackupDocument(data:try CollectionArchive.write(ArchivedShelf.checkedLoad(),links:CollectionNoteLinks(vm.notes)));exporting=true}
+                    catch{status="Unable to export the complete bookcase within its limits."}
+                }.buttonStyle(.borderedProminent).disabled(busy || rows.isEmpty)
+                Button("Choose collection backup"){importing=true}.buttonStyle(.bordered).disabled(busy)
+                if let pending {
+                    let ids=Set(rows.map(\.id)),missing=pending.filter{!ids.contains($0.id)}
+                    Text("\(pending.count) collections · \(missing.count) new · \(pending.count-missing.count) existing IDs skipped. Existing collections will not be overwritten.").font(.lexiconLong(15))
+                    Button("Restore new collections"){
+                        do {
+                            let current=try ArchivedShelf.checkedLoad(),ids=Set(current.map(\.id)),links=CollectionNoteLinks(vm.notes)
+                            let additions=pending.filter{!ids.contains($0.id)}.map{row->ArchivedShelf in
+                                var item=row;var seen=Set<String>()
+                                item.notes=(row.notes ?? []).map(links.resolve).filter{seen.insert($0).inserted}
+                                return item
+                            }
+                            let next=current+additions
+                            guard ArchivedShelf.save(next) else{throw CocoaError(.fileWriteUnknown)}
+                            self.rows=next;self.pending=nil
+                            let unresolved=additions.reduce(0){$0+($1.notes ?? []).filter{$0.hasPrefix(noteReferencePrefix)}.count}
+                            status="\(additions.count) collections restored · \(unresolved) unresolved note references retained."
+                        }catch{status="Unable to restore collections. Existing records are unchanged."}
+                    }.buttonStyle(.borderedProminent).disabled(busy || missing.isEmpty || ids.count+missing.count>100)
+                    Button("Discard backup preview"){self.pending=nil}
+                }
+                let unresolved=rows.reduce(0){$0+($1.notes ?? []).filter{$0.hasPrefix(noteReferencePrefix)}.count}
+                Text("\(unresolved) unresolved imported note references. Relinking uses the exact original ID with matching content, or a unique matching fingerprint.").font(.lexiconLong(15))
+                Button("Relink restored notebook notes"){
+                    do {
+                        let current=try ArchivedShelf.checkedLoad(),links=CollectionNoteLinks(vm.notes)
+                        var repaired=0
+                        let next=current.map{row->ArchivedShelf in
+                            var item=row;var seen=Set<String>()
+                            item.notes=(row.notes ?? []).map{ref in
+                                let id=links.resolve(ref);if id != ref{repaired+=1};return id
+                            }.filter{seen.insert($0).inserted}
+                            return item
+                        }
+                        guard ArchivedShelf.save(next) else{throw CocoaError(.fileWriteUnknown)}
+                        self.rows=next;status="\(repaired) note references relinked. Ambiguous or unavailable matches remain unresolved."
+                    }catch{status="Unable to save note links."}
+                }.buttonStyle(.bordered).disabled(busy || unresolved==0)
+            }else{Text("The existing collection store is unreadable. It has not been overwritten.").font(.lexiconLong(15))}
+            if busy{ProgressView("Reading archive…")}
+            if !status.isEmpty{Text(status).font(.lexiconLong(14))}
+        }
+        .fileExporter(isPresented:$exporting,document:document,contentType:.json,defaultFilename:"lexora-collections.json"){result in
+            document=RecallBackupDocument(data:Data())
+            switch result{case .success:status="Collection backup saved.";case .failure:status="Could not write the backup."}
+        }
+        .fileImporter(isPresented:$importing,allowedContentTypes:[.json,.plainText]){result in
+            guard case .success(let url)=result else{return}
+            pending=nil;busy=true;status=""
+            DispatchQueue.global(qos:.userInitiated).async{
+                let access=url.startAccessingSecurityScopedResource();defer{if access{url.stopAccessingSecurityScopedResource()}}
+                let loaded=try? {()->[ArchivedShelf] in
+                    let handle=try FileHandle(forReadingFrom:url);defer{try? handle.close()}
+                    var data=Data()
+                    while let chunk=try handle.read(upToCount:8192),!chunk.isEmpty{
+                        guard chunk.count<=shelfBackupBytes-data.count else{throw CocoaError(.fileReadTooLarge)}
+                        data.append(chunk)
+                    }
+                    return try CollectionArchive.read(data).collections
+                }()
+                DispatchQueue.main.async{busy=false;pending=loaded;if loaded==nil{status="This collection backup is invalid or exceeds its limits."}}
             }
         }
     }
