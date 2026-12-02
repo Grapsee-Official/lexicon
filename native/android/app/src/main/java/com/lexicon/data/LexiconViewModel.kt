@@ -422,6 +422,8 @@ class LexiconViewModel : ViewModel() {
         }
     }
 
+    fun stopPronunciation() { pendingSpeech = null; nativeSpeech?.stop() }
+
     private fun speechUnavailable() {
         speechContext?.let { Toast.makeText(it, "No installed pronunciation voice for this language.", Toast.LENGTH_SHORT).show() }
     }

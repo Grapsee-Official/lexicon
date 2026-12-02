@@ -554,6 +554,8 @@ final class LexiconViewModel: ObservableObject {
         nativeSpeech.speak(utterance)
     }
 
+    func stopPronunciation() { nativeSpeech.stopSpeaking(at:.immediate) }
+
     func toggleArticleBookmark(_ id: String) {
         guard LexiconData.articles.contains(where: { $0.id == id }) else { return }
         if bookmarkedArticleIds.contains(id) {

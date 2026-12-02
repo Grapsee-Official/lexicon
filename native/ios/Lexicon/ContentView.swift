@@ -681,10 +681,26 @@ private struct ChildReadingScreen: View {
         } else { paragraph("This note has been removed.") }
     }
     @ViewBuilder private var pronunciationContents: some View {
-        Text(word.word).font(.lexiconDisplay(27)).textSelection(.enabled)
-        if !word.phonetic.isEmpty { paragraph(word.phonetic) }
-        link("Play pronunciation", word.language, trailing: false) { vm.pronounce(word.word, language: word.language) }
-        link("Play slowly", word.language, trailing: false) { vm.pronounce(word.word, language: word.language, slow: true) }
+        VStack(alignment:.leading,spacing:12) {
+            Text("THE SOUND OF WORDS").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text(word.word).font(.lexiconDisplay(36)).textSelection(.enabled)
+            paragraph(word.language)
+            Text("Recorded pronunciation").font(.lexiconDisplay(20))
+            paragraph(word.phonetic.isEmpty ? "No phonetic transcription recorded." : word.phonetic)
+            paragraph("Syllable boundaries are shown only if supplied in the entry; Lexora does not guess them.")
+            Button("Listen") { vm.pronounce(word.word,language:word.language) }.buttonStyle(.borderedProminent)
+            Button("Listen slowly") { vm.pronounce(word.word,language:word.language,slow:true) }.buttonStyle(.bordered)
+            Button("Stop audio") { vm.stopPronunciation() }
+            paragraph("Speech uses an installed device voice. Regional pronunciation depends on the voice available; no recorded regional variants are promised.")
+            Text("Hear it in a sentence").font(.lexiconDisplay(22))
+            if word.examples.isEmpty { paragraph("No recorded examples for this entry.") }
+            ForEach(Array(word.examples.prefix(10).enumerated()),id:\.offset) { _,example in
+                paragraph(example)
+                Button("Listen to example") { vm.pronounce(example,language:word.language) }
+            }
+            link("Return to word profile",word.word) { vm.openWord(word) }
+            link("Keep a pronunciation note") { vm.openChild(ChildPage(kind:.newNote,key:NoteCategory.wordNote.rawValue,index:1),word:word) }
+        }.onDisappear { vm.stopPronunciation() }
     }
 
     @ViewBuilder private var wordRelationshipContents: some View {

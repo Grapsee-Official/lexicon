@@ -521,10 +521,29 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     } }
                 }
             } else if (page.index == 1) {
-                item { ChildParagraph(word.word, ink) }
-                if (word.phonetic.isNotBlank()) item { ChildParagraph(word.phonetic, ink) }
-                item { row("Play pronunciation", word.language, false) { vm.pronounce(word.word, word.language) } }
-                item { row("Play slowly", word.language, false) { vm.pronounce(word.word, word.language, slow = true) } }
+                item {
+                    Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("THE SOUND OF WORDS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+                        Text(word.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 36.sp)
+                        ChildParagraph(word.language,ink)
+                        Text("Recorded pronunciation",color = ink,fontFamily = DisplayFontFamily,fontSize = 20.sp)
+                        ChildParagraph(word.phonetic.ifBlank { "No phonetic transcription recorded." },ink)
+                        ChildParagraph("Syllable boundaries are shown only if supplied in the entry; Lexora does not guess them.",ink)
+                        Button(onClick = { vm.pronounce(word.word,word.language) },modifier = Modifier.fillMaxWidth()) { Text("Listen") }
+                        OutlinedButton(onClick = { vm.pronounce(word.word,word.language,slow = true) },modifier = Modifier.fillMaxWidth()) { Text("Listen slowly") }
+                        TextButton(onClick = { vm.stopPronunciation() }) { Text("Stop audio") }
+                        ChildParagraph("Speech uses an installed device voice. Regional pronunciation depends on the voice available; no recorded regional variants are promised.",ink)
+                        Text("Hear it in a sentence",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                        if (word.examples.isEmpty()) ChildParagraph("No recorded examples for this entry.",ink)
+                        word.examples.take(10).forEach { example ->
+                            ChildParagraph(example,ink)
+                            TextButton(onClick = { vm.pronounce(example,word.language) }) { Text("Listen to example") }
+                        }
+                        androidx.compose.runtime.DisposableEffect(word.id) { onDispose { vm.stopPronunciation() } }
+                    }
+                }
+                item { row("Return to word profile",word.word,true) { vm.openWord(word) } }
+                item { row("Keep a pronunciation note",null,true) { vm.openChild(ChildPage(ChildKind.NEW_NOTE,NoteCategory.WORD_NOTE.name,1),word) } }
             } else {
                 item { ChildParagraph(word.definitions.firstOrNull().orEmpty(), ink) }
                 item { row("Pronunciation Studio", "Listen at two speeds", true) {
