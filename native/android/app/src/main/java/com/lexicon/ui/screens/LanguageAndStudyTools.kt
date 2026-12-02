@@ -241,27 +241,72 @@ internal fun FirstPracticeLeaf(vm:LexiconViewModel,list:com.lexicon.data.StudyLi
 }
 
 @Composable
-internal fun ReviewStudyList(vm: LexiconViewModel, ids: List<String>, ink: Color) {
-    val words = ids.mapNotNull { vm.resolveWord(it) }
-    var index by rememberSaveable { mutableStateOf(0) }
-    var correct by rememberSaveable { mutableStateOf(0) }
-    var revealed by rememberSaveable { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val word = words.getOrNull(index)
-        if (words.isEmpty()) ChildParagraph("This list has no available dictionary entries.", ink)
-        else if (word == null) {
-            ChildParagraph("$correct of ${words.size} recalled", ink)
-            Button(onClick = { index = 0; correct = 0; revealed = false }) { Text("Review again") }
+internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,ink:Color,accent:Color,card:Color,rule:Color,dueOnly:Boolean = false) {
+    val context = LocalContext.current
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val journal = remember(context) { RecallJournal(context) }
+    val store = remember(context) { context.getSharedPreferences("learning_sessions",android.content.Context.MODE_PRIVATE) }
+    val sessionKey = "session:" + listId + ":" + dueOnly
+    val available = remember(ids,state.catalogInfo) { ids.distinct().filter { vm.resolveWord(it)?.definitions?.isNotEmpty() == true } }
+    fun loadQueue():ArrayList<String> = runCatching {
+        val json = org.json.JSONArray(store.getString(sessionKey,"[]"))
+        ArrayList((0 until minOf(json.length(),50)).map { json.getString(it) }.filter { it in ids }.distinct())
+    }.getOrElse { arrayListOf() }
+    var queue by rememberSaveable(sessionKey) { mutableStateOf(loadQueue()) }
+    var started by rememberSaveable(sessionKey) { mutableStateOf(queue.isNotEmpty()) }
+    var completed by rememberSaveable(sessionKey) { mutableStateOf(0) }
+    var remembered by rememberSaveable(sessionKey) { mutableStateOf(0) }
+    var status by rememberSaveable(sessionKey) { mutableStateOf("") }
+    var filterDue by rememberSaveable(sessionKey) { mutableStateOf(dueOnly) }
+    var refresh by remember { mutableStateOf(0) }
+    val eligible = remember(available,filterDue,refresh) {
+        available.filter { !filterDue || journal.due(it) }.sortedWith(compareBy<String> { journal.record(it)?.due ?: Long.MIN_VALUE }.thenBy { ids.indexOf(it) })
+    }
+    fun save(next:List<String>):Boolean {
+        if (!store.edit().putString(sessionKey,org.json.JSONArray(next).toString()).commit()) { status = "Unable to save review position."; return false }
+        queue = ArrayList(next); return true
+    }
+    Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("THE QUIET REVIEW DESK",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+        if (state.catalogLoading && queue.isEmpty()) ChildParagraph("Checking dictionary resources…",ink)
+        if (!started) {
+            ChildParagraph("Return to words whose meanings you wish to keep. The review uses your own confidence ratings, not a timed examination.",ink)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Checkbox(checked = filterDue,onCheckedChange = { filterDue = it })
+                Text("Only words due for review",color = ink)
+            }
+            ChildParagraph(eligible.size.toString() + " available · " + (ids.distinct().size-available.size) + " unavailable or without definitions",ink)
+            val limit = context.getSharedPreferences("learning",android.content.Context.MODE_PRIVATE).getInt("dailyGoal",10).coerceIn(1,50)
+            Button(enabled = eligible.isNotEmpty() && !state.catalogLoading,onClick = {
+                if (save(eligible.take(limit))) { started = true; completed = 0; remembered = 0; status = "" }
+            },modifier = Modifier.fillMaxWidth()) { Text("Begin up to " + minOf(limit,eligible.size) + " leaves") }
+            TextButton(onClick = { refresh++ }) { Text("Refresh due words") }
+        } else if (queue.isEmpty()) {
+            Text("The desk is quiet again",color = ink,fontFamily = DisplayFontFamily,fontSize = 25.sp)
+            ChildParagraph(if (completed > 0) "$completed reviewed in this visit · $remembered remembered" else "No remaining leaves in this session.",ink)
+            ChildParagraph("Your recorded ratings are kept for future review. A remembered rating is not a mastery certificate.",ink)
+            Button(onClick = { started = false; refresh++ }) { Text("Choose another review") }
         } else {
-            ChildParagraph("Card ${index + 1} of ${words.size}", ink)
-            Text(word.word, color = ink, fontFamily = DisplayFontFamily, fontSize = 26.sp)
-            TextButton(onClick = { vm.pronounce(word.word, word.language) }) { Text("Pronounce") }
-            if (revealed) {
-                word.definitions.forEach { ChildParagraph(it, ink) }
-                Button(onClick = { correct++; index++; revealed = false }) { Text("I remembered") }
-                OutlinedButton(onClick = { index++; revealed = false }) { Text("Still learning") }
-            } else Button(onClick = { revealed = true }) { Text("Reveal meaning") }
+            val id = queue.first()
+            val entry = vm.resolveWord(id)
+            ChildParagraph(queue.size.toString() + " leaves remaining in this visit",accent)
+            if (entry == null || entry.definitions.isEmpty()) {
+                ChildParagraph("This entry is not currently available for recall.",ink)
+                OutlinedButton(onClick = { save(queue.drop(1)) }) { Text("Leave this word for another visit") }
+            } else androidx.compose.runtime.key(id) {
+                RecallLeaf(vm,entry,ink,accent,card,rule) { rating ->
+                    if (!journal.rate(id,rating)) false
+                    else if (!save(queue.drop(1))) {
+                        status = "Rating saved, but review position could not be saved. Leave this word for another visit to avoid a duplicate rating."
+                        queue = ArrayList(queue.drop(1)); completed++; if (rating == 2) remembered++; true
+                    } else { completed++; if (rating == 2) remembered++; status = ""; true }
+                }
+                TextButton(onClick = { save(queue.drop(1)) }) { Text("Leave this word for another visit") }
+            }
+            TextButton(onClick = { vm.navigateBack() }) { Text("Close the desk and resume later") }
+            ChildParagraph("The remaining queue is saved on this device. Review does not change the older ordered-list completion counter.",ink)
         }
+        if (status.isNotBlank()) ChildParagraph(status,ink)
     }
 }
 

@@ -242,39 +242,72 @@ struct FirstPracticeLeaf: View {
 }
 
 struct ReviewStudyList: View {
-    @EnvironmentObject private var vm: LexiconViewModel
-    let ids: [String]
-    @State private var index = 0
-    @State private var correct = 0
-    @State private var revealed = false
-
-    var body: some View {
-        let words = ids.compactMap { vm.resolveWord($0) }
-        VStack(alignment: .leading, spacing: 12) {
-            if words.isEmpty {
-                Text("This list has no available dictionary entries.")
-            } else if words.indices.contains(index) {
-                let word = words[index]
-                Text("Card \(index + 1) of \(words.count)").font(.lexiconBody(13))
-                Text(word.word).font(.lexiconDisplay(28))
-                Button("Pronounce") { vm.pronounce(word.word, language: word.language) }
-                if revealed {
-                    ForEach(Array(word.definitions.enumerated()), id: \.offset) { _, definition in
-                        Text(definition).font(.lexiconLong(17))
-                    }
-                    Button("I remembered") { correct += 1; next() }.buttonStyle(.borderedProminent)
-                    Button("Still learning") { next() }
-                } else {
-                    Button("Reveal meaning") { revealed = true }.buttonStyle(.borderedProminent)
-                }
-            } else {
-                Text("\(correct) of \(words.count) recalled").font(.lexiconDisplay(20))
-                Button("Review again") { index = 0; correct = 0; revealed = false }
-            }
+    @EnvironmentObject private var vm:LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    let listId:String
+    let ids:[String]
+    let dueOnly:Bool
+    @State private var queue:[String] = []
+    @State private var started = false
+    @State private var restored = false
+    @State private var completed = 0
+    @State private var remembered = 0
+    @State private var status = ""
+    @State private var filterDue = false
+    @State private var now = Date()
+    private var p:LexiconPalette { lexiconPalette(scheme) }
+    private var key:String { "lexora.learning.session." + listId + "." + String(dueOnly) }
+    private var available:[String] {
+        var seen = Set<String>()
+        return ids.filter { seen.insert($0).inserted && vm.resolveWord($0).map { !$0.definitions.isEmpty } == true }
+    }
+    private var eligible:[String] {
+        available.filter { !filterDue || RecallJournal.due($0,now:now) }.sorted { lhs,rhs in
+            let l = RecallJournal.record(lhs)?.due ?? .distantPast
+            let r = RecallJournal.record(rhs)?.due ?? .distantPast
+            return l == r ? (ids.firstIndex(of:lhs) ?? 0) < (ids.firstIndex(of:rhs) ?? 0) : l < r
         }
     }
-
-    private func next() { index += 1; revealed = false }
+    var body:some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("THE QUIET REVIEW DESK").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            if vm.catalogLoading && queue.isEmpty { ProgressView("Checking dictionary resources…") }
+            if !started {
+                Text("Return to words whose meanings you wish to keep. The review uses your own confidence ratings, not a timed examination.").font(.lexiconLong(16))
+                Toggle("Only words due for review",isOn:$filterDue)
+                Text("\(eligible.count) available · \(Set(ids).count-available.count) unavailable or without definitions").font(.lexiconLong(15))
+                let goal = UserDefaults.standard.object(forKey:"lexora.learning.daily-goal") as? Int ?? 10
+                let limit = min(50,max(1,goal))
+                Button("Begin up to \(min(limit,eligible.count)) leaves") {
+                    save(Array(eligible.prefix(limit))); started = true; completed = 0; remembered = 0; status = ""
+                }.buttonStyle(.borderedProminent).disabled(eligible.isEmpty || vm.catalogLoading)
+                Button("Refresh due words") { now = Date() }
+            } else if queue.isEmpty {
+                Text("The desk is quiet again").font(.lexiconDisplay(25))
+                Text(completed > 0 ? "\(completed) reviewed in this visit · \(remembered) remembered" : "No remaining leaves in this session.").font(.lexiconLong(16))
+                Text("Your recorded ratings are kept for future review. A remembered rating is not a mastery certificate.").font(.lexiconLong(14))
+                Button("Choose another review") { started = false; now = Date() }.buttonStyle(.borderedProminent)
+            } else if let id = queue.first {
+                Text("\(queue.count) leaves remaining in this visit").font(.lexiconBody(13)).foregroundStyle(p.accent)
+                if let entry = vm.resolveWord(id), !entry.definitions.isEmpty {
+                    RecallLeaf(entry:entry) { rating in
+                        guard queue.first == id, RecallJournal.rate(id,rating) else { return false }
+                        save(Array(queue.dropFirst())); completed += 1; if rating == 2 { remembered += 1 }; return true
+                    }.id(id)
+                } else { Text("This entry is not currently available for recall.").font(.lexiconLong(15)) }
+                Button("Leave this word for another visit") { save(Array(queue.dropFirst())) }
+                Text("The remaining queue is saved on this device. Review does not change the older ordered-list completion counter.").font(.lexiconLong(14))
+            }
+            if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .onAppear {
+                guard !restored else { return }
+                var seen = Set<String>()
+                queue = Array((UserDefaults.standard.stringArray(forKey:key) ?? []).filter { ids.contains($0) && seen.insert($0).inserted }.prefix(50))
+                started = !queue.isEmpty; filterDue = dueOnly; restored = true
+            }
+    }
+    private func save(_ next:[String]) { UserDefaults.standard.set(next,forKey:key); queue = next }
 }
 
 struct LearningTools: View {

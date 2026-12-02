@@ -258,7 +258,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             3 -> "Personal Study Plan"
             else -> list?.title ?: "Study list"
         }
-        ChildKind.PRACTICE -> if (page.index == 1) "Review Session" else "Flashcards & Practice"
+        ChildKind.PRACTICE -> if (page.index in 1..2) "Review Session" else "Flashcards & Practice"
         ChildKind.TEMPLATE -> template?.title ?: "Template"
         ChildKind.TEMPLATE_DRAFT -> "Write from template"
         ChildKind.HISTORY -> if (page.index == 1) "Activity History" else "Search history"
@@ -807,8 +807,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     if (list.completedWords > 0) item { row("Reset progress", "Start this list again", false) { confirm = "reset" } }
                 }
             }
-            ChildKind.PRACTICE -> if (page.index == 1) {
-                item { ReviewStudyList(vm, list?.wordIds.orEmpty(), ink) }
+            ChildKind.PRACTICE -> if (page.index in 1..2) {
+                if (list == null) item { ChildParagraph("This study list no longer exists.",ink) }
+                else item { ReviewStudyList(vm,list.id,list.wordIds,ink,accent,card,rule,page.index == 2) }
             } else {
                 val index = list?.completedWords ?: 0
                 val entry = list?.wordIds?.getOrNull(index)?.let { vm.resolveWord(it) }
