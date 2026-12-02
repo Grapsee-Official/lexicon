@@ -1284,7 +1284,7 @@ struct BilingualDocumentReader: View {
     }
     @ViewBuilder private func leaves(_ doc: TranslationManuscript, index: Int) -> some View {
         let original = ManuscriptLeaf(heading: "I · ORIGINAL", language: name(doc.source), text: doc.sections[index], large: doc.largeType, spacious: doc.spacious)
-        let translated = ManuscriptLeaf(heading: "II · SUPPLIED TRANSLATION", language: name(doc.target),
+        let translated = ManuscriptLeaf(heading: (doc.machineTranslatedLeaves ?? []).contains(index) ? "II · MACHINE TRANSLATION" : "II · SUPPLIED TRANSLATION", language: name(doc.target),
             text: doc.translatedSections[index] ?? "No supplied translation for this leaf. Add one in the annotations below.", large: doc.largeType, spacious: doc.spacious)
         if doc.displayMode == "Facing leaves" {
             if sizeClass == .regular && typeSize < .xLarge { HStack(alignment: .top, spacing: 9) { original; translated } }
@@ -1351,7 +1351,7 @@ struct BilingualDocumentReader: View {
     }
     private func exportLeaf(_ doc: TranslationManuscript, index: Int) -> String {
         var text = doc.name + "\nLeaf " + String(index + 1) + "\n\nOriginal:\n" + doc.sections[index]
-        if let translation = doc.translatedSections[index] { text += "\n\nSupplied translation:\n" + translation }
+        if let translation = doc.translatedSections[index] { text += ((doc.machineTranslatedLeaves ?? []).contains(index) ? "\n\nMachine translation:\n" : "\n\nSupplied translation:\n") + translation }
         if let note = doc.notes[index] { text += "\n\nReading note:\n" + note }
         return text
     }
@@ -1414,7 +1414,7 @@ private struct ManuscriptAnnotations: View {
             }.buttonStyle(.borderedProminent)
             Button("Keep in my notebook") {
                 let title = document.name + " · Leaf " + String(position + 1)
-                let supplied = document.translatedSections[position].map { "\n\nSupplied translation:\n" + $0 } ?? ""
+                let supplied = document.translatedSections[position].map { ((document.machineTranslatedLeaves ?? []).contains(position) ? "\n\nMachine translation:\n" : "\n\nSupplied translation:\n") + $0 } ?? ""
                 let item = vm.addNote(category: .personal, title: title, body: document.sections[position] + supplied + "\n\nReading note:\n" + note)
                 do {
                     TranslationHistoryItem.append(.init(wordId: item.id,original: title,translationId: "note",language: targetName,
@@ -1423,11 +1423,12 @@ private struct ManuscriptAnnotations: View {
                 }
             }.buttonStyle(.bordered).disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             Text("Supplied translation").font(.lexiconDisplay(22))
+            if (document.machineTranslatedLeaves ?? []).contains(position) { Text("The attached text originated from machine translation. Review it before use.").font(.lexiconLong(14)) }
             if document.target.isEmpty {
                 Text("Choose a destination language on the acquisition shelf before attaching a translation.").font(.lexiconLong(15))
             } else {
                 Text("Attach reviewed text in " + targetName + ". Machine translations need review before you keep them.").font(.lexiconLong(15))
-                Button("Translate this leaf on device") { vm.openChild(ChildPage(kind: .translationStudio, key: document.sections[position], index: 9, sourceCode: document.source, targetCode: document.target)) }.buttonStyle(.bordered)
+                Button("Translate this leaf on device") { vm.openChild(ChildPage(kind: .translationStudio, key: document.sections[position], index: 9, sourceCode: document.source, targetCode: document.target, manuscriptId: document.id, manuscriptLeaf: position)) }.buttonStyle(.bordered)
                 TextEditor(text: $translation).font(.lexiconLong(17)).scrollContentBackground(.hidden)
                     .frame(minHeight: 160).padding(6).background(p.card, in: RoundedRectangle(cornerRadius: 10))
                     .accessibilityLabel("Translation for this leaf").onChange(of: translation) { value in
@@ -1444,9 +1445,10 @@ private struct ManuscriptAnnotations: View {
             ManuscriptKeepControls(id: document.id)
             Button("Return to the reading room") { vm.navigateBack() }.buttonStyle(.bordered)
         }.foregroundStyle(p.foreground).tint(p.primary)
+            .onChange(of: document.translatedSections[position]) { value in translation = value ?? "" }
             .confirmationDialog("Remove supplied translation?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Remove", role: .destructive) {
-                    vm.editManuscript(document.id) { $0.translatedSections[position] = nil }
+                    vm.editManuscript(document.id) { $0.translatedSections[position] = nil; $0.machineTranslatedLeaves?.remove(position) }
                     translation = ""; message = "Supplied translation removed."
                 }
                 Button("Cancel", role: .cancel) {}
@@ -2611,6 +2613,7 @@ private struct DevicePassageTranslationForm: View {
     @State private var source: String
     @State private var target: String
     @State private var result = ""
+    @State private var confirmReplace = false
     @State private var message = ""
     @State private var availability: LanguageAvailability.Status?
     @State private var refresh = 0
@@ -2638,6 +2641,25 @@ private struct DevicePassageTranslationForm: View {
     }
     private func name(_ code: String) -> String { languages.first { $0.code == code }?.name ?? code }
     private var valid: Bool { !source.isEmpty && !target.isEmpty && source != target }
+    private var manuscript: TranslationManuscript? { vm.manuscripts.first { $0.id == route.manuscriptId } }
+    private var canAttach: Bool {
+        guard let doc = manuscript, let index = route.manuscriptLeaf, doc.sections.indices.contains(index) else { return false }
+        return doc.sections[index] == draft && doc.source == source && doc.target == target &&
+            (1...8192).contains(result.utf16.count)
+    }
+    private func attach() {
+        guard canAttach, let doc = manuscript, let index = route.manuscriptLeaf else {
+            message = "The original leaf or language pair has changed. Translation was not attached."; return
+        }
+        vm.editManuscript(doc.id) { item in
+            item.translatedSections[index] = result
+            var machine = item.machineTranslatedLeaves ?? []
+            machine.insert(index)
+            item.machineTranslatedLeaves = machine
+            item.displayMode = "Facing leaves"
+        }
+        vm.navigateBack()
+    }
     private var installed: Bool { if case .installed? = availability { return true }; return false }
     private var downloadable: Bool { if case .supported? = availability { return true }; return false }
     private var pairKey: String { source + "|" + target + "|" + String(refresh) }
@@ -2685,6 +2707,13 @@ private struct DevicePassageTranslationForm: View {
                 Text("Machine translation · " + name(target)).font(.lexiconDisplay(22))
                 Text(result).font(.lexiconLong(17)).textSelection(.enabled)
                 Text("Review the meaning before sharing or attaching this translation.").font(.lexiconLong(14))
+                if route.manuscriptId != nil {
+                    if !canAttach { Text("To attach to the original leaf, keep its exact text and language pair. The result must fit the 8192-unit annotation limit.").font(.lexiconLong(14)) }
+                    Button("Attach machine translation to original leaf") {
+                        if let index = route.manuscriptLeaf, manuscript?.translatedSections[index] != nil { confirmReplace = true }
+                        else { attach() }
+                    }.buttonStyle(.borderedProminent).disabled(!canAttach)
+                }
                 Button("Copy translation") { UIPasteboard.general.string = result; message = "Translation copied." }.buttonStyle(.bordered)
                 ShareLink(item: result).buttonStyle(.bordered)
                 Button("Keep in my notebook") {
@@ -2726,6 +2755,10 @@ private struct DevicePassageTranslationForm: View {
             }
             if operation?.id == request.id { operation = nil; configuration = nil; refresh += 1 }
         }
+        .confirmationDialog("Replace existing leaf translation?", isPresented: $confirmReplace, titleVisibility: .visible) {
+            Button("Replace translation", role: .destructive) { attach() }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("The existing translation will be replaced with this machine translation. The original text and reading notes will stay unchanged.") }
         .onDisappear { operation = nil; configuration = nil }
     }
 }

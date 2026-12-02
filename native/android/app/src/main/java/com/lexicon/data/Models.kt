@@ -189,7 +189,7 @@ enum class ScreenRoute {
 
 
 enum class ChildKind { WORD_SECTION, WORD_PASSAGE, NOTE, NOTE_EDITOR, STUDY_LIST, PRACTICE, TEMPLATE, TEMPLATE_DRAFT, HISTORY, TRANSLATION_STUDIO, CONVERSATION, SETTINGS, ONBOARDING, READING_LIBRARY, WRITING_STUDIO, DRAFT_EDITOR, TRANSLATION, LANGUAGES, LANGUAGE, COLLECTION, IDIOM, IDIOM_PASSAGE, NEW_NOTE, NEW_STUDY_LIST, NEW_TEMPLATE, WORD_ACTIONS, ADD_TO_STUDY, EDIT_STUDY_LIST, EDIT_TEMPLATE, SOURCES }
-data class ChildPage(val kind: ChildKind, val key: String = "", val index: Int = 0, val sourceCode: String? = null, val inputTruncated: Boolean = false, val shareKind: String? = null, val targetCode: String? = null)
+data class ChildPage(val kind: ChildKind, val key: String = "", val index: Int = 0, val sourceCode: String? = null, val inputTruncated: Boolean = false, val shareKind: String? = null, val targetCode: String? = null, val manuscriptId: String? = null, val manuscriptLeaf: Int? = null)
 
 fun WordEntry.sectionItems(section: String): List<String> = when (section) {
     "Meanings" -> definitions
@@ -420,6 +420,7 @@ data class TranslationManuscript(
     val translatedSections: Map<Int, String> = emptyMap(), val largeType: Boolean = false,
     val spacious: Boolean = true, val displayMode: String = "Original",
     val sourceDescription: String = "",
+    val machineTranslatedLeaves: Set<Int> = emptySet(),
 ) {
     val text: String get() = sections.joinToString("")
 }

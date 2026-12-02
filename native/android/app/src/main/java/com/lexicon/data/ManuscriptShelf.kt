@@ -29,6 +29,7 @@ internal class ManuscriptShelf(context: Context) {
         item.bookmarks.all { it in item.sections.indices } &&
         item.notes.all { (index, value) -> index in item.sections.indices && value.length <= 32768 } &&
         item.translatedSections.all { (index, value) -> index in item.sections.indices && value.length <= 65536 } &&
+        item.machineTranslatedLeaves.all { it in item.translatedSections } &&
         item.source.length <= 40 && item.target.length <= 40 && item.sourceDescription.length <= 300 &&
         item.displayMode in setOf("Original", "Translation", "Facing leaves")
 
@@ -42,7 +43,7 @@ internal class ManuscriptShelf(context: Context) {
             .put("source",item.source).put("target",item.target).put("position",item.position)
             .put("bookmarks",JSONArray(item.bookmarks)).put("notes",indexed(item.notes))
             .put("translatedSections",indexed(item.translatedSections)).put("largeType",item.largeType)
-            .put("spacious",item.spacious).put("displayMode",item.displayMode).put("sourceDescription",item.sourceDescription).toString().toByteArray(Charsets.UTF_8)
+            .put("spacious",item.spacious).put("displayMode",item.displayMode).put("sourceDescription",item.sourceDescription).put("machineTranslatedLeaves",JSONArray(item.machineTranslatedLeaves)).toString().toByteArray(Charsets.UTF_8)
             .also { require(it.size <= maxBytes) }
     }
     private fun decode(id:String): TranslationManuscript {
@@ -64,7 +65,8 @@ internal class ManuscriptShelf(context: Context) {
             strings(json.getJSONArray("sections")),json.getString("source"),json.getString("target"),
             json.getInt("position"),(0 until marks.length()).map { marks.getInt(it) }.toSet(),
             annotations(json.getJSONObject("notes")),annotations(json.getJSONObject("translatedSections")),
-            json.getBoolean("largeType"),json.getBoolean("spacious"),json.getString("displayMode"),json.optString("sourceDescription"))
+            json.getBoolean("largeType"),json.getBoolean("spacious"),json.getString("displayMode"),json.optString("sourceDescription"),
+            json.optJSONArray("machineTranslatedLeaves")?.let { array -> (0 until array.length()).map { array.getInt(it) }.toSet() }.orEmpty())
             .also { require(valid(it)) }
     }
     data class LoadResult(val items: List<TranslationManuscript>,val hasUnreadable: Boolean)

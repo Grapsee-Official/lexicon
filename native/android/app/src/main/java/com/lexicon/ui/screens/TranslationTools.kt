@@ -1136,7 +1136,7 @@ internal fun BilingualDocumentReader(vm: LexiconViewModel, route: ChildPage, ink
             ManuscriptLeaf(modifier, "I · ORIGINAL", languageName(doc.source), doc.sections[position], doc.largeType, doc.spacious, ink, accent, card, rule)
         }
         val translated: @Composable (Modifier) -> Unit = { modifier ->
-            ManuscriptLeaf(modifier, "II · SUPPLIED TRANSLATION", languageName(doc.target),
+            ManuscriptLeaf(modifier, if (position in doc.machineTranslatedLeaves) "II · MACHINE TRANSLATION" else "II · SUPPLIED TRANSLATION", languageName(doc.target),
                 translation ?: "No supplied translation for this leaf. Add one in the annotations below.", doc.largeType, doc.spacious, ink, accent, card, rule)
         }
         if (doc.displayMode == "Facing leaves") {
@@ -1198,7 +1198,7 @@ internal fun BilingualDocumentReader(vm: LexiconViewModel, route: ChildPage, ink
         OutlinedButton(onClick = {
             val body = buildString {
                 append(doc.name); append("\nLeaf "); append(position + 1); append("\n\nOriginal:\n"); append(doc.sections[position])
-                translation?.let { append("\n\nSupplied translation:\n"); append(it) }
+                translation?.let { append(if (position in doc.machineTranslatedLeaves) "\n\nMachine translation:\n" else "\n\nSupplied translation:\n"); append(it) }
                 doc.notes[position]?.let { append("\n\nReading note:\n"); append(it) }
             }
             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body) }, "Export reading leaf"))
@@ -1228,6 +1228,11 @@ private fun ManuscriptAnnotations(vm: LexiconViewModel, doc: TranslationManuscri
     val context = LocalContext.current
     var note by rememberSaveable(doc.id, position) { mutableStateOf(doc.notes[position].orEmpty()) }
     var translation by rememberSaveable(doc.id, position) { mutableStateOf(doc.translatedSections[position].orEmpty()) }
+    var lastAttached by rememberSaveable(doc.id, position) { mutableStateOf(doc.translatedSections[position].orEmpty()) }
+    LaunchedEffect(doc.translatedSections[position]) {
+        val current = doc.translatedSections[position].orEmpty()
+        if (current != lastAttached) { translation = current; lastAttached = current }
+    }
     var message by rememberSaveable(doc.id, position) { mutableStateOf("") }
     var confirmClear by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1244,22 +1249,24 @@ private fun ManuscriptAnnotations(vm: LexiconViewModel, doc: TranslationManuscri
         OutlinedButton(enabled = note.isNotBlank(), onClick = {
             val title = doc.name + " · Leaf " + (position + 1)
             val supplied = doc.translatedSections[position]
-            vm.addNote(NoteCategory.PERSONAL, title, doc.sections[position] + (supplied?.let { "\n\nSupplied translation:\n" + it } ?: "") + "\n\nReading note:\n" + note.trim()).let {
+            vm.addNote(NoteCategory.PERSONAL, title, doc.sections[position] + (supplied?.let { (if (position in doc.machineTranslatedLeaves) "\n\nMachine translation:\n" else "\n\nSupplied translation:\n") + it } ?: "") + "\n\nReading note:\n" + note.trim()).let {
                 recordTranslationHistory(context,TranslationHistoryItem(it.id,title,"note",targetName,"Saved manuscript annotation",
                     System.currentTimeMillis(),doc.source,"Manuscript",true),explicit = true)
                 vm.openChild(ChildPage(ChildKind.NOTE,it.id))
             }
         }, modifier = Modifier.fillMaxWidth()) { Text("Keep in my notebook") }
         Text("Supplied translation", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
+        if (position in doc.machineTranslatedLeaves) ChildParagraph("The attached text originated from machine translation. Review it before use.",ink)
         if (doc.target.isBlank()) ChildParagraph("Choose a destination language on the acquisition shelf before attaching a translation.", ink)
         else {
             ChildParagraph("Attach reviewed text in " + targetName + ". Machine translations need review before you keep them.", ink)
-            OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, doc.sections[position], 9, sourceCode = doc.source, targetCode = doc.target)) }, modifier = Modifier.fillMaxWidth()) { Text("Translate this leaf on device") }
+            OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, doc.sections[position], 9, sourceCode = doc.source, targetCode = doc.target, manuscriptId = doc.id, manuscriptLeaf = position)) }, modifier = Modifier.fillMaxWidth()) { Text("Translate this leaf on device") }
             OutlinedTextField(translation, { translation = it.take(8192); message = "" }, label = { Text("Translation for this leaf") },
                 modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 12)
             TextButton(onClick = { clipboard.getText()?.text?.let { translation = it.take(8192); message = "" } }) { Text("Paste translation") }
             Button(enabled = translation.isNotBlank(), onClick = {
-                vm.editManuscript(doc.id) { it.copy(translatedSections = it.translatedSections + (position to translation), displayMode = "Facing leaves") }
+                vm.editManuscript(doc.id) { it.copy(translatedSections = it.translatedSections + (position to translation), displayMode = "Facing leaves",
+                    machineTranslatedLeaves = it.machineTranslatedLeaves) }
                 message = "Supplied translation attached."
             }, modifier = Modifier.fillMaxWidth()) { Text("Attach to this leaf") }
             if (position in doc.translatedSections) TextButton(onClick = { confirmClear = true }) { Text("Remove supplied translation") }
@@ -1271,7 +1278,7 @@ private fun ManuscriptAnnotations(vm: LexiconViewModel, doc: TranslationManuscri
     if (confirmClear) androidx.compose.material3.AlertDialog(onDismissRequest = { confirmClear = false }, title = { Text("Remove supplied translation?") },
         text = { Text("Only the attached translation of this leaf will be removed. The original manuscript is unchanged.") },
         confirmButton = { TextButton(onClick = {
-            vm.editManuscript(doc.id) { it.copy(translatedSections = it.translatedSections - position) }
+            vm.editManuscript(doc.id) { it.copy(translatedSections = it.translatedSections - position, machineTranslatedLeaves = it.machineTranslatedLeaves - position) }
             translation = ""; confirmClear = false; message = "Supplied translation removed."
         }) { Text("Remove") } }, dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } })
 }

@@ -105,6 +105,7 @@ private object LocalPassageTranslator {
 
 @Composable
 internal fun DevicePassageTranslationForm(vm: LexiconViewModel, route: ChildPage, ink: Color, accent: Color, card: Color, rule: Color) {
+    val state by vm.uiState.collectAsState()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
@@ -123,6 +124,22 @@ internal fun DevicePassageTranslationForm(vm: LexiconViewModel, route: ChildPage
     var busy by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<Job?>(null) }
     val valid = source.isNotBlank() && target.isNotBlank() && source != target
+    val manuscript = state.manuscripts.firstOrNull { it.id == route.manuscriptId }
+    val leaf = route.manuscriptLeaf
+    val canAttach = manuscript != null && leaf != null && leaf in manuscript.sections.indices &&
+        manuscript.sections[leaf] == draft && manuscript.source == source && manuscript.target == target && result.length in 1..8192
+    var confirmReplace by rememberSaveable { mutableStateOf(false) }
+    fun attach() {
+        val id = route.manuscriptId ?: return
+        val index = leaf ?: return
+        val current = vm.uiState.value.manuscripts.firstOrNull { it.id == id }
+        if (current == null || current.sections.getOrNull(index) != draft || current.source != source || current.target != target || result.length !in 1..8192) {
+            message = "The original leaf or language pair has changed. Translation was not attached."; return
+        }
+        vm.editManuscript(id) { it.copy(translatedSections = it.translatedSections + (index to result),
+            machineTranslatedLeaves = it.machineTranslatedLeaves + index, displayMode = "Facing leaves") }
+        vm.navigateBack()
+    }
     LaunchedEffect(source, target, refresh) {
         ready = false
         checking = valid
@@ -175,6 +192,12 @@ internal fun DevicePassageTranslationForm(vm: LexiconViewModel, route: ChildPage
             Text("Machine translation · " + name(target), color = accent)
             SelectionContainer { Text(result, color = ink) }
             ChildParagraph("Review the meaning before sharing or attaching this translation.", ink)
+            if (route.manuscriptId != null) {
+                if (!canAttach) ChildParagraph("To attach to the original leaf, keep its exact text and language pair. The result must fit the 8192-unit annotation limit.", ink)
+                Button(enabled = canAttach, onClick = {
+                    if (leaf != null && manuscript?.translatedSections?.containsKey(leaf) == true) confirmReplace = true else attach()
+                }, modifier = Modifier.fillMaxWidth()) { Text("Attach machine translation to original leaf") }
+            }
             OutlinedButton(onClick = { clipboard.setText(AnnotatedString(result)); message = "Translation copied." }, modifier = Modifier.fillMaxWidth()) { Text("Copy translation") }
             OutlinedButton(onClick = {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, result)
@@ -189,4 +212,10 @@ internal fun DevicePassageTranslationForm(vm: LexiconViewModel, route: ChildPage
             }, modifier = Modifier.fillMaxWidth()) { Text("Keep in my notebook") }
         }
     }
+    if (confirmReplace) AlertDialog(onDismissRequest = { confirmReplace = false },
+        title = { Text("Replace existing leaf translation?") },
+        text = { Text("The existing translation will be replaced with this machine translation. The original text and reading notes will stay unchanged.") },
+        confirmButton = { TextButton(onClick = { confirmReplace = false; attach() }) { Text("Replace translation") } },
+        dismissButton = { TextButton(onClick = { confirmReplace = false }) { Text("Cancel") } })
+
 }
