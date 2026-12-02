@@ -69,10 +69,12 @@ struct CountrysideHeroHeader: View {
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.quietArtwork) private var quietArtwork
     private var isDark: Bool { scheme == .dark }
     @State private var measuredWidth: CGFloat = 390
-    private var stacked: Bool { forceStacked || dynamicTypeSize >= .xxLarge || measuredWidth < 280 }
-    private var height: CGFloat {
+    private var stacked: Bool { quietArtwork || forceStacked || dynamicTypeSize >= .xxLarge || measuredWidth < 280 }
+    private var height:CGFloat { quietArtwork ? min(180,max(66,fullHeight*0.55)) : fullHeight }
+    private var fullHeight: CGFloat {
         if frontispiece != nil { return min(360,max(120,measuredWidth*280/640)) }
         if preserveComposition {
             let size = UIImage(named: artworkName)?.size

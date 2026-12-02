@@ -2580,6 +2580,7 @@ enum TranslationMotif {
 
 struct TranslationWorkshopArtwork: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.quietArtwork) private var quietArtwork
     let motif: TranslationMotif
 
     var body: some View {
@@ -2604,7 +2605,8 @@ struct TranslationWorkshopArtwork: View {
                 context.stroke(path, with: .color(p.accent), lineWidth: 1.6 * scale)
             }
         }
-        .frame(height: 84)
+        .frame(height: quietArtwork ? 0 : 84)
+        .opacity(quietArtwork ? 0 : 1)
         .accessibilityHidden(true)
     }
 }

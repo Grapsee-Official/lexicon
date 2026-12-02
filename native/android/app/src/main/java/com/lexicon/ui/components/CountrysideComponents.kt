@@ -191,6 +191,7 @@ fun CountrysideHeroHeader(
     frontispiece: Int? = null,
     bottomContent: (@Composable () -> Unit)? = null,
 ) {
+    val quietArtwork = com.lexicon.ui.theme.LocalQuietArtwork.current
     val titleColor = if (isDark) DarkForeground else Color(0xFF31462F)
     val subColor = if (isDark) DarkForeground.copy(alpha = .88f) else Color(0xFF31462F)
     val sprigColor = if (isDark) DarkAccent else OldWoodGold
@@ -213,18 +214,19 @@ fun CountrysideHeroHeader(
         // All boards share the same 832-wide editorial grid, but retain
         // their own title, subtitle and painting.
         val inset = w * (42f / 832f)
-        val stacked = forceStacked || fontScale >= 1.25f || w.value / fontScale.coerceAtLeast(1f) < 280f
+        val stacked = quietArtwork || forceStacked || fontScale >= 1.25f || w.value / fontScale.coerceAtLeast(1f) < 280f
         val sourcePainter = if (frontispiece == null) rememberCountrysidePainter(resId, if (preserveComposition) w else w * .76f) else null
         val intrinsic = sourcePainter?.intrinsicSize ?: Size.Unspecified
         val originalHeight = (w * (if (onBack != null) 255f / 832f else 285f / 832f)).coerceIn(110.dp, 275.dp)
         // A standalone illustration has its own measured composition. It is
         // never forced into the small shared masthead's landscape viewport.
-        val height = if (frontispiece != null) (w * (280f / 640f)).coerceIn(120.dp,360.dp) else if (preserveComposition) {
+        val fullHeight = if (frontispiece != null) (w * (280f / 640f)).coerceIn(120.dp,360.dp) else if (preserveComposition) {
             val ratio = if (intrinsic != Size.Unspecified && intrinsic.width.isFinite() &&
                 intrinsic.height.isFinite() && intrinsic.width > 0f && intrinsic.height > 0f)
                 intrinsic.height / intrinsic.width else .52f
             (w * ratio).coerceIn(120.dp, 420.dp)
         } else originalHeight
+        val height = if (quietArtwork) (fullHeight * .55f).coerceIn(66.dp,180.dp) else fullHeight
         val overlap = if (bottomContent != null) (w * .085f).coerceIn(24.dp, 42.dp) else 0.dp
         val titleSize = (w.value * (if (title == "Quick Templates") 43f / 832f else 48f / 832f)).coerceIn(18f, 37f)
         val subtitleSize = (w.value * (23f / 832f)).coerceIn(11f, 18f)

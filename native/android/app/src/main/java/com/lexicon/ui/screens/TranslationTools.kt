@@ -2289,6 +2289,7 @@ internal enum class TranslationMotif {
 
 @Composable
 internal fun TranslationWorkshopArtwork(motif: TranslationMotif, accent: Color, paper: Color) {
+    if (com.lexicon.ui.theme.LocalQuietArtwork.current) return
     val strokes = remember(motif) { motif.strokes() }
     Canvas(Modifier.fillMaxWidth().height(84.dp)) {
         val scale = minOf(size.width / 216f, size.height / 128f)

@@ -116,7 +116,7 @@ fun RootScreen(viewModel: LexiconViewModel) {
             .fillMaxSize()
             .background(bg),
     ) {
-        if (!isHome) {
+        if (!isHome && !state.quietArtwork) {
             if (!state.isDark) Image(painterResource(R.drawable.paper_texture), null,
                 Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, alpha = .20f)
             CountrysideMaterialOverlay(isDark = state.isDark, modifier = Modifier.fillMaxSize())

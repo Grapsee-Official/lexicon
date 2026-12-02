@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
             LaunchedEffect(systemDark, state.followsSystemTheme) { viewModel.updateSystemTheme(systemDark) }
-            LexiconTheme(darkTheme = if (state.followsSystemTheme) systemDark else state.isDark) {
+            LexiconTheme(darkTheme = if (state.followsSystemTheme) systemDark else state.isDark,quietArtwork=state.quietArtwork) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = if (state.isDark) DarkBackground else WarmCream,

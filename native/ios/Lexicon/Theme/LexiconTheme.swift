@@ -7,6 +7,7 @@ import SwiftUI
 
 final class LexiconThemeState: ObservableObject {
     @AppStorage("lexicon.theme") var theme: String = "system"
+    @AppStorage("lexicon.quietArtwork") var quietArtwork = false
 
     init() {
         let args = ProcessInfo.processInfo.arguments
@@ -45,6 +46,16 @@ final class LexiconThemeState: ObservableObject {
     }
 }
 
+private struct QuietArtworkKey:EnvironmentKey {
+    static let defaultValue=false
+}
+extension EnvironmentValues {
+    var quietArtwork:Bool {
+        get { self[QuietArtworkKey.self] }
+        set { self[QuietArtworkKey.self]=newValue }
+    }
+}
+
 struct LexiconThemeModifier: ViewModifier {
     @EnvironmentObject private var themeState: LexiconThemeState
     @Environment(\.colorScheme) private var systemScheme
@@ -58,6 +69,7 @@ struct LexiconThemeModifier: ViewModifier {
                 .ignoresSafeArea()
             content
                 .environment(\.colorScheme, resolved)
+                .environment(\.quietArtwork,themeState.quietArtwork)
         }
         .preferredColorScheme(themeState.preferredScheme)
     }

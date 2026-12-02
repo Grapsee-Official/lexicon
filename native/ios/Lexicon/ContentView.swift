@@ -12,6 +12,7 @@ struct ContentView: View {
     @EnvironmentObject private var theme: LexiconThemeState
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.quietArtwork) private var quietArtwork
 
     @State private var toastMessage: String? = nil
     @State private var homeMasthead: CGRect = .zero
@@ -46,7 +47,7 @@ struct ContentView: View {
                 }
             } else {
                 (scheme == .dark || isHome ? lexiconPalette(scheme).background : Color(hex: "F3EBDD")).ignoresSafeArea()
-                if !isHome {
+                if !isHome && !quietArtwork {
                     if scheme != .dark {
                         Image("paper-texture").resizable().opacity(0.20).ignoresSafeArea()
                             .allowsHitTesting(false).accessibilityHidden(true)

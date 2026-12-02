@@ -99,6 +99,7 @@ data class LexiconUiState(
     val errorBanner: String? = null,
     val isDark: Boolean = false,
     val followsSystemTheme: Boolean = false,
+    val quietArtwork: Boolean = false,
 )
 
 class LexiconViewModel : ViewModel() {
@@ -211,6 +212,7 @@ class LexiconViewModel : ViewModel() {
                     dayStreak = store.loadDayStreak(),
                     isDark = isDark,
                     followsSystemTheme = context.getSharedPreferences("appearance", Context.MODE_PRIVATE).getBoolean("system", false),
+                    quietArtwork = context.getSharedPreferences("appearance",Context.MODE_PRIVATE).getBoolean("quietArtwork",false),
                 )
             }
             loadBundledCatalog(context.applicationContext)
@@ -390,6 +392,11 @@ class LexiconViewModel : ViewModel() {
                 detailExpanded36 = reading?.expanded ?: (prev == ScreenRoute.EXPANDED_EXPLORATION),
             )
         }
+    }
+
+    fun setQuietArtwork(quiet:Boolean) {
+        speechContext?.getSharedPreferences("appearance",Context.MODE_PRIVATE)?.edit()?.putBoolean("quietArtwork",quiet)?.apply()
+        _uiState.update { it.copy(quietArtwork=quiet) }
     }
 
     fun followSystemTheme(dark: Boolean) {
