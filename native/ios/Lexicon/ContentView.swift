@@ -404,6 +404,7 @@ private struct ChildReadingScreen: View {
             case 2: return "Scan Review"
             case 3: return "Document Translation Import"
             case 7: return "Bilingual Document Reader"
+            case 8: return "Manuscript Annotations"
             case 4: return "Translation History"
             case 5: return "Selected Text Companion"
             case 6: return "Share to Lexora"
@@ -435,6 +436,7 @@ private struct ChildReadingScreen: View {
         case .translationStudio:
             if page.index == 3 { return "A private shelf for your manuscripts" }
             if page.index == 7 { return "Read the original at your own pace" }
+            if page.index == 8 { return "Notes and translations for this leaf" }
             if page.index == 4 { return "Your recent offline word translations" }
             if page.index == 5 { return "Look up or keep a selection" }
             if page.index == 6 { return "Read, translate, or save pasted text" }
@@ -478,6 +480,7 @@ private struct ChildReadingScreen: View {
         case .translationStudio:
             switch page.index {
             case 1, 2, 7: return "ill-open-book-meadow"
+            case 8: return "ill-col-notes"
             case 3: return "ill-hero-books"
             case 4: return "ill-thumb-lavender"
             case 0: return "ill-tpl-write"
@@ -492,8 +495,8 @@ private struct ChildReadingScreen: View {
         ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                if page.kind == .readingLibrary && page.index == 3 {
-                    Button("Back to book") { vm.navigateBack() }.padding(.horizontal, 18)
+                if (page.kind == .readingLibrary && page.index == 3) || (page.kind == .translationStudio && page.index == 7) {
+                    Button(page.kind == .translationStudio ? "Back to manuscripts" : "Back to book") { vm.navigateBack() }.padding(.horizontal, 18)
                 } else {
                 CountrysideHeroHeader(title: heading, subtitle: subtitle, illustrationBase: illustration,
                     onHistoryClick: { vm.openChild((page.kind == .translationStudio || page.kind == .translation) ? ChildPage(kind: .translationStudio, index: 4) : ChildPage(kind: .history)) },
@@ -599,7 +602,7 @@ private struct ChildReadingScreen: View {
         case .translationStudio:
             if page.index == 0 { TranslationStudioForm(initialText: page.key, pageId: pageId, initialSource: page.sourceCode) }
             else if page.index == 3 { DocumentTranslationForm(route: page) }
-            else if page.index == 7 { BilingualDocumentReader(id: page.key) }
+            else if (7...8).contains(page.index) { BilingualDocumentReader(route: page) }
             else if page.index == 4 { TranslationHistoryForm() }
             else if (5...6).contains(page.index) { SelectedTextCompanionForm(initialText: page.key, shared: page.index == 6) }
             else { ScanTranslationForm(page: page) }

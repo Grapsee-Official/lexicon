@@ -929,8 +929,12 @@ struct DocumentTranslationForm: View {
                     Text(doc.name).font(.lexiconDisplay(24))
                     Text("UTF-8 plain text · " + String(doc.byteCount) + " bytes").font(.lexiconLong(15))
                     Text(String(doc.sections.count) + " reading sections · not original printed page numbers").font(.lexiconLong(14))
-                    languageMenu(doc, source: true)
-                    languageMenu(doc, source: false)
+                    if doc.translatedSections.isEmpty {
+                        languageMenu(doc, source: true)
+                        languageMenu(doc, source: false)
+                    } else {
+                        Text("Languages are fixed while supplied translations are attached. Remove them before changing languages.").font(.lexiconLong(14))
+                    }
                     Text(vm.catalogLoading ? "Checking the offline dictionary…" : vm.catalogInfo == nil ?
                          "Starter dictionary available. Coverage varies by language." : "Offline dictionary available. Individual word coverage varies.").font(.lexiconLong(14))
                     Text("First leaf").font(.lexiconDisplay(16)).foregroundStyle(p.accent)
@@ -1013,38 +1017,236 @@ struct DocumentTranslationForm: View {
 
 struct BilingualDocumentReader: View {
     @EnvironmentObject private var vm: LexiconViewModel
-    let id: String
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let route: ChildPage
     @State private var selected = ""
     @State private var submitted = ""
+    @State private var reverse = false
+    @State private var showBookmarks = false
+    @State private var resultLimit = 20
+    @State private var jump = ""
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var id: String { route.key }
+    private var languages: [StudioLanguage] {
+        let all = (vm.catalogInfo?.languages.map { StudioLanguage(code:$0.code,name:$0.name) } ?? []) +
+            [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code:$0.1,name:$0.0) }
+        var seen = Set<String>()
+        return all.filter { seen.insert($0.code).inserted }
+    }
+    private func name(_ code: String) -> String { languages.first { $0.code == code }?.name ?? "Unspecified language" }
     var body: some View {
         if let doc = vm.manuscripts.first(where: { $0.id == id }), !doc.sections.isEmpty {
             let index = min(max(doc.position, 0), doc.sections.count - 1)
-            VStack(alignment: .leading, spacing: 10) {
-                Text(doc.name).font(.lexiconDisplay(23))
-                Text("Section \(index + 1) of \(doc.sections.count)").font(.lexiconBody(13))
-                Text(doc.sections[index]).font(.lexiconLong(17)).textSelection(.enabled)
-                HStack {
-                    Button("Previous") { vm.editManuscript(id) { $0.position = index - 1 } }.disabled(index == 0)
-                    Button("Next") { vm.editManuscript(id) { $0.position = index + 1 } }.disabled(index + 1 >= doc.sections.count)
-                }
-                TextField("Look up a selected word", text: $selected).textFieldStyle(.roundedBorder).onChange(of: selected) { _ in submitted = "" }
-                Button("Paste selection") { selected = String((UIPasteboard.general.string ?? "").prefix(512)) }
-                Button("Find recorded equivalents") { submitted = String(selected.prefix(512)).trimmingCharacters(in: .whitespacesAndNewlines) }
-                    .disabled(selected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if !submitted.isEmpty {
-                    let languages = (vm.catalogInfo?.languages.map { StudioLanguage(code: $0.code,name: $0.name) } ?? []) +
-                        [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code:$0.1,name:$0.0) }
-                    let lookup = studioLookup(vm.translationEntries(submitted, sourceName: languages.first { $0.code == doc.source }?.name),
-                                              source: doc.source, target: doc.target, languages: languages, translations: vm.translationsFor)
-                    if lookup.matches.isEmpty { Text("No recorded translation for this selection.") }
-                    ForEach(Array(lookup.matches.prefix(30)), id: \.self) { match in
-                        Button(match.translation.language + ": " + match.translation.translated) {
-                            vm.openChild(ChildPage(kind: .translation, key: match.translation.id), word: match.entry)
-                        }
-                    }
-                }
+            if route.index == 8 {
+                ManuscriptAnnotations(document: doc, position: index, targetName: name(doc.target))
+            } else {
+                reader(doc, index: index)
             }
         } else { Text("This manuscript is no longer open. Return to the acquisition shelf.") }
+    }
+    private func reader(_ doc: TranslationManuscript, index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("THE READING ROOM").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text(doc.name).font(.lexiconDisplay(24))
+            Text("Leaf \(index + 1) of \(doc.sections.count) · \(doc.translatedSections.count) supplied translations").font(.lexiconBody(13)).foregroundStyle(p.accent)
+            ProgressView(value: Double(index + 1), total: Double(doc.sections.count)).tint(p.primary)
+            HStack {
+                Button("Previous") { move(index - 1, in: doc) }.disabled(index == 0)
+                Spacer()
+                Button("Next") { move(index + 1, in: doc) }.disabled(index + 1 >= doc.sections.count)
+            }
+            Menu {
+                ForEach(["Original", "Translation", "Facing leaves"], id: \.self) { mode in
+                    Button(mode) { vm.editManuscript(id) { $0.displayMode = mode } }
+                }
+            } label: {
+                HStack {
+                    Text("Reading view · " + doc.displayMode).font(.lexiconDisplay(17))
+                    Spacer(); Image(systemName: "chevron.down")
+                }.padding(10).frame(minHeight: 44).background(p.card, in: RoundedRectangle(cornerRadius: 10))
+            }
+            leaves(doc, index: index)
+            Button(doc.bookmarks.contains(index) ? "Remove this bookmark" : "Bookmark this leaf") {
+                vm.editManuscript(id) { item in
+                    if !item.bookmarks.insert(index).inserted { item.bookmarks.remove(index) }
+                }
+            }.buttonStyle(.bordered)
+            Button("Annotations & supplied translation") { vm.openChild(ChildPage(kind: .translationStudio, key: id, index: 8)) }.buttonStyle(.bordered)
+            if let note = doc.notes[index], !note.isEmpty {
+                Text("From your margin").font(.lexiconDisplay(17)).foregroundStyle(p.accent)
+                Text(note).font(.lexiconLong(16)).textSelection(.enabled)
+            }
+            controls(doc, index: index)
+            lookupPanel(doc)
+            Button("Explore this original passage") { vm.openChild(ChildPage(kind: .readingLibrary, key: doc.sections[index], index: 4)) }.buttonStyle(.bordered)
+            ShareLink(item: exportLeaf(doc, index: index)) { Label("Share this leaf", systemImage: "square.and.arrow.up") }.buttonStyle(.bordered)
+            Button("Back to acquisition shelf") { vm.navigateBack() }.buttonStyle(.bordered)
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .onAppear { jump = String(index + 1) }
+    }
+    @ViewBuilder private func leaves(_ doc: TranslationManuscript, index: Int) -> some View {
+        let original = ManuscriptLeaf(heading: "I · ORIGINAL", language: name(doc.source), text: doc.sections[index], large: doc.largeType, spacious: doc.spacious)
+        let translated = ManuscriptLeaf(heading: "II · SUPPLIED TRANSLATION", language: name(doc.target),
+            text: doc.translatedSections[index] ?? "No supplied translation for this leaf. Add one in the annotations below.", large: doc.largeType, spacious: doc.spacious)
+        if doc.displayMode == "Facing leaves" {
+            if sizeClass == .regular && typeSize < .xLarge { HStack(alignment: .top, spacing: 9) { original; translated } }
+            else { VStack(spacing: 9) { original; translated } }
+        } else if doc.displayMode == "Translation" { translated }
+        else { original }
+    }
+    private func controls(_ doc: TranslationManuscript, index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Reading controls").font(.lexiconDisplay(20))
+            Toggle("Larger type", isOn: Binding(get: { doc.largeType }, set: { value in vm.editManuscript(id) { $0.largeType = value } }))
+            Toggle("Spacious lines", isOn: Binding(get: { doc.spacious }, set: { value in vm.editManuscript(id) { $0.spacious = value } }))
+            HStack {
+                TextField("Leaf number", text: $jump).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
+                    .onChange(of: jump) { value in jump = String(value.filter(\.isNumber).prefix(5)) }
+                Button("Go") { if let number = Int(jump) { move(number - 1, in: doc) } }
+                    .disabled(Int(jump).map { !(1...doc.sections.count).contains($0) } ?? true)
+            }
+            Button(showBookmarks ? "Hide bookmarks" : "Bookmarks · " + String(doc.bookmarks.count)) { showBookmarks.toggle() }
+            if showBookmarks {
+                if doc.bookmarks.isEmpty { Text("No bookmarked leaves yet.").font(.lexiconLong(15)) }
+                ForEach(doc.bookmarks.sorted().filter { doc.sections.indices.contains($0) }, id: \.self) { mark in
+                    Button("Leaf \(mark + 1)") { move(mark, in: doc) }
+                }
+            }
+        }
+    }
+    private func lookupPanel(_ doc: TranslationManuscript) -> some View {
+        let source = reverse && !doc.target.isEmpty ? doc.target : doc.source
+        let target = reverse && !doc.target.isEmpty ? doc.source : doc.target
+        let matches: [StudioMatch] = submitted.isEmpty ? [] :
+            studioLookup(vm.translationEntries(submitted, sourceName: languages.first { $0.code == source }?.name),
+                         source: source, target: target, languages: languages, translations: vm.translationsFor).matches
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("A word in the margin").font(.lexiconDisplay(22))
+            Text("Select and copy a word from the manuscript, then paste it here. The dictionary never silently invents a translated passage.").font(.lexiconLong(15))
+            if !doc.target.isEmpty {
+                Button("Look up in " + name(source) + " · Change direction") { reverse.toggle(); submitted = ""; resultLimit = 20 }
+            }
+            TextField("Selected word or phrase", text: $selected).textFieldStyle(.roundedBorder)
+                .onChange(of: selected) { value in if value.count > 512 { selected = String(value.prefix(512)) }; submitted = "" }
+            Button("Paste selection") { selected = String((UIPasteboard.general.string ?? "").prefix(512)); submitted = "" }
+            Button("Find recorded equivalents") { submitted = selected.trimmingCharacters(in: .whitespacesAndNewlines); resultLimit = 20 }
+                .buttonStyle(.borderedProminent).disabled(selected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if !submitted.isEmpty && matches.isEmpty { Text("No recorded translation for this selection.").font(.lexiconLong(15)) }
+            ForEach(Array(matches.prefix(resultLimit)), id: \.self) { match in
+                Button { vm.openChild(ChildPage(kind: .translation, key: match.translation.id), word: match.entry) } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(match.translation.translated).font(.lexiconDisplay(19))
+                        Text(match.translation.language + " · " + match.entry.partOfSpeechLabel).font(.lexiconBody(12)).foregroundStyle(p.accent)
+                        if let sense = match.translation.sense, !sense.isEmpty { Text(sense).font(.lexiconLong(14)) }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                        .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
+                }.buttonStyle(.plain)
+            }
+            if matches.count > resultLimit { Button("More equivalents") { resultLimit += 20 } }
+        }
+    }
+    private func move(_ index: Int, in doc: TranslationManuscript) {
+        guard doc.sections.indices.contains(index) else { return }
+        vm.editManuscript(id) { $0.position = index }
+        jump = String(index + 1); selected = ""; submitted = ""; resultLimit = 20
+    }
+    private func exportLeaf(_ doc: TranslationManuscript, index: Int) -> String {
+        var text = doc.name + "\nLeaf " + String(index + 1) + "\n\nOriginal:\n" + doc.sections[index]
+        if let translation = doc.translatedSections[index] { text += "\n\nSupplied translation:\n" + translation }
+        if let note = doc.notes[index] { text += "\n\nReading note:\n" + note }
+        return text
+    }
+}
+
+private struct ManuscriptLeaf: View {
+    @Environment(\.colorScheme) private var scheme
+    let heading: String
+    let language: String
+    let text: String
+    let large: Bool
+    let spacious: Bool
+    var body: some View {
+        let p = lexiconPalette(scheme)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(heading).font(.lexiconDisplay(12)).tracking(1).foregroundStyle(p.accent)
+            Text(language).font(.lexiconDisplay(18))
+            Rectangle().fill(p.border).frame(height: 1)
+            Text(text).font(.lexiconLong(large ? 23 : 18)).lineSpacing(spacious ? 10 : 5)
+                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        }.padding(15).frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(p.foreground).background(p.card, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
+    }
+}
+
+private struct ManuscriptAnnotations: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    let document: TranslationManuscript
+    let position: Int
+    let targetName: String
+    @State private var note: String
+    @State private var translation: String
+    @State private var message = ""
+    @State private var confirmClear = false
+
+    init(document: TranslationManuscript, position: Int, targetName: String) {
+        self.document = document; self.position = position; self.targetName = targetName
+        _note = State(initialValue: document.notes[position] ?? "")
+        _translation = State(initialValue: document.translatedSections[position] ?? "")
+    }
+    var body: some View {
+        let p = lexiconPalette(scheme)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("THE READER'S MARGINALIA").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            ManuscriptLeaf(heading: "ORIGINAL · LEAF " + String(position + 1), language: document.name,
+                           text: document.sections[position], large: false, spacious: true)
+            Text("Personal reading note").font(.lexiconDisplay(22))
+            TextEditor(text: $note).font(.lexiconLong(17)).scrollContentBackground(.hidden)
+                .frame(minHeight: 110).padding(6).background(p.card, in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityLabel("Your observations").onChange(of: note) { value in
+                    if value.count > 4096 { note = String(value.prefix(4096)) }; message = ""
+                }
+            Button("Save reading note") {
+                let clean = note.trimmingCharacters(in: .whitespacesAndNewlines)
+                vm.editManuscript(document.id) { $0.notes[position] = clean.isEmpty ? nil : clean }
+                message = "Reading note saved for this session."
+            }.buttonStyle(.borderedProminent)
+            Button("Keep in my notebook") {
+                vm.addNote(category: .personal, title: document.name + " · Leaf " + String(position + 1),
+                           body: document.sections[position] + "\n\nReading note:\n" + note)
+                if let item = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: item.id)) }
+            }.buttonStyle(.bordered).disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Text("Supplied translation").font(.lexiconDisplay(22))
+            if document.target.isEmpty {
+                Text("Choose a destination language on the acquisition shelf before attaching a translation.").font(.lexiconLong(15))
+            } else {
+                Text("Attach your own verified translation in " + targetName + ". Lexora does not generate or certify the passage.").font(.lexiconLong(15))
+                TextEditor(text: $translation).font(.lexiconLong(17)).scrollContentBackground(.hidden)
+                    .frame(minHeight: 160).padding(6).background(p.card, in: RoundedRectangle(cornerRadius: 10))
+                    .accessibilityLabel("Translation for this leaf").onChange(of: translation) { value in
+                        if value.count > 8192 { translation = String(value.prefix(8192)) }; message = ""
+                    }
+                Button("Paste translation") { translation = String((UIPasteboard.general.string ?? "").prefix(8192)) }
+                Button("Attach to this leaf") {
+                    vm.editManuscript(document.id) { $0.translatedSections[position] = translation; $0.displayMode = "Facing leaves" }
+                    message = "Supplied translation attached."
+                }.buttonStyle(.borderedProminent).disabled(translation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if document.translatedSections[position] != nil { Button("Remove supplied translation", role: .destructive) { confirmClear = true } }
+            }
+            if !message.isEmpty { Text(message).font(.lexiconBody(13)) }
+            Button("Return to the reading room") { vm.navigateBack() }.buttonStyle(.bordered)
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .confirmationDialog("Remove supplied translation?", isPresented: $confirmClear, titleVisibility: .visible) {
+                Button("Remove", role: .destructive) {
+                    vm.editManuscript(document.id) { $0.translatedSections[position] = nil }
+                    translation = ""; message = "Supplied translation removed."
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text("Only the attached translation of this leaf will be removed. The original manuscript is unchanged.") }
     }
 }
 

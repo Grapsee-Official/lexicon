@@ -890,12 +890,15 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
                 Text(document.name, color = ink, fontFamily = DisplayFontFamily, fontSize = 24.sp)
                 ChildParagraph("UTF-8 plain text · " + document.byteCount + " bytes", ink)
                 ChildParagraph(document.sections.size.toString() + " reading sections · not original printed page numbers", ink)
-                StudioLanguagePicker("Original language", name(document.source), languages, "Not specified", ink, accent) { code ->
-                    vm.editManuscript(document.id) { it.copy(source = code, target = if (it.target == code) "" else it.target) }
-                }
-                StudioLanguagePicker("Destination language", name(document.target), languages.filter { it.code != document.source }, "All destinations", ink, accent) { code ->
-                    vm.editManuscript(document.id) { it.copy(target = code) }
-                }
+                if (document.translatedSections.isEmpty()) {
+                    StudioLanguagePicker("Original language", name(document.source), languages, "Not specified", ink, accent) { code ->
+                        vm.editManuscript(document.id) { it.copy(source = code, target = if (it.target == code) "" else it.target) }
+                    }
+                    StudioLanguagePicker("Destination language", name(document.target), languages.filter { it.code != document.source }, "All destinations", ink, accent) { code ->
+                        vm.editManuscript(document.id) { it.copy(target = code) }
+                    }
+                } else ChildParagraph("Languages: " + name(document.source) + " → " + name(document.target) +
+                    ". Remove supplied translations before changing languages.", ink)
                 ChildParagraph(if (state.catalogLoading) "Checking the offline dictionary…" else if (state.catalogInfo == null)
                     "Starter dictionary available. Coverage varies by language." else "Offline dictionary available. Individual word coverage varies.", ink)
                 Text("First leaf", color = accent, fontFamily = DisplayFontFamily, fontSize = 16.sp)
@@ -915,43 +918,190 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
 }
 
 @Composable
-internal fun BilingualDocumentReader(vm: LexiconViewModel, id: String, ink: Color) {
+internal fun BilingualDocumentReader(vm: LexiconViewModel, route: ChildPage, ink: Color, accent: Color, card: Color, rule: Color) {
     val state by vm.uiState.collectAsState()
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val id = route.key
     val doc = state.manuscripts.firstOrNull { it.id == id }
     if (doc == null || doc.sections.isEmpty()) {
         ChildParagraph("This manuscript is no longer open. Return to the acquisition shelf.", ink)
         return
     }
     val position = doc.position.coerceIn(doc.sections.indices)
-    var selected by rememberSaveable(id) { mutableStateOf("") }
-    var submitted by rememberSaveable(id) { mutableStateOf("") }
     val languages = remember(state.catalogInfo) {
         (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) } + listOf(StudioLanguage("en","English")) +
             LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) }).distinctBy { it.code }
     }
-    val matches = remember(submitted, doc.source, doc.target, state.catalogInfo) {
-        if (submitted.isBlank()) emptyList() else studioLookup(vm.translationEntries(submitted, languages.firstOrNull { it.code == doc.source }?.name),
-            doc.source, doc.target, languages, vm::translationsFor).matches
+    fun languageName(code: String) = languages.firstOrNull { it.code == code }?.name ?: "Unspecified language"
+    if (route.index == 8) {
+        ManuscriptAnnotations(vm, doc, position, languageName(doc.target), ink, accent, card, rule)
+        return
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(doc.name, fontFamily = DisplayFontFamily, fontSize = 23.sp, color = ink)
-        ChildParagraph("Section " + (position + 1) + " of " + doc.sections.size, ink)
-        SelectionContainer { ChildParagraph(doc.sections[position], ink) }
-        Row {
-            TextButton(enabled = position > 0, onClick = { vm.editManuscript(id) { it.copy(position = position - 1) } }) { Text("Previous") }
-            TextButton(enabled = position < doc.sections.lastIndex, onClick = { vm.editManuscript(id) { it.copy(position = position + 1) } }) { Text("Next") }
+    var selected by rememberSaveable(id) { mutableStateOf("") }
+    var submitted by rememberSaveable(id) { mutableStateOf("") }
+    var reverse by rememberSaveable(id) { mutableStateOf(false) }
+    var showBookmarks by rememberSaveable(id) { mutableStateOf(false) }
+    var resultLimit by rememberSaveable(id) { mutableStateOf(20) }
+    var jump by rememberSaveable(id, position) { mutableStateOf((position + 1).toString()) }
+    val lookupSource = if (reverse && doc.target.isNotBlank()) doc.target else doc.source
+    val lookupTarget = if (reverse && doc.target.isNotBlank()) doc.source else doc.target
+    val matches = remember(submitted, lookupSource, lookupTarget, state.catalogInfo) {
+        if (submitted.isBlank()) emptyList() else studioLookup(vm.translationEntries(submitted, languages.firstOrNull { it.code == lookupSource }?.name),
+            lookupSource, lookupTarget, languages, vm::translationsFor).matches
+    }
+    fun move(index: Int) {
+        if (index !in doc.sections.indices) return
+        vm.editManuscript(id) { it.copy(position = index) }
+        selected = ""; submitted = ""; resultLimit = 20
+    }
+    val translation = doc.translatedSections[position]
+    val scale = LocalConfiguration.current.fontScale
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("THE READING ROOM", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.3.sp)
+        Text(doc.name, fontFamily = DisplayFontFamily, fontSize = 24.sp, color = ink)
+        Text("Leaf " + (position + 1) + " of " + doc.sections.size + " · " + doc.translatedSections.size + " supplied translations",
+            color = accent, fontSize = 13.sp)
+        androidx.compose.material3.LinearProgressIndicator(progress = (position + 1).toFloat() / doc.sections.size, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            TextButton(enabled = position > 0, onClick = { move(position - 1) }) { Text("Previous") }
+            Spacer(Modifier.weight(1f))
+            TextButton(enabled = position < doc.sections.lastIndex, onClick = { move(position + 1) }) { Text("Next") }
         }
-        OutlinedTextField(selected, { selected = it.take(512); submitted = "" }, label = { Text("Look up a selected word") }, modifier = Modifier.fillMaxWidth())
-        TextButton(onClick = { clipboard.getText()?.text?.let { selected = it.take(512); submitted = "" } }) { Text("Paste selection") }
-        Button(enabled = selected.isNotBlank(), onClick = { submitted = selected.trim() }) { Text("Find recorded equivalents") }
-        if (submitted.isNotBlank() && matches.isEmpty()) ChildParagraph("No recorded translation for this selection.", ink)
-        matches.take(30).forEach { match ->
-            TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION, match.translation.identity), match.entry) }) {
-                Text(match.translation.language + ": " + match.translation.translated)
+        StudioLanguagePicker("Reading view", doc.displayMode, listOf("Original","Translation","Facing leaves").map { StudioLanguage(it,it) },
+            "", ink, accent) { mode -> vm.editManuscript(id) { it.copy(displayMode = mode) } }
+        val original: @Composable (Modifier) -> Unit = { modifier ->
+            ManuscriptLeaf(modifier, "I · ORIGINAL", languageName(doc.source), doc.sections[position], doc.largeType, doc.spacious, ink, accent, card, rule)
+        }
+        val translated: @Composable (Modifier) -> Unit = { modifier ->
+            ManuscriptLeaf(modifier, "II · SUPPLIED TRANSLATION", languageName(doc.target),
+                translation ?: "No supplied translation for this leaf. Add one in the annotations below.", doc.largeType, doc.spacious, ink, accent, card, rule)
+        }
+        if (doc.displayMode == "Facing leaves") {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                if (maxWidth >= 600.dp && scale <= 1.2f) Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    original(Modifier.weight(1f)); translated(Modifier.weight(1f))
+                } else Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    original(Modifier.fillMaxWidth()); translated(Modifier.fillMaxWidth())
+                }
+            }
+        } else if (doc.displayMode == "Translation") translated(Modifier.fillMaxWidth())
+        else original(Modifier.fillMaxWidth())
+        OutlinedButton(onClick = { vm.editManuscript(id) {
+            it.copy(bookmarks = if (position in it.bookmarks) it.bookmarks - position else it.bookmarks + position)
+        } }, modifier = Modifier.fillMaxWidth()) { Text(if (position in doc.bookmarks) "Remove this bookmark" else "Bookmark this leaf") }
+        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = id, index = 8)) },
+            modifier = Modifier.fillMaxWidth()) { Text("Annotations & supplied translation") }
+        doc.notes[position]?.takeIf { it.isNotBlank() }?.let {
+            Text("From your margin", color = accent, fontFamily = DisplayFontFamily, fontSize = 17.sp)
+            SelectionContainer { ChildParagraph(it, ink) }
+        }
+        Text("Reading controls", color = ink, fontFamily = DisplayFontFamily, fontSize = 20.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            TextButton(onClick = { vm.editManuscript(id) { it.copy(largeType = !it.largeType) } }) { Text(if (doc.largeType) "Standard type" else "Larger type") }
+            TextButton(onClick = { vm.editManuscript(id) { it.copy(spacious = !it.spacious) } }) { Text(if (doc.spacious) "Closer lines" else "Spacious lines") }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(jump, { jump = it.filter(Char::isDigit).take(5) }, label = { Text("Leaf number") }, modifier = Modifier.weight(1f), singleLine = true)
+            TextButton(enabled = jump.toIntOrNull()?.let { it in 1..doc.sections.size } == true, onClick = { jump.toIntOrNull()?.let { move(it - 1) } }) { Text("Go") }
+        }
+        TextButton(onClick = { showBookmarks = !showBookmarks }) { Text(if (showBookmarks) "Hide bookmarks" else "Bookmarks · " + doc.bookmarks.size) }
+        if (showBookmarks) {
+            if (doc.bookmarks.isEmpty()) ChildParagraph("No bookmarked leaves yet.", ink)
+            doc.bookmarks.sorted().filter { it in doc.sections.indices }.forEach { mark ->
+                TextButton(onClick = { move(mark) }) { Text("Leaf " + (mark + 1)) }
             }
         }
+        Text("A word in the margin", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
+        ChildParagraph("Select and copy a word from the manuscript, then paste it here. The dictionary never silently invents a translated passage.", ink)
+        if (doc.target.isNotBlank()) TextButton(onClick = { reverse = !reverse; submitted = ""; resultLimit = 20 }) {
+            Text("Look up in " + languageName(lookupSource) + " · Change direction")
+        }
+        OutlinedTextField(selected, { selected = it.take(512); submitted = "" }, label = { Text("Selected word or phrase") }, modifier = Modifier.fillMaxWidth())
+        TextButton(onClick = { clipboard.getText()?.text?.let { selected = it.take(512); submitted = "" } }) { Text("Paste selection") }
+        Button(enabled = selected.isNotBlank(), onClick = { submitted = selected.trim(); resultLimit = 20 }, modifier = Modifier.fillMaxWidth()) { Text("Find recorded equivalents") }
+        if (submitted.isNotBlank() && matches.isEmpty()) ChildParagraph("No recorded translation for this selection.", ink)
+        matches.take(resultLimit).forEach { match ->
+            OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION, match.translation.identity), match.entry) }, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(match.translation.translated, color = ink, fontFamily = DisplayFontFamily, fontSize = 19.sp)
+                    Text(match.translation.language + " · " + match.entry.partOfSpeechLabel, color = accent, fontSize = 12.sp)
+                    if (match.translation.sense.isNotBlank()) ChildParagraph(match.translation.sense, ink)
+                }
+            }
+        }
+        if (matches.size > resultLimit) TextButton(onClick = { resultLimit += 20 }) { Text("More equivalents") }
+        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, key = doc.sections[position], index = 4)) },
+            modifier = Modifier.fillMaxWidth()) { Text("Explore this original passage") }
+        OutlinedButton(onClick = {
+            val body = buildString {
+                append(doc.name); append("\nLeaf "); append(position + 1); append("\n\nOriginal:\n"); append(doc.sections[position])
+                translation?.let { append("\n\nSupplied translation:\n"); append(it) }
+                doc.notes[position]?.let { append("\n\nReading note:\n"); append(it) }
+            }
+            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body) }, "Export reading leaf"))
+        }, modifier = Modifier.fillMaxWidth()) { Text("Share this leaf") }
+        OutlinedButton(onClick = { vm.navigateBack() }, modifier = Modifier.fillMaxWidth()) { Text("Back to acquisition shelf") }
     }
+}
+
+@Composable
+private fun ManuscriptLeaf(modifier: Modifier, heading: String, language: String, body: String, large: Boolean, spacious: Boolean,
+                           ink: Color, accent: Color, card: Color, rule: Color) {
+    Column(modifier.background(card, RoundedCornerShape(12.dp)).border(1.dp, rule, RoundedCornerShape(12.dp)).padding(15.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(heading, color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.sp)
+        Text(language, color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(rule))
+        SelectionContainer { Text(body, color = ink, fontFamily = LongFontFamily, fontSize = if (large) 23.sp else 18.sp,
+            lineHeight = ((if (large) 33 else 27) + if (spacious) 5 else 0).sp) }
+    }
+}
+
+@Composable
+private fun ManuscriptAnnotations(vm: LexiconViewModel, doc: TranslationManuscript, position: Int, targetName: String,
+                                  ink: Color, accent: Color, card: Color, rule: Color) {
+    val clipboard = LocalClipboardManager.current
+    var note by rememberSaveable(doc.id, position) { mutableStateOf(doc.notes[position].orEmpty()) }
+    var translation by rememberSaveable(doc.id, position) { mutableStateOf(doc.translatedSections[position].orEmpty()) }
+    var message by rememberSaveable(doc.id, position) { mutableStateOf("") }
+    var confirmClear by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("THE READER'S MARGINALIA", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.3.sp)
+        ManuscriptLeaf(Modifier.fillMaxWidth(), "ORIGINAL · LEAF " + (position + 1), doc.name, doc.sections[position], false, true, ink, accent, card, rule)
+        Text("Personal reading note", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
+        OutlinedTextField(note, { note = it.take(4096); message = "" }, label = { Text("Your observations") },
+            modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8)
+        Button(onClick = {
+            vm.editManuscript(doc.id) { it.copy(notes = if (note.isBlank()) it.notes - position else it.notes + (position to note.trim())) }
+            message = "Reading note saved for this session."
+        }, modifier = Modifier.fillMaxWidth()) { Text("Save reading note") }
+        OutlinedButton(enabled = note.isNotBlank(), onClick = {
+            vm.addNote(NoteCategory.PERSONAL, doc.name + " · Leaf " + (position + 1), doc.sections[position] + "\n\nReading note:\n" + note.trim())
+            vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+        }, modifier = Modifier.fillMaxWidth()) { Text("Keep in my notebook") }
+        Text("Supplied translation", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
+        if (doc.target.isBlank()) ChildParagraph("Choose a destination language on the acquisition shelf before attaching a translation.", ink)
+        else {
+            ChildParagraph("Attach your own verified translation in " + targetName + ". Lexora does not generate or certify the passage.", ink)
+            OutlinedTextField(translation, { translation = it.take(8192); message = "" }, label = { Text("Translation for this leaf") },
+                modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 12)
+            TextButton(onClick = { clipboard.getText()?.text?.let { translation = it.take(8192); message = "" } }) { Text("Paste translation") }
+            Button(enabled = translation.isNotBlank(), onClick = {
+                vm.editManuscript(doc.id) { it.copy(translatedSections = it.translatedSections + (position to translation), displayMode = "Facing leaves") }
+                message = "Supplied translation attached."
+            }, modifier = Modifier.fillMaxWidth()) { Text("Attach to this leaf") }
+            if (position in doc.translatedSections) TextButton(onClick = { confirmClear = true }) { Text("Remove supplied translation") }
+        }
+        if (message.isNotBlank()) ChildParagraph(message, ink)
+        OutlinedButton(onClick = { vm.navigateBack() }, modifier = Modifier.fillMaxWidth()) { Text("Return to the reading room") }
+    }
+    if (confirmClear) androidx.compose.material3.AlertDialog(onDismissRequest = { confirmClear = false }, title = { Text("Remove supplied translation?") },
+        text = { Text("Only the attached translation of this leaf will be removed. The original manuscript is unchanged.") },
+        confirmButton = { TextButton(onClick = {
+            vm.editManuscript(doc.id) { it.copy(translatedSections = it.translatedSections - position) }
+            translation = ""; confirmClear = false; message = "Supplied translation removed."
+        }) { Text("Remove") } }, dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } })
 }
 
 internal data class TranslationHistoryItem(
