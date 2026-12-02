@@ -1002,7 +1002,7 @@ internal val settingsPageNames = listOf(
 internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
     val context = LocalContext.current
     val state by vm.uiState.collectAsStateWithLifecycle()
-    var confirm by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf("") }
     var reminders by remember { mutableStateOf(DailyWordReminder.enabled(context)) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { approved ->
@@ -1074,7 +1074,23 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
                 TextButton(onClick = { navigate(ChildKind.HISTORY, 1) }) { Text("View activity history") }
                 TextButton(onClick = { navigate(ChildKind.TRANSLATION_STUDIO, 4) }) { Text("Manage translation history") }
                 TextButton(onClick = { navigate(ChildKind.SETTINGS, 11) }) { Text("Manage private manuscripts") }
-                TextButton(enabled = state.recentSearches.isNotEmpty(), onClick = { confirm = true }) { Text("Clear recent searches") }
+                Text("Your discovery journal",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                ChildParagraph("Pause either kind of automatic recording without deleting existing entries. This does not affect saved words, notes, or study records.",ink)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Switch(checked = state.recordsSearchHistory,onCheckedChange = {
+                        vm.setHistoryRecording(it,state.recordsViewedHistory)
+                    })
+                    Text("Record recent searches",color = ink,modifier = Modifier.padding(start = 12.dp))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Switch(checked = state.recordsViewedHistory,onCheckedChange = {
+                        vm.setHistoryRecording(state.recordsSearchHistory,it)
+                    })
+                    Text("Record recently viewed words",color = ink,modifier = Modifier.padding(start = 12.dp))
+                }
+                TextButton(enabled = state.recentSearches.isNotEmpty(),onClick = { confirm = "searches" }) { Text("Clear recent searches") }
+                TextButton(enabled = state.recentlyViewedIds.isNotEmpty(),onClick = { confirm = "viewed words" }) { Text("Clear recently viewed words") }
+                TextButton(enabled = state.recentSearches.isNotEmpty() || state.recentlyViewedIds.isNotEmpty(),onClick = { confirm = "dictionary activity" }) { Text("Clear both discovery histories") }
             }
             5 -> {
                 ChildParagraph("Keep a private copy of your work outside this device. Backups are local files you choose to create; no account or cloud service is connected.", ink)
@@ -1155,12 +1171,17 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
             }
         }
     }
-    if (confirm) AlertDialog(
-        onDismissRequest = { confirm = false },
-        title = { Text("Clear recent searches?") },
-        confirmButton = { TextButton(onClick = { vm.clearRecentSearches(); confirm = false }) { Text("Clear") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
-    )
+    confirm?.let { selected -> AlertDialog(
+        onDismissRequest = { confirm = null },
+        title = { Text("Clear " + selected + "?") },
+        text = { Text("Only the selected discovery history is removed. Saved records, translation history and study progress remain unchanged.") },
+        confirmButton = { TextButton(onClick = {
+            if (selected != "viewed words") vm.clearRecentSearches()
+            if (selected != "searches") vm.clearViewedHistory()
+            confirm = null
+        }) { Text("Clear") } },
+        dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
+    ) }
 }
 
 internal fun atlasFamily(code:String):String = when(code) {

@@ -1127,6 +1127,7 @@ struct SettingsTools: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let mode: Int
     @State private var confirm = false
+    @State private var historyToClear = ""
     @State private var reminders = false
     @State private var studyReminder = false
     @State private var studyTime = StudyReminderSchedule.time
@@ -1198,10 +1199,25 @@ struct SettingsTools: View {
                 Button("View activity history") { open(.history, 1) }
                 Button("Manage translation history") { open(.translationStudio, 4) }
                 Button("Manage private manuscripts") { open(.settings, 11) }
-                Button("Clear recent searches", role: .destructive) { confirm = true }.disabled(vm.recentSearches.isEmpty)
-                    .confirmationDialog("Clear recent searches?", isPresented: $confirm) {
-                        Button("Clear", role: .destructive) { vm.clearRecentSearches() }
-                    }
+                Text("Your discovery journal").font(.lexiconDisplay(22))
+                Text("Pause either kind of automatic recording without deleting existing entries. This does not affect saved words, notes, or study records.").font(.lexiconLong(15))
+                Toggle("Record recent searches",isOn:Binding(get:{vm.recordsSearchHistory},set:{
+                    vm.setHistoryRecording(searches:$0,viewed:vm.recordsViewedHistory)
+                }))
+                Toggle("Record recently viewed words",isOn:Binding(get:{vm.recordsViewedHistory},set:{
+                    vm.setHistoryRecording(searches:vm.recordsSearchHistory,viewed:$0)
+                }))
+                Button("Clear recent searches",role:.destructive) { historyToClear = "searches"; confirm = true }.disabled(vm.recentSearches.isEmpty)
+                Button("Clear recently viewed words",role:.destructive) { historyToClear = "viewed words"; confirm = true }.disabled(vm.recentlyViewedIds.isEmpty)
+                Button("Clear both discovery histories",role:.destructive) { historyToClear = "dictionary activity"; confirm = true }
+                    .disabled(vm.recentSearches.isEmpty && vm.recentlyViewedIds.isEmpty)
+                    .confirmationDialog("Clear " + historyToClear + "?",isPresented:$confirm) {
+                        Button("Clear",role:.destructive) {
+                            if historyToClear != "viewed words" { vm.clearRecentSearches() }
+                            if historyToClear != "searches" { vm.clearViewedHistory() }
+                        }
+                        Button("Cancel",role:.cancel) {}
+                    } message: { Text("Only the selected discovery history is removed. Saved records, translation history and study progress remain unchanged.") }
             case 5:
                 Text("Keep a private copy of your work outside this device. Backups are local files you choose to create; no account or cloud service is connected.").font(.lexiconLong(16))
                 Text("Your notebook").font(.lexiconDisplay(23))

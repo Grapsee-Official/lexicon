@@ -169,6 +169,8 @@ final class LexiconViewModel: ObservableObject {
     @Published var favoriteWordIds: [String] = ["serendipity", "solitude", "wanderlust", "eloquence"]
     @Published var recentSearches: [String] = []
     @Published private(set) var recentSearchDates: [String: Date] = [:]
+    @Published private(set) var recordsSearchHistory = true
+    @Published private(set) var recordsViewedHistory = true
     @Published var popularSearches: [String] = ["serendipity", "eloquence", "nostalgia", "tranquility", "wanderlust"]
     @Published var bookmarkedArticleIds: Set<String> =
         Set(UserDefaults.standard.stringArray(forKey: "lexicon.articleBookmarks") ?? [])
@@ -425,10 +427,12 @@ final class LexiconViewModel: ObservableObject {
         if let collection { collectionFilter = collection }
         if let w = word ?? (target == .wordOfTheDay ? LexiconData.featuredWord() : nil) {
             detailWord = w
-            recentlyViewedIds = Array(([w.id] + recentlyViewedIds.filter { $0 != w.id }).prefix(8))
-            recentlyViewedDates[w.id] = Date()
-            recentlyViewedDates = recentlyViewedDates.filter { recentlyViewedIds.contains($0.key) }
-            persistViewed()
+            if recordsViewedHistory {
+                recentlyViewedIds = Array(([w.id] + recentlyViewedIds.filter { $0 != w.id }).prefix(8))
+                recentlyViewedDates[w.id] = Date()
+                recentlyViewedDates = recentlyViewedDates.filter { recentlyViewedIds.contains($0.key) }
+                persistViewed()
+            }
         }
         detailExpanded36 = expand36
         activeTab = nextTab
@@ -1124,7 +1128,7 @@ final class LexiconViewModel: ObservableObject {
 
     func addRecentSearch(_ q: String) {
         let trimmed = q.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard recordsSearchHistory,!trimmed.isEmpty else { return }
         let lower = trimmed.lowercased()
         let filtered = recentSearches.filter { $0.lowercased() != lower }
         recentSearches = Array(([trimmed] + filtered).prefix(8))
@@ -1139,6 +1143,18 @@ final class LexiconViewModel: ObservableObject {
     func forgetViewedWord(_ id:String) {
         recentlyViewedIds.removeAll { $0 == id }
         recentlyViewedDates.removeValue(forKey: id)
+        persistViewed()
+    }
+
+    func setHistoryRecording(searches:Bool,viewed:Bool) {
+        recordsSearchHistory = searches; recordsViewedHistory = viewed
+        UserDefaults.standard.set(searches,forKey:"lexora.record-search-history")
+        UserDefaults.standard.set(viewed,forKey:"lexora.record-viewed-history")
+    }
+
+    func clearViewedHistory() {
+        recentlyViewedIds = []
+        recentlyViewedDates = [:]
         persistViewed()
     }
 
@@ -1232,6 +1248,8 @@ final class LexiconViewModel: ObservableObject {
 
     private func loadPersisted() {
         let defaults = UserDefaults.standard
+        recordsSearchHistory = defaults.object(forKey:"lexora.record-search-history") as? Bool ?? true
+        recordsViewedHistory = defaults.object(forKey:"lexora.record-viewed-history") as? Bool ?? true
         if let saved = defaults.array(forKey: savedKey) as? [String] {
             savedWordIds = saved
         }

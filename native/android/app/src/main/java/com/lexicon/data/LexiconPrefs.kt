@@ -45,6 +45,12 @@ class LexiconPrefs(context: Context) {
         }.toMap()
     }.getOrDefault(emptyMap())
 
+    fun recordsSearchHistory(): Boolean = sp.getBoolean("record_search_history",true)
+    fun recordsViewedHistory(): Boolean = sp.getBoolean("record_viewed_history",true)
+    fun saveHistoryPreferences(searches:Boolean,viewed:Boolean) {
+        sp.edit().putBoolean("record_search_history",searches).putBoolean("record_viewed_history",viewed).apply()
+    }
+
     fun loadSearchDates(): Map<String,Long> = activityDates("recent_search_dates")
     fun loadViewedDates(): Map<String,Long> = activityDates("viewed_word_dates")
 

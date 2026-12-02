@@ -71,6 +71,8 @@ data class LexiconUiState(
     val favoriteWordIds: List<String> = listOf("serendipity", "solitude", "wanderlust", "eloquence"),
     val recentSearches: List<String> = emptyList(),
     val recentSearchDates: Map<String,Long> = emptyMap(),
+    val recordsSearchHistory: Boolean = true,
+    val recordsViewedHistory: Boolean = true,
     val popularSearches: List<String> = listOf("serendipity", "eloquence", "nostalgia", "tranquility", "wanderlust"),
     val bookmarkedArticleIds: Set<String> = emptySet(),
     val recentlyViewedIds: List<String> = emptyList(),
@@ -180,6 +182,8 @@ class LexiconViewModel : ViewModel() {
                     recentSearches = if (store.hasRecentSearches) recent else s.recentSearches,
                     recentlyViewedIds = store.loadViewedIds() ?: s.recentlyViewedIds,
                     recentSearchDates = store.loadSearchDates().filterKeys { it in recent },
+                    recordsSearchHistory = store.recordsSearchHistory(),
+                    recordsViewedHistory = store.recordsViewedHistory(),
                     recentlyViewedDates = store.loadViewedDates().filterKeys { it in store.loadViewedIds().orEmpty() },
                     favoriteWordIds = store.loadFavoriteIds() ?: s.favoriteWordIds,
                     bookmarkedArticleIds = store.loadArticleBookmarks(),
@@ -270,7 +274,7 @@ class LexiconViewModel : ViewModel() {
                 ScreenRoute.MORE -> TabKey.MORE
             }
             val resolvedWord = word ?: if (to == ScreenRoute.WORD_OF_THE_DAY) LexiconData.featuredWord() else s.detailWord
-            val viewedWord = word ?: if (to == ScreenRoute.WORD_OF_THE_DAY) resolvedWord else null
+            val viewedWord = if (!s.recordsViewedHistory) null else word ?: if (to == ScreenRoute.WORD_OF_THE_DAY) resolvedWord else null
             val nextViewed = if (viewedWord != null) {
                 (listOf(viewedWord.id) + s.recentlyViewedIds.filter { it != viewedWord.id }).take(8)
             } else s.recentlyViewedIds
@@ -1011,7 +1015,7 @@ class LexiconViewModel : ViewModel() {
 
     fun addRecentSearch(query: String) {
         val trimmed = query.trim()
-        if (trimmed.isEmpty()) return
+        if (trimmed.isEmpty() || !_uiState.value.recordsSearchHistory) return
         _uiState.update { s ->
             val next = (listOf(trimmed) + s.recentSearches.filter {
                 !it.equals(trimmed, ignoreCase = true)
@@ -1032,6 +1036,16 @@ class LexiconViewModel : ViewModel() {
         _uiState.update { s -> s.copy(recentlyViewedIds = s.recentlyViewedIds.filterNot { it == id },recentlyViewedDates = s.recentlyViewedDates - id) }
         val current = _uiState.value
         prefs?.saveViewedIds(current.recentlyViewedIds,current.recentlyViewedDates)
+    }
+
+    fun setHistoryRecording(searches:Boolean,viewed:Boolean) {
+        _uiState.update { it.copy(recordsSearchHistory = searches,recordsViewedHistory = viewed) }
+        prefs?.saveHistoryPreferences(searches,viewed)
+    }
+
+    fun clearViewedHistory() {
+        _uiState.update { it.copy(recentlyViewedIds = emptyList(),recentlyViewedDates = emptyMap()) }
+        prefs?.saveViewedIds(emptyList(),emptyMap())
     }
 
     fun clearRecentSearches() {
