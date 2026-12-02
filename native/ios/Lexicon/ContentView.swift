@@ -388,6 +388,7 @@ private struct ChildReadingScreen: View {
             case 5: return "Parallel Reading"
             case 6: return "Highlights & Reading Notes"
             case 7: return "Reading Preferences"
+            case 8: return "Search Within a Volume"
             default: return "Reading Library"
             }
         case .writingStudio:
@@ -411,6 +412,7 @@ private struct ChildReadingScreen: View {
             case 7: return "Bilingual Document Reader"
             case 8: return "Manuscript Annotations"
             case 9: return "Passage Translation"
+            case 10: return "Search Bilingual Manuscript"
             case 4: return "Translation History"
             case 5: return "Selected Text Companion"
             case 6: return "Share to Lexora"
@@ -698,7 +700,7 @@ private struct ChildReadingScreen: View {
             if page.index == 0 { TranslationStudioForm(initialText: page.key, pageId: pageId, initialSource: page.sourceCode) }
             else if page.index == 3 { DocumentTranslationForm(route: page) }
             else if page.index == 9 { DevicePassageTranslationPage(route: page) }
-            else if (7...8).contains(page.index) { BilingualDocumentReader(route: page) }
+            else if (7...8).contains(page.index) || page.index == 10 { BilingualDocumentReader(route: page) }
             else if page.index == 4 { TranslationHistoryForm() }
             else if page.index == 6 { ShareInboxForm(route: page,pageId: pageId) }
             else if page.index == 5 { SelectedTextCompanionForm(route: page,pageId: pageId) }

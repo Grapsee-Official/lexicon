@@ -188,6 +188,7 @@ internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, in
                     }
                 }
             }
+            LocalLanguageSuggestions(draft,languages,ink,onSelect=::chooseSource)
             if (source.isNotBlank()) InterpreterMicrophone(source, ::changeText)
             else ChildParagraph("Choose a source language to use the microphone.", ink)
             TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 1)) }) { Text("Camera / scan") }
@@ -1104,6 +1105,12 @@ internal fun BilingualDocumentReader(vm: LexiconViewModel, route: ChildPage, ink
             LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) }).distinctBy { it.code }
     }
     fun languageName(code: String) = languages.firstOrNull { it.code == code }?.name ?: "Unspecified language"
+    if(route.index == 10){
+        ManuscriptTextSearch(doc.sections,doc.translatedSections,ink,accent,"Leaf"){index ->
+            vm.editManuscript(id){it.copy(position=index)};vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,id,7))
+        }
+        return
+    }
     if (route.index == 8) {
         ManuscriptAnnotations(vm, doc, position, languageName(doc.target), ink, accent, card, rule)
         return
@@ -1132,6 +1139,7 @@ internal fun BilingualDocumentReader(vm: LexiconViewModel, route: ChildPage, ink
         Text("THE READING ROOM", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.3.sp)
         Text(doc.name, fontFamily = DisplayFontFamily, fontSize = 24.sp, color = ink)
         ManuscriptKeepControls(vm, doc.id, ink)
+        OutlinedButton(onClick={vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,id,10))},modifier=Modifier.fillMaxWidth()){Text("Search original and translated leaves")}
         Text("Leaf " + (position + 1) + " of " + doc.sections.size + " · " + doc.translatedSections.size + " supplied translations",
             color = accent, fontSize = 13.sp)
         androidx.compose.material3.LinearProgressIndicator(progress = (position + 1).toFloat() / doc.sections.size, modifier = Modifier.fillMaxWidth())

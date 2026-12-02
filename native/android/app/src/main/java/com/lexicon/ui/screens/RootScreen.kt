@@ -286,6 +286,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             5 -> "Parallel Reading"
             6 -> "Highlights & Reading Notes"
             7 -> "Reading Preferences"
+            8 -> "Search Within a Volume"
             else -> "Reading Library"
         }
         ChildKind.WRITING_STUDIO -> when (page.index) {
@@ -307,6 +308,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             7 -> "Bilingual Document Reader"
             8 -> "Manuscript Annotations"
             9 -> "Passage Translation"
+            10 -> "Search Bilingual Manuscript"
             4 -> "Translation History"
             5 -> "Selected Text Companion"
             6 -> "Share to Lexora"
@@ -1050,7 +1052,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 item { DocumentTranslationForm(vm, page, ink, accent, card, rule) }
             } else if (page.index == 9) {
                 item { DevicePassageTranslationForm(vm, page, ink, accent, card, rule) }
-            } else if (page.index in 7..8) {
+            } else if (page.index in 7..8 || page.index == 10) {
                 item { BilingualDocumentReader(vm, page, ink, accent, card, rule) }
             } else if (page.index != 0) {
                 item { ScanTranslationForm(vm, page, ink, accent, card, rule) }

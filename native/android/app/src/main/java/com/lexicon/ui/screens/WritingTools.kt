@@ -160,6 +160,7 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
         Text("AN OPEN MANUSCRIPT",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         ChildParagraph(if (dirty) "Unsaved changes · Save your manuscript before leaving the desk." else "Saved manuscript",ink)
         StudioLanguagePicker("Writing language",languages.firstOrNull { it.code == language }?.name ?: "Unspecified",languages,"",ink,accent) { language = it }
+        LocalLanguageSuggestions(field.text,languages,ink){language=it}
         Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(title,{ title = draftPrefix(it,160) },label = { Text("Manuscript title") },singleLine = true,

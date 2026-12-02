@@ -67,6 +67,7 @@ struct WritingDraftForm: View {
                 Text("AN OPEN MANUSCRIPT").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
                 Text(dirty ? "Unsaved changes · Save your manuscript before leaving the desk." : "Saved manuscript").font(.lexiconLong(14))
                 languageMenu
+                LocalLanguageSuggestions(text:session.body,languages:languages){session.language=$0}
                 manuscript
                 fileImportControls
                 Button("Save manuscript") { _ = save() }.buttonStyle(.borderedProminent).disabled(!nonempty && session.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)

@@ -6,12 +6,12 @@ import PDFKit
 import Vision
 import ZIPFoundation
 
-private struct ReadingLanguageHypothesis: Identifiable {
+struct ReadingLanguageHypothesis: Identifiable {
     let code:String
     let confidence:Double
     var id:String { code }
 }
-private func readingLanguageHypotheses(_ text:String) -> [ReadingLanguageHypothesis] {
+func readingLanguageHypotheses(_ text:String) -> [ReadingLanguageHypothesis] {
     let sample=boundedEditorText(text,limit:4000)
     guard sample.unicodeScalars.filter({CharacterSet.letters.contains($0)}).count >= 40 else { return [] }
     let recognizer=NLLanguageRecognizer()
@@ -261,7 +261,7 @@ struct ReadingLibraryForm: View {
     private var shelf: some View {
         let needle = shelfQuery.trimmingCharacters(in:.whitespacesAndNewlines)
         let filtered = books.filter { book in
-            (needle.isEmpty || book.title.localizedCaseInsensitiveContains(needle)) &&
+            (needle.isEmpty || book.title.localizedCaseInsensitiveContains(needle) || (book.author ?? "").localizedCaseInsensitiveContains(needle)) &&
             (shelfLanguage.isEmpty || book.language == shelfLanguage) &&
             (shelfFilter != "Recently opened" || book.opened != nil) &&
             (shelfFilter != "Bookmarked" || !book.bookmarks.isEmpty)
@@ -275,7 +275,7 @@ struct ReadingLibraryForm: View {
             Text("Volumes waiting to be opened").font(.lexiconDisplay(26))
             Text("Return to your own books, revisit a marked passage, or bring a new manuscript into your library.").font(.lexiconLong(16))
             Button("Bring a book or document") { vm.openChild(ChildPage(kind:.readingLibrary,index:1)) }.buttonStyle(.borderedProminent)
-            TextField("Find a volume",text:$shelfQuery).textFieldStyle(.roundedBorder)
+            TextField("Find title or author",text:$shelfQuery).textFieldStyle(.roundedBorder)
             Picker("Shelf",selection:$shelfFilter) { ForEach(["All books","Recently opened","Bookmarked"],id:\.self) { Text($0).tag($0) } }.pickerStyle(.menu)
             Picker("Language",selection:$shelfLanguage) {
                 Text("All languages").tag("")
@@ -311,7 +311,9 @@ struct ReadingLibraryForm: View {
         let position = min(max(book.position, 0), sections.count - 1)
         Text(book.title).font(.lexiconDisplay(23))
         Text("Section \(position + 1) of \(sections.count)").font(.lexiconBody(13))
-        if route.index == 6 {
+        if route.index == 8 {
+            ManuscriptTextSearch(original:sections,translations:[:],leafName:"Section"){index in update(book,position:index);open(book,index:3)}
+        } else if route.index == 6 {
             sectionNotes(book, position: position)
         } else if route.index == 2 {
             volumeRecord(book,position:position)
@@ -345,6 +347,7 @@ struct ReadingLibraryForm: View {
             }
             ProgressView(value:Double(position+1),total:Double(sections.count)).tint(p.primary)
             Button("Reading settings") { vm.openChild(ChildPage(kind:.readingLibrary,index:7)) }
+            Button("Search inside this volume"){open(book,index:8)}
             let colors = readerColors(readerTheme,fallbackInk:p.foreground,fallbackPaper:.clear)
             VStack(alignment:.leading,spacing:8) {
                 if showLanguage {
@@ -417,6 +420,7 @@ struct ReadingLibraryForm: View {
             Button("Open selected section") {
                 if let jump { update(book,position:jump-1); open(book,index:3) }
             }.buttonStyle(.bordered).disabled(jump == nil)
+            Button("Search inside this volume"){open(book,index:8)}.buttonStyle(.bordered)
             Text("Opening passage").font(.lexiconDisplay(22))
             Text(String(sections.first?.prefix(480) ?? "")).font(.lexiconLong(16)).textSelection(.enabled)
             Button(editingMetadata ? "Cancel metadata edits" : "Edit volume record") {
@@ -1418,4 +1422,106 @@ private func extractReadingPackage(_ bytes:Data,epub:Bool) throws -> ImportedRea
         return ImportedReadingText(text:text,description:epub ? "EPUB · linear spine text · review reading order" : "DOCX · main document text · formatting and revisions omitted")
     } catch let error as ReadingImportFailure { throw error }
     catch { throw invalidReadingPackage() }
+}
+
+
+/// Explicit local language identification; results never change the manuscript automatically.
+struct LocalLanguageSuggestions:View {
+    let text:String
+    let languages:[StudioLanguage]
+    var enabled=true
+    let onSelect:(String)->Void
+    @State private var request=0
+    @State private var suggestions:[ReadingLanguageHypothesis]?
+    @State private var busy=false
+    private var eligible:Bool {
+        boundedEditorText(text,limit:4000).unicodeScalars.filter{CharacterSet.letters.contains($0)}.count>=40
+    }
+    var body:some View {
+        VStack(alignment:.leading,spacing:6) {
+            if eligible {
+                Button("Suggest source language on this device"){request+=1}.disabled(!enabled || busy)
+                if busy{ProgressView("Reading language…")}
+                if let suggestions {
+                    if suggestions.isEmpty{Text("No reliable language suggestion. Choose manually.").font(.lexiconLong(14))}
+                    else {
+                        Text("Model estimates from up to 4,000 text units. Confirm the language yourself.").font(.lexiconLong(14))
+                        ForEach(suggestions){row in
+                            let choice=languages.first{$0.code.caseInsensitiveCompare(row.code) == .orderedSame}
+                            let label=choice?.name ?? Locale.current.localizedString(forLanguageCode:row.code) ?? row.code
+                            Button(label+" · \(Int(row.confidence*100))% model confidence"+(choice == nil ? " · Not listed" : "")){
+                                if let choice{onSelect(choice.code)}
+                                self.suggestions=nil;request=0
+                            }.disabled(!enabled || choice == nil)
+                        }
+                    }
+                }
+            }
+        }.onChange(of:text){_ in request=0;suggestions=nil;busy=false}
+            .task(id:request){
+                guard request>0,enabled else{return}
+                let sample=text
+                busy=true;suggestions=nil
+                let result=await Task.detached(priority:.userInitiated){readingLanguageHypotheses(sample)}.value
+                guard !Task.isCancelled else{return}
+                busy=false;suggestions=result
+            }
+    }
+}
+
+struct ManuscriptTextSearch:View {
+    let original:[String]
+    let translations:[Int:String]
+    let leafName:String
+    let onOpen:(Int)->Void
+    @Environment(\.colorScheme) private var scheme
+    @State private var query=""
+    @State private var scope="Original"
+    @State private var limit=25
+    private struct Match:Identifiable {
+        let id:Int
+        let excerpt:String
+    }
+    private func excerpt(_ value:String,_ needle:String)->String?{
+        guard let range=value.range(of:needle,options:.caseInsensitive) else{return nil}
+        let start=value.index(range.lowerBound,offsetBy:-55,limitedBy:value.startIndex) ?? value.startIndex
+        let end=value.index(range.upperBound,offsetBy:100,limitedBy:value.endIndex) ?? value.endIndex
+        return (start>value.startIndex ? "…" : "")+String(value[start..<end])+(end<value.endIndex ? "…" : "")
+    }
+    private var matches:[Match] {
+        let needle=query.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !needle.isEmpty else{return []}
+        return original.indices.compactMap{index in
+            if scope != "Translation",let text=excerpt(original[index],needle){return Match(id:index,excerpt:text)}
+            if scope != "Original",let translation=translations[index],let text=excerpt(translation,needle){return Match(id:index,excerpt:text)}
+            return nil
+        }
+    }
+    var body:some View {
+        let p=lexiconPalette(scheme)
+        VStack(alignment:.leading,spacing:8){
+            Text("An index of the leaves").font(.lexiconDisplay(24))
+            Text("Search the stored text within each reading section. Select a result to open that exact section.").font(.lexiconLong(15))
+            TextField("Find a word or passage",text:Binding(get:{query},set:{query=boundedEditorText($0,limit:160);limit=25})).textFieldStyle(.roundedBorder)
+            if !translations.isEmpty{
+                Picker("Search in",selection:Binding(get:{scope},set:{scope=$0;limit=25})){
+                    ForEach(["Original","Translation","Both"],id:\.self){Text($0).tag($0)}
+                }.pickerStyle(.menu)
+            }
+            if !query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty{
+                let rows=matches
+                Text("\(rows.count) matching \(leafName.lowercased())s").font(.lexiconLong(15))
+                ForEach(Array(rows.prefix(limit))){row in
+                    Button{onOpen(row.id)}label:{
+                        VStack(alignment:.leading,spacing:4){
+                            Text("\(leafName) \(row.id+1)").font(.lexiconDisplay(18)).foregroundStyle(p.accent)
+                            Text(row.excerpt).font(.lexiconLong(15)).foregroundStyle(p.foreground)
+                        }.frame(maxWidth:.infinity,alignment:.leading)
+                    }.buttonStyle(.bordered)
+                }
+                if rows.count>limit{Button("Show more results"){limit+=25}}
+                if rows.isEmpty{Text("No matching text in the chosen leaves.").font(.lexiconLong(15))}
+            }
+        }.foregroundStyle(p.foreground).tint(p.primary)
+    }
 }

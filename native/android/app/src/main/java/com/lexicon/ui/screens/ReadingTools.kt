@@ -66,7 +66,7 @@ import com.lexicon.data.readingDocumentMimeTypes
 import com.lexicon.data.DocumentImportFailure
 
 /** Deliberately bounded, optional local language identification; a hypothesis never changes metadata automatically. */
-private suspend fun readingLanguageHypotheses(text:String):List<Pair<String,Float>> {
+internal suspend fun readingLanguageHypotheses(text:String):List<Pair<String,Float>> {
     val sample=text.take(4000).let { if(it.lastOrNull()?.isHighSurrogate()==true) it.dropLast(1) else it }
     if(sample.count { it.isLetter() } < 40) return emptyList()
     val client=LanguageIdentification.getClient(LanguageIdentificationOptions.Builder().setConfidenceThreshold(0.20f).build())
@@ -221,14 +221,14 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                     Text("Volumes waiting to be opened",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
                     ChildParagraph("Return to your own books, revisit a marked passage, or bring a new manuscript into your library.",ink)
                     Button(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 1)) },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Bring a book or document") }
-                    OutlinedTextField(shelfQuery,{ shelfQuery = it.take(160) },label = { Text("Find a volume") },singleLine = true,modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(shelfQuery,{ shelfQuery = it.take(160) },label = { Text("Find title or author") },singleLine = true,modifier = Modifier.fillMaxWidth())
                     StudioLanguagePicker("Shelf",shelfFilter,listOf("All books","Recently opened","Bookmarked").map { StudioLanguage(it,it) },"",ink,accent) { shelfFilter = it }
                     StudioLanguagePicker("Language",languages.firstOrNull { it.code == shelfLanguage }?.name ?: "All languages",languages,"All languages",ink,accent) { shelfLanguage = it }
                     val books = store.getStringSet("books",emptySet()).orEmpty().mapNotNull { key ->
                         if (!key.matches(Regex("[0-9a-f-]{36}"))) null
                         else store.getString(key + ":title",null)?.let { key to it }
                     }.filter { (key,name) ->
-                        name.contains(shelfQuery.trim(),true) &&
+                        (name.contains(shelfQuery.trim(),true) || store.getString(key + ":author","").orEmpty().contains(shelfQuery.trim(),true)) &&
                         (shelfLanguage.isEmpty() || store.getString(key + ":language","") == shelfLanguage) &&
                         (shelfFilter != "Recently opened" || store.getLong(key + ":opened",0) > 0) &&
                         (shelfFilter != "Bookmarked" || store.getStringSet(key + ":marks",emptySet()).orEmpty().isNotEmpty())
@@ -354,7 +354,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                     }
                     if (busy) { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()); ChildParagraph("Preparing your reading copy…",ink) }
                     if (message.isNotEmpty()) ChildParagraph(message,ink)
-                    ChildParagraph("PDFs are read using local Latin-script OCR, not exact embedded-text extraction. Review the reading text for errors; layout and pages are not preserved. EPUB, DOCX and protected files are not supported.",ink)
+                    ChildParagraph("PDFs are read using local Latin-script OCR. Unprotected EPUB and DOCX supply extracted main text. Review the reading order and characters; original layout is not retained.",ink)
                 }
             }
             else -> if (id == null || title == null || sections.isEmpty()) {
@@ -372,7 +372,9 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                 val volumeTitle = title ?: "Untitled volume"
                 Text(volumeTitle, color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
                 ChildParagraph("Section ${position + 1} of ${sections.size}", ink)
-                if (route.index == 6) {
+                if (route.index == 8) {
+                    ManuscriptTextSearch(sections,emptyMap(),ink,accent,"Section") { selected -> move(selected); vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,3)) }
+                } else if (route.index == 6) {
                     BookPassageNotes(vm, id, volumeTitle, sections, store, ink, accent, card, rule, bookLanguage)
                 } else if (route.index == 2) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -417,6 +419,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                         OutlinedTextField(jumpQuery,{ jumpQuery = it.filter { c -> c in '0'..'9' }.take(7) },label = { Text("Go to section (1–" + sections.size + ")") },singleLine = true,modifier = Modifier.fillMaxWidth())
                         val jump = jumpQuery.toIntOrNull()?.takeIf { it in 1..sections.size }
                         OutlinedButton(enabled = jump != null,onClick = { jump?.let { move(it-1); vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,3)) } },modifier = Modifier.fillMaxWidth()) { Text("Open selected section") }
+                        OutlinedButton(onClick={vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,8))},modifier=Modifier.fillMaxWidth()){Text("Search inside this volume")}
                         Text("Opening passage",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
                         SelectionContainer { ChildParagraph(sections.first().take(480),ink) }
                         TextButton(onClick = { importTitle = volumeTitle; importAuthor = author; importLanguage = bookLanguage; editingMetadata = !editingMetadata }) { Text(if (editingMetadata) "Cancel metadata edits" else "Edit volume record") }
@@ -476,6 +479,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                                     fontSize = if (largeType) 23.sp else 18.sp,
                                     lineHeight = ((if (largeType) 34 else 28) + if (openLineSpacing) 6 else 0).sp))
                         }
+                        TextButton(onClick={vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,8))}){Text("Search inside this volume")}
                         if (selected.isNotBlank()) {
                             Text("In the margin",color = accent,fontFamily = DisplayFontFamily,fontSize = 20.sp)
                             ChildParagraph(selected.take(120) + if (selected.length > 120) "…" else "",ink)
@@ -976,4 +980,87 @@ private fun BookPassageNotes(vm: LexiconViewModel, id: String, title: String, se
             else status = "Could not remove the highlight."
             pendingHighlight = null
         }) { Text("Remove") } },dismissButton = { TextButton(onClick = { pendingHighlight = null }) { Text("Cancel") } })
+}
+
+
+/** Shared, explicit local language identification. Never overwrites a language or sends text away. */
+@Composable
+internal fun LocalLanguageSuggestions(text:String,languages:List<StudioLanguage>,ink:Color,enabled:Boolean=true,onSelect:(String)->Unit) {
+    var request by remember(text) { mutableStateOf(0) }
+    var busy by remember(text) { mutableStateOf(false) }
+    var suggestions by remember(text) { mutableStateOf<List<Pair<String,Float>>?>(null) }
+    val sample=text.take(4000)
+    val eligible=sample.count{it.isLetter()}>=40
+    androidx.compose.runtime.LaunchedEffect(text,request,enabled) {
+        if(request==0 || !enabled)return@LaunchedEffect
+        busy=true
+        suggestions=null
+        try{suggestions=readingLanguageHypotheses(text)}
+        catch(e:kotlinx.coroutines.CancellationException){throw e}
+        catch(_:Exception){suggestions=emptyList()}
+        finally{busy=false}
+    }
+    if(eligible){
+        TextButton(enabled=enabled && !busy,onClick={request++}){Text("Suggest source language on this device")}
+        if(busy)androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+        suggestions?.let { rows ->
+            if(rows.isEmpty())ChildParagraph("No reliable language suggestion. Choose manually.",ink)
+            else {
+                ChildParagraph("Model estimates from up to 4,000 text units. Confirm the language yourself.",ink)
+                rows.forEach{(code,confidence)->
+                    val choice=languages.firstOrNull{it.code.equals(code,true)}
+                    val label=choice?.name ?: java.util.Locale.forLanguageTag(code).getDisplayLanguage().ifBlank{code}
+                    TextButton(enabled=enabled && choice!=null,onClick={choice?.let{onSelect(it.code)};suggestions=null;request=0}){
+                        Text(label+" · "+(confidence*100).toInt()+"% model confidence"+if(choice==null)" · Not listed" else "")
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Search actual stored text; each result links to the existing section, never a fabricated page. */
+@Composable
+internal fun ManuscriptTextSearch(original:List<String>,translations:Map<Int,String>,ink:Color,accent:Color,leafName:String,onOpen:(Int)->Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var scope by rememberSaveable { mutableStateOf("Original") }
+    var limit by rememberSaveable { mutableStateOf(25) }
+    val needle=query.trim()
+    val matches=remember(original,translations,needle,scope) {
+        if(needle.isEmpty())emptyList()
+        else original.indices.mapNotNull { index ->
+            val source=original[index]
+            val target=translations[index].orEmpty()
+            val first=if(scope!="Translation")source.indexOf(needle,ignoreCase=true) else -1
+            val second=if(scope!="Original")target.indexOf(needle,ignoreCase=true) else -1
+            when {
+                first>=0 -> Triple(index,source,first)
+                second>=0 -> Triple(index,target,second)
+                else -> null
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Text("An index of the leaves",color=ink,fontFamily=DisplayFontFamily,fontSize=24.sp)
+        ChildParagraph("Search the stored text within each reading section. Select a result to open that exact section.",ink)
+        OutlinedTextField(query,{query=it.take(160).let{v->if(v.lastOrNull()?.isHighSurrogate()==true)v.dropLast(1) else v};limit=25},
+            label={Text("Find a word or passage")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        if(translations.isNotEmpty())StudioLanguagePicker("Search in",scope,listOf("Original","Translation","Both").map{StudioLanguage(it,it)},"",ink,accent){scope=it;limit=25}
+        if(needle.isNotEmpty()){
+            ChildParagraph(matches.size.toString()+" matching "+leafName.lowercase()+"s",ink)
+            matches.take(limit).forEach{(index,value,offset)->
+                val start=(offset-55).coerceAtLeast(0).let{if(it>0 && value[it].isLowSurrogate())it-1 else it}
+                val end=(offset+needle.length+100).coerceAtMost(value.length).let{if(it<value.length && value[it].isLowSurrogate())it+1 else it}
+                val excerpt=(if(start>0)"…" else "")+value.substring(start,end)+(if(end<value.length)"…" else "")
+                OutlinedButton(onClick={onOpen(index)},modifier=Modifier.fillMaxWidth()){
+                    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        Text(leafName+" "+(index+1),color=accent,fontFamily=DisplayFontFamily,fontSize=18.sp)
+                        ChildParagraph(excerpt,ink)
+                    }
+                }
+            }
+            if(matches.size>limit)TextButton(onClick={limit+=25}){Text("Show more results")}
+            if(matches.isEmpty())ChildParagraph("No matching text in the chosen leaves.",ink)
+        }
+    }
 }

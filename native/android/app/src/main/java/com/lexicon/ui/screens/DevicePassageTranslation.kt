@@ -169,6 +169,7 @@ internal fun DevicePassageTranslationForm(vm: LexiconViewModel, route: ChildPage
         OutlinedTextField(draft, { draft = bounded(it); result = ""; message = "" }, enabled = !busy,
             label = { Text("Original passage") }, minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth(),
             supportingText = { Text(draft.length.toString() + " / 4096 text units") })
+        LocalLanguageSuggestions(draft,languages,ink,enabled=!busy){code -> source=code;ready=false;result="";message=""}
         if (route.key.length > 4096) ChildParagraph("Only the first 4096 text units were brought to this desk.", ink)
         ChildParagraph(when {
             Build.VERSION.SDK_INT < 31 -> "System passage translation requires Android 12 or newer."

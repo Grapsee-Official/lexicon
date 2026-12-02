@@ -78,6 +78,9 @@ struct TranslationStudioForm: View {
                         clearButton
                     }
                 }.buttonStyle(.borderless)
+                LocalLanguageSuggestions(text:session.draft,languages:languages){code in
+                    session.source=code;if session.target==code{session.target=""};clearLookup()
+                }
                 if session.source.isEmpty {
                     Text("Choose a source language to use the microphone.").font(.lexiconLong(13)).foregroundStyle(p.mutedForeground)
                 } else {
@@ -1243,7 +1246,11 @@ struct BilingualDocumentReader: View {
     var body: some View {
         if let doc = vm.manuscripts.first(where: { $0.id == id }), !doc.sections.isEmpty {
             let index = min(max(doc.position, 0), doc.sections.count - 1)
-            if route.index == 8 {
+            if route.index == 10 {
+                ManuscriptTextSearch(original:doc.sections,translations:doc.translatedSections,leafName:"Leaf"){index in
+                    vm.editManuscript(id){$0.position=index};vm.openChild(ChildPage(kind:.translationStudio,key:id,index:7))
+                }
+            } else if route.index == 8 {
                 ManuscriptAnnotations(document: doc, position: index, targetName: name(doc.target))
             } else {
                 reader(doc, index: index)
@@ -1256,6 +1263,7 @@ struct BilingualDocumentReader: View {
             Text("THE READING ROOM").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text(doc.name).font(.lexiconDisplay(24))
             ManuscriptKeepControls(id: doc.id)
+            Button("Search original and translated leaves"){vm.openChild(ChildPage(kind:.translationStudio,key:id,index:10))}.buttonStyle(.bordered)
             Text("Leaf \(index + 1) of \(doc.sections.count) · \(doc.translatedSections.count) supplied translations").font(.lexiconBody(13)).foregroundStyle(p.accent)
             ProgressView(value: Double(index + 1), total: Double(doc.sections.count)).tint(p.primary)
             HStack {
@@ -2707,6 +2715,7 @@ private struct DevicePassageTranslationForm: View {
                     .accessibilityLabel("Original passage")
                 Text("\(draft.count) / 4096 characters").font(.lexiconBody(13))
             }.disabled(operation != nil)
+            LocalLanguageSuggestions(text:draft,languages:languages,enabled:operation==nil){code in source=code;reset()}
             if route.key.count > 4096 { Text("Only the first 4096 characters were brought to this desk.").font(.lexiconLong(14)) }
             Text(!valid ? "Choose two different languages." : installed ? "Installed on-device language pair is available." : downloadable ? "This pair needs language resources. Prepare it using Apple's system download prompt." : availability == nil ? "Checking system translation resources…" : "This language pair is not supported by the device translator.").font(.lexiconLong(15))
             if operation != nil {
