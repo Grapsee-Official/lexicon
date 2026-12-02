@@ -183,6 +183,42 @@ internal fun WordBuilderForm(vm:LexiconViewModel, initial:String, ink:Color,acce
 
 // Independent word-level review journal. Legacy ordered list progress is not a mastery score.
 internal data class RecallRecord(val attempts:Int,val recalled:Int,val interval:Int,val due:Long,val last:Long)
+private const val RECALL_BACKUP_LIMIT = 4 * 1024 * 1024
+private const val RECALL_RECORD_LIMIT = 10000
+private data class PortableRecall(val id:String,val attempts:Int,val recalled:Int,val interval:Int,val due:Long,val last:Long) {
+    fun valid():Boolean = id.isNotBlank() && id.length<=512 && '\u0000' !in id &&
+        attempts in 1..1000000 && recalled in 0..attempts && interval in 0..90 &&
+        last in 1L..253402300799999L && due in last..253402300799999L && due-last <= 90L*86400000
+    fun encoded() = listOf(attempts,recalled,interval,due,last).joinToString("|")
+}
+private fun encodeRecallArchive(rows:List<PortableRecall>):ByteArray {
+    require(rows.size in 1..RECALL_RECORD_LIMIT && rows.all { it.valid() } && rows.distinctBy { it.id }.size==rows.size)
+    val records=org.json.JSONArray()
+    rows.forEach { row -> records.put(org.json.JSONObject().put("id",row.id).put("attempts",row.attempts)
+        .put("recalled",row.recalled).put("interval",row.interval).put("due",row.due).put("last",row.last)) }
+    return org.json.JSONObject().put("format","lexora-recall").put("version",1).put("records",records)
+        .toString().toByteArray(Charsets.UTF_8).also { require(it.size<=RECALL_BACKUP_LIMIT) }
+}
+private fun decodeRecallArchive(data:ByteArray):List<PortableRecall> {
+    require(data.size in 1..RECALL_BACKUP_LIMIT)
+    val json=org.json.JSONObject(Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(data)).toString())
+    require(json.getString("format")=="lexora-recall" && json.getInt("version")==1)
+    val records=json.getJSONArray("records")
+    require(records.length() in 1..RECALL_RECORD_LIMIT)
+    val rows=(0 until records.length()).map { index ->
+        val row=records.getJSONObject(index)
+        fun number(key:String):Long {
+            val value=row.get(key)
+            require(value is Int || value is Long)
+            return (value as Number).toLong()
+        }
+        fun small(key:String):Int = number(key).also { require(it in 0L..1000000L) }.toInt()
+        PortableRecall(row.get("id") as String,small("attempts"),small("recalled"),small("interval"),number("due"),number("last"))
+            .also { require(it.valid()) }
+    }
+    require(rows.distinctBy { it.id }.size==rows.size)
+    return rows
+}
 internal class RecallJournal(context:android.content.Context) {
     private val prefs = context.getSharedPreferences("learning_recall",android.content.Context.MODE_PRIVATE)
     fun record(id:String):RecallRecord? = prefs.getString("word:"+id,null)?.let { encoded ->
@@ -214,6 +250,31 @@ internal class RecallJournal(context:android.content.Context) {
         prefs.all.keys.filter { it.startsWith("day:") && it.substringAfter("day:").substringBefore(":") < cutoff }.forEach { edit.remove(it) }
         if (sessionKey != null && nextQueue != null) edit.putString(sessionKey,org.json.JSONArray(nextQueue).toString())
         return edit.commit()
+    }
+    internal fun backupBytes():ByteArray {
+        val keys=prefs.all.keys.filter { it.startsWith("word:") }.sorted()
+        require(keys.size in 1..RECALL_RECORD_LIMIT)
+        return encodeRecallArchive(keys.map { key ->
+            val id=key.removePrefix("word:")
+            val row=record(id) ?: error("Unreadable recall record")
+            PortableRecall(id,row.attempts,row.recalled,row.interval,row.due,row.last)
+        })
+    }
+    internal fun backupCount():Int = prefs.all.keys.count { it.startsWith("word:") }
+    private fun hasRecord(id:String):Boolean = prefs.contains("word:"+id)
+    internal fun previewBackup(data:ByteArray):Pair<Int,Int> {
+        val records=decodeRecallArchive(data)
+        return records.size to records.count { !hasRecord(it.id) }
+    }
+    internal fun restoreBackup(data:ByteArray):Int {
+        val records=decodeRecallArchive(data)
+        val missing=records.filter { !hasRecord(it.id) }
+        require(backupCount()+missing.size<=RECALL_RECORD_LIMIT)
+        if(missing.isEmpty()) return 0
+        val edit=prefs.edit()
+        missing.forEach { edit.putString("word:"+it.id,it.encoded()) }
+        check(edit.commit())
+        return missing.size
     }
     private fun dayKey(offset:Int):String {
         val date = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR,offset) }
@@ -1021,7 +1082,7 @@ internal fun WelcomeForm(vm:LexiconViewModel,mode:Int,ink:Color,accent:Color,car
 internal val settingsPageNames = listOf(
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
     "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
-    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage",
+    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup",
 )
 
 @Composable
@@ -1058,6 +1119,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
         9 -> TranslationMotif.quillInk
         10 -> TranslationMotif.rootHerbarium
         11 -> TranslationMotif.sealedVolume
+        12 -> TranslationMotif.memoryLeaf
         else -> TranslationMotif.quillInk
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1126,10 +1188,14 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
                 Text("Your vocabulary", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
                 ChildParagraph("Keep saved words, favourites, custom study lists and templates in a separate portable record.", ink)
                 Button(onClick = { navigate(ChildKind.SETTINGS, 10) }, modifier = Modifier.fillMaxWidth()) { Text("Open vocabulary backup") }
+                Text("Your learning journal",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+                ChildParagraph("Transfer recorded recall ratings and the next review dates without changing existing records.",ink)
+                Button(onClick = { navigate(ChildKind.SETTINGS, 12) },modifier = Modifier.fillMaxWidth()) { Text("Open learning journal backup") }
             }
             9 -> PortableNotesBackup(vm, ink)
             10 -> VocabularyBackup(vm, ink)
             11 -> ManuscriptStorage(vm, ink)
+            12 -> RecallBackupForm(ink)
             6 -> {
                 ChildParagraph("Word of the Day · 9:00 AM local time", ink)
                 Button(onClick = {
@@ -1803,4 +1869,80 @@ internal fun NotebookAttachmentDetail(vm: LexiconViewModel,noteId: String,attach
         }
         if (status.isNotBlank()) ChildParagraph(status,ink)
     }
+}
+
+
+@Composable
+private fun RecallBackupForm(ink:Color) {
+    val context=LocalContext.current
+    val journal=remember(context) { RecallJournal(context) }
+    val scope=rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var count by remember { mutableStateOf(journal.backupCount()) }
+    var status by rememberSaveable { mutableStateOf("") }
+    var payload by remember { mutableStateOf<ByteArray?>(null) }
+    var pending by remember { mutableStateOf<ByteArray?>(null) }
+    var preview by remember { mutableStateOf<Pair<Int,Int>?>(null) }
+    val exporter=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val data=payload
+        payload=null
+        if(uri==null) return@rememberLauncherForActivityResult
+        if(data==null){status="Export was interrupted. Start again.";return@rememberLauncherForActivityResult}
+        busy=true
+        scope.launch {
+            val success=withContext(Dispatchers.IO){runCatching {
+                context.contentResolver.openOutputStream(uri,"wt")?.use { it.write(data) } ?: error("No output stream")
+            }.isSuccess}
+            busy=false;status=if(success) "Learning journal backup saved." else "Could not write the backup file."
+        }
+    }
+    val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if(uri==null) return@rememberLauncherForActivityResult
+        busy=true;pending=null;preview=null;status=""
+        scope.launch {
+            val data=withContext(Dispatchers.IO){runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    val output=java.io.ByteArrayOutputStream()
+                    val buffer=ByteArray(8192)
+                    while(true) {
+                        val n=input.read(buffer)
+                        if(n<0) break
+                        require(output.size()+n<=RECALL_BACKUP_LIMIT)
+                        output.write(buffer,0,n)
+                    }
+                    output.toByteArray()
+                } ?: error("No readable stream")
+            }.getOrNull()}
+            busy=false
+            val summary=data?.let { runCatching { journal.previewBackup(it) }.getOrNull() }
+            if(summary==null) status="This is not a supported learning journal backup or exceeds its limits."
+            else {pending=data;preview=summary}
+        }
+    }
+    Text("A record of remembrance",color=ink,fontFamily=DisplayFontFamily,fontSize=25.sp)
+    ChildParagraph("Keep per-word self-assessed ratings, repetition intervals and review dates. This unencrypted file does not include study lists, daily activity totals, or unfinished review queues. Restore your vocabulary separately.",ink)
+    ChildParagraph("$count recorded words · up to 10,000 records and 4 MiB per file",ink)
+    Button(enabled=!busy && count>0,onClick={
+        val data=runCatching { journal.backupBytes() }.getOrNull()
+        if(data==null) status="The journal contains unreadable records or exceeds the backup limit. Existing data is unchanged."
+        else {payload=data;runCatching { exporter.launch("lexora-learning-journal.json") }.onFailure {payload=null;status="The document picker could not open."}}
+    },modifier=Modifier.fillMaxWidth()){Text("Export learning journal")}
+    OutlinedButton(enabled=!busy,onClick={
+        runCatching { importer.launch(arrayOf("application/json","text/plain")) }.onFailure{status="The document picker could not open."}
+    },modifier=Modifier.fillMaxWidth()){Text("Choose journal backup")}
+    if(busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+    preview?.let { (total,missing) ->
+        Text("Review the journal",color=ink,fontFamily=DisplayFontFamily,fontSize=22.sp)
+        ChildParagraph("$total records · $missing not already on this device. Existing records are never overwritten; dictionary references may remain unresolved until their catalogue is installed.",ink)
+        Button(enabled=!busy && missing>0,onClick={
+            val data=pending
+            if(data!=null) {
+                val result=runCatching { journal.restoreBackup(data) }
+                result.onSuccess { restored -> count=journal.backupCount();status="$restored missing records restored.";pending=null;preview=null }
+                    .onFailure {status="Restore failed. Check the journal size and available storage."}
+            }
+        },modifier=Modifier.fillMaxWidth()){Text("Restore missing ratings")}
+        TextButton(onClick={pending=null;preview=null}){Text("Discard backup preview")}
+    }
+    if(status.isNotBlank()) ChildParagraph(status,ink)
 }

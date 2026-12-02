@@ -166,6 +166,40 @@ struct RecallRecord: Codable {
     var due:Date
     var last:Date
 }
+private let recallBackupLimit = 4 * 1024 * 1024
+private let recallRecordLimit = 10000
+private struct PortableRecall: Codable {
+    let id:String
+    let attempts:Int
+    let recalled:Int
+    let interval:Int
+    let due:Int64
+    let last:Int64
+    var valid:Bool {
+        !id.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && id.utf16.count<=512 && !id.contains("\u{0}") &&
+        (1...1000000).contains(attempts) && (0...attempts).contains(recalled) && (0...90).contains(interval) &&
+        (1...253402300799999).contains(last) && due>=last && due<=253402300799999 && due-last<=90*86400000
+    }
+    var record:RecallRecord {
+        RecallRecord(attempts:attempts,recalled:recalled,interval:interval,due:Date(timeIntervalSince1970:Double(due)/1000),
+            last:Date(timeIntervalSince1970:Double(last)/1000))
+    }
+}
+private struct RecallArchive:Codable {
+    let format:String
+    let version:Int
+    let records:[PortableRecall]
+    var valid:Bool {
+        format=="lexora-recall" && version==1 && (1...recallRecordLimit).contains(records.count) &&
+        records.allSatisfy(\.valid) && Set(records.map(\.id)).count==records.count
+    }
+    static func decode(_ data:Data)throws->RecallArchive {
+        guard (1...recallBackupLimit).contains(data.count),let value=try? JSONDecoder().decode(Self.self,from:data),value.valid else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return value
+    }
+}
 enum RecallJournal {
     private static func key(_ id:String) -> String { "lexora.recall.word." + id }
     static func record(_ id:String) -> RecallRecord? {
@@ -173,6 +207,38 @@ enum RecallJournal {
               let row = try? JSONDecoder().decode(RecallRecord.self,from:data),
               row.attempts > 0, (0...row.attempts).contains(row.recalled), (0...90).contains(row.interval) else { return nil }
         return row
+    }
+    private static let wordPrefix = "lexora.recall.word."
+    static func backupCount()->Int { UserDefaults.standard.dictionaryRepresentation().keys.filter { $0.hasPrefix(wordPrefix) }.count }
+    static func backupBytes()throws->Data {
+        let ids=UserDefaults.standard.dictionaryRepresentation().keys.filter { $0.hasPrefix(wordPrefix) }.sorted().map { String($0.dropFirst(wordPrefix.count)) }
+        guard (1...recallRecordLimit).contains(ids.count) else {throw CocoaError(.fileWriteUnknown)}
+        let records=try ids.map { id -> PortableRecall in
+            guard let row=record(id) else {throw CocoaError(.fileReadCorruptFile)}
+            func millis(_ date:Date)throws->Int64 {
+                let value=(date.timeIntervalSince1970*1000).rounded()
+                guard value.isFinite,value>=1,value<=253402300799999 else {throw CocoaError(.fileReadCorruptFile)}
+                return Int64(value)
+            }
+            return try PortableRecall(id:id,attempts:row.attempts,recalled:row.recalled,interval:row.interval,due:millis(row.due),last:millis(row.last))
+        }
+        let archive=RecallArchive(format:"lexora-recall",version:1,records:records)
+        guard archive.valid else {throw CocoaError(.fileReadCorruptFile)}
+        let data=try JSONEncoder().encode(archive)
+        guard data.count<=recallBackupLimit else {throw CocoaError(.fileWriteUnknown)}
+        return data
+    }
+    static func previewBackup(_ data:Data)throws->(Int,Int) {
+        let rows=try RecallArchive.decode(data).records
+        return (rows.count,rows.filter { UserDefaults.standard.object(forKey:key($0.id))==nil }.count)
+    }
+    static func restoreBackup(_ data:Data)throws->Int {
+        let rows=try RecallArchive.decode(data).records.filter { UserDefaults.standard.object(forKey:key($0.id))==nil }
+        guard backupCount()+rows.count<=recallRecordLimit else {throw CocoaError(.fileWriteUnknown)}
+        // Encode every record before writing; do not replace any existing keys.
+        let encoded=try rows.map { (key($0.id),try JSONEncoder().encode($0.record)) }
+        encoded.forEach { UserDefaults.standard.set($0.1,forKey:$0.0) }
+        return encoded.count
     }
     private static let activityKey = "lexora.recall.activity"
     private static func dayKey(_ offset:Int) -> String {
@@ -395,7 +461,7 @@ struct ReviewStudyList: View {
                 let reviewed = available.filter { id in RecallJournal.record(id).map { $0.last >= day && $0.last <= now } ?? false }.count
                 let limit = acrossVolumes && !beyondGoal ? max(0,goal-reviewed) : goal
                 if acrossVolumes {
-                    Text("Across all study volumes · each word appears once. \\(reviewed) distinct words reviewed today of \\(goal).").font(.lexiconLong(15))
+                    Text("Across all study volumes · each word appears once. \(reviewed) distinct words reviewed today of \(goal).").font(.lexiconLong(15))
                     Toggle("Continue beyond today’s target",isOn:$beyondGoal)
                 }
                 Button("Begin up to \(min(limit,eligible.count)) leaves") {
@@ -1138,7 +1204,7 @@ struct WelcomeForm:View {
 let settingsPageNames = [
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
     "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
-    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage",
+    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup",
 ]
 
 struct SettingsTools: View {
@@ -1167,6 +1233,7 @@ struct SettingsTools: View {
         case 9: return .quillInk
         case 10: return .rootHerbarium
         case 11: return .sealedVolume
+        case 12: return .memoryLeaf
         default: return .quillInk
         }
     }
@@ -1246,9 +1313,13 @@ struct SettingsTools: View {
                 Text("Your vocabulary").font(.lexiconDisplay(23))
                 Text("Keep saved words, favourites, custom study lists and templates in a separate portable record.").font(.lexiconLong(15))
                 Button("Open vocabulary backup") { open(.settings, 10) }.buttonStyle(.borderedProminent)
+                Text("Your learning journal").font(.lexiconDisplay(23))
+                Text("Transfer recorded recall ratings and the next review dates without changing existing records.").font(.lexiconLong(15))
+                Button("Open learning journal backup") { open(.settings,12) }.buttonStyle(.borderedProminent)
             case 9: PortableNotesBackup()
             case 10: VocabularyBackup()
             case 11: ManuscriptStorage()
+            case 12: RecallBackupForm()
             case 6:
                 Text("Word of the Day · 9:00 AM local time").font(.lexiconLong(16))
                 Button(reminders ? "Turn off daily reminder" : "Turn on daily reminder") {
@@ -2067,6 +2138,82 @@ struct NotebookAttachmentDetail: View {
                 }
                 if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
             } else { Text("This attachment is no longer available.").font(.lexiconLong(16)) }
+        }
+    }
+}
+
+
+private struct RecallBackupDocument:FileDocument {
+    static var readableContentTypes:[UTType] { [.json] }
+    var data:Data
+    init(data:Data){self.data=data}
+    init(configuration:ReadConfiguration)throws {
+        guard let bytes=configuration.file.regularFileContents,bytes.count<=recallBackupLimit else {throw CocoaError(.fileReadTooLarge)}
+        data=bytes
+    }
+    func fileWrapper(configuration:WriteConfiguration)throws->FileWrapper {FileWrapper(regularFileWithContents:data)}
+}
+private struct RecallBackupForm:View {
+    @State private var count=RecallJournal.backupCount()
+    @State private var busy=false
+    @State private var importing=false
+    @State private var exporting=false
+    @State private var document=RecallBackupDocument(data:Data())
+    @State private var pending:Data?
+    @State private var preview:(Int,Int)?
+    @State private var status=""
+    var body:some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("A record of remembrance").font(.lexiconDisplay(25))
+            Text("Keep per-word self-assessed ratings, repetition intervals and review dates. This unencrypted file does not include study lists, daily activity totals, or unfinished review queues. Restore your vocabulary separately.").font(.lexiconLong(16))
+            Text("\(count) recorded words · up to 10,000 records and 4 MiB per file").font(.lexiconLong(14))
+            Button("Export learning journal") {
+                do {document=RecallBackupDocument(data:try RecallJournal.backupBytes());exporting=true}
+                catch {status="The journal contains unreadable records or exceeds the backup limit. Existing data is unchanged."}
+            }.buttonStyle(.borderedProminent).disabled(busy || count==0)
+            Button("Choose journal backup"){importing=true}.buttonStyle(.bordered).disabled(busy)
+            if busy {ProgressView("Reading journal…")}
+            if let preview {
+                Text("Review the journal").font(.lexiconDisplay(22))
+                Text("\(preview.0) records · \(preview.1) not already on this device. Existing records are never overwritten; dictionary references may remain unresolved until their catalogue is installed.").font(.lexiconLong(15))
+                Button("Restore missing ratings"){
+                    guard let pending else{return}
+                    do {
+                        let restored=try RecallJournal.restoreBackup(pending)
+                        count=RecallJournal.backupCount();status="\(restored) missing records restored.";self.pending=nil;self.preview=nil
+                    } catch {status="Restore failed. Check the journal size and available storage."}
+                }.buttonStyle(.borderedProminent).disabled(busy || preview.1==0)
+                Button("Discard backup preview"){pending=nil;self.preview=nil}.buttonStyle(.bordered)
+            }
+            if !status.isEmpty{Text(status).font(.lexiconLong(14))}
+        }
+        .fileExporter(isPresented:$exporting,document:document,contentType:.json,defaultFilename:"lexora-learning-journal.json"){result in
+            document=RecallBackupDocument(data:Data())
+            switch result {case .success:status="Learning journal backup saved.";case .failure:status="Could not write the backup file."}
+        }
+        .fileImporter(isPresented:$importing,allowedContentTypes:[.json,.plainText]){result in
+            guard case .success(let url)=result else{return}
+            pending=nil;preview=nil;status="";busy=true
+            DispatchQueue.global(qos:.userInitiated).async {
+                let access=url.startAccessingSecurityScopedResource()
+                defer{if access{url.stopAccessingSecurityScopedResource()}}
+                let data:Data?=(try? {
+                    let handle=try FileHandle(forReadingFrom:url)
+                    defer{try? handle.close()}
+                    var bytes=Data()
+                    while let chunk=try handle.read(upToCount:8192),!chunk.isEmpty{
+                        guard chunk.count<=recallBackupLimit-bytes.count else{throw CocoaError(.fileReadTooLarge)}
+                        bytes.append(chunk)
+                    }
+                    _=try RecallArchive.decode(bytes)
+                    return bytes
+                }())
+                DispatchQueue.main.async {
+                    busy=false
+                    if let data,let summary=try? RecallJournal.previewBackup(data){pending=data;preview=summary}
+                    else{status="This is not a supported learning journal backup or exceeds its limits."}
+                }
+            }
         }
     }
 }
