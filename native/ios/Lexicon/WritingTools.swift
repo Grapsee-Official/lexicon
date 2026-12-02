@@ -399,6 +399,10 @@ struct GuidedWritingSession: Equatable {
     var intention = ""
     var target = ""
     var audience = ""
+    var setting = ""
+    var character = ""
+    var tension = ""
+    var imagery = ""
     var checks: Set<Int> = []
     var originalSelection = NSRange(location:0,length:0)
     var draftSelection = NSRange(location:0,length:0)
@@ -457,8 +461,9 @@ struct GuidedWritingForm: View {
             TextField(mode == 6 ? "Scene or idea" : "What must your message say?",text:$session.intention,axis:.vertical)
                 .lineLimit(2...5).textFieldStyle(.roundedBorder)
                 .onChange(of:session.intention) { value in session.intention = boundedEditorText(value,limit:1000) }
+            if mode == 6 { storyNotebook }
             manuscript
-            if mode != 6 { review }
+            review
             actions
             Text("Nothing is sent automatically. Incoming text and planning fields remain in the current session; only the outgoing draft is saved.").font(.lexiconLong(14))
             if !session.status.isEmpty { Text(session.status).font(.lexiconLong(14)) }
@@ -487,6 +492,28 @@ struct GuidedWritingForm: View {
             Text("Select a difficult word to find recorded meanings or translations. The original remains separate.").font(.lexiconLong(14))
         }
     }
+    private var storyNotebook: some View {
+        paper {
+            Text("The storyteller's notebook").font(.lexiconDisplay(23))
+            Text("A place to gather details before they become a story.").font(.lexiconLong(15))
+            storyField("Place, season and time",$session.setting,1000)
+            storyField("Character or narrative voice",$session.character,1000)
+            storyField("Desire, tension or change",$session.tension,1000)
+            storyField("Light, texture, scent and sound",$session.imagery,1500)
+            Button("Keep planning notes separately") {
+                let fields = [("Form",session.kind),("Idea",session.intention),("Setting",session.setting),("Voice",session.character),("Change",session.tension),("Sensory details",session.imagery)]
+                let body = fields.filter { !$0.1.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }.map { $0.0 + "\n" + $0.1 }.joined(separator:"\n\n")
+                persist()
+                vm.addNote(category:.idea,title:session.title.isEmpty ? "Story notebook" : session.title,body:body)
+                if let note = vm.notes.first { vm.openChild(ChildPage(kind:.note,key:note.id)) }
+            }.buttonStyle(.bordered).disabled([session.intention,session.setting,session.character,session.tension,session.imagery].allSatisfy { $0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty })
+            Text("Choose a word in your draft to explore its recorded meanings. Let the language follow the character rather than replacing the character's voice.").font(.lexiconLong(14))
+        }
+    }
+    private func storyField(_ label: String,_ value: Binding<String>,_ limit: Int) -> some View {
+        TextField(label,text:Binding(get:{ value.wrappedValue },set:{ value.wrappedValue = boundedEditorText($0,limit:limit) }),axis:.vertical)
+            .lineLimit(1...5).textFieldStyle(.roundedBorder)
+    }
     private var manuscript: some View {
         VStack(alignment:.leading,spacing:8) {
             Text(mode == 4 ? "Your reply" : "Your own words").font(.lexiconDisplay(23))
@@ -503,7 +530,8 @@ struct GuidedWritingForm: View {
     }
     private var review: some View {
         let labels = mode == 4 ? ["I understood the request","Facts and dates are correct","The reply answers the question","The next step is clear"] :
-            ["My point is clear","The tone suits the reader","Names and facts are accurate","I have read it before sharing"]
+            mode == 5 ? ["My point is clear","The tone suits the reader","Names and facts are accurate","I have read it before sharing"] :
+            ["The voice is my own","The details serve the scene","The rhythm suits the form","The words express the intended meaning"]
         return VStack(alignment:.leading,spacing:8) {
             if mode == 5 {
                 Text("Length and rhythm").font(.lexiconDisplay(21))
@@ -516,7 +544,7 @@ struct GuidedWritingForm: View {
                 }
                 Text("This is your own target, not a platform-specific post limit.").font(.lexiconLong(14))
             }
-            Text("Read it once more").font(.lexiconDisplay(22))
+            Text(mode == 6 ? "Read as a storyteller" : "Read it once more").font(.lexiconDisplay(22))
             ForEach(Array(labels.enumerated()),id:\.offset) { n,label in
                 Toggle(label,isOn:Binding(get:{ session.checks.contains(n) },set:{ checked in
                     if checked { session.checks.insert(n) } else { session.checks.remove(n) }

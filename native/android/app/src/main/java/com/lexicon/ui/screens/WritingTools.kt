@@ -376,6 +376,10 @@ internal fun GuidedWritingForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
     var showOriginal by rememberSaveable { mutableStateOf(mode == 4) }
     var target by rememberSaveable { mutableStateOf("") }
     var audience by rememberSaveable { mutableStateOf("") }
+    var setting by rememberSaveable { mutableStateOf("") }
+    var character by rememberSaveable { mutableStateOf("") }
+    var tension by rememberSaveable { mutableStateOf("") }
+    var imagery by rememberSaveable { mutableStateOf("") }
     var checks by rememberSaveable { mutableStateOf(arrayListOf<Int>()) }
     fun name(code: String) = languages.firstOrNull { it.code == code }?.name ?: code
     fun update(value: TextFieldValue, incoming: Boolean) {
@@ -430,6 +434,24 @@ internal fun GuidedWritingForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
         }
         if (mode != 6) OutlinedTextField(audience,{ audience = draftPrefix(it,300); checks = arrayListOf() },label = { Text("Reader or recipient (optional)") },modifier = Modifier.fillMaxWidth())
         OutlinedTextField(intention,{ intention = draftPrefix(it,1000); checks = arrayListOf() },label = { Text(if (mode == 6) "Scene or idea" else "What must your message say?") },minLines = 2,maxLines = 5,modifier = Modifier.fillMaxWidth())
+        if (mode == 6) {
+            Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("The storyteller's notebook",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+                ChildParagraph("A place to gather details before they become a story.",ink)
+                OutlinedTextField(setting,{ setting = draftPrefix(it,1000) },label = { Text("Place, season and time") },modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(character,{ character = draftPrefix(it,1000) },label = { Text("Character or narrative voice") },modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(tension,{ tension = draftPrefix(it,1000) },label = { Text("Desire, tension or change") },modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(imagery,{ imagery = draftPrefix(it,1500) },label = { Text("Light, texture, scent and sound") },minLines = 3,maxLines = 6,modifier = Modifier.fillMaxWidth())
+                OutlinedButton(enabled = listOf(intention,setting,character,tension,imagery).any { it.isNotBlank() },onClick = {
+                    val body = listOf("Form" to kind,"Idea" to intention,"Setting" to setting,"Voice" to character,"Change" to tension,"Sensory details" to imagery)
+                        .filter { it.second.isNotBlank() }.joinToString("\n\n") { it.first + "\n" + it.second }
+                    vm.addNote(NoteCategory.IDEA,title.ifBlank { "Story notebook" },body)
+                    vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+                },modifier = Modifier.fillMaxWidth()) { Text("Keep planning notes separately") }
+            }
+            ChildParagraph("Choose a word in your draft to explore its recorded definitions, synonyms and pronunciation. Let the language follow the character rather than replacing the character's voice.",ink)
+        }
         Text(if (mode == 4) "Your reply" else "Your own words",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
         StudioLanguagePicker("Writing language",name(language),languages,"",ink,accent) { language = it; checks = arrayListOf() }
         OutlinedTextField(title,{ title = draftPrefix(it,160); checks = arrayListOf() },label = { Text(if (mode == 4) "Subject" else "Title (optional)") },singleLine = true,modifier = Modifier.fillMaxWidth())
@@ -464,6 +486,18 @@ internal fun GuidedWritingForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
                 }
             }
             ChildParagraph("A personal review, not an automated accuracy certificate.",ink)
+        }
+        if (mode == 6) {
+            Text("Read as a storyteller",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+            val labels = listOf("The voice is my own","The details serve the scene","The rhythm suits the form","The words express the intended meaning")
+            labels.forEachIndexed { n,label ->
+                Row(Modifier.fillMaxWidth(),verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    androidx.compose.material3.Checkbox(checked = n in checks,onCheckedChange = { checked ->
+                        checks = ArrayList(if (checked) checks + n else checks.filterNot { it == n })
+                    })
+                    Text(label,color = ink,fontSize = 15.sp)
+                }
+            }
         }
         if (language != "en") ChildParagraph("Editorial wording rules currently cover English only.",ink)
         listOf(1 to "Review tone",2 to "Review punctuation and spacing",3 to "Review clearer wording").forEach { (index,label) ->
