@@ -5,6 +5,7 @@
 
 import SwiftUI
 import UserNotifications
+import UniformTypeIdentifiers
 
 @main
 struct LexiconApp: App {
@@ -21,6 +22,17 @@ struct LexiconApp: App {
                 .lexiconTheme()
                 .environmentObject(viewModel)
                 .environmentObject(themeState)
+                .onOpenURL { url in
+                    guard url.isFileURL else { return }
+                    let accessed = url.startAccessingSecurityScopedResource()
+                    defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                    let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType
+                        ?? UTType(filenameExtension: url.pathExtension)
+                    let kind = type?.conforms(to: .plainText) == true ? "document"
+                        : type?.conforms(to: .image) == true ? "image" : "unsupported"
+                    viewModel.openChild(ChildPage(kind: .translationStudio,
+                        key: kind == "unsupported" ? "" : url.absoluteString, index: 6, shareKind: kind))
+                }
                 .onReceive(notifications.$openDailyWord) { open in
                     if open {
                         viewModel.navigate(to: .wordOfTheDay)

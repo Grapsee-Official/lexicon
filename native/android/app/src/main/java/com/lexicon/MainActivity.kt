@@ -1,6 +1,9 @@
 package com.lexicon
 
 import android.content.Intent
+import android.net.Uri
+import android.content.pm.PackageManager
+import android.os.Process
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -105,7 +108,35 @@ class MainActivity : ComponentActivity() {
             viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY)
             return
         }
-        val shared = incoming.action == Intent.ACTION_SEND && incoming.type == "text/plain"
+        val sending = incoming.action == Intent.ACTION_SEND
+        if (sending) {
+            @Suppress("DEPRECATION")
+            val stream = runCatching { incoming.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) }.getOrNull()
+                ?: incoming.clipData?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.uri
+            if (stream != null) {
+                val mime = incoming.type.orEmpty().lowercase()
+                val kind = when {
+                    mime == "text/plain" -> "document"
+                    mime.startsWith("image/") -> "image"
+                    else -> "unsupported"
+                }
+                // Only a read grant from the sending app is accepted; never read file://
+                // or our own private scan provider through an externally supplied URI.
+                val authorized = stream.scheme == "content" &&
+                    !stream.authority.isNullOrBlank() && stream.authority != packageName + ".scanfiles" &&
+                    incoming.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0 &&
+                    checkUriPermission(stream, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION) == PackageManager.PERMISSION_GRANTED
+                viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,
+                    key = if (authorized && kind != "unsupported") stream.toString() else "",
+                    index = 6, shareKind = if (authorized) kind else "unavailable"))
+                return
+            }
+            if (incoming.type.orEmpty().startsWith("image/")) {
+                viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 6, shareKind = "unavailable"))
+                return
+            }
+        }
+        val shared = sending && incoming.type == "text/plain"
         val rawWord = when {
             shared -> incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
             incoming.action == Intent.ACTION_PROCESS_TEXT ->

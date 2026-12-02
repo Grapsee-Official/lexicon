@@ -548,7 +548,7 @@ private fun InterpreterMicrophone(language: String, onTranscript: (String) -> Un
 internal fun ScanTranslationForm(vm: LexiconViewModel, page: ChildPage, ink: Color, accent: Color, card: Color, rule: Color) {
     val state by vm.uiState.collectAsState()
     if (page.index == 1) {
-        ScanCaptureForm(vm, ink, accent, card, rule)
+        ScanCaptureForm(vm, ink, accent, card, rule, route.key.takeIf { route.shareKind == "image" })
     } else {
         val draft = state.scanDrafts.firstOrNull { it.id == page.key }
         if (draft == null) {
@@ -694,7 +694,7 @@ private fun decodeScanBitmap(context: android.content.Context, uri: Uri): Bitmap
 }
 
 @Composable
-private fun ScanCaptureForm(vm: LexiconViewModel, ink: Color, accent: Color, card: Color, rule: Color) {
+private fun ScanCaptureForm(vm: LexiconViewModel, ink: Color, accent: Color, card: Color, rule: Color, incomingImage: String? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val latinCodes = remember { setOf("en","fr","de","es","it","pt","nl","sv","no","da","fi","is","ga","cy","gd","pl","cs","hu","ro","tr","vi","id","sw","la") }
@@ -794,6 +794,10 @@ private fun ScanCaptureForm(vm: LexiconViewModel, ink: Color, accent: Color, car
                 Button(onClick = { vm.openScanReview(draft.copy(source = source)) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     .testTag("scan-review")) { Text("Review recognized passage") }
             }
+            if (incomingImage != null) OutlinedButton(enabled = !reading,onClick = {
+                val uri = Uri.parse(incomingImage)
+                if (uri.scheme == "content") read(uri) else status = "The shared image is unavailable."
+            },modifier = Modifier.fillMaxWidth()) { Text("Read the shared image") }
             Button(enabled = !reading && pendingPhoto == null, onClick = {
                 runCatching {
                     val directory = File(context.cacheDir, "word_scan").apply { mkdirs() }
@@ -826,7 +830,7 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
     val state by vm.uiState.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var selectedId by rememberSaveable { mutableStateOf(route.key) }
+    var selectedId by rememberSaveable { mutableStateOf(if (route.shareKind == "document") "" else route.key) }
     var loading by remember { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf("") }
     var confirmRemoval by remember { mutableStateOf(false) }
@@ -837,8 +841,8 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
             .distinctBy { it.code }.sortedBy { it.name }
     }
     fun name(code: String) = languages.firstOrNull { it.code == code }?.name ?: "Not specified"
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    fun importUri(uri: Uri) {
+        if (loading || state.manuscripts.size >= 8) return
         loading = true; message = ""
         scope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -870,9 +874,16 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
             loading = false
         }
     }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(::importUri)
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("THE ACQUISITION SHELF", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.4.sp)
         ChildParagraph("Bring a letter, a manuscript or a passage into the private reading room.", ink)
+        if (route.shareKind == "document") OutlinedButton(enabled = !loading && state.manuscripts.size < 8,onClick = {
+            val uri = Uri.parse(route.key)
+            if (uri.scheme == "content") importUri(uri) else message = "The shared document is unavailable."
+        },modifier = Modifier.fillMaxWidth()) { Text("Import the shared manuscript") }
         Button(enabled = !loading && state.manuscripts.size < 8, onClick = {
             runCatching { picker.launch(arrayOf("text/plain")) }.onFailure { message = "The document picker could not open." }
         }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Choose a text manuscript") }
@@ -1573,5 +1584,39 @@ private fun NuanceRecord(row: WordTranslation, label: String, ink: Color, accent
         if (row.transliteration.isNotBlank()) ChildParagraph(row.transliteration, ink)
         ChildParagraph(if (row.sense.isBlank()) "Sense not recorded" else "Recorded sense: " + row.sense, ink)
         if (row.sourceLanguage.isNotBlank() && row.sourceLanguage != row.code) ChildParagraph("Recorded variant: " + row.sourceLanguage, ink)
+    }
+}
+
+
+/** Shared attachments are passed to the existing bounded, local readers only after an explicit action. */
+@Composable
+internal fun ShareInboxForm(vm: LexiconViewModel, route: ChildPage, ink: Color, accent: Color, card: Color, rule: Color) {
+    if (route.shareKind == null) {
+        SelectedTextCompanion(vm,route,ink,accent,card,rule)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Bring another manuscript",color = ink,fontFamily = DisplayFontFamily,fontSize = 21.sp)
+            OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 3)) },modifier = Modifier.fillMaxWidth()) { Text("Choose a text document") }
+            OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 1)) },modifier = Modifier.fillMaxWidth()) { Text("Choose an image") }
+        }
+    } else Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("THE INCOMING LETTER",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.4.sp)
+        Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(when (route.shareKind) {
+                "document" -> "A shared manuscript"
+                "image" -> "A shared photograph"
+                else -> "Attachment unavailable"
+            },color = ink,fontFamily = DisplayFontFamily,fontSize = 24.sp)
+            ChildParagraph("The sender has shared a file, not the surrounding app or its private context. The file is not opened until you choose to read it.",ink)
+            when (route.shareKind) {
+                "document" -> Button(onClick = { vm.openChild(route.copy(index = 3)) },modifier = Modifier.fillMaxWidth()) { Text("Open manuscript import") }
+                "image" -> Button(onClick = { vm.openChild(route.copy(index = 1)) },modifier = Modifier.fillMaxWidth()) { Text("Open local image reader") }
+                else -> ChildParagraph("The attachment type or read permission is unavailable. Share a UTF-8 text file or an image, or choose a file yourself.",ink)
+            }
+        }
+        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 3)) },modifier = Modifier.fillMaxWidth()) { Text("Choose another document") }
+        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 1)) },modifier = Modifier.fillMaxWidth()) { Text("Choose another image") }
+        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 5)) },modifier = Modifier.fillMaxWidth()) { Text("Paste text instead") }
+        ChildParagraph("No link is fetched, no external app is inspected, and the file is not uploaded. Access may expire when the sender closes the shared file.",ink)
     }
 }

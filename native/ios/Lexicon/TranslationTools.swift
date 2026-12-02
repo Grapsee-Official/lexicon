@@ -576,7 +576,7 @@ struct ScanTranslationForm: View {
 
     var body: some View {
         if page.index == 1 {
-            ScanCaptureForm()
+            ScanCaptureForm(incomingImage: page.shareKind == "image" ? URL(string: page.key) : nil)
         } else if let draft = vm.scanDrafts.first(where: { $0.id == page.key }) {
             ScanReviewForm(draft: draft)
         } else {
@@ -756,6 +756,7 @@ private struct ScanManuscriptEditor: UIViewRepresentable {
 }
 
 private struct ScanCaptureForm: View {
+    let incomingImage: URL?
     @EnvironmentObject private var vm: LexiconViewModel
     @Environment(\.colorScheme) private var scheme
     @State private var picker: LexiconPhotoSource?
@@ -807,6 +808,10 @@ private struct ScanCaptureForm: View {
                         vm.openScanReview(ScanDraft(id: candidate.id, source: source, lines: candidate.lines, truncated: candidate.truncated))
                     }.buttonStyle(.borderedProminent).accessibilityIdentifier("scan-review")
                 }
+                if let incomingImage {
+                    Button("Read the shared image") { openSharedImage(incomingImage) }
+                        .buttonStyle(.bordered).disabled(reading)
+                }
                 Button {
                     picker = .camera
                 } label: {
@@ -835,6 +840,30 @@ private struct ScanCaptureForm: View {
                 }, onCancel: { picker = nil }).ignoresSafeArea()
             }
             .onDisappear { attempt = UUID(); reading = false; image = nil }
+    }
+    private func openSharedImage(_ url: URL) {
+        guard url.isFileURL, !reading else { return }
+        let token = UUID()
+        attempt = token; reading = true; status = "Opening the shared photograph…"
+        candidate = nil; image = nil
+        DispatchQueue.global(qos: .userInitiated).async {
+            let accessed = url.startAccessingSecurityScopedResource()
+            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+            let options: [CFString: Any] = [kCGImageSourceShouldCache: false]
+            let thumbnailOptions: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 2400
+            ]
+            let pixels = CGImageSourceCreateWithURL(url as CFURL, options as CFDictionary)
+                .flatMap { CGImageSourceCreateThumbnailAtIndex($0,0,thumbnailOptions as CFDictionary) }
+            DispatchQueue.main.async {
+                guard token == attempt else { return }
+                reading = false
+                if let pixels { recognize(UIImage(cgImage: pixels)) }
+                else { status = "The shared photograph could not be opened. Choose it again using the photo picker." }
+            }
+        }
     }
     private func recognize(_ original: UIImage) {
         let token = UUID()
@@ -909,6 +938,10 @@ struct DocumentTranslationForm: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("THE ACQUISITION SHELF").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
             Text("Bring a letter, a manuscript or a passage into the private reading room.").font(.lexiconLong(15))
+            if route.shareKind == "document", let url = URL(string: route.key), url.isFileURL {
+                Button("Import the shared manuscript") { loadDocument(.success(url)) }
+                    .buttonStyle(.bordered).disabled(loading || vm.manuscripts.count >= 8)
+            }
             Button("Choose a text manuscript") { choosing = true }
                 .buttonStyle(.borderedProminent).disabled(loading || vm.manuscripts.count >= 8)
             if vm.manuscripts.count >= 8 { Text("Eight manuscripts are open. Remove one from this session before importing another.").font(.lexiconLong(15)) }
@@ -957,7 +990,7 @@ struct DocumentTranslationForm: View {
             Text("Supported format: UTF-8 plain text, up to 256 KiB. PDF, EPUB and DOCX extraction are not supported here. Original text stays in this app session unless you export or save it separately. No document is uploaded by Lexora.").font(.lexiconLong(14))
         }.foregroundStyle(p.foreground).tint(p.primary)
             .onAppear {
-                if selectedId.isEmpty { selectedId = route.key.isEmpty ? vm.manuscripts.last?.id ?? "" : route.key }
+                if selectedId.isEmpty { selectedId = route.key.isEmpty || route.shareKind == "document" ? vm.manuscripts.last?.id ?? "" : route.key }
             }
             .onDisappear { attempt = UUID(); loading = false }
             .fileImporter(isPresented: $choosing, allowedContentTypes: [.plainText], onCompletion: loadDocument)
@@ -1773,5 +1806,43 @@ struct TranslationNuanceForm: View {
         if first.isEmpty || second.isEmpty { return "At least one sense is not recorded; equivalence of meaning is not established." }
         if first == second { return "Both have the same recorded sense. Register and interchangeability are not established." }
         return "The dictionary records different sense descriptions. Read them before choosing."
+    }
+}
+
+
+struct ShareInboxForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    let route: ChildPage
+    let pageId: UUID
+    var body: some View {
+        let p = lexiconPalette(scheme)
+        VStack(alignment: .leading,spacing: 12) {
+            if route.shareKind == nil {
+                SelectedTextCompanionForm(route: route,pageId: pageId)
+                Text("Bring another manuscript").font(.lexiconDisplay(21))
+            } else {
+                Text("THE INCOMING LETTER").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
+                VStack(alignment:.leading,spacing:9) {
+                    Text(route.shareKind == "document" ? "A shared manuscript" : route.shareKind == "image" ? "A shared photograph" : "Attachment unavailable").font(.lexiconDisplay(24))
+                    Text("The sender has shared a file, not the surrounding app or its private context. The file is not opened until you choose to read it.").font(.lexiconLong(15))
+                    if route.shareKind == "document" || route.shareKind == "image" {
+                        Button(route.shareKind == "document" ? "Open manuscript import" : "Open local image reader") {
+                            var next = route
+                            next.index = route.shareKind == "document" ? 3 : 1
+                            vm.openChild(next)
+                        }.buttonStyle(.borderedProminent)
+                    } else { Text("This attachment type is not supported. Open a UTF-8 text file or an image instead.").font(.lexiconLong(15)) }
+                }.padding(14).frame(maxWidth:.infinity,alignment:.leading)
+                    .background(p.card,in:RoundedRectangle(cornerRadius:12))
+                    .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
+            }
+            Button("Choose a text document") { vm.openChild(ChildPage(kind:.translationStudio,index:3)) }.buttonStyle(.bordered)
+            Button("Choose an image") { vm.openChild(ChildPage(kind:.translationStudio,index:1)) }.buttonStyle(.bordered)
+            if route.shareKind != nil {
+                Button("Paste text instead") { vm.openChild(ChildPage(kind:.translationStudio,index:5)) }.buttonStyle(.bordered)
+            }
+            Text("Open In supports compatible files. A system-wide iOS text share extension is not installed. No link is fetched and no file is uploaded.").font(.lexiconLong(14))
+        }.foregroundStyle(p.foreground).tint(p.primary)
     }
 }

@@ -90,6 +90,24 @@
     <!-- Disable phone auto-detection in text (mirrors web `formatDetection`). -->
     <key>CFBundleURLTypes</key>
     <array/>
+    <!-- Receive supported files through Open In; no cross-app text-selection extension is claimed. -->
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key><string>Plain-text manuscript</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key><array><string>public.plain-text</string></array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>Image for local OCR</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key><array><string>public.image</string></array>
+        </dict>
+    </array>
+    <key>LSSupportsOpeningDocumentsInPlace</key>
+    <true/>
 
     <!-- App does not use exempt encryption — keeps App Store review simple. -->
     <key>ITSAppUsesNonExemptEncryption</key>
