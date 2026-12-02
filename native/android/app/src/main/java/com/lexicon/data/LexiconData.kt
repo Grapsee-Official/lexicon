@@ -474,10 +474,10 @@ object LexiconData {
     )
 
     val morphemeRoots: List<MorphemeRoot> = listOf(
-        MorphemeRoot("sol-", "alone, single", "Latin solus", listOf("Solitude", "Solitary", "Soliloquy", "Console")),
+        MorphemeRoot("sol-", "alone, single", "Latin solus", listOf("Solitude", "Solitary", "Soliloquy")),
         MorphemeRoot("loqu- / loc-", "to speak", "Latin loqui", listOf("Eloquence", "Loquacious", "Colloquial", "Elocution")),
         MorphemeRoot("luc- / lum-", "light, shine", "Latin lux / lumen", listOf("Luminous", "Lucid", "Elucidate", "Translucent")),
-        MorphemeRoot("phil-", "love, affinity", "Greek philos", listOf("Bibliophile", "Philology", "Philosophy", "Euphemism")),
+        MorphemeRoot("phil-", "love, affinity", "Greek philos", listOf("Bibliophile", "Philology", "Philosophy")),
     )
 
     /** The same UTC day and word sequence are used in Android and iOS. */

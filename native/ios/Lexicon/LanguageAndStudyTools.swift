@@ -107,33 +107,50 @@ struct PhraseExplorerForm: View {
 }
 
 struct WordBuilderForm: View {
-    @EnvironmentObject private var vm: LexiconViewModel
+    @EnvironmentObject private var vm:LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    let initial:String
     @State private var prefix = ""
-    @State private var base: String
+    @State private var base:String
     @State private var suffix = ""
     @State private var submitted = ""
-
-    init(initial: String) { _base = State(initialValue: initial) }
-
-    var body: some View {
-        let candidate = [prefix, base, suffix].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.joined()
+    @State private var query = ""
+    init(initial:String) { self.initial = initial; _base = State(initialValue:initial) }
+    private var p:LexiconPalette { lexiconPalette(scheme) }
+    var body:some View {
+        let candidate = [prefix,base,suffix].map { $0.trimmingCharacters(in:.whitespacesAndNewlines) }.joined()
         let matches = submitted.isEmpty ? [] : vm.translationEntries(submitted)
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Join a prefix, a base, and a suffix, then check the spelling in the dictionary.").font(.lexiconLong(15))
-            TextField("Prefix", text: $prefix).textFieldStyle(.roundedBorder)
-                .onChange(of: prefix) { if $0.count > 40 { prefix = String($0.prefix(40)) }; submitted = "" }
-            TextField("Base word", text: $base).textFieldStyle(.roundedBorder)
-                .onChange(of: base) { if $0.count > 80 { base = String($0.prefix(80)) }; submitted = "" }
-            TextField("Suffix", text: $suffix).textFieldStyle(.roundedBorder)
-                .onChange(of: suffix) { if $0.count > 40 { suffix = String($0.prefix(40)) }; submitted = "" }
-            if !candidate.isEmpty { Text(candidate).font(.lexiconDisplay(23)) }
-            Button("Check spelling in dictionary") { submitted = candidate }
-                .buttonStyle(.borderedProminent).disabled(base.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            if !submitted.isEmpty && matches.isEmpty { Text("No matching offline entry for this spelling.") }
-            ForEach(matches, id: \.id) { entry in
-                Button(entry.word + " · " + entry.language) { vm.openWord(entry) }
+        let roots = LexiconData.morphemeRoots.filter { root in query.isEmpty || ([root.root,root.meaning,root.origin]+root.derivatives).contains { $0.localizedCaseInsensitiveContains(query) } }
+        VStack(alignment:.leading,spacing:12) {
+            Text("THE ROOTS OF WORDS").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text("Join a prefix, a base and a suffix, then compare the resulting spelling with recorded dictionary entries. Spelling alone does not establish grammatical validity or historical origin.").font(.lexiconLong(16))
+            TextField("Prefix",text:$prefix).textFieldStyle(.roundedBorder).onChange(of:prefix) { value in prefix = String(value.prefix(40)); submitted = "" }
+            TextField("Base word",text:$base).textFieldStyle(.roundedBorder).onChange(of:base) { value in base = String(value.prefix(80)); submitted = "" }
+            TextField("Suffix",text:$suffix).textFieldStyle(.roundedBorder).onChange(of:suffix) { value in suffix = String(value.prefix(40)); submitted = "" }
+            Text(candidate.isEmpty ? "Your spelling" : candidate).font(.lexiconDisplay(28))
+            Button("Check spelling in dictionary") { submitted = candidate }.buttonStyle(.borderedProminent).disabled(base.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            Button("Restore starting word") { prefix = ""; suffix = ""; base = initial; submitted = "" }
+            if !submitted.isEmpty && matches.isEmpty { Text("No matching offline entry. This is not proof that the spelling is invalid.").font(.lexiconLong(15)) }
+            ForEach(Array(matches.prefix(20))) { entry in
+                Text(entry.word + " · " + entry.language).font(.lexiconDisplay(20))
+                ForEach(Array(entry.definitions.prefix(2).enumerated()),id:\.offset) { _,definition in Text(definition).font(.lexiconLong(15)) }
+                Button("Open dictionary entry") { vm.openWord(entry) }.buttonStyle(.bordered)
             }
-        }
+            Text("The root notebook").font(.lexiconDisplay(24))
+            Text("A small curated collection of historical roots, not an automatic morpheme analysis.").font(.lexiconLong(15))
+            TextField("Find a root or derivative",text:$query).textFieldStyle(.roundedBorder)
+            if roots.isEmpty { Text("No recorded roots match.").font(.lexiconLong(15)) }
+            ForEach(roots,id:\.root) { root in
+                VStack(alignment:.leading,spacing:6) {
+                    Text(root.root).font(.lexiconDisplay(24)).foregroundStyle(p.accent)
+                    Text(root.meaning + " · " + root.origin).font(.lexiconLong(16))
+                    ForEach(root.derivatives,id:\.self) { term in
+                        Button(term + " · check dictionary") { base = term; prefix = ""; suffix = ""; submitted = term }
+                    }
+                }.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:12))
+                    .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
+            }
+        }.foregroundStyle(p.foreground).tint(p.primary)
     }
 }
 

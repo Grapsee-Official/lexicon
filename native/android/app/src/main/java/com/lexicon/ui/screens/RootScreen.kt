@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
+import com.lexicon.data.StudioLanguage
 import com.lexicon.data.ChildKind
 import com.lexicon.data.ChildPage
 import com.lexicon.data.LexiconData
@@ -527,7 +528,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 }
             }
             ChildKind.WORD_ACTIONS -> if (page.index == 2) {
-                item { WordBuilderForm(vm, word.word, ink) }
+                item { WordBuilderForm(vm, word.word, ink, accent) }
             } else if (page.index == 3) {
                 listOf("Synonyms" to word.synonyms, "Antonyms" to word.antonyms, "Related words" to word.relatedWords)
                     .filter { it.second.isNotEmpty() }.forEach { (section, terms) ->

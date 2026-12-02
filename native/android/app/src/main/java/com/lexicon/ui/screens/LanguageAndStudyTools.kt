@@ -116,26 +116,41 @@ private fun LanguagePairChoice(title: String, code: String, choices: List<Pair<S
 }
 
 @Composable
-internal fun WordBuilderForm(vm: LexiconViewModel, initial: String, ink: Color) {
+internal fun WordBuilderForm(vm:LexiconViewModel, initial:String, ink:Color,accent:Color) {
+    val state by vm.uiState.collectAsStateWithLifecycle()
     var prefix by rememberSaveable { mutableStateOf("") }
     var base by rememberSaveable { mutableStateOf(initial) }
     var suffix by rememberSaveable { mutableStateOf("") }
     var submitted by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     val candidate = prefix.trim() + base.trim() + suffix.trim()
-    val matches = remember(submitted) { if (submitted.isEmpty()) emptyList() else vm.translationEntries(submitted) }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ChildParagraph("Join a prefix, a base, and a suffix, then check the resulting spelling in the dictionary.", ink)
-        OutlinedTextField(prefix, { prefix = it.take(40); submitted = "" }, label = { Text("Prefix") },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(base, { base = it.take(80); submitted = "" }, label = { Text("Base word") },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(suffix, { suffix = it.take(40); submitted = "" }, label = { Text("Suffix") },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
-        if (candidate.isNotEmpty()) ChildParagraph(candidate, ink)
-        Button(enabled = base.isNotBlank(), onClick = { submitted = candidate }) { Text("Check spelling in dictionary") }
-        if (submitted.isNotEmpty() && matches.isEmpty()) ChildParagraph("No matching offline entry for this spelling.", ink)
-        matches.forEach { entry ->
-            OutlinedButton(onClick = { vm.openWord(entry) }) { Text(entry.word + " · " + entry.language) }
+    val matches = remember(submitted,state.catalogInfo) { if (submitted.isEmpty()) emptyList() else vm.translationEntries(submitted) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("THE ROOTS OF WORDS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp)
+        ChildParagraph("Join a prefix, a base and a suffix, then compare the resulting spelling with recorded dictionary entries. Spelling alone does not establish grammatical validity or historical origin.",ink)
+        OutlinedTextField(prefix,{ prefix = it.take(40); submitted = "" },label = { Text("Prefix") },singleLine = true,modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(base,{ base = it.take(80); submitted = "" },label = { Text("Base word") },singleLine = true,modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(suffix,{ suffix = it.take(40); submitted = "" },label = { Text("Suffix") },singleLine = true,modifier = Modifier.fillMaxWidth())
+        Text(candidate.ifBlank { "Your spelling" },color = ink,fontFamily = DisplayFontFamily,fontSize = 28.sp)
+        Button(enabled = base.isNotBlank(),onClick = { submitted = candidate }) { Text("Check spelling in dictionary") }
+        TextButton(onClick = { prefix = ""; suffix = ""; base = initial; submitted = "" }) { Text("Restore starting word") }
+        if (submitted.isNotEmpty() && matches.isEmpty()) ChildParagraph("No matching offline entry. This is not proof that the spelling is invalid.",ink)
+        matches.take(20).forEach { entry ->
+            Text(entry.word + " · " + entry.language,color = ink,fontFamily = DisplayFontFamily,fontSize = 20.sp)
+            entry.definitions.take(2).forEach { ChildParagraph(it,ink) }
+            OutlinedButton(onClick = { vm.openWord(entry) }) { Text("Open dictionary entry") }
+        }
+        Text("The root notebook",color = ink,fontFamily = DisplayFontFamily,fontSize = 24.sp)
+        ChildParagraph("A small curated collection of historical roots, not an automatic morpheme analysis.",ink)
+        OutlinedTextField(query,{ query = it.take(100) },label = { Text("Find a root or derivative") },singleLine = true,modifier = Modifier.fillMaxWidth())
+        val roots = LexiconData.morphemeRoots.filter { root -> (listOf(root.root,root.meaning,root.origin)+root.derivatives).any { it.contains(query.trim(),true) } }
+        if (roots.isEmpty()) ChildParagraph("No recorded roots match.",ink)
+        roots.forEach { root ->
+            Text(root.root,color = accent,fontFamily = DisplayFontFamily,fontSize = 24.sp)
+            ChildParagraph(root.meaning + " · " + root.origin,ink)
+            root.derivatives.forEach { term ->
+                TextButton(onClick = { base = term; prefix = ""; suffix = ""; submitted = term }) { Text(term + " · check dictionary") }
+            }
         }
     }
 }

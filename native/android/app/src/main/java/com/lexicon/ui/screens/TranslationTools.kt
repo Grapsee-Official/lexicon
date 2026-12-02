@@ -224,7 +224,7 @@ internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, in
 }
 
 @Composable
-private fun StudioLanguagePicker(label: String, current: String, languages: List<StudioLanguage>, auto: String,
+internal fun StudioLanguagePicker(label: String, current: String, languages: List<StudioLanguage>, auto: String,
                                  ink: Color, accent: Color, select: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

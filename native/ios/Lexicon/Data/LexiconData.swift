@@ -445,10 +445,10 @@ enum LexiconData {
     ]
 
     static let morphemeRoots: [MorphemeRoot] = [
-        MorphemeRoot(root: "sol-", meaning: "alone, single", origin: "Latin solus", derivatives: ["Solitude", "Solitary", "Soliloquy", "Console"]),
+        MorphemeRoot(root: "sol-", meaning: "alone, single", origin: "Latin solus", derivatives: ["Solitude", "Solitary", "Soliloquy"]),
         MorphemeRoot(root: "loqu- / loc-", meaning: "to speak", origin: "Latin loqui", derivatives: ["Eloquence", "Loquacious", "Colloquial", "Elocution"]),
         MorphemeRoot(root: "luc- / lum-", meaning: "light, shine", origin: "Latin lux / lumen", derivatives: ["Luminous", "Lucid", "Elucidate", "Translucent"]),
-        MorphemeRoot(root: "phil-", meaning: "love, affinity", origin: "Greek philos", derivatives: ["Bibliophile", "Philology", "Philosophy", "Euphemism"]),
+        MorphemeRoot(root: "phil-", meaning: "love, affinity", origin: "Greek philos", derivatives: ["Bibliophile", "Philology", "Philosophy"]),
     ]
 
     static let thirtySixLanguages: [(String, String)] = [
