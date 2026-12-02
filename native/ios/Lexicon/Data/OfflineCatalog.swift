@@ -191,12 +191,12 @@ final class OfflineCatalog: @unchecked Sendable {
         return words("SELECT \(Self.columns) FROM word_lookup l JOIN words w ON w.id=l.id \(Self.joins) WHERE l.folded=?\(constraint) ORDER BY (c.code='en') DESC,c.code,w.id LIMIT 64", [key] + [preferredLanguage].compactMap { $0 })
     }
 
-    func search(_ query: String, scope: String, language: String, limit: Int, partOfSpeech: String = "All Types") -> [WordEntry] {
+    func search(_ query: String, scope: String, language: String, limit: Int, partOfSpeech: String = "All Types", languageCode: String? = nil) -> [WordEntry] {
         let clean = String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(256))
         let key = Self.fold(clean)
         guard !key.isEmpty, scope != "Idioms", limit > 0 else { return [] }
         let count = min(1000, limit)
-        let langConstraint = language == "All Languages" ? "" : " AND lang.name=?"
+        let langConstraint = languageCode != nil ? " AND c.code=?" : language == "All Languages" ? "" : " AND lang.name=?"
         let pos = partOfSpeech.lowercased()
         let aliases = ["adj":"adjective", "adv":"adverb", "prep":"preposition", "conj":"conjunction", "intj":"interjection"]
         let values = [pos] + aliases.filter { $0.value == pos }.keys.sorted()
@@ -206,7 +206,7 @@ final class OfflineCatalog: @unchecked Sendable {
             posConstraint = " AND lower(coalesce(w.part_of_speech,'')) NOT IN ('noun','verb','adjective','adj','adverb','adv','pronoun','preposition','prep','conjunction','conj','interjection','intj')"
         } else { posConstraint = " AND lower(w.part_of_speech) IN (" + values.map { _ in "?" }.joined(separator: ",") + ")" }
         let constraints = langConstraint + posConstraint
-        let langArgs = (language == "All Languages" ? [] : [language]) + (partOfSpeech == "All Types" || pos == "other" ? [] : values)
+        let langArgs = (languageCode.map { [$0] } ?? (language == "All Languages" ? [] : [language])) + (partOfSpeech == "All Types" || pos == "other" ? [] : values)
         var result: [WordEntry] = []
         var seen = Set<String>()
         if scope == "All" || scope == "Words" {

@@ -568,7 +568,7 @@ final class LexiconViewModel: ObservableObject {
     func searchCatalogLanguage(_ code:String,query:String,scope:String,limit:Int) -> [WordEntry] {
         guard let catalog,let language = catalog.info.languages.first(where: { $0.code == code }),
             !query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,["Words","Meanings","Examples"].contains(scope) else { return [] }
-        return catalog.search(query,scope:scope,language:language.name,limit:min(1000,max(1,limit)))
+        return catalog.search(query,scope:scope,language:language.name,limit:min(1000,max(1,limit)),languageCode:code)
     }
 
     func wordSources(_ word: WordEntry) -> [String] { catalog?.sources(word.id) ?? [] }

@@ -153,19 +153,19 @@ internal class OfflineCatalog private constructor(private val db: SQLiteDatabase
     }
 
     /** Index-only prefix search followed by escaped phrase search of genuine stored fields. */
-    fun search(query: String, scope: String, language: String, limit: Int, partOfSpeech: String = "All Types"): List<WordEntry> {
+    fun search(query: String, scope: String, language: String, limit: Int, partOfSpeech: String = "All Types", languageCode: String? = null): List<WordEntry> {
         val clean = query.trim().take(256)
         val key = fold(clean)
         if (key.isEmpty() || scope == "Idioms" || limit <= 0) return emptyList()
         val count = limit.coerceIn(1, 1000)
-        val langConstraint = if (language == "All Languages") "" else " AND lang.name=?"
+        val langConstraint = if (languageCode != null) " AND c.code=?" else if (language == "All Languages") "" else " AND lang.name=?"
         val pos = partOfSpeech.lowercase(Locale.ROOT)
         val posValues = (listOf(pos) + posAliases.filterValues { it == pos }.keys).distinct()
         val posConstraint = if (partOfSpeech == "All Types") "" else if (pos == "other")
             " AND lower(coalesce(w.part_of_speech,'')) NOT IN ('noun','verb','adjective','adj','adverb','adv','pronoun','preposition','prep','conjunction','conj','interjection','intj')"
             else " AND lower(w.part_of_speech) IN (" + posValues.joinToString(",") { "?" } + ")"
         val constraints = langConstraint + posConstraint
-        val langArgs = (if (language == "All Languages") emptyList() else listOf(language)) +
+        val langArgs = (if (languageCode != null) listOf(languageCode) else if (language == "All Languages") emptyList() else listOf(language)) +
             (if (partOfSpeech == "All Types" || pos == "other") emptyList() else posValues)
         val result = linkedMapOf<String, WordEntry>()
         if (scope == "All" || scope == "Words") {

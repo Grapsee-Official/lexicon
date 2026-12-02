@@ -413,7 +413,7 @@ class LexiconViewModel : ViewModel() {
         val reader = catalog ?: return emptyList()
         val language = reader.info.languages.firstOrNull { it.code == code } ?: return emptyList()
         if (query.isBlank() || scope !in setOf("Words","Meanings","Examples")) return emptyList()
-        return reader.search(query,scope,language.name,limit.coerceIn(1,1000))
+        return reader.search(query,scope,language.name,limit.coerceIn(1,1000),languageCode = code)
     }
 
     fun wordSources(word: WordEntry): List<String> = catalog?.sources(word.id).orEmpty()
