@@ -438,9 +438,6 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
     val selectedCat = state.browse.notesCategory
     val showAllNotes = state.browse.notesShowAll
     var showCategoryPicker by remember { mutableStateOf(false) }
-    var editingNote by remember { mutableStateOf<com.lexicon.data.NoteItem?>(null) }
-    var editorTitle by remember { mutableStateOf("") }
-    var editorBody by remember { mutableStateOf("") }
 
     val filteredNotes = state.notes.filter { n ->
         val catOk = selectedCat == "All" ||
@@ -590,9 +587,8 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
                                                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                                         DropdownMenuItem(text = { Text("Edit note") }, onClick = {
                                                             menuOpen = false
-                                                            editorTitle = note.title
-                                                            editorBody = note.body
-                                                            editingNote = note
+                                                            viewModel.openChild(ChildPage(ChildKind.NOTE, note.id))
+                                                            viewModel.openChild(ChildPage(ChildKind.NOTE_EDITOR, note.id))
                                                         })
                                                         DropdownMenuItem(text = { Text(if (note.bookmarked) "Remove bookmark" else "Bookmark note") },
                                                             onClick = { menuOpen = false; viewModel.toggleNoteBookmark(note.id) })
@@ -719,50 +715,7 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
             confirmButton = { TextButton(onClick = { showCategoryPicker = false }) { Text("Done") } },
         )
     }
-    editingNote?.let { note ->
-        AlertDialog(
-            onDismissRequest = { editingNote = null },
-            title = { Text(if (note.id == "__new_note__") "Create note" else "Edit note", color = fg) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = editorTitle,
-                        onValueChange = { editorTitle = it },
-                        label = { Text("Title") },
-                        singleLine = true,
-                    )
-                    OutlinedTextField(
-                        value = editorBody,
-                        onValueChange = { editorBody = it },
-                        label = { Text("Your note") },
-                        minLines = 4,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = editorTitle.isNotBlank(), onClick = {
-                    if (note.id == "__new_note__") {
-                        viewModel.addNote(note.category, editorTitle, editorBody)
-                    } else {
-                        viewModel.updateNote(note.id, editorTitle, editorBody)
-                    }
-                    editingNote = null
-                }) { Text("Save") }
-            },
-            dismissButton = {
-                Row {
-                    if (note.id != "__new_note__") {
-                        TextButton(onClick = {
-                            viewModel.deleteNote(note.id)
-                            editingNote = null
-                        }) { Text("Delete") }
-                    }
-                    TextButton(onClick = { editingNote = null }) { Text("Cancel") }
-                }
-            },
-            containerColor = if (isDark) DarkCard else CardSurface,
-        )
-    }
+
 }
 
 /**
@@ -786,16 +739,9 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
     val accent = if (isDark) DarkAccent else OldWoodGold
 
     val query = state.browse.studyQuery
-    var practicingListId by remember { mutableStateOf<String?>(null) }
-    var answerRevealed by remember { mutableStateOf(false) }
-    var showCreateList by remember { mutableStateOf(false) }
     var showStudyFilter by remember { mutableStateOf(false) }
     val showAllLists = state.browse.studyShowAll
-    var readingListId by remember { mutableStateOf<String?>(null) }
     val studyFilter = state.browse.studyFilter
-    var newListTitle by remember { mutableStateOf("") }
-    var newListWords by remember { mutableStateOf("") }
-    var listError by remember { mutableStateOf(false) }
     var expandedListMenu by remember { mutableStateOf<String?>(null) }
     val totalWords = state.studyLists.sumOf { it.totalWords }
     val overallPct = if (totalWords > 0) (state.studyLists.sumOf { it.completedWords } * 100) / totalWords else 0
@@ -1038,13 +984,17 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
                                         onDismissRequest = { expandedListMenu = null },
                                     ) {
                                         DropdownMenuItem(
-                                            text = { Text("Reset progress") },
-                                            onClick = { viewModel.resetStudyList(sl.id); expandedListMenu = null },
+                                            text = { Text("Manage progress") },
+                                            onClick = { expandedListMenu = null; viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, sl.id)) },
                                         )
                                         if (sl.id.startsWith("sl_custom_")) {
                                             DropdownMenuItem(
-                                                text = { Text("Delete list") },
-                                                onClick = { viewModel.deleteStudyList(sl.id); expandedListMenu = null },
+                                                text = { Text("Edit or delete list") },
+                                                onClick = {
+                                                    expandedListMenu = null
+                                                    viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, sl.id))
+                                                    viewModel.openChild(ChildPage(ChildKind.EDIT_STUDY_LIST, sl.id))
+                                                },
                                             )
                                         }
                                     }
@@ -1080,48 +1030,6 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
         }
     }
 
-    readingListId?.let { id ->
-        val list = state.studyLists.firstOrNull { it.id == id }
-        if (list != null) {
-            AlertDialog(
-                onDismissRequest = { readingListId = null },
-                containerColor = if (isDark) DarkCard else CardSurface,
-                title = { Text(list.title, color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 22.sp)) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("${list.completedWords} of ${list.totalWords} words studied", color = muted,
-                            style = TextStyle(fontFamily = LongFontFamily, fontSize = 14.sp))
-                        StudyListProgress(list.percentComplete, border, if (isDark) DarkAccent else BrandGreen, Modifier.fillMaxWidth())
-                        LazyColumn(Modifier.heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            list.wordIds.forEachIndexed { index, wordId ->
-                                val entry = viewModel.resolveWord(wordId)
-                                if (entry != null) item(key = wordId) {
-                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                        .border(1.dp, border, RoundedCornerShape(12.dp))
-                                        .clickable(role = Role.Button) { readingListId = null; viewModel.openWord(entry) }
-                                        .padding(10.dp), verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Icon(if (index < list.completedWords) Icons.Outlined.CheckCircleOutline else Icons.AutoMirrored.Outlined.MenuBook, null, tint = accent)
-                                        Column(Modifier.weight(1f)) {
-                                            Text(entry.word, color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 16.sp))
-                                            Text(entry.phonetic, color = muted, style = TextStyle(fontFamily = LongFontFamily, fontSize = 12.sp))
-                                        }
-                                        Icon(Icons.Outlined.ChevronRight, null, tint = accent)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(enabled = list.completedWords < list.wordIds.size, onClick = {
-                        readingListId = null; practicingListId = id; answerRevealed = false
-                    }) { Text("Practice") }
-                },
-                dismissButton = { TextButton(onClick = { readingListId = null }) { Text("Close") } },
-            )
-        }
-    }
     if (showStudyFilter) {
         AlertDialog(
             onDismissRequest = { showStudyFilter = false },
@@ -1140,100 +1048,7 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
         )
     }
 
-    if (showCreateList) {
-        AlertDialog(
-            onDismissRequest = { showCreateList = false; listError = false },
-            title = { Text("New study list", color = fg) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        "Gather words into your own countryside notebook.", color = muted,
-                        style = TextStyle(fontFamily = BodyFontFamily, fontSize = 13.sp),
-                    )
-                    OutlinedTextField(
-                        value = newListTitle, onValueChange = { newListTitle = it },
-                        label = { Text("List name") }, singleLine = true,
-                    )
-                    OutlinedTextField(
-                        value = newListWords, onValueChange = { newListWords = it; listError = false },
-                        label = { Text("Words, separated by commas") }, minLines = 2,
-                    )
-                    Text(
-                        "Leave words blank to use bookmarks. Every typed word must have an unambiguous offline entry.",
-                        color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 11.sp),
-                    )
-                    if (listError) {
-                        Text(
-                            "A word is missing or ambiguous. Open its exact entry and use Add to study list.",
-                            color = fg, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 12.sp),
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = newListTitle.isNotBlank(),
-                    onClick = {
-                        if (viewModel.createStudyList(newListTitle, newListWords)) {
-                            showCreateList = false
-                            newListTitle = ""
-                            newListWords = ""
-                            viewModel.updateBrowse { previous -> previous.copy(studyQuery = "") }
-                            viewModel.updateBrowse { previous -> previous.copy(studyFilter = "All lists") }
-                            viewModel.updateBrowse { previous -> previous.copy(studyShowAll = true) }
-                        } else listError = true
-                    },
-                ) { Text("Create") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCreateList = false; listError = false }) { Text("Cancel") }
-            },
-            containerColor = if (isDark) DarkCard else CardSurface,
-        )
-    }
 
-    // Study progress changes only after the answer is revealed and confirmed.
-    practicingListId?.let { listId ->
-        val list = state.studyLists.firstOrNull { it.id == listId }
-        val entry = list?.wordIds?.getOrNull(list.completedWords)?.let { viewModel.resolveWord(it) }
-        AlertDialog(
-            onDismissRequest = { practicingListId = null; answerRevealed = false },
-            title = { Text(list?.title ?: "Study session", color = fg) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (entry != null) {
-                        Text(entry.word, color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 24.sp))
-                        Text(entry.phonetic, color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 14.sp))
-                        if (answerRevealed) {
-                            Text(entry.definitions.firstOrNull().orEmpty(), color = fg, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 15.sp))
-                            entry.examples.firstOrNull()?.let { example ->
-                                Text(example, color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 13.sp))
-                            }
-                        } else {
-                            Text("Recall the meaning, then reveal the answer.", color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 14.sp))
-                        }
-                    } else {
-                        Text("All available words reviewed. Beautiful work!", color = fg, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 14.sp))
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (entry == null) {
-                        practicingListId = null
-                    } else if (!answerRevealed) {
-                        answerRevealed = true
-                    } else {
-                        viewModel.advanceStudyList(listId)
-                        answerRevealed = false
-                        if ((list?.completedWords ?: 0) + 1 >= (list?.wordIds?.size ?: 0)) practicingListId = null
-                    }
-                }) { Text(if (entry == null) "Done" else if (answerRevealed) "Mark learned" else "Reveal meaning") }
-            },
-            dismissButton = { TextButton(onClick = { practicingListId = null; answerRevealed = false }) { Text("Close") } },
-            containerColor = if (isDark) DarkCard else CardSurface,
-        )
-    }
 }
 
 @Composable
@@ -1262,13 +1077,6 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
     val filter = state.browse.templateFilter
     val showAllTemplates = state.browse.templateShowAll
     var showCategoryPicker by remember { mutableStateOf(false) }
-    var showCreateTemplate by remember { mutableStateOf(false) }
-    var templateForNote by remember { mutableStateOf<com.lexicon.data.VocabTemplate?>(null) }
-    var templateNoteTitle by remember { mutableStateOf("") }
-    var templateNoteBody by remember { mutableStateOf("") }
-    var newTemplateTitle by remember { mutableStateOf("") }
-    var newTemplateDescription by remember { mutableStateOf("") }
-    var newTemplateCategory by remember { mutableStateOf(TemplateCategory.LEARNING) }
     val filtered = state.templates.filter { t ->
         (filter == "All" || t.category.label == filter) &&
             (query.isBlank() || t.title.contains(query, ignoreCase = true))
@@ -1519,98 +1327,7 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
             confirmButton = { TextButton(onClick = { showCategoryPicker = false }) { Text("Done") } },
         )
     }
-    if (showCreateTemplate) {
-        AlertDialog(
-            onDismissRequest = { showCreateTemplate = false },
-            title = { Text("New template", color = fg) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    OutlinedTextField(
-                        value = newTemplateTitle,
-                        onValueChange = { newTemplateTitle = it },
-                        label = { Text("Template name") },
-                        singleLine = true,
-                    )
-                    OutlinedTextField(
-                        value = newTemplateDescription,
-                        onValueChange = { newTemplateDescription = it },
-                        label = { Text("Description") },
-                        minLines = 2,
-                    )
-                    TemplateCategory.entries.chunked(2).forEach { categories ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            categories.forEach { category ->
-                                TextButton(onClick = { newTemplateCategory = category }) {
-                                    Text(category.label,
-                                        color = if (newTemplateCategory == category) fg else muted,
-                                        style = TextStyle(fontSize = 11.sp))
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = newTemplateTitle.isNotBlank(),
-                    onClick = {
-                        viewModel.createCustomTemplate(newTemplateTitle, newTemplateDescription, newTemplateCategory)
-                        showCreateTemplate = false
-                        newTemplateTitle = ""
-                        newTemplateDescription = ""
-                        viewModel.updateBrowse { previous -> previous.copy(templateFilter = "All") }
-                        viewModel.updateBrowse { previous -> previous.copy(templateQuery = "") }
-                    },
-                ) { Text("Create") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCreateTemplate = false }) { Text("Cancel") }
-            },
-            containerColor = if (isDark) DarkCard else CardSurface,
-        )
-    }
 
-    templateForNote?.let { template ->
-        AlertDialog(
-            onDismissRequest = { templateForNote = null },
-            title = { Text("Write from template", color = fg) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(template.subtitle, color = muted,
-                        style = TextStyle(fontFamily = BodyFontFamily, fontSize = 13.sp))
-                    OutlinedTextField(
-                        value = templateNoteTitle,
-                        onValueChange = { templateNoteTitle = it },
-                        label = { Text("Note title") }, singleLine = true,
-                    )
-                    OutlinedTextField(
-                        value = templateNoteBody,
-                        onValueChange = { templateNoteBody = it },
-                        label = { Text("Your thoughts") }, minLines = 4,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = templateNoteTitle.isNotBlank(),
-                    onClick = {
-                        val cat = when (template.category) {
-                            TemplateCategory.LEARNING, TemplateCategory.EXAM -> NoteCategory.STUDY
-                            TemplateCategory.WRITING -> NoteCategory.WORD_NOTE
-                            TemplateCategory.DAILY_LIFE -> NoteCategory.PERSONAL
-                        }
-                        viewModel.addNote(cat, templateNoteTitle, templateNoteBody)
-                        templateForNote = null
-                        viewModel.navigate(ScreenRoute.MY_NOTES)
-                    },
-                ) { Text("Save note") }
-            },
-            dismissButton = {
-                TextButton(onClick = { templateForNote = null }) { Text("Cancel") }
-            },
-            containerColor = if (isDark) DarkCard else CardSurface,
-        )
-    }
 }
 
 /**

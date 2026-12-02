@@ -201,14 +201,14 @@ fun MoreScreen(viewModel: LexiconViewModel) {
                     iconLabel = "Text size",
                     label = "Text size",
                     value = "Device",
-                    onClick = { infoDialog = "text" },
+                    onClick = { viewModel.openChild(ChildPage(ChildKind.SETTINGS,index = 7)) },
                 )
                 SettingsRow(
                     icon = Icons.Outlined.Notifications,
                     iconLabel = "Notifications",
                     label = "Notifications",
                     value = if (!reminderEnabled) "Not scheduled" else if (reminderAllowed) "Daily · 9 AM" else "Blocked",
-                    onClick = { infoDialog = "notifications" },
+                    onClick = { viewModel.openChild(ChildPage(ChildKind.SETTINGS,index = 6)) },
                     isLast = true,
                 )
             }
@@ -298,7 +298,7 @@ fun MoreScreen(viewModel: LexiconViewModel) {
                     iconLabel = "Privacy policy",
                     label = "Privacy & storage",
                     value = "",
-                    onClick = { infoDialog = "privacy" },
+                    onClick = { viewModel.openChild(ChildPage(ChildKind.SETTINGS,index = 4)) },
                 )
                 SettingsRow(
                     icon = Icons.Outlined.Code,

@@ -66,13 +66,13 @@ struct MoreScreen: View {
                         icon: "eye",
                         label: "Text size",
                         value: "Device",
-                        action: { infoKey = "text" }
+                        action: { vm.openChild(ChildPage(kind: .settings, index: 7)) }
                     ),
                     SettingsRowSpec(
                         icon: "bell",
                         label: "Notifications",
                         value: !reminderScheduled ? "Not scheduled" : (reminderAllowed ? "Daily · 9 AM" : "Blocked"),
-                        action: { infoKey = "notifications" }
+                        action: { vm.openChild(ChildPage(kind: .settings, index: 6)) }
                     ),
                 ])
 
@@ -136,7 +136,7 @@ struct MoreScreen: View {
                         icon: "doc.text",
                         label: "Privacy & storage",
                         value: "",
-                        action: { infoKey = "privacy" }
+                        action: { vm.openChild(ChildPage(kind: .settings, index: 4)) }
                     ),
                     SettingsRowSpec(
                         icon: "chevron.left.slash.chevron.right",

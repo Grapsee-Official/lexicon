@@ -269,9 +269,6 @@ struct MyNotesScreen: View {
         nonmutating set { vm.browse.notesShowAll = newValue }
     }
     @State private var showCategoryPicker = false
-    @State private var editingNote: NoteItem? = nil
-    @State private var editorTitle = ""
-    @State private var editorBody = ""
     private var isDark: Bool { scheme == .dark }
 
     private func noteScene(_ category: NoteCategory) -> String {
@@ -360,9 +357,8 @@ struct MyNotesScreen: View {
                                         Spacer()
                                         Menu {
                                             Button("Edit note") {
-                                                editorTitle = note.title
-                                                editorBody = note.body
-                                                editingNote = note
+                                                vm.openChild(ChildPage(kind: .note, key: note.id))
+                                                vm.openChild(ChildPage(kind: .noteEditor, key: note.id))
                                             }
                                             Button(note.bookmarked ? "Remove bookmark" : "Bookmark note") {
                                                 vm.toggleNoteBookmark(note.id)
@@ -481,41 +477,7 @@ struct MyNotesScreen: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        .sheet(item: $editingNote) { note in
-            NavigationStack {
-                Form {
-                    TextField("Title", text: $editorTitle)
-                    TextEditor(text: $editorBody)
-                        .frame(minHeight: 180)
-                    if note.id != "__new_note__" {
-                        Button("Delete Note", role: .destructive) {
-                            vm.deleteNote(note.id)
-                            editingNote = nil
-                        }
-                    }
-                }
-                .font(.lexiconLong(15))
-                .scrollContentBackground(.hidden)
-                .background(lexiconPalette(scheme).card)
-                .navigationTitle(note.id == "__new_note__" ? "Create note" : "Edit note")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { editingNote = nil }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") {
-                            if note.id == "__new_note__" {
-                                vm.addNote(category: note.category, title: editorTitle, body: editorBody)
-                            } else {
-                                vm.updateNote(note.id, title: editorTitle, body: editorBody)
-                            }
-                            editingNote = nil
-                        }.disabled(editorTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
-            }
-            .presentationDragIndicator(.visible)
-        }
+
     }
 }
 
@@ -530,23 +492,16 @@ struct StudyListsScreen: View {
         get { vm.browse.studyQuery }
         nonmutating set { vm.browse.studyQuery = newValue }
     }
-    @State private var practicingList: StudyListItem? = nil
-    @State private var answerRevealed = false
-    @State private var showCreateList = false
     @State private var showStudyFilter = false
     private var showAllLists: Bool {
         get { vm.browse.studyShowAll }
         nonmutating set { vm.browse.studyShowAll = newValue }
     }
-    @State private var readingList: StudyListItem? = nil
     @State private var pageWidth: CGFloat = 390
     private var studyFilter: String {
         get { vm.browse.studyFilter }
         nonmutating set { vm.browse.studyFilter = newValue }
     }
-    @State private var newListTitle = ""
-    @State private var newListWords = ""
-    @State private var listError = false
     private var isDark: Bool { scheme == .dark }
 
     var body: some View {
@@ -726,9 +681,12 @@ struct StudyListsScreen: View {
                                 .accessibilityLabel("Practice \(sl.title)")
 
                                 Menu {
-                                    Button("Reset progress") { vm.resetStudyList(sl.id) }
+                                    Button("Manage progress") { vm.openChild(ChildPage(kind: .studyList, key: sl.id)) }
                                     if sl.id.hasPrefix("sl_custom_") {
-                                        Button("Delete list", role: .destructive) { vm.deleteStudyList(sl.id) }
+                                        Button("Edit or delete list") {
+                                            vm.openChild(ChildPage(kind: .studyList, key: sl.id))
+                                            vm.openChild(ChildPage(kind: .editStudyList, key: sl.id))
+                                        }
                                     }
                                 } label: {
                                     Image(systemName: "ellipsis")
@@ -779,106 +737,13 @@ struct StudyListsScreen: View {
                 catch { break }
             }
         }
-        .sheet(item: $readingList) { list in
-            readingListSheet(list)
-                .presentationDragIndicator(.visible)
-        }
         .confirmationDialog("Study lists", isPresented: $showStudyFilter, titleVisibility: .visible) {
             ForEach(["All lists", "In progress", "Completed"], id: \.self) { option in
                 Button(studyFilter == option ? "✓ " + option : option) { studyFilter = option }
             }
             Button("Cancel", role: .cancel) {}
         }
-        .sheet(item: $practicingList) { list in
-            reviewSheet(list)
-                .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $showCreateList) {
-            NavigationStack {
-                Form {
-                    Section {
-                        TextField("List name", text: $newListTitle)
-                        TextField("Words, separated by commas", text: $newListWords, axis: .vertical)
-                            .lineLimit(2...4)
-                        Text("Leave words blank to use bookmarks. Every typed word must have an unambiguous offline entry.")
-                            .font(.lexiconBody(12))
-                            .foregroundStyle(lexiconPalette(scheme).mutedForeground)
-                        if listError {
-                            Text("A word is missing or ambiguous. Open its exact entry and use Add to study list.")
-                                .font(.lexiconBody(12)).foregroundStyle(.red)
-                        }
-                    } header: { Text("Your vocabulary notebook") }
-                }
-                .navigationTitle("New study list")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { showCreateList = false }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Create") {
-                            if vm.createStudyList(title: newListTitle, words: newListWords) {
-                                showCreateList = false
-                                newListTitle = ""
-                                newListWords = ""
-                                query = ""
-                                studyFilter = "All lists"
-                                showAllLists = true
-                            } else {
-                                listError = true
-                            }
-                        }
-                        .disabled(newListTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
-            }
-            .presentationDragIndicator(.visible)
-        }
 
-    }
-
-    private func readingListSheet(_ list: StudyListItem) -> some View {
-        let p = lexiconPalette(scheme)
-        let current = vm.studyLists.first(where: { $0.id == list.id }) ?? list
-        return NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Image(countrysideImageName(current.thumbnail, isDark: isDark, scene: studyScene(current.thumbnail)))
-                        .resizable().scaledToFit().frame(height: 122)
-                        .frame(maxWidth: .infinity).accessibilityHidden(true)
-                    Text(current.title).font(.lexiconDisplay(27)).foregroundStyle(p.foreground)
-                    Text("\(current.completedWords) of \(current.totalWords) words studied")
-                        .font(.lexiconLong(14)).foregroundStyle(p.mutedForeground)
-                    studyProgress(current.percentComplete, p: p)
-                    ForEach(Array(current.wordIds.enumerated()), id: \.offset) { index, id in
-                        if let entry = vm.resolveWord(id) {
-                            Button {
-                                readingList = nil
-                                vm.openWord(entry)
-                            } label: {
-                                HStack(spacing: 10) {
-                                    Image(systemName: index < current.completedWords ? "checkmark.circle" : "book")
-                                        .foregroundStyle(p.highlight)
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(entry.word).font(.lexiconDisplay(16)).foregroundStyle(p.foreground)
-                                        Text(entry.phonetic).font(.lexiconLong(12)).foregroundStyle(p.mutedForeground)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "chevron.right").foregroundStyle(p.primary)
-                                }.padding(12).background(p.card, in: RoundedRectangle(cornerRadius: 12))
-                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
-                            }.buttonStyle(.plain)
-                        }
-                    }
-                }.padding(18)
-            }.background(p.card)
-                .navigationTitle("Study notebook")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { readingList = nil }
-                    }
-                }
-        }
     }
 
     private func studyScene(_ name: String) -> String? {
@@ -899,64 +764,6 @@ struct StudyListsScreen: View {
                     .frame(width: geo.size.width * CGFloat(min(100, max(0, percent))) / 100)
             }
         }.frame(height: 5).accessibilityHidden(true)
-    }
-
-    private func reviewSheet(_ list: StudyListItem) -> some View {
-        let p = lexiconPalette(scheme)
-        let current = vm.studyLists.first(where: { $0.id == list.id }) ?? list
-        let nextId = current.wordIds.dropFirst(current.completedWords).first
-        let entry = nextId.flatMap { vm.resolveWord($0) }
-        return NavigationStack {
-            VStack(alignment: .leading, spacing: 18) {
-                if let entry {
-                    Text(entry.word)
-                        .font(.lexiconDisplay(30))
-                        .foregroundStyle(p.foreground)
-                    Text(entry.phonetic)
-                        .font(.lexiconBody(16))
-                        .foregroundStyle(p.mutedForeground)
-                    if answerRevealed {
-                        Text(entry.definitions.first ?? "")
-                            .font(.lexiconLong(18))
-                            .foregroundStyle(p.foreground)
-                        if let example = entry.examples.first {
-                            Text(example)
-                                .font(.lexiconLong(15).italic())
-                                .foregroundStyle(p.mutedForeground)
-                        }
-                    } else {
-                        Text("Recall the meaning, then reveal the answer.")
-                            .font(.lexiconBody(16))
-                            .foregroundStyle(p.mutedForeground)
-                    }
-                } else {
-                    Text("All available words reviewed. Beautiful work!")
-                        .font(.lexiconDisplay(20))
-                        .foregroundStyle(p.foreground)
-                }
-                Spacer()
-                Button(entry == nil ? "Done" : answerRevealed ? "Mark learned" : "Reveal meaning") {
-                    guard entry != nil else { practicingList = nil; return }
-                    if !answerRevealed {
-                        answerRevealed = true
-                    } else {
-                        vm.advanceStudyList(current.id)
-                        answerRevealed = false
-                        if current.completedWords + 1 >= current.wordIds.count { practicingList = nil }
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(p.primary)
-            }
-            .padding(24)
-                .navigationTitle(current.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { practicingList = nil; answerRevealed = false }
-                }
-            }
-        }
     }
 
     private func statTile(_ icon: String, _ num: String, _ label: String, p: LexiconPalette) -> some View {
@@ -1001,13 +808,6 @@ struct QuickTemplatesScreen: View {
         nonmutating set { vm.browse.templateShowAll = newValue }
     }
     @State private var showCategoryPicker = false
-    @State private var showCreateTemplate = false
-    @State private var templateForNote: VocabTemplate? = nil
-    @State private var templateNoteTitle = ""
-    @State private var templateNoteBody = ""
-    @State private var newTemplateTitle = ""
-    @State private var newTemplateDescription = ""
-    @State private var newTemplateCategory: TemplateCategory = .learning
     private var isDark: Bool { scheme == .dark }
 
     private func templateScene(_ name: String) -> String? {
@@ -1189,75 +989,7 @@ struct QuickTemplatesScreen: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        .sheet(isPresented: $showCreateTemplate) {
-            NavigationStack {
-                Form {
-                    TextField("Template name", text: $newTemplateTitle)
-                    TextField("Description", text: $newTemplateDescription, axis: .vertical)
-                    Picker("Category", selection: $newTemplateCategory) {
-                        ForEach(TemplateCategory.allCases, id: \.self) { cat in
-                            Text(cat.rawValue).tag(cat)
-                        }
-                    }
-                }
-                .font(.lexiconLong(15))
-                .scrollContentBackground(.hidden)
-                .background(lexiconPalette(scheme).card)
-                .navigationTitle("New template")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { showCreateTemplate = false }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Create") {
-                            vm.createCustomTemplate(title: newTemplateTitle, subtitle: newTemplateDescription, category: newTemplateCategory)
-                            newTemplateTitle = ""
-                            newTemplateDescription = ""
-                            filter = "All"
-                            query = ""
-                            showCreateTemplate = false
-                        }
-                        .disabled(newTemplateTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
-            }
-            .presentationDragIndicator(.visible)
-        }
-        .sheet(item: $templateForNote) { tpl in
-            NavigationStack {
-                Form {
-                    Text(tpl.subtitle)
-                        .foregroundStyle(lexiconPalette(scheme).mutedForeground)
-                    TextField("Note title", text: $templateNoteTitle)
-                    TextEditor(text: $templateNoteBody)
-                        .frame(minHeight: 180)
-                }
-                .font(.lexiconLong(15))
-                .scrollContentBackground(.hidden)
-                .background(lexiconPalette(scheme).card)
-                .navigationTitle("Write from template")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { templateForNote = nil }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save note") {
-                            let category: NoteCategory
-                            switch tpl.category {
-                            case .learning, .exam: category = .study
-                            case .writing: category = .wordNote
-                            case .dailyLife: category = .personal
-                            }
-                            vm.addNote(category: category, title: templateNoteTitle, body: templateNoteBody)
-                            templateForNote = nil
-                            vm.navigate(to: .myNotes)
-                        }
-                        .disabled(templateNoteTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
-            }
-            .presentationDragIndicator(.visible)
-        }
+
     }
 }
 
