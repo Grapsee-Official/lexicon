@@ -347,6 +347,7 @@ struct ConversationTranslatorForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            TranslationWorkshopArtwork(motif: voice ? .voice : .conversation)
             Text(voice ? "THE LANTERN ROOM" : "THE CORRESPONDENCE JOURNAL").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
             Text("On-device dictionary turns. Choose a recorded equivalent before sending; full sentence translation is not available.").font(.lexiconLong(15))
             paper {
@@ -364,7 +365,7 @@ struct ConversationTranslatorForm: View {
                     Button("Paste") { if let value = UIPasteboard.general.string { updateDraft(value) } }
                     Spacer()
                     Button("Clear") { updateDraft("") }.disabled(session.draft.isEmpty)
-                }
+                }.disabled(microphoneBusy)
                 if voice {
                     Text("Speak in " + name(session.source) + ". Review the completed transcript before choosing an equivalent.").font(.lexiconLong(14))
                     InterpreterMicrophoneView(language: session.source, onTranscript: updateDraft, onBusyChange: { microphoneBusy = $0 })
@@ -730,6 +731,7 @@ private struct ScanReviewForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            TranslationWorkshopArtwork(motif: .review)
             Text("THE MANUSCRIPT CORRECTOR").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text("Read the captured words as a manuscript. Correct any letters or punctuation before keeping or looking up the passage.").font(.lexiconLong(15))
             if draft.truncated { Text("This scan reached the local page limit. Scan a smaller portion for the remaining text.").font(.lexiconLong(15)) }
@@ -904,6 +906,7 @@ private struct ScanCaptureForm: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            TranslationWorkshopArtwork(motif: .capture)
             Text("A WINDOW INTO THE PRINTED PAGE").font(.lexiconDisplay(12)).tracking(1.2).foregroundStyle(p.accent)
             Menu {
                 Button("Detect automatically") { source = "" }
@@ -1060,6 +1063,7 @@ struct DocumentTranslationForm: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            TranslationWorkshopArtwork(motif: .importBook)
             Text("THE ACQUISITION SHELF").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
             Text("Bring a letter, a manuscript or a passage into the private reading room.").font(.lexiconLong(15))
             if route.shareKind == "document", let url = URL(string: route.key), url.isFileURL {
@@ -1212,6 +1216,7 @@ struct BilingualDocumentReader: View {
     }
     private func reader(_ doc: TranslationManuscript, index: Int) -> some View {
         VStack(alignment: .leading, spacing: 12) {
+            TranslationWorkshopArtwork(motif: .reader)
             Text("THE READING ROOM").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text(doc.name).font(.lexiconDisplay(24))
             Text("Leaf \(index + 1) of \(doc.sections.count) · \(doc.translatedSections.count) supplied translations").font(.lexiconBody(13)).foregroundStyle(p.accent)
@@ -1365,6 +1370,7 @@ private struct ManuscriptAnnotations: View {
     var body: some View {
         let p = lexiconPalette(scheme)
         VStack(alignment: .leading, spacing: 12) {
+            TranslationWorkshopArtwork(motif: .notes)
             Text("THE READER'S MARGINALIA").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             ManuscriptLeaf(heading: "ORIGINAL · LEAF " + String(position + 1), language: document.name,
                            text: document.sections[position], large: false, spacious: true)
@@ -1491,6 +1497,7 @@ struct TranslationHistoryForm: View {
     var body: some View {
         let days = Dictionary(grouping: items) { Calendar.current.startOfDay(for: $0.date) }
         VStack(alignment: .leading, spacing: 12) {
+            TranslationWorkshopArtwork(motif: .archive)
             Text("THE CORRESPONDENCE ARCHIVE").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
             Text("Find words you have explored and manuscripts or letters you explicitly kept. Saved notes remain separate from this index.").font(.lexiconLong(15))
             TextField("Search the archive", text: $query).textFieldStyle(.roundedBorder)
@@ -1597,6 +1604,7 @@ struct SelectedTextCompanionForm: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            TranslationWorkshopArtwork(motif: route.index == 6 ? .inbox : .selection)
             Text(route.index == 6 ? "THE INCOMING LETTER" : "A NOTE IN THE MARGIN").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text(route.index == 6 ? "Read the text shared with Lexora. Nothing is fetched from a shared link." :
                  "Keep your place in the original reading. Explore the selected words without inventing their surrounding context.").font(.lexiconLong(15))
@@ -1998,6 +2006,7 @@ struct ShareInboxForm: View {
                 SelectedTextCompanionForm(route: route,pageId: pageId)
                 Text("Bring another manuscript").font(.lexiconDisplay(21))
             } else {
+                TranslationWorkshopArtwork(motif: .inbox)
                 Text("THE INCOMING LETTER").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
                 VStack(alignment:.leading,spacing:9) {
                     Text(route.shareKind == "document" ? "A shared manuscript" : route.shareKind == "image" ? "A shared photograph" : "Attachment unavailable").font(.lexiconDisplay(24))
@@ -2034,6 +2043,7 @@ struct TextHandoffForm: View {
     var body: some View {
         let p = lexiconPalette(scheme)
         VStack(alignment:.leading,spacing:12) {
+            TranslationWorkshopArtwork(motif: .returnLetter)
             Text("THE RETURNING LETTER").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
             Text("Review both words before carrying the result back to your conversation or manuscript.").font(.lexiconLong(15))
             ManuscriptLeaf(heading:"I · ORIGINAL",language:word.language,text:word.word,large:false,spacious:true)
@@ -2050,5 +2060,146 @@ struct TextHandoffForm: View {
             if !status.isEmpty { Text(status).font(.lexiconBody(13)).foregroundStyle(p.accent) }
             Button("Return to translation") { vm.navigateBack() }.buttonStyle(.bordered)
         }.foregroundStyle(p.foreground).tint(p.primary)
+    }
+}
+
+private enum TranslationMotif {
+    case conversation, voice, capture, review, importBook, reader, notes, archive, selection, inbox, returnLetter
+
+    var strokes: [[CGPoint]] {
+        switch self {
+        case .conversation:
+            return [
+                [CGPoint(x: 25, y: 28), CGPoint(x: 121, y: 28), CGPoint(x: 121, y: 78), CGPoint(x: 76, y: 78), CGPoint(x: 51, y: 95), CGPoint(x: 51, y: 78), CGPoint(x: 25, y: 78), CGPoint(x: 25, y: 28)],
+                [CGPoint(x: 96, y: 48), CGPoint(x: 190, y: 48), CGPoint(x: 190, y: 97), CGPoint(x: 170, y: 97), CGPoint(x: 170, y: 111), CGPoint(x: 148, y: 97), CGPoint(x: 96, y: 97), CGPoint(x: 96, y: 48)],
+                [CGPoint(x: 42, y: 43), CGPoint(x: 99, y: 43)],
+                [CGPoint(x: 42, y: 55), CGPoint(x: 83, y: 55)],
+                [CGPoint(x: 113, y: 63), CGPoint(x: 175, y: 63)],
+                [CGPoint(x: 113, y: 75), CGPoint(x: 160, y: 75)]
+            ]
+        case .voice:
+            return [
+                [CGPoint(x: 80, y: 43), CGPoint(x: 135, y: 43), CGPoint(x: 145, y: 96), CGPoint(x: 70, y: 96), CGPoint(x: 80, y: 43)],
+                [CGPoint(x: 91, y: 43), CGPoint(x: 91, y: 30), CGPoint(x: 98, y: 22), CGPoint(x: 116, y: 22), CGPoint(x: 124, y: 30), CGPoint(x: 124, y: 43)],
+                [CGPoint(x: 79, y: 103), CGPoint(x: 136, y: 103)],
+                [CGPoint(x: 108, y: 86), CGPoint(x: 97, y: 79), CGPoint(x: 98, y: 70), CGPoint(x: 108, y: 57), CGPoint(x: 116, y: 70), CGPoint(x: 119, y: 79), CGPoint(x: 108, y: 86)],
+                [CGPoint(x: 53, y: 48), CGPoint(x: 44, y: 59), CGPoint(x: 42, y: 73), CGPoint(x: 47, y: 85)],
+                [CGPoint(x: 160, y: 48), CGPoint(x: 169, y: 59), CGPoint(x: 171, y: 73), CGPoint(x: 166, y: 85)]
+            ]
+        case .capture:
+            return [
+                [CGPoint(x: 49, y: 33), CGPoint(x: 49, y: 20), CGPoint(x: 71, y: 20)],
+                [CGPoint(x: 145, y: 20), CGPoint(x: 167, y: 20), CGPoint(x: 167, y: 42)],
+                [CGPoint(x: 167, y: 87), CGPoint(x: 167, y: 108), CGPoint(x: 145, y: 108)],
+                [CGPoint(x: 71, y: 108), CGPoint(x: 49, y: 108), CGPoint(x: 49, y: 87)],
+                [CGPoint(x: 76, y: 28), CGPoint(x: 130, y: 28), CGPoint(x: 145, y: 44), CGPoint(x: 145, y: 99), CGPoint(x: 76, y: 99), CGPoint(x: 76, y: 28)],
+                [CGPoint(x: 130, y: 28), CGPoint(x: 130, y: 44), CGPoint(x: 145, y: 44)],
+                [CGPoint(x: 85, y: 56), CGPoint(x: 134, y: 56)],
+                [CGPoint(x: 85, y: 67), CGPoint(x: 134, y: 67)],
+                [CGPoint(x: 85, y: 78), CGPoint(x: 119, y: 78)]
+            ]
+        case .review:
+            return [
+                [CGPoint(x: 60, y: 23), CGPoint(x: 143, y: 23), CGPoint(x: 143, y: 105), CGPoint(x: 60, y: 105), CGPoint(x: 60, y: 23)],
+                [CGPoint(x: 76, y: 43), CGPoint(x: 124, y: 43)],
+                [CGPoint(x: 76, y: 56), CGPoint(x: 124, y: 56)],
+                [CGPoint(x: 76, y: 69), CGPoint(x: 113, y: 69)],
+                [CGPoint(x: 76, y: 82), CGPoint(x: 106, y: 82)],
+                [CGPoint(x: 121, y: 77), CGPoint(x: 132, y: 90), CGPoint(x: 161, y: 59)]
+            ]
+        case .importBook:
+            return [
+                [CGPoint(x: 32, y: 82), CGPoint(x: 118, y: 82), CGPoint(x: 118, y: 102), CGPoint(x: 32, y: 102), CGPoint(x: 32, y: 82)],
+                [CGPoint(x: 42, y: 61), CGPoint(x: 107, y: 61), CGPoint(x: 107, y: 82), CGPoint(x: 42, y: 82), CGPoint(x: 42, y: 61)],
+                [CGPoint(x: 53, y: 43), CGPoint(x: 112, y: 43), CGPoint(x: 112, y: 61), CGPoint(x: 53, y: 61), CGPoint(x: 53, y: 43)],
+                [CGPoint(x: 154, y: 25), CGPoint(x: 154, y: 76)],
+                [CGPoint(x: 139, y: 62), CGPoint(x: 154, y: 77), CGPoint(x: 169, y: 62)],
+                [CGPoint(x: 131, y: 94), CGPoint(x: 178, y: 94), CGPoint(x: 178, y: 80)]
+            ]
+        case .reader:
+            return [
+                [CGPoint(x: 27, y: 32), CGPoint(x: 62, y: 23), CGPoint(x: 106, y: 36), CGPoint(x: 151, y: 23), CGPoint(x: 189, y: 32), CGPoint(x: 189, y: 93), CGPoint(x: 152, y: 84), CGPoint(x: 106, y: 102), CGPoint(x: 62, y: 84), CGPoint(x: 27, y: 93), CGPoint(x: 27, y: 32)],
+                [CGPoint(x: 106, y: 36), CGPoint(x: 106, y: 102)],
+                [CGPoint(x: 41, y: 48), CGPoint(x: 63, y: 41), CGPoint(x: 91, y: 49)],
+                [CGPoint(x: 41, y: 61), CGPoint(x: 63, y: 54), CGPoint(x: 91, y: 62)],
+                [CGPoint(x: 122, y: 49), CGPoint(x: 151, y: 41), CGPoint(x: 175, y: 48)],
+                [CGPoint(x: 122, y: 62), CGPoint(x: 151, y: 54), CGPoint(x: 175, y: 61)],
+                [CGPoint(x: 150, y: 24), CGPoint(x: 150, y: 50), CGPoint(x: 158, y: 45), CGPoint(x: 165, y: 52), CGPoint(x: 165, y: 26)]
+            ]
+        case .notes:
+            return [
+                [CGPoint(x: 51, y: 21), CGPoint(x: 132, y: 21), CGPoint(x: 145, y: 36), CGPoint(x: 145, y: 104), CGPoint(x: 51, y: 104), CGPoint(x: 51, y: 21)],
+                [CGPoint(x: 132, y: 21), CGPoint(x: 132, y: 36), CGPoint(x: 145, y: 36)],
+                [CGPoint(x: 67, y: 47), CGPoint(x: 124, y: 47)],
+                [CGPoint(x: 67, y: 60), CGPoint(x: 124, y: 60)],
+                [CGPoint(x: 67, y: 73), CGPoint(x: 106, y: 73)],
+                [CGPoint(x: 117, y: 97), CGPoint(x: 125, y: 79), CGPoint(x: 162, y: 40), CGPoint(x: 176, y: 53), CGPoint(x: 138, y: 92), CGPoint(x: 117, y: 97)],
+                [CGPoint(x: 125, y: 79), CGPoint(x: 138, y: 92)]
+            ]
+        case .archive:
+            return [
+                [CGPoint(x: 47, y: 41), CGPoint(x: 166, y: 41), CGPoint(x: 166, y: 104), CGPoint(x: 47, y: 104), CGPoint(x: 47, y: 41)],
+                [CGPoint(x: 41, y: 25), CGPoint(x: 172, y: 25), CGPoint(x: 172, y: 41), CGPoint(x: 41, y: 41), CGPoint(x: 41, y: 25)],
+                [CGPoint(x: 67, y: 58), CGPoint(x: 146, y: 58), CGPoint(x: 146, y: 84), CGPoint(x: 67, y: 84), CGPoint(x: 67, y: 58)],
+                [CGPoint(x: 93, y: 71), CGPoint(x: 120, y: 71)]
+            ]
+        case .selection:
+            return [
+                [CGPoint(x: 84, y: 21), CGPoint(x: 147, y: 21)],
+                [CGPoint(x: 70, y: 39), CGPoint(x: 147, y: 39)],
+                [CGPoint(x: 70, y: 57), CGPoint(x: 147, y: 57)],
+                [CGPoint(x: 70, y: 75), CGPoint(x: 119, y: 75)],
+                [CGPoint(x: 70, y: 93), CGPoint(x: 119, y: 93)],
+                [CGPoint(x: 61, y: 34), CGPoint(x: 52, y: 34), CGPoint(x: 52, y: 80), CGPoint(x: 61, y: 80)],
+                [CGPoint(x: 159, y: 34), CGPoint(x: 168, y: 34), CGPoint(x: 168, y: 62), CGPoint(x: 159, y: 62)],
+                [CGPoint(x: 121, y: 78), CGPoint(x: 150, y: 78), CGPoint(x: 150, y: 102), CGPoint(x: 121, y: 102), CGPoint(x: 121, y: 78)]
+            ]
+        case .inbox:
+            return [
+                [CGPoint(x: 44, y: 54), CGPoint(x: 80, y: 38), CGPoint(x: 136, y: 38), CGPoint(x: 174, y: 54), CGPoint(x: 174, y: 101), CGPoint(x: 44, y: 101), CGPoint(x: 44, y: 54)],
+                [CGPoint(x: 44, y: 54), CGPoint(x: 109, y: 82), CGPoint(x: 174, y: 54)],
+                [CGPoint(x: 76, y: 58), CGPoint(x: 76, y: 24), CGPoint(x: 141, y: 24), CGPoint(x: 141, y: 58)],
+                [CGPoint(x: 89, y: 37), CGPoint(x: 127, y: 37)],
+                [CGPoint(x: 89, y: 47), CGPoint(x: 119, y: 47)]
+            ]
+        case .returnLetter:
+            return [
+                [CGPoint(x: 41, y: 59), CGPoint(x: 126, y: 59), CGPoint(x: 126, y: 102), CGPoint(x: 41, y: 102), CGPoint(x: 41, y: 59)],
+                [CGPoint(x: 41, y: 59), CGPoint(x: 83, y: 83), CGPoint(x: 126, y: 59)],
+                [CGPoint(x: 163, y: 83), CGPoint(x: 163, y: 52), CGPoint(x: 154, y: 40), CGPoint(x: 137, y: 40)],
+                [CGPoint(x: 148, y: 29), CGPoint(x: 137, y: 40), CGPoint(x: 148, y: 51)]
+            ]
+        }
+    }
+}
+
+private struct TranslationWorkshopArtwork: View {
+    @Environment(\.colorScheme) private var scheme
+    let motif: TranslationMotif
+
+    var body: some View {
+        let p = lexiconPalette(scheme)
+        let strokes = motif.strokes
+        Canvas { context, size in
+            let scale = min(size.width / 216, size.height / 128)
+            let origin = CGPoint(x: (size.width - 216 * scale) / 2, y: (size.height - 128 * scale) / 2)
+            let wash = CGRect(x: origin.x + 14 * scale, y: origin.y + 23 * scale,
+                              width: 188 * scale, height: 88 * scale)
+            context.fill(Path(ellipseIn: wash), with: .color(p.accent.opacity(0.09)))
+            for points in strokes {
+                let closed = points.first == points.last
+                let path = Path { path in
+                    path.addLines(points.map { CGPoint(x: origin.x + $0.x * scale, y: origin.y + $0.y * scale) })
+                    if closed { path.closeSubpath() }
+                }
+                if closed {
+                    context.fill(path, with: .color(p.card))
+                    context.fill(path, with: .color(p.accent.opacity(0.10)))
+                }
+                context.stroke(path, with: .color(p.accent), lineWidth: 1.6 * scale)
+            }
+        }
+        .frame(height: 84)
+        .accessibilityHidden(true)
     }
 }

@@ -431,6 +431,7 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
         }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(if (voice) TranslationMotif.voice else TranslationMotif.conversation, accent, card)
         Text(if (voice) "THE LANTERN ROOM" else "THE CORRESPONDENCE JOURNAL",
             color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.4.sp)
         ChildParagraph("On-device dictionary turns. Choose a recorded equivalent before sending; full sentence translation is not available.", ink)
@@ -448,8 +449,8 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
             OutlinedTextField(session.draft, ::updateDraft, enabled = !microphoneBusy, label = { Text("Word or recorded phrase") },
                 modifier = Modifier.fillMaxWidth().testTag("conversation-input"), minLines = 2, maxLines = 5)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { clipboard.getText()?.text?.let(::updateDraft) }) { Text("Paste") }
-                TextButton(onClick = { updateDraft("") }, enabled = session.draft.isNotEmpty()) { Text("Clear") }
+                TextButton(onClick = { clipboard.getText()?.text?.let(::updateDraft) }, enabled = !microphoneBusy) { Text("Paste") }
+                TextButton(onClick = { updateDraft("") }, enabled = !microphoneBusy && session.draft.isNotEmpty()) { Text("Clear") }
             }
             if (voice) {
                 ChildParagraph("Speak in " + sourceLanguage + ". Review the completed transcript before choosing an equivalent.", ink)
@@ -717,6 +718,7 @@ private fun ScanReviewForm(vm: LexiconViewModel, draft: ScanDraft, ink: Color, a
     val passage = selected.ifBlank { field.text }.trim()
     val language = languages.firstOrNull { it.code == source }?.name ?: "Not specified"
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(TranslationMotif.review, accent, card)
         Text("THE MANUSCRIPT CORRECTOR", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.3.sp)
         ChildParagraph("Read the captured words as a manuscript. Correct any letters or punctuation before keeping or looking up the passage.", ink)
         if (draft.truncated) ChildParagraph("This scan reached the local page limit. Scan a smaller portion for the remaining text.", ink)
@@ -908,6 +910,7 @@ private fun ScanCaptureForm(vm: LexiconViewModel, ink: Color, accent: Color, car
         onDispose { active = false; attempt += 1 }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(TranslationMotif.capture, accent, card)
         Text("A WINDOW INTO THE PRINTED PAGE", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.2.sp)
         StudioLanguagePicker("Reading language", languages.firstOrNull { it.code == source }?.name ?: "Not specified",
             languages, "Not specified", ink, accent) { if (!reading) source = it }
@@ -1012,6 +1015,7 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
         uri?.let(::importUri)
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(TranslationMotif.importBook, accent, card)
         Text("THE ACQUISITION SHELF", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.4.sp)
         ChildParagraph("Bring a letter, a manuscript or a passage into the private reading room.", ink)
         if (route.shareKind == "document") OutlinedButton(enabled = !loading && state.manuscripts.size < 8,onClick = {
@@ -1109,6 +1113,7 @@ internal fun BilingualDocumentReader(vm: LexiconViewModel, route: ChildPage, ink
     val translation = doc.translatedSections[position]
     val scale = LocalConfiguration.current.fontScale
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(TranslationMotif.reader, accent, card)
         Text("THE READING ROOM", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.3.sp)
         Text(doc.name, fontFamily = DisplayFontFamily, fontSize = 24.sp, color = ink)
         Text("Leaf " + (position + 1) + " of " + doc.sections.size + " · " + doc.translatedSections.size + " supplied translations",
@@ -1219,6 +1224,7 @@ private fun ManuscriptAnnotations(vm: LexiconViewModel, doc: TranslationManuscri
     var message by rememberSaveable(doc.id, position) { mutableStateOf("") }
     var confirmClear by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(TranslationMotif.notes, accent, card)
         Text("THE READER'S MARGINALIA", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.3.sp)
         ManuscriptLeaf(Modifier.fillMaxWidth(), "ORIGINAL · LEAF " + (position + 1), doc.name, doc.sections[position], false, true, ink, accent, card, rule)
         Text("Personal reading note", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
@@ -1337,6 +1343,7 @@ internal fun TranslationHistoryForm(vm: LexiconViewModel, ink: Color, accent: Co
     }.sortedByDescending { it.date }
     val dateFormat = remember { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(TranslationMotif.archive, accent, card)
         Text("THE CORRESPONDENCE ARCHIVE", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.4.sp)
         ChildParagraph("Find words you have explored and manuscripts or letters you explicitly kept. Saved notes remain separate from this index.", ink)
         OutlinedTextField(query, { query = it.take(256) }, label = { Text("Search the archive") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -1437,6 +1444,7 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
         mode = ""; status = ""; limit = 12
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(if (shared) TranslationMotif.inbox else TranslationMotif.selection, accent, card)
         Text(if (shared) "THE INCOMING LETTER" else "A NOTE IN THE MARGIN",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         ChildParagraph(if (shared) "Read the text shared with Lexora. Nothing is fetched from a shared link." else
             "Keep your place in the original reading. Explore the selected words without inventing their surrounding context.",ink)
@@ -1738,6 +1746,7 @@ internal fun ShareInboxForm(vm: LexiconViewModel, route: ChildPage, ink: Color, 
             OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 1)) },modifier = Modifier.fillMaxWidth()) { Text("Choose an image") }
         }
     } else Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(TranslationMotif.inbox, accent, card)
         Text("THE INCOMING LETTER",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.4.sp)
         Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -1783,6 +1792,7 @@ internal fun TextHandoffForm(vm: LexiconViewModel, word: WordEntry, translation:
     val mayReplace = activity?.canReplaceOriginalSelection(word.word) == true
     val bilingual = bilingualNoteBody(word,translation)
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(TranslationMotif.returnLetter, accent, card)
         Text("THE RETURNING LETTER",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.4.sp)
         ChildParagraph("Review both words before carrying the result back to your conversation or manuscript.",ink)
         ManuscriptLeaf(Modifier.fillMaxWidth(),"I · ORIGINAL",word.language,word.word,false,true,ink,accent,card,rule)
@@ -1819,4 +1829,127 @@ internal fun TextHandoffForm(vm: LexiconViewModel, word: WordEntry, translation:
             confirm = false
             if (activity?.replaceOriginalSelection(word.word,translation.translated) != true) status = "The replacement request is no longer available. Copy the result instead."
         }) { Text("Replace") } },dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
+}
+
+private enum class TranslationMotif {
+    conversation, voice, capture, review, importBook, reader, notes, archive, selection, inbox, returnLetter;
+
+    fun strokes(): List<List<Offset>> = when (this) {
+        conversation -> listOf(
+            listOf(Offset(25f, 28f), Offset(121f, 28f), Offset(121f, 78f), Offset(76f, 78f), Offset(51f, 95f), Offset(51f, 78f), Offset(25f, 78f), Offset(25f, 28f)),
+            listOf(Offset(96f, 48f), Offset(190f, 48f), Offset(190f, 97f), Offset(170f, 97f), Offset(170f, 111f), Offset(148f, 97f), Offset(96f, 97f), Offset(96f, 48f)),
+            listOf(Offset(42f, 43f), Offset(99f, 43f)),
+            listOf(Offset(42f, 55f), Offset(83f, 55f)),
+            listOf(Offset(113f, 63f), Offset(175f, 63f)),
+            listOf(Offset(113f, 75f), Offset(160f, 75f))
+        )
+        voice -> listOf(
+            listOf(Offset(80f, 43f), Offset(135f, 43f), Offset(145f, 96f), Offset(70f, 96f), Offset(80f, 43f)),
+            listOf(Offset(91f, 43f), Offset(91f, 30f), Offset(98f, 22f), Offset(116f, 22f), Offset(124f, 30f), Offset(124f, 43f)),
+            listOf(Offset(79f, 103f), Offset(136f, 103f)),
+            listOf(Offset(108f, 86f), Offset(97f, 79f), Offset(98f, 70f), Offset(108f, 57f), Offset(116f, 70f), Offset(119f, 79f), Offset(108f, 86f)),
+            listOf(Offset(53f, 48f), Offset(44f, 59f), Offset(42f, 73f), Offset(47f, 85f)),
+            listOf(Offset(160f, 48f), Offset(169f, 59f), Offset(171f, 73f), Offset(166f, 85f))
+        )
+        capture -> listOf(
+            listOf(Offset(49f, 33f), Offset(49f, 20f), Offset(71f, 20f)),
+            listOf(Offset(145f, 20f), Offset(167f, 20f), Offset(167f, 42f)),
+            listOf(Offset(167f, 87f), Offset(167f, 108f), Offset(145f, 108f)),
+            listOf(Offset(71f, 108f), Offset(49f, 108f), Offset(49f, 87f)),
+            listOf(Offset(76f, 28f), Offset(130f, 28f), Offset(145f, 44f), Offset(145f, 99f), Offset(76f, 99f), Offset(76f, 28f)),
+            listOf(Offset(130f, 28f), Offset(130f, 44f), Offset(145f, 44f)),
+            listOf(Offset(85f, 56f), Offset(134f, 56f)),
+            listOf(Offset(85f, 67f), Offset(134f, 67f)),
+            listOf(Offset(85f, 78f), Offset(119f, 78f))
+        )
+        review -> listOf(
+            listOf(Offset(60f, 23f), Offset(143f, 23f), Offset(143f, 105f), Offset(60f, 105f), Offset(60f, 23f)),
+            listOf(Offset(76f, 43f), Offset(124f, 43f)),
+            listOf(Offset(76f, 56f), Offset(124f, 56f)),
+            listOf(Offset(76f, 69f), Offset(113f, 69f)),
+            listOf(Offset(76f, 82f), Offset(106f, 82f)),
+            listOf(Offset(121f, 77f), Offset(132f, 90f), Offset(161f, 59f))
+        )
+        importBook -> listOf(
+            listOf(Offset(32f, 82f), Offset(118f, 82f), Offset(118f, 102f), Offset(32f, 102f), Offset(32f, 82f)),
+            listOf(Offset(42f, 61f), Offset(107f, 61f), Offset(107f, 82f), Offset(42f, 82f), Offset(42f, 61f)),
+            listOf(Offset(53f, 43f), Offset(112f, 43f), Offset(112f, 61f), Offset(53f, 61f), Offset(53f, 43f)),
+            listOf(Offset(154f, 25f), Offset(154f, 76f)),
+            listOf(Offset(139f, 62f), Offset(154f, 77f), Offset(169f, 62f)),
+            listOf(Offset(131f, 94f), Offset(178f, 94f), Offset(178f, 80f))
+        )
+        reader -> listOf(
+            listOf(Offset(27f, 32f), Offset(62f, 23f), Offset(106f, 36f), Offset(151f, 23f), Offset(189f, 32f), Offset(189f, 93f), Offset(152f, 84f), Offset(106f, 102f), Offset(62f, 84f), Offset(27f, 93f), Offset(27f, 32f)),
+            listOf(Offset(106f, 36f), Offset(106f, 102f)),
+            listOf(Offset(41f, 48f), Offset(63f, 41f), Offset(91f, 49f)),
+            listOf(Offset(41f, 61f), Offset(63f, 54f), Offset(91f, 62f)),
+            listOf(Offset(122f, 49f), Offset(151f, 41f), Offset(175f, 48f)),
+            listOf(Offset(122f, 62f), Offset(151f, 54f), Offset(175f, 61f)),
+            listOf(Offset(150f, 24f), Offset(150f, 50f), Offset(158f, 45f), Offset(165f, 52f), Offset(165f, 26f))
+        )
+        notes -> listOf(
+            listOf(Offset(51f, 21f), Offset(132f, 21f), Offset(145f, 36f), Offset(145f, 104f), Offset(51f, 104f), Offset(51f, 21f)),
+            listOf(Offset(132f, 21f), Offset(132f, 36f), Offset(145f, 36f)),
+            listOf(Offset(67f, 47f), Offset(124f, 47f)),
+            listOf(Offset(67f, 60f), Offset(124f, 60f)),
+            listOf(Offset(67f, 73f), Offset(106f, 73f)),
+            listOf(Offset(117f, 97f), Offset(125f, 79f), Offset(162f, 40f), Offset(176f, 53f), Offset(138f, 92f), Offset(117f, 97f)),
+            listOf(Offset(125f, 79f), Offset(138f, 92f))
+        )
+        archive -> listOf(
+            listOf(Offset(47f, 41f), Offset(166f, 41f), Offset(166f, 104f), Offset(47f, 104f), Offset(47f, 41f)),
+            listOf(Offset(41f, 25f), Offset(172f, 25f), Offset(172f, 41f), Offset(41f, 41f), Offset(41f, 25f)),
+            listOf(Offset(67f, 58f), Offset(146f, 58f), Offset(146f, 84f), Offset(67f, 84f), Offset(67f, 58f)),
+            listOf(Offset(93f, 71f), Offset(120f, 71f))
+        )
+        selection -> listOf(
+            listOf(Offset(84f, 21f), Offset(147f, 21f)),
+            listOf(Offset(70f, 39f), Offset(147f, 39f)),
+            listOf(Offset(70f, 57f), Offset(147f, 57f)),
+            listOf(Offset(70f, 75f), Offset(119f, 75f)),
+            listOf(Offset(70f, 93f), Offset(119f, 93f)),
+            listOf(Offset(61f, 34f), Offset(52f, 34f), Offset(52f, 80f), Offset(61f, 80f)),
+            listOf(Offset(159f, 34f), Offset(168f, 34f), Offset(168f, 62f), Offset(159f, 62f)),
+            listOf(Offset(121f, 78f), Offset(150f, 78f), Offset(150f, 102f), Offset(121f, 102f), Offset(121f, 78f))
+        )
+        inbox -> listOf(
+            listOf(Offset(44f, 54f), Offset(80f, 38f), Offset(136f, 38f), Offset(174f, 54f), Offset(174f, 101f), Offset(44f, 101f), Offset(44f, 54f)),
+            listOf(Offset(44f, 54f), Offset(109f, 82f), Offset(174f, 54f)),
+            listOf(Offset(76f, 58f), Offset(76f, 24f), Offset(141f, 24f), Offset(141f, 58f)),
+            listOf(Offset(89f, 37f), Offset(127f, 37f)),
+            listOf(Offset(89f, 47f), Offset(119f, 47f))
+        )
+        returnLetter -> listOf(
+            listOf(Offset(41f, 59f), Offset(126f, 59f), Offset(126f, 102f), Offset(41f, 102f), Offset(41f, 59f)),
+            listOf(Offset(41f, 59f), Offset(83f, 83f), Offset(126f, 59f)),
+            listOf(Offset(163f, 83f), Offset(163f, 52f), Offset(154f, 40f), Offset(137f, 40f)),
+            listOf(Offset(148f, 29f), Offset(137f, 40f), Offset(148f, 51f))
+        )
+    }
+}
+
+@Composable
+private fun TranslationWorkshopArtwork(motif: TranslationMotif, accent: Color, paper: Color) {
+    val strokes = remember(motif) { motif.strokes() }
+    Canvas(Modifier.fillMaxWidth().height(84.dp)) {
+        val scale = minOf(size.width / 216f, size.height / 128f)
+        val origin = Offset((size.width - 216f * scale) / 2, (size.height - 128f * scale) / 2)
+        drawOval(accent.copy(alpha = .09f), origin + Offset(14f, 23f) * scale, Size(188f * scale, 88f * scale))
+        strokes.forEach { points ->
+            val path = Path().apply {
+                val first = origin + points.first() * scale
+                moveTo(first.x, first.y)
+                points.drop(1).forEach { point ->
+                    val next = origin + point * scale
+                    lineTo(next.x, next.y)
+                }
+                if (points.first() == points.last()) close()
+            }
+            if (points.first() == points.last()) {
+                drawPath(path, paper)
+                drawPath(path, accent.copy(alpha = .10f))
+            }
+            drawPath(path, accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6f * scale))
+        }
+    }
 }
