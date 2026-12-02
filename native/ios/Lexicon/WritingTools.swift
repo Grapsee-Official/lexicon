@@ -397,6 +397,9 @@ struct GuidedWritingSession: Equatable {
     var source = "en"
     var title = ""
     var intention = ""
+    var target = ""
+    var audience = ""
+    var checks: Set<Int> = []
     var originalSelection = NSRange(location:0,length:0)
     var draftSelection = NSRange(location:0,length:0)
     var id = UUID().uuidString
@@ -447,10 +450,15 @@ struct GuidedWritingForm: View {
                 if mode == 5 { Button(session.showOriginal ? "Hide original message" : "Read original message") { session.showOriginal.toggle() } }
                 if session.showOriginal { incoming }
             }
+            if mode != 6 {
+                TextField("Reader or recipient (optional)",text:$session.audience).textFieldStyle(.roundedBorder)
+                    .onChange(of:session.audience) { value in session.audience = boundedEditorText(value,limit:300); session.checks = [] }
+            }
             TextField(mode == 6 ? "Scene or idea" : "What must your message say?",text:$session.intention,axis:.vertical)
                 .lineLimit(2...5).textFieldStyle(.roundedBorder)
                 .onChange(of:session.intention) { value in session.intention = boundedEditorText(value,limit:1000) }
             manuscript
+            if mode != 6 { review }
             actions
             Text("Nothing is sent automatically. Incoming text and planning fields remain in the current session; only the outgoing draft is saved.").font(.lexiconLong(14))
             if !session.status.isEmpty { Text(session.status).font(.lexiconLong(14)) }
@@ -461,6 +469,13 @@ struct GuidedWritingForm: View {
                 restored = true
             }
             .onChange(of:session) { _ in if restored { persist() } }
+            .onChange(of:session.draft) { _ in session.checks = [] }
+            .onChange(of:session.original) { _ in session.checks = [] }
+            .onChange(of:session.kind) { _ in session.checks = [] }
+            .onChange(of:session.language) { _ in session.checks = [] }
+            .onChange(of:session.source) { _ in session.checks = [] }
+            .onChange(of:session.title) { _ in session.checks = [] }
+            .onChange(of:session.intention) { _ in session.checks = [] }
     }
     private var incoming: some View {
         paper {
@@ -484,6 +499,30 @@ struct GuidedWritingForm: View {
                 Button("Paste into manuscript") { paste(incoming:false) }
                 Button("Explore selected expression") { explore(incoming:false) }.buttonStyle(.bordered).disabled(selected(incoming:false).trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             }
+        }
+    }
+    private var review: some View {
+        let labels = mode == 4 ? ["I understood the request","Facts and dates are correct","The reply answers the question","The next step is clear"] :
+            ["My point is clear","The tone suits the reader","Names and facts are accurate","I have read it before sharing"]
+        return VStack(alignment:.leading,spacing:8) {
+            if mode == 5 {
+                Text("Length and rhythm").font(.lexiconDisplay(21))
+                TextField("Your own length target (optional)",text:$session.target).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
+                    .onChange(of:session.target) { value in session.target = String(value.filter { "0123456789".contains($0) }.prefix(5)) }
+                let count = session.draft.unicodeScalars.count
+                Text("\(count) Unicode code points").font(.lexiconBody(13))
+                if let goal = Int(session.target),goal > 0 {
+                    Text(count > goal ? "\(count-goal) over your target." : "\(goal-count) remaining.").font(.lexiconLong(15))
+                }
+                Text("This is your own target, not a platform-specific post limit.").font(.lexiconLong(14))
+            }
+            Text("Read it once more").font(.lexiconDisplay(22))
+            ForEach(Array(labels.enumerated()),id:\.offset) { n,label in
+                Toggle(label,isOn:Binding(get:{ session.checks.contains(n) },set:{ checked in
+                    if checked { session.checks.insert(n) } else { session.checks.remove(n) }
+                }))
+            }
+            Text("A personal review, not an automated accuracy certificate.").font(.lexiconLong(14))
         }
     }
     private var actions: some View {

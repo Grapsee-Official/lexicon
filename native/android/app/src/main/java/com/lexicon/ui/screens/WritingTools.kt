@@ -374,10 +374,14 @@ internal fun GuidedWritingForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
     var status by rememberSaveable { mutableStateOf("") }
     var id by rememberSaveable { mutableStateOf(java.util.UUID.randomUUID().toString()) }
     var showOriginal by rememberSaveable { mutableStateOf(mode == 4) }
+    var target by rememberSaveable { mutableStateOf("") }
+    var audience by rememberSaveable { mutableStateOf("") }
+    var checks by rememberSaveable { mutableStateOf(arrayListOf<Int>()) }
     fun name(code: String) = languages.firstOrNull { it.code == code }?.name ?: code
     fun update(value: TextFieldValue, incoming: Boolean) {
         if (value.text.length > DRAFT_LIMIT) { status = "Choose a passage of up to 16,000 text units."; return }
-        if (incoming) original = value else draft = value
+        if (incoming) { if (original.text != value.text) checks = arrayListOf(); original = value }
+        else { if (draft.text != value.text) checks = arrayListOf(); draft = value }
         status = ""
     }
     fun selected(value: TextFieldValue): String = value.text.substring(
@@ -407,7 +411,7 @@ internal fun GuidedWritingForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(when(mode) { 4 -> "THE CORRESPONDENCE TABLE"; 5 -> "THE PERSONAL LETTER"; else -> "THE STORYTELLER'S WINDOW" },color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
-        StudioLanguagePicker("Intention",kind,correspondenceKinds(mode).map { StudioLanguage(it,it) },"",ink,accent) { kind = it }
+        StudioLanguagePicker("Intention",kind,correspondenceKinds(mode).map { StudioLanguage(it,it) },"",ink,accent) { kind = it; checks = arrayListOf() }
         ChildParagraph(prompt,ink)
         if (mode != 6) {
             if (mode == 5) TextButton(onClick = { showOriginal = !showOriginal }) { Text(if (showOriginal) "Hide original message" else "Read original message") }
@@ -424,10 +428,11 @@ internal fun GuidedWritingForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
                 }
             }
         }
-        OutlinedTextField(intention,{ intention = draftPrefix(it,1000) },label = { Text(if (mode == 6) "Scene or idea" else "What must your message say?") },minLines = 2,maxLines = 5,modifier = Modifier.fillMaxWidth())
+        if (mode != 6) OutlinedTextField(audience,{ audience = draftPrefix(it,300); checks = arrayListOf() },label = { Text("Reader or recipient (optional)") },modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(intention,{ intention = draftPrefix(it,1000); checks = arrayListOf() },label = { Text(if (mode == 6) "Scene or idea" else "What must your message say?") },minLines = 2,maxLines = 5,modifier = Modifier.fillMaxWidth())
         Text(if (mode == 4) "Your reply" else "Your own words",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
-        StudioLanguagePicker("Writing language",name(language),languages,"",ink,accent) { language = it }
-        OutlinedTextField(title,{ title = draftPrefix(it,160) },label = { Text(if (mode == 4) "Subject" else "Title (optional)") },singleLine = true,modifier = Modifier.fillMaxWidth())
+        StudioLanguagePicker("Writing language",name(language),languages,"",ink,accent) { language = it; checks = arrayListOf() }
+        OutlinedTextField(title,{ title = draftPrefix(it,160); checks = arrayListOf() },label = { Text(if (mode == 4) "Subject" else "Title (optional)") },singleLine = true,modifier = Modifier.fillMaxWidth())
         Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(draft,{ update(it,false) },label = { Text("Manuscript") },minLines = 7,maxLines = 18,modifier = Modifier.fillMaxWidth(),
@@ -435,6 +440,30 @@ internal fun GuidedWritingForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
             Text(draft.text.length.toString() + " / 16,000 text units",color = accent,fontSize = 12.sp)
             TextButton(onClick = { paste(draft,false) }) { Text("Paste into manuscript") }
             OutlinedButton(enabled = selected(draft).isNotBlank(),onClick = { explore(draft,language) },modifier = Modifier.fillMaxWidth()) { Text("Explore selected expression") }
+        }
+        if (mode == 5) {
+            Text("Length and rhythm",color = ink,fontFamily = DisplayFontFamily,fontSize = 21.sp)
+            OutlinedTextField(target,{ target = it.filter { c -> c in '0'..'9' }.take(5) },label = { Text("Your own length target (optional)") },singleLine = true,modifier = Modifier.fillMaxWidth())
+            val count = draft.text.codePointCount(0,draft.text.length)
+            ChildParagraph(count.toString() + " Unicode code points",ink)
+            target.toIntOrNull()?.takeIf { it > 0 }?.let { goal ->
+                ChildParagraph(if (count > goal) (count-goal).toString() + " over your target." else (goal-count).toString() + " remaining.",ink)
+            }
+            ChildParagraph("This is your own target, not a platform-specific post limit.",ink)
+        }
+        if (mode != 6) {
+            Text("Read it once more",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+            val labels = if (mode == 4) listOf("I understood the request","Facts and dates are correct","The reply answers the question","The next step is clear")
+                else listOf("My point is clear","The tone suits the reader","Names and facts are accurate","I have read it before sharing")
+            labels.forEachIndexed { n,label ->
+                Row(Modifier.fillMaxWidth(),verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    androidx.compose.material3.Checkbox(checked = n in checks,onCheckedChange = { checked ->
+                        checks = ArrayList(if (checked) checks + n else checks.filterNot { it == n })
+                    })
+                    Text(label,color = ink,fontSize = 15.sp)
+                }
+            }
+            ChildParagraph("A personal review, not an automated accuracy certificate.",ink)
         }
         if (language != "en") ChildParagraph("Editorial wording rules currently cover English only.",ink)
         listOf(1 to "Review tone",2 to "Review punctuation and spacing",3 to "Review clearer wording").forEach { (index,label) ->
