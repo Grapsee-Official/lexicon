@@ -40,28 +40,65 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lexicon.data.LexiconViewModel
 
 @Composable
-internal fun LanguagePairForm(installed: List<Pair<String, String>>, ink: Color) {
+internal fun LanguagePairForm(vm:LexiconViewModel, initialSource:String?, ink: Color,accent:Color) {
     val context = LocalContext.current
-    val preferences = remember(context) { context.getSharedPreferences("language_pair", android.content.Context.MODE_PRIVATE) }
-    val choices = remember(installed) {
-        (listOf("en" to "English") + installed +
-            LexiconData.dictionary.flatMap { entry -> LexiconData.translationsFor(entry).map { it.code to it.language } })
-            .distinctBy { it.first }.sortedBy { it.second }
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val preferences = remember(context) { context.getSharedPreferences("language_pair",android.content.Context.MODE_PRIVATE) }
+    val choices = remember(state.catalogInfo) {
+        (listOf("en" to "English") + state.catalogInfo?.languages.orEmpty().map { it.code to it.name } +
+            LexiconData.thirtySixLanguages.map { it.second to it.first }).distinctBy { it.first }.sortedBy { it.second }
     }
-    var source by rememberSaveable { mutableStateOf(preferences.getString("source", "en").orEmpty()) }
-    var target by rememberSaveable { mutableStateOf(preferences.getString("target", "").orEmpty()) }
-    var saved by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ChildParagraph("Use available languages to prioritize results in Translation Studio.", ink)
-        LanguagePairChoice("Source", source, choices) { source = it; saved = false }
-        LanguagePairChoice("Destination", target, choices) { target = it; saved = false }
-        Button(enabled = source.isNotEmpty() && target.isNotEmpty() && source != target, onClick = {
-            preferences.edit().putString("source", source)
-                .putString("sourceName", choices.firstOrNull { it.first == source }?.second)
-                .putString("target", target).apply()
-            saved = true
-        }) { Text("Save preferred pair") }
-        if (saved) ChildParagraph("Preferred pair saved.", ink)
+    val starter = remember { LexiconData.dictionary.flatMap { LexiconData.translationsFor(it) }.map { it.code }.toSet() + "en" }
+    var source by rememberSaveable { mutableStateOf(initialSource ?: preferences.getString("source","en").orEmpty()) }
+    var target by rememberSaveable { mutableStateOf(preferences.getString("target","").orEmpty()) }
+    var native by rememberSaveable { mutableStateOf(preferences.getString("native","en").orEmpty()) }
+    var pairs by rememberSaveable { mutableStateOf(ArrayList(preferences.getString("preferredPairs","").orEmpty().split(",").filter { it.contains(":") }.distinct().take(20))) }
+    var status by rememberSaveable { mutableStateOf("") }
+    fun name(code:String) = choices.firstOrNull { it.first == code }?.second ?: code
+    fun valid(s:String,t:String) = s != t && choices.any { it.first == s } && choices.any { it.first == t }
+    fun savePairs(next:List<String>) {
+        if (preferences.edit().putString("preferredPairs",next.joinToString(",")).commit()) pairs = ArrayList(next)
+        else status = "Unable to save preferred pairs."
+    }
+    fun readiness(code:String):String = when {
+        state.catalogInfo?.languages?.any { it.code == code } == true -> "Catalog present"
+        code in starter -> "Starter records only"
+        else -> "No local records identified"
+    }
+    Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("A TABLE OF CORRESPONDENCE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp)
+        ChildParagraph("Keep the languages you return to most often. A saved pair is a preference, not a promise of offline sentence translation.",ink)
+        LanguagePairChoice("Native language",native,choices) {
+            if (preferences.edit().putString("native",it).commit()) native = it
+            else status = "Unable to save native language."
+        }
+        LanguagePairChoice("Source",source,choices) { source = it; status = "" }
+        ChildParagraph(readiness(source),ink)
+        LanguagePairChoice("Destination",target,choices) { target = it; status = "" }
+        ChildParagraph(readiness(target),ink)
+        OutlinedButton(enabled = valid(source,target),onClick = { val previous = source; source = target; target = previous; status = "" }) { Text("Reverse direction") }
+        Button(enabled = valid(source,target),onClick = {
+            val key = source + ":" + target
+            val next = (listOf(key) + pairs.filterNot { it == key }).take(20)
+            if (preferences.edit().putString("source",source).putString("sourceName",name(source)).putString("target",target)
+                    .putString("preferredPairs",next.joinToString(",")).commit()) {
+                pairs = ArrayList(next); status = "Default pair saved for new Translation Studio sessions."
+            } else status = "Unable to save the default pair."
+        }) { Text("Save as default pair") }
+        Text("Preferred directions",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+        if (pairs.isEmpty()) ChildParagraph("No preferred pairs yet.",ink)
+        pairs.forEach { pair ->
+            val parts = pair.split(":")
+            if (parts.size == 2 && valid(parts[0],parts[1])) {
+                ChildParagraph(name(parts[0]) + " → " + name(parts[1]),ink)
+                Row {
+                    TextButton(onClick = { source = parts[0]; target = parts[1]; status = "" }) { Text("Choose") }
+                    TextButton(onClick = { savePairs(pairs.filterNot { it == pair }) }) { Text("Forget") }
+                }
+            }
+        }
+        ChildParagraph("Installed entries do not guarantee a direct translation for every word or language pair. Native language is recorded independently of the default translation direction.",ink)
+        if (status.isNotBlank()) ChildParagraph(status,ink)
     }
 }
 

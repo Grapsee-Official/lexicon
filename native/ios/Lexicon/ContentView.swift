@@ -611,7 +611,7 @@ private struct ChildReadingScreen: View {
             else { ScanTranslationForm(page: page) }
         case .translation: translationContent
         case .languages:
-            if page.index == 1 { LanguagePairForm() }
+            if page.index == 1 { LanguagePairForm(initialSource:page.sourceCode) }
             else if page.index == 2 { offlinePackContents }
             else { languagesContent }
         case .language: languageContent

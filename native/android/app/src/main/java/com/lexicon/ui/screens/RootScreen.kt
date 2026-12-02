@@ -806,7 +806,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     }
                 }
             } else if (page.index == 1) {
-                item { LanguagePairForm(state.catalogInfo?.languages?.map { it.code to it.name }.orEmpty(), ink) }
+                item { LanguagePairForm(vm,page.sourceCode,ink,accent) }
             } else {
                 val info = state.catalogInfo
                 val names = (info?.languages.orEmpty().map { it.code to it.name } +

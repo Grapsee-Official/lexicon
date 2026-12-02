@@ -4,42 +4,68 @@ import UserNotifications
 
 struct LanguagePairForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
     @AppStorage("lexora.pair.source") private var savedSource = "en"
     @AppStorage("lexora.pair.sourceName") private var savedSourceName = "English"
     @AppStorage("lexora.pair.target") private var savedTarget = ""
+    @AppStorage("lexora.pair.native") private var native = "en"
+    @AppStorage("lexora.pair.preferredPairs") private var encoded = ""
+    let initialSource: String?
     @State private var source = ""
     @State private var target = ""
-    @State private var saved = false
-
-    private var choices: [(String, String)] {
-        let installed = vm.catalogInfo?.languages.map { ($0.code, $0.name) } ?? []
-        let bundled = LexiconData.dictionary.flatMap { entry in LexiconData.translationsFor(entry).map { ($0.code, $0.language) } }
+    @State private var status = ""
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var choices: [StudioLanguage] {
+        let installed = vm.catalogInfo?.languages.map { StudioLanguage(code:$0.code,name:$0.name) } ?? []
+        let all = installed + [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code:$0.1,name:$0.0) }
         var seen = Set<String>()
-        return ([("en", "English")] + installed + bundled).filter { seen.insert($0.0).inserted }.sorted { $0.1 < $1.1 }
+        return all.filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
     }
-
+    private var pairs: [String] { Array(encoded.split(separator:",").map(String.init).prefix(20)) }
+    private func name(_ code:String) -> String { choices.first { $0.code == code }?.name ?? code }
+    private func valid(_ s:String,_ t:String) -> Bool { s != t && choices.contains { $0.code == s } && choices.contains { $0.code == t } }
+    private func readiness(_ code:String) -> String {
+        if vm.catalogInfo?.languages.contains(where:{ $0.code == code }) == true { return "Catalog present" }
+        if code == "en" || LexiconData.dictionary.contains(where:{ LexiconData.translationsFor($0).contains { $0.code == code } }) { return "Starter records only" }
+        return "No local records identified"
+    }
     var body: some View {
-        let languages = choices
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Use available languages to prioritize results in Translation Studio.").font(.lexiconLong(15))
-            Picker("Source", selection: $source) {
-                ForEach(Array(languages.enumerated()), id: \.offset) { _, choice in Text(choice.1).tag(choice.0) }
+        VStack(alignment:.leading,spacing:12) {
+            Text("A TABLE OF CORRESPONDENCE").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text("Keep the languages you return to most often. A saved pair is a preference, not a promise of offline sentence translation.").font(.lexiconLong(16))
+            picker("Native language",$native)
+            picker("Source",$source)
+            Text(readiness(source)).font(.lexiconBody(13))
+            picker("Destination",$target)
+            Text(readiness(target)).font(.lexiconBody(13))
+            Button("Reverse direction") { let previous = source; source = target; target = previous; status = "" }.buttonStyle(.bordered).disabled(!valid(source,target))
+            Button("Save as default pair") {
+                savedSource = source; savedSourceName = name(source); savedTarget = target
+                let key = source + ":" + target
+                encoded = ([key] + pairs.filter { $0 != key }).prefix(20).joined(separator:",")
+                status = "Default pair saved for new Translation Studio sessions."
+            }.buttonStyle(.borderedProminent).disabled(!valid(source,target))
+            Text("Preferred directions").font(.lexiconDisplay(22))
+            if pairs.isEmpty { Text("No preferred pairs yet.").font(.lexiconLong(15)) }
+            ForEach(pairs,id:\.self) { pair in
+                let parts = pair.split(separator:":").map(String.init)
+                if parts.count == 2 && valid(parts[0],parts[1]) {
+                    Text(name(parts[0]) + " → " + name(parts[1])).font(.lexiconDisplay(18))
+                    HStack {
+                        Button("Choose") { source = parts[0]; target = parts[1]; status = "" }
+                        Button("Forget",role:.destructive) { encoded = pairs.filter { $0 != pair }.joined(separator:",") }
+                    }
+                }
             }
-            Picker("Destination", selection: $target) {
-                Text("Choose").tag("")
-                ForEach(Array(languages.enumerated()), id: \.offset) { _, choice in Text(choice.1).tag(choice.0) }
-            }
-            Button("Save preferred pair") {
-                savedSource = source
-                savedSourceName = languages.first(where: { $0.0 == source })?.1 ?? ""
-                savedTarget = target
-                saved = true
-            }.buttonStyle(.borderedProminent).disabled(source.isEmpty || target.isEmpty || source == target)
-            if saved { Text("Preferred pair saved.").font(.lexiconBody(13)) }
-        }
-        .onAppear { source = savedSource; target = savedTarget }
-        .onChange(of: source) { _ in saved = false }
-        .onChange(of: target) { _ in saved = false }
+            Text("Installed entries do not guarantee a direct translation for every word or language pair. Native language is recorded independently of the default translation direction.").font(.lexiconLong(14))
+            if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .onAppear { source = initialSource ?? savedSource; target = savedTarget }
+            .onChange(of:source) { _ in status = "" }
+            .onChange(of:target) { _ in status = "" }
+    }
+    private func picker(_ title:String,_ value:Binding<String>) -> some View {
+        Picker(title,selection:value) { Text("Choose").tag(""); ForEach(choices) { item in Text(item.name).tag(item.code) } }.pickerStyle(.menu)
     }
 }
 
