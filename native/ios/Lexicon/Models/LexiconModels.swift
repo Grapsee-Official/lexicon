@@ -452,3 +452,43 @@ func scanReviewLabel(_ confidence: Float?) -> String {
     guard let confidence else { return "Confidence unavailable" }
     return confidence < 0.65 ? "Review suggested" : "Recognized line"
 }
+
+
+let manuscriptByteLimit = 262144
+/// Reading sections preserve every paragraph and whitespace; they are not physical page counts.
+func manuscriptSections(_ input: String) -> [String] {
+    guard !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+    var parts: [String] = []
+    var start = input.startIndex
+    while start < input.endIndex {
+        var end = input.index(start, offsetBy: 1800, limitedBy: input.endIndex) ?? input.endIndex
+        if end < input.endIndex {
+            let threshold = input.index(start, offsetBy: 900)
+            if let newline = input[threshold..<end].lastIndex(where: { $0.isNewline }) {
+                end = input.index(after: newline)
+            } else if let space = input[threshold..<end].lastIndex(of: " ") {
+                end = input.index(after: space)
+            }
+        }
+        parts.append(String(input[start..<end]))
+        start = end
+    }
+    return parts
+}
+
+struct TranslationManuscript: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let byteCount: Int
+    let sections: [String]
+    var source = ""
+    var target = ""
+    var position = 0
+    var bookmarks: Set<Int> = []
+    var notes: [Int: String] = [:]
+    var translatedSections: [Int: String] = [:]
+    var largeType = false
+    var spacious = true
+    var displayMode = "Original"
+    var text: String { sections.joined() }
+}

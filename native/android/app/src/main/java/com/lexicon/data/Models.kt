@@ -355,3 +355,37 @@ fun scanReviewLabel(confidence: Float?): String = when {
     confidence < 0.65f -> "Review suggested"
     else -> "Recognized line"
 }
+
+
+const val MANUSCRIPT_BYTE_LIMIT = 262144
+/** Reading sections preserve every paragraph and whitespace; they are not physical page counts. */
+fun manuscriptSections(input: String): List<String> {
+    if (input.isBlank()) return emptyList()
+    val result = mutableListOf<String>()
+    var start = 0
+    while (start < input.length) {
+        var end = minOf(start + 1800, input.length)
+        if (end < input.length) {
+            if (input[end - 1].isHighSurrogate()) end--
+            val paragraph = input.lastIndexOf('\n', end - 1)
+            if (paragraph >= start + 900) end = paragraph + 1
+            else {
+                val space = input.lastIndexOf(' ', end - 1)
+                if (space >= start + 900) end = space + 1
+            }
+        }
+        result.add(input.substring(start, end))
+        start = end
+    }
+    return result
+}
+
+data class TranslationManuscript(
+    val id: String, val name: String, val byteCount: Int, val sections: List<String>,
+    val source: String = "", val target: String = "", val position: Int = 0,
+    val bookmarks: Set<Int> = emptySet(), val notes: Map<Int, String> = emptyMap(),
+    val translatedSections: Map<Int, String> = emptyMap(), val largeType: Boolean = false,
+    val spacious: Boolean = true, val displayMode: String = "Original",
+) {
+    val text: String get() = sections.joinToString("")
+}

@@ -85,6 +85,7 @@ data class LexiconUiState(
     val catalogLoading: Boolean = false,
     val conversation: ConversationSession = ConversationSession(),
     val scanDrafts: List<ScanDraft> = emptyList(),
+    val manuscripts: List<TranslationManuscript> = emptyList(),
     val isLoading: Boolean = false,
     val errorBanner: String? = null,
     val isDark: Boolean = false,
@@ -94,6 +95,16 @@ class LexiconViewModel : ViewModel() {
 
     private val _uiState = MutableStateFlow(LexiconUiState())
     val uiState: StateFlow<LexiconUiState> = _uiState.asStateFlow()
+
+    fun importManuscript(document: TranslationManuscript) {
+        _uiState.update { state -> state.copy(manuscripts = (state.manuscripts.filterNot { it.id == document.id } + document).takeLast(8)) }
+    }
+    fun editManuscript(id: String, update: (TranslationManuscript) -> TranslationManuscript) {
+        _uiState.update { state -> state.copy(manuscripts = state.manuscripts.map { if (it.id == id) update(it) else it }) }
+    }
+    fun removeManuscript(id: String) {
+        _uiState.update { state -> state.copy(manuscripts = state.manuscripts.filterNot { it.id == id }) }
+    }
 
     fun openScanReview(draft: ScanDraft) {
         _uiState.update { state -> state.copy(scanDrafts = (state.scanDrafts.filterNot { it.id == draft.id } + draft).takeLast(8)) }

@@ -402,7 +402,8 @@ private struct ChildReadingScreen: View {
             switch page.index {
             case 1: return "Camera Translator"
             case 2: return "Scan Review"
-            case 3: return "Document Translation"
+            case 3: return "Document Translation Import"
+            case 7: return "Bilingual Document Reader"
             case 4: return "Translation History"
             case 5: return "Selected Text Companion"
             case 6: return "Share to Lexora"
@@ -432,7 +433,8 @@ private struct ChildReadingScreen: View {
         case .writingStudio, .draftEditor: return "A quiet place to write"
         case .conversation: return page.index == 1 ? "Speak, review, and choose an equivalent" : "An exchange of words, letter by letter."
         case .translationStudio:
-            if page.index == 3 { return "Import a plain-text document for offline reading" }
+            if page.index == 3 { return "A private shelf for your manuscripts" }
+            if page.index == 7 { return "Read the original at your own pace" }
             if page.index == 4 { return "Your recent offline word translations" }
             if page.index == 5 { return "Look up or keep a selection" }
             if page.index == 6 { return "Read, translate, or save pasted text" }
@@ -475,7 +477,7 @@ private struct ChildReadingScreen: View {
         case .conversation: return page.index == 1 ? "ill-note-lantern" : "ill-hero-bridge"
         case .translationStudio:
             switch page.index {
-            case 1, 2: return "ill-open-book-meadow"
+            case 1, 2, 7: return "ill-open-book-meadow"
             case 3: return "ill-hero-books"
             case 4: return "ill-thumb-lavender"
             case 0: return "ill-tpl-write"
@@ -596,7 +598,8 @@ private struct ChildReadingScreen: View {
         case .conversation: ConversationTranslatorForm(voice: page.index == 1)
         case .translationStudio:
             if page.index == 0 { TranslationStudioForm(initialText: page.key, pageId: pageId, initialSource: page.sourceCode) }
-            else if page.index == 3 { DocumentTranslationForm() }
+            else if page.index == 3 { DocumentTranslationForm(route: page) }
+            else if page.index == 7 { BilingualDocumentReader(id: page.key) }
             else if page.index == 4 { TranslationHistoryForm() }
             else if (5...6).contains(page.index) { SelectedTextCompanionForm(initialText: page.key, shared: page.index == 6) }
             else { ScanTranslationForm(page: page) }

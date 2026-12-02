@@ -882,88 +882,169 @@ private struct ScanCaptureForm: View {
 
 struct DocumentTranslationForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    let route: ChildPage
     @State private var choosing = false
-    @State private var name = ""
-    @State private var pages: [String] = []
-    @State private var page = 0
-    @State private var reading = false
-    @State private var failure = ""
-    @State private var selected = ""
-    @State private var lookedUp = ""
-
+    @State private var selectedId = ""
+    @State private var loading = false
+    @State private var message = ""
+    @State private var confirmRemoval = false
+    @State private var attempt = UUID()
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var document: TranslationManuscript? { vm.manuscripts.first { $0.id == selectedId } }
+    private var languages: [StudioLanguage] {
+        let all = (vm.catalogInfo?.languages.map { StudioLanguage(code: $0.code, name: $0.name) } ?? []) +
+            [StudioLanguage(code: "en", name: "English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code: $0.1, name: $0.0) }
+        var seen = Set<String>()
+        return all.filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if reading, pages.indices.contains(page) {
-                Text("Bilingual Document Reader").font(.lexiconDisplay(23))
-                Text("\(name) · \(page + 1) of \(pages.count)").font(.lexiconBody(13))
-                Text(pages[page]).font(.lexiconLong(17)).textSelection(.enabled)
-                ViewThatFits {
-                    HStack { readingControls }
-                    VStack(alignment: .leading) { readingControls }
-                }
-                TextField("Look up a word", text: $selected)
-                    .textFieldStyle(.roundedBorder)
-                    .onChange(of: selected) { _ in lookedUp = "" }
-                Button("Paste selected word") { selected = UIPasteboard.general.string ?? selected }
-                Button("Find word translations") { lookedUp = selected.trimmingCharacters(in: .whitespacesAndNewlines) }
-                    .buttonStyle(.bordered)
-                    .disabled(selected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if !lookedUp.isEmpty {
-                    let results = vm.translationEntries(lookedUp).flatMap { vm.translationsFor($0) }
-                    if results.isEmpty { Text("No offline word translations found.") }
-                    ForEach(Array(results.enumerated()), id: \.offset) { _, match in
-                        Text(match.language + ": " + match.translated).textSelection(.enabled)
-                    }
-                }
-            } else {
-                Text("UTF-8 plain text · up to 256 KB. The reader shows the source and offline word translations.")
-                    .font(.lexiconLong(15))
-                Button("Choose text file") { choosing = true }.buttonStyle(.borderedProminent)
-                if !failure.isEmpty { Text(failure).font(.lexiconBody(13)) }
-                if !pages.isEmpty {
-                    Text("\(name) · \(pages.count) reading sections")
-                    Button("Open Bilingual Document Reader") { reading = true }
+            Text("THE ACQUISITION SHELF").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
+            Text("Bring a letter, a manuscript or a passage into the private reading room.").font(.lexiconLong(15))
+            Button("Choose a text manuscript") { choosing = true }
+                .buttonStyle(.borderedProminent).disabled(loading || vm.manuscripts.count >= 8)
+            if vm.manuscripts.count >= 8 { Text("Eight manuscripts are open. Remove one from this session before importing another.").font(.lexiconLong(15)) }
+            if loading { ProgressView() }
+            if !message.isEmpty { Text(message).font(.lexiconLong(14)) }
+            if !vm.manuscripts.isEmpty {
+                Text("Manuscripts on the desk").font(.lexiconDisplay(22))
+                ForEach(vm.manuscripts.reversed()) { item in
+                    Button {
+                        selectedId = item.id
+                        message = ""
+                    } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(item.name).font(.lexiconDisplay(18))
+                            Text(String(item.sections.count) + " reading sections" + (item.id == selectedId ? " · Selected" : ""))
+                                .font(.lexiconBody(12)).foregroundStyle(p.accent)
+                        }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                            .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
+                    }.buttonStyle(.plain)
                 }
             }
+            if let doc = document {
+                VStack(alignment: .leading, spacing: 9) {
+                    Text(doc.name).font(.lexiconDisplay(24))
+                    Text("UTF-8 plain text · " + String(doc.byteCount) + " bytes").font(.lexiconLong(15))
+                    Text(String(doc.sections.count) + " reading sections · not original printed page numbers").font(.lexiconLong(14))
+                    languageMenu(doc, source: true)
+                    languageMenu(doc, source: false)
+                    Text(vm.catalogLoading ? "Checking the offline dictionary…" : vm.catalogInfo == nil ?
+                         "Starter dictionary available. Coverage varies by language." : "Offline dictionary available. Individual word coverage varies.").font(.lexiconLong(14))
+                    Text("First leaf").font(.lexiconDisplay(16)).foregroundStyle(p.accent)
+                    Text(String((doc.sections.first ?? "").prefix(300))).font(.lexiconLong(16)).textSelection(.enabled)
+                    Button("Open Bilingual Document Reader") {
+                        vm.openChild(ChildPage(kind: .translationStudio, key: doc.id, index: 7))
+                    }.buttonStyle(.borderedProminent)
+                    Button("Close this manuscript", role: .destructive) { confirmRemoval = true }
+                }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
+            }
+            Text("Supported format: UTF-8 plain text, up to 256 KiB. PDF, EPUB and DOCX extraction are not supported here. Original text stays in this app session unless you export or save it separately. No document is uploaded by Lexora.").font(.lexiconLong(14))
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .onAppear {
+                if selectedId.isEmpty { selectedId = route.key.isEmpty ? vm.manuscripts.last?.id ?? "" : route.key }
+            }
+            .onDisappear { attempt = UUID(); loading = false }
+            .fileImporter(isPresented: $choosing, allowedContentTypes: [.plainText], onCompletion: loadDocument)
+            .confirmationDialog("Close this manuscript?", isPresented: $confirmRemoval, titleVisibility: .visible) {
+                Button("Close", role: .destructive) { vm.removeManuscript(selectedId); selectedId = "" }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text("The session copy and its unsaved reading notes will be removed. The original file is unchanged.") }
+    }
+    private func languageMenu(_ doc: TranslationManuscript, source: Bool) -> some View {
+        let code = source ? doc.source : doc.target
+        let name = languages.first { $0.code == code }?.name ?? (source ? "Not specified" : "All destinations")
+        return Menu {
+            Button(source ? "Not specified" : "All destinations") { setLanguage(doc.id, source: source, code: "") }
+            ForEach(languages.filter { source || $0.code != doc.source }) { language in
+                Button(language.name) { setLanguage(doc.id, source: source, code: language.code) }
+            }
+        } label: {
+            HStack {
+                Text((source ? "Original · " : "Destination · ") + name).font(.lexiconDisplay(17))
+                Spacer(); Image(systemName: "chevron.down")
+            }.padding(10).frame(minHeight: 44).background(p.background, in: RoundedRectangle(cornerRadius: 9))
         }
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [.plainText], onCompletion: loadDocument)
     }
-
-    @ViewBuilder private var readingControls: some View {
-        Button("Previous") { page -= 1 }.disabled(page == 0)
-        Button("Next") { page += 1 }.disabled(page + 1 >= pages.count)
-        Button("Document info") { reading = false }
+    private func setLanguage(_ id: String, source: Bool, code: String) {
+        vm.editManuscript(id) {
+            if source {
+                $0.source = code
+                if $0.target == code { $0.target = "" }
+            } else { $0.target = code }
+        }
     }
-
     private func loadDocument(_ result: Result<URL, Error>) {
-        failure = ""
-        do {
-            let url = try result.get()
-            let accessed = url.startAccessingSecurityScopedResource()
-            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-            let handle = try FileHandle(forReadingFrom: url)
-            defer { try? handle.close() }
-            let data = try handle.read(upToCount: 262_145) ?? Data()
-            guard data.count <= 262_144,
-                  let text = String(data: data, encoding: .utf8),
-                  !text.contains("\u{0}") else { throw CocoaError(.fileReadCorruptFile) }
-            let sections = text.components(separatedBy: .newlines).flatMap { line -> [String] in
-                var remainder = line[...]
-                var sections: [String] = []
-                while !remainder.isEmpty {
-                    sections.append(String(remainder.prefix(1800)))
-                    remainder = remainder.dropFirst(1800)
+        guard case .success(let url) = result else { return }
+        let token = UUID()
+        attempt = token; loading = true; message = ""
+        DispatchQueue.global(qos: .userInitiated).async {
+            let imported: TranslationManuscript? = try? {
+                let accessed = url.startAccessingSecurityScopedResource()
+                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                let handle = try FileHandle(forReadingFrom: url)
+                defer { try? handle.close() }
+                var bytes = Data()
+                while let chunk = try handle.read(upToCount: min(8192, manuscriptByteLimit + 1 - bytes.count)), !chunk.isEmpty {
+                    bytes.append(chunk)
+                    guard bytes.count <= manuscriptByteLimit else { throw CocoaError(.fileReadTooLarge) }
                 }
-                return sections
-            }.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            guard !sections.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
-            name = url.lastPathComponent
-            pages = sections
-            page = 0
-            reading = false
-        } catch {
-            failure = "Choose a readable UTF-8 text file up to 256 KB."
+                guard var text = String(data: bytes, encoding: .utf8), !text.contains("\u{0}") else { throw CocoaError(.fileReadCorruptFile) }
+                if text.first == "\u{FEFF}" { text.removeFirst() }
+                let sections = manuscriptSections(text)
+                guard !sections.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+                return TranslationManuscript(id: UUID().uuidString, name: String(url.lastPathComponent.prefix(240)), byteCount: bytes.count, sections: sections)
+            }()
+            DispatchQueue.main.async {
+                guard attempt == token else { return }
+                loading = false
+                if let imported {
+                    vm.importManuscript(imported); selectedId = imported.id
+                    message = "Manuscript opened. Choose the reading languages below."
+                } else { message = "Choose a readable UTF-8 plain-text file up to 256 KiB. Your previous manuscript is unchanged." }
+            }
         }
+    }
+}
+
+struct BilingualDocumentReader: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    let id: String
+    @State private var selected = ""
+    @State private var submitted = ""
+    var body: some View {
+        if let doc = vm.manuscripts.first(where: { $0.id == id }), !doc.sections.isEmpty {
+            let index = min(max(doc.position, 0), doc.sections.count - 1)
+            VStack(alignment: .leading, spacing: 10) {
+                Text(doc.name).font(.lexiconDisplay(23))
+                Text("Section \(index + 1) of \(doc.sections.count)").font(.lexiconBody(13))
+                Text(doc.sections[index]).font(.lexiconLong(17)).textSelection(.enabled)
+                HStack {
+                    Button("Previous") { vm.editManuscript(id) { $0.position = index - 1 } }.disabled(index == 0)
+                    Button("Next") { vm.editManuscript(id) { $0.position = index + 1 } }.disabled(index + 1 >= doc.sections.count)
+                }
+                TextField("Look up a selected word", text: $selected).textFieldStyle(.roundedBorder).onChange(of: selected) { _ in submitted = "" }
+                Button("Paste selection") { selected = String((UIPasteboard.general.string ?? "").prefix(512)) }
+                Button("Find recorded equivalents") { submitted = String(selected.prefix(512)).trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .disabled(selected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if !submitted.isEmpty {
+                    let languages = (vm.catalogInfo?.languages.map { StudioLanguage(code: $0.code,name: $0.name) } ?? []) +
+                        [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code:$0.1,name:$0.0) }
+                    let lookup = studioLookup(vm.translationEntries(submitted, sourceName: languages.first { $0.code == doc.source }?.name),
+                                              source: doc.source, target: doc.target, languages: languages, translations: vm.translationsFor)
+                    if lookup.matches.isEmpty { Text("No recorded translation for this selection.") }
+                    ForEach(Array(lookup.matches.prefix(30)), id: \.self) { match in
+                        Button(match.translation.language + ": " + match.translation.translated) {
+                            vm.openChild(ChildPage(kind: .translation, key: match.translation.id), word: match.entry)
+                        }
+                    }
+                }
+            }
+        } else { Text("This manuscript is no longer open. Return to the acquisition shelf.") }
     }
 }
 

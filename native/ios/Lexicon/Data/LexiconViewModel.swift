@@ -39,6 +39,15 @@ final class LexiconViewModel: ObservableObject {
     private var studioSessions: [UUID: StudioSession] = [:]
     @Published var browse = BrowseState()
     @Published var conversation = ConversationSession()
+    @Published private(set) var manuscripts: [TranslationManuscript] = []
+    func importManuscript(_ document: TranslationManuscript) {
+        manuscripts = Array((manuscripts.filter { $0.id != document.id } + [document]).suffix(8))
+    }
+    func editManuscript(_ id: String, update: (inout TranslationManuscript) -> Void) {
+        guard let index = manuscripts.firstIndex(where: { $0.id == id }) else { return }
+        update(&manuscripts[index])
+    }
+    func removeManuscript(_ id: String) { manuscripts.removeAll { $0.id == id } }
     @Published private(set) var scanDrafts: [ScanDraft] = []
     private var scanReviewEdits: [String: ScanReviewEdit] = [:]
 

@@ -294,7 +294,8 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
             1 -> "Camera Translator"
             2 -> "Scan Review"
-            3 -> "Document Translation"
+            3 -> "Document Translation Import"
+            7 -> "Bilingual Document Reader"
             4 -> "Translation History"
             5 -> "Selected Text Companion"
             6 -> "Share to Lexora"
@@ -326,7 +327,8 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.CONVERSATION -> if (page.index == 1) "Speak, review, and choose an equivalent" else "An exchange of words, letter by letter."
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
             0 -> "Two languages, one quiet desk."
-            3 -> "Import a plain-text document for offline reading"
+            3 -> "A private shelf for your manuscripts"
+            7 -> "Read the original at your own pace"
             4 -> "Your recent offline word translations"
             5 -> "Look up or keep a selection"
             6 -> "Read, translate, or save shared text"
@@ -368,7 +370,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.DRAFT_EDITOR -> "ill_tpl_write"
         ChildKind.CONVERSATION -> if (page.index == 1) "ill_note_lantern" else "ill_hero_bridge"
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
-            1, 2 -> "ill_open_book_meadow"
+            1, 2, 7 -> "ill_open_book_meadow"
             3 -> "ill_hero_books"
             4 -> "ill_thumb_lavender"
             0 -> "ill_tpl_write"
@@ -766,7 +768,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             } else if (page.index == 4) {
                 item { TranslationHistoryForm(vm, ink) }
             } else if (page.index == 3) {
-                item { DocumentTranslationForm(vm, ink) }
+                item { DocumentTranslationForm(vm, page, ink, accent, card, rule) }
+            } else if (page.index == 7) {
+                item { BilingualDocumentReader(vm, page.key, ink) }
             } else if (page.index != 0) {
                 item { ScanTranslationForm(vm, page, ink, accent, card, rule) }
             } else {

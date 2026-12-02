@@ -9,6 +9,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
+import com.lexicon.data.TranslationManuscript
+import com.lexicon.data.MANUSCRIPT_BYTE_LIMIT
+import com.lexicon.data.manuscriptSections
 import com.lexicon.data.ScanLine
 import com.lexicon.data.ScanDraft
 import com.lexicon.data.prepareScanDraft
@@ -811,86 +814,142 @@ private fun ScanCaptureForm(vm: LexiconViewModel, ink: Color, accent: Color, car
     }
 }
 
+/** The acquisition shelf keeps a bounded session copy, separate from the saved reading library. */
 @Composable
-internal fun DocumentTranslationForm(vm: LexiconViewModel, ink: Color) {
+internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink: Color, accent: Color, card: Color, rule: Color) {
+    val state by vm.uiState.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val clipboard = LocalClipboardManager.current
-    var document by remember { mutableStateOf("") }
-    var name by rememberSaveable { mutableStateOf("") }
-    var error by remember { mutableStateOf("") }
+    var selectedId by rememberSaveable { mutableStateOf(route.key) }
     var loading by remember { mutableStateOf(false) }
-    var reading by remember { mutableStateOf(false) }
-    var pageNumber by remember { mutableStateOf(0) }
-    var selected by rememberSaveable { mutableStateOf("") }
-    var lookedUp by rememberSaveable { mutableStateOf("") }
-    val pages = remember(document) {
-        document.lineSequence().flatMap { it.chunked(1800).asSequence() }.filter { it.isNotBlank() }.toList()
+    var message by rememberSaveable { mutableStateOf("") }
+    var confirmRemoval by remember { mutableStateOf(false) }
+    val document = state.manuscripts.firstOrNull { it.id == selectedId }
+    val languages = remember(state.catalogInfo) {
+        (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code, it.name) } +
+            listOf(StudioLanguage("en","English")) + LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) })
+            .distinctBy { it.code }.sortedBy { it.name }
     }
+    fun name(code: String) = languages.firstOrNull { it.code == code }?.name ?: "Not specified"
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        loading = true
-        error = ""
+        loading = true; message = ""
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val resolver = context.contentResolver
                     val label = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                         if (it.moveToFirst()) it.getString(0) else null
-                    } ?: "Imported text"
-                    val data = resolver.openInputStream(uri)?.use { stream ->
+                    }?.take(240) ?: "Imported text"
+                    val bytes = resolver.openInputStream(uri)?.use { stream ->
                         val output = java.io.ByteArrayOutputStream()
                         val buffer = ByteArray(8192)
                         while (true) {
                             val count = stream.read(buffer)
                             if (count < 0) break
-                            require(output.size() + count <= 262_144)
+                            require(output.size() + count <= MANUSCRIPT_BYTE_LIMIT)
                             output.write(buffer, 0, count)
                         }
-                        Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(output.toByteArray())).toString()
+                        output.toByteArray()
                     } ?: error("File unavailable")
-                    require(data.isNotBlank() && '\u0000' !in data)
-                    label to data.removePrefix("\uFEFF")
+                    val text = Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString().removePrefix("\uFEFF")
+                    require(text.isNotBlank() && '\u0000' !in text)
+                    TranslationManuscript(UUID.randomUUID().toString(), label, bytes.size, manuscriptSections(text))
                 }
             }
-            result.onSuccess { (label, data) ->
-                name = label
-                document = data
-                reading = false
-                pageNumber = 0
-            }.onFailure { error = "Choose a readable UTF-8 text file up to 256 KB." }
+            result.onSuccess {
+                vm.importManuscript(it); selectedId = it.id
+                message = "Manuscript opened. Choose the reading languages below."
+            }.onFailure { message = "Choose a readable UTF-8 plain-text file up to 256 KiB. Your previous manuscript is unchanged." }
             loading = false
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (!reading || pages.isEmpty()) {
-            ChildParagraph("UTF-8 plain text · up to 256 KB. The reader shows the source and offline word translations.", ink)
-            Button(onClick = { picker.launch(arrayOf("text/plain")) }, enabled = !loading) { Text("Choose text file") }
-            if (loading) ChildParagraph("Opening document…", ink)
-            if (error.isNotEmpty()) ChildParagraph(error, ink)
-            if (pages.isNotEmpty()) {
-                ChildParagraph("$name · ${pages.size} reading sections", ink)
-                Button(onClick = { reading = true }) { Text("Open Bilingual Document Reader") }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("THE ACQUISITION SHELF", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.4.sp)
+        ChildParagraph("Bring a letter, a manuscript or a passage into the private reading room.", ink)
+        Button(enabled = !loading && state.manuscripts.size < 8, onClick = {
+            runCatching { picker.launch(arrayOf("text/plain")) }.onFailure { message = "The document picker could not open." }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Choose a text manuscript") }
+        if (state.manuscripts.size >= 8) ChildParagraph("Eight manuscripts are open. Remove one from this session before importing another.", ink)
+        if (loading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (message.isNotBlank()) ChildParagraph(message, ink)
+        if (state.manuscripts.isNotEmpty()) {
+            Text("Manuscripts on the desk", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
+            state.manuscripts.asReversed().forEach { item ->
+                OutlinedButton(onClick = { selectedId = item.id; message = "" }, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(item.name, color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
+                        Text(item.sections.size.toString() + " reading sections" + if (item.id == selectedId) " · Selected" else "", color = accent, fontSize = 12.sp)
+                    }
+                }
             }
-        } else {
-            Text("Bilingual Document Reader", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
-            ChildParagraph("$name · ${pageNumber + 1} of ${pages.size}", ink)
-            SelectionContainer { ChildParagraph(pages[pageNumber], ink) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(enabled = pageNumber > 0, onClick = { pageNumber -= 1 }) { Text("Previous") }
-                TextButton(enabled = pageNumber + 1 < pages.size, onClick = { pageNumber += 1 }) { Text("Next") }
-                TextButton(onClick = { reading = false }) { Text("Document info") }
+        }
+        if (document != null) {
+            Column(Modifier.fillMaxWidth().background(card, RoundedCornerShape(12.dp)).border(1.dp, rule, RoundedCornerShape(12.dp)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text(document.name, color = ink, fontFamily = DisplayFontFamily, fontSize = 24.sp)
+                ChildParagraph("UTF-8 plain text · " + document.byteCount + " bytes", ink)
+                ChildParagraph(document.sections.size.toString() + " reading sections · not original printed page numbers", ink)
+                StudioLanguagePicker("Original language", name(document.source), languages, "Not specified", ink, accent) { code ->
+                    vm.editManuscript(document.id) { it.copy(source = code, target = if (it.target == code) "" else it.target) }
+                }
+                StudioLanguagePicker("Destination language", name(document.target), languages.filter { it.code != document.source }, "All destinations", ink, accent) { code ->
+                    vm.editManuscript(document.id) { it.copy(target = code) }
+                }
+                ChildParagraph(if (state.catalogLoading) "Checking the offline dictionary…" else if (state.catalogInfo == null)
+                    "Starter dictionary available. Coverage varies by language." else "Offline dictionary available. Individual word coverage varies.", ink)
+                Text("First leaf", color = accent, fontFamily = DisplayFontFamily, fontSize = 16.sp)
+                SelectionContainer { ChildParagraph(document.sections.first().take(300), ink) }
+                Button(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = document.id, index = 7)) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open Bilingual Document Reader") }
+                TextButton(onClick = { confirmRemoval = true }) { Text("Close this manuscript") }
             }
-            OutlinedTextField(selected, { selected = it; lookedUp = "" }, label = { Text("Look up a word") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth())
-            TextButton(onClick = { clipboard.getText()?.text?.let { selected = it; lookedUp = "" } }) { Text("Paste selected word") }
-            Button(enabled = selected.isNotBlank(), onClick = { lookedUp = selected.trim() }) { Text("Find word translations") }
-            val results = remember(lookedUp) {
-                if (lookedUp.isEmpty()) emptyList() else vm.translationEntries(lookedUp)
-                    .flatMap { entry -> vm.translationsFor(entry) }
+        }
+        ChildParagraph("Supported format: UTF-8 plain text, up to 256 KiB. PDF, EPUB and DOCX extraction are not supported here. Original text stays in this app session unless you export or save it separately. No document is uploaded by Lexora.", ink)
+    }
+    if (confirmRemoval && document != null) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmRemoval = false }, title = { Text("Close this manuscript?") },
+        text = { Text("The session copy and its unsaved reading notes will be removed. The original file is unchanged.") },
+        confirmButton = { TextButton(onClick = { vm.removeManuscript(document.id); selectedId = ""; confirmRemoval = false }) { Text("Close") } },
+        dismissButton = { TextButton(onClick = { confirmRemoval = false }) { Text("Cancel") } })
+}
+
+@Composable
+internal fun BilingualDocumentReader(vm: LexiconViewModel, id: String, ink: Color) {
+    val state by vm.uiState.collectAsState()
+    val clipboard = LocalClipboardManager.current
+    val doc = state.manuscripts.firstOrNull { it.id == id }
+    if (doc == null || doc.sections.isEmpty()) {
+        ChildParagraph("This manuscript is no longer open. Return to the acquisition shelf.", ink)
+        return
+    }
+    val position = doc.position.coerceIn(doc.sections.indices)
+    var selected by rememberSaveable(id) { mutableStateOf("") }
+    var submitted by rememberSaveable(id) { mutableStateOf("") }
+    val languages = remember(state.catalogInfo) {
+        (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) } + listOf(StudioLanguage("en","English")) +
+            LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) }).distinctBy { it.code }
+    }
+    val matches = remember(submitted, doc.source, doc.target, state.catalogInfo) {
+        if (submitted.isBlank()) emptyList() else studioLookup(vm.translationEntries(submitted, languages.firstOrNull { it.code == doc.source }?.name),
+            doc.source, doc.target, languages, vm::translationsFor).matches
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(doc.name, fontFamily = DisplayFontFamily, fontSize = 23.sp, color = ink)
+        ChildParagraph("Section " + (position + 1) + " of " + doc.sections.size, ink)
+        SelectionContainer { ChildParagraph(doc.sections[position], ink) }
+        Row {
+            TextButton(enabled = position > 0, onClick = { vm.editManuscript(id) { it.copy(position = position - 1) } }) { Text("Previous") }
+            TextButton(enabled = position < doc.sections.lastIndex, onClick = { vm.editManuscript(id) { it.copy(position = position + 1) } }) { Text("Next") }
+        }
+        OutlinedTextField(selected, { selected = it.take(512); submitted = "" }, label = { Text("Look up a selected word") }, modifier = Modifier.fillMaxWidth())
+        TextButton(onClick = { clipboard.getText()?.text?.let { selected = it.take(512); submitted = "" } }) { Text("Paste selection") }
+        Button(enabled = selected.isNotBlank(), onClick = { submitted = selected.trim() }) { Text("Find recorded equivalents") }
+        if (submitted.isNotBlank() && matches.isEmpty()) ChildParagraph("No recorded translation for this selection.", ink)
+        matches.take(30).forEach { match ->
+            TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION, match.translation.identity), match.entry) }) {
+                Text(match.translation.language + ": " + match.translation.translated)
             }
-            if (lookedUp.isNotEmpty() && results.isEmpty()) ChildParagraph("No offline word translations found.", ink)
-            results.forEach { match -> SelectionContainer { ChildParagraph(match.language + ": " + match.translated, ink) } }
         }
     }
 }
