@@ -740,7 +740,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     4 -> PassageForm(vm, page.key, ink, page.sourceCode)
                     5 -> ParallelReadingForm(vm, ink)
                     7 -> ReaderPreferencesForm(ink)
-                    else -> ReadingLibraryForm(vm, page, ink)
+                    else -> ReadingLibraryForm(vm, page, ink, accent, card, rule)
                 }
             }
             ChildKind.WRITING_STUDIO -> if (page.index in 4..6) {

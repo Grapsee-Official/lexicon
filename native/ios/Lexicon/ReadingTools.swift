@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct ReadingLibraryForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
     let route: ChildPage
     @State private var choosing = false
     @State private var books: [Book] = Book.load()
@@ -14,6 +15,9 @@ struct ReadingLibraryForm: View {
     @State private var noteText = ""
     @State private var noteSection: Int?
     @State private var confirmRemoval = false
+    @State private var shelfQuery = ""
+    @State private var shelfFilter = "All books"
+    @State private var shelfLanguage = ""
 
     private struct Book: Codable, Identifiable {
         let id: UUID
@@ -21,6 +25,8 @@ struct ReadingLibraryForm: View {
         var position = 0
         var bookmarks: Set<Int> = []
         var sectionNotes: [Int: String]?
+        var language: String?
+        var opened: Date?
 
         static let storage = "lexora.reading-library"
 
@@ -43,14 +49,7 @@ struct ReadingLibraryForm: View {
         VStack(alignment: .leading, spacing: 12) {
             switch route.index {
             case 0:
-                Button("Import a document") { vm.openChild(ChildPage(kind: .readingLibrary, index: 1)) }
-                    .buttonStyle(.borderedProminent)
-                Button("Parallel reading") { vm.openChild(ChildPage(kind: .readingLibrary, index: 5)) }
-                Button("Reading preferences") { vm.openChild(ChildPage(kind: .readingLibrary, index: 7)) }
-                if books.isEmpty { Text("Your shelf is empty. Import a plain-text book or document.") }
-                ForEach(books.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }) { book in
-                    Button(book.title) { open(book, index: 2) }.buttonStyle(.bordered)
-                }
+                shelf
             case 1:
                 Text("UTF-8 plain-text files up to 256 KB are kept in your offline library.").font(.lexiconLong(15))
                 Button("Choose a text file") { choosing = true }.buttonStyle(.borderedProminent)
@@ -73,8 +72,66 @@ struct ReadingLibraryForm: View {
                 return
             }
             sections = split(text)
+            if route.index == 3, let index = books.firstIndex(where: { $0.id == id }), !sections.isEmpty {
+                books[index].opened = Date(); save()
+            }
             if sections.isEmpty { message = "This document has no readable text." }
         }
+    }
+
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var languages: [StudioLanguage] {
+        let all = (vm.catalogInfo?.languages.map { StudioLanguage(code:$0.code,name:$0.name) } ?? []) +
+            [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code:$0.1,name:$0.0) }
+        var seen = Set<String>()
+        return all.filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
+    }
+    private var shelf: some View {
+        let needle = shelfQuery.trimmingCharacters(in:.whitespacesAndNewlines)
+        let filtered = books.filter { book in
+            (needle.isEmpty || book.title.localizedCaseInsensitiveContains(needle)) &&
+            (shelfLanguage.isEmpty || book.language == shelfLanguage) &&
+            (shelfFilter != "Recently opened" || book.opened != nil) &&
+            (shelfFilter != "Bookmarked" || !book.bookmarks.isEmpty)
+        }.sorted {
+            if $0.opened != $1.opened { return ($0.opened ?? .distantPast) > ($1.opened ?? .distantPast) }
+            return $0.title.localizedStandardCompare($1.title) == .orderedAscending
+        }
+        return VStack(alignment:.leading,spacing:12) {
+            Text("THE PERSONAL LIBRARY").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
+            Text("Volumes waiting to be opened").font(.lexiconDisplay(26))
+            Text("Return to your own books, revisit a marked passage, or bring a new manuscript into your library.").font(.lexiconLong(16))
+            Button("Bring a book or document") { vm.openChild(ChildPage(kind:.readingLibrary,index:1)) }.buttonStyle(.borderedProminent)
+            TextField("Find a volume",text:$shelfQuery).textFieldStyle(.roundedBorder)
+            Picker("Shelf",selection:$shelfFilter) { ForEach(["All books","Recently opened","Bookmarked"],id:\.self) { Text($0).tag($0) } }.pickerStyle(.menu)
+            Picker("Language",selection:$shelfLanguage) {
+                Text("All languages").tag("")
+                ForEach(languages) { item in Text(item.name).tag(item.code) }
+            }.pickerStyle(.menu)
+            if filtered.isEmpty { Text("No volumes on this shelf. Import a UTF-8 text file or change the filters.").font(.lexiconLong(15)) }
+            ForEach(filtered) { book in
+                let available = (try? Book.file(book.id)).map { FileManager.default.fileExists(atPath:$0.path) } ?? false
+                VStack(alignment:.leading,spacing:6) {
+                    Text(book.title).font(.lexiconDisplay(22))
+                    Text((languages.first { $0.code == book.language }?.name ?? "Language not specified") + " · " + (available ? "Local text" : "File unavailable")).font(.lexiconBody(12)).foregroundStyle(p.accent)
+                    Text("Reading position: section \(book.position+1) · \(book.bookmarks.count) bookmarks").font(.lexiconLong(15))
+                    Button("Open volume") { open(book,index:2) }.buttonStyle(.borderedProminent)
+                    Button("Continue reading") { open(book,index:3) }.buttonStyle(.bordered).disabled(!available)
+                }.padding(14).frame(maxWidth:.infinity,alignment:.leading)
+                    .background(p.card,in:RoundedRectangle(cornerRadius:12))
+                    .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
+            }
+            if !vm.manuscripts.isEmpty {
+                Text("Manuscripts on the translation desk").font(.lexiconDisplay(22))
+                Text("These manuscripts are available for the current session, not permanently stored on your reading shelf.").font(.lexiconLong(15))
+                ForEach(vm.manuscripts) { doc in
+                    Button(doc.name) { vm.openChild(ChildPage(kind:.translationStudio,key:doc.id,index:7)) }.buttonStyle(.bordered)
+                }
+            }
+            Text("Reading rooms").font(.lexiconDisplay(22))
+            Button("Parallel reading") { vm.openChild(ChildPage(kind:.readingLibrary,index:5)) }.buttonStyle(.bordered)
+            Button("Reading preferences") { vm.openChild(ChildPage(kind:.readingLibrary,index:7)) }.buttonStyle(.bordered)
+        }.foregroundStyle(p.foreground).tint(p.primary)
     }
 
     @ViewBuilder private func bookContents(_ book: Book) -> some View {

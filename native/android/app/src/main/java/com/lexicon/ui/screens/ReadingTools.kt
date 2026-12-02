@@ -1,5 +1,13 @@
 package com.lexicon.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.collectAsState
+import com.lexicon.data.StudioLanguage
+import com.lexicon.data.LexiconData
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -38,7 +46,8 @@ import androidx.compose.ui.unit.dp
 import com.lexicon.data.LexiconViewModel
 
 @Composable
-internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Color) {
+internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Color, accent: Color, card: Color, rule: Color) {
+    val state by vm.uiState.collectAsState()
     val context = LocalContext.current
     val store = remember(context) { context.getSharedPreferences("reader_library", android.content.Context.MODE_PRIVATE) }
     val root = remember(context) { java.io.File(context.filesDir, "reading_library") }
@@ -49,6 +58,13 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
     var largeType by remember { mutableStateOf(store.getBoolean("largeType", false)) }
     val openLineSpacing = store.getBoolean("openLineSpacing", false)
     var confirmRemoval by remember { mutableStateOf(false) }
+    var shelfQuery by rememberSaveable { mutableStateOf("") }
+    var shelfFilter by rememberSaveable { mutableStateOf("All books") }
+    var shelfLanguage by rememberSaveable { mutableStateOf("") }
+    val languages = remember(state.catalogInfo) {
+        (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) } + listOf(StudioLanguage("en","English")) +
+            LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) }).distinctBy { it.code }.sortedBy { it.name }
+    }
     var savedSections by remember(route.key) { mutableStateOf(store.getStringSet(route.key + ":marks", emptySet()).orEmpty().toSet()) }
     val id = route.key.takeIf { it.matches(Regex("[0-9a-f-]{36}")) }
     val title = id?.let { store.getString(it + ":title", null) }
@@ -101,16 +117,45 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (route.index) {
             0 -> {
-                Button(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, index = 1)) }) { Text("Import a document") }
-                val books = store.getStringSet("books", emptySet()).orEmpty()
-                    .mapNotNull { key -> store.getString(key + ":title", null)?.let { key to it } }
-                    .sortedBy { it.second.lowercase() }
-                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, index = 5)) }) { Text("Parallel reading") }
-                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, index = 7)) }) { Text("Reading preferences") }
-                if (books.isEmpty()) ChildParagraph("Your shelf is empty. Import a plain-text book or document.", ink)
-                books.forEach { (key, name) ->
-                    OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, key, 2)) },
-                        modifier = Modifier.fillMaxWidth()) { Text(name) }
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("THE PERSONAL LIBRARY",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.4.sp)
+                    Text("Volumes waiting to be opened",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
+                    ChildParagraph("Return to your own books, revisit a marked passage, or bring a new manuscript into your library.",ink)
+                    Button(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 1)) },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Bring a book or document") }
+                    OutlinedTextField(shelfQuery,{ shelfQuery = it.take(160) },label = { Text("Find a volume") },singleLine = true,modifier = Modifier.fillMaxWidth())
+                    StudioLanguagePicker("Shelf",shelfFilter,listOf("All books","Recently opened","Bookmarked").map { StudioLanguage(it,it) },"",ink,accent) { shelfFilter = it }
+                    StudioLanguagePicker("Language",languages.firstOrNull { it.code == shelfLanguage }?.name ?: "All languages",languages,"All languages",ink,accent) { shelfLanguage = it }
+                    val books = store.getStringSet("books",emptySet()).orEmpty().mapNotNull { key ->
+                        if (!key.matches(Regex("[0-9a-f-]{36}"))) null
+                        else store.getString(key + ":title",null)?.let { key to it }
+                    }.filter { (key,name) ->
+                        name.contains(shelfQuery.trim(),true) &&
+                        (shelfLanguage.isEmpty() || store.getString(key + ":language","") == shelfLanguage) &&
+                        (shelfFilter != "Recently opened" || store.getLong(key + ":opened",0) > 0) &&
+                        (shelfFilter != "Bookmarked" || store.getStringSet(key + ":marks",emptySet()).orEmpty().isNotEmpty())
+                    }.sortedWith(compareByDescending<Pair<String,String>> { store.getLong(it.first + ":opened",0) }.thenBy { it.second.lowercase() })
+                    if (books.isEmpty()) ChildParagraph("No volumes on this shelf. Import a UTF-8 text file or change the filters.",ink)
+                    books.forEach { (key,name) ->
+                        val available = java.io.File(root,key).isFile
+                        val code = store.getString(key + ":language","").orEmpty()
+                        Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(14.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(name,color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                            Text((languages.firstOrNull { it.code == code }?.name ?: "Language not specified") + " · " + if (available) "Local text" else "File unavailable",color = accent,fontSize = 12.sp)
+                            ChildParagraph("Reading position: section " + (store.getInt(key + ":page",0)+1) + " · " + store.getStringSet(key + ":marks",emptySet()).orEmpty().size + " bookmarks",ink)
+                            Button(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,key,2)) },modifier = Modifier.fillMaxWidth()) { Text("Open volume") }
+                            OutlinedButton(enabled = available,onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,key,3)) },modifier = Modifier.fillMaxWidth()) { Text("Continue reading") }
+                        }
+                    }
+                    if (state.manuscripts.isNotEmpty()) {
+                        Text("Manuscripts on the translation desk",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                        ChildParagraph("These manuscripts are available for the current session, not permanently stored on your reading shelf.",ink)
+                        state.manuscripts.forEach { doc ->
+                            OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = doc.id,index = 7)) },modifier = Modifier.fillMaxWidth()) { Text(doc.name) }
+                        }
+                    }
+                    Text("Reading rooms",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                    OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 5)) },modifier = Modifier.fillMaxWidth()) { Text("Parallel reading") }
+                    OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 7)) },modifier = Modifier.fillMaxWidth()) { Text("Reading preferences") }
                 }
             }
             1 -> {
@@ -123,6 +168,9 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                 ChildParagraph("This document could not be opened.", ink)
             } else {
                 val position = index.coerceIn(sections.indices)
+                androidx.compose.runtime.LaunchedEffect(id,route.index) {
+                    if (route.index == 3) store.edit().putLong(id + ":opened",System.currentTimeMillis()).apply()
+                }
                 fun move(to: Int) {
                     index = to
                     store.edit().putInt(id + ":page", to).apply()
@@ -184,7 +232,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                     } else {
                         val ids = store.getStringSet("books", emptySet()).orEmpty() - id
                         store.edit().putStringSet("books", ids)
-                            .remove(id + ":title").remove(id + ":page").remove(id + ":marks").remove(id + ":readingNotes").apply()
+                            .remove(id + ":title").remove(id + ":opened").remove(id + ":language").remove(id + ":page").remove(id + ":marks").remove(id + ":readingNotes").apply()
                         vm.navigateBack()
                     }
                 }) { Text("Remove") }
