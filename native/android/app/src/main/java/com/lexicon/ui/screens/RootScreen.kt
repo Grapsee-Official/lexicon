@@ -79,6 +79,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lexicon.data.LexiconViewModel
+import com.lexicon.data.WordEntry
+import kotlinx.coroutines.yield
 import com.lexicon.data.ScreenRoute
 import com.lexicon.ui.components.BottomNav
 import com.lexicon.ui.components.CountrysideMaterialOverlay
@@ -469,6 +471,32 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     var relationshipQuery by rememberSaveable { mutableStateOf("") }
     var relationshipFilter by rememberSaveable { mutableStateOf("All relationships") }
     var usageQuery by rememberSaveable { mutableStateOf("") }
+    var shelfQuery by rememberSaveable { mutableStateOf("") }
+    var shelfLanguage by rememberSaveable { mutableStateOf("All languages") }
+    var shelfSort by rememberSaveable { mutableStateOf("Recently saved") }
+    var shelfLimit by rememberSaveable { mutableStateOf(50) }
+    var shelfExportStatus by rememberSaveable { mutableStateOf("") }
+    val ids = if (page.kind == ChildKind.COLLECTION && page.index == 0) (if (page.key == "Favorites") state.favoriteWordIds else state.savedWordIds).distinct() else emptyList()
+    var loaded by remember(ids,state.catalogInfo) { mutableStateOf<List<WordEntry>?>(null) }
+    LaunchedEffect(ids,state.catalogInfo) {
+        val records = ArrayList<WordEntry>()
+        ids.forEachIndexed { index,id ->
+            vm.resolveWord(id)?.let(records::add)
+            if (index % 16 == 15) yield()
+        }
+        loaded = records
+    }
+    val records = loaded.orEmpty()
+    val languages = listOf("All languages") + records.map { it.language }.distinct().sorted()
+    val actualLanguage = shelfLanguage.takeIf { it in languages } ?: "All languages"
+    val query = shelfQuery.trim()
+    val matches = remember(records,query,actualLanguage,shelfSort) {
+        val filtered = records.filter { entry ->
+            (actualLanguage == "All languages" || entry.language == actualLanguage) &&
+                (entry.word.contains(query,true) || entry.definitions.any { it.contains(query,true) })
+        }
+        if (shelfSort == "Alphabetical") filtered.sortedWith(compareBy<WordEntry> { it.word.lowercase(java.util.Locale.ROOT) }.thenBy { it.id }) else filtered
+    }
     val clipboard = LocalClipboardManager.current
     if (translation != null && page.index == 0) {
         LaunchedEffect(word.id, translation.identity) {
@@ -500,12 +528,49 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 item { PersonalCollections(vm, page, ink, accent, card, rule) }
             } else {
                 item { row("Personal collections", "Create a named shelf", true) { vm.openChild(ChildPage(ChildKind.COLLECTION, index = 1)) } }
-                val ids = if (page.key == "Favorites") state.favoriteWordIds else state.savedWordIds
-                if (ids.isEmpty()) item { ChildParagraph("Your collection is empty. Save words from their profiles.", ink) }
-                ids.forEach { id -> item {
-                    val entry = vm.resolveWord(id)
-                    if (entry != null) row(entry.word, entry.definitions.firstOrNull(), true) { vm.openWord(entry) }
+                item {
+                    Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("THE WORDS YOU HAVE KEPT",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp)
+                        OutlinedTextField(shelfQuery,{ shelfQuery = it.take(160); shelfLimit = 50; shelfExportStatus = "" },
+                            label = { Text("Search words and meanings") },singleLine = true,modifier = Modifier.fillMaxWidth())
+                        StudioLanguagePicker("Language",actualLanguage,languages.map { StudioLanguage(it,it) },"",ink,accent) {
+                            shelfLanguage = it; shelfLimit = 50; shelfExportStatus = ""
+                        }
+                        StudioLanguagePicker("Order",shelfSort,listOf("Recently saved","Alphabetical").map { StudioLanguage(it,it) },"",ink,accent) {
+                            shelfSort = it; shelfLimit = 50; shelfExportStatus = ""
+                        }
+                        if (loaded == null) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                        else {
+                            ChildParagraph(matches.size.toString() + " matching entries · " + ids.size + " saved references",ink)
+                            val missing = ids.size - records.size
+                            if (missing > 0) ChildParagraph("$missing references cannot be read from the current dictionary. They remain saved.",ink)
+                            OutlinedButton(enabled = matches.isNotEmpty(),onClick = {
+                                val export = StringBuilder()
+                                var tooLarge = false
+                                for (entry in matches) {
+                                    val line = entry.word + " · " + entry.language + "\n" + entry.definitions.joinToString("\n") + "\n\n"
+                                    if (export.length + line.length > 262144) { tooLarge = true; break }
+                                    export.append(line)
+                                }
+                                if (tooLarge) shelfExportStatus = "The selection is too large to copy. Narrow your search or language filter."
+                                else {
+                                    clipboard.setText(AnnotatedString(export.toString()))
+                                    shelfExportStatus = "Copied " + matches.size + " entries as plain text."
+                                }
+                            },modifier = Modifier.fillMaxWidth()) { Text("Copy matching entries") }
+                            if (shelfExportStatus.isNotBlank()) ChildParagraph(shelfExportStatus,ink)
+                        }
+                    }
+                }
+                if (loaded != null && matches.isEmpty()) item {
+                    ChildParagraph(if (ids.isEmpty()) "Your collection is empty. Save words from their profiles." else "No readable entries match these filters.",ink)
+                }
+                matches.take(shelfLimit).forEach { entry -> item(key = "shelf-entry:" + entry.id) {
+                    row(entry.word, entry.language + (entry.definitions.firstOrNull()?.let { " · " + it } ?: ""), true) { vm.openWord(entry) }
                 } }
+                if (matches.size > shelfLimit) item {
+                    TextButton(onClick = { shelfLimit += 50 },modifier = Modifier.fillMaxWidth()) { Text("Show more entries") }
+                }
             }
             ChildKind.IDIOM -> {
                 if (page.key.isEmpty()) {

@@ -15,6 +15,10 @@ struct ChildReadingFilters: Equatable {
     var relationshipQuery = ""
     var relationshipFilter = "All relationships"
     var usageQuery = ""
+    var shelfQuery = ""
+    var shelfLanguage = "All languages"
+    var shelfSort = "Recently saved"
+    var shelfLimit = 50
 }
 
 @MainActor

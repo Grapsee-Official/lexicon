@@ -303,6 +303,8 @@ private struct ChildReadingScreen: View {
     let page: ChildPage
     let pageId: UUID
     @State private var filters = ChildReadingFilters()
+    @State private var shelfEntries: [WordEntry]? = nil
+    @State private var shelfExportStatus = ""
     @State private var didRestoreAnchor = false
     @EnvironmentObject private var vm: LexiconViewModel
     @Environment(\.colorScheme) private var scheme
@@ -703,11 +705,73 @@ private struct ChildReadingScreen: View {
     @ViewBuilder private var collectionContent: some View {
         link("Personal collections", "Create a named shelf") { vm.openChild(ChildPage(kind: .collection, index: 1)) }
         let ids = page.key == "Favorites" ? vm.favoriteWordIds : vm.savedWordIds
-        if ids.isEmpty { paragraph("Your collection is empty. Save words from their profiles.") }
-        ForEach(ids, id: \.self) { id in
-            if let entry = vm.resolveWord(id) {
-                link(entry.word, entry.definitions.first) { vm.openWord(entry) }
+        let distinctIds = ids.reduce(into: [String]()) { result, id in
+            if !result.contains(id) { result.append(id) }
+        }
+        let records = shelfEntries ?? []
+        let languages = ["All languages"] + Array(Set(records.map(\.language))).sorted()
+        let language = languages.contains(filters.shelfLanguage) ? filters.shelfLanguage : "All languages"
+        let query = filters.shelfQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matching = records.filter { entry in
+            (language == "All languages" || entry.language == language) &&
+            (query.isEmpty || entry.word.localizedCaseInsensitiveContains(query) ||
+             entry.definitions.contains { $0.localizedCaseInsensitiveContains(query) })
+        }
+        let matches = filters.shelfSort == "Alphabetical" ? matching.sorted {
+            let comparison = $0.word.localizedCaseInsensitiveCompare($1.word)
+            return comparison == .orderedSame ? $0.id < $1.id : comparison == .orderedAscending
+        } : matching
+        VStack(alignment: .leading,spacing: 12) {
+            Text("THE WORDS YOU HAVE KEPT").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            TextField("Search words and meanings",text: $filters.shelfQuery).textFieldStyle(.roundedBorder)
+            Picker("Language",selection: Binding(get: { language },set: { filters.shelfLanguage = $0 })) {
+                ForEach(languages,id: \.self) { Text($0).tag($0) }
             }
+            Picker("Order",selection: $filters.shelfSort) {
+                Text("Recently saved").tag("Recently saved")
+                Text("Alphabetical").tag("Alphabetical")
+            }
+            if shelfEntries == nil { ProgressView("Reading your collection…") }
+            else {
+                paragraph("\(matches.count) matching entries · \(distinctIds.count) saved references")
+                let missing = distinctIds.count - records.count
+                if missing > 0 { paragraph("\(missing) references cannot be read from the current dictionary. They remain saved.") }
+                Button("Copy matching entries") {
+                    var export = ""
+                    var tooLarge = false
+                    for entry in matches {
+                        let line = entry.word + " · " + entry.language + "\n" + entry.definitions.joined(separator: "\n") + "\n\n"
+                        if export.utf16.count + line.utf16.count > 262144 { tooLarge = true; break }
+                        export.append(line)
+                    }
+                    if tooLarge { shelfExportStatus = "The selection is too large to copy. Narrow your search or language filter." }
+                    else { UIPasteboard.general.string = export; shelfExportStatus = "Copied \(matches.count) entries as plain text." }
+                }.buttonStyle(.bordered).disabled(matches.isEmpty)
+                if !shelfExportStatus.isEmpty { paragraph(shelfExportStatus) }
+                if matches.isEmpty { paragraph(ids.isEmpty ? "Your collection is empty. Save words from their profiles." : "No readable entries match these filters.") }
+                ForEach(Array(matches.prefix(filters.shelfLimit))) { entry in
+                    link(entry.word, entry.language + (entry.definitions.first.map { " · " + $0 } ?? "")) { vm.openWord(entry) }
+                }
+                if matches.count > filters.shelfLimit {
+                    Button("Show more entries") { filters.shelfLimit += 50 }.buttonStyle(.bordered)
+                }
+            }
+        }
+        .onChange(of: filters.shelfQuery) { value in
+            if value.count > 160 { filters.shelfQuery = String(value.prefix(160)) }
+            filters.shelfLimit = 50; shelfExportStatus = ""
+        }
+        .onChange(of: filters.shelfLanguage) { _ in filters.shelfLimit = 50; shelfExportStatus = "" }
+        .onChange(of: filters.shelfSort) { _ in filters.shelfLimit = 50; shelfExportStatus = "" }
+        .task(id: distinctIds) {
+            shelfEntries = nil
+            var loaded: [WordEntry] = []
+            for (index,id) in distinctIds.enumerated() {
+                if Task.isCancelled { return }
+                if let entry = vm.resolveWord(id) { loaded.append(entry) }
+                if index % 16 == 15 { await Task.yield() }
+            }
+            if !Task.isCancelled { shelfEntries = loaded }
         }
     }
     @ViewBuilder private var idiomContent: some View {
