@@ -161,6 +161,11 @@ fun MoreScreen(viewModel: LexiconViewModel) {
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         item(key = "heritage-frontispiece") { HeritageFrontispiece(58,isDark,Modifier.fillMaxWidth().height(148.dp)) }
+        item(key = "complete-library-directory") {
+            SettingsGroup(title = "Explore the whole library") {
+                SettingsRow(Icons.Outlined.Info,"Library directory","Complete Library Directory","67 rooms",{viewModel.openChild(ChildPage(ChildKind.SETTINGS,index=17))},isLast=true)
+            }
+        }
         // === Profile header ===
         item(key = "profile") {
             ProfileHeader(

@@ -43,6 +43,7 @@ struct MoreScreen: View {
             VStack(spacing: 24) {
                 HeritageFrontispiece(scene:58).frame(height:148)
                 profileHeader
+                SettingsGroup(title:"Explore the whole library",rows:[SettingsRowSpec(icon:"books.vertical",label:"Complete Library Directory",value:"67 rooms",action:{vm.openChild(ChildPage(kind:.settings,index:17))})])
 
                 SettingsGroup(title: "Your Lexora", rows: [
                     SettingsRowSpec(icon: "gearshape", label: "Settings", value: "",
