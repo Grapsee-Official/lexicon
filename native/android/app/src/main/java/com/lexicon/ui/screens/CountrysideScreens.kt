@@ -1326,6 +1326,7 @@ fun SearchDiscoveryScreen(viewModel: LexiconViewModel) {
                         placeholder = "Search for a word...",
                         isDark = isDark,
                         showMicOnly = true,
+                        onCaptureRequest = { kind -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = if (kind == "camera") 1 else 11)) },
                         onSubmit = {
                             if (draft.isNotBlank()) viewModel.submitSearch(draft)
                         },

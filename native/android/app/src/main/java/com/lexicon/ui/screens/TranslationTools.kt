@@ -767,6 +767,7 @@ private fun ScanReviewForm(vm: LexiconViewModel, draft: ScanDraft, ink: Color, a
         if (original.size > shown) TextButton(onClick = { shown += 12 }) { Text("More lines") }
         Text("Keep or explore", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
         ChildParagraph("Look up a word or recorded phrase of up to 512 text units, or translate a passage using the device translator.", ink)
+        OutlinedButton(enabled = passage.isNotBlank() && passage.length <= 512, onClick = { vm.setDiscoveryDraft(passage); vm.openSearch() }, modifier = Modifier.fillMaxWidth()) { Text("Use reviewed text in dictionary search") }
         Button(enabled = passage.isNotBlank() && passage.length <= 512, onClick = {
             vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = passage, sourceCode = source))
         }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scan-translate")) { Text("Explore selected text in Translation Studio") }

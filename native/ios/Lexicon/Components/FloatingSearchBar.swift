@@ -107,11 +107,7 @@ struct LexiconSearchInputButtons: View {
     var cameraFirst = true
     var targetSize: CGFloat? = nil
     let onText: (String) -> Void
-
-    @StateObject private var speech = LexiconLocalSpeech()
-    @State private var chooseSource = false
-    @State private var source: LexiconPhotoSource?
-    @Environment(\.colorScheme) private var scheme
+    @EnvironmentObject private var vm: LexiconViewModel
 
     var body: some View {
         HStack(spacing: 9) {
@@ -119,65 +115,22 @@ struct LexiconSearchInputButtons: View {
             if includeVoice { microphoneButton }
             if includeCamera && !cameraFirst { cameraButton }
         }
-        .confirmationDialog("Read a printed word", isPresented: $chooseSource, titleVisibility: .visible) {
-            if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                Button("Camera") { source = .camera }
-            }
-            if UIImagePickerController.isSourceTypeAvailable(.photoLibrary) {
-                Button("Choose photo") { source = .library }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Text recognition happens on this device. Choose the word you want to look up.")
-        }
-        .sheet(item: $source) { selected in
-            LexiconOCRSheet(source: selected) { word in
-                source = nil
-                onText(word)
-            } onClose: {
-                source = nil
-            }
-        }
-        .alert("Search assistance", isPresented: Binding(
-            get: { speech.errorMessage != nil },
-            set: { if !$0 { speech.errorMessage = nil } }
-        )) {
-            Button("Done", role: .cancel) { speech.errorMessage = nil }
-        } message: { Text(speech.errorMessage ?? "") }
-        .onDisappear { speech.cancel() }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
-            speech.cancel()
-        }
     }
-
     private var cameraButton: some View {
         Button {
-            speech.cancel()
-            chooseSource = true
+            vm.openChild(ChildPage(kind: .translationStudio, index: 1))
         } label: {
-            Image(systemName: "camera")
-                .font(.system(size: iconSize, weight: .regular))
-                .foregroundStyle(tint)
-                .frame(width: targetSize, height: targetSize)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Scan a printed word")
+            Image(systemName: "camera").font(.system(size: iconSize, weight: .regular))
+                .foregroundStyle(tint).frame(width: targetSize, height: targetSize).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel("Scan a printed word")
     }
-
     private var microphoneButton: some View {
         Button {
-            if speech.listening { speech.finish() }
-            else { speech.start(onText: onText) }
+            vm.openChild(ChildPage(kind: .translationStudio, index: 11))
         } label: {
-            Image(systemName: speech.listening ? "mic.fill" : "mic")
-                .font(.system(size: iconSize, weight: .regular))
-                .foregroundStyle(tint)
-                .frame(width: targetSize, height: targetSize)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(speech.listening ? "Finish listening" : "On-device voice search")
+            Image(systemName: "mic").font(.system(size: iconSize, weight: .regular))
+                .foregroundStyle(tint).frame(width: targetSize, height: targetSize).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel("On-device voice search")
     }
 }
 
@@ -216,82 +169,52 @@ struct LexiconPhotoPicker: UIViewControllerRepresentable {
     }
 }
 
-private struct LexiconOCRSheet: View {
-    let source: LexiconPhotoSource
-    let onWord: (String) -> Void
-    let onClose: () -> Void
-    @State private var reading = false
-    @State private var words: [String]?
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        if reading || words != nil {
-            NavigationStack {
-                Group {
-                    if reading {
-                        ProgressView("Reading the page…")
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    } else if let words, !words.isEmpty {
-                        List(words, id: \.self) { word in
-                            Button { onWord(word) } label: {
-                                Text(word).font(.lexiconLong(18))
-                                    .foregroundStyle(lexiconPalette(scheme).foreground)
-                            }
-                        }
-                        .scrollContentBackground(.hidden)
-                    } else {
-                        Text("No readable words were found. Try a clearer photograph.")
-                            .font(.lexiconLong(16)).padding(24)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    }
-                }
-                .background(lexiconPalette(scheme).background)
-                .navigationTitle("Choose a word")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", action: onClose) } }
-            }
-        } else {
-            LexiconPhotoPicker(source: source, onImage: recognise, onCancel: onClose)
-                .ignoresSafeArea()
-        }
+@MainActor
+struct VoiceSearchForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @StateObject private var speech = LexiconLocalSpeech()
+    @State private var draft = ""
+    @State private var language = Locale.current.identifier
+    @State private var notice = ""
+    private var languages: [StudioLanguage] {
+        let all = [StudioLanguage(code: Locale.current.identifier, name: Locale.current.localizedString(forIdentifier: Locale.current.identifier) ?? "Device language"), StudioLanguage(code: "en", name: "English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code: $0.1, name: $0.0) }
+        var seen = Set<String>()
+        return all.filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
     }
-
-    private func recognise(_ image: UIImage) {
-        reading = true
-        // Normalise camera orientation before passing pixels to Vision.
-        let orientation: CGImagePropertyOrientation
-        switch image.imageOrientation {
-        case .up: orientation = .up
-        case .down: orientation = .down
-        case .left: orientation = .left
-        case .right: orientation = .right
-        case .upMirrored: orientation = .upMirrored
-        case .downMirrored: orientation = .downMirrored
-        case .leftMirrored: orientation = .leftMirrored
-        case .rightMirrored: orientation = .rightMirrored
-        @unknown default: orientation = .up
-        }
-        guard let pixels = image.cgImage else { words = []; reading = false; return }
-        DispatchQueue.global(qos: .userInitiated).async {
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = false
-            if #available(iOS 16.0, *) { request.automaticallyDetectsLanguage = true }
-            let handler = VNImageRequestHandler(cgImage: pixels, orientation: orientation)
-            var found: [String] = []
-            if (try? handler.perform([request])) != nil {
-                let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-                var seen = Set<String>()
-                for line in lines {
-                    line.enumerateSubstrings(in: line.startIndex..<line.endIndex, options: [.byWords]) { word, _, _, _ in
-                        if let word, seen.insert(word.lowercased()).inserted, found.count < 80 {
-                            found.append(word)
-                        }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Speak a word or phrase").font(.lexiconDisplay(25))
+            Text("Audio is processed only by your device’s offline recognizer. Availability depends on installed speech languages.").font(.lexiconLong(15))
+            Picker("Speech language", selection: $language) {
+                ForEach(languages, id: \.code) { Text($0.name).tag($0.code) }
+            }.disabled(speech.listening || speech.preparing)
+            if speech.listening {
+                Text(speech.finishing ? "Preparing recognised words…" : "Listening…").accessibilityAddTraits(.updatesFrequently)
+                Button("Finish listening") { speech.finish() }.buttonStyle(.bordered).disabled(speech.finishing)
+                Button("Cancel recording") { speech.cancel(); notice = "Recording cancelled." }
+            } else {
+                Button(speech.preparing ? "Waiting for permission…" : "Start listening") {
+                    notice = ""
+                    speech.start(locale: Locale(identifier: language)) { text in
+                        draft = boundedEditorText(text, limit: 512)
+                        notice = "Review the recognised words before searching."
                     }
-                }
+                }.buttonStyle(.borderedProminent).disabled(speech.preparing)
             }
-            DispatchQueue.main.async { words = found; reading = false }
+            TextField("Reviewed search text", text: $draft, axis: .vertical)
+                .textFieldStyle(.roundedBorder).lineLimit(2...5)
+                .onChange(of: draft) { value in if value.utf16.count > 512 { draft = boundedEditorText(value, limit: 512) } }
+                .disabled(speech.listening || speech.preparing)
+            if let error = speech.errorMessage { Text(error).font(.lexiconLong(15)) }
+            if !notice.isEmpty { Text(notice).font(.lexiconLong(15)) }
+            Button("Use text in dictionary search") {
+                vm.discoveryDraft = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                vm.openSearch()
+            }.buttonStyle(.borderedProminent)
+                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || speech.listening || speech.preparing)
         }
+        .onDisappear { speech.cancel() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in speech.cancel() }
     }
 }
 
@@ -300,6 +223,8 @@ private struct LexiconOCRSheet: View {
 @MainActor
 private final class LexiconLocalSpeech: ObservableObject {
     @Published var listening = false
+    @Published var preparing = false
+    @Published var finishing = false
     @Published var errorMessage: String?
     private let audio = AVAudioEngine()
     private var recognition: SFSpeechRecognitionTask?
@@ -311,25 +236,28 @@ private final class LexiconLocalSpeech: ObservableObject {
     private var latest = ""
     private var deliver: ((String) -> Void)?
 
-    func start(onText: @escaping (String) -> Void) {
+    func start(locale: Locale = .current, onText: @escaping (String) -> Void) {
         cancel()
+        errorMessage = nil
         let token = UUID()
         generation = token
-        guard let local = SFSpeechRecognizer(locale: Locale.current), local.supportsOnDeviceRecognition else {
+        guard let local = SFSpeechRecognizer(locale: locale), local.supportsOnDeviceRecognition else {
             errorMessage = "Offline speech recognition is unavailable for this device language. You can still type your search."
             return
         }
+        preparing = true
         SFSpeechRecognizer.requestAuthorization { status in
             Task { @MainActor in
                 guard self.generation == token else { return }
                 guard status == .authorized else {
+                    self.preparing = false
                     self.errorMessage = "Speech recognition permission was not granted."
                     return
                 }
                 AVAudioSession.sharedInstance().requestRecordPermission { allowed in
                     Task { @MainActor in
                         guard self.generation == token else { return }
-                        guard allowed else { self.errorMessage = "Microphone permission was not granted."; return }
+                        guard allowed else { self.preparing = false; self.errorMessage = "Microphone permission was not granted."; return }
                         self.begin(local, token: token, onText: onText)
                     }
                 }
@@ -370,6 +298,7 @@ private final class LexiconLocalSpeech: ObservableObject {
             }
             audio.prepare()
             try audio.start()
+            preparing = false
             listening = true
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 18_000_000_000)
@@ -382,7 +311,8 @@ private final class LexiconLocalSpeech: ObservableObject {
     }
 
     func finish() {
-        guard listening else { return }
+        guard listening, !finishing else { return }
+        finishing = true
         stopAudio()
         request?.endAudio()
         let token = generation
@@ -415,6 +345,8 @@ private final class LexiconLocalSpeech: ObservableObject {
         recognizer = nil
         deliver = nil
         listening = false
+        preparing = false
+        finishing = false
         latest = ""
         if sessionActive {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

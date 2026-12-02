@@ -46,6 +46,7 @@ import com.lexicon.data.noteCategory
 import com.lexicon.ui.components.CountrysideHeroHeader
 import com.lexicon.ui.components.heritageScene
 import com.lexicon.ui.components.HeritageFrontispiece
+import com.lexicon.ui.components.VoiceSearchForm
 import com.lexicon.ui.components.LeafSprig
 import com.lexicon.ui.theme.DisplayFontFamily
 import com.lexicon.ui.theme.LongFontFamily
@@ -311,6 +312,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             8 -> "Manuscript Annotations"
             9 -> "Passage Translation"
             10 -> "Search Bilingual Manuscript"
+            11 -> "Voice Search"
             4 -> "Translation History"
             5 -> "Selected Text Companion"
             6 -> "Share to Lexora"
@@ -347,6 +349,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             7 -> "Read the original at your own pace"
             8 -> "Notes and translations for this leaf"
             9 -> "A passage in another language, on your device"
+            11 -> "Speak and review your search on this device"
             4 -> "Your recent offline word translations"
             5 -> "Look up or keep a selection"
             6 -> "Read, translate, or save shared text"
@@ -1067,7 +1070,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             }
             ChildKind.DRAFT_EDITOR -> item { WritingDraftForm(vm, page, ink, accent, card, rule) }
             ChildKind.CONVERSATION -> item { when(page.index) { 2 -> CorrespondenceArchive(vm,ink,accent,card,rule); 3 -> KeptCorrespondence(vm,page.key,ink,accent,card,rule); else -> ConversationTranslator(vm,ink,accent,card,rule,voice=page.index==1) } }
-            ChildKind.TRANSLATION_STUDIO -> if (page.index == 6) {
+            ChildKind.TRANSLATION_STUDIO -> if (page.index == 11) {
+                item { VoiceSearchForm(vm, ink, accent) }
+            } else if (page.index == 6) {
                 item { ShareInboxForm(vm, page, ink, accent, card, rule) }
             } else if (page.index == 5) {
                 item { SelectedTextCompanion(vm, page, ink, accent, card, rule) }

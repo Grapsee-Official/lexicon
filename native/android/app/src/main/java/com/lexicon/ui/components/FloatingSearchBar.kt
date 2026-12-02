@@ -54,10 +54,6 @@ fun FloatingSearchBar(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isDark = state.isDark
-    val capture = rememberSearchInputActions { text ->
-        viewModel.setDiscoveryDraft(text)
-        viewModel.openSearch()
-    }
 
     val integrated = isDark && sceneIntegrated
     val compactType = integrated && LocalConfiguration.current.fontScale < 1.5f
@@ -127,14 +123,14 @@ fun FloatingSearchBar(
                 imageVector = Icons.Outlined.CameraAlt,
                 contentDescription = "Scan a word",
                 tint = iconColor,
-                modifier = Modifier.size(iconSize).clickable(role = Role.Button) { capture.camera() },
+                modifier = Modifier.size(iconSize).clickable(role = Role.Button) { viewModel.openSearchAcquisition("camera") },
             )
 
             Icon(
                 imageVector = Icons.Outlined.Mic,
                 contentDescription = "On-device voice search",
                 tint = iconColor,
-                modifier = Modifier.size(iconSize).clickable(role = Role.Button) { capture.voice() },
+                modifier = Modifier.size(iconSize).clickable(role = Role.Button) { viewModel.openSearchAcquisition("voice") },
             )
         }
     }

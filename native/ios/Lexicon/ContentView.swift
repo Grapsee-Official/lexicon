@@ -414,6 +414,7 @@ private struct ChildReadingScreen: View {
             case 8: return "Manuscript Annotations"
             case 9: return "Passage Translation"
             case 10: return "Search Bilingual Manuscript"
+            case 11: return "Voice Search"
             case 4: return "Translation History"
             case 5: return "Selected Text Companion"
             case 6: return "Share to Lexora"
@@ -448,6 +449,7 @@ private struct ChildReadingScreen: View {
             if page.index == 7 { return "Read the original at your own pace" }
             if page.index == 8 { return "Notes and translations for this leaf" }
             if page.index == 9 { return "A passage in another language, on your device" }
+            if page.index == 11 { return "Speak and review your search on this device" }
             if page.index == 4 { return "Your recent offline word translations" }
             if page.index == 5 { return "Look up or keep a selection" }
             if page.index == 6 { return "Read, translate, or save pasted text" }
@@ -706,6 +708,7 @@ private struct ChildReadingScreen: View {
             if page.index == 3 { KeptCorrespondence(id:page.key) } else if page.index == 2 { CorrespondenceArchive() } else { ConversationTranslatorForm(voice: page.index == 1) }
         case .translationStudio:
             if page.index == 0 { TranslationStudioForm(initialText: page.key, pageId: pageId, initialSource: page.sourceCode) }
+            else if page.index == 11 { VoiceSearchForm() }
             else if page.index == 3 { DocumentTranslationForm(route: page) }
             else if page.index == 9 { DevicePassageTranslationPage(route: page) }
             else if (7...8).contains(page.index) || page.index == 10 { BilingualDocumentReader(route: page) }

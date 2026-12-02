@@ -173,6 +173,7 @@ fun SearchModal(viewModel: LexiconViewModel) {
         SearchModalContent(
             query = query,
             onQueryChange = { query = it },
+            onCaptureRequest = viewModel::openSearchAcquisition,
             searchFn = { q -> viewModel.searchWords(q, 8) },
             recentSearches = recent,
             focusRequester = focusRequester,
@@ -202,6 +203,7 @@ fun SearchModal(viewModel: LexiconViewModel) {
 private fun SearchModalContent(
     query: String,
     onQueryChange: (String) -> Unit,
+    onCaptureRequest: (String) -> Unit,
     searchFn: (String) -> List<WordEntry>,
     recentSearches: List<String>,
     focusRequester: FocusRequester,
@@ -227,6 +229,7 @@ private fun SearchModalContent(
             SearchTopBar(
                 query = query,
                 onQueryChange = onQueryChange,
+                onCaptureRequest = onCaptureRequest,
                 onClose = onClose,
                 onSubmit = onSubmit,
                 focusRequester = focusRequester,
@@ -267,11 +270,11 @@ private fun SearchModalContent(
 private fun SearchTopBar(
     query: String,
     onQueryChange: (String) -> Unit,
+    onCaptureRequest: (String) -> Unit,
     onClose: () -> Unit,
     onSubmit: () -> Unit,
     focusRequester: FocusRequester,
 ) {
-    val capture = rememberSearchInputActions(onQueryChange)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -361,7 +364,7 @@ private fun SearchTopBar(
                     .clip(CircleShape)
                     .iconButton(AccessibilityAudit.Descriptions.Mic)
                     .enforceTouchTarget()
-                    .clickable(role = Role.Button) { capture.voice() },
+                    .clickable(role = Role.Button) { onCaptureRequest("voice") },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -377,7 +380,7 @@ private fun SearchTopBar(
                     .clip(CircleShape)
                     .iconButton(AccessibilityAudit.Descriptions.Camera)
                     .enforceTouchTarget()
-                    .clickable(role = Role.Button) { capture.camera() },
+                    .clickable(role = Role.Button) { onCaptureRequest("camera") },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

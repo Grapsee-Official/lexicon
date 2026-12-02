@@ -856,13 +856,14 @@ private val engravingScenes = mapOf(
     153 to EngravingScene("d",listOf(EngravingPlacement("ledger",64f,27f,238f,215f),EngravingPlacement("quill",327f,15f,205f,227f),EngravingPlacement("inkwell",535f,68f,84f,174f))),
     154 to EngravingScene("d",listOf(EngravingPlacement("cardPacket",64f,27f,238f,215f),EngravingPlacement("calendar",327f,15f,205f,227f),EngravingPlacement("hourglass",535f,68f,84f,174f))),
     155 to EngravingScene("d",listOf(EngravingPlacement("desk",60f,49f,295f,190f),EngravingPlacement("paperFan",385f,19f,207f,223f))),
-    156 to EngravingScene("a",listOf(EngravingPlacement("ledger",69f,12f,244f,230f),EngravingPlacement("key",350f,35f,152f,207f),EngravingPlacement("libraryStamp",513f,110f,100f,128f)))
+    156 to EngravingScene("a",listOf(EngravingPlacement("ledger",69f,12f,244f,230f),EngravingPlacement("key",350f,35f,152f,207f),EngravingPlacement("libraryStamp",513f,110f,100f,128f))),
+    157 to EngravingScene("d",listOf(EngravingPlacement("bell",78f,28f,176f,204f),EngravingPlacement("quotationSlip",248f,70f,250f,167f),EngravingPlacement("openBook",460f,111f,151f,126f)))
 )
 private val engravingDay = mapOf("ink" to Color(0xFF554937), "paper" to Color(0xFFE8D9B7), "light" to Color(0xFFF6EDD4), "shade" to Color(0xFFD2C5A8), "leather" to Color(0xFF7D5D4B), "wood" to Color(0xFFAA8259), "sage" to Color(0xFF87977A), "leaf" to Color(0xFF536C51), "gold" to Color(0xFFB99A65), "rose" to Color(0xFFB87567), "sky" to Color(0xFFA6B9B7), "stone" to Color(0xFFC2AC88), "muted" to Color(0xFF8D806A), "flame" to Color(0xFFE1BD77))
 private val engravingNight = mapOf("ink" to Color(0xFF978D7B), "paper" to Color(0xFF726C61), "light" to Color(0xFFD5C69D), "shade" to Color(0xFF253443), "leather" to Color(0xFF513F43), "wood" to Color(0xFF665345), "sage" to Color(0xFF445D53), "leaf" to Color(0xFF6F8C76), "gold" to Color(0xFFBE9A5B), "rose" to Color(0xFF8B5E59), "sky" to Color(0xFF384E62), "stone" to Color(0xFF746E67), "muted" to Color(0xFF6F7774), "flame" to Color(0xFFE9BF76))
 
 internal fun heritageScene(page: ChildPage): Int = when (page.kind) {
-    ChildKind.TRANSLATION_STUDIO -> when (page.index) { 0 -> 1; 1 -> 6; 2 -> 7; 3 -> 8; 4 -> 10; 5 -> 11; 6 -> 12; 7 -> 9; 8 -> 68; 9 -> 69; 10 -> 116; else -> 1 }
+    ChildKind.TRANSLATION_STUDIO -> when (page.index) { 0 -> 1; 1 -> 6; 2 -> 7; 3 -> 8; 4 -> 10; 5 -> 11; 6 -> 12; 7 -> 9; 8 -> 68; 9 -> 69; 10 -> 116; 11 -> 157; else -> 1 }
     ChildKind.TRANSLATION -> when (page.index) { 1 -> 3; 2 -> 13; else -> 2 }
     ChildKind.CONVERSATION -> if (page.index == 3) 114 else if (page.index == 2) 88 else if (page.index == 1) 5 else 4
     ChildKind.WRITING_STUDIO -> when (page.index) { 1 -> 16; 2 -> 17; 3 -> 18; 4 -> 19; 5 -> 20; 6 -> 21; 7 -> 109; else -> 14 }

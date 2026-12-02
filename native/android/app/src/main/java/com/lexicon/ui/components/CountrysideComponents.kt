@@ -308,9 +308,9 @@ fun CountrysideSearchPill(
     showMicOnly: Boolean = false,
     onFilterClick: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onCaptureRequest: (String) -> Unit = {},
 ) {
     val focusRequester = remember { FocusRequester() }
-    val capture = if (showCameraMic || showMicOnly) rememberSearchInputActions(onValueChange) else null
     val bg = if (isDark) DarkCard.copy(alpha = 0.96f) else SearchPillLight
     val border = if (isDark) DarkChipBorder else OldWoodGold.copy(alpha = 0.22f)
     val iconTint = if (isDark) DarkAccent else DeepForest.copy(alpha = 0.65f)
@@ -389,15 +389,15 @@ fun CountrysideSearchPill(
 
         if (showCameraMic) {
             Icon(Icons.Outlined.CameraAlt, contentDescription = "Scan word", tint = iconTint,
-                modifier = Modifier.size(17.dp).clickable(role = Role.Button) { capture?.camera() })
+                modifier = Modifier.size(17.dp).clickable(role = Role.Button) { onCaptureRequest("camera") })
             Icon(Icons.Outlined.Mic, contentDescription = "On-device voice search", tint = iconTint,
-                modifier = Modifier.size(17.dp).clickable(role = Role.Button) { capture?.voice() })
+                modifier = Modifier.size(17.dp).clickable(role = Role.Button) { onCaptureRequest("voice") })
         } else if (showMicOnly) {
             Icon(
                 Icons.Outlined.Mic,
                 contentDescription = "On-device voice search",
                 tint = iconTint,
-                modifier = Modifier.size(26.dp).clickable(role = Role.Button) { capture?.voice() },
+                modifier = Modifier.size(26.dp).clickable(role = Role.Button) { onCaptureRequest("voice") },
             )
         }
 

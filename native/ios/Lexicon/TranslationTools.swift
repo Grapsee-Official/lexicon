@@ -791,6 +791,9 @@ private struct ScanReviewForm: View {
             if lines.count > shown { Button("More lines") { shown += 12 } }
             Text("Keep or explore").font(.lexiconDisplay(22))
             Text("Look up a word or recorded phrase of up to 512 text units, or translate a passage using the device translator.").font(.lexiconLong(15))
+            Button("Use reviewed text in dictionary search") {
+                persist(); vm.discoveryDraft = passage; vm.openSearch()
+            }.buttonStyle(.bordered).disabled(passage.isEmpty || passage.utf16.count > 512)
             Button("Explore selected text in Translation Studio") {
                 persist()
                 vm.openChild(ChildPage(kind: .translationStudio, key: passage, sourceCode: edit.source))
