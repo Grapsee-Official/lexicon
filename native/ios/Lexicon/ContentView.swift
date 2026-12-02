@@ -571,6 +571,7 @@ private struct ChildReadingScreen: View {
             VStack(alignment: .leading, spacing: 10) {
                 if (page.kind == .readingLibrary && page.index == 3) || (page.kind == .translationStudio && page.index == 7) {
                     Button(page.kind == .translationStudio ? "Back to manuscripts" : "Back to book") { vm.navigateBack() }.padding(.horizontal, 18)
+                    HeritageFrontispiece(scene: heritageScene(page)).frame(height: 88).readingAnchor("header")
                 } else {
                 CountrysideHeroHeader(title: heading, subtitle: subtitle, illustrationBase: illustration,
                     onHistoryClick: { vm.openChild((page.kind == .translationStudio || page.kind == .translation) ? ChildPage(kind: .translationStudio, index: 4) : ChildPage(kind: .history)) },

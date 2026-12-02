@@ -43,6 +43,7 @@ import com.lexicon.data.sectionItems
 import com.lexicon.data.noteCategory
 import com.lexicon.ui.components.CountrysideHeroHeader
 import com.lexicon.ui.components.heritageScene
+import com.lexicon.ui.components.HeritageFrontispiece
 import com.lexicon.ui.components.LeafSprig
 import com.lexicon.ui.theme.DisplayFontFamily
 import com.lexicon.ui.theme.LongFontFamily
@@ -484,7 +485,10 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             if ((page.kind == ChildKind.READING_LIBRARY && page.index == 3) || (page.kind == ChildKind.TRANSLATION_STUDIO && page.index == 7)) {
-                TextButton(onClick = { vm.navigateBack() }) { Text(if (page.kind == ChildKind.TRANSLATION_STUDIO) "Back to manuscripts" else "Back to book") }
+                Column {
+                    TextButton(onClick = { vm.navigateBack() }) { Text(if (page.kind == ChildKind.TRANSLATION_STUDIO) "Back to manuscripts" else "Back to book") }
+                    HeritageFrontispiece(heritageScene(page), state.isDark, Modifier.fillMaxWidth().height(88.dp))
+                }
             } else CountrysideHeroHeader(title, subtitle, art, state.isDark,
                 onHistoryClick = { vm.openChild(if (page.kind in setOf(ChildKind.TRANSLATION_STUDIO, ChildKind.TRANSLATION)) ChildPage(ChildKind.TRANSLATION_STUDIO, index = 4) else ChildPage(ChildKind.HISTORY)) },
                 onBack = { vm.navigateBack() },

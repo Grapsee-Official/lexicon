@@ -214,8 +214,8 @@ fun CountrysideHeroHeader(
         // their own title, subtitle and painting.
         val inset = w * (42f / 832f)
         val stacked = forceStacked || fontScale >= 1.25f || w.value / fontScale.coerceAtLeast(1f) < 280f
-        val sourcePainter = rememberCountrysidePainter(resId, if (preserveComposition) w else w * .76f)
-        val intrinsic = sourcePainter.intrinsicSize
+        val sourcePainter = if (frontispiece == null) rememberCountrysidePainter(resId, if (preserveComposition) w else w * .76f) else null
+        val intrinsic = sourcePainter?.intrinsicSize ?: Size.Unspecified
         val originalHeight = (w * (if (onBack != null) 255f / 832f else 285f / 832f)).coerceIn(110.dp, 275.dp)
         // A standalone illustration has its own measured composition. It is
         // never forced into the small shared masthead's landscape viewport.
@@ -260,7 +260,7 @@ fun CountrysideHeroHeader(
         }
         val painting: @Composable (Modifier) -> Unit = { position ->
             if (frontispiece != null) HeritageFrontispiece(frontispiece,isDark,position)
-            else CountrysidePainting(sourcePainter, position,
+            else if (sourcePainter != null) CountrysidePainting(sourcePainter, position,
                 fadeLeft = if (approved || preserveComposition) 0f else .14f,
                 fadeBottom = if (approved || preserveComposition) 0f else .12f,
                 alignment = if (preserveComposition) Alignment.Center else Alignment.BottomEnd)

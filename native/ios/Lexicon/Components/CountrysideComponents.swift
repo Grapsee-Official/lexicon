@@ -1280,7 +1280,7 @@ func heritageScene(_ page: ChildPage) -> Int {
     case .newTemplate:return 73
     case .editTemplate:return 79
     case .template:return 84
-    case .templateDraft:return 15
+    case .templateDraft:return 85
     case .history:return page.index == 1 ? 51 : 10
     case .onboarding:
         switch page.index { case 1:return 53; case 2:return 54; case 3:return 55; case 4:return 56; case 5:return 57; default:return 52 }

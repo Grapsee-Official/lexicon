@@ -710,7 +710,7 @@ internal fun heritageScene(page: ChildPage): Int = when (page.kind) {
     ChildKind.NEW_TEMPLATE -> 73
     ChildKind.EDIT_TEMPLATE -> 79
     ChildKind.TEMPLATE -> 84
-    ChildKind.TEMPLATE_DRAFT -> 15
+    ChildKind.TEMPLATE_DRAFT -> 85
     ChildKind.HISTORY -> if (page.index == 1) 51 else 10
     ChildKind.ONBOARDING -> when (page.index) { 1 -> 53; 2 -> 54; 3 -> 55; 4 -> 56; 5 -> 57; else -> 52 }
     ChildKind.SETTINGS -> when (page.index) { 1 -> 60; 2 -> 61; 3 -> 62; 4 -> 63; 5 -> 64; 6 -> 65; 7 -> 66; 8 -> 67; 9 -> 80; 10 -> 81; 11 -> 82; else -> 59 }
@@ -740,9 +740,9 @@ internal fun HeritageFrontispiece(scene:Int,isDark:Boolean,modifier:Modifier = M
     val layers = remember(scene) { engravingLayers(scene) }
     val palette = if (isDark) engravingNight else engravingDay
     Canvas(modifier) {
-        val scale = minOf(size.width/640f,size.height/280f)
-        val offset = Offset((size.width-640f*scale)/2f,(size.height-280f*scale)/2f)
-        withTransform({ translate(offset.x,offset.y); scale(scale,scale,pivot=Offset.Zero) }) {
+        val factor = minOf(size.width/640f,size.height/280f)
+        val offset = Offset((size.width-640f*factor)/2f,(size.height-280f*factor)/2f)
+        withTransform({ translate(offset.x,offset.y); scale(factor,factor,pivot=Offset.Zero) }) {
             val wash = palette.getValue("sky")
             drawOval(brush=Brush.radialGradient(listOf(wash.copy(alpha=if (isDark) .22f else .21f),Color.Transparent),
                 center=Offset(320f,147f),radius=275f),topLeft=Offset(28f,15f),size=Size(584f,252f))
