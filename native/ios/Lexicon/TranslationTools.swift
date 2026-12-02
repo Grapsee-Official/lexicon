@@ -1086,7 +1086,7 @@ struct DocumentTranslationForm: View {
                 Button("Import the shared manuscript") { loadDocument(.success(url)) }
                     .buttonStyle(.bordered).disabled(loading || vm.manuscripts.count >= 8)
             }
-            Button("Choose text or PDF") { choosing = true }
+            Button("Choose a document") { choosing = true }
                 .buttonStyle(.borderedProminent).disabled(loading || vm.manuscripts.count >= 8)
             if vm.manuscripts.count >= 8 { Text("Eight manuscripts are open. Remove one from this session before importing another.").font(.lexiconLong(15)) }
             if loading { ProgressView() }
@@ -1136,7 +1136,7 @@ struct DocumentTranslationForm: View {
                     .background(p.card, in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
             }
-            Text("Supported formats: UTF-8 and BOM-marked UTF-16 text, Markdown source, and PDFs up to 16 MiB and 12 pages. PDFKit reads embedded text; Vision recognises image-only pages locally. Reading text is limited to 256 KiB. EPUB and DOCX are not supported. Use Keep manuscript to retain the original, supplied translations, reading position and notes on this device. Unsaved changes remain in the session. No document is uploaded by Lexora.").font(.lexiconLong(14))
+            Text("Supported formats: UTF-8 and BOM-marked UTF-16 text, Markdown source, and PDFs up to 16 MiB and 12 pages. PDFKit reads embedded text; Vision recognises image-only pages locally. Reading text is limited to 256 KiB. Unprotected EPUB and DOCX main text can also be imported (16 MiB package limit). Images, layout, and protected resources are not retained. Use Keep manuscript to retain the original, supplied translations, reading position and notes on this device. Unsaved changes remain in the session. No document is uploaded by Lexora.").font(.lexiconLong(14))
         }.foregroundStyle(p.foreground).tint(p.primary)
             .onAppear {
                 if selectedId.isEmpty { selectedId = route.key.isEmpty || route.shareKind == "document" ? vm.manuscripts.last?.id ?? "" : route.key }
@@ -2060,7 +2060,7 @@ struct ShareInboxForm: View {
                             next.index = route.shareKind == "document" ? 3 : 1
                             vm.openChild(next)
                         }.buttonStyle(.borderedProminent)
-                    } else { Text("This attachment type is not supported. Open a text file, PDF or image instead.").font(.lexiconLong(15)) }
+                    } else { Text("This attachment type is not supported. Open a supported document or image instead.").font(.lexiconLong(15)) }
                 }.padding(14).frame(maxWidth:.infinity,alignment:.leading)
                     .background(p.card,in:RoundedRectangle(cornerRadius:12))
                     .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))

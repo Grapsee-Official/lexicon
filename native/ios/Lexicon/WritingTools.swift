@@ -164,7 +164,7 @@ struct WritingDraftForm: View {
     private var fileImportControls: some View {
         VStack(alignment:.leading,spacing:10) {
             Text("Bring a written leaf").font(.lexiconDisplay(22))
-            Button("Import text or PDF") { choosingFile = true }.buttonStyle(.bordered)
+            Button("Import a document") { choosingFile = true }.buttonStyle(.bordered)
                 .disabled(fileBusy || pendingFile != nil)
             if fileBusy { ProgressView("Reading file…") }
             if let document = pendingFile {

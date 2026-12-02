@@ -1971,7 +1971,7 @@ struct NotebookAttachments: View {
     var body: some View {
         VStack(alignment: .leading,spacing: 10) {
             Text("Leaves tucked into the notebook").font(.lexiconDisplay(23))
-            Text("Keep up to five extracted text attachments with this note. Text, Markdown and supported PDFs are accepted. Each attachment is limited to 16,384 text units; original files and layout are not kept.").font(.lexiconLong(15))
+            Text("Keep up to five extracted text attachments with this note. Text, Markdown, supported PDFs, EPUB and DOCX are accepted. Each attachment is limited to 16,384 text units; original files and layout are not kept.").font(.lexiconLong(15))
             ForEach(attachments) { attachment in
                 Button(attachment.name) { vm.openChild(ChildPage(kind: .note,key: noteId,index: 1,attachmentId: attachment.id)) }.buttonStyle(.bordered)
             }

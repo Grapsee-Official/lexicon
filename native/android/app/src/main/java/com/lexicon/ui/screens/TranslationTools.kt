@@ -1016,7 +1016,7 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
         },modifier = Modifier.fillMaxWidth()) { Text("Import the shared manuscript") }
         Button(enabled = !loading && state.manuscripts.size < 8, onClick = {
             runCatching { picker.launch(readingDocumentMimeTypes) }.onFailure { message = "The document picker could not open." }
-        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Choose text or PDF") }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Choose a document") }
         if (state.manuscripts.size >= 8) ChildParagraph("Eight manuscripts are open. Remove one from this session before importing another.", ink)
         if (loading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
         if (message.isNotBlank()) ChildParagraph(message, ink)
@@ -1060,7 +1060,7 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
                 TextButton(onClick = { confirmRemoval = true }) { Text("Remove this manuscript") }
             }
         }
-        ChildParagraph("Supported formats: UTF-8 and BOM-marked UTF-16 text, Markdown source, and PDFs up to 16 MiB and 12 pages. PDF text is recognised using local Latin OCR; review for errors. Reading text is limited to 256 KiB. EPUB and DOCX are not supported. Use Keep manuscript to retain the original, supplied translations, reading position and notes on this device. Unsaved changes remain in the session. No document is uploaded by Lexora.", ink)
+        ChildParagraph("Supported formats: UTF-8 and BOM-marked UTF-16 text, Markdown source, and PDFs up to 16 MiB and 12 pages. PDF text is recognised using local Latin OCR; review for errors. Reading text is limited to 256 KiB. Unprotected EPUB and DOCX main text can also be imported (16 MiB package limit). Images, layout, and protected resources are not retained. Use Keep manuscript to retain the original, supplied translations, reading position and notes on this device. Unsaved changes remain in the session. No document is uploaded by Lexora.", ink)
     }
     if (confirmRemoval && document != null) androidx.compose.material3.AlertDialog(
         onDismissRequest = { confirmRemoval = false }, title = { Text("Remove this manuscript?") },
@@ -1783,7 +1783,7 @@ internal fun ShareInboxForm(vm: LexiconViewModel, route: ChildPage, ink: Color, 
             when (route.shareKind) {
                 "document" -> Button(onClick = { vm.openChild(route.copy(index = 3)) },modifier = Modifier.fillMaxWidth()) { Text("Open manuscript import") }
                 "image" -> Button(onClick = { vm.openChild(route.copy(index = 1)) },modifier = Modifier.fillMaxWidth()) { Text("Open local image reader") }
-                else -> ChildParagraph("The attachment type or read permission is unavailable. Share a text file, PDF or image, or choose a file yourself.",ink)
+                else -> ChildParagraph("The attachment type or read permission is unavailable. Share a supported document or image, or choose a file yourself.",ink)
             }
         }
         OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 3)) },modifier = Modifier.fillMaxWidth()) { Text("Choose another document") }

@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 import NaturalLanguage
 import PDFKit
 import Vision
+import ZIPFoundation
 
 private struct ReadingLanguageHypothesis: Identifiable {
     let code:String
@@ -250,11 +251,11 @@ struct ReadingLibraryForm: View {
                     pendingImport = nil; importPreviewExpanded = false; languageSuggestions = nil; message = "Import cancelled. No volume was created."
                 }.buttonStyle(.bordered).disabled(importing || identifyingLanguage)
             } else {
-                Button("Choose text or PDF") { choosing = true }.buttonStyle(.borderedProminent).disabled(importing || books.count >= 100)
+                Button("Choose a document") { choosing = true }.buttonStyle(.borderedProminent).disabled(importing || books.count >= 100)
             }
             if importing { ProgressView("Preparing your reading copy…") }
             if !message.isEmpty { Text(message).font(.lexiconLong(15)) }
-            Text("PDFs use embedded text when available, and local OCR for image-only pages. Review the text for errors; layout and pages are not preserved. EPUB, DOCX and protected files are not supported.").font(.lexiconLong(14))
+            Text("PDFs use embedded text when available, and local OCR for image-only pages. Review the text for errors; layout and pages are not preserved. Unprotected EPUB and DOCX main text is supported up to 16 MiB; protected files and original formatting are not retained.").font(.lexiconLong(14))
         }.foregroundStyle(p.foreground).tint(p.primary)
     }
     private var shelf: some View {
@@ -1143,7 +1144,9 @@ struct ReaderPreferencesForm: View {
 }
 
 
-let readingDocumentTypes: [UTType] = [.plainText, UTType(filenameExtension:"md") ?? .plainText, .pdf]
+let readingDocumentTypes: [UTType] = [.plainText, UTType(filenameExtension:"md") ?? .plainText, .pdf,
+    UTType(filenameExtension:"epub") ?? UTType("org.idpf.epub-container")!,
+    UTType(filenameExtension:"docx") ?? UTType("org.openxmlformats.wordprocessingml.document")!]
 struct ImportedReadingText { let text: String; let description: String }
 struct ReadingImportFailure: Error { let message: String }
 
@@ -1154,20 +1157,25 @@ func importReadingText(_ url: URL) throws -> ImportedReadingText {
     let handle = try FileHandle(forReadingFrom:url)
     defer { try? handle.close() }
     var bytes = Data()
-    let declaredPDF = url.pathExtension.lowercased() == "pdf"
+    let ext = url.pathExtension.lowercased()
+    let declaredPDF = ext == "pdf"
+    let epub = ext == "epub"
+    let docx = ext == "docx"
     let head = try handle.read(upToCount:8192) ?? Data()
     bytes.append(head)
     let pdf = bytes.starts(with: Data("%PDF-".utf8))
     if declaredPDF && !pdf { throw ReadingImportFailure(message:"This file is not a readable PDF.") }
-    let limit = pdf ? 16 * 1024 * 1024 : manuscriptByteLimit
+    let limit = (pdf || epub || docx) ? 16 * 1024 * 1024 : manuscriptByteLimit
     while let chunk = try handle.read(upToCount:8192), !chunk.isEmpty {
         guard bytes.count + chunk.count <= limit else {
-            throw ReadingImportFailure(message:pdf ? "Choose a PDF no larger than 16 MiB." : "Choose a text file no larger than 256 KiB.")
+            throw ReadingImportFailure(message:(pdf || epub || docx) ? "Choose a document no larger than 16 MiB." : "Choose a text file no larger than 256 KiB.")
         }
         bytes.append(chunk)
     }
     let result: ImportedReadingText
-    if pdf {
+    if epub || docx {
+        result = try extractReadingPackage(bytes,epub:epub)
+    } else if pdf {
         guard let document = PDFDocument(data:bytes), !document.isLocked, !document.isEncrypted, document.allowsCopying else {
             throw ReadingImportFailure(message:"Protected or damaged PDFs are not supported.")
         }
@@ -1217,4 +1225,197 @@ func importReadingText(_ url: URL) throws -> ImportedReadingText {
     }
     guard result.text.utf8.count <= manuscriptByteLimit else { throw ReadingImportFailure(message:"The extracted reading text exceeds 256 KiB. Choose a shorter document.") }
     return result
+}
+
+
+/// Only read selected ZIP members into bounded memory. Package paths are never extracted to disk.
+private final class ReadingPackage {
+    private let archive: Archive
+    private var entries: [String:Entry] = [:]
+    private var expanded = 0
+    init(_ bytes:Data) throws {
+        archive = try Archive(data:bytes,accessMode:.read)
+        for entry in archive {
+            guard entries.count < 4096,entry.path.utf8.count <= 2048,entries[entry.path] == nil else { throw invalidReadingPackage() }
+            entries[entry.path] = entry
+        }
+    }
+    func has(_ path:String)->Bool { entries[path] != nil }
+    func read(_ path:String,limit:Int=4*1024*1024) throws -> Data {
+        guard let entry=entries[path],entry.type == .file,entry.uncompressedSize <= UInt64(limit) else { throw invalidReadingPackage() }
+        var result=Data()
+        let checksum=try archive.extract(entry) { chunk in
+            guard chunk.count <= limit-result.count,chunk.count <= 16*1024*1024-self.expanded else { throw invalidReadingPackage() }
+            self.expanded += chunk.count
+            result.append(chunk)
+        }
+        guard checksum == entry.checksum,UInt64(result.count)==entry.uncompressedSize else { throw invalidReadingPackage() }
+        return result
+    }
+}
+private func invalidReadingPackage()->ReadingImportFailure {
+    ReadingImportFailure(message:"This document is damaged, protected, too large, or uses unsupported package content. No reading copy was created.")
+}
+private func safePackagePath(_ base:String,_ href:String) throws -> String {
+    let encoded=String(href.split(separator:"#",maxSplits:1,omittingEmptySubsequences:false).first ?? "")
+    guard !encoded.isEmpty,!encoded.contains("?"),!encoded.contains(":"),!encoded.hasPrefix("/"),
+        let path=encoded.removingPercentEncoding,!path.hasPrefix("/"),!path.contains("\\"),!path.contains("\u{0}"),!path.contains(":") else { throw invalidReadingPackage() }
+    var parts=base.split(separator:"/").dropLast().map(String.init)
+    for part in path.split(separator:"/").map(String.init) {
+        if part == "." { continue }
+        if part == ".." {
+            guard !parts.isEmpty else { throw invalidReadingPackage() }
+            parts.removeLast()
+        } else { parts.append(part) }
+    }
+    let result=parts.joined(separator:"/")
+    guard !result.isEmpty,result.utf8.count <= 2048 else { throw invalidReadingPackage() }
+    return result
+}
+private func packageXML(_ bytes:Data) throws -> Data {
+    let encoding: String.Encoding = bytes.starts(with:[0xff,0xfe]) ? .utf16LittleEndian :
+        bytes.starts(with:[0xfe,0xff]) ? .utf16BigEndian : .utf8
+    guard var value=String(data:bytes,encoding:encoding) else { throw invalidReadingPackage() }
+    if value.first == "\u{FEFF}" { value.removeFirst() }
+    value=value.replacingOccurrences(of:"<!DOCTYPE\\s+html\\s*>",with:"",options:[.regularExpression,.caseInsensitive])
+    guard !value.contains("\u{0}"),value.range(of:"<!DOCTYPE",options:.caseInsensitive)==nil,
+        value.range(of:"<!ENTITY",options:.caseInsensitive)==nil else { throw invalidReadingPackage() }
+    // The decoded document is now UTF-8 regardless of its original XML encoding.
+    value=value.replacingOccurrences(of:"^\\s*<\\?xml[^?]*\\?>",with:"",options:.regularExpression)
+    return Data(value.utf8)
+}
+private final class ReadingXMLDelegate:NSObject,XMLParserDelegate {
+    var depth=0
+    var failed=false
+    let start:(String,String,[String:String],Int)->Void
+    let end:(String,String,Int)->Void
+    let text:(String)->Void
+    init(start:@escaping(String,String,[String:String],Int)->Void,end:@escaping(String,String,Int)->Void,text:@escaping(String)->Void) {
+        self.start=start;self.end=end;self.text=text
+    }
+    func parser(_ parser:XMLParser,didStartElement elementName:String,namespaceURI:String?,qualifiedName:String?,attributes attributeDict:[String:String]) {
+        depth+=1
+        guard depth<=128 else {failed=true;parser.abortParsing();return}
+        start(elementName,namespaceURI ?? "",attributeDict,depth)
+    }
+    func parser(_ parser:XMLParser,didEndElement elementName:String,namespaceURI:String?,qualifiedName:String?) {
+        end(elementName,namespaceURI ?? "",depth);depth-=1
+    }
+    func parser(_ parser:XMLParser,foundCharacters string:String) {text(string)}
+    func parser(_ parser:XMLParser,foundCDATA CDATABlock:Data) {
+        if let value=String(data:CDATABlock,encoding:.utf8){text(value)}
+    }
+    func parser(_ parser:XMLParser,resolveExternalEntityName name:String,systemID:String?) -> Data? {
+        failed=true;parser.abortParsing();return nil
+    }
+}
+private func parsePackageXML(_ bytes:Data,start:@escaping(String,String,[String:String],Int)->Void,
+                             end:@escaping(String,String,Int)->Void,text:@escaping(String)->Void={_ in}) throws {
+    let parser=XMLParser(data:try packageXML(bytes))
+    let delegate=ReadingXMLDelegate(start:start,end:end,text:text)
+    parser.shouldProcessNamespaces=true
+    parser.shouldResolveExternalEntities=false
+    parser.delegate=delegate
+    guard parser.parse(),!delegate.failed else { throw invalidReadingPackage() }
+}
+private final class PackageText {
+    var value=""
+    var count=0
+    var exceeded=false
+    func append(_ text:String) {
+        guard !exceeded else {return}
+        let bytes=text.utf8.count
+        guard bytes <= manuscriptByteLimit-count else {exceeded=true;return}
+        count+=bytes;value.append(text)
+    }
+    func paragraph(){if !value.isEmpty && value.last != "\n" {append("\n")}}
+    func result() throws ->String {
+        guard !exceeded else {throw ReadingImportFailure(message:"The extracted reading text exceeds 256 KiB. Choose a shorter document.")}
+        return value.trimmingCharacters(in:.whitespacesAndNewlines)
+    }
+}
+private let wordNamespaces:Set<String>=["http://schemas.openxmlformats.org/wordprocessingml/2006/main","http://purl.oclc.org/ooxml/wordprocessingml/main"]
+private func readWordDocument(_ package:ReadingPackage) throws -> String {
+    guard package.has("[Content_Types].xml"),package.has("word/document.xml") else {throw invalidReadingPackage()}
+    let output=PackageText()
+    var body=0,capture=0,skipped=0
+    try parsePackageXML(package.read("word/document.xml"),start:{name,namespace,_,depth in
+        guard wordNamespaces.contains(namespace) else {return}
+        if name=="body"{body=depth}
+        else if body>0 {
+            if skipped==0 && ["del","moveFrom","instrText","drawing","pict","object"].contains(name){skipped=depth}
+            if skipped==0 {
+                switch name {
+                case "t":capture=depth
+                case "tab":output.append("\t")
+                case "br","cr":output.append("\n")
+                default:break
+                }
+            }
+        }
+    },end:{name,namespace,depth in
+        if capture==depth{capture=0}
+        if skipped==depth{skipped=0}
+        if body>0 && skipped==0 && wordNamespaces.contains(namespace) && name=="p"{output.paragraph()}
+        if body==depth{body=0}
+    },text:{if body>0 && skipped==0 && capture>0{output.append($0)}})
+    return try output.result()
+}
+private func readEpubDocument(_ package:ReadingPackage) throws -> String {
+    guard let mime=String(data:try package.read("mimetype",limit:128),encoding:.ascii),
+        mime.trimmingCharacters(in:.whitespacesAndNewlines)=="application/epub+zip" else {throw invalidReadingPackage()}
+    if package.has("META-INF/encryption.xml"){throw ReadingImportFailure(message:"EPUB files with encrypted or obfuscated resources are not supported.")}
+    var root:String?
+    try parsePackageXML(package.read("META-INF/container.xml"),start:{name,_,attributes,_ in
+        if name=="rootfile" && root==nil && attributes["media-type"]=="application/oebps-package+xml"{root=attributes["full-path"]}
+    },end:{_,_,_ in})
+    guard let root else {throw invalidReadingPackage()}
+    let opf=try safePackagePath("",root)
+    var manifest:[String:(String,String)]=[:],spine:[String]=[]
+    var manifestDepth=0,spineDepth=0,invalid=false
+    try parsePackageXML(package.read(opf),start:{name,_,attributes,depth in
+        if name=="manifest"{manifestDepth=depth}
+        if name=="spine"{spineDepth=depth}
+        if manifestDepth>0 && name=="item"{
+            guard manifest.count<4096,let id=attributes["id"],let href=attributes["href"],manifest[id]==nil else {invalid=true;return}
+            manifest[id]=(href,attributes["media-type"] ?? "")
+        }
+        if spineDepth>0 && name=="itemref" && attributes["linear"] != "no"{
+            guard spine.count<128,let id=attributes["idref"] else {invalid=true;return}
+            spine.append(id)
+        }
+    },end:{_,_,depth in
+        if manifestDepth==depth{manifestDepth=0}
+        if spineDepth==depth{spineDepth=0}
+    })
+    guard !invalid,!spine.isEmpty else {throw invalidReadingPackage()}
+    let output=PackageText()
+    let blocks:Set<String>=["p","div","section","article","li","blockquote","h1","h2","h3","h4","h5","h6","tr","pre","dt","dd"]
+    for id in spine {
+        guard let item=manifest[id],item.1=="application/xhtml+xml" || item.1=="text/html" else {throw invalidReadingPackage()}
+        var body=0,skip=0
+        try parsePackageXML(package.read(safePackagePath(opf,item.0)),start:{name,_,_,depth in
+            let tag=name.lowercased()
+            if tag=="body" && body==0{body=depth}
+            else if body>0 && skip==0{
+                if ["script","style","svg","math","audio","video","iframe","object"].contains(tag){skip=depth}
+                else if tag=="br" || blocks.contains(tag){output.paragraph()}
+            }
+        },end:{name,_,depth in
+            if skip==depth{skip=0}
+            if body>0 && skip==0 && blocks.contains(name.lowercased()){output.paragraph()}
+            if body==depth{body=0}
+        },text:{if body>0 && skip==0{output.append($0)}})
+        output.paragraph()
+        if output.exceeded{throw invalidReadingPackage()}
+    }
+    return try output.result()
+}
+private func extractReadingPackage(_ bytes:Data,epub:Bool) throws -> ImportedReadingText {
+    do {
+        let package=try ReadingPackage(bytes)
+        let text=try (epub ? readEpubDocument(package) : readWordDocument(package))
+        return ImportedReadingText(text:text,description:epub ? "EPUB · linear spine text · review reading order" : "DOCX · main document text · formatting and revisions omitted")
+    } catch let error as ReadingImportFailure { throw error }
+    catch { throw invalidReadingPackage() }
 }

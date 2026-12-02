@@ -170,7 +170,7 @@ class MainActivity : ComponentActivity() {
             if (stream != null) {
                 val mime = incoming.type.orEmpty().lowercase()
                 val kind = when {
-                    mime in setOf("text/plain","text/markdown","application/pdf") -> "document"
+                    mime in com.lexicon.data.readingDocumentMimeTypes -> "document"
                     mime.startsWith("image/") -> "image"
                     else -> "unsupported"
                 }
@@ -185,7 +185,7 @@ class MainActivity : ComponentActivity() {
                     index = 6, shareKind = if (authorized) kind else "unavailable"))
                 return
             }
-            if (incoming.type.orEmpty().startsWith("image/") || incoming.type == "application/pdf") {
+            if (incoming.type.orEmpty().startsWith("image/") || incoming.type in com.lexicon.data.readingDocumentMimeTypes.filterNot { it.startsWith("text/") }) {
                 viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 6, shareKind = "unavailable"))
                 return
             }

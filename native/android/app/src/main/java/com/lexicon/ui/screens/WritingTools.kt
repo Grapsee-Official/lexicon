@@ -184,7 +184,7 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
         Text("Bring a written leaf",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
         OutlinedButton(enabled = !fileBusy && pendingFile == null,onClick = {
             runCatching { importer.launch(readingDocumentMimeTypes) }.onFailure { status = "The document picker could not open." }
-        },modifier = Modifier.fillMaxWidth()) { Text("Import text or PDF") }
+        },modifier = Modifier.fillMaxWidth()) { Text("Import a document") }
         if (fileBusy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
         pendingFile?.let { (filename,document) ->
             ChildParagraph(filename + " · " + document.description,ink)

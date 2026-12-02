@@ -1727,7 +1727,7 @@ internal fun NotebookAttachments(vm: LexiconViewModel,noteId: String,ink: Color,
         }
     }
     Text("Leaves tucked into the notebook",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
-    ChildParagraph("Keep up to five extracted text attachments with this note. Text, Markdown and supported PDFs are accepted. Each attachment is limited to 16,384 text units; original files and layout are not kept.",ink)
+    ChildParagraph("Keep up to five extracted text attachments with this note. Text, Markdown, supported PDFs, EPUB and DOCX are accepted. Each attachment is limited to 16,384 text units; original files and layout are not kept.",ink)
     attachments.forEach { attachment ->
         OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.NOTE,noteId,index = 1,attachmentId = attachment.id)) },
             modifier = Modifier.fillMaxWidth()) { Text(attachment.name) }

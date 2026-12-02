@@ -28,7 +28,7 @@ struct LexiconApp: App {
                     defer { if accessed { url.stopAccessingSecurityScopedResource() } }
                     let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType
                         ?? UTType(filenameExtension: url.pathExtension)
-                    let kind = (type?.conforms(to: .plainText) == true || type?.conforms(to: .pdf) == true || url.pathExtension.lowercased() == "md") ? "document"
+                    let kind = (type?.conforms(to: .plainText) == true || type?.conforms(to: .pdf) == true || ["md","epub","docx"].contains(url.pathExtension.lowercased())) ? "document"
                         : type?.conforms(to: .image) == true ? "image" : "unsupported"
                     viewModel.openChild(ChildPage(kind: .translationStudio,
                         key: kind == "unsupported" ? "" : url.absoluteString, index: 6, shareKind: kind))
