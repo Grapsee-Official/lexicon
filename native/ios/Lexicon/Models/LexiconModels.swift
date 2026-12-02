@@ -534,7 +534,7 @@ func manuscriptSections(_ input: String) -> [String] {
     return parts
 }
 
-struct TranslationManuscript: Identifiable, Equatable {
+struct TranslationManuscript: Identifiable, Equatable, Codable {
     let id: String
     let name: String
     let byteCount: Int
@@ -559,4 +559,82 @@ struct CompanionSession: Equatable {
     var mode = ""
     var selection = NSRange(location: 0, length: 0)
     var truncated = false
+}
+
+
+/// Explicit private manuscript snapshots. Do not include these in device/cloud backups.
+enum ManuscriptShelf {
+    private static let maxBytes = 8 * 1024 * 1024
+    private struct Archive: Codable { let version: Int; let manuscript: TranslationManuscript }
+    private static func directory(create: Bool) throws -> URL {
+        var url = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+            appropriateFor: nil, create: create).appendingPathComponent("ManuscriptShelf", isDirectory: true)
+        if create {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try url.setResourceValues(values)
+        }
+        return url
+    }
+    private static func safe(_ id: String) -> Bool {
+        (1...100).contains(id.utf8.count) && id.utf8.allSatisfy {
+            (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45
+        }
+    }
+    private static func valid(_ item: TranslationManuscript) -> Bool {
+        safe(item.id) && !item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        item.name.utf16.count <= 1024 && (1...manuscriptByteLimit).contains(item.byteCount) &&
+        (1...1024).contains(item.sections.count) && item.sections.allSatisfy { !$0.isEmpty } &&
+        !item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        item.text.utf8.count <= manuscriptByteLimit && !item.text.contains("\u{0}") &&
+        item.sections.indices.contains(item.position) && item.bookmarks.allSatisfy { item.sections.indices.contains($0) } &&
+        item.notes.allSatisfy { item.sections.indices.contains($0.key) && $0.value.utf16.count <= 32768 } &&
+        item.translatedSections.allSatisfy { item.sections.indices.contains($0.key) && $0.value.utf16.count <= 65536 } &&
+        item.source.utf16.count <= 40 && item.target.utf16.count <= 40 &&
+        ["Original", "Translation", "Facing leaves"].contains(item.displayMode)
+    }
+    static func load() -> (items: [TranslationManuscript], hasUnreadable: Bool) {
+        do {
+            let folder = try directory(create: false)
+            guard FileManager.default.fileExists(atPath: folder.path) else { return ([],false) }
+            let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey,.isRegularFileKey], options: [.skipsHiddenFiles])
+                .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+            let items = files.prefix(8).compactMap { url -> TranslationManuscript? in
+                guard let info = try? url.resourceValues(forKeys: [.fileSizeKey,.isRegularFileKey]),
+                    info.isRegularFile == true, let size = info.fileSize, (1...maxBytes).contains(size),
+                    let data = try? Data(contentsOf: url), data.count <= maxBytes,
+                    let archive = try? JSONDecoder().decode(Archive.self, from: data), archive.version == 1,
+                    archive.manuscript.id == url.deletingPathExtension().lastPathComponent,
+                    valid(archive.manuscript) else { return nil }
+                return archive.manuscript
+            }
+            return (items,items.count != files.count)
+        } catch { return ([],true) }
+    }
+    static func save(_ item: TranslationManuscript) -> Bool {
+        do {
+            guard valid(item) else { return false }
+            let data = try JSONEncoder().encode(Archive(version: 1, manuscript: item))
+            guard data.count <= maxBytes else { return false }
+            let url = try directory(create: true).appendingPathComponent(item.id + ".json")
+            try data.write(to: url, options: [.atomic,.completeFileProtectionUntilFirstUserAuthentication])
+            return true
+        } catch { return false }
+    }
+    static func remove(_ id: String) -> Bool {
+        guard safe(id) else { return false }
+        do {
+            let url = try directory(create: false).appendingPathComponent(id + ".json")
+            if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+            return true
+        } catch { return false }
+    }
+    static func clear() -> Bool {
+        do {
+            let folder = try directory(create: false)
+            if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
+            return true
+        } catch { return false }
+    }
 }

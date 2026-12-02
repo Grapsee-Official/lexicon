@@ -86,6 +86,9 @@ data class LexiconUiState(
     val conversation: ConversationSession = ConversationSession(),
     val scanDrafts: List<ScanDraft> = emptyList(),
     val manuscripts: List<TranslationManuscript> = emptyList(),
+    val keptManuscriptIds: Set<String> = emptySet(),
+    val dirtyManuscriptIds: Set<String> = emptySet(),
+    val manuscriptStorageWarning: Boolean = false,
     val isLoading: Boolean = false,
     val errorBanner: String? = null,
     val isDark: Boolean = false,
@@ -103,11 +106,35 @@ class LexiconViewModel : ViewModel() {
         _uiState.update { state -> state.copy(manuscripts = state.manuscripts + document) }
         return true
     }
+    private var manuscriptShelf: ManuscriptShelf? = null
+
     fun editManuscript(id: String, update: (TranslationManuscript) -> TranslationManuscript) {
-        _uiState.update { state -> state.copy(manuscripts = state.manuscripts.map { if (it.id == id) update(it) else it }) }
+        _uiState.update { state ->
+            val previous = state.manuscripts.firstOrNull { it.id == id } ?: return@update state
+            val edited = update(previous)
+            if (edited == previous) state else state.copy(
+                manuscripts = state.manuscripts.map { if (it.id == id) edited else it },
+                dirtyManuscriptIds = state.dirtyManuscriptIds + id)
+        }
     }
-    fun removeManuscript(id: String) {
-        _uiState.update { state -> state.copy(manuscripts = state.manuscripts.filterNot { it.id == id }) }
+    fun keepManuscript(id: String): Boolean {
+        val item = _uiState.value.manuscripts.firstOrNull { it.id == id } ?: return false
+        if (manuscriptShelf?.save(item) != true) return false
+        _uiState.update { state -> state.copy(keptManuscriptIds = state.keptManuscriptIds + id,
+            dirtyManuscriptIds = state.dirtyManuscriptIds - id) }
+        return true
+    }
+    fun removeManuscript(id: String): Boolean {
+        if (id in _uiState.value.keptManuscriptIds && manuscriptShelf?.remove(id) != true) return false
+        _uiState.update { state -> state.copy(manuscripts = state.manuscripts.filterNot { it.id == id },
+            keptManuscriptIds = state.keptManuscriptIds - id, dirtyManuscriptIds = state.dirtyManuscriptIds - id) }
+        return true
+    }
+    fun clearManuscriptShelf(): Boolean {
+        if (manuscriptShelf?.clear() != true) return false
+        _uiState.update { it.copy(manuscripts = emptyList(), keptManuscriptIds = emptySet(),
+            dirtyManuscriptIds = emptySet(), manuscriptStorageWarning = false) }
+        return true
     }
 
     fun openScanReview(draft: ScanDraft) {
@@ -142,6 +169,9 @@ class LexiconViewModel : ViewModel() {
             val store = prefs!!
             val (saved, recent, isDark) = store.load()
             val progress = store.loadStudyProgress()
+            val shelf = ManuscriptShelf(context.applicationContext)
+            manuscriptShelf = shelf
+            val retained = shelf.load()
             _uiState.update { s ->
                 s.copy(
                     savedWordIds = if (store.hasSavedIds) saved else s.savedWordIds,
@@ -156,6 +186,9 @@ class LexiconViewModel : ViewModel() {
                         })
                     },
                     templates = store.loadTemplates() ?: s.templates,
+                    manuscripts = retained.items,
+                    keptManuscriptIds = retained.items.map { it.id }.toSet(),
+                    manuscriptStorageWarning = retained.hasUnreadable,
                     todayStudiedWords = store.loadTodayStudied(),
                     todayGoalWords = context.getSharedPreferences("learning",Context.MODE_PRIVATE).getInt("dailyGoal",10).coerceIn(1,50),
                     dayStreak = store.loadDayStreak(),

@@ -948,7 +948,7 @@ private fun ScanCaptureForm(vm: LexiconViewModel, ink: Color, accent: Color, car
     }
 }
 
-/** The acquisition shelf keeps a bounded session copy, separate from the saved reading library. */
+/** The acquisition shelf keeps session copies and explicitly saved private snapshots. */
 @Composable
 internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink: Color, accent: Color, card: Color, rule: Color) {
     val state by vm.uiState.collectAsState()
@@ -1016,13 +1016,14 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
         if (state.manuscripts.size >= 8) ChildParagraph("Eight manuscripts are open. Remove one from this session before importing another.", ink)
         if (loading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
         if (message.isNotBlank()) ChildParagraph(message, ink)
+        if (state.manuscriptStorageWarning) ChildParagraph("Some saved manuscripts could not be read. Their files have not been overwritten. Manage the shelf in Privacy & Data Control.",ink)
         if (state.manuscripts.isNotEmpty()) {
             Text("Manuscripts on the desk", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
             state.manuscripts.asReversed().forEach { item ->
                 OutlinedButton(onClick = { selectedId = item.id; message = "" }, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth()) {
                         Text(item.name, color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
-                        Text(item.sections.size.toString() + " reading sections" + if (item.id == selectedId) " · Selected" else "", color = accent, fontSize = 12.sp)
+                        Text(item.sections.size.toString() + " reading sections" + (if (item.id in state.keptManuscriptIds) " · Kept" else " · Session") + (if (item.id == selectedId) " · Selected" else ""), color = accent, fontSize = 12.sp)
                     }
                 }
             }
@@ -1051,16 +1052,35 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
                 OutlinedButton(onClick = {
                     vm.openChild(ChildPage(ChildKind.READING_LIBRARY, key = document.id, index = 1, shareKind = "manuscript"))
                 }, modifier = Modifier.fillMaxWidth()) { Text("Keep original in reading library") }
-                TextButton(onClick = { confirmRemoval = true }) { Text("Close this manuscript") }
+                ManuscriptKeepControls(vm, document.id, ink)
+                TextButton(onClick = { confirmRemoval = true }) { Text("Remove this manuscript") }
             }
         }
-        ChildParagraph("Supported format: UTF-8 plain text, up to 256 KiB. PDF, EPUB and DOCX extraction are not supported here. Original text stays in this app session unless you export or save it separately. No document is uploaded by Lexora.", ink)
+        ChildParagraph("Supported format: UTF-8 plain text, up to 256 KiB. PDF, EPUB and DOCX extraction are not supported here. Use Keep manuscript to retain the original, supplied translations, reading position and notes on this device. Unsaved changes remain in the session. No document is uploaded by Lexora.", ink)
     }
     if (confirmRemoval && document != null) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { confirmRemoval = false }, title = { Text("Close this manuscript?") },
-        text = { Text("The session copy and its unsaved reading notes will be removed. The original file is unchanged.") },
-        confirmButton = { TextButton(onClick = { vm.removeManuscript(document.id); selectedId = ""; confirmRemoval = false }) { Text("Close") } },
+        onDismissRequest = { confirmRemoval = false }, title = { Text("Remove this manuscript?") },
+        text = { Text("This removes the session and any saved manuscript snapshot, including its notes and supplied translations. Original files, notebook entries and reading-library copies are unchanged.") },
+        confirmButton = { TextButton(onClick = {
+            if (vm.removeManuscript(document.id)) selectedId = "" else message = "Unable to remove the saved copy. Nothing has been discarded."
+            confirmRemoval = false
+        }) { Text("Remove") } },
         dismissButton = { TextButton(onClick = { confirmRemoval = false }) { Text("Cancel") } })
+}
+
+@Composable
+private fun ManuscriptKeepControls(vm: LexiconViewModel, id: String, ink: Color) {
+    val state by vm.uiState.collectAsState()
+    val kept = id in state.keptManuscriptIds
+    val changed = id in state.dirtyManuscriptIds
+    var status by rememberSaveable(id) { mutableStateOf("") }
+    ChildParagraph(if (!kept) "Session only. Keep a private snapshot to reopen this manuscript after restarting."
+        else if (changed) "There are changes since your last saved snapshot."
+        else "Saved on this device, outside system backup.",ink)
+    OutlinedButton(enabled = !kept || changed,onClick = {
+        status = if (vm.keepManuscript(id)) "Manuscript snapshot saved." else "Unable to save this snapshot. The previous saved version and current session are unchanged."
+    },modifier = Modifier.fillMaxWidth()) { Text(if (kept) "Save manuscript changes" else "Keep manuscript") }
+    if (status.isNotEmpty()) ChildParagraph(status,ink)
 }
 
 @Composable
@@ -1107,6 +1127,7 @@ internal fun BilingualDocumentReader(vm: LexiconViewModel, route: ChildPage, ink
         TranslationWorkshopArtwork(TranslationMotif.reader, accent, card)
         Text("THE READING ROOM", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.3.sp)
         Text(doc.name, fontFamily = DisplayFontFamily, fontSize = 24.sp, color = ink)
+        ManuscriptKeepControls(vm, doc.id, ink)
         Text("Leaf " + (position + 1) + " of " + doc.sections.size + " · " + doc.translatedSections.size + " supplied translations",
             color = accent, fontSize = 13.sp)
         androidx.compose.material3.LinearProgressIndicator(progress = (position + 1).toFloat() / doc.sections.size, modifier = Modifier.fillMaxWidth())
@@ -1224,7 +1245,7 @@ private fun ManuscriptAnnotations(vm: LexiconViewModel, doc: TranslationManuscri
             modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8)
         Button(onClick = {
             vm.editManuscript(doc.id) { it.copy(notes = if (note.isBlank()) it.notes - position else it.notes + (position to note.trim())) }
-            message = "Reading note saved for this session."
+            message = "Reading note saved in the open manuscript. Keep or update its snapshot to retain it after restart."
         }, modifier = Modifier.fillMaxWidth()) { Text("Save reading note") }
         OutlinedButton(enabled = note.isNotBlank(), onClick = {
             val title = doc.name + " · Leaf " + (position + 1)
@@ -1249,6 +1270,7 @@ private fun ManuscriptAnnotations(vm: LexiconViewModel, doc: TranslationManuscri
             if (position in doc.translatedSections) TextButton(onClick = { confirmClear = true }) { Text("Remove supplied translation") }
         }
         if (message.isNotBlank()) ChildParagraph(message, ink)
+        ManuscriptKeepControls(vm, doc.id, ink)
         OutlinedButton(onClick = { vm.navigateBack() }, modifier = Modifier.fillMaxWidth()) { Text("Return to the reading room") }
     }
     if (confirmClear) androidx.compose.material3.AlertDialog(onDismissRequest = { confirmClear = false }, title = { Text("Remove supplied translation?") },

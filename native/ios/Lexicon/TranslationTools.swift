@@ -1069,6 +1069,7 @@ struct DocumentTranslationForm: View {
             if vm.manuscripts.count >= 8 { Text("Eight manuscripts are open. Remove one from this session before importing another.").font(.lexiconLong(15)) }
             if loading { ProgressView() }
             if !message.isEmpty { Text(message).font(.lexiconLong(14)) }
+            if vm.manuscriptStorageWarning { Text("Some saved manuscripts could not be read. Their files have not been overwritten. Manage the shelf in Privacy & Data Control.").font(.lexiconLong(14)) }
             if !vm.manuscripts.isEmpty {
                 Text("Manuscripts on the desk").font(.lexiconDisplay(22))
                 ForEach(vm.manuscripts.reversed()) { item in
@@ -1078,7 +1079,7 @@ struct DocumentTranslationForm: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 5) {
                             Text(item.name).font(.lexiconDisplay(18))
-                            Text(String(item.sections.count) + " reading sections" + (item.id == selectedId ? " · Selected" : ""))
+                            Text(String(item.sections.count) + " reading sections" + (vm.keptManuscriptIds.contains(item.id) ? " · Kept" : " · Session") + (item.id == selectedId ? " · Selected" : ""))
                                 .font(.lexiconBody(12)).foregroundStyle(p.accent)
                         }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
                             .background(p.card, in: RoundedRectangle(cornerRadius: 12))
@@ -1107,22 +1108,26 @@ struct DocumentTranslationForm: View {
                     Button("Keep original in reading library") {
                         vm.openChild(ChildPage(kind: .readingLibrary, key: doc.id, index: 1, shareKind: "manuscript"))
                     }.buttonStyle(.bordered)
-                    Button("Close this manuscript", role: .destructive) { confirmRemoval = true }
+                    ManuscriptKeepControls(id: doc.id)
+                    Button("Remove this manuscript", role: .destructive) { confirmRemoval = true }
                 }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
                     .background(p.card, in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
             }
-            Text("Supported format: UTF-8 plain text, up to 256 KiB. PDF, EPUB and DOCX extraction are not supported here. Original text stays in this app session unless you export or save it separately. No document is uploaded by Lexora.").font(.lexiconLong(14))
+            Text("Supported format: UTF-8 plain text, up to 256 KiB. PDF, EPUB and DOCX extraction are not supported here. Use Keep manuscript to retain the original, supplied translations, reading position and notes on this device. Unsaved changes remain in the session. No document is uploaded by Lexora.").font(.lexiconLong(14))
         }.foregroundStyle(p.foreground).tint(p.primary)
             .onAppear {
                 if selectedId.isEmpty { selectedId = route.key.isEmpty || route.shareKind == "document" ? vm.manuscripts.last?.id ?? "" : route.key }
             }
             .onDisappear { attempt = UUID(); loading = false }
             .fileImporter(isPresented: $choosing, allowedContentTypes: [.plainText], onCompletion: loadDocument)
-            .confirmationDialog("Close this manuscript?", isPresented: $confirmRemoval, titleVisibility: .visible) {
-                Button("Close", role: .destructive) { vm.removeManuscript(selectedId); selectedId = "" }
+            .confirmationDialog("Remove this manuscript?", isPresented: $confirmRemoval, titleVisibility: .visible) {
+                Button("Remove", role: .destructive) {
+                    if vm.removeManuscript(selectedId) { selectedId = "" }
+                    else { message = "Unable to remove the saved copy. Nothing has been discarded." }
+                }
                 Button("Cancel", role: .cancel) {}
-            } message: { Text("The session copy and its unsaved reading notes will be removed. The original file is unchanged.") }
+            } message: { Text("This removes the session and any saved manuscript snapshot, including its notes and supplied translations. Original files, notebook entries and reading-library copies are unchanged.") }
     }
     private func languageMenu(_ doc: TranslationManuscript, source: Bool) -> some View {
         let code = source ? doc.source : doc.target
@@ -1181,6 +1186,26 @@ struct DocumentTranslationForm: View {
     }
 }
 
+private struct ManuscriptKeepControls: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    let id: String
+    @State private var status = ""
+    var body: some View {
+        let kept = vm.keptManuscriptIds.contains(id)
+        let changed = vm.dirtyManuscriptIds.contains(id)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(!kept ? "Session only. Keep a private snapshot to reopen this manuscript after restarting." :
+                changed ? "There are changes since your last saved snapshot." :
+                "Saved on this device, outside system backup.").font(.lexiconLong(14))
+            Button(kept ? "Save manuscript changes" : "Keep manuscript") {
+                status = vm.keepManuscript(id) ? "Manuscript snapshot saved." :
+                    "Unable to save this snapshot. The previous saved version and current session are unchanged."
+            }.buttonStyle(.bordered).disabled(kept && !changed)
+            if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
+        }
+    }
+}
+
 struct BilingualDocumentReader: View {
     @EnvironmentObject private var vm: LexiconViewModel
     @Environment(\.colorScheme) private var scheme
@@ -1217,6 +1242,7 @@ struct BilingualDocumentReader: View {
             TranslationWorkshopArtwork(motif: .reader)
             Text("THE READING ROOM").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text(doc.name).font(.lexiconDisplay(24))
+            ManuscriptKeepControls(id: doc.id)
             Text("Leaf \(index + 1) of \(doc.sections.count) · \(doc.translatedSections.count) supplied translations").font(.lexiconBody(13)).foregroundStyle(p.accent)
             ProgressView(value: Double(index + 1), total: Double(doc.sections.count)).tint(p.primary)
             HStack {
@@ -1382,7 +1408,7 @@ private struct ManuscriptAnnotations: View {
             Button("Save reading note") {
                 let clean = note.trimmingCharacters(in: .whitespacesAndNewlines)
                 vm.editManuscript(document.id) { $0.notes[position] = clean.isEmpty ? nil : clean }
-                message = "Reading note saved for this session."
+                message = "Reading note saved in the open manuscript. Keep or update its snapshot to retain it after restart."
             }.buttonStyle(.borderedProminent)
             Button("Keep in my notebook") {
                 let title = document.name + " · Leaf " + String(position + 1)
@@ -1412,6 +1438,7 @@ private struct ManuscriptAnnotations: View {
                 if document.translatedSections[position] != nil { Button("Remove supplied translation", role: .destructive) { confirmClear = true } }
             }
             if !message.isEmpty { Text(message).font(.lexiconBody(13)) }
+            ManuscriptKeepControls(id: document.id)
             Button("Return to the reading room") { vm.navigateBack() }.buttonStyle(.bordered)
         }.foregroundStyle(p.foreground).tint(p.primary)
             .confirmationDialog("Remove supplied translation?", isPresented: $confirmClear, titleVisibility: .visible) {

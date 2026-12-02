@@ -81,6 +81,9 @@ final class LexiconViewModel: ObservableObject {
     @Published var browse = BrowseState()
     @Published var conversation = ConversationSession()
     @Published private(set) var manuscripts: [TranslationManuscript] = []
+    @Published private(set) var keptManuscriptIds: Set<String> = []
+    @Published private(set) var dirtyManuscriptIds: Set<String> = []
+    @Published private(set) var manuscriptStorageWarning = false
     @discardableResult
     func importManuscript(_ document: TranslationManuscript) -> Bool {
         if manuscripts.contains(where: { $0.id == document.id }) { return true }
@@ -90,9 +93,31 @@ final class LexiconViewModel: ObservableObject {
     }
     func editManuscript(_ id: String, update: (inout TranslationManuscript) -> Void) {
         guard let index = manuscripts.firstIndex(where: { $0.id == id }) else { return }
-        update(&manuscripts[index])
+        var edited = manuscripts[index]
+        update(&edited)
+        guard edited != manuscripts[index] else { return }
+        manuscripts[index] = edited
+        dirtyManuscriptIds.insert(id)
     }
-    func removeManuscript(_ id: String) { manuscripts.removeAll { $0.id == id } }
+    func keepManuscript(_ id: String) -> Bool {
+        guard let item = manuscripts.first(where: { $0.id == id }),
+              ManuscriptShelf.save(item) else { return false }
+        keptManuscriptIds.insert(id)
+        dirtyManuscriptIds.remove(id)
+        return true
+    }
+    @discardableResult
+    func removeManuscript(_ id: String) -> Bool {
+        if keptManuscriptIds.contains(id) && !ManuscriptShelf.remove(id) { return false }
+        manuscripts.removeAll { $0.id == id }
+        keptManuscriptIds.remove(id); dirtyManuscriptIds.remove(id)
+        return true
+    }
+    func clearManuscriptShelf() -> Bool {
+        guard ManuscriptShelf.clear() else { return false }
+        manuscripts = []; keptManuscriptIds = []; dirtyManuscriptIds = []; manuscriptStorageWarning = false
+        return true
+    }
     @Published private(set) var scanDrafts: [ScanDraft] = []
     private var scanReviewEdits: [String: ScanReviewEdit] = [:]
 
@@ -189,6 +214,10 @@ final class LexiconViewModel: ObservableObject {
         let existingKeys = [savedKey,recentKey,favoriteKey,viewedKey,notesKey,studyKey,templatesKey,"lexora.profile.name","lexora.profile.language"]
         let firstLaunch = defaults.object(forKey:"lexora.profile.setupSeen") == nil && !existingKeys.contains { defaults.object(forKey:$0) != nil } && !ProcessInfo.processInfo.arguments.contains("-lexoraTab")
         loadPersisted()
+        let retained = ManuscriptShelf.load()
+        manuscripts = retained.items
+        keptManuscriptIds = Set(retained.items.map(\.id))
+        manuscriptStorageWarning = retained.hasUnreadable
         todayGoalWords = min(50,max(1,UserDefaults.standard.object(forKey:"lexora.learning.daily-goal") as? Int ?? 10))
         loadedStudyDate = todayDate
         applyLaunchArguments()
