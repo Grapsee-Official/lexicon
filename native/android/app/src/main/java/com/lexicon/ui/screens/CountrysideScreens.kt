@@ -55,7 +55,6 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -66,6 +65,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -183,11 +183,16 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                         placeholder = "Search in your collections...",
                         isDark = isDark,
                         showFilter = true,
-                        onFilterClick = { showCategoryPicker = true },
+                        onFilterClick = { showCategoryPicker = !showCategoryPicker },
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 },
             )
+        }
+        if (showCategoryPicker) item(key = "inline-filter") {
+            InlineLibraryFilter("Collection filter",listOf("All","Favorites","Bookmarks"),filter,fg,
+                onChoose = { option -> viewModel.setCollectionFilter(option); showCategoryPicker = false },
+                onClose = { showCategoryPicker = false })
         }
 
         item(key = "pills") {
@@ -392,23 +397,7 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
             )
         }
     }
-    if (showCategoryPicker) {
-        AlertDialog(
-            onDismissRequest = { showCategoryPicker = false },
-            containerColor = if (isDark) DarkCard else CardSurface,
-            title = { Text("Collection filter", color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 20.sp)) },
-            text = {
-                Column {
-                    listOf("All", "Favorites", "Bookmarks").forEach { option ->
-                        TextButton(onClick = { viewModel.setCollectionFilter(option); showCategoryPicker = false }) {
-                            Text(if (filter == option) "✓ $option" else option, color = fg)
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showCategoryPicker = false }) { Text("Done") } },
-        )
-    }
+
 
 }
 
@@ -473,11 +462,16 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
                         placeholder = "Search your notes...",
                         isDark = isDark,
                         showFilter = true,
-                        onFilterClick = { showCategoryPicker = true },
+                        onFilterClick = { showCategoryPicker = !showCategoryPicker },
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 },
             )
+        }
+        if (showCategoryPicker) item(key = "inline-filter") {
+            InlineLibraryFilter("Note category",listOf("All","Personal","Word Notes","Study","Ideas"),selectedCat,fg,
+                onChoose = { option -> viewModel.updateBrowse { previous -> previous.copy(notesCategory = option) }; showCategoryPicker = false },
+                onClose = { showCategoryPicker = false })
         }
 
         item(key = "pills") {
@@ -698,23 +692,7 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
             )
         }
     }
-    if (showCategoryPicker) {
-        AlertDialog(
-            onDismissRequest = { showCategoryPicker = false },
-            containerColor = if (isDark) DarkCard else CardSurface,
-            title = { Text("Note category", color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 20.sp)) },
-            text = {
-                Column {
-                    listOf("All", "Personal", "Word Notes", "Study", "Ideas").forEach { option ->
-                        TextButton(onClick = { viewModel.updateBrowse { previous -> previous.copy(notesCategory = option) }; showCategoryPicker = false }) {
-                            Text(if (selectedCat == option) "✓ $option" else option, color = fg)
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showCategoryPicker = false }) { Text("Done") } },
-        )
-    }
+
 
 }
 
@@ -771,11 +749,16 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
                         placeholder = "Search your study lists...",
                         isDark = isDark,
                         showFilter = true,
-                        onFilterClick = { showStudyFilter = true },
+                        onFilterClick = { showStudyFilter = !showStudyFilter },
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 },
             )
+        }
+        if (showStudyFilter) item(key = "inline-filter") {
+            InlineLibraryFilter("Study lists",listOf("All lists","In progress","Completed"),studyFilter,fg,
+                onChoose = { option -> viewModel.updateBrowse { previous -> previous.copy(studyFilter = option) }; showStudyFilter = false },
+                onClose = { showStudyFilter = false })
         }
 
         // 4 Stat Cards (Active Lists, Total Words, Overall Progress, Day Streak)
@@ -1030,23 +1013,7 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
         }
     }
 
-    if (showStudyFilter) {
-        AlertDialog(
-            onDismissRequest = { showStudyFilter = false },
-            title = { Text("Study lists") },
-            text = {
-                Column {
-                    listOf("All lists", "In progress", "Completed").forEach { option ->
-                        TextButton(onClick = {
-                            viewModel.updateBrowse { previous -> previous.copy(studyFilter = option) }
-                            showStudyFilter = false
-                        }) { Text(if (studyFilter == option) "✓ $option" else option) }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showStudyFilter = false }) { Text("Done") } },
-        )
-    }
+
 
 
 }
@@ -1106,11 +1073,16 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                         placeholder = "Search templates...",
                         isDark = isDark,
                         showFilter = true,
-                        onFilterClick = { showCategoryPicker = true },
+                        onFilterClick = { showCategoryPicker = !showCategoryPicker },
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 },
             )
+        }
+        if (showCategoryPicker) item(key = "inline-filter") {
+            InlineLibraryFilter("Template category",listOf("All","Learning","Writing","Exam","Daily Life"),filter,fg,
+                onChoose = { option -> viewModel.updateBrowse { previous -> previous.copy(templateFilter = option) }; showCategoryPicker = false },
+                onClose = { showCategoryPicker = false })
         }
 
         item(key = "pills") {
@@ -1310,23 +1282,7 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
             )
         }
     }
-    if (showCategoryPicker) {
-        AlertDialog(
-            onDismissRequest = { showCategoryPicker = false },
-            containerColor = if (isDark) DarkCard else CardSurface,
-            title = { Text("Template category", color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 20.sp)) },
-            text = {
-                Column {
-                    listOf("All", "Learning", "Writing", "Exam", "Daily Life").forEach { option ->
-                        TextButton(onClick = { viewModel.updateBrowse { previous -> previous.copy(templateFilter = option) }; showCategoryPicker = false }) {
-                            Text(if (filter == option) "✓ $option" else option, color = fg)
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showCategoryPicker = false }) { Text("Done") } },
-        )
-    }
+
 
 }
 
@@ -1587,6 +1543,19 @@ fun SearchDiscoveryScreen(viewModel: LexiconViewModel) {
             }
         }
 
+        selectedFilter?.let { filter ->
+            item(key = "inline-search-filter") {
+                val options = viewModel.searchFilterOptions(filter.key)
+                var optionQuery by rememberSaveable(filter.key) { mutableStateOf("") }
+                Column(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    if(options.size > 12) OutlinedTextField(optionQuery,{ optionQuery = it.take(120) },
+                        label={ Text("Find " + filter.title.lowercase()) },singleLine=true,modifier=Modifier.fillMaxWidth())
+                    InlineLibraryFilter(filter.title,options.filter { it.contains(optionQuery,true) }.take(100),filter.value,fg,
+                        onChoose = { option -> viewModel.selectSearchFilter(filter.key,option); selectedFilter = null },
+                        onClose = { selectedFilter = null })
+                }
+            }
+        }
         item(key = "quote") {
             CountrysideQuoteBanner(
                 quote = "A word is a doorway to a bigger world.",
@@ -1597,23 +1566,7 @@ fun SearchDiscoveryScreen(viewModel: LexiconViewModel) {
             )
         }
     }
-    selectedFilter?.let { filter ->
-        AlertDialog(
-            onDismissRequest = { selectedFilter = null },
-            title = { Text(filter.title) },
-            text = {
-                Column {
-                    viewModel.searchFilterOptions(filter.key).forEach { option ->
-                        TextButton(onClick = {
-                            viewModel.selectSearchFilter(filter.key, option)
-                            selectedFilter = null
-                        }) { Text(if (option == filter.value) "✓ $option" else option) }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { selectedFilter = null }) { Text("Done") } },
-        )
-    }
+
 }
 
 private data class QuadFilterSpec(
@@ -1622,3 +1575,26 @@ private data class QuadFilterSpec(
     val value: String,
     val key: String,
 )
+
+
+/** Non-modal filter controls belong to the scrollable catalogue itself. */
+@Composable
+private fun InlineLibraryFilter(title:String,options:List<String>,selected:String,ink:Color,onChoose:(String)->Unit,onClose:()->Unit) {
+    val colors=androidx.compose.material3.MaterialTheme.colorScheme
+    androidx.compose.material3.OutlinedCard(Modifier.fillMaxWidth().padding(horizontal=16.dp),
+        colors=androidx.compose.material3.CardDefaults.outlinedCardColors(containerColor=colors.surface),
+        border=androidx.compose.foundation.BorderStroke(1.dp,colors.outline)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Text(title,color=ink,fontFamily=DisplayFontFamily,fontSize=20.sp)
+            if(options.isEmpty()) Text("No matching options.",color=ink)
+            options.forEach { option ->
+                Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(role=Role.RadioButton){onChoose(option)}.padding(horizontal=8.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.RadioButton(selected=selected==option,onClick=null)
+                    Text(option,color=ink,modifier=Modifier.weight(1f))
+                }
+            }
+            TextButton(onClick=onClose){Text("Close filters")}
+        }
+    }
+}

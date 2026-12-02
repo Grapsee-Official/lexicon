@@ -52,11 +52,16 @@ struct CollectionsHubScreen: View {
                             text: Binding(get: { query }, set: { query = $0 }),
                             placeholder: "Search in your collections...",
                             showFilter: true,
-                            onFilterClick: { showCategoryPicker = true }
+                            onFilterClick: { showCategoryPicker.toggle() }
                         )
                         .padding(.horizontal, 16)
                     ) }
                 )
+                if showCategoryPicker {
+                    InlineLibraryFilter(title:"Collection filter",options:["All","Favorites","Bookmarks"],selected:filter,
+                        onChoose:{ option in filter = option; showCategoryPicker = false },onClose:{ showCategoryPicker = false })
+                        .padding(.horizontal,16)
+                }
 
                 CountrysideFilterPills(
                     items: [
@@ -172,12 +177,7 @@ struct CollectionsHubScreen: View {
             }
             .padding(.bottom, 16)
         }
-        .confirmationDialog("Collection filter", isPresented: $showCategoryPicker, titleVisibility: .visible) {
-            ForEach(["All", "Favorites", "Bookmarks"], id: \.self) { option in
-                Button(filter == option ? "✓ " + option : option) { filter = option }
-            }
-            Button("Cancel", role: .cancel) {}
-        }
+
     }
 
     private func collectionQuadCard(title: String, count: String, icon: String, art: String, p: LexiconPalette, action: @escaping () -> Void) -> some View {
@@ -305,11 +305,16 @@ struct MyNotesScreen: View {
                     bottomContent: { AnyView(
                         CountrysideSearchPill(
                             text: Binding(get: { query }, set: { query = $0 }), placeholder: "Search your notes...", showFilter: true,
-                            onFilterClick: { showCategoryPicker = true }
+                            onFilterClick: { showCategoryPicker.toggle() }
                         )
                             .padding(.horizontal, 16)
                     ) }
                 )
+                if showCategoryPicker {
+                    InlineLibraryFilter(title:"Note category",options:["All","Personal","Word Notes","Study","Ideas"],selected:selectedCat,
+                        onChoose:{ option in selectedCat = option; showCategoryPicker = false },onClose:{ showCategoryPicker = false })
+                        .padding(.horizontal,16)
+                }
 
                 CountrysideFilterPills(
                     items: [
@@ -471,12 +476,7 @@ struct MyNotesScreen: View {
             }
             .padding(.bottom, 16)
         }
-        .confirmationDialog("Note category", isPresented: $showCategoryPicker, titleVisibility: .visible) {
-            ForEach(["All", "Personal", "Word Notes", "Study", "Ideas"], id: \.self) { option in
-                Button(selectedCat == option ? "✓ " + option : option) { selectedCat = option }
-            }
-            Button("Cancel", role: .cancel) {}
-        }
+
 
     }
 }
@@ -534,11 +534,16 @@ struct StudyListsScreen: View {
                             text: Binding(get: { query }, set: { query = $0 }),
                             placeholder: "Search your study lists...",
                             showFilter: true,
-                            onFilterClick: { showStudyFilter = true }
+                            onFilterClick: { showStudyFilter.toggle() }
                         )
                         .padding(.horizontal, 16)
                     ) }
                 )
+                if showStudyFilter {
+                    InlineLibraryFilter(title:"Study lists",options:["All lists","In progress","Completed"],selected:studyFilter,
+                        onChoose:{ option in studyFilter = option; showStudyFilter = false },onClose:{ showStudyFilter = false })
+                        .padding(.horizontal,16)
+                }
 
                 // 4 Stat Cards
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: dynamicTypeSize >= .xxLarge || pageWidth < 302 ? 2 : 4), spacing: 7) {
@@ -737,12 +742,7 @@ struct StudyListsScreen: View {
                 catch { break }
             }
         }
-        .confirmationDialog("Study lists", isPresented: $showStudyFilter, titleVisibility: .visible) {
-            ForEach(["All lists", "In progress", "Completed"], id: \.self) { option in
-                Button(studyFilter == option ? "✓ " + option : option) { studyFilter = option }
-            }
-            Button("Cancel", role: .cancel) {}
-        }
+
 
     }
 
@@ -840,11 +840,16 @@ struct QuickTemplatesScreen: View {
                     bottomContent: { AnyView(
                         CountrysideSearchPill(
                             text: Binding(get: { query }, set: { query = $0 }), placeholder: "Search templates...", showFilter: true,
-                            onFilterClick: { showCategoryPicker = true }
+                            onFilterClick: { showCategoryPicker.toggle() }
                         )
                             .padding(.horizontal, 16)
                     ) }
                 )
+                if showCategoryPicker {
+                    InlineLibraryFilter(title:"Template category",options:["All","Learning","Writing","Exam","Daily Life"],selected:filter,
+                        onChoose:{ option in filter = option; showCategoryPicker = false },onClose:{ showCategoryPicker = false })
+                        .padding(.horizontal,16)
+                }
 
                 CountrysideFilterPills(
                     items: [
@@ -983,12 +988,7 @@ struct QuickTemplatesScreen: View {
             }
             .padding(.bottom, 16)
         }
-        .confirmationDialog("Template category", isPresented: $showCategoryPicker, titleVisibility: .visible) {
-            ForEach(["All", "Learning", "Writing", "Exam", "Daily Life"], id: \.self) { option in
-                Button(filter == option ? "✓ " + option : option) { filter = option }
-            }
-            Button("Cancel", role: .cancel) {}
-        }
+
 
     }
 }
@@ -1223,5 +1223,35 @@ struct SearchDiscoveryScreen: View {
             .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(p.border, lineWidth: 1))
         }
         .buttonStyle(.plain)
+    }
+}
+
+
+private struct InlineLibraryFilter: View {
+    @Environment(\.colorScheme) private var scheme
+    let title:String
+    let options:[String]
+    let selected:String
+    let onChoose:(String)->Void
+    let onClose:()->Void
+    var body:some View {
+        let p=lexiconPalette(scheme)
+        VStack(alignment:.leading,spacing:6) {
+            Text(title).font(.lexiconDisplay(20)).accessibilityAddTraits(.isHeader)
+            if options.isEmpty { Text("No matching options.").font(.lexiconLong(15)) }
+            ForEach(options,id:\.self){ option in
+                Button{onChoose(option)} label:{
+                    HStack(spacing:10){
+                        Image(systemName:selected==option ? "largecircle.fill.circle" : "circle").accessibilityHidden(true)
+                        Text(option).font(.lexiconBody(15))
+                        Spacer(minLength:0)
+                    }.frame(minHeight:44).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                .accessibilityAddTraits(selected==option ? .isSelected : [])
+            }
+            Button("Close filters",action:onClose).buttonStyle(.bordered)
+        }.padding(12).frame(maxWidth:.infinity,alignment:.leading).foregroundStyle(p.foreground)
+            .background(p.card,in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
     }
 }
