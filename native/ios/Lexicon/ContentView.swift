@@ -698,6 +698,10 @@ private struct ChildReadingScreen: View {
     @ViewBuilder private var noteContent: some View {
         if let note {
             paragraph(note.body.isEmpty ? "This note is empty." : note.body)
+            ForEach(note.linkedWordIds ?? [],id:\.self) { id in
+                if let entry = vm.resolveWord(id) { link(entry.word,"Linked vocabulary · "+entry.language) { vm.openWord(entry) } }
+                else { paragraph("Unavailable linked vocabulary: "+id) }
+            }
             link("Edit note", note.dateLabel) { vm.openChild(ChildPage(kind: .noteEditor, key: note.id)) }
             link(note.bookmarked ? "Remove bookmark" : "Bookmark note", trailing: false) { vm.toggleNoteBookmark(note.id) }
             link("Copy note", trailing: false) { UIPasteboard.general.string = note.body }
@@ -868,10 +872,7 @@ private struct ChildReadingScreen: View {
     }
     @ViewBuilder private var editorContent: some View {
         if page.kind == .noteEditor, let note {
-            ChildNoteEditor(initialTitle: note.title, initialBody: note.body) { title, body in
-                vm.updateNote(note.id, title: title, body: body)
-                vm.navigateBack()
-            }
+            NotebookEditor(note:note).id(note.id)
         } else if page.kind == .templateDraft, let template {
             ChildNoteEditor(initialTitle: template.title, initialBody: template.sampleWords.isEmpty ? template.subtitle : template.sampleWords.joined(separator: ", ")) { title, body in
                 vm.addNote(category: template.category.noteCategory, title: title, body: body)

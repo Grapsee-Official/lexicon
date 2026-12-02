@@ -930,3 +930,79 @@ func atlasScript(_ code:String) -> String {
     default: return "Not recorded"
     }
 }
+
+struct NotebookEditor:View {
+    @EnvironmentObject private var vm:LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    let note:NoteItem
+    @State private var title:String
+    @State private var text:String
+    @State private var links:[String]
+    @State private var selection = NSRange(location:0,length:0)
+    @State private var query = ""
+    @State private var status = ""
+    init(note:NoteItem) {
+        self.note = note
+        _title = State(initialValue:note.title); _text = State(initialValue:note.body)
+        _links = State(initialValue:note.linkedWordIds ?? [])
+    }
+    private var p:LexiconPalette { lexiconPalette(scheme) }
+    private var selected:String {
+        let value = text as NSString
+        guard selection.location <= value.length,selection.length <= value.length-selection.location else { return "" }
+        return value.substring(with:selection)
+    }
+    private func save() { vm.updateNotebook(note.id,title:title,body:text,linkedWordIds:links) }
+    private func insert(_ prefix:String,_ suffix:String = "",replacement:String? = nil) {
+        let value = text as NSString
+        guard selection.location <= value.length,selection.length <= value.length-selection.location else { return }
+        let inserted = prefix+(replacement ?? selected)+suffix
+        let next = value.replacingCharacters(in:selection,with:inserted)
+        guard next.utf16.count <= max(32000,note.body.utf16.count) else { status = "This manuscript has reached its text limit."; return }
+        text = next; selection = NSRange(location:selection.location+inserted.utf16.count,length:0)
+        save()
+    }
+    var body:some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("THE PRIVATE NOTEBOOK").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text("First kept: "+note.dateLabel).font(.lexiconLong(14))
+            if let updated = note.updatedAt { Text("Last edited: "+updated.formatted(date:.abbreviated,time:.shortened)).font(.lexiconLong(14)) }
+            TextField("Title",text:$title).textFieldStyle(.roundedBorder)
+                .onChange(of:title) { value in title = String(value.prefix(max(160,note.title.count))); save() }
+            VStack(alignment:.leading,spacing:8) {
+                ScanManuscriptEditor(text:$text,selection:$selection,ink:UIColor(p.foreground),maxTextUnits:max(32000,note.body.utf16.count),editorLabel:"Your manuscript",allowsAutocorrection:true).frame(minHeight:260)
+                Text("\(text.utf16.count) text units · \(text.split(whereSeparator:\.isWhitespace).count) whitespace-delimited words").font(.lexiconBody(12))
+                HStack {
+                    Button("Bold") { insert("**","**") }.disabled(selected.isEmpty)
+                    Button("Italic") { insert("*","*") }.disabled(selected.isEmpty)
+                    Button("Quote") { insert("\n> ","\n") }
+                }
+                Button("Paste at selection") { if let value = UIPasteboard.general.string { insert("",replacement:value) } }
+                Text("Formatting uses portable Markdown markers in the note text.").font(.lexiconLong(14))
+                Button("Explore selected words") {
+                    save(); vm.openChild(ChildPage(kind:.translationStudio,key:selected,index:5))
+                }.buttonStyle(.bordered).disabled(selected.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || selected.utf16.count > 4096)
+            }.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:10))
+                .overlay(RoundedRectangle(cornerRadius:10).stroke(p.border,lineWidth:1))
+            Text("Words tucked into the margin").font(.lexiconDisplay(23))
+            ForEach(links,id:\.self) { id in
+                let entry = vm.resolveWord(id)
+                Text(entry.map { $0.word+" · "+$0.language } ?? "Unavailable dictionary entry: "+id).font(.lexiconLong(16))
+                HStack {
+                    Button("Read entry") { if let entry { save(); vm.openWord(entry) } }.disabled(entry == nil)
+                    Button("Unlink") { links.removeAll { $0 == id }; save() }
+                }
+            }
+            TextField("Find a word to link",text:$query).textFieldStyle(.roundedBorder)
+            if !query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+                ForEach(Array(vm.translationEntries(query.trimmingCharacters(in:.whitespacesAndNewlines)).prefix(20)).filter { !links.contains($0.id) }) { entry in
+                    Button("Link "+entry.word+" · "+entry.language) { links.append(entry.id); save(); query = "" }
+                }
+            }
+            Button("Save and close notebook") { save(); vm.navigateBack() }.buttonStyle(.borderedProminent)
+            Button("Copy manuscript") { UIPasteboard.general.string = title+"\n\n"+text; status = "Note copied." }
+            Text("Edits are kept locally as you write. A blank title retains the last saved name. File attachments are not supported.").font(.lexiconLong(14))
+            if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
+        }.foregroundStyle(p.foreground).tint(p.primary).onChange(of:text) { _ in save() }
+    }
+}

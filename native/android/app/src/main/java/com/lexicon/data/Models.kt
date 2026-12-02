@@ -87,6 +87,8 @@ data class NoteItem(
     val dateLabel: String,
     val bookmarked: Boolean = false,
     val illustration: String? = null,
+    val linkedWordIds: List<String> = emptyList(),
+    val updatedAt: Long? = null,
 )
 
 data class StudyListItem(

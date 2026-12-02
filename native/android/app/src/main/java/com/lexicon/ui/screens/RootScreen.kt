@@ -524,6 +524,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 if (note == null) item { ChildParagraph("This note has been removed.", ink) }
                 else {
                     item { ChildParagraph(note.body.ifBlank { "This note is empty." }, ink) }
+                    note.linkedWordIds.forEach { id -> item { vm.resolveWord(id)?.let { entry -> row(entry.word,"Linked vocabulary · "+entry.language,true) { vm.openWord(entry) } } ?: ChildParagraph("Unavailable linked vocabulary: "+id,ink) } }
                     item { row("Edit note", note.dateLabel, true) { vm.openChild(ChildPage(ChildKind.NOTE_EDITOR, note.id)) } }
                     item { row(if (note.bookmarked) "Remove bookmark" else "Bookmark note", null, false) { vm.toggleNoteBookmark(note.id) } }
                     item { row("Copy note", null, false) { clipboard.setText(AnnotatedString(note.body)) } }
@@ -734,6 +735,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT -> {
                 val valid = if (page.kind == ChildKind.NOTE_EDITOR) note != null else template != null
                 if (!valid) item { ChildParagraph("This item is no longer available.", ink) }
+                else if (page.kind == ChildKind.NOTE_EDITOR && note != null) item { NotebookEditor(vm,note,ink,accent,card,rule) }
                 else item {
                     ChildEditor(note?.title ?: template?.title.orEmpty(),
                         note?.body ?: template?.let { it.sampleWords.joinToString(", ").ifBlank { it.subtitle } }.orEmpty()) { heading, body ->

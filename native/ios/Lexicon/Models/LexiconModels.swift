@@ -91,6 +91,8 @@ struct NoteItem: Codable, Identifiable, Hashable {
     var dateLabel: String
     var bookmarked: Bool = false
     var illustration: String? = nil
+    var linkedWordIds: [String]? = nil
+    var updatedAt: Date? = nil
 }
 
 struct StudyListItem: Codable, Identifiable, Hashable {

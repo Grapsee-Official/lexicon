@@ -86,6 +86,8 @@ class LexiconPrefs(context: Context) {
                     dateLabel = obj.getString("dateLabel"),
                     bookmarked = obj.optBoolean("bookmarked", false),
                     illustration = if (obj.isNull("illustration")) null else obj.optString("illustration"),
+                    linkedWordIds = obj.optJSONArray("linkedWordIds")?.let { ids -> (0 until ids.length()).map { ids.optString(it) }.filter { it.isNotBlank() }.distinct() }.orEmpty(),
+                    updatedAt = obj.optLong("updatedAt",0).takeIf { it > 0 },
                 )
             }
         }.getOrNull()
@@ -102,6 +104,8 @@ class LexiconPrefs(context: Context) {
                 put("dateLabel", note.dateLabel)
                 put("bookmarked", note.bookmarked)
                 put("illustration", note.illustration ?: JSONObject.NULL)
+                put("linkedWordIds",JSONArray(note.linkedWordIds))
+                put("updatedAt",note.updatedAt ?: JSONObject.NULL)
             })
         }
         sp.edit().putString(KEY_NOTES, array.toString()).apply()

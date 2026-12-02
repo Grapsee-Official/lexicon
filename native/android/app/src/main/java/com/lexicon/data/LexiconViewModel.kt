@@ -621,6 +621,20 @@ class LexiconViewModel : ViewModel() {
         prefs?.saveNotes(_uiState.value.notes)
     }
 
+    fun updateNotebook(noteId:String,title:String,body:String,linkedWordIds:List<String>) {
+        _uiState.update { state ->
+            state.copy(notes = state.notes.map { note ->
+                if (note.id == noteId) {
+                    val nextTitle = title.trim().ifBlank { note.title }
+                    val links = linkedWordIds.distinct()
+                    if (note.title == nextTitle && note.body == body && note.linkedWordIds == links) note
+                    else note.copy(title = nextTitle,body = body,linkedWordIds = links,updatedAt = System.currentTimeMillis())
+                } else note
+            })
+        }
+        prefs?.saveNotes(_uiState.value.notes)
+    }
+
     fun deleteNote(noteId: String) {
         _uiState.update { s -> s.copy(notes = s.notes.filterNot { it.id == noteId }) }
         prefs?.saveNotes(_uiState.value.notes)

@@ -727,6 +727,18 @@ final class LexiconViewModel: ObservableObject {
         persistLibrary()
     }
 
+    func updateNotebook(_ noteId:String,title:String,body:String,linkedWordIds:[String]) {
+        guard let index = notes.firstIndex(where:{ $0.id == noteId }) else { return }
+        let clean = title.trimmingCharacters(in:.whitespacesAndNewlines)
+        let nextTitle = clean.isEmpty ? notes[index].title : clean
+        var seen = Set<String>()
+        let links = linkedWordIds.filter { seen.insert($0).inserted }
+        guard notes[index].title != nextTitle || notes[index].body != body || (notes[index].linkedWordIds ?? []) != links else { return }
+        notes[index].title = nextTitle; notes[index].body = body
+        notes[index].linkedWordIds = links; notes[index].updatedAt = Date()
+        persistLibrary()
+    }
+
     func deleteNote(_ noteId: String) {
         notes.removeAll { $0.id == noteId }
         persistLibrary()

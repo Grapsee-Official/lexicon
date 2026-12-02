@@ -852,3 +852,70 @@ internal fun atlasScript(code:String):String = when(code) {
     "th" -> "Thai"
     else -> "Not recorded"
 }
+
+/** The existing note is saved locally as it changes; links retain exact dictionary identities. */
+@Composable
+internal fun NotebookEditor(vm:LexiconViewModel,note:com.lexicon.data.NoteItem,ink:Color,accent:Color,card:Color,rule:Color) {
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val clipboard = LocalClipboardManager.current
+    var title by rememberSaveable(note.id) { mutableStateOf(note.title) }
+    var text by rememberSaveable(note.id,stateSaver = androidx.compose.ui.text.input.TextFieldValue.Saver) {
+        mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(note.body))
+    }
+    var links by rememberSaveable(note.id) { mutableStateOf(ArrayList(note.linkedWordIds)) }
+    var query by rememberSaveable(note.id) { mutableStateOf("") }
+    var status by rememberSaveable(note.id) { mutableStateOf("") }
+    fun save() { vm.updateNotebook(note.id,title,text.text,links) }
+    fun edit(next:androidx.compose.ui.text.input.TextFieldValue) {
+        if (next.text.length > maxOf(32000,note.body.length)) { status = "This manuscript has reached its text limit."; return }
+        val changed = next.text != text.text
+        text = next
+        if (changed) { save(); status = "" }
+    }
+    val start = minOf(text.selection.start,text.selection.end).coerceIn(0,text.text.length)
+    val end = maxOf(text.selection.start,text.selection.end).coerceIn(start,text.text.length)
+    val selected = text.text.substring(start,end)
+    fun insert(prefix:String,suffix:String = "",replacement:String = selected) {
+        val value = prefix+replacement+suffix
+        val next = text.text.replaceRange(start,end,value)
+        edit(androidx.compose.ui.text.input.TextFieldValue(next,androidx.compose.ui.text.TextRange(start+value.length)))
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("THE PRIVATE NOTEBOOK",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+        ChildParagraph("First kept: "+note.dateLabel,ink)
+        note.updatedAt?.let { ChildParagraph("Last edited: "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)),ink) }
+        OutlinedTextField(title,{ title = it.take(maxOf(160,note.title.length)); save() },label = { Text("Title") },modifier = Modifier.fillMaxWidth())
+        Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(10.dp)).border(1.dp,rule,RoundedCornerShape(10.dp)).padding(12.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(text,::edit,label = { Text("Your manuscript") },minLines = 9,maxLines = 18,modifier = Modifier.fillMaxWidth(),
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = LongFontFamily,fontSize = 18.sp,lineHeight = 28.sp,color = ink))
+            ChildParagraph(text.text.length.toString()+" text units · "+text.text.split(Regex("\\s+")).count { it.isNotBlank() }+" whitespace-delimited words",ink)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(enabled = selected.isNotEmpty(),onClick = { insert("**","**") }) { Text("Bold") }
+                TextButton(enabled = selected.isNotEmpty(),onClick = { insert("*","*") }) { Text("Italic") }
+                TextButton(onClick = { insert("\n> ","\n") }) { Text("Quote") }
+            }
+            TextButton(onClick = { clipboard.getText()?.text?.let { insert("","",it) } }) { Text("Paste at selection") }
+            ChildParagraph("Formatting uses portable Markdown markers in the note text.",ink)
+            OutlinedButton(enabled = selected.isNotBlank() && selected.length <= 4096,onClick = {
+                save(); vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = selected,index = 5))
+            },modifier = Modifier.fillMaxWidth()) { Text("Explore selected words") }
+        }
+        Text("Words tucked into the margin",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+        links.toList().forEach { id ->
+            val entry = vm.resolveWord(id)
+            ChildParagraph(entry?.let { it.word+" · "+it.language } ?: "Unavailable dictionary entry: "+id,ink)
+            Row {
+                TextButton(enabled = entry != null,onClick = { entry?.let { save(); vm.openWord(it) } }) { Text("Read entry") }
+                TextButton(onClick = { links = ArrayList(links-id); save() }) { Text("Unlink") }
+            }
+        }
+        OutlinedTextField(query,{ query = it.take(128) },label = { Text("Find a word to link") },modifier = Modifier.fillMaxWidth(),singleLine = true)
+        if (query.isNotBlank()) vm.translationEntries(query.trim()).take(20).filter { it.id !in links }.forEach { entry ->
+            TextButton(onClick = { links = ArrayList(links+entry.id); save(); query = "" }) { Text("Link "+entry.word+" · "+entry.language) }
+        }
+        Button(onClick = { save(); vm.navigateBack() },modifier = Modifier.fillMaxWidth()) { Text("Save and close notebook") }
+        TextButton(onClick = { clipboard.setText(AnnotatedString(title+"\n\n"+text.text)); status = "Note copied." }) { Text("Copy manuscript") }
+        ChildParagraph("Edits are kept locally as you write. A blank title retains the last saved name. File attachments are not supported.",ink)
+        if (status.isNotBlank()) ChildParagraph(status,ink)
+    }
+}
