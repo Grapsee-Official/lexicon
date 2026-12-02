@@ -106,41 +106,41 @@
   {
     "id": "page-14",
     "title": "Writing Studio",
-    "requirements": "rewrite, grammar, paraphrase, email, captions, creative writing, vocabulary and tone tools. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Inspect current routes before implementing.",
+    "requirements": "rewrite, grammar, paraphrase, email, captions, creative writing, vocabulary and tone tools. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Source implementation exists. Inspect current source first; repair genuine gaps and prepare independent review evidence.",
     "profile": "native_page",
-    "priority": 14,
+    "priority": 114,
     "depends_on": []
   },
   {
     "id": "page-15",
     "title": "Draft Editor",
-    "requirements": "editor, count, language, save, undo/redo, selection, assistance. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Inspect current routes before implementing.",
+    "requirements": "editor, count, language, save, undo/redo, selection, assistance. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Source implementation exists. Inspect current source first; repair genuine gaps and prepare independent review evidence.",
     "profile": "native_page",
-    "priority": 15,
+    "priority": 115,
     "depends_on": []
   },
   {
     "id": "page-16",
     "title": "Rewrite & Tone Studio",
-    "requirements": "original/alternatives, formal, friendly, confident, concise, persuasive, academic, natural, expressive tone. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Inspect current routes before implementing.",
+    "requirements": "original/alternatives, formal, friendly, confident, concise, persuasive, academic, natural, expressive tone. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Source implementation exists. Inspect current source first; repair genuine gaps and prepare independent review evidence.",
     "profile": "native_page",
-    "priority": 16,
+    "priority": 116,
     "depends_on": []
   },
   {
     "id": "page-17",
     "title": "Grammar & Proofreading",
-    "requirements": "spelling, grammar, punctuation, structure, explanations, accept/reject. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Inspect current routes before implementing.",
+    "requirements": "spelling, grammar, punctuation, structure, explanations, accept/reject. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Source implementation exists. Inspect current source first; repair genuine gaps and prepare independent review evidence.",
     "profile": "native_page",
-    "priority": 17,
+    "priority": 117,
     "depends_on": []
   },
   {
     "id": "page-18",
     "title": "Paraphrase & Clarity",
-    "requirements": "simplify, expand, clarify, shorten, refine while retaining meaning. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Inspect current routes before implementing.",
+    "requirements": "simplify, expand, clarify, shorten, refine while retaining meaning. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Source implementation exists. Inspect current source first; repair genuine gaps and prepare independent review evidence.",
     "profile": "native_page",
-    "priority": 18,
+    "priority": 118,
     "depends_on": []
   },
   {
