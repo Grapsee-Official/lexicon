@@ -135,7 +135,7 @@ private class ReadingPackage(private val zip:ZipFile) {
     fun has(path:String)=entries.containsKey(path)
     fun read(path:String,limit:Int=4*1024*1024):ByteArray {
         val entry=entries[path] ?: error("Missing package member")
-        require(!entry.isDirectory && entry.size in 0..limit.toLong())
+        require(!entry.isDirectory && entry.size in 0L..limit.toLong())
         val result=zip.getInputStream(entry).use { input ->
             val out=java.io.ByteArrayOutputStream()
             val buffer=ByteArray(8192)

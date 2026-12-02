@@ -58,6 +58,12 @@ final class LexiconViewModel: ObservableObject {
     private var companionSessions: [UUID: CompanionSession] = [:]
     private var writingDraftSessions: [UUID: WritingDraftSession] = [:]
     private var editorialSessions: [UUID: EditorialSession] = [:]
+    private var vocabularyRevisionSessions: [UUID: VocabularyRevisionSession] = [:]
+    func vocabularyRevisionSession(for id: UUID) -> VocabularyRevisionSession? { vocabularyRevisionSessions[id] }
+    func rememberVocabularyRevisionSession(_ session: VocabularyRevisionSession,for id:UUID) {
+        guard id == pageId || readingHistory.contains(where:{$0.pageId==id}) else{return}
+        vocabularyRevisionSessions[id]=session
+    }
     private var guidedWritingSessions: [UUID: GuidedWritingSession] = [:]
     private var parallelReadingSessions: [UUID: ParallelReadingSession] = [:]
     func parallelReadingSession(for id: UUID) -> ParallelReadingSession? { parallelReadingSessions[id] }
@@ -364,6 +370,7 @@ final class LexiconViewModel: ObservableObject {
         companionSessions.removeAll()
         writingDraftSessions.removeAll()
         editorialSessions.removeAll()
+        vocabularyRevisionSessions.removeAll()
         guidedWritingSessions.removeAll()
         parallelReadingSessions.removeAll()
         pageId = UUID()
@@ -459,6 +466,7 @@ final class LexiconViewModel: ObservableObject {
         companionSessions.removeValue(forKey: pageId)
         writingDraftSessions.removeValue(forKey: pageId)
         editorialSessions.removeValue(forKey: pageId)
+        vocabularyRevisionSessions.removeValue(forKey: pageId)
         guidedWritingSessions.removeValue(forKey: pageId)
         parallelReadingSessions.removeValue(forKey: pageId)
         pageId = reading?.pageId ?? UUID()
@@ -502,6 +510,7 @@ final class LexiconViewModel: ObservableObject {
         companionSessions.removeAll()
         writingDraftSessions.removeAll()
         editorialSessions.removeAll()
+        vocabularyRevisionSessions.removeAll()
         guidedWritingSessions.removeAll()
         parallelReadingSessions.removeAll()
         pageId = UUID()

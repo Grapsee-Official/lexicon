@@ -1144,9 +1144,9 @@ struct ReaderPreferencesForm: View {
 }
 
 
-let readingDocumentTypes: [UTType] = [.plainText, UTType(filenameExtension:"md") ?? .plainText, .pdf,
-    UTType(filenameExtension:"epub") ?? UTType("org.idpf.epub-container")!,
-    UTType(filenameExtension:"docx") ?? UTType("org.openxmlformats.wordprocessingml.document")!]
+let readingDocumentTypes: [UTType] = [.plainText, UTType(filenameExtension:"md") ?? .plainText, .pdf] +
+    [UTType(filenameExtension:"epub") ?? UTType("org.idpf.epub-container"),
+     UTType(filenameExtension:"docx") ?? UTType("org.openxmlformats.wordprocessingml.document")].compactMap { $0 }
 struct ImportedReadingText { let text: String; let description: String }
 struct ReadingImportFailure: Error { let message: String }
 
@@ -1334,7 +1334,7 @@ private final class PackageText {
         return value.trimmingCharacters(in:.whitespacesAndNewlines)
     }
 }
-private let wordNamespaces:Set<String>=["http://schemas.openxmlformats.org/wordprocessingml/2006/main","http://purl.oclc.org/ooxml/wordprocessingml/main"]
+private let wordNamespaces: Set<String> = ["http://schemas.openxmlformats.org/wordprocessingml/2006/main","http://purl.oclc.org/ooxml/wordprocessingml/main"]
 private func readWordDocument(_ package:ReadingPackage) throws -> String {
     guard package.has("[Content_Types].xml"),package.has("word/document.xml") else {throw invalidReadingPackage()}
     let output=PackageText()
@@ -1390,7 +1390,7 @@ private func readEpubDocument(_ package:ReadingPackage) throws -> String {
     })
     guard !invalid,!spine.isEmpty else {throw invalidReadingPackage()}
     let output=PackageText()
-    let blocks:Set<String>=["p","div","section","article","li","blockquote","h1","h2","h3","h4","h5","h6","tr","pre","dt","dd"]
+    let blocks: Set<String> = ["p","div","section","article","li","blockquote","h1","h2","h3","h4","h5","h6","tr","pre","dt","dd"]
     for id in spine {
         guard let item=manifest[id],item.1=="application/xhtml+xml" || item.1=="text/html" else {throw invalidReadingPackage()}
         var body=0,skip=0

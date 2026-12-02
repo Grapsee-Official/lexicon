@@ -84,6 +84,7 @@ struct WritingDraftForm: View {
                 Button("Review tone") { inspect(1) }.buttonStyle(.bordered).disabled(!nonempty || session.language != "en")
                 Button("Check punctuation and spacing") { inspect(2) }.buttonStyle(.bordered).disabled(!nonempty || session.language != "en")
                 Button("Explore clearer wording") { inspect(3) }.buttonStyle(.bordered).disabled(!nonempty || session.language != "en")
+                Button("Find dictionary alternatives") { inspect(7) }.buttonStyle(.bordered).disabled(!nonempty)
                 Text("Editorial tools create separate suggestions. They never overwrite this manuscript automatically.").font(.lexiconLong(15))
                 Text("Keep or carry your words").font(.lexiconDisplay(22))
                 Button("Keep a separate copy in Notes") {
@@ -494,7 +495,12 @@ struct WritingRevisionForm: View {
                 if ["Confident","Persuasive","Expressive"].contains(session.style) { Text("This intention provides a writing guide only; no automated transformation is available.").font(.lexiconLong(14)) }
             }
             if page.index == 2 { Text("Checks include common auxiliary-verb and comparison errors, pronoun case, spacing and repetition. Quoted text and fenced code are protected; every suggestion still needs judgement.").font(.lexiconLong(15)) }
-            if page.index == 3 { Text("The rules compare fixed phrases, not entire sentence meanings. Review each alternative in its context.").font(.lexiconLong(15)) }
+            if page.index == 3 {
+                Text("The rules compare fixed phrases, not entire sentence meanings. Review each alternative in its context.").font(.lexiconLong(15))
+                Button("Explore recorded synonyms in this passage") {
+                    persist();vm.openChild(ChildPage(kind:.writingStudio,key:session.original,index:7,sourceCode:page.sourceCode ?? "en"))
+                }.buttonStyle(.bordered).disabled(session.original.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            }
             Button("Examine manuscript") { reset(); session.submitted = true }.buttonStyle(.borderedProminent)
                 .disabled(!english || session.original.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             if session.submitted {
@@ -913,5 +919,125 @@ struct WritingStudioDesk: View {
                 Text(detail).font(.lexiconLong(13)).foregroundStyle(p.mutedForeground)
             }
         }.buttonStyle(.plain)
+    }
+}
+
+
+struct VocabularyRevisionSession:Equatable {
+    var text:String
+    var language:String
+    var selection=NSRange(location:0,length:0)
+    var searched=false
+    var chosenId=""
+    var replacement=""
+    var status=""
+    var undo:[String]=[]
+}
+struct VocabularyRevisionForm:View {
+    @EnvironmentObject private var vm:LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    let pageId:UUID
+    @State private var session:VocabularyRevisionSession
+    @State private var restored=false
+    init(page:ChildPage,pageId:UUID){
+        self.pageId=pageId
+        _session=State(initialValue:VocabularyRevisionSession(text:boundedEditorText(page.key,limit:16000),language:page.sourceCode ?? "en"))
+    }
+    private var p:LexiconPalette {lexiconPalette(scheme)}
+    private var languages:[StudioLanguage] {
+        let all=(vm.catalogInfo?.languages.map{StudioLanguage(code:$0.code,name:$0.name)} ?? [])+
+            [StudioLanguage(code:"en",name:"English")]+LexiconData.thirtySixLanguages.map{StudioLanguage(code:$0.1,name:$0.0)}
+        var seen=Set<String>()
+        return all.filter{seen.insert($0.code).inserted}.sorted{$0.name < $1.name}
+    }
+    private var selected:String {
+        let value=session.text as NSString
+        let range=session.selection
+        guard range.location<=value.length,range.length<=value.length-range.location else{return ""}
+        return value.substring(with:range)
+    }
+    private var entries:[WordEntry] {
+        guard session.searched,!selected.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,selected.utf16.count<=160,
+            let language=languages.first(where:{$0.code==session.language}) else{return []}
+        return vm.translationEntries(selected.trimmingCharacters(in:.whitespacesAndNewlines),sourceName:language.name)
+    }
+    private var chosen:WordEntry? {entries.first{$0.id==session.chosenId}}
+    private var synonyms:[String] {
+        var seen=Set<String>()
+        return (chosen?.synonyms ?? []).filter{!$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && $0.caseInsensitiveCompare(selected.trimmingCharacters(in:.whitespacesAndNewlines)) != .orderedSame && $0.utf16.count<=160 && seen.insert($0).inserted}
+    }
+    private var preview:String? {
+        guard chosen != nil,synonyms.contains(session.replacement) else{return nil}
+        let value=session.text as NSString
+        let range=session.selection
+        guard range.location<=value.length,range.length<=value.length-range.location else{return nil}
+        return value.replacingCharacters(in:range,with:session.replacement)
+    }
+    private func reset(){session.searched=false;session.chosenId="";session.replacement="";session.status=""}
+    private func persist(){vm.rememberVocabularyRevisionSession(session,for:pageId)}
+    var body:some View {
+        VStack(alignment:.leading,spacing:12){
+            TranslationWorkshopArtwork(motif:.meaningBranches)
+            Text("THE THESAURUS MARGIN").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text("Select an exact occurrence in this working copy, choose its recorded dictionary sense and inspect its synonyms. A related word is not necessarily a valid replacement in every sentence.").font(.lexiconLong(15))
+            Picker("Language",selection:Binding(get:{session.language},set:{session.language=$0;reset()})){
+                ForEach(languages){Text($0.name).tag($0.code)}
+            }.pickerStyle(.menu)
+            ScanManuscriptEditor(text:Binding(get:{session.text},set:{value in
+                if value != session.text {session.text=boundedEditorText(value,limit:16000);reset()}
+            }),selection:Binding(get:{session.selection},set:{range in
+                if range != session.selection {session.selection=range;reset()}
+            }),ink:UIColor(p.foreground),maxTextUnits:16000,editorLabel:"Working passage",allowsAutocorrection:true).frame(minHeight:220)
+            Text(selected.isEmpty ? "Touch and hold a word or phrase to select an occurrence." : "Selected occurrence: "+boundedEditorText(selected,limit:160)).font(.lexiconLong(15))
+            Button("Find exact dictionary senses"){session.searched=true;session.chosenId="";session.replacement="";session.status=""}
+                .buttonStyle(.borderedProminent).disabled(selected.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || selected.utf16.count>160 || !languages.contains{$0.code==session.language})
+            if session.searched {
+                let matches=entries
+                if matches.isEmpty{Text("No exact dictionary entry for this selection in the chosen language.").font(.lexiconLong(15))}
+                ForEach(Array(matches.prefix(64))){entry in
+                    Button{session.chosenId=entry.id;session.replacement=""} label:{
+                        VStack(alignment:.leading,spacing:5){
+                            Text(entry.word+" · "+entry.partOfSpeechLabel).font(.lexiconDisplay(18))
+                            Text(entry.definitions.first ?? "Meaning not recorded").font(.lexiconLong(15))
+                            if session.chosenId==entry.id{Text("Selected sense record").foregroundStyle(p.accent)}
+                        }.frame(maxWidth:.infinity,alignment:.leading)
+                    }.buttonStyle(.bordered)
+                }
+                if chosen != nil {
+                    Text("Recorded synonyms").font(.lexiconDisplay(23))
+                    let options=synonyms
+                    if options.isEmpty{Text("No synonyms are recorded for this entry.").font(.lexiconLong(15))}
+                    ForEach(Array(options.prefix(100)),id:\.self){candidate in
+                        Button(session.replacement==candidate ? "✓ "+candidate : candidate){session.replacement=candidate;session.status=""}
+                    }
+                    if options.count>100{Text("Showing the first 100 recorded alternatives.").font(.lexiconLong(14))}
+                }
+            }
+            if let proposed=preview {
+                Text("Proposed working copy").font(.lexiconDisplay(22))
+                Text(proposed).font(.lexiconLong(17)).textSelection(.enabled)
+                Text("Only the selected occurrence changes. Review grammar, capitalization and meaning before applying.").font(.lexiconLong(14))
+                Button("Apply to working copy"){
+                    session.undo=Array((session.undo+[session.text]).suffix(24))
+                    let location=session.selection.location
+                    let count=session.replacement.utf16.count
+                    session.text=proposed;session.selection=NSRange(location:location,length:count)
+                    reset();session.status="Replacement applied to this working copy only."
+                }.buttonStyle(.borderedProminent).disabled(proposed.utf16.count>16000)
+            }
+            Button("Undo last applied replacement"){
+                if let previous=session.undo.popLast(){session.text=previous;session.selection=NSRange(location:0,length:0);reset()}
+            }.buttonStyle(.bordered).disabled(session.undo.isEmpty)
+            Button("Copy working passage"){UIPasteboard.general.string=session.text;session.status="Working copy copied."}.buttonStyle(.bordered).disabled(session.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            Button("Open as a separate manuscript"){
+                persist();vm.openChild(ChildPage(kind:.draftEditor,key:session.text,sourceCode:session.language))
+            }.buttonStyle(.borderedProminent).disabled(session.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            if !session.status.isEmpty{Text(session.status).font(.lexiconLong(14))}
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .onAppear{
+                guard !restored else{return}
+                if let previous=vm.vocabularyRevisionSession(for:pageId){session=previous}
+                restored=true
+            }.onChange(of:session){_ in if restored{persist()}}
     }
 }

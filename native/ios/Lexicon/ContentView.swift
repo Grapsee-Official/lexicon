@@ -397,6 +397,7 @@ private struct ChildReadingScreen: View {
             case 4: return "Email & Professional Replies"
             case 5: return "Social & Message Composer"
             case 6: return "Creative Writing Desk"
+            case 7: return "Vocabulary Revision"
             default: return "Writing Studio"
             }
         case .draftEditor: return "Draft Editor"
@@ -682,6 +683,7 @@ private struct ChildReadingScreen: View {
             else { ReadingLibraryForm(route: page) }
         case .writingStudio:
             if page.index == 0 { WritingStudioDesk() }
+            else if page.index == 7 { VocabularyRevisionForm(page:page,pageId:pageId) }
             else if (4...6).contains(page.index) { GuidedWritingForm(route: page,pageId: pageId) }
             else { WritingRevisionForm(page: page,pageId: pageId) }
         case .draftEditor: WritingDraftForm(route: page,pageId: pageId)

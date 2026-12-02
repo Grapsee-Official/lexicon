@@ -217,6 +217,7 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
         listOf(1 to "Review tone",2 to "Check punctuation and spacing",3 to "Explore clearer wording").forEach { (index,label) ->
             OutlinedButton(enabled = field.text.isNotBlank() && language == "en",onClick = { inspect(index) },modifier = Modifier.fillMaxWidth()) { Text(label) }
         }
+        OutlinedButton(enabled = field.text.isNotBlank(),onClick = { inspect(7) },modifier = Modifier.fillMaxWidth()) { Text("Find dictionary alternatives") }
         ChildParagraph("Editorial tools create separate suggestions. They never overwrite this manuscript automatically.",ink)
         Text("Keep or carry your words",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
         OutlinedButton(enabled = field.text.isNotBlank(),onClick = {
@@ -457,7 +458,12 @@ internal fun WritingRevisionForm(vm: LexiconViewModel, page: ChildPage, ink: Col
             if (style in setOf("Confident","Persuasive","Expressive")) ChildParagraph("This intention provides a writing guide only; no automated transformation is available.",ink)
         }
         if (page.index == 2) ChildParagraph("Checks include common auxiliary-verb and comparison errors, pronoun case, spacing and repetition. Quoted text and fenced code are protected; every suggestion still needs judgement.",ink)
-        if (page.index == 3) ChildParagraph("The rules compare fixed phrases, not entire sentence meanings. Review each alternative in its context.",ink)
+        if (page.index == 3) {
+            ChildParagraph("The rules compare fixed phrases, not entire sentence meanings. Review each alternative in its context.",ink)
+            OutlinedButton(enabled = original.isNotBlank(),onClick = {
+                vm.openChild(ChildPage(ChildKind.WRITING_STUDIO,original,7,sourceCode = page.sourceCode ?: "en"))
+            },modifier = Modifier.fillMaxWidth()) { Text("Explore recorded synonyms in this passage") }
+        }
         Button(enabled = original.isNotBlank() && english,onClick = { reset(); submitted = true },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Examine manuscript") }
         if (submitted) {
             Text("Editorial annotations",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
@@ -789,5 +795,87 @@ private fun WritingDeskAction(title: String, detail: String, ink: Color, accent:
             Text(title,color = ink,fontFamily = DisplayFontFamily,fontSize = 19.sp)
             Text(detail,color = ink.copy(alpha = .78f),fontFamily = LongFontFamily,fontSize = 13.sp)
         }
+    }
+}
+
+
+@Composable
+internal fun VocabularyRevisionForm(vm:LexiconViewModel,page:ChildPage,ink:Color,accent:Color,card:Color,rule:Color) {
+    val state by vm.uiState.collectAsState()
+    val clipboard=LocalClipboardManager.current
+    val languages=remember(state.catalogInfo) {
+        (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) } + listOf(StudioLanguage("en","English")) +
+            LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) }).distinctBy { it.code }.sortedBy { it.name }
+    }
+    var field by rememberSaveable(stateSaver=TextFieldValue.Saver) { mutableStateOf(TextFieldValue(draftPrefix(page.key,DRAFT_LIMIT))) }
+    var language by rememberSaveable { mutableStateOf(page.sourceCode.orEmpty().ifBlank{"en"}) }
+    var searched by rememberSaveable { mutableStateOf(false) }
+    var chosenId by rememberSaveable { mutableStateOf("") }
+    var replacement by rememberSaveable { mutableStateOf("") }
+    var status by rememberSaveable { mutableStateOf("") }
+    var undo by remember { mutableStateOf(listOf<TextFieldValue>()) }
+    val start=minOf(field.selection.start,field.selection.end).coerceIn(0,field.text.length)
+    val end=maxOf(field.selection.start,field.selection.end).coerceIn(start,field.text.length)
+    val selection=field.text.substring(start,end)
+    val languageName=languages.firstOrNull { it.code==language }?.name
+    val entries=remember(searched,selection,languageName,state.catalogInfo) {
+        if(searched && selection.isNotBlank() && selection.length<=160 && languageName!=null)
+            vm.translationEntries(selection.trim(),languageName) else emptyList()
+    }
+    val chosen=entries.firstOrNull { it.id==chosenId }
+    val synonyms=chosen?.synonyms.orEmpty().filter { it.isNotBlank() && !it.equals(selection.trim(),true) && it.length<=160 }.distinct()
+    val preview=if(chosen!=null && replacement in synonyms) field.text.replaceRange(start,end,replacement) else null
+    fun reset(){searched=false;chosenId="";replacement="";status=""}
+    Column(Modifier.fillMaxWidth().padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(TranslationMotif.meaningBranches,accent,card)
+        Text("THE THESAURUS MARGIN",color=accent,fontFamily=DisplayFontFamily,fontSize=12.sp,letterSpacing=1.3.sp)
+        ChildParagraph("Select an exact occurrence in this working copy, choose its recorded dictionary sense and inspect its synonyms. A related word is not necessarily a valid replacement in every sentence.",ink)
+        StudioLanguagePicker("Language",languageName ?: "Choose language",languages,"",ink,accent){language=it;reset()}
+        OutlinedTextField(field,{value->
+            if(value.text.length<=DRAFT_LIMIT){
+                if(value.text!=field.text || value.selection!=field.selection) reset()
+                field=value
+            }else status="Choose a passage of up to 16,000 text units."
+        },label={Text("Working passage")},modifier=Modifier.fillMaxWidth(),minLines=5,maxLines=14,
+            textStyle=TextStyle(fontFamily=LongFontFamily,fontSize=18.sp,color=ink))
+        if(selection.isBlank()) ChildParagraph("Touch and hold a word or phrase to select an occurrence.",ink)
+        else ChildParagraph("Selected occurrence: "+selection.take(160),ink)
+        Button(enabled=selection.isNotBlank() && selection.length<=160 && languageName!=null,onClick={
+            searched=true;chosenId="";replacement="";status=""
+        },modifier=Modifier.fillMaxWidth()){Text("Find exact dictionary senses")}
+        if(searched){
+            if(entries.isEmpty()) ChildParagraph("No exact dictionary entry for this selection in the chosen language.",ink)
+            entries.take(64).forEach { entry ->
+                OutlinedButton(onClick={chosenId=entry.id;replacement=""},modifier=Modifier.fillMaxWidth()){
+                    Column(Modifier.fillMaxWidth()){
+                        Text(entry.word+" · "+entry.partOfSpeechLabel,color=ink,fontFamily=DisplayFontFamily,fontSize=18.sp)
+                        ChildParagraph(entry.definitions.firstOrNull()?:"Meaning not recorded",ink)
+                        if(chosenId==entry.id) Text("Selected sense record",color=accent,fontSize=12.sp)
+                    }
+                }
+            }
+            if(chosen!=null){
+                Text("Recorded synonyms",color=ink,fontFamily=DisplayFontFamily,fontSize=23.sp)
+                if(synonyms.isEmpty()) ChildParagraph("No synonyms are recorded for this entry.",ink)
+                synonyms.take(100).forEach { candidate ->
+                    TextButton(onClick={replacement=candidate;status=""}){Text(if(replacement==candidate)"✓ "+candidate else candidate)}
+                }
+                if(synonyms.size>100) ChildParagraph("Showing the first 100 recorded alternatives.",ink)
+            }
+        }
+        preview?.let { text ->
+            Text("Proposed working copy",color=ink,fontFamily=DisplayFontFamily,fontSize=22.sp)
+            SelectionContainer{ChildParagraph(text,ink)}
+            ChildParagraph("Only the selected occurrence changes. Review grammar, capitalization and meaning before applying.",ink)
+            Button(enabled=text.length<=DRAFT_LIMIT,onClick={
+                undo=(undo+field).takeLast(24)
+                field=TextFieldValue(text,TextRange(start,start+replacement.length))
+                reset();status="Replacement applied to this working copy only."
+            },modifier=Modifier.fillMaxWidth()){Text("Apply to working copy")}
+        }
+        OutlinedButton(enabled=undo.isNotEmpty(),onClick={field=undo.last();undo=undo.dropLast(1);reset()},modifier=Modifier.fillMaxWidth()){Text("Undo last applied replacement")}
+        OutlinedButton(enabled=field.text.isNotBlank(),onClick={clipboard.setText(AnnotatedString(field.text));status="Working copy copied."},modifier=Modifier.fillMaxWidth()){Text("Copy working passage")}
+        Button(enabled=field.text.isNotBlank(),onClick={vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR,field.text,sourceCode=language))},modifier=Modifier.fillMaxWidth()){Text("Open as a separate manuscript")}
+        if(status.isNotBlank()) ChildParagraph(status,ink)
     }
 }

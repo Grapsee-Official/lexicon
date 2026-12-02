@@ -293,6 +293,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             4 -> "Email & Professional Replies"
             5 -> "Social & Message Composer"
             6 -> "Creative Writing Desk"
+            7 -> "Vocabulary Revision"
             else -> "Writing Studio"
         }
         ChildKind.DRAFT_EDITOR -> "Draft Editor"
@@ -1021,7 +1022,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     else -> ReadingLibraryForm(vm, page, ink, accent, card, rule)
                 }
             }
-            ChildKind.WRITING_STUDIO -> if (page.index in 4..6) {
+            ChildKind.WRITING_STUDIO -> if (page.index == 7) {
+                item { VocabularyRevisionForm(vm,page,ink,accent,card,rule) }
+            } else if (page.index in 4..6) {
                 item { GuidedWritingForm(vm, page, ink, accent, card, rule) }
             } else if (page.index != 0) {
                 item { WritingRevisionForm(vm, page, ink, accent, card, rule) }
