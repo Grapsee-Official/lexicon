@@ -5,6 +5,9 @@ import AVFoundation
 import UniformTypeIdentifiers
 import Vision
 import ImageIO
+#if canImport(Translation)
+import Translation
+#endif
 
 struct TranslationStudioForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
@@ -111,6 +114,10 @@ struct TranslationStudioForm: View {
                     .accessibilityIdentifier("studio-translate")
                 Text("Dictionary equivalents, not automatic sentence translation.")
                     .font(.lexiconLong(13)).foregroundStyle(p.mutedForeground)
+                Button("Translate a passage on device") {
+                    vm.rememberStudioSession(session, for: pageId)
+                    vm.openChild(ChildPage(kind: .translationStudio, key: session.draft, index: 9, sourceCode: session.source, targetCode: session.target))
+                }.buttonStyle(.bordered)
             }
             if !session.submitted.isEmpty {
                 Text("From the dictionary").font(.lexiconDisplay(22))
@@ -769,11 +776,15 @@ private struct ScanReviewForm: View {
             }
             if lines.count > shown { Button("More lines") { shown += 12 } }
             Text("Keep or explore").font(.lexiconDisplay(22))
-            Text("Use a selected dictionary word or recorded phrase of up to 512 text units. Complete sentence translation is not yet available.").font(.lexiconLong(15))
+            Text("Look up a word or recorded phrase of up to 512 text units, or translate a passage using the device translator.").font(.lexiconLong(15))
             Button("Explore selected text in Translation Studio") {
                 persist()
                 vm.openChild(ChildPage(kind: .translationStudio, key: passage, sourceCode: edit.source))
             }.buttonStyle(.borderedProminent).disabled(passage.isEmpty || passage.utf16.count > 512).accessibilityIdentifier("scan-translate")
+            Button("Translate selected passage on device") {
+                persist()
+                vm.openChild(ChildPage(kind: .translationStudio, key: passage, index: 9, sourceCode: edit.source))
+            }.buttonStyle(.bordered).disabled(passage.isEmpty)
             Button("Keep reviewed manuscript in Notes") {
                 persist()
                 let note = vm.addNote(category: .personal, title: "Scanned manuscript · " + language, body: edit.text)
@@ -1415,7 +1426,8 @@ private struct ManuscriptAnnotations: View {
             if document.target.isEmpty {
                 Text("Choose a destination language on the acquisition shelf before attaching a translation.").font(.lexiconLong(15))
             } else {
-                Text("Attach your own verified translation in " + targetName + ". Lexora does not generate or certify the passage.").font(.lexiconLong(15))
+                Text("Attach reviewed text in " + targetName + ". Machine translations need review before you keep them.").font(.lexiconLong(15))
+                Button("Translate this leaf on device") { vm.openChild(ChildPage(kind: .translationStudio, key: document.sections[position], index: 9, sourceCode: document.source, targetCode: document.target)) }.buttonStyle(.bordered)
                 TextEditor(text: $translation).font(.lexiconLong(17)).scrollContentBackground(.hidden)
                     .frame(minHeight: 160).padding(6).background(p.card, in: RoundedRectangle(cornerRadius: 10))
                     .accessibilityLabel("Translation for this leaf").onChange(of: translation) { value in
@@ -1466,7 +1478,7 @@ struct TranslationHistoryItem: Codable, Identifiable {
         guard let data = UserDefaults.standard.data(forKey: storageKey),
               let items = try? JSONDecoder().decode([Self].self, from: data) else { return [] }
         var seen = Set<String>()
-        return Array(items.filter { !$0.wordId.isEmpty && ["Word","Correspondence","Manuscript"].contains($0.recordKind) && seen.insert($0.id).inserted }.prefix(100))
+        return Array(items.filter { !$0.wordId.isEmpty && ["Word","Correspondence","Manuscript","Passage"].contains($0.recordKind) && seen.insert($0.id).inserted }.prefix(100))
     }
     static func save(_ items: [Self]) {
         if let data = try? JSONEncoder().encode(Array(items.prefix(100))) {
@@ -1520,7 +1532,7 @@ struct TranslationHistoryForm: View {
             TextField("Search the archive", text: $query).textFieldStyle(.roundedBorder)
                 .onChange(of: query) { value in if value.count > 256 { query = String(value.prefix(256)) } }
             Picker("Record type",selection: $kind) {
-                ForEach(["All records","Word","Correspondence","Manuscript"],id: \.self) { Text($0).tag($0) }
+                ForEach(["All records","Word","Correspondence","Manuscript","Passage"],id: \.self) { Text($0).tag($0) }
             }.pickerStyle(.menu)
             Picker("Language pair",selection: $pair) {
                 ForEach(["All language pairs"] + pairs,id: \.self) { Text($0).tag($0) }
@@ -1630,6 +1642,7 @@ struct SelectedTextCompanionForm: View {
                 persist()
                 vm.openChild(ChildPage(kind: .translationStudio,key: term,sourceCode: session.source))
             }.buttonStyle(.borderedProminent).disabled(term.isEmpty || term.utf16.count > 512)
+            Button("Translate passage on device") { vm.openChild(ChildPage(kind: .translationStudio, key: term, index: 9)) }.buttonStyle(.bordered).disabled(term.isEmpty)
             if term.utf16.count > 512 { Text("Select a shorter word or phrase within the passage for dictionary translation.").font(.lexiconLong(15)) }
             ForEach(["Definitions","Synonyms","Pronunciation"],id: \.self) { action in
                 Button(action) { session.mode = action; limit = 12; status = "" }
@@ -2574,3 +2587,146 @@ struct TranslationWorkshopArtwork: View {
         .accessibilityHidden(true)
     }
 }
+
+
+struct DevicePassageTranslationPage: View {
+    let route: ChildPage
+    var body: some View {
+        #if canImport(Translation)
+        if #available(iOS 18.0, *) { DevicePassageTranslationForm(route: route) }
+        else { Text("Passage translation requires iOS 18 or newer. Recorded dictionary equivalents remain available.").font(.lexiconLong(16)) }
+        #else
+        Text("This build does not include the system Translation framework. Recorded dictionary equivalents remain available.").font(.lexiconLong(16))
+        #endif
+    }
+}
+
+#if canImport(Translation)
+@available(iOS 18.0, *)
+private struct DevicePassageTranslationForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    let route: ChildPage
+    @State private var draft: String
+    @State private var source: String
+    @State private var target: String
+    @State private var result = ""
+    @State private var message = ""
+    @State private var availability: LanguageAvailability.Status?
+    @State private var refresh = 0
+    @State private var configuration: TranslationSession.Configuration?
+    @State private var operation: Operation?
+    private struct Operation {
+        let id = UUID()
+        let source: String
+        let target: String
+        let text: String
+        let prepare: Bool
+    }
+
+    init(route: ChildPage) {
+        self.route = route
+        _draft = State(initialValue: String(route.key.prefix(4096)))
+        _source = State(initialValue: route.sourceCode ?? "")
+        _target = State(initialValue: route.targetCode ?? "")
+    }
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var languages: [StudioLanguage] {
+        var seen = Set<String>()
+        return ([StudioLanguage(code: "en", name: "English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code: $0.1, name: $0.0) })
+            .filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
+    }
+    private func name(_ code: String) -> String { languages.first { $0.code == code }?.name ?? code }
+    private var valid: Bool { !source.isEmpty && !target.isEmpty && source != target }
+    private var installed: Bool { if case .installed? = availability { return true }; return false }
+    private var downloadable: Bool { if case .supported? = availability { return true }; return false }
+    private var pairKey: String { source + "|" + target + "|" + String(refresh) }
+    private func reset() { result = ""; message = ""; availability = nil }
+    private func start(prepare: Bool) {
+        guard operation == nil, valid else { return }
+        message = ""; result = ""
+        operation = Operation(source: source, target: target, text: draft, prepare: prepare)
+        configuration = TranslationSession.Configuration(source: Locale.Language(identifier: source), target: Locale.Language(identifier: target))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TranslationWorkshopArtwork(motif: .notes)
+            Text("Machine translation uses Apple's system Translation framework. It is separate from recorded dictionary meanings.").font(.lexiconLong(15))
+            Group {
+                Picker("Original language", selection: $source) {
+                    Text("Choose language").tag("")
+                    ForEach(languages, id: \.code) { Text($0.name).tag($0.code) }
+                }
+                Picker("Destination language", selection: $target) {
+                    Text("Choose language").tag("")
+                    ForEach(languages, id: \.code) { Text($0.name).tag($0.code) }
+                }
+                Button("Swap languages") { let old = source; source = target; target = old; reset() }.buttonStyle(.bordered).disabled(!valid)
+                TextEditor(text: $draft)
+                    .font(.lexiconLong(17)).scrollContentBackground(.hidden)
+                    .frame(minHeight: 160).padding(6).background(p.card, in: RoundedRectangle(cornerRadius: 10))
+                    .accessibilityLabel("Original passage")
+                Text("\(draft.count) / 4096 characters").font(.lexiconBody(13))
+            }.disabled(operation != nil)
+            if route.key.count > 4096 { Text("Only the first 4096 characters were brought to this desk.").font(.lexiconLong(14)) }
+            Text(!valid ? "Choose two different languages." : installed ? "Installed on-device language pair is available." : downloadable ? "This pair needs language resources. Prepare it using Apple's system download prompt." : availability == nil ? "Checking system translation resources…" : "This language pair is not supported by the device translator.").font(.lexiconLong(15))
+            if operation != nil {
+                ProgressView()
+                Button("Cancel") { operation = nil; configuration = nil; message = "Translation cancelled."; refresh += 1 }.buttonStyle(.bordered)
+            } else {
+                if downloadable { Button("Prepare languages") { start(prepare: true) }.buttonStyle(.borderedProminent) }
+                Button("Translate on device") { start(prepare: false) }.buttonStyle(.borderedProminent)
+                    .disabled(!installed || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if valid { Button("Check availability again") { refresh += 1 } }
+            }
+            if !message.isEmpty { Text(message).font(.lexiconLong(14)) }
+            if !result.isEmpty && operation == nil {
+                Text("Machine translation · " + name(target)).font(.lexiconDisplay(22))
+                Text(result).font(.lexiconLong(17)).textSelection(.enabled)
+                Text("Review the meaning before sharing or attaching this translation.").font(.lexiconLong(14))
+                Button("Copy translation") { UIPasteboard.general.string = result; message = "Translation copied." }.buttonStyle(.bordered)
+                ShareLink(item: result).buttonStyle(.bordered)
+                Button("Keep in my notebook") {
+                    let note = vm.addNote(category: .personal, title: "Passage · " + name(source) + " → " + name(target),
+                        body: "Original:\n" + draft + "\n\nMachine translation (Apple on-device):\n" + result)
+                    TranslationHistoryItem.append(.init(wordId: note.id, original: draft, translationId: "device-passage", language: name(target), translated: result, date: Date(), source: name(source), kind: "Passage", saved: true), explicit: true)
+                    vm.openChild(ChildPage(kind: .note, key: note.id))
+                }.buttonStyle(.borderedProminent)
+            }
+        }.foregroundStyle(p.foreground).padding(.horizontal, 18)
+        .onChange(of: source) { _ in reset() }
+        .onChange(of: target) { _ in reset() }
+        .onChange(of: draft) { value in if value.count > 4096 { draft = String(value.prefix(4096)) }; result = ""; message = "" }
+        .task(id: pairKey) {
+            availability = nil
+            guard valid else { return }
+            let status = await LanguageAvailability().status(from: Locale.Language(identifier: source), to: Locale.Language(identifier: target))
+            if !Task.isCancelled { availability = status }
+        }
+        .translationTask(configuration) { session in
+            guard let request = operation else { return }
+            do {
+                if request.prepare {
+                    try await session.prepareTranslation()
+                    if operation?.id == request.id && !Task.isCancelled { message = "Language preparation finished. Checking availability." }
+                } else {
+                    let status = await LanguageAvailability().status(from: Locale.Language(identifier: request.source), to: Locale.Language(identifier: request.target))
+                    guard operation?.id == request.id && !Task.isCancelled else { return }
+                    if case .installed = status {
+                        let response = try await session.translate(request.text)
+                        if operation?.id == request.id && !Task.isCancelled {
+                            if response.targetText.isEmpty || response.targetText.count > 16384 { message = "No usable translation was returned." }
+                            else { result = response.targetText }
+                        }
+                    } else { message = "Prepare this language pair before translating." }
+                }
+            } catch {
+                if operation?.id == request.id && !Task.isCancelled { message = "The system translator could not finish this request." }
+            }
+            if operation?.id == request.id { operation = nil; configuration = nil; refresh += 1 }
+        }
+        .onDisappear { operation = nil; configuration = nil }
+    }
+}
+#endif

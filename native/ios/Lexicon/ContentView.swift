@@ -405,6 +405,7 @@ private struct ChildReadingScreen: View {
             case 3: return "Document Translation Import"
             case 7: return "Bilingual Document Reader"
             case 8: return "Manuscript Annotations"
+            case 9: return "Passage Translation"
             case 4: return "Translation History"
             case 5: return "Selected Text Companion"
             case 6: return "Share to Lexora"
@@ -437,6 +438,7 @@ private struct ChildReadingScreen: View {
             if page.index == 3 { return "A private shelf for your manuscripts" }
             if page.index == 7 { return "Read the original at your own pace" }
             if page.index == 8 { return "Notes and translations for this leaf" }
+            if page.index == 9 { return "A passage in another language, on your device" }
             if page.index == 4 { return "Your recent offline word translations" }
             if page.index == 5 { return "Look up or keep a selection" }
             if page.index == 6 { return "Read, translate, or save pasted text" }
@@ -522,6 +524,7 @@ private struct ChildReadingScreen: View {
             case 6: return "ill-hero-notes"
             case 7: return "ill-open-book-meadow"
             case 8: return "ill-col-notes"
+            case 9: return "ill-open-book-meadow"
             default: return "ill-hero-cottage"
             }
         case .translation: return page.index == 0 ? "ill-open-book-meadow" : page.index == 1 ? "ill-exp-etymology" : "ill-hero-books"
@@ -680,6 +683,7 @@ private struct ChildReadingScreen: View {
         case .translationStudio:
             if page.index == 0 { TranslationStudioForm(initialText: page.key, pageId: pageId, initialSource: page.sourceCode) }
             else if page.index == 3 { DocumentTranslationForm(route: page) }
+            else if page.index == 9 { DevicePassageTranslationPage(route: page) }
             else if (7...8).contains(page.index) { BilingualDocumentReader(route: page) }
             else if page.index == 4 { TranslationHistoryForm() }
             else if page.index == 6 { ShareInboxForm(route: page,pageId: pageId) }

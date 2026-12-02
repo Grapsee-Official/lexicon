@@ -224,6 +224,7 @@ struct ChildPage: Hashable {
     var sourceCode: String? = nil
     var inputTruncated = false
     var shareKind: String? = nil
+    var targetCode: String? = nil
 }
 extension WordEntry {
     func sectionItems(_ section: String) -> [String] {

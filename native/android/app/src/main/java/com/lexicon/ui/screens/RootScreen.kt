@@ -298,6 +298,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             3 -> "Document Translation Import"
             7 -> "Bilingual Document Reader"
             8 -> "Manuscript Annotations"
+            9 -> "Passage Translation"
             4 -> "Translation History"
             5 -> "Selected Text Companion"
             6 -> "Share to Lexora"
@@ -332,6 +333,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             3 -> "A private shelf for your manuscripts"
             7 -> "Read the original at your own pace"
             8 -> "Notes and translations for this leaf"
+            9 -> "A passage in another language, on your device"
             4 -> "Your recent offline word translations"
             5 -> "Look up or keep a selection"
             6 -> "Read, translate, or save shared text"
@@ -410,6 +412,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             6 -> "ill_hero_notes"
             7 -> "ill_open_book_meadow"
             8 -> "ill_col_notes"
+            9 -> "ill_open_book_meadow"
             else -> "ill_hero_cottage"
         }
         ChildKind.TRANSLATION -> when (page.index) {
@@ -947,6 +950,8 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 item { TranslationHistoryForm(vm, ink, accent, card, rule) }
             } else if (page.index == 3) {
                 item { DocumentTranslationForm(vm, page, ink, accent, card, rule) }
+            } else if (page.index == 9) {
+                item { DevicePassageTranslationForm(vm, page, ink, accent, card, rule) }
             } else if (page.index in 7..8) {
                 item { BilingualDocumentReader(vm, page, ink, accent, card, rule) }
             } else if (page.index != 0) {

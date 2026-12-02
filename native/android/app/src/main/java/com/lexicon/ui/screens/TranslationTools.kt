@@ -206,6 +206,7 @@ internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, in
             Button(onClick = { submitted = draft.trim() }, enabled = draft.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("studio-translate")) { Text("Find translations") }
             Text("Dictionary equivalents, not automatic sentence translation.", color = accent, fontFamily = LongFontFamily, fontSize = 13.sp)
+            OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, draft, 9, sourceCode = source, targetCode = target)) }, modifier = Modifier.fillMaxWidth()) { Text("Translate a passage on device") }
         }
         if (submitted.isNotEmpty()) {
             Text("From the dictionary", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
@@ -754,10 +755,11 @@ private fun ScanReviewForm(vm: LexiconViewModel, draft: ScanDraft, ink: Color, a
         }
         if (original.size > shown) TextButton(onClick = { shown += 12 }) { Text("More lines") }
         Text("Keep or explore", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
-        ChildParagraph("Use a selected dictionary word or recorded phrase of up to 512 text units. Complete sentence translation is not yet available.", ink)
+        ChildParagraph("Look up a word or recorded phrase of up to 512 text units, or translate a passage using the device translator.", ink)
         Button(enabled = passage.isNotBlank() && passage.length <= 512, onClick = {
             vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = passage, sourceCode = source))
         }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scan-translate")) { Text("Explore selected text in Translation Studio") }
+        OutlinedButton(enabled = passage.isNotBlank(), onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, passage, 9, sourceCode = source)) }, modifier = Modifier.fillMaxWidth()) { Text("Translate selected passage on device") }
         OutlinedButton(enabled = field.text.isNotBlank(), onClick = {
             vm.addNote(NoteCategory.PERSONAL, "Scanned manuscript · " + language, field.text).let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
         }, modifier = Modifier.fillMaxWidth()) { Text("Keep reviewed manuscript in Notes") }
@@ -1251,7 +1253,8 @@ private fun ManuscriptAnnotations(vm: LexiconViewModel, doc: TranslationManuscri
         Text("Supplied translation", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
         if (doc.target.isBlank()) ChildParagraph("Choose a destination language on the acquisition shelf before attaching a translation.", ink)
         else {
-            ChildParagraph("Attach your own verified translation in " + targetName + ". Lexora does not generate or certify the passage.", ink)
+            ChildParagraph("Attach reviewed text in " + targetName + ". Machine translations need review before you keep them.", ink)
+            OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, doc.sections[position], 9, sourceCode = doc.source, targetCode = doc.target)) }, modifier = Modifier.fillMaxWidth()) { Text("Translate this leaf on device") }
             OutlinedTextField(translation, { translation = it.take(8192); message = "" }, label = { Text("Translation for this leaf") },
                 modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 12)
             TextButton(onClick = { clipboard.getText()?.text?.let { translation = it.take(8192); message = "" } }) { Text("Paste translation") }
@@ -1297,7 +1300,7 @@ internal fun readTranslationHistory(preferences: android.content.SharedPreferenc
                 it.optString("language"), it.optString("translated"), it.optLong("date"), it.optString("source"),
                 it.optString("kind","Word"), it.optBoolean("saved",false))
         }
-    }.filter { it.wordId.isNotBlank() && it.kind in setOf("Word","Correspondence","Manuscript") }.distinctBy { it.identity }
+    }.filter { it.wordId.isNotBlank() && it.kind in setOf("Word","Correspondence","Manuscript","Passage") }.distinctBy { it.identity }
 }
 
 internal fun writeTranslationHistory(preferences: android.content.SharedPreferences, history: List<TranslationHistoryItem>) {
@@ -1352,7 +1355,7 @@ internal fun TranslationHistoryForm(vm: LexiconViewModel, ink: Color, accent: Co
         Text("THE CORRESPONDENCE ARCHIVE", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.4.sp)
         ChildParagraph("Find words you have explored and manuscripts or letters you explicitly kept. Saved notes remain separate from this index.", ink)
         OutlinedTextField(query, { query = it.take(256) }, label = { Text("Search the archive") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        StudioLanguagePicker("Record type", kind, listOf("Word","Correspondence","Manuscript").map { StudioLanguage(it,it) },
+        StudioLanguagePicker("Record type", kind, listOf("Word","Correspondence","Manuscript","Passage").map { StudioLanguage(it,it) },
             "",ink,accent) { kind = it }
         TextButton(onClick = { kind = "All records" }) { Text("All records") }
         StudioLanguagePicker("Language pair", pair, pairs.map { StudioLanguage(it,it) }, "All language pairs", ink, accent) {
@@ -1478,6 +1481,7 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
         Button(enabled = term.isNotBlank() && term.length <= 512,onClick = {
             vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = term,sourceCode = source))
         },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Translate a word or recorded phrase") }
+        OutlinedButton(enabled = term.isNotBlank(), onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, term, 9)) }, modifier = Modifier.fillMaxWidth()) { Text("Translate passage on device") }
         if (term.length > 512) ChildParagraph("Select a shorter word or phrase within the passage for dictionary translation.",ink)
         listOf("Definitions","Synonyms","Pronunciation").forEach { action ->
             OutlinedButton(enabled = term.isNotBlank() && term.length <= 512,onClick = { mode = action; limit = 12; status = "" },
