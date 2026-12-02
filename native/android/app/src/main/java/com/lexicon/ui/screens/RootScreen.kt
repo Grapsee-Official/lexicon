@@ -815,25 +815,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 if (list == null) item { ChildParagraph("This list no longer exists.", ink) }
                 else if (index >= list.wordIds.size) item { ChildParagraph("All words learned. Return to your list to revisit them.", ink) }
                 else if (entry == null) item { ChildParagraph("The next word is unavailable in the offline dictionary.", ink) }
-                else item(key = "practice-" + index) {
-                    var revealed by rememberSaveable(list.id, index) { mutableStateOf(false) }
-                    Column(Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                        .background(card).border(1.dp, rule, RoundedCornerShape(18.dp)).padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text("Word " + (index + 1) + " of " + list.wordIds.size, color = accent, fontFamily = LongFontFamily, fontSize = 13.sp)
-                        Text(entry.word, color = ink, fontFamily = DisplayFontFamily, fontSize = 30.sp)
-                        OutlinedButton(onClick = { vm.pronounce(entry.word, entry.language) }) { Text("Pronounce") }
-                        if (revealed) {
-                            entry.definitions.forEach { Text(it, color = ink, fontFamily = LongFontFamily, fontSize = 17.sp) }
-                            Button(onClick = {
-                                if (revealed && vm.uiState.value.studyLists.firstOrNull { it.id == list.id }?.completedWords == index) {
-                                    revealed = false; vm.advanceStudyList(list.id)
-                                }
-                            }) { Text("Mark learned & continue") }
-                            OutlinedButton(onClick = { vm.openWord(entry) }) { Text("Read word profile") }
-                        } else Button(onClick = { revealed = true }) { Text("Reveal meaning") }
-                    }
-                }
+                else item(key = "practice-" + index) { FirstPracticeLeaf(vm,list,entry,ink,accent,card,rule) }
             }
             ChildKind.TEMPLATE -> {
                 if (template == null) item { ChildParagraph("This template is no longer available.", ink) }

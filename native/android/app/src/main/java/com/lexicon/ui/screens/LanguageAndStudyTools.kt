@@ -8,6 +8,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
 import com.lexicon.DailyWordReminder
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import com.lexicon.data.WordEntry
+import com.lexicon.ui.theme.LongFontFamily
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -152,6 +159,84 @@ internal fun WordBuilderForm(vm:LexiconViewModel, initial:String, ink:Color,acce
                 TextButton(onClick = { base = term; prefix = ""; suffix = ""; submitted = term }) { Text(term + " · check dictionary") }
             }
         }
+    }
+}
+
+// Independent word-level review journal. Legacy ordered list progress is not a mastery score.
+internal data class RecallRecord(val attempts:Int,val recalled:Int,val interval:Int,val due:Long,val last:Long)
+internal class RecallJournal(context:android.content.Context) {
+    private val prefs = context.getSharedPreferences("learning_recall",android.content.Context.MODE_PRIVATE)
+    fun record(id:String):RecallRecord? = prefs.getString("word:"+id,null)?.let { encoded ->
+        runCatching {
+            val fields = encoded.split("|")
+            RecallRecord(fields[0].toInt(),fields[1].toInt(),fields[2].toInt(),fields[3].toLong(),fields[4].toLong())
+        }.getOrNull()?.takeIf { it.attempts > 0 && it.recalled in 0..it.attempts && it.interval in 0..90 }
+    }
+    fun rate(id:String,rating:Int):Boolean {
+        if (rating !in 0..2) return false
+        val prior = record(id)
+        val now = System.currentTimeMillis()
+        val interval = when(rating) {
+            0 -> 0
+            1 -> 1
+            else -> if ((prior?.interval ?: 0) < 1) 3 else ((prior?.interval ?: 1)*2).coerceAtMost(90)
+        }
+        val next = RecallRecord(((prior?.attempts ?: 0).coerceAtMost(999999))+1,
+            ((prior?.recalled ?: 0).coerceAtMost(999999)) + if (rating == 2) 1 else 0,
+            interval,now + if (rating == 0) 600_000L else interval*86_400_000L,now)
+        return prefs.edit().putString("word:"+id,listOf(next.attempts,next.recalled,next.interval,next.due,next.last).joinToString("|")).commit()
+    }
+    fun due(id:String,now:Long = System.currentTimeMillis()):Boolean = record(id)?.due?.let { it <= now } ?: true
+}
+
+@Composable
+internal fun RecallLeaf(vm:LexiconViewModel,entry:WordEntry,ink:Color,accent:Color,card:Color,rule:Color,
+                        onRating:(Int)->Boolean) {
+    var revealed by rememberSaveable(entry.id) { mutableStateOf(false) }
+    var error by rememberSaveable(entry.id) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("A LEAF FOR REMEMBRANCE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+        Text(entry.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 34.sp)
+        ChildParagraph(entry.language + " · " + entry.partOfSpeechLabel,ink)
+        TextButton(onClick = { vm.pronounce(entry.word,entry.language) }) { Text("Listen") }
+        if (!revealed) {
+            ChildParagraph("Recall its meaning in your own words before turning the leaf.",ink)
+            Button(onClick = { revealed = true },modifier = Modifier.fillMaxWidth()) { Text("Reveal meaning") }
+        } else {
+            if (entry.definitions.isEmpty()) ChildParagraph("No definition recorded for this entry.",ink)
+            entry.definitions.forEach { Text(it,color = ink,fontFamily = LongFontFamily,fontSize = 18.sp) }
+            entry.examples.take(2).forEach { ChildParagraph(it,ink) }
+            val equivalents = vm.translationsFor(entry).take(8)
+            if (equivalents.isNotEmpty()) {
+                Text("Recorded equivalents",color = accent,fontFamily = DisplayFontFamily,fontSize = 19.sp)
+                equivalents.forEach { ChildParagraph(it.language + " · " + it.translated,ink) }
+            }
+            ChildParagraph("How well did you remember it?",ink)
+            listOf(0 to "Not yet · revisit in 10 minutes",1 to "With effort · tomorrow",2 to "I remembered · a longer interval").forEach { (rating,label) ->
+                OutlinedButton(enabled = entry.definitions.isNotEmpty(),onClick = {
+                    if (onRating(rating)) { revealed = false; error = false } else error = true
+                },modifier = Modifier.fillMaxWidth()) { Text(label) }
+            }
+            if (error) ChildParagraph("Review could not be saved. Your place is unchanged.",ink)
+        }
+    }
+}
+
+@Composable
+internal fun FirstPracticeLeaf(vm:LexiconViewModel,list:com.lexicon.data.StudyListItem,entry:WordEntry,ink:Color,accent:Color,card:Color,rule:Color) {
+    val context = LocalContext.current
+    val journal = remember(context) { RecallJournal(context) }
+    Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ChildParagraph("Leaf " + (list.completedWords+1) + " of " + list.wordIds.size,accent)
+        RecallLeaf(vm,entry,ink,accent,card,rule) { rating ->
+            val current = vm.uiState.value.studyLists.firstOrNull { it.id == list.id }
+            if (current == null || current.completedWords != list.completedWords || current.wordIds.getOrNull(current.completedWords) != entry.id) false
+            else if (!journal.rate(entry.id,rating)) false
+            else { if (rating == 2) vm.advanceStudyList(list.id); true }
+        }
+        ChildParagraph("Only a remembered word advances the original ordered study list. Other ratings schedule a return; you may revisit it later in Review Session.",ink)
+        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.PRACTICE,list.id,1)) },modifier = Modifier.fillMaxWidth()) { Text("Visit the review desk") }
     }
 }
 

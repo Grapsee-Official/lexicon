@@ -918,7 +918,7 @@ private struct ChildReadingScreen: View {
             if list.completedWords >= list.wordIds.count {
                 paragraph("All words learned. Return to your list to revisit them.")
             } else if let entry = vm.resolveWord(list.wordIds[list.completedWords]) {
-                ChildPracticeCard(list: list, entry: entry).id(list.completedWords)
+                FirstPracticeLeaf(list:list,entry:entry).id(list.completedWords)
             } else { paragraph("The next word is unavailable in the offline dictionary.") }
         } else { paragraph("This study list no longer exists.") }
     }

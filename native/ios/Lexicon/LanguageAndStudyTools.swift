@@ -154,6 +154,93 @@ struct WordBuilderForm: View {
     }
 }
 
+// Word-level self-reported recall, separate from legacy ordered list progress.
+struct RecallRecord: Codable {
+    var attempts:Int
+    var recalled:Int
+    var interval:Int
+    var due:Date
+    var last:Date
+}
+enum RecallJournal {
+    private static func key(_ id:String) -> String { "lexora.recall.word." + id }
+    static func record(_ id:String) -> RecallRecord? {
+        guard let data = UserDefaults.standard.data(forKey:key(id)),
+              let row = try? JSONDecoder().decode(RecallRecord.self,from:data),
+              row.attempts > 0, (0...row.attempts).contains(row.recalled), (0...90).contains(row.interval) else { return nil }
+        return row
+    }
+    static func due(_ id:String,now:Date = Date()) -> Bool { record(id).map { $0.due <= now } ?? true }
+    static func rate(_ id:String,_ rating:Int) -> Bool {
+        guard (0...2).contains(rating) else { return false }
+        let prior = record(id), now = Date()
+        let previous = prior?.interval ?? 0
+        let interval = rating == 0 ? 0 : rating == 1 ? 1 : previous < 1 ? 3 : min(90,previous*2)
+        let row = RecallRecord(attempts:min(999999,prior?.attempts ?? 0)+1,recalled:min(999999,prior?.recalled ?? 0)+(rating == 2 ? 1 : 0),
+            interval:interval,due:now.addingTimeInterval(rating == 0 ? 600 : Double(interval)*86400),last:now)
+        guard let data = try? JSONEncoder().encode(row) else { return false }
+        UserDefaults.standard.set(data,forKey:key(id)); return true
+    }
+}
+struct RecallLeaf: View {
+    @EnvironmentObject private var vm:LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    let entry:WordEntry
+    let onRating:(Int)->Bool
+    @State private var revealed = false
+    @State private var error = false
+    var body:some View {
+        let p = lexiconPalette(scheme)
+        VStack(alignment:.leading,spacing:10) {
+            Text("A LEAF FOR REMEMBRANCE").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text(entry.word).font(.lexiconDisplay(34))
+            Text(entry.language + " · " + entry.partOfSpeechLabel).font(.lexiconLong(15))
+            Button("Listen") { vm.pronounce(entry.word,language:entry.language) }
+            if !revealed {
+                Text("Recall its meaning in your own words before turning the leaf.").font(.lexiconLong(16))
+                Button("Reveal meaning") { revealed = true }.buttonStyle(.borderedProminent)
+            } else {
+                if entry.definitions.isEmpty { Text("No definition recorded for this entry.").font(.lexiconLong(15)) }
+                ForEach(Array(entry.definitions.enumerated()),id:\.offset) { _,definition in Text(definition).font(.lexiconLong(18)) }
+                ForEach(Array(entry.examples.prefix(2).enumerated()),id:\.offset) { _,example in Text(example).font(.lexiconLong(16)) }
+                let equivalents = vm.translationsFor(entry).prefix(8)
+                if !equivalents.isEmpty {
+                    Text("Recorded equivalents").font(.lexiconDisplay(19)).foregroundStyle(p.accent)
+                    ForEach(Array(equivalents)) { item in Text(item.language + " · " + item.translated).font(.lexiconLong(15)) }
+                }
+                Text("How well did you remember it?").font(.lexiconLong(16))
+                ratingButton("Not yet · revisit in 10 minutes",0)
+                ratingButton("With effort · tomorrow",1)
+                ratingButton("I remembered · a longer interval",2)
+                if error { Text("Review could not be saved. Your place is unchanged.").font(.lexiconLong(14)) }
+            }
+        }.padding(16).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1)).foregroundStyle(p.foreground).tint(p.primary)
+    }
+    private func ratingButton(_ label:String,_ rating:Int) -> some View {
+        Button(label) { if onRating(rating) { revealed = false; error = false } else { error = true } }
+            .buttonStyle(.bordered).disabled(entry.definitions.isEmpty)
+    }
+}
+struct FirstPracticeLeaf: View {
+    @EnvironmentObject private var vm:LexiconViewModel
+    let list:StudyListItem
+    let entry:WordEntry
+    var body:some View {
+        VStack(alignment:.leading,spacing:10) {
+            Text("Leaf \(list.completedWords+1) of \(list.wordIds.count)").font(.lexiconBody(13))
+            RecallLeaf(entry:entry) { rating in
+                guard let current = vm.studyLists.first(where:{ $0.id == list.id }),current.completedWords == list.completedWords,
+                      current.wordIds.indices.contains(current.completedWords),current.wordIds[current.completedWords] == entry.id,
+                      RecallJournal.rate(entry.id,rating) else { return false }
+                if rating == 2 { vm.advanceStudyList(list.id) }; return true
+            }.id(entry.id)
+            Text("Only a remembered word advances the original ordered study list. Other ratings schedule a return; you may revisit it later in Review Session.").font(.lexiconLong(14))
+            Button("Visit the review desk") { vm.openChild(ChildPage(kind:.practice,key:list.id,index:1)) }.buttonStyle(.bordered)
+        }
+    }
+}
+
 struct ReviewStudyList: View {
     @EnvironmentObject private var vm: LexiconViewModel
     let ids: [String]
