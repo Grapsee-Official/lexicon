@@ -71,25 +71,38 @@ struct LanguagePairForm: View {
 
 struct PhraseExplorerForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
     @State private var query = ""
-
+    @State private var kind = "All expressions"
+    private var p: LexiconPalette { lexiconPalette(scheme) }
     var body: some View {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let term = query.trimmingCharacters(in:.whitespacesAndNewlines)
         let phrases = LexiconData.idiomsAndPhrases.filter {
-            term.isEmpty || [$0.phrase, $0.kind, $0.meaning].contains { $0.localizedCaseInsensitiveContains(term) }
+            (kind == "All expressions" || $0.kind == kind) &&
+            (term.isEmpty || [$0.phrase,$0.kind,$0.meaning,$0.example].contains { $0.localizedCaseInsensitiveContains(term) })
         }
-        VStack(alignment: .leading, spacing: 12) {
-            TextField("Search phrases and idioms", text: $query).textFieldStyle(.roundedBorder)
-            if phrases.isEmpty { Text("No matching phrases.") }
-            ForEach(phrases, id: \.id) { phrase in
-                Button { vm.openChild(ChildPage(kind: .idiom, key: phrase.id)) } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(phrase.phrase).font(.lexiconDisplay(18))
-                        Text(phrase.kind + " · English").font(.lexiconBody(12))
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                }.buttonStyle(.bordered)
+        VStack(alignment:.leading,spacing:12) {
+            Text("THE BOOK OF EXPRESSIONS").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text("Discover the expressions that carry more than their individual words. The current curated collection is English.").font(.lexiconLong(16))
+            TextField("Find an expression",text:$query).textFieldStyle(.roundedBorder)
+            Picker("Kind",selection:$kind) {
+                ForEach(["All expressions"] + Set(LexiconData.idiomsAndPhrases.map(\.kind)).sorted(),id:\.self) { Text($0).tag($0) }
+            }.pickerStyle(.menu)
+            Text("\(phrases.count) of \(LexiconData.idiomsAndPhrases.count) recorded English expressions").font(.lexiconBody(13))
+            if phrases.isEmpty { Text("No matching phrases.").font(.lexiconLong(15)) }
+            ForEach(phrases) { phrase in
+                Button { vm.openChild(ChildPage(kind:.idiom,key:phrase.id)) } label: {
+                    VStack(alignment:.leading,spacing:6) {
+                        Text(phrase.phrase).font(.lexiconDisplay(22))
+                        Text(phrase.kind + " · English").font(.lexiconBody(12)).foregroundStyle(p.accent)
+                        Text(phrase.meaning).font(.lexiconLong(15))
+                    }.frame(maxWidth:.infinity,alignment:.leading).padding(14).foregroundStyle(p.foreground)
+                    .background(p.card,in:RoundedRectangle(cornerRadius:12))
+                    .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
+                }.buttonStyle(.plain)
             }
-        }
+            Text("Difficulty levels and multilingual idiom records are not supplied by the current collection.").font(.lexiconLong(14))
+        }.foregroundStyle(p.foreground).tint(p.primary)
     }
 }
 

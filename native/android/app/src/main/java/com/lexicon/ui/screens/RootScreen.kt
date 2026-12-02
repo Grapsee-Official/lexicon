@@ -396,6 +396,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     var atlasFilter by rememberSaveable { mutableStateOf("All languages") }
     var familyFilter by rememberSaveable { mutableStateOf("All families") }
     var phraseQuery by rememberSaveable { mutableStateOf("") }
+    var phraseKind by rememberSaveable { mutableStateOf("All expressions") }
     val clipboard = LocalClipboardManager.current
     if (translation != null && page.index == 0) {
         LaunchedEffect(word.id, translation.identity) {
@@ -434,16 +435,21 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             ChildKind.IDIOM -> {
                 if (page.key.isEmpty()) {
                     item {
-                        OutlinedTextField(phraseQuery, { phraseQuery = it }, label = { Text("Search phrases and idioms") },
-                            singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp))
+                        Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("THE BOOK OF EXPRESSIONS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+                            ChildParagraph("Discover the expressions that carry more than their individual words. The current curated collection is English.",ink)
+                            OutlinedTextField(phraseQuery,{ phraseQuery = it.take(160) },label = { Text("Find an expression") },singleLine = true,modifier = Modifier.fillMaxWidth())
+                            StudioLanguagePicker("Kind",phraseKind,(listOf("All expressions")+LexiconData.idiomsAndPhrases.map { it.kind }.distinct().sorted()).map { StudioLanguage(it,it) },"",ink,accent) { phraseKind = it }
+                        }
                     }
                     val query = phraseQuery.trim()
                     val phrases = LexiconData.idiomsAndPhrases.filter {
-                        listOf(it.phrase, it.kind, it.meaning).any { text -> text.contains(query, ignoreCase = true) }
+                        (phraseKind == "All expressions" || it.kind == phraseKind) && listOf(it.phrase,it.kind,it.meaning,it.example).any { text -> text.contains(query,ignoreCase = true) }
                     }
+                    item { ChildParagraph(phrases.size.toString() + " of " + LexiconData.idiomsAndPhrases.size + " recorded English expressions",ink) }
                     if (phrases.isEmpty()) item { ChildParagraph("No matching phrases.", ink) }
                     phrases.forEach { phrase -> item {
-                        row(phrase.phrase, phrase.kind, true) { vm.openChild(ChildPage(ChildKind.IDIOM, phrase.id)) }
+                        row(phrase.phrase, phrase.kind + " · " + phrase.meaning, true) { vm.openChild(ChildPage(ChildKind.IDIOM, phrase.id)) }
                     } }
                 } else if (idiom == null) item { ChildParagraph("This phrase is unavailable.", ink) }
                 else {
