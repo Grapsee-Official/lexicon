@@ -18,6 +18,10 @@ struct ReadingLibraryForm: View {
     @State private var shelfQuery = ""
     @State private var shelfFilter = "All books"
     @State private var shelfLanguage = ""
+    @State private var importTitle = ""
+    @State private var importAuthor = ""
+    @State private var importLanguage = ""
+    @State private var importing = false
 
     private struct Book: Codable, Identifiable {
         let id: UUID
@@ -27,6 +31,8 @@ struct ReadingLibraryForm: View {
         var sectionNotes: [Int: String]?
         var language: String?
         var opened: Date?
+        var author: String?
+        var imported: Date?
 
         static let storage = "lexora.reading-library"
 
@@ -51,9 +57,7 @@ struct ReadingLibraryForm: View {
             case 0:
                 shelf
             case 1:
-                Text("UTF-8 plain-text files up to 256 KB are kept in your offline library.").font(.lexiconLong(15))
-                Button("Choose a text file") { choosing = true }.buttonStyle(.borderedProminent)
-                if !message.isEmpty { Text(message) }
+                acquisitionShelf
             default:
                 if let book = books.first(where: { $0.id.uuidString == route.key }), !sections.isEmpty {
                     bookContents(book)
@@ -85,6 +89,32 @@ struct ReadingLibraryForm: View {
             [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code:$0.1,name:$0.0) }
         var seen = Set<String>()
         return all.filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
+    }
+    private var acquisitionShelf: some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("THE ACQUISITION SHELF").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text("Bring a volume into the library").font(.lexiconDisplay(25))
+            Text("Choose a UTF-8 plain-text book or manuscript, up to 256 KiB. Lexora keeps a local copy; the original file is not edited.").font(.lexiconLong(16))
+            VStack(alignment:.leading,spacing:8) {
+                TextField("Title (optional, defaults to filename)",text:$importTitle).textFieldStyle(.roundedBorder)
+                    .onChange(of:importTitle) { value in importTitle = boundedEditorText(value,limit:160) }
+                TextField("Author (if known)",text:$importAuthor).textFieldStyle(.roundedBorder)
+                    .onChange(of:importAuthor) { value in importAuthor = boundedEditorText(value,limit:160) }
+                Picker("Text language",selection:$importLanguage) {
+                    Text("Not specified").tag("")
+                    ForEach(languages) { item in Text(item.name).tag(item.code) }
+                }.pickerStyle(.menu)
+                Text("Language is supplied by you. No automatic book-language detection is currently available.").font(.lexiconLong(14))
+            }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
+                .background(p.card,in:RoundedRectangle(cornerRadius:12))
+                .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
+                .disabled(importing)
+            Text("Destination: your personal reading shelf · \(books.count) of 100 volumes").font(.lexiconLong(15))
+            Button("Choose a text file") { choosing = true }.buttonStyle(.borderedProminent).disabled(importing || books.count >= 100)
+            if importing { ProgressView("Reading and saving the local copy…") }
+            if !message.isEmpty { Text(message).font(.lexiconLong(15)) }
+            Text("PDF, EPUB, DOCX and protected ebooks are not supported by this importer. Export an authorized plain-text copy first.").font(.lexiconLong(14))
+        }.foregroundStyle(p.foreground).tint(p.primary)
     }
     private var shelf: some View {
         let needle = shelfQuery.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -262,25 +292,55 @@ struct ReadingLibraryForm: View {
     }
 
     private func importFile(_ result: Result<URL, Error>) {
-        message = ""
-        do {
-            let url = try result.get()
-            let accessed = url.startAccessingSecurityScopedResource()
-            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-            let handle = try FileHandle(forReadingFrom: url)
-            defer { try? handle.close() }
-            let bytes = try handle.read(upToCount: 262_145) ?? Data()
-            guard bytes.count <= 262_144, let text = String(data: bytes, encoding: .utf8),
-                  !text.contains("\u{0}"), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw CocoaError(.fileReadCorruptFile)
+        guard !importing else { return }
+        guard books.count < 100 else { message = "Your reading shelf holds 100 volumes."; return }
+        guard case .success(let url) = result else { message = "No document was imported."; return }
+        let title = importTitle.trimmingCharacters(in:.whitespacesAndNewlines)
+        let author = importAuthor.trimmingCharacters(in:.whitespacesAndNewlines)
+        let language = importLanguage
+        message = ""; importing = true
+        DispatchQueue.global(qos:.userInitiated).async {
+            let loaded = Result<String,Error> {
+                let accessed = url.startAccessingSecurityScopedResource()
+                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                let handle = try FileHandle(forReadingFrom:url)
+                defer { try? handle.close() }
+                var bytes = Data()
+                while bytes.count <= 262_144 {
+                    let remaining = 262_145 - bytes.count
+                    if remaining == 0 { break }
+                    guard let chunk = try handle.read(upToCount:min(8192,remaining)), !chunk.isEmpty else { break }
+                    bytes.append(chunk)
+                }
+                guard bytes.count <= 262_144, var text = String(data:bytes,encoding:.utf8), !text.contains("\u{0}") else { throw CocoaError(.fileReadCorruptFile) }
+                if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
+                guard !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+                return text
             }
-            let book = Book(id: UUID(), title: url.lastPathComponent)
-            try text.write(to: Book.file(book.id), atomically: true, encoding: .utf8)
-            books.append(book)
-            save()
-            open(book, index: 2)
-        } catch {
-            message = "Choose a readable UTF-8 text file up to 256 KB."
+            DispatchQueue.main.async {
+                importing = false
+                guard vm.childPage == route else { return }
+                do {
+                    let text = try loaded.get()
+                    var book = Book(id:UUID(),title:title.isEmpty ? boundedEditorText(url.lastPathComponent,limit:160) : title)
+                    book.author = author.isEmpty ? nil : author
+                    book.language = language.isEmpty ? nil : language
+                    book.imported = Date()
+                    let destination = try Book.file(book.id)
+                    try text.write(to:destination,atomically:true,encoding:.utf8)
+                    books = Book.load()
+                    guard books.count < 100 else { try? FileManager.default.removeItem(at:destination); message = "Your reading shelf is full."; return }
+                    books.append(book)
+                    guard let encoded = try? JSONEncoder().encode(books) else {
+                        books.removeAll { $0.id == book.id }; try? FileManager.default.removeItem(at:destination)
+                        message = "Library metadata could not be saved."; return
+                    }
+                    UserDefaults.standard.set(encoded,forKey:Book.storage)
+                    open(book,index:2)
+                } catch {
+                    message = "Choose a readable UTF-8 text file up to 256 KiB."
+                }
+            }
         }
     }
 }
