@@ -1193,7 +1193,7 @@ internal fun WelcomeForm(vm:LexiconViewModel,mode:Int,ink:Color,accent:Color,car
 internal val settingsPageNames = listOf(
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
     "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
-    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup", "Collection Backup",
+    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup", "Collection Backup", "Writing Backup",
 )
 
 @Composable
@@ -1232,6 +1232,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
         11 -> TranslationMotif.sealedVolume
         12 -> TranslationMotif.memoryLeaf
         13 -> TranslationMotif.bookshelf
+        14 -> TranslationMotif.writingDesk
         else -> TranslationMotif.quillInk
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1305,12 +1306,14 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
                 ChildParagraph("Transfer recorded recall ratings and the next review dates without changing existing records.",ink)
                 Button(onClick = { navigate(ChildKind.SETTINGS, 12) },modifier = Modifier.fillMaxWidth()) { Text("Open learning journal backup") }
                 Button(onClick={navigate(ChildKind.SETTINGS,13)},modifier=Modifier.fillMaxWidth()){Text("Open collection backup")}
+                Button(onClick={navigate(ChildKind.SETTINGS,14)},modifier=Modifier.fillMaxWidth()){Text("Open writing backup")}
             }
             9 -> PortableNotesBackup(vm, ink)
             10 -> VocabularyBackup(vm, ink)
             11 -> ManuscriptStorage(vm, ink)
             12 -> RecallBackupForm(ink)
             13 -> CollectionBackupForm(vm,ink)
+            14 -> WritingBackupForm(ink)
             6 -> {
                 ChildParagraph("Word of the Day · 9:00 AM local time", ink)
                 Button(onClick = {

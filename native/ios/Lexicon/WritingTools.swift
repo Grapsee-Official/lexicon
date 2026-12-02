@@ -812,24 +812,148 @@ struct DeskDraft: Codable, Identifiable {
     var updated: Date
 }
 
+private let writingBackupBytes=4*1024*1024
+private struct PortableDeskDraft:Codable {
+    let id:String
+    let title:String
+    let body:String
+    let language:String
+    let updated:Int64
+    init(_ draft:DeskDraft) {
+        id=draft.id;title=draft.title;body=draft.body;language=draft.language
+        updated=Int64(draft.updated.timeIntervalSince1970*1000)
+    }
+    var draft:DeskDraft{DeskDraft(id:id,title:title,body:body,language:language,updated:Date(timeIntervalSince1970:Double(updated)/1000))}
+    var valid:Bool{
+        guard UUID(uuidString:id) != nil,title.utf16.count<=160,body.utf16.count<=16000,
+              !title.contains("\u{0}"),!body.contains("\u{0}"),
+              !title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || !body.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,
+              language.utf16.count<=64,language.range(of:"^[A-Za-z0-9-]*$",options:.regularExpression) != nil,
+              updated>=0,updated<=253402300799999 else{return false}
+        return true
+    }
+}
+private struct PortableWritingArchive:Codable {
+    let format:String
+    let drafts:[PortableDeskDraft]
+    static func validated(_ rows:[PortableDeskDraft])throws->[DeskDraft] {
+        guard rows.count<=50,rows.allSatisfy(\.valid),Set(rows.map{$0.id.lowercased()}).count==rows.count else{throw CocoaError(.fileReadCorruptFile)}
+        return rows.map(\.draft)
+    }
+    static func read(_ data:Data)throws->[DeskDraft] {
+        guard data.count<=writingBackupBytes else{throw CocoaError(.fileReadTooLarge)}
+        let archive=try JSONDecoder().decode(Self.self,from:data)
+        guard archive.format=="lexora-writing-v1" else{throw CocoaError(.fileReadCorruptFile)}
+        return try validated(archive.drafts)
+    }
+    static func write(_ rows:[DeskDraft])throws->Data {
+        guard rows.allSatisfy({$0.updated.timeIntervalSince1970.isFinite && $0.updated.timeIntervalSince1970>=0 && $0.updated.timeIntervalSince1970<=253402300799.999}) else{throw CocoaError(.fileReadCorruptFile)}
+        let portable=rows.map(PortableDeskDraft.init)
+        _=try validated(portable)
+        let data=try JSONEncoder().encode(Self(format:"lexora-writing-v1",drafts:portable))
+        guard data.count<=writingBackupBytes else{throw CocoaError(.fileWriteOutOfSpace)}
+        return data
+    }
+}
 enum WritingDeskStore {
     private static let key = "lexora.writing-desk.drafts"
-    static func load() -> [DeskDraft] {
-        guard let data = UserDefaults.standard.data(forKey: key),
-              let drafts = try? JSONDecoder().decode([DeskDraft].self, from: data) else { return [] }
-        return drafts.sorted { $0.updated > $1.updated }
+    static func checkedLoad()throws->[DeskDraft] {
+        guard let stored=UserDefaults.standard.object(forKey:key) else{return []}
+        guard let data=stored as? Data,data.count<=writingBackupBytes else{throw CocoaError(.fileReadCorruptFile)}
+        let rows=try JSONDecoder().decode([DeskDraft].self,from:data)
+        _=try PortableWritingArchive.write(rows)
+        return rows.sorted{$0.updated>$1.updated}
     }
-    private static func write(_ items: [DeskDraft]) -> Bool {
-        guard let data = try? JSONEncoder().encode(items) else { return false }
+    static func load()->[DeskDraft]{(try? checkedLoad()) ?? []}
+    private static func write(_ items:[DeskDraft])->Bool{
+        guard (try? PortableWritingArchive.write(items)) != nil,
+              let data=try? JSONEncoder().encode(items),data.count<=writingBackupBytes else{return false}
         UserDefaults.standard.set(data,forKey:key)
         return true
     }
-    static func save(_ draft: DeskDraft) -> Bool {
-        let existing = load()
-        guard existing.count < 50 || existing.contains(where: { $0.id == draft.id }) else { return false }
-        return write([draft] + existing.filter { $0.id != draft.id })
+    static func save(_ draft:DeskDraft)->Bool{
+        guard let existing=try? checkedLoad(),
+              existing.count<50 || existing.contains(where:{$0.id.caseInsensitiveCompare(draft.id) == .orderedSame}) else{return false}
+        return write([draft]+existing.filter{$0.id.caseInsensitiveCompare(draft.id) != .orderedSame})
     }
-    static func remove(_ id: String) -> Bool { write(load().filter { $0.id != id }) }
+    static func remove(_ id:String)->Bool{
+        guard let existing=try? checkedLoad() else{return false}
+        return write(existing.filter{$0.id.caseInsensitiveCompare(id) != .orderedSame})
+    }
+    static func restore(_ drafts:[DeskDraft])throws->Int{
+        let current=try checkedLoad()
+        let ids=Set(current.map{$0.id.lowercased()})
+        let additions=drafts.filter{!ids.contains($0.id.lowercased())}
+        guard additions.isEmpty || write(current+additions) else{throw CocoaError(.fileWriteUnknown)}
+        return additions.count
+    }
+}
+private struct WritingArchiveDocument:FileDocument{
+    static var readableContentTypes:[UTType]{[.json]}
+    var data:Data
+    init(data:Data){self.data=data}
+    init(configuration:ReadConfiguration)throws{
+        guard let bytes=configuration.file.regularFileContents,bytes.count<=writingBackupBytes else{throw CocoaError(.fileReadTooLarge)}
+        data=bytes
+    }
+    func fileWrapper(configuration:WriteConfiguration)throws->FileWrapper{FileWrapper(regularFileWithContents:data)}
+}
+struct WritingBackupForm:View {
+    @State private var rows=try? WritingDeskStore.checkedLoad()
+    @State private var pending:[DeskDraft]?
+    @State private var busy=false
+    @State private var importing=false
+    @State private var exporting=false
+    @State private var document=WritingArchiveDocument(data:Data())
+    @State private var status=""
+    var body:some View{
+        VStack(alignment:.leading,spacing:12){
+            Text("Your words, kept together").font(.lexiconDisplay(25))
+            Text("Carry saved manuscripts, titles, languages and last edited dates between devices. Unsaved sessions are excluded. This is an unencrypted private file; no text is uploaded.").font(.lexiconLong(16))
+            if let rows{
+                Text("\(rows.count) saved drafts · 50 drafts and 4 MiB maximum").font(.lexiconLong(14))
+                Button("Export writing archive"){
+                    do{document=WritingArchiveDocument(data:try PortableWritingArchive.write(WritingDeskStore.checkedLoad()));exporting=true}
+                    catch{status="Unable to export the complete writing desk."}
+                }.buttonStyle(.borderedProminent).disabled(busy || rows.isEmpty)
+                Button("Choose writing archive"){importing=true}.buttonStyle(.bordered).disabled(busy)
+                if let pending{
+                    let ids=Set(rows.map{$0.id.lowercased()}),missing=pending.filter{!ids.contains($0.id.lowercased())}
+                    Text("\(pending.count) drafts · \(missing.count) new · \(pending.count-missing.count) existing IDs skipped. Existing manuscripts are never replaced.").font(.lexiconLong(15))
+                    ForEach(Array(missing.prefix(10))){row in Text(row.title.isEmpty ? "Untitled manuscript" : row.title).font(.lexiconLong(15))}
+                    if missing.count>10{Text("And \(missing.count-10) more drafts.").font(.lexiconLong(14))}
+                    Button("Restore new drafts"){
+                        do{let count=try WritingDeskStore.restore(pending);self.rows=try WritingDeskStore.checkedLoad();self.pending=nil;status="\(count) drafts restored."}
+                        catch{status="Unable to restore the archive. Existing manuscripts are unchanged."}
+                    }.buttonStyle(.borderedProminent).disabled(busy || missing.isEmpty || ids.count+missing.count>50)
+                    Button("Discard backup preview"){self.pending=nil}
+                }
+            }else{Text("The writing store is unreadable. Nothing has been overwritten.").font(.lexiconLong(15))}
+            if busy{ProgressView("Reading archive…")}
+            if !status.isEmpty{Text(status).font(.lexiconLong(14))}
+        }
+        .fileExporter(isPresented:$exporting,document:document,contentType:.json,defaultFilename:"lexora-writing.json"){result in
+            document=WritingArchiveDocument(data:Data())
+            switch result{case .success:status="Writing archive saved.";case .failure:status="Unable to write the archive."}
+        }
+        .fileImporter(isPresented:$importing,allowedContentTypes:[.json,.plainText]){result in
+            guard case .success(let url)=result else{return}
+            pending=nil;busy=true;status=""
+            DispatchQueue.global(qos:.userInitiated).async{
+                let access=url.startAccessingSecurityScopedResource();defer{if access{url.stopAccessingSecurityScopedResource()}}
+                let loaded=try? {()->[DeskDraft] in
+                    let handle=try FileHandle(forReadingFrom:url);defer{try? handle.close()}
+                    var data=Data()
+                    while let chunk=try handle.read(upToCount:8192),!chunk.isEmpty{
+                        guard chunk.count<=writingBackupBytes-data.count else{throw CocoaError(.fileReadTooLarge)}
+                        data.append(chunk)
+                    }
+                    return try PortableWritingArchive.read(data)
+                }()
+                DispatchQueue.main.async{busy=false;pending=loaded;if loaded==nil{status="This writing archive is invalid or exceeds its limits."}}
+            }
+        }
+    }
 }
 
 struct WritingStudioDesk: View {
@@ -881,6 +1005,7 @@ struct WritingStudioDesk: View {
                 vm.openChild(ChildPage(kind:.translationStudio,index:5))
             }
             Text("Your manuscripts").font(.lexiconDisplay(23))
+            Button("Carry your writing desk"){vm.openChild(ChildPage(kind:.settings,index:14))}.buttonStyle(.bordered)
             TextField("Find a draft",text:$query).textFieldStyle(.roundedBorder)
                 .onChange(of:query) { value in if value.count > 160 { query = String(value.prefix(160)) } }
             if visible.isEmpty { Text(drafts.isEmpty ? "No saved drafts yet. Your first manuscript begins with a blank page." : "No matching drafts.").font(.lexiconLong(15)) }

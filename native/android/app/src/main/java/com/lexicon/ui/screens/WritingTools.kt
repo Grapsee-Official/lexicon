@@ -697,29 +697,145 @@ internal fun GuidedWritingForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
 
 /** Drafts are separate from the personal notebook, never inferred from ordinary notes. */
 internal data class DeskDraft(val id: String, val title: String, val body: String, val language: String, val updated: Long)
+private const val WRITING_BACKUP_BYTES = 4 * 1024 * 1024
+private fun validDeskDraft(row:DeskDraft):Boolean =
+    runCatching{java.util.UUID.fromString(row.id).toString().equals(row.id,true)}.getOrDefault(false) &&
+    row.title.length<=160 && row.body.length<=16000 &&
+    (row.title.isNotBlank() || row.body.isNotBlank()) &&
+    '\u0000' !in row.title && '\u0000' !in row.body &&
+    row.language.length<=64 && row.language.matches(Regex("[A-Za-z0-9-]*")) &&
+    row.updated in 0L..253402300799999L
+
+private fun decodeDeskDrafts(json:org.json.JSONArray):List<DeskDraft> {
+    require(json.length()<=50)
+    val rows=(0 until json.length()).map { n ->
+        val row=json.getJSONObject(n)
+        DeskDraft(row.getString("id"),row.getString("title"),row.getString("body"),
+            row.getString("language"),row.getLong("updated")).also { require(validDeskDraft(it)) }
+    }
+    require(rows.map{it.id.lowercase(java.util.Locale.ROOT)}.distinct().size==rows.size)
+    return rows.sortedByDescending{it.updated}
+}
+private fun encodeDeskDrafts(items:List<DeskDraft>):org.json.JSONArray {
+    require(items.size<=50 && items.all(::validDeskDraft))
+    require(items.map{it.id.lowercase(java.util.Locale.ROOT)}.distinct().size==items.size)
+    return org.json.JSONArray().also{json->items.forEach{row->
+        json.put(org.json.JSONObject().put("id",row.id).put("title",row.title)
+            .put("body",row.body).put("language",row.language).put("updated",row.updated))
+    }}
+}
 internal class WritingDeskStore(context: android.content.Context) {
     private val prefs = context.getSharedPreferences("writing_desk", android.content.Context.MODE_PRIVATE)
-    fun load(): List<DeskDraft> = runCatching {
-        val json = org.json.JSONArray(prefs.getString("drafts","[]"))
-        (0 until json.length()).mapNotNull { n ->
-            json.optJSONObject(n)?.let { row ->
-                DeskDraft(row.getString("id"),row.optString("title"),row.optString("body"),
-                    row.optString("language","en"),row.optLong("updated"))
-            }
-        }.sortedByDescending { it.updated }
-    }.getOrElse { emptyList() }
-    private fun write(items: List<DeskDraft>): Boolean {
-        val json = org.json.JSONArray()
-        items.forEach { row -> json.put(org.json.JSONObject().put("id",row.id).put("title",row.title)
-            .put("body",row.body).put("language",row.language).put("updated",row.updated)) }
-        return prefs.edit().putString("drafts",json.toString()).commit()
+    fun checkedLoad(): List<DeskDraft> {
+        val raw=prefs.getString("drafts","[]") ?: error("Writing desk unavailable")
+        require(raw.toByteArray(Charsets.UTF_8).size<=WRITING_BACKUP_BYTES)
+        return decodeDeskDrafts(org.json.JSONArray(raw))
     }
-    fun save(row: DeskDraft): Boolean {
-        val existing = load()
-        if (existing.size >= 50 && existing.none { it.id == row.id }) return false
-        return write(listOf(row) + existing.filterNot { it.id == row.id })
+    fun load(): List<DeskDraft> = runCatching { checkedLoad() }.getOrElse { emptyList() }
+    private fun write(items: List<DeskDraft>): Boolean = runCatching {
+        val raw=encodeDeskDrafts(items).toString()
+        require(raw.toByteArray(Charsets.UTF_8).size<=WRITING_BACKUP_BYTES)
+        prefs.edit().putString("drafts",raw).commit()
+    }.getOrDefault(false)
+    fun save(row: DeskDraft): Boolean = synchronized(lock) {
+        val existing=runCatching{checkedLoad()}.getOrNull() ?: return@synchronized false
+        if (existing.size>=50 && existing.none{it.id.equals(row.id,true)}) return@synchronized false
+        write(listOf(row)+existing.filterNot{it.id.equals(row.id,true)})
     }
-    fun remove(id: String): Boolean = write(load().filterNot { it.id == id })
+    fun remove(id: String): Boolean = synchronized(lock) {
+        val existing=runCatching{checkedLoad()}.getOrNull() ?: return@synchronized false
+        write(existing.filterNot{it.id.equals(id,true)})
+    }
+    fun restore(rows:List<DeskDraft>):Int = synchronized(lock) {
+        val existing=checkedLoad()
+        val ids=existing.map{it.id.lowercase(java.util.Locale.ROOT)}.toSet()
+        val additions=rows.filter{it.id.lowercase(java.util.Locale.ROOT) !in ids}
+        require(existing.size+additions.size<=50)
+        if(additions.isNotEmpty())check(write(existing+additions))
+        additions.size
+    }
+    companion object { private val lock=Any() }
+}
+
+private fun writingArchive(rows:List<DeskDraft>):ByteArray =
+    org.json.JSONObject().put("format","lexora-writing-v1").put("drafts",encodeDeskDrafts(rows))
+        .toString().toByteArray(Charsets.UTF_8).also{require(it.size<=WRITING_BACKUP_BYTES)}
+
+private fun readWritingArchive(data:ByteArray):List<DeskDraft> {
+    require(data.size<=WRITING_BACKUP_BYTES)
+    val text=Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(data)).toString()
+    val json=org.json.JSONObject(text)
+    require(json.getString("format")=="lexora-writing-v1")
+    return decodeDeskDrafts(json.getJSONArray("drafts"))
+}
+
+@Composable
+internal fun WritingBackupForm(ink:Color) {
+    val context=LocalContext.current
+    val store=remember(context){WritingDeskStore(context)}
+    val scope=rememberCoroutineScope()
+    var rows by remember{mutableStateOf(runCatching{store.checkedLoad()}.getOrNull())}
+    var pending by remember{mutableStateOf<List<DeskDraft>?>(null)}
+    var payload by remember{mutableStateOf<ByteArray?>(null)}
+    var busy by remember{mutableStateOf(false)}
+    var status by rememberSaveable{mutableStateOf("")}
+    val exporter=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
+        val bytes=payload;payload=null
+        if(uri==null)return@rememberLauncherForActivityResult
+        if(bytes==null){status="Export interrupted. Start again.";return@rememberLauncherForActivityResult}
+        busy=true
+        scope.launch {
+            val ok=withContext(Dispatchers.IO){runCatching{context.contentResolver.openOutputStream(uri,"wt")?.use{it.write(bytes)} ?: error("No output stream")}.isSuccess}
+            busy=false;status=if(ok)"Writing archive saved." else "Unable to write the archive."
+        }
+    }
+    val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri==null)return@rememberLauncherForActivityResult
+        busy=true;pending=null;status=""
+        scope.launch{
+            pending=withContext(Dispatchers.IO){runCatching{
+                val bytes=context.contentResolver.openInputStream(uri)?.use{input->
+                    val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192)
+                    while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=WRITING_BACKUP_BYTES);out.write(buffer,0,n)}
+                    out.toByteArray()
+                } ?: error("No readable stream")
+                readWritingArchive(bytes)
+            }.getOrNull()}
+            busy=false
+            if(pending==null)status="This writing archive is invalid or exceeds its limits."
+        }
+    }
+    Text("Your words, kept together",color=ink,fontFamily=DisplayFontFamily,fontSize=25.sp)
+    ChildParagraph("Carry saved manuscripts, titles, languages and last edited dates between devices. Unsaved sessions are excluded. This is an unencrypted private file; no text is uploaded.",ink)
+    if(rows==null)ChildParagraph("The writing store is unreadable. Nothing has been overwritten.",ink)
+    else{
+        ChildParagraph("${rows.orEmpty().size} saved drafts · 50 drafts and 4 MiB maximum",ink)
+        Button(enabled=!busy && rows.orEmpty().isNotEmpty(),onClick={
+            val bytes=runCatching{writingArchive(store.checkedLoad())}.getOrNull()
+            if(bytes==null)status="Unable to export the complete writing desk."
+            else{payload=bytes;runCatching{exporter.launch("lexora-writing.json")}.onFailure{payload=null;status="Could not open the document picker."}}
+        },modifier=Modifier.fillMaxWidth()){Text("Export writing archive")}
+        OutlinedButton(enabled=!busy,onClick={runCatching{importer.launch(arrayOf("application/json","text/plain"))}.onFailure{status="Could not open the document picker."}},modifier=Modifier.fillMaxWidth()){Text("Choose writing archive")}
+        pending?.let{imported->
+            val ids=rows.orEmpty().map{it.id.lowercase(java.util.Locale.ROOT)}.toSet()
+            val missing=imported.filter{it.id.lowercase(java.util.Locale.ROOT) !in ids}
+            ChildParagraph("${imported.size} drafts · ${missing.size} new · ${imported.size-missing.size} existing IDs skipped. Existing manuscripts are never replaced.",ink)
+            missing.take(10).forEach{ChildParagraph(it.title.ifBlank{"Untitled manuscript"},ink)}
+            if(missing.size>10)ChildParagraph("And ${missing.size-10} more drafts.",ink)
+            Button(enabled=!busy && missing.isNotEmpty() && ids.size+missing.size<=50,onClick={
+                busy=true
+                scope.launch {
+                    val result=withContext(Dispatchers.IO){runCatching{store.restore(imported)}}
+                    busy=false
+                    result.onSuccess{count->rows=runCatching{store.checkedLoad()}.getOrNull();pending=null;status="$count drafts restored."}
+                        .onFailure{status="Unable to restore the archive. Existing manuscripts are unchanged."}
+                }
+            },modifier=Modifier.fillMaxWidth()){Text("Restore new drafts")}
+            TextButton(onClick={pending=null}){Text("Discard backup preview")}
+        }
+    }
+    if(busy)androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+    if(status.isNotBlank())ChildParagraph(status,ink)
 }
 
 @Composable
@@ -768,6 +884,7 @@ internal fun WritingStudioDesk(vm: LexiconViewModel, ink: Color, accent: Color, 
             vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 5))
         }
         Text("Your manuscripts",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+        OutlinedButton(onClick={vm.openChild(ChildPage(ChildKind.SETTINGS,index=14))},modifier=Modifier.fillMaxWidth()){Text("Carry your writing desk")}
         OutlinedTextField(query,{ query = it.take(160) },label = { Text("Find a draft") },singleLine = true,modifier = Modifier.fillMaxWidth())
         val visible = drafts.filter { it.title.contains(query.trim(),true) || it.body.contains(query.trim(),true) }
         if (visible.isEmpty()) ChildParagraph(if (drafts.isEmpty()) "No saved drafts yet. Your first manuscript begins with a blank page." else "No matching drafts.",ink)
