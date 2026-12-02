@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.sp
+import com.lexicon.data.NoteCategory
 import com.lexicon.data.ChildKind
 import com.lexicon.data.ChildPage
 import com.lexicon.data.LexiconData
@@ -872,7 +873,7 @@ internal fun WelcomeForm(vm:LexiconViewModel,mode:Int,ink:Color,accent:Color,car
 
 internal val settingsPageNames = listOf(
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
-    "Privacy & Data Control", "Backup & Export", "Notifications & Reminders",
+    "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
     "Accessibility & Reading Controls", "Help & About",
 )
 
@@ -890,40 +891,45 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
     fun navigate(kind: ChildKind, index: Int) { vm.openChild(ChildPage(kind, index = index)) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (mode) {
-            0 -> settingsPageNames.drop(1).forEachIndexed { i, title ->
-                OutlinedButton(onClick = { navigate(ChildKind.SETTINGS, i + 1) }, modifier = Modifier.fillMaxWidth()) { Text(title) }
+            0 -> listOf("Reading and language" to listOf(1, 2, 7),
+                "On this device" to listOf(3, 4, 5), "Support" to listOf(6, 8)).forEach { (group, pages) ->
+                Text(group, color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
+                pages.forEach { page ->
+                    OutlinedButton(onClick = { navigate(ChildKind.SETTINGS, page) },
+                        modifier = Modifier.fillMaxWidth()) { Text(settingsPageNames[page]) }
+                }
             }
             1 -> {
-                OutlinedButton(onClick = { vm.setDarkMode(false) }) { Text(if (state.isDark) "Daylight" else "✓ Daylight") }
-                OutlinedButton(onClick = { vm.setDarkMode(true) }) { Text(if (state.isDark) "✓ Moonlight" else "Moonlight") }
+                val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+                OutlinedButton(onClick = { vm.followSystemTheme(systemDark) }) {
+                    Text(if (state.followsSystemTheme) "✓ System" else "System")
+                }
+                OutlinedButton(onClick = { vm.setDarkMode(false) }) { Text(if (!state.followsSystemTheme && !state.isDark) "✓ Daylight" else "Daylight") }
+                OutlinedButton(onClick = { vm.setDarkMode(true) }) { Text(if (!state.followsSystemTheme && state.isDark) "✓ Moonlight" else "Moonlight") }
                 TextButton(onClick = { navigate(ChildKind.READING_LIBRARY, 7) }) { Text("Reading typography") }
             }
             2 -> {
                 TextButton(onClick = { navigate(ChildKind.ONBOARDING, 1) }) { Text("Native language") }
                 TextButton(onClick = { navigate(ChildKind.LANGUAGES, 1) }) { Text("Preferred language pair") }
-                TextButton(onClick = { navigate(ChildKind.LANGUAGES, 0) }) { Text("Explore available languages") }
+                TextButton(onClick = { navigate(ChildKind.LANGUAGES, 0) }) { Text("Explore languages and writing systems") }
+                TextButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) } }) { Text("Manage system keyboards") }
             }
             3 -> {
                 ChildParagraph(state.catalogInfo?.let { "${it.wordCount} installed dictionary entries" } ?: "Using the bundled starter dictionary.", ink)
+                state.catalogInfo?.let { ChildParagraph("${it.languages.size} languages · ${it.translationCount} translations", ink) }
                 Button(onClick = { navigate(ChildKind.LANGUAGES, 2) }) { Text("View installed resources") }
             }
             4 -> {
                 ChildParagraph("Search history, translation history, notes, and imported books are stored on this device.", ink)
+                TextButton(onClick = {
+                    val uri = android.net.Uri.fromParts("package", context.packageName, null)
+                    runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri)) }
+                }) { Text("Manage app permissions") }
                 TextButton(onClick = { navigate(ChildKind.HISTORY, 1) }) { Text("View activity history") }
                 TextButton(onClick = { navigate(ChildKind.TRANSLATION_STUDIO, 4) }) { Text("Manage translation history") }
                 TextButton(enabled = state.recentSearches.isNotEmpty(), onClick = { confirm = true }) { Text("Clear recent searches") }
             }
-            5 -> {
-                ChildParagraph("Export a text copy of your notes using the system share menu.", ink)
-                Button(enabled = state.notes.isNotEmpty(), onClick = {
-                    val payload = state.notes.joinToString("\n\n") { it.title + "\n" + it.body }
-                    val intent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, payload)
-                    }
-                    context.startActivity(Intent.createChooser(intent, "Export notes"))
-                }) { Text("Export notes") }
-            }
+            5 -> PortableNotesBackup(vm, ink)
             6 -> {
                 ChildParagraph("Word of the Day · 9:00 AM local time", ink)
                 Button(onClick = {
@@ -951,6 +957,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
             else -> {
                 val version = remember(context) { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
                 ChildParagraph("Lexora · $version", ink)
+                ChildParagraph("Offline dictionary and translation tools, reading, writing, and study.", ink)
                 TextButton(onClick = { navigate(ChildKind.ONBOARDING, 4) }) { Text("How text selection works") }
                 TextButton(onClick = { navigate(ChildKind.SETTINGS, 4) }) { Text("Privacy and stored data") }
                 TextButton(onClick = { navigate(ChildKind.LANGUAGES, 2) }) { Text("Troubleshoot offline resources") }
@@ -1133,5 +1140,60 @@ internal fun StudyVolumeDetails(vm:LexiconViewModel,list:com.lexicon.data.StudyL
         }
         if (status.isNotBlank()) ChildParagraph(status,ink)
         ChildParagraph("Resetting first practice does not erase the separate recall journal. Difficulty is not inferred from an unrecorded level.",ink)
+    }
+}
+
+@Composable
+private fun PortableNotesBackup(vm: LexiconViewModel, ink: Color) {
+    val clipboard = LocalClipboardManager.current
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    var pending by remember { mutableStateOf<List<Triple<NoteCategory, String, String>>?>(null) }
+    var status by remember { mutableStateOf("") }
+    ChildParagraph("Copy a portable backup of note titles, text and categories. Restore adds missing notes to this device.", ink)
+    OutlinedButton(enabled = state.notes.isNotEmpty(), onClick = {
+        val entries = org.json.JSONArray()
+        state.notes.forEach { note ->
+            entries.put(org.json.JSONObject().put("category", note.category.label).put("title", note.title).put("body", note.body))
+        }
+        val payload = org.json.JSONObject().put("format", "lexora-notes").put("version", 1).put("notes", entries).toString()
+        if (entries.length() > 1000 || payload.length > 262144) status = "This backup exceeds the portable note limit."
+        else {
+            clipboard.setText(AnnotatedString(payload))
+            status = "Backup copied. Store it somewhere private."
+        }
+    }) { Text("Copy notes backup") }
+    Button(onClick = {
+        pending = runCatching {
+            val raw = clipboard.getText()?.text.orEmpty()
+            require(raw.length in 1..262144)
+            val backup = org.json.JSONObject(raw)
+            require(backup.getString("format") == "lexora-notes" && backup.getInt("version") == 1)
+            val entries = backup.getJSONArray("notes")
+            require(entries.length() in 1..1000)
+            (0 until entries.length()).map { index ->
+                val item = entries.getJSONObject(index)
+                val category = NoteCategory.values().first { it.label == item.getString("category") }
+                val title = item.getString("title").trim()
+                val body = item.getString("body").trim()
+                require(title.length in 1..160 && body.length <= 32000)
+                Triple(category, title, body)
+            }.distinct()
+        }.getOrElse { status = "The clipboard does not contain a supported notes backup."; null }
+    }) { Text("Review backup from clipboard") }
+    if (status.isNotEmpty()) ChildParagraph(status, ink)
+    pending?.let { entries ->
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text("Restore notes?") },
+            text = { Text("${entries.size} notes in this backup. Matching notes will be skipped.") },
+            confirmButton = { TextButton(onClick = {
+                val current = vm.uiState.value.notes.map { Triple(it.category, it.title.trim(), it.body.trim()) }.toSet()
+                val additions = entries.filterNot { it in current }
+                additions.forEach { (category, title, body) -> vm.addNote(category, title, body) }
+                status = "Added ${additions.size} notes."
+                pending = null
+            }) { Text("Restore") } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } },
+        )
     }
 }

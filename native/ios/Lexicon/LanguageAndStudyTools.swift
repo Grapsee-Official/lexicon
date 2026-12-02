@@ -956,7 +956,7 @@ struct WelcomeForm:View {
 
 let settingsPageNames = [
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
-    "Privacy & Data Control", "Backup & Export", "Notifications & Reminders",
+    "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
     "Accessibility & Reading Controls", "Help & About",
 ]
 
@@ -966,15 +966,16 @@ struct SettingsTools: View {
     let mode: Int
     @State private var confirm = false
     @State private var reminders = false
+    @State private var updatingReminder = false
     @State private var message = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             switch mode {
             case 0:
-                ForEach(Array(settingsPageNames.dropFirst().enumerated()), id: \.offset) { index, title in
-                    Button(title) { open(.settings, index + 1) }.buttonStyle(.bordered)
-                }
+                settingsGroup("Reading and language", pages: [1, 2, 7])
+                settingsGroup("On this device", pages: [3, 4, 5])
+                settingsGroup("Support", pages: [6, 8])
             case 1:
                 Picker("Theme", selection: $theme.theme) {
                     Text("System").tag("system")
@@ -985,31 +986,30 @@ struct SettingsTools: View {
             case 2:
                 Button("Native language") { open(.onboarding, 1) }
                 Button("Preferred language pair") { open(.languages, 1) }
-                Button("Explore available languages") { open(.languages, 0) }
+                Button("Explore languages and writing systems") { open(.languages, 0) }
+                Text("Manage installed keyboards in iOS Settings → General → Keyboard.").font(.lexiconLong(15))
             case 3:
                 Text(vm.catalogInfo.map { "\($0.wordCount) installed dictionary entries" } ??
                      "Using the bundled starter dictionary.").font(.lexiconLong(16))
+                if let info = vm.catalogInfo {
+                    Text("\(info.languages.count) languages · \(info.translationCount) translations").font(.lexiconLong(15))
+                }
                 Button("View installed resources") { open(.languages, 2) }.buttonStyle(.borderedProminent)
             case 4:
                 Text("Search history, translation history, notes, and imported books are stored on this device.").font(.lexiconLong(16))
+                Button("Manage app permissions", action: openSystemSettings)
                 Button("View activity history") { open(.history, 1) }
                 Button("Manage translation history") { open(.translationStudio, 4) }
                 Button("Clear recent searches", role: .destructive) { confirm = true }.disabled(vm.recentSearches.isEmpty)
                     .confirmationDialog("Clear recent searches?", isPresented: $confirm) {
                         Button("Clear", role: .destructive) { vm.clearRecentSearches() }
                     }
-            case 5:
-                Text("Export a text copy of your notes using the system share menu.").font(.lexiconLong(16))
-                if !vm.notes.isEmpty {
-                    ShareLink(item: vm.notes.map { $0.title + "\n" + $0.body }.joined(separator: "\n\n")) {
-                        Label("Export notes", systemImage: "square.and.arrow.up")
-                    }.buttonStyle(.borderedProminent)
-                }
+            case 5: PortableNotesBackup()
             case 6:
                 Text("Word of the Day · 9:00 AM local time").font(.lexiconLong(16))
                 Button(reminders ? "Turn off daily reminder" : "Turn on daily reminder") {
                     Task { await changeReminder() }
-                }.buttonStyle(.borderedProminent)
+                }.buttonStyle(.borderedProminent).disabled(updatingReminder)
                 Button("Open system notification settings") { openSystemSettings() }
                 if !message.isEmpty { Text(message).font(.lexiconBody(13)) }
             case 7:
@@ -1018,6 +1018,7 @@ struct SettingsTools: View {
                 Text("Use iOS Accessibility settings to adjust display size, contrast, or motion.").font(.lexiconLong(16))
             default:
                 Text("Lexora · " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")).font(.lexiconDisplay(21))
+                Text("Offline dictionary and translation tools, reading, writing, and study.").font(.lexiconLong(16))
                 Button("How text selection works") { open(.onboarding, 4) }
                 Button("Privacy and stored data") { open(.settings, 4) }
                 Button("Troubleshoot offline resources") { open(.languages, 2) }
@@ -1031,6 +1032,22 @@ struct SettingsTools: View {
         }
     }
 
+    private func settingsGroup(_ title: String, pages: [Int]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.lexiconDisplay(22))
+            ForEach(pages, id: \.self) { page in
+                Button { open(.settings, page) } label: {
+                    HStack {
+                        Text(settingsPageNames[page])
+                        Spacer()
+                        Image(systemName: "chevron.right").accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44)
+                }.buttonStyle(.bordered)
+            }
+        }
+    }
+
     private func open(_ kind: ChildKind, _ index: Int) {
         vm.openChild(ChildPage(kind: kind, index: index))
     }
@@ -1040,6 +1057,9 @@ struct SettingsTools: View {
     }
 
     private func changeReminder() async {
+        guard !updatingReminder else { return }
+        updatingReminder = true
+        defer { updatingReminder = false }
         let center = UNUserNotificationCenter.current()
         let id = "lexora.daily-word"
         message = ""
@@ -1257,5 +1277,84 @@ struct StudyVolumeDetails:View {
             if let entry { Button("Read word profile") { vm.openWord(entry) } }
         }.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:10))
             .overlay(RoundedRectangle(cornerRadius:10).stroke(p.border,lineWidth:1))
+    }
+}
+
+private struct PortableNotesBackup: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+
+    private struct Entry: Codable, Hashable {
+        let category: NoteCategory
+        let title: String
+        let body: String
+    }
+
+    private struct Backup: Codable {
+        let format: String
+        let version: Int
+        let notes: [Entry]
+    }
+
+    @State private var pending: [Entry] = []
+    @State private var reviewing = false
+    @State private var status = ""
+
+    private var current: [Entry] {
+        vm.notes.map { Entry(category: $0.category,
+                             title: $0.title.trimmingCharacters(in: .whitespacesAndNewlines),
+                             body: $0.body.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    }
+
+    var body: some View {
+        Text("Copy a portable backup of note titles, text and categories. Restore adds missing notes to this device.").font(.lexiconLong(16))
+        Button("Copy notes backup") {
+            let backup = Backup(format: "lexora-notes", version: 1, notes: current)
+            guard current.count <= 1000,
+                  let data = try? JSONEncoder().encode(backup),
+                  let text = String(data: data, encoding: .utf8),
+                  text.utf16.count <= 262144 else {
+                status = "This backup exceeds the portable note limit."
+                return
+            }
+            UIPasteboard.general.string = text
+            status = "Backup copied. Store it somewhere private."
+        }.buttonStyle(.bordered).disabled(vm.notes.isEmpty)
+        Button("Review backup from clipboard", action: review).buttonStyle(.borderedProminent)
+            .confirmationDialog("Restore notes?", isPresented: $reviewing, titleVisibility: .visible) {
+                Button("Restore") {
+                    var existing = Set(current)
+                    let additions = pending.filter { existing.insert($0).inserted }
+                    for item in additions {
+                        vm.addNote(category: item.category, title: item.title, body: item.body)
+                    }
+                    status = "Added \(additions.count) notes."
+                    pending = []
+                }
+                Button("Cancel", role: .cancel) { pending = [] }
+            } message: {
+                Text("\(pending.count) notes in this backup. Matching notes will be skipped.")
+            }
+        if !status.isEmpty { Text(status).font(.lexiconBody(14)) }
+    }
+
+    private func review() {
+        guard let text = UIPasteboard.general.string,
+              text.utf16.count <= 262144,
+              let backup = try? JSONDecoder().decode(Backup.self, from: Data(text.utf8)),
+              backup.format == "lexora-notes", backup.version == 1,
+              (1...1000).contains(backup.notes.count) else {
+            status = "The clipboard does not contain a supported notes backup."
+            return
+        }
+        let entries = backup.notes.map {
+            Entry(category: $0.category, title: $0.title.trimmingCharacters(in: .whitespacesAndNewlines),
+                  body: $0.body.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        guard entries.allSatisfy({ (1...160).contains($0.title.utf16.count) && $0.body.utf16.count <= 32000 }) else {
+            status = "This backup contains a note outside the supported limits."
+            return
+        }
+        pending = entries
+        reviewing = true
     }
 }

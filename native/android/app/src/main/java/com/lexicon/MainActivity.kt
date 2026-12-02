@@ -1,6 +1,8 @@
 package com.lexicon
 
 import android.content.Intent
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
 import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Process
@@ -79,7 +81,9 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
-            LexiconTheme(darkTheme = state.isDark) {
+            val systemDark = isSystemInDarkTheme()
+            LaunchedEffect(systemDark, state.followsSystemTheme) { viewModel.updateSystemTheme(systemDark) }
+            LexiconTheme(darkTheme = if (state.followsSystemTheme) systemDark else state.isDark) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = if (state.isDark) DarkBackground else WarmCream,

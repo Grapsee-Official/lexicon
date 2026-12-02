@@ -89,6 +89,7 @@ data class LexiconUiState(
     val isLoading: Boolean = false,
     val errorBanner: String? = null,
     val isDark: Boolean = false,
+    val followsSystemTheme: Boolean = false,
 )
 
 class LexiconViewModel : ViewModel() {
@@ -152,6 +153,7 @@ class LexiconViewModel : ViewModel() {
                     todayGoalWords = context.getSharedPreferences("learning",Context.MODE_PRIVATE).getInt("dailyGoal",10).coerceIn(1,50),
                     dayStreak = store.loadDayStreak(),
                     isDark = isDark,
+                    followsSystemTheme = context.getSharedPreferences("appearance", Context.MODE_PRIVATE).getBoolean("system", false),
                 )
             }
             loadBundledCatalog(context.applicationContext)
@@ -283,10 +285,20 @@ class LexiconViewModel : ViewModel() {
         }
     }
 
+    fun followSystemTheme(dark: Boolean) {
+        speechContext?.getSharedPreferences("appearance", Context.MODE_PRIVATE)?.edit()?.putBoolean("system", true)?.apply()
+        _uiState.update { it.copy(isDark = dark, followsSystemTheme = true) }
+    }
+
+    fun updateSystemTheme(dark: Boolean) {
+        _uiState.update { if (it.followsSystemTheme && it.isDark != dark) it.copy(isDark = dark) else it }
+    }
+
     fun setDarkMode(dark: Boolean) {
+        speechContext?.getSharedPreferences("appearance", Context.MODE_PRIVATE)?.edit()?.putBoolean("system", false)?.apply()
         _uiState.update { s ->
             prefs?.saveIsDark(dark)
-            s.copy(isDark = dark)
+            s.copy(isDark = dark, followsSystemTheme = false)
         }
     }
 
@@ -824,11 +836,7 @@ class LexiconViewModel : ViewModel() {
     }
 
     fun toggleTheme() {
-        _uiState.update { s ->
-            val next = !s.isDark
-            prefs?.saveIsDark(next)
-            s.copy(isDark = next)
-        }
+        setDarkMode(!_uiState.value.isDark)
     }
 
     fun searchWords(query: String, limit: Int = 12): List<WordEntry> {

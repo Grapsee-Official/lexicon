@@ -1,2 +1,5 @@
 # Checkpoint
-Current implementation baseline: cb898729a82df2d1dba760a09759d5f5ebfbfe4b. Pages 01–58 have native source implementation, not independent acceptance. Next sequential page: 59 Settings Home. Inspect SettingsTools, platform preference persistence, privacy scope, backup formats, reminder scheduling and accessibility. Pages 59–67 remain queued. Preserve existing data and countryside visual system. No CI/native tests requested. Controller not running. Do not mark source implementations as verified.
+
+Pages 01–67 have native source implementations. This checkpoint records implementation, not native acceptance. The final settings pass adds grouped navigation, Android system appearance, input and permission links, offline catalog counts, portable notes restore, and reminder and help refinements.
+
+Outstanding scope includes cloud sync and full-library backup, broader reminder scheduling, app-wide accessibility controls, and independent native acceptance. Portable notes restore merges titles, text and categories; note links, timestamps, bookmarks and other library data are outside this format. No CI or native tests requested. Controller not running.
