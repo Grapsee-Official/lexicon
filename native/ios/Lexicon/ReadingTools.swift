@@ -847,6 +847,12 @@ struct ParallelReadingForm: View {
     @State private var archive = ParallelReadingStore.load()
     @State private var pendingOpen: KeptParallelReading?
     @State private var pendingRemove: String?
+    @State private var choosingText = false
+    @State private var importingSide: String?
+    @State private var importBusy = false
+    @State private var pendingText: ImportedReadingText?
+    @State private var pendingSide = ""
+    @State private var pendingName = ""
     @State private var restored = false
     @State private var sourceSelection = NSRange(location:0,length:0)
     @State private var targetSelection = NSRange(location:0,length:0)
@@ -900,6 +906,32 @@ struct ParallelReadingForm: View {
                 restored = true
             }
             .onChange(of:session) { _ in if restored { persist() } }
+            .fileImporter(isPresented:$choosingText,allowedContentTypes:readingDocumentTypes,onCompletion:loadText)
+    }
+    private func chooseText(_ side:String) {
+        importingSide = side; choosingText = true
+    }
+    private func loadText(_ result:Result<URL,Error>) {
+        let side = importingSide
+        importingSide = nil
+        guard case .success(let url) = result,let side else { return }
+        importBusy = true; pendingText = nil; session.status = ""
+        DispatchQueue.global(qos:.userInitiated).async {
+            let loaded = Result<ImportedReadingText,Error> {
+                let document = try importReadingText(url)
+                guard document.text.utf16.count <= 16000 else { throw ReadingImportFailure(message:"Choose a shorter text of up to 16,000 text units per version.") }
+                return document
+            }
+            DispatchQueue.main.async {
+                importBusy = false
+                switch loaded {
+                case .success(let document):
+                    pendingText = document; pendingSide = side; pendingName = boundedEditorText(url.lastPathComponent,limit:160)
+                case .failure(let error):
+                    session.status = (error as? ReadingImportFailure)?.message ?? "The text could not be imported. Both existing leaves are unchanged."
+                }
+            }
+        }
     }
     private var preparation: some View {
         VStack(alignment:.leading,spacing:10) {
@@ -935,14 +967,28 @@ struct ParallelReadingForm: View {
             languagePicker("Original language",$session.sourceCode)
             TextEditor(text:Binding(get:{ session.original },set:{ update($0,original:true) })).font(.lexiconLong(17)).frame(minHeight:160).accessibilityLabel("Original text")
             Button("Paste original") { if let text = UIPasteboard.general.string { update(text,original:true) } }
+            Button("Import original from file") { chooseText("Original") }.buttonStyle(.bordered).disabled(importBusy || pendingText != nil)
             languagePicker("Translation language",$session.targetCode)
             TextEditor(text:Binding(get:{ session.translation },set:{ update($0,original:false) })).font(.lexiconLong(17)).frame(minHeight:160).accessibilityLabel("Supplied translation")
             Button("Paste translation") { if let text = UIPasteboard.general.string { update(text,original:false) } }
+            Button("Import translation from file") { chooseText("Translation") }.buttonStyle(.bordered).disabled(importBusy || pendingText != nil)
+            if importBusy { ProgressView("Reading text…") }
+            if let document = pendingText {
+                Text("Review imported " + pendingSide.lowercased()).font(.lexiconDisplay(22))
+                Text(pendingName + " · " + document.description).font(.lexiconLong(15))
+                Text(boundedEditorText(document.text,limit:1800)).font(.lexiconLong(17)).textSelection(.enabled)
+                if document.text.utf16.count > 1800 { Text("Preview shows the first 1,800 text units; the whole extracted text will be used.").font(.lexiconLong(14)) }
+                Text("Applying this text replaces only the " + pendingSide.lowercased() + " leaf and requires a new alignment confirmation.").font(.lexiconLong(15))
+                Button("Use imported " + pendingSide.lowercased()) {
+                    update(document.text,original:pendingSide == "Original"); pendingText = nil
+                }.buttonStyle(.borderedProminent)
+                Button("Discard import") { pendingText = nil }.buttonStyle(.bordered)
+            }
             Text("\(source.count) original lines · \(target.count) translated lines").font(.lexiconBody(13))
             if !source.isEmpty && !target.isEmpty && source.count != target.count { Text("The two texts need the same number of non-empty lines.").font(.lexiconLong(15)) }
             Toggle("I have checked the alignment of the two versions.",isOn:$session.confirmed)
             Button("Open the paired leaves") { session.index = min(max(0,session.index),source.count-1); session.reading = true }
-                .buttonStyle(.borderedProminent).disabled(!session.confirmed || source.isEmpty || source.count != target.count)
+                .buttonStyle(.borderedProminent).disabled(importBusy || pendingText != nil || !session.confirmed || source.isEmpty || source.count != target.count)
         }
     }
     private var pairedLeaves: some View {

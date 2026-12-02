@@ -613,6 +613,10 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
     var volumeTitle by rememberSaveable { mutableStateOf("") }
     var pendingOpen by remember { mutableStateOf<KeptParallelReading?>(null) }
     var pendingRemove by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    var importingSide by rememberSaveable { mutableStateOf<String?>(null) }
+    var importBusy by remember { mutableStateOf(false) }
+    var pendingText by remember { mutableStateOf<Triple<String,String,com.lexicon.data.ImportedReadingText>?>(null) }
     val state by vm.uiState.collectAsState()
     val languages = remember(state.catalogInfo) {
         (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) } + listOf(StudioLanguage("en","English")) +
@@ -632,6 +636,30 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
         if (text.length > 16000) { status = "Choose a shorter text of up to 16,000 text units per version."; return }
         if (source) original = text else translation = text
         confirmed = false; status = ""
+    }
+    val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val side = importingSide
+        importingSide = null
+        if (uri == null || side == null || importBusy) return@rememberLauncherForActivityResult
+        importBusy = true; pendingText = null; status = ""
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching {
+                    val name = context.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {
+                        if (it.moveToFirst()) it.getString(0) else null
+                    }.orEmpty().ifBlank { "Imported text" }.take(160)
+                    val text = importReadingText(context,uri,name)
+                    if (text.text.length > 16000) throw DocumentImportFailure("Choose a shorter text of up to 16,000 text units per version.")
+                    Triple(side,name,text)
+                }
+            }
+            importBusy = false
+            loaded.onSuccess { pendingText = it }.onFailure { status = (it as? DocumentImportFailure)?.message ?: "The text could not be imported. Both existing leaves are unchanged." }
+        }
+    }
+    fun pick(side:String) {
+        importingSide = side
+        runCatching { importPicker.launch(readingDocumentMimeTypes) }.onFailure { importingSide = null; status = "The document picker could not open." }
     }
     val source = original.lineSequence().filter { it.isNotBlank() }.toList()
     val target = translation.lineSequence().filter { it.isNotBlank() }.toList()
@@ -688,16 +716,30 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
             StudioLanguagePicker("Original language",name(sourceCode),languages,"Not specified",ink,accent) { sourceCode = it }
             OutlinedTextField(original,{ update(it,true) },label = { Text("Original text") },minLines = 4,maxLines = 12,modifier = Modifier.fillMaxWidth())
             TextButton(onClick = { clipboard.getText()?.text?.let { update(it,true) } }) { Text("Paste original") }
+            OutlinedButton(enabled = !importBusy && pendingText == null,onClick = { pick("Original") },modifier = Modifier.fillMaxWidth()) { Text("Import original from file") }
             StudioLanguagePicker("Translation language",name(targetCode),languages,"Not specified",ink,accent) { targetCode = it }
             OutlinedTextField(translation,{ update(it,false) },label = { Text("Supplied translation") },minLines = 4,maxLines = 12,modifier = Modifier.fillMaxWidth())
             TextButton(onClick = { clipboard.getText()?.text?.let { update(it,false) } }) { Text("Paste translation") }
+            OutlinedButton(enabled = !importBusy && pendingText == null,onClick = { pick("Translation") },modifier = Modifier.fillMaxWidth()) { Text("Import translation from file") }
+            if (importBusy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+            pendingText?.let { (side,filename,document) ->
+                Text("Review imported " + side.lowercase(),color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                ChildParagraph(filename + " · " + document.description,ink)
+                SelectionContainer { Text(document.text.take(1800).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it },color = ink,fontFamily = LongFontFamily,fontSize = 17.sp) }
+                if (document.text.length > 1800) ChildParagraph("Preview shows the first 1,800 text units; the whole extracted text will be used.",ink)
+                ChildParagraph("Applying this text replaces only the " + side.lowercase() + " leaf and requires a new alignment confirmation.",ink)
+                Button(onClick = {
+                    update(document.text,side == "Original"); pendingText = null
+                },modifier = Modifier.fillMaxWidth()) { Text("Use imported " + side.lowercase()) }
+                TextButton(onClick = { pendingText = null }) { Text("Discard import") }
+            }
             ChildParagraph(source.size.toString() + " original lines · " + target.size + " translated lines",ink)
             if (source.isNotEmpty() && target.isNotEmpty() && source.size != target.size) ChildParagraph("The two texts need the same number of non-empty lines.",ink)
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 androidx.compose.material3.Checkbox(checked = confirmed,onCheckedChange = { confirmed = it })
                 Text("I have checked the alignment of the two versions.",color = ink,fontSize = 14.sp)
             }
-            Button(enabled = confirmed && source.isNotEmpty() && source.size == target.size,onClick = {
+            Button(enabled = !importBusy && pendingText == null && confirmed && source.isNotEmpty() && source.size == target.size,onClick = {
                 index = index.coerceIn(source.indices); reading = true
             },modifier = Modifier.fillMaxWidth()) { Text("Open the paired leaves") }
         } else if (index in source.indices && index in target.indices) {
