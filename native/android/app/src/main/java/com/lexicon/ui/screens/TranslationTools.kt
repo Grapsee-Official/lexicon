@@ -1481,7 +1481,7 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
         Button(enabled = term.isNotBlank() && term.length <= 512,onClick = {
             vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = term,sourceCode = source))
         },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Translate a word or recorded phrase") }
-        OutlinedButton(enabled = term.isNotBlank(), onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, term, 9)) }, modifier = Modifier.fillMaxWidth()) { Text("Translate passage on device") }
+        OutlinedButton(enabled = term.isNotBlank(), onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, term, 9, sourceCode = source)) }, modifier = Modifier.fillMaxWidth()) { Text("Translate passage on device") }
         if (term.length > 512) ChildParagraph("Select a shorter word or phrase within the passage for dictionary translation.",ink)
         listOf("Definitions","Synonyms","Pronunciation").forEach { action ->
             OutlinedButton(enabled = term.isNotBlank() && term.length <= 512,onClick = { mode = action; limit = 12; status = "" },

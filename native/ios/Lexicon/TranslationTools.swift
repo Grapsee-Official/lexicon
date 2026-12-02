@@ -1125,7 +1125,7 @@ struct DocumentTranslationForm: View {
                     .background(p.card, in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
             }
-            Text("Supported formats: UTF-8 and BOM-marked UTF-16 text, Markdown source, and PDFs up to 16 MiB and 12 pages. PDFKit reads embedded text and uses local OCR for image-only pages. Reading text is limited to 256 KiB. EPUB and DOCX are not supported. Use Keep manuscript to retain the original, supplied translations, reading position and notes on this device. Unsaved changes remain in the session. No document is uploaded by Lexora.").font(.lexiconLong(14))
+            Text("Supported formats: UTF-8 and BOM-marked UTF-16 text, Markdown source, and PDFs up to 16 MiB and 12 pages. PDFKit reads embedded text; Vision recognises image-only pages locally. Reading text is limited to 256 KiB. EPUB and DOCX are not supported. Use Keep manuscript to retain the original, supplied translations, reading position and notes on this device. Unsaved changes remain in the session. No document is uploaded by Lexora.").font(.lexiconLong(14))
         }.foregroundStyle(p.foreground).tint(p.primary)
             .onAppear {
                 if selectedId.isEmpty { selectedId = route.key.isEmpty || route.shareKind == "document" ? vm.manuscripts.last?.id ?? "" : route.key }
@@ -1642,7 +1642,7 @@ struct SelectedTextCompanionForm: View {
                 persist()
                 vm.openChild(ChildPage(kind: .translationStudio,key: term,sourceCode: session.source))
             }.buttonStyle(.borderedProminent).disabled(term.isEmpty || term.utf16.count > 512)
-            Button("Translate passage on device") { vm.openChild(ChildPage(kind: .translationStudio, key: term, index: 9)) }.buttonStyle(.bordered).disabled(term.isEmpty)
+            Button("Translate passage on device") { vm.openChild(ChildPage(kind: .translationStudio, key: term, index: 9, sourceCode: session.source)) }.buttonStyle(.bordered).disabled(term.isEmpty)
             if term.utf16.count > 512 { Text("Select a shorter word or phrase within the passage for dictionary translation.").font(.lexiconLong(15)) }
             ForEach(["Definitions","Synonyms","Pronunciation"],id: \.self) { action in
                 Button(action) { session.mode = action; limit = 12; status = "" }
@@ -2651,7 +2651,7 @@ private struct DevicePassageTranslationForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TranslationWorkshopArtwork(motif: .notes)
+            TranslationWorkshopArtwork(motif: .pairedLeaves)
             Text("Machine translation uses Apple's system Translation framework. It is separate from recorded dictionary meanings.").font(.lexiconLong(15))
             Group {
                 Picker("Original language", selection: $source) {

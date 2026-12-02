@@ -569,8 +569,10 @@ enum ManuscriptShelf {
     private static let maxBytes = 8 * 1024 * 1024
     private struct Archive: Codable { let version: Int; let manuscript: TranslationManuscript }
     private static func directory(create: Bool) throws -> URL {
-        var url = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-            appropriateFor: nil, create: create).appendingPathComponent("ManuscriptShelf", isDirectory: true)
+        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        var url = base.appendingPathComponent("ManuscriptShelf", isDirectory: true)
         if create {
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
             var values = URLResourceValues()

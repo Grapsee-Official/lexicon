@@ -131,7 +131,7 @@ internal fun DevicePassageTranslationForm(vm: LexiconViewModel, route: ChildPage
         } finally { checking = false }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.notes, accent, card)
+        TranslationWorkshopArtwork(TranslationMotif.pairedLeaves, accent, card)
         ChildParagraph("Machine translation uses an installed Android on-device provider. It is separate from the dictionary's recorded meanings.", ink)
         if (!busy) {
             StudioLanguagePicker("Original language", name(source).ifBlank { "Choose language" }, languages, "Choose language", ink, accent) {

@@ -67,6 +67,8 @@ private fun extractPdf(context:Context, bytes:ByteArray):ImportedReadingText {
     try {
         file.writeBytes(bytes)
         val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        // The open descriptor remains valid after unlinking; avoid retaining a crash-time PDF copy.
+        file.delete()
         val renderer = try { PdfRenderer(descriptor) } catch (error:Exception) {
             runCatching { descriptor.close() }
             throw DocumentImportFailure("The PDF could not be opened. Password-protected and damaged PDFs are not supported.")
