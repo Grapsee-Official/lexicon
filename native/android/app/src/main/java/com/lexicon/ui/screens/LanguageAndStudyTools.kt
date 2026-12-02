@@ -184,7 +184,24 @@ internal class RecallJournal(context:android.content.Context) {
         val next = RecallRecord(((prior?.attempts ?: 0).coerceAtMost(999999))+1,
             ((prior?.recalled ?: 0).coerceAtMost(999999)) + if (rating == 2) 1 else 0,
             interval,now + if (rating == 0) 600_000L else interval*86_400_000L,now)
-        return prefs.edit().putString("word:"+id,listOf(next.attempts,next.recalled,next.interval,next.due,next.last).joinToString("|")).commit()
+        val today = dayKey(0)
+        val edit = prefs.edit().putString("word:"+id,listOf(next.attempts,next.recalled,next.interval,next.due,next.last).joinToString("|"))
+        val attemptsKey = "day:"+today+":attempts"
+        val rememberedKey = "day:"+today+":remembered"
+        edit.putInt(attemptsKey,(prefs.getInt(attemptsKey,0).coerceIn(0,999999))+1)
+        edit.putInt(rememberedKey,(prefs.getInt(rememberedKey,0).coerceIn(0,999999))+if (rating == 2) 1 else 0)
+        val cutoff = dayKey(-29)
+        prefs.all.keys.filter { it.startsWith("day:") && it.substringAfter("day:").substringBefore(":") < cutoff }.forEach { edit.remove(it) }
+        return edit.commit()
+    }
+    private fun dayKey(offset:Int):String {
+        val date = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR,offset) }
+        return java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).format(date.time)
+    }
+    fun activity(offset:Int):Triple<String,Int,Int> {
+        val day = dayKey(offset)
+        val attempts = prefs.getInt("day:"+day+":attempts",0).coerceAtLeast(0)
+        return Triple(day,attempts,prefs.getInt("day:"+day+":remembered",0).coerceIn(0,attempts))
     }
     fun due(id:String,now:Long = System.currentTimeMillis()):Boolean = record(id)?.due?.let { it <= now } ?: true
 }
@@ -353,9 +370,44 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
                 OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,index = 3)) }) { Text("Open my study plan") }
             }
             2 -> {
-                val learned = state.studyLists.sumOf { it.completedWords.coerceIn(0, it.wordIds.size) }
-                ChildParagraph("$learned learned · $remaining still to practice", ink)
-                state.studyLists.forEach { ChildParagraph(it.title + " · " + it.completedWords + " of " + it.wordIds.size, ink) }
+                val journal = remember(context) { RecallJournal(context) }
+                val allIds = state.studyLists.flatMap { it.wordIds }.distinct()
+                val words = allIds.mapNotNull { vm.resolveWord(it) }
+                val records = words.mapNotNull { journal.record(it.id) }
+                val attempts = records.sumOf { it.attempts.toLong() }
+                val recalled = records.sumOf { it.recalled.toLong() }
+                val due = words.count { journal.due(it.id) && it.definitions.isNotEmpty() }
+                Text("THE GARDEN OF REMEMBRANCE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+                Text("What has taken root",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
+                ChildParagraph(records.size.toString() + " distinct words reviewed · " + due + " due or not yet reviewed",ink)
+                ChildParagraph(words.size.toString() + " available dictionary entries · " + (allIds.size-words.size) + " unavailable",ink)
+                ChildParagraph(records.count { it.interval >= 7 }.toString() + " words on intervals of a week or longer",ink)
+                if (attempts > 0) {
+                    Text("Remembered ratings",color = ink,fontFamily = DisplayFontFamily,fontSize = 20.sp)
+                    androidx.compose.material3.LinearProgressIndicator(progress = (recalled.toDouble()/attempts).toFloat(),modifier = Modifier.fillMaxWidth(),color = accent)
+                    ChildParagraph(recalled.toString() + " of " + attempts + " self-assessed attempts",ink)
+                } else ChildParagraph("No recall ratings recorded for current lists yet.",ink)
+                Text("The last seven days",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                val history = (-6..0).map { journal.activity(it) }
+                val maximum = maxOf(1,history.maxOf { it.second })
+                history.forEach { (day,count,known) ->
+                    ChildParagraph(day + " · " + count + " reviews · " + known + " remembered",ink)
+                    androidx.compose.material3.LinearProgressIndicator(progress = count.toFloat()/maximum,modifier = Modifier.fillMaxWidth(),color = accent)
+                }
+                ChildParagraph("History counts actual recorded review attempts across all lists, including repeats. Retains 30 days; earlier history is not reconstructed.",ink)
+                Text("By language",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                words.groupBy { it.language }.toSortedMap().forEach { (language,entries) ->
+                    val rated = entries.count { journal.record(it.id) != null }
+                    ChildParagraph(language + " · " + rated + " of " + entries.size + " reviewed",ink)
+                    androidx.compose.material3.LinearProgressIndicator(progress = rated.toFloat()/entries.size,modifier = Modifier.fillMaxWidth(),color = accent)
+                }
+                Text("Your study volumes",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                state.studyLists.forEach { list ->
+                    ChildParagraph(list.title + " · " + list.completedWords.coerceIn(0,list.wordIds.size) + " of " + list.wordIds.size + " marked learned",ink)
+                    TextButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,list.id)) }) { Text("Open volume") }
+                }
+                ChildParagraph("Recall ratings and the older ordered list counter describe different things. Neither measures permanent mastery.",ink)
+                OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,index = 3)) }) { Text("Return to study plan") }
             }
             else -> {
                 ChildParagraph(if (remaining == 0) "All current study lists are complete."

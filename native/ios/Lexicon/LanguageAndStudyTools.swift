@@ -170,6 +170,25 @@ enum RecallJournal {
               row.attempts > 0, (0...row.attempts).contains(row.recalled), (0...90).contains(row.interval) else { return nil }
         return row
     }
+    private static let activityKey = "lexora.recall.activity"
+    private static func dayKey(_ offset:Int) -> String {
+        let date = Calendar.current.date(byAdding:.day,value:offset,to:Date()) ?? Date()
+        let formatter = DateFormatter(); formatter.locale = Locale(identifier:"en_US_POSIX"); formatter.calendar = Calendar(identifier:.gregorian); formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from:date)
+    }
+    private static func recordActivity(rating:Int) {
+        let defaults = UserDefaults.standard, today = dayKey(0), cutoff = dayKey(-29)
+        var history = (defaults.dictionary(forKey:activityKey) as? [String:[Int]] ?? [:]).filter { $0.key >= cutoff }
+        let row = history[today] ?? []
+        history[today] = [min(999999,max(0,row.first ?? 0))+1,min(999999,max(0,row.dropFirst().first ?? 0))+(rating == 2 ? 1 : 0)]
+        defaults.set(history,forKey:activityKey)
+    }
+    static func activity(_ offset:Int) -> (String,Int,Int) {
+        let day = dayKey(offset)
+        let row = (UserDefaults.standard.dictionary(forKey:activityKey) as? [String:[Int]])?[day] ?? []
+        let attempts = max(0,row.first ?? 0)
+        return (day,attempts,min(attempts,max(0,row.dropFirst().first ?? 0)))
+    }
     static func due(_ id:String,now:Date = Date()) -> Bool { record(id).map { $0.due <= now } ?? true }
     static func rate(_ id:String,_ rating:Int) -> Bool {
         guard (0...2).contains(rating) else { return false }
@@ -179,7 +198,9 @@ enum RecallJournal {
         let row = RecallRecord(attempts:min(999999,prior?.attempts ?? 0)+1,recalled:min(999999,prior?.recalled ?? 0)+(rating == 2 ? 1 : 0),
             interval:interval,due:now.addingTimeInterval(rating == 0 ? 600 : Double(interval)*86400),last:now)
         guard let data = try? JSONEncoder().encode(row) else { return false }
-        UserDefaults.standard.set(data,forKey:key(id)); return true
+        UserDefaults.standard.set(data,forKey:key(id))
+        recordActivity(rating:rating)
+        return true
     }
 }
 struct RecallLeaf: View {
@@ -324,7 +345,6 @@ struct LearningTools: View {
 
     var body: some View {
         let remaining = vm.studyLists.reduce(0) { $0 + max(0, $1.wordIds.count - $1.completedWords) }
-        let learned = vm.studyLists.reduce(0) { $0 + min(max(0, $1.completedWords), $1.wordIds.count) }
         let daily = min(max(vm.todayGoalWords, 1), 50)
         VStack(alignment: .leading, spacing: 12) {
             if mode == 1 {
@@ -349,10 +369,7 @@ struct LearningTools: View {
                 Text("The existing notification is for Word of the Day. Dedicated study notifications are not yet available.").font(.lexiconLong(14))
                 Button("Open my study plan") { vm.openChild(ChildPage(kind:.studyList,index:3)) }.buttonStyle(.bordered)
             } else if mode == 2 {
-                Text("\(learned) learned · \(remaining) still to practice").font(.lexiconDisplay(19))
-                ForEach(vm.studyLists) { list in
-                    Text("\(list.title) · \(list.completedWords) of \(list.wordIds.count)").font(.lexiconLong(16))
-                }
+                progressJournal
             } else {
                 Text(remaining == 0 ? "All current study lists are complete." :
                      "Aim for \(min(daily, remaining)) words today · \((remaining + daily - 1) / daily) days at this pace.")
@@ -363,6 +380,49 @@ struct LearningTools: View {
                 }
             }
         }
+    }
+    private var progressJournal:some View {
+        let ids = Set(vm.studyLists.flatMap(\.wordIds))
+        let words = ids.compactMap { vm.resolveWord($0) }
+        let records = words.compactMap { RecallJournal.record($0.id) }
+        let attempts = records.reduce(Int64(0)) { $0 + Int64($1.attempts) }
+        let recalled = records.reduce(Int64(0)) { $0 + Int64($1.recalled) }
+        let due = words.filter { !$0.definitions.isEmpty && RecallJournal.due($0.id) }.count
+        let history = (-6...0).map { RecallJournal.activity($0) }
+        let maximum = max(1,history.map { $0.1 }.max() ?? 0)
+        let groups = Dictionary(grouping:words,by:{ $0.language })
+        return VStack(alignment:.leading,spacing:12) {
+            Text("THE GARDEN OF REMEMBRANCE").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text("What has taken root").font(.lexiconDisplay(26))
+            Text("\(records.count) distinct words reviewed · \(due) due or not yet reviewed").font(.lexiconLong(16))
+            Text("\(words.count) available dictionary entries · \(ids.count-words.count) unavailable").font(.lexiconLong(15))
+            Text("\(records.filter { $0.interval >= 7 }.count) words on intervals of a week or longer").font(.lexiconLong(15))
+            if attempts > 0 {
+                Text("Remembered ratings").font(.lexiconDisplay(20))
+                ProgressView(value:Double(recalled),total:Double(attempts)).tint(p.accent)
+                Text("\(recalled) of \(attempts) self-assessed attempts").font(.lexiconLong(15))
+            } else { Text("No recall ratings recorded for current lists yet.").font(.lexiconLong(15)) }
+            Text("The last seven days").font(.lexiconDisplay(22))
+            ForEach(Array(history.enumerated()),id:\.offset) { _,row in
+                Text("\(row.0) · \(row.1) reviews · \(row.2) remembered").font(.lexiconLong(15))
+                ProgressView(value:Double(row.1),total:Double(maximum)).tint(p.accent)
+            }
+            Text("History counts actual recorded review attempts across all lists, including repeats. Retains 30 days; earlier history is not reconstructed.").font(.lexiconLong(14))
+            Text("By language").font(.lexiconDisplay(22))
+            ForEach(groups.keys.sorted(),id:\.self) { language in
+                let entries = groups[language] ?? []
+                let rated = entries.filter { RecallJournal.record($0.id) != nil }.count
+                Text("\(language) · \(rated) of \(entries.count) reviewed").font(.lexiconLong(15))
+                ProgressView(value:Double(rated),total:Double(max(1,entries.count))).tint(p.accent)
+            }
+            Text("Your study volumes").font(.lexiconDisplay(22))
+            ForEach(vm.studyLists) { list in
+                Text("\(list.title) · \(min(max(0,list.completedWords),list.wordIds.count)) of \(list.wordIds.count) marked learned").font(.lexiconLong(16))
+                Button("Open volume") { vm.openChild(ChildPage(kind:.studyList,key:list.id)) }
+            }
+            Text("Recall ratings and the older ordered list counter describe different things. Neither measures permanent mastery.").font(.lexiconLong(14))
+            Button("Return to study plan") { vm.openChild(ChildPage(kind:.studyList,index:3)) }.buttonStyle(.bordered)
+        }.foregroundStyle(p.foreground).tint(p.primary)
     }
 }
 
