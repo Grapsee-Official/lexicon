@@ -245,7 +245,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                     BookPassageNotes(vm, id, volumeTitle, sections, store, ink, accent, card, rule, bookLanguage)
                 } else if (route.index == 2) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TranslationWorkshopArtwork(TranslationMotif.boundVolume, accent, card)
+                        TranslationWorkshopArtwork(TranslationMotif.sealedVolume, accent, card)
                         Text("THE VOLUME RECORD",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         ChildParagraph(author.ifBlank { "Author not recorded" },ink)
                         ChildParagraph((languages.firstOrNull { it.code == bookLanguage }?.name ?: "Language not specified") + " · UTF-8 text",ink)
@@ -494,7 +494,7 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
     val source = original.lineSequence().filter { it.isNotBlank() }.toList()
     val target = translation.lineSequence().filter { it.isNotBlank() }.toList()
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.reader, accent, card)
+        TranslationWorkshopArtwork(TranslationMotif.pairedLeaves, accent, card)
         Text("TWO LEAVES OF THE SAME BOOK",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         if (!reading) {
             ChildParagraph("Bring two existing versions of a text. Each non-empty line on the first leaf must correspond to a line on the second. Lexora does not automatically translate or align them.",ink)
@@ -629,7 +629,7 @@ private fun BookPassageNotes(vm: LexiconViewModel, id: String, title: String, se
         store.edit().putString(key, json.toString()).apply()
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.notes, accent, card)
+        TranslationWorkshopArtwork(TranslationMotif.quillInk, accent, card)
         Text("THE READER'S JOURNAL",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         Text("Highlighted passages",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
         OutlinedTextField(search,{ search = it.take(160) },label = { Text("Find a highlight") },singleLine = true,modifier = Modifier.fillMaxWidth())

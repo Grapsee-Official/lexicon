@@ -1057,6 +1057,7 @@ private struct ChildReadingScreen: View {
         let all = (info?.languages.map { ($0.code,$0.name) } ?? []) + [("en","English")] + LexiconData.thirtySixLanguages.map { ($0.1,$0.0) }
         let names = all.enumerated().filter { pair in !all.prefix(pair.offset).contains { $0.0 == pair.element.0 } }.map { $0.element }.sorted { $0.1 < $1.1 }
         let starter = Dictionary(grouping:LexiconData.dictionary.flatMap { LexiconData.translationsFor($0) },by:{ $0.code })
+        TranslationWorkshopArtwork(motif: .catalogueCabinet)
         Text("THE OFFLINE CATALOGUE").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
         paragraph("Local resources, kept together in one verified dictionary volume.")
         Text("Integrity and storage").font(.lexiconDisplay(23))
@@ -1093,6 +1094,7 @@ private struct ChildReadingScreen: View {
         let all = (vm.catalogInfo?.languages.map { ($0.code,$0.name) } ?? []) + [("en","English")] + LexiconData.thirtySixLanguages.map { ($0.1,$0.0) } + entries.map { ($0.1.code,$0.1.language) }
         let names = all.enumerated().filter { pair in !all.prefix(pair.offset).contains { $0.0 == pair.element.0 } }.map { $0.element }.sorted { $0.1 < $1.1 }
         let query = filters.languageQuery.trimmingCharacters(in:.whitespacesAndNewlines)
+        TranslationWorkshopArtwork(motif: .atlasCompass)
         Text("THE SCHOLAR'S ATLAS").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
         paragraph("Explore the languages of the world, one volume at a time. The atlas includes planned languages as well as resources present on this device.")
         paragraph(vm.catalogLoading ? "Checking bundled dictionary…" : "\(installed.count) catalog languages · \(names.count) atlas entries")
@@ -1127,6 +1129,7 @@ private struct ChildReadingScreen: View {
             paragraph(nativeName + " · " + page.key)
         }
         if page.index == 0 {
+            TranslationWorkshopArtwork(motif: .languageLeaf)
             Text("A LANGUAGE IN THE ATLAS").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             paragraph("Language group: " + atlasFamily(page.key))
             paragraph("Principal writing system: " + atlasScript(page.key))
@@ -1141,7 +1144,7 @@ private struct ChildReadingScreen: View {
             Text("Dictionary resources").font(.lexiconDisplay(22))
         }
         if page.index < 0 {
-            TranslationWorkshopArtwork(motif: .boundVolume)
+            TranslationWorkshopArtwork(motif: .sealedVolume)
             Text("THE OFFLINE VOLUME RECORD").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             if let language = catalogLanguage, let info = vm.catalogInfo {
                 paragraph(language.name)

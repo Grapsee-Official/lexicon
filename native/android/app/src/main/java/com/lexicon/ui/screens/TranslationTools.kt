@@ -1816,7 +1816,8 @@ internal fun TextHandoffForm(vm: LexiconViewModel, word: WordEntry, translation:
 }
 
 internal enum class TranslationMotif {
-    conversation, voice, capture, review, importBook, reader, notes, archive, selection, inbox, returnLetter, writingDesk, bookshelf, boundVolume, readingWindow, proof, clarity;
+    conversation, voice, capture, review, importBook, reader, notes, archive, selection, inbox, returnLetter, writingDesk, bookshelf, boundVolume, readingWindow, proof, clarity,
+    atlasCompass, languageLeaf, pairedLetters, catalogueCabinet, sealedVolume, rootHerbarium, memoryLeaf, hourglass, gardenGrowth, seasonsCalendar, waxSeal, brassKey, bellFlower, readingSpectacles, openGuide, pairedLeaves, quillInk, storyHearth;
 
     fun strokes(): List<List<Offset>> = when (this) {
         conversation -> listOf(
@@ -1947,6 +1948,230 @@ internal enum class TranslationMotif {
             listOf(Offset(65f, 73f), Offset(116f, 73f)),
             listOf(Offset(65f, 89f), Offset(103f, 89f)),
             listOf(Offset(118f, 81f), Offset(133f, 94f), Offset(166f, 57f))
+        )
+        atlasCompass -> listOf(
+            listOf(Offset(27f, 37f), Offset(61f, 24f), Offset(106f, 36f), Offset(152f, 24f), Offset(189f, 37f), Offset(189f, 96f), Offset(152f, 83f), Offset(106f, 95f), Offset(61f, 83f), Offset(27f, 96f), Offset(27f, 37f)),
+            listOf(Offset(61f, 24f), Offset(61f, 83f)),
+            listOf(Offset(106f, 36f), Offset(106f, 95f)),
+            listOf(Offset(152f, 24f), Offset(152f, 83f)),
+            listOf(Offset(34f, 71f), Offset(45f, 58f), Offset(55f, 61f), Offset(69f, 47f), Offset(81f, 52f), Offset(95f, 42f)),
+            listOf(Offset(115f, 71f), Offset(129f, 58f), Offset(139f, 63f), Offset(151f, 48f), Offset(163f, 52f), Offset(177f, 40f)),
+            listOf(Offset(100f, 16f), Offset(108f, 3f), Offset(116f, 16f), Offset(108f, 30f), Offset(100f, 16f)),
+            listOf(Offset(108f, 3f), Offset(108f, 30f)),
+            listOf(Offset(95f, 16f), Offset(121f, 16f)),
+            listOf(Offset(35f, 86f), Offset(49f, 78f)),
+            listOf(Offset(164f, 78f), Offset(181f, 87f))
+        )
+        languageLeaf -> listOf(
+            listOf(Offset(49f, 22f), Offset(150f, 22f), Offset(169f, 40f), Offset(169f, 105f), Offset(49f, 105f), Offset(49f, 22f)),
+            listOf(Offset(150f, 22f), Offset(150f, 40f), Offset(169f, 40f)),
+            listOf(Offset(63f, 38f), Offset(89f, 38f)),
+            listOf(Offset(63f, 50f), Offset(143f, 50f)),
+            listOf(Offset(63f, 61f), Offset(130f, 61f)),
+            listOf(Offset(63f, 72f), Offset(136f, 72f)),
+            listOf(Offset(94f, 99f), Offset(106f, 89f), Offset(120f, 89f), Offset(134f, 79f), Offset(151f, 85f)),
+            listOf(Offset(106f, 89f), Offset(103f, 78f), Offset(115f, 83f), Offset(106f, 89f)),
+            listOf(Offset(134f, 79f), Offset(136f, 68f), Offset(147f, 72f), Offset(134f, 79f))
+        )
+        pairedLetters -> listOf(
+            listOf(Offset(22f, 40f), Offset(89f, 26f), Offset(96f, 81f), Offset(29f, 94f), Offset(22f, 40f)),
+            listOf(Offset(22f, 40f), Offset(61f, 64f), Offset(89f, 26f)),
+            listOf(Offset(29f, 94f), Offset(50f, 57f)),
+            listOf(Offset(96f, 81f), Offset(72f, 57f)),
+            listOf(Offset(126f, 31f), Offset(190f, 44f), Offset(181f, 101f), Offset(117f, 87f), Offset(126f, 31f)),
+            listOf(Offset(126f, 31f), Offset(150f, 66f), Offset(190f, 44f)),
+            listOf(Offset(117f, 87f), Offset(143f, 58f)),
+            listOf(Offset(181f, 101f), Offset(160f, 64f)),
+            listOf(Offset(90f, 99f), Offset(104f, 108f), Offset(121f, 101f)),
+            listOf(Offset(104f, 108f), Offset(104f, 95f)),
+            listOf(Offset(102f, 20f), Offset(112f, 11f), Offset(125f, 17f))
+        )
+        catalogueCabinet -> listOf(
+            listOf(Offset(42f, 21f), Offset(174f, 21f), Offset(174f, 105f), Offset(42f, 105f), Offset(42f, 21f)),
+            listOf(Offset(36f, 15f), Offset(180f, 15f), Offset(180f, 21f), Offset(36f, 21f), Offset(36f, 15f)),
+            listOf(Offset(49f, 28f), Offset(167f, 28f), Offset(167f, 61f), Offset(49f, 61f), Offset(49f, 28f)),
+            listOf(Offset(49f, 68f), Offset(167f, 68f), Offset(167f, 98f), Offset(49f, 98f), Offset(49f, 68f)),
+            listOf(Offset(94f, 40f), Offset(122f, 40f), Offset(122f, 51f), Offset(94f, 51f), Offset(94f, 40f)),
+            listOf(Offset(94f, 79f), Offset(122f, 79f), Offset(122f, 90f), Offset(94f, 90f), Offset(94f, 79f)),
+            listOf(Offset(53f, 105f), Offset(53f, 112f)),
+            listOf(Offset(163f, 105f), Offset(163f, 112f)),
+            listOf(Offset(30f, 45f), Offset(30f, 91f), Offset(24f, 102f)),
+            listOf(Offset(186f, 45f), Offset(186f, 91f), Offset(192f, 102f))
+        )
+        sealedVolume -> listOf(
+            listOf(Offset(64f, 23f), Offset(145f, 23f), Offset(159f, 37f), Offset(159f, 104f), Offset(64f, 104f), Offset(53f, 94f), Offset(53f, 33f), Offset(64f, 23f)),
+            listOf(Offset(64f, 23f), Offset(64f, 104f)),
+            listOf(Offset(71f, 31f), Offset(138f, 31f), Offset(151f, 42f), Offset(151f, 94f), Offset(71f, 94f), Offset(71f, 31f)),
+            listOf(Offset(87f, 49f), Offset(135f, 49f)),
+            listOf(Offset(87f, 60f), Offset(129f, 60f)),
+            listOf(Offset(87f, 71f), Offset(114f, 71f)),
+            listOf(Offset(139f, 78f), Offset(149f, 73f), Offset(159f, 78f), Offset(163f, 88f), Offset(159f, 98f), Offset(149f, 103f), Offset(139f, 98f), Offset(135f, 88f), Offset(139f, 78f)),
+            listOf(Offset(143f, 88f), Offset(148f, 93f), Offset(156f, 83f)),
+            listOf(Offset(145f, 102f), Offset(142f, 113f), Offset(149f, 109f), Offset(156f, 113f), Offset(153f, 102f))
+        )
+        rootHerbarium -> listOf(
+            listOf(Offset(107f, 110f), Offset(108f, 75f), Offset(105f, 49f), Offset(109f, 15f)),
+            listOf(Offset(108f, 34f), Offset(94f, 24f), Offset(74f, 26f), Offset(85f, 42f), Offset(108f, 34f)),
+            listOf(Offset(108f, 53f), Offset(125f, 37f), Offset(145f, 38f), Offset(133f, 55f), Offset(108f, 53f)),
+            listOf(Offset(106f, 69f), Offset(86f, 51f), Offset(66f, 53f), Offset(79f, 72f), Offset(106f, 69f)),
+            listOf(Offset(107f, 83f), Offset(125f, 67f), Offset(145f, 70f), Offset(131f, 88f), Offset(107f, 83f)),
+            listOf(Offset(107f, 94f), Offset(92f, 107f), Offset(79f, 112f)),
+            listOf(Offset(107f, 97f), Offset(120f, 107f), Offset(136f, 112f)),
+            listOf(Offset(106f, 103f), Offset(102f, 115f)),
+            listOf(Offset(39f, 30f), Offset(54f, 30f)),
+            listOf(Offset(39f, 35f), Offset(50f, 35f)),
+            listOf(Offset(162f, 58f), Offset(181f, 58f)),
+            listOf(Offset(162f, 63f), Offset(175f, 63f))
+        )
+        memoryLeaf -> listOf(
+            listOf(Offset(51f, 31f), Offset(142f, 21f), Offset(151f, 98f), Offset(60f, 109f), Offset(51f, 31f)),
+            listOf(Offset(63f, 39f), Offset(132f, 31f)),
+            listOf(Offset(66f, 51f), Offset(128f, 44f)),
+            listOf(Offset(69f, 63f), Offset(113f, 58f)),
+            listOf(Offset(89f, 94f), Offset(102f, 79f), Offset(111f, 67f)),
+            listOf(Offset(102f, 79f), Offset(89f, 77f), Offset(93f, 85f), Offset(102f, 79f)),
+            listOf(Offset(111f, 67f), Offset(126f, 64f), Offset(119f, 75f), Offset(111f, 67f)),
+            listOf(Offset(151f, 44f), Offset(168f, 42f), Offset(176f, 48f), Offset(170f, 87f), Offset(154f, 90f)),
+            listOf(Offset(160f, 56f), Offset(165f, 58f), Offset(164f, 69f))
+        )
+        hourglass -> listOf(
+            listOf(Offset(80f, 18f), Offset(136f, 18f), Offset(136f, 26f), Offset(80f, 26f), Offset(80f, 18f)),
+            listOf(Offset(80f, 102f), Offset(136f, 102f), Offset(136f, 110f), Offset(80f, 110f), Offset(80f, 102f)),
+            listOf(Offset(85f, 26f), Offset(86f, 42f), Offset(97f, 55f), Offset(108f, 64f), Offset(119f, 73f), Offset(130f, 86f), Offset(131f, 102f)),
+            listOf(Offset(131f, 26f), Offset(130f, 42f), Offset(119f, 55f), Offset(108f, 64f), Offset(97f, 73f), Offset(86f, 86f), Offset(85f, 102f)),
+            listOf(Offset(92f, 42f), Offset(124f, 42f)),
+            listOf(Offset(94f, 96f), Offset(108f, 85f), Offset(122f, 96f)),
+            listOf(Offset(108f, 70f), Offset(108f, 80f)),
+            listOf(Offset(65f, 100f), Offset(57f, 87f), Offset(47f, 79f), Offset(34f, 78f)),
+            listOf(Offset(57f, 87f), Offset(60f, 75f), Offset(70f, 78f), Offset(57f, 87f)),
+            listOf(Offset(151f, 100f), Offset(159f, 85f), Offset(171f, 78f), Offset(183f, 77f)),
+            listOf(Offset(159f, 85f), Offset(155f, 73f), Offset(145f, 76f), Offset(159f, 85f))
+        )
+        gardenGrowth -> listOf(
+            listOf(Offset(34f, 102f), Offset(182f, 102f)),
+            listOf(Offset(66f, 102f), Offset(66f, 63f)),
+            listOf(Offset(108f, 102f), Offset(108f, 44f)),
+            listOf(Offset(150f, 102f), Offset(150f, 24f)),
+            listOf(Offset(66f, 76f), Offset(49f, 63f), Offset(39f, 65f), Offset(49f, 80f), Offset(66f, 76f)),
+            listOf(Offset(66f, 66f), Offset(77f, 53f), Offset(87f, 55f), Offset(78f, 70f), Offset(66f, 66f)),
+            listOf(Offset(108f, 65f), Offset(92f, 51f), Offset(82f, 53f), Offset(92f, 69f), Offset(108f, 65f)),
+            listOf(Offset(108f, 48f), Offset(121f, 35f), Offset(132f, 38f), Offset(123f, 53f), Offset(108f, 48f)),
+            listOf(Offset(150f, 48f), Offset(133f, 34f), Offset(125f, 35f), Offset(135f, 52f), Offset(150f, 48f)),
+            listOf(Offset(150f, 29f), Offset(161f, 15f), Offset(176f, 17f), Offset(166f, 32f), Offset(150f, 29f)),
+            listOf(Offset(44f, 108f), Offset(72f, 108f)),
+            listOf(Offset(90f, 108f), Offset(126f, 108f)),
+            listOf(Offset(145f, 108f), Offset(176f, 108f))
+        )
+        seasonsCalendar -> listOf(
+            listOf(Offset(48f, 25f), Offset(168f, 25f), Offset(168f, 104f), Offset(48f, 104f), Offset(48f, 25f)),
+            listOf(Offset(48f, 43f), Offset(168f, 43f)),
+            listOf(Offset(74f, 17f), Offset(74f, 34f)),
+            listOf(Offset(142f, 17f), Offset(142f, 34f)),
+            listOf(Offset(59f, 53f), Offset(157f, 53f)),
+            listOf(Offset(59f, 69f), Offset(157f, 69f)),
+            listOf(Offset(59f, 85f), Offset(157f, 85f)),
+            listOf(Offset(59f, 101f), Offset(157f, 101f)),
+            listOf(Offset(59f, 53f), Offset(59f, 101f)),
+            listOf(Offset(73f, 53f), Offset(73f, 101f)),
+            listOf(Offset(87f, 53f), Offset(87f, 101f)),
+            listOf(Offset(101f, 53f), Offset(101f, 101f)),
+            listOf(Offset(115f, 53f), Offset(115f, 101f)),
+            listOf(Offset(129f, 53f), Offset(129f, 101f)),
+            listOf(Offset(143f, 53f), Offset(143f, 101f)),
+            listOf(Offset(157f, 53f), Offset(157f, 101f)),
+            listOf(Offset(104f, 72f), Offset(110f, 79f), Offset(125f, 60f))
+        )
+        waxSeal -> listOf(
+            listOf(Offset(54f, 25f), Offset(163f, 25f), Offset(163f, 97f), Offset(54f, 97f), Offset(54f, 25f)),
+            listOf(Offset(63f, 34f), Offset(153f, 34f), Offset(153f, 88f), Offset(63f, 88f), Offset(63f, 34f)),
+            listOf(Offset(70f, 45f), Offset(144f, 45f)),
+            listOf(Offset(70f, 56f), Offset(127f, 56f)),
+            listOf(Offset(70f, 67f), Offset(108f, 67f)),
+            listOf(Offset(145f, 65f), Offset(155f, 60f), Offset(166f, 65f), Offset(170f, 76f), Offset(166f, 87f), Offset(155f, 92f), Offset(145f, 87f), Offset(141f, 76f), Offset(145f, 65f)),
+            listOf(Offset(150f, 76f), Offset(155f, 69f), Offset(160f, 76f), Offset(155f, 83f), Offset(150f, 76f)),
+            listOf(Offset(150f, 92f), Offset(146f, 109f), Offset(155f, 104f), Offset(164f, 109f), Offset(160f, 92f))
+        )
+        brassKey -> listOf(
+            listOf(Offset(59f, 22f), Offset(73f, 17f), Offset(89f, 22f), Offset(99f, 35f), Offset(99f, 52f), Offset(89f, 64f), Offset(73f, 69f), Offset(59f, 64f), Offset(49f, 52f), Offset(49f, 35f), Offset(59f, 22f)),
+            listOf(Offset(66f, 33f), Offset(79f, 30f), Offset(87f, 37f), Offset(87f, 49f), Offset(79f, 56f), Offset(66f, 53f), Offset(61f, 43f), Offset(66f, 33f)),
+            listOf(Offset(92f, 57f), Offset(146f, 94f), Offset(153f, 84f), Offset(163f, 91f), Offset(156f, 101f), Offset(170f, 110f), Offset(164f, 119f), Offset(91f, 68f)),
+            listOf(Offset(42f, 83f), Offset(54f, 95f), Offset(66f, 97f)),
+            listOf(Offset(54f, 95f), Offset(57f, 84f), Offset(67f, 89f), Offset(54f, 95f)),
+            listOf(Offset(42f, 83f), Offset(30f, 78f), Offset(22f, 82f))
+        )
+        bellFlower -> listOf(
+            listOf(Offset(108f, 21f), Offset(108f, 10f)),
+            listOf(Offset(95f, 25f), Offset(121f, 25f), Offset(132f, 44f), Offset(137f, 78f), Offset(145f, 88f), Offset(71f, 88f), Offset(79f, 78f), Offset(84f, 44f), Offset(95f, 25f)),
+            listOf(Offset(77f, 88f), Offset(77f, 96f), Offset(139f, 96f), Offset(139f, 88f)),
+            listOf(Offset(98f, 97f), Offset(100f, 106f), Offset(108f, 111f), Offset(116f, 106f), Offset(118f, 97f)),
+            listOf(Offset(66f, 35f), Offset(59f, 48f), Offset(59f, 65f)),
+            listOf(Offset(48f, 29f), Offset(38f, 47f), Offset(38f, 69f)),
+            listOf(Offset(150f, 35f), Offset(157f, 48f), Offset(157f, 65f)),
+            listOf(Offset(168f, 29f), Offset(178f, 47f), Offset(178f, 69f)),
+            listOf(Offset(44f, 103f), Offset(53f, 99f), Offset(65f, 104f)),
+            listOf(Offset(151f, 104f), Offset(163f, 99f), Offset(172f, 103f))
+        )
+        readingSpectacles -> listOf(
+            listOf(Offset(25f, 54f), Offset(39f, 45f), Offset(65f, 45f), Offset(84f, 55f), Offset(88f, 73f), Offset(78f, 90f), Offset(57f, 96f), Offset(37f, 89f), Offset(25f, 74f), Offset(25f, 54f)),
+            listOf(Offset(128f, 55f), Offset(147f, 45f), Offset(173f, 45f), Offset(187f, 54f), Offset(187f, 74f), Offset(175f, 89f), Offset(155f, 96f), Offset(138f, 90f), Offset(128f, 73f), Offset(128f, 55f)),
+            listOf(Offset(88f, 60f), Offset(98f, 54f), Offset(118f, 54f), Offset(128f, 60f)),
+            listOf(Offset(25f, 54f), Offset(11f, 37f)),
+            listOf(Offset(187f, 54f), Offset(202f, 37f)),
+            listOf(Offset(36f, 63f), Offset(45f, 55f), Offset(61f, 55f)),
+            listOf(Offset(139f, 63f), Offset(147f, 55f), Offset(164f, 55f)),
+            listOf(Offset(72f, 105f), Offset(108f, 110f), Offset(144f, 105f))
+        )
+        openGuide -> listOf(
+            listOf(Offset(30f, 32f), Offset(62f, 23f), Offset(108f, 37f), Offset(153f, 23f), Offset(186f, 32f), Offset(186f, 101f), Offset(153f, 91f), Offset(108f, 106f), Offset(62f, 91f), Offset(30f, 101f), Offset(30f, 32f)),
+            listOf(Offset(108f, 37f), Offset(108f, 106f)),
+            listOf(Offset(43f, 47f), Offset(65f, 41f), Offset(95f, 50f)),
+            listOf(Offset(43f, 60f), Offset(65f, 54f), Offset(95f, 63f)),
+            listOf(Offset(43f, 73f), Offset(65f, 67f), Offset(95f, 76f)),
+            listOf(Offset(131f, 49f), Offset(151f, 41f), Offset(173f, 47f)),
+            listOf(Offset(131f, 62f), Offset(151f, 54f), Offset(173f, 60f)),
+            listOf(Offset(131f, 75f), Offset(151f, 67f), Offset(173f, 73f)),
+            listOf(Offset(107f, 16f), Offset(114f, 5f), Offset(121f, 16f), Offset(114f, 27f), Offset(107f, 16f))
+        )
+        pairedLeaves -> listOf(
+            listOf(Offset(25f, 24f), Offset(92f, 24f), Offset(92f, 103f), Offset(25f, 103f), Offset(25f, 24f)),
+            listOf(Offset(124f, 24f), Offset(191f, 24f), Offset(191f, 103f), Offset(124f, 103f), Offset(124f, 24f)),
+            listOf(Offset(38f, 37f), Offset(79f, 37f)),
+            listOf(Offset(38f, 49f), Offset(79f, 49f)),
+            listOf(Offset(38f, 61f), Offset(79f, 61f)),
+            listOf(Offset(38f, 73f), Offset(79f, 73f)),
+            listOf(Offset(38f, 85f), Offset(70f, 85f)),
+            listOf(Offset(137f, 37f), Offset(178f, 37f)),
+            listOf(Offset(137f, 49f), Offset(178f, 49f)),
+            listOf(Offset(137f, 61f), Offset(178f, 61f)),
+            listOf(Offset(137f, 73f), Offset(178f, 73f)),
+            listOf(Offset(137f, 85f), Offset(169f, 85f)),
+            listOf(Offset(97f, 49f), Offset(119f, 49f)),
+            listOf(Offset(113f, 43f), Offset(119f, 49f), Offset(113f, 55f)),
+            listOf(Offset(119f, 75f), Offset(97f, 75f)),
+            listOf(Offset(103f, 69f), Offset(97f, 75f), Offset(103f, 81f))
+        )
+        quillInk -> listOf(
+            listOf(Offset(89f, 91f), Offset(89f, 104f), Offset(136f, 104f), Offset(136f, 91f), Offset(128f, 78f), Offset(97f, 78f), Offset(89f, 91f)),
+            listOf(Offset(96f, 70f), Offset(129f, 70f), Offset(129f, 78f), Offset(96f, 78f), Offset(96f, 70f)),
+            listOf(Offset(109f, 82f), Offset(125f, 56f), Offset(144f, 31f), Offset(173f, 13f), Offset(164f, 38f), Offset(148f, 61f), Offset(126f, 72f), Offset(109f, 82f)),
+            listOf(Offset(109f, 82f), Offset(173f, 13f)),
+            listOf(Offset(142f, 45f), Offset(159f, 43f)),
+            listOf(Offset(132f, 58f), Offset(149f, 57f)),
+            listOf(Offset(36f, 99f), Offset(71f, 99f)),
+            listOf(Offset(41f, 90f), Offset(76f, 90f)),
+            listOf(Offset(34f, 107f), Offset(75f, 107f))
+        )
+        storyHearth -> listOf(
+            listOf(Offset(46f, 104f), Offset(46f, 48f), Offset(108f, 15f), Offset(170f, 48f), Offset(170f, 104f), Offset(46f, 104f)),
+            listOf(Offset(37f, 48f), Offset(108f, 8f), Offset(179f, 48f)),
+            listOf(Offset(65f, 104f), Offset(65f, 57f), Offset(92f, 57f), Offset(92f, 104f)),
+            listOf(Offset(124f, 61f), Offset(151f, 61f), Offset(151f, 84f), Offset(124f, 84f), Offset(124f, 61f)),
+            listOf(Offset(137f, 61f), Offset(137f, 84f)),
+            listOf(Offset(124f, 72f), Offset(151f, 72f)),
+            listOf(Offset(139f, 25f), Offset(139f, 13f), Offset(152f, 13f), Offset(152f, 32f)),
+            listOf(Offset(49f, 112f), Offset(168f, 112f)),
+            listOf(Offset(31f, 100f), Offset(31f, 69f), Offset(19f, 86f), Offset(31f, 80f), Offset(41f, 86f)),
+            listOf(Offset(186f, 100f), Offset(186f, 67f), Offset(173f, 86f), Offset(186f, 80f), Offset(199f, 86f))
         )
         clarity -> listOf(
             listOf(Offset(45f, 31f), Offset(171f, 31f), Offset(171f, 97f), Offset(45f, 97f), Offset(45f, 31f)),

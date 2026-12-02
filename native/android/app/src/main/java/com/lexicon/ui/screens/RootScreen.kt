@@ -957,6 +957,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 val starter = LexiconData.dictionary.flatMap { LexiconData.translationsFor(it) }.groupingBy { it.code }.eachCount()
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TranslationWorkshopArtwork(TranslationMotif.catalogueCabinet, accent, card)
                         Text("THE OFFLINE CATALOGUE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         ChildParagraph("Local resources, kept together in one verified dictionary volume.",ink)
                         Text("Integrity and storage",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
@@ -997,6 +998,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 val installed = info?.languages.orEmpty().associateBy { it.code }
                 val starter = entries.groupingBy { it.second.code }.eachCount()
                 item {
+                    TranslationWorkshopArtwork(TranslationMotif.atlasCompass, accent, card)
                     Text("THE SCHOLAR'S ATLAS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp,modifier = Modifier.padding(horizontal = 18.dp))
                     ChildParagraph("Explore the languages of the world, one volume at a time. The atlas includes planned languages as well as resources present on this device.",ink)
                     ChildParagraph(if (state.catalogLoading) "Checking bundled dictionary…" else installed.size.toString() + " catalog languages · " + names.size + " atlas entries",ink)
@@ -1033,6 +1035,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 if (page.index == 0) {
                     item {
                         Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TranslationWorkshopArtwork(TranslationMotif.languageLeaf, accent, card)
                             Text("A LANGUAGE IN THE ATLAS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                             ChildParagraph("Language group: " + atlasFamily(page.key),ink)
                             ChildParagraph("Principal writing system: " + atlasScript(page.key),ink)
@@ -1048,7 +1051,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 }
                 if (page.index < 0) {
                     val info = state.catalogInfo
-                    item { TranslationWorkshopArtwork(TranslationMotif.boundVolume, accent, card) }
+                    item { TranslationWorkshopArtwork(TranslationMotif.sealedVolume, accent, card) }
                     item { ChildParagraph("THE OFFLINE VOLUME RECORD",accent) }
                     if (catalogLanguage != null && info != null) {
                         item { ChildParagraph(catalogLanguage.name, ink) }

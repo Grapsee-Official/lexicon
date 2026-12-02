@@ -31,7 +31,7 @@ struct LanguagePairForm: View {
     }
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            TranslationWorkshopArtwork(motif: .conversation)
+            TranslationWorkshopArtwork(motif: .pairedLetters)
             Text("A TABLE OF CORRESPONDENCE").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text("Keep the languages you return to most often. A saved pair is a preference, not a promise of offline sentence translation.").font(.lexiconLong(16))
             picker("Native language",$native)
@@ -124,7 +124,7 @@ struct WordBuilderForm: View {
         let matches = submitted.isEmpty ? [] : vm.translationEntries(submitted)
         let roots = LexiconData.morphemeRoots.filter { root in query.isEmpty || ([root.root,root.meaning,root.origin]+root.derivatives).contains { $0.localizedCaseInsensitiveContains(query) } }
         VStack(alignment:.leading,spacing:12) {
-            TranslationWorkshopArtwork(motif: .selection)
+            TranslationWorkshopArtwork(motif: .rootHerbarium)
             Text("THE ROOTS OF WORDS").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text("Join a prefix, a base and a suffix, then compare the resulting spelling with recorded dictionary entries. Spelling alone does not establish grammatical validity or historical origin.").font(.lexiconLong(16))
             TextField("Prefix",text:$prefix).textFieldStyle(.roundedBorder).onChange(of:prefix) { value in prefix = String(value.prefix(40)); submitted = "" }
@@ -216,7 +216,7 @@ struct RecallLeaf: View {
     var body:some View {
         let p = lexiconPalette(scheme)
         VStack(alignment:.leading,spacing:10) {
-            TranslationWorkshopArtwork(motif: .boundVolume)
+            TranslationWorkshopArtwork(motif: .memoryLeaf)
             Text("A LEAF FOR REMEMBRANCE").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text(entry.word).font(.lexiconDisplay(34))
             Text(entry.language + " · " + entry.partOfSpeechLabel).font(.lexiconLong(15))
@@ -300,7 +300,7 @@ struct ReviewStudyList: View {
     }
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
-            TranslationWorkshopArtwork(motif: .writingDesk)
+            TranslationWorkshopArtwork(motif: .hourglass)
             Text("THE QUIET REVIEW DESK").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             if vm.catalogLoading && queue.isEmpty { ProgressView("Checking dictionary resources…") }
             if !started {
@@ -362,7 +362,7 @@ struct LearningTools: View {
         let daily = min(max(vm.todayGoalWords, 1), 50)
         VStack(alignment: .leading, spacing: 12) {
             if mode == 1 {
-                TranslationWorkshopArtwork(motif: .clarity)
+                TranslationWorkshopArtwork(motif: .seasonsCalendar)
                 Text("A PACE OF YOUR OWN").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
                 Text("A little learning, often").font(.lexiconDisplay(26))
                 Text("Choose a gentle daily target. This also sets the maximum number of leaves offered in a new review session.").font(.lexiconLong(16))
@@ -407,7 +407,7 @@ struct LearningTools: View {
         let ranked = vm.studyLists.map { ($0,Set($0.wordIds).intersection(dueIds).count) }.sorted { $0.1 > $1.1 }
         let upcoming = eligible.compactMap { RecallJournal.record($0.id)?.due }.filter { $0 > now }.min()
         return VStack(alignment:.leading,spacing:12) {
-            TranslationWorkshopArtwork(motif: .review)
+            TranslationWorkshopArtwork(motif: .seasonsCalendar)
             Text("A PAGE FOR EVERY SEASON").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text("Your next quiet hour").font(.lexiconDisplay(26))
             Text("Study language: " + (languages.first { $0.code == preferred }?.name ?? "All languages")).font(.lexiconLong(16))
@@ -445,7 +445,7 @@ struct LearningTools: View {
         let maximum = max(1,history.map { $0.1 }.max() ?? 0)
         let groups = Dictionary(grouping:words,by:{ $0.language })
         return VStack(alignment:.leading,spacing:12) {
-            TranslationWorkshopArtwork(motif: .readingWindow)
+            TranslationWorkshopArtwork(motif: .gardenGrowth)
             Text("THE GARDEN OF REMEMBRANCE").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text("What has taken root").font(.lexiconDisplay(26))
             Text("\(records.count) distinct words reviewed · \(due) due or not yet reviewed").font(.lexiconLong(16))
@@ -597,7 +597,7 @@ struct PersonalCollections: View {
     }
     private var bindingForm:some View {
         VStack(alignment:.leading,spacing:12) {
-            TranslationWorkshopArtwork(motif: .boundVolume)
+            TranslationWorkshopArtwork(motif: .sealedVolume)
             Text("BINDING A PERSONAL VOLUME").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             TextField("Name",text:$title).textFieldStyle(.roundedBorder)
             TextField("Description",text:$description,axis:.vertical).lineLimit(2...5).textFieldStyle(.roundedBorder)
@@ -985,14 +985,14 @@ struct SettingsTools: View {
     private var artwork: TranslationMotif {
         switch mode {
         case 1: return .readingWindow
-        case 2: return .conversation
-        case 3: return .bookshelf
-        case 4: return .archive
-        case 5: return .voice
-        case 6: return .reader
-        case 7: return .selection
-        case 8: return .boundVolume
-        default: return .writingDesk
+        case 2: return .pairedLetters
+        case 3: return .catalogueCabinet
+        case 4: return .brassKey
+        case 5: return .waxSeal
+        case 6: return .bellFlower
+        case 7: return .readingSpectacles
+        case 8: return .openGuide
+        default: return .quillInk
         }
     }
 
@@ -1213,7 +1213,7 @@ struct NotebookEditor:View {
     }
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
-            TranslationWorkshopArtwork(motif: .notes)
+            TranslationWorkshopArtwork(motif: .quillInk)
             Text("THE PRIVATE NOTEBOOK").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text("First kept: "+note.dateLabel).font(.lexiconLong(14))
             if let updated = note.updatedAt { Text("Last edited: "+updated.formatted(date:.abbreviated,time:.shortened)).font(.lexiconLong(14)) }

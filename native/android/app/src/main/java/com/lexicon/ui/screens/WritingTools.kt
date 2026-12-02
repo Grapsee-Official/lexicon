@@ -279,7 +279,7 @@ internal fun WritingRevisionForm(vm: LexiconViewModel, page: ChildPage, ink: Col
         status = ""
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(when (page.index) { 1 -> TranslationMotif.inbox; 2 -> TranslationMotif.proof; else -> TranslationMotif.clarity }, accent, card)
+        TranslationWorkshopArtwork(when (page.index) { 1 -> TranslationMotif.quillInk; 2 -> TranslationMotif.proof; else -> TranslationMotif.clarity }, accent, card)
         Text(when(page.index) { 1 -> "THE EDITOR'S CORRESPONDENCE"; 2 -> "MARGINAL CORRECTIONS"; else -> "THE CLEARER EXPRESSION" },
             color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         ChildParagraph(editorialPurpose(page.index),ink)
@@ -415,7 +415,7 @@ internal fun GuidedWritingForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
         else -> if (mode == 6) "Give the scene a place, a character and a change that matters." else "Acknowledge the reader, answer the actual question and state your next step."
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(when (mode) { 4 -> TranslationMotif.returnLetter; 5 -> TranslationMotif.inbox; else -> TranslationMotif.readingWindow }, accent, card)
+        TranslationWorkshopArtwork(when (mode) { 4 -> TranslationMotif.returnLetter; 5 -> TranslationMotif.pairedLetters; else -> TranslationMotif.storyHearth }, accent, card)
         Text(when(mode) { 4 -> "THE CORRESPONDENCE TABLE"; 5 -> "THE PERSONAL LETTER"; else -> "THE STORYTELLER'S WINDOW" },color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         StudioLanguagePicker("Intention",kind,correspondenceKinds(mode).map { StudioLanguage(it,it) },"",ink,accent) { kind = it; checks = arrayListOf() }
         ChildParagraph(prompt,ink)

@@ -294,7 +294,7 @@ struct WritingRevisionForm: View {
         let all = marks
         let preview = editorialPreview(session.original,marks:all,accepted:session.accepted)
         VStack(alignment:.leading,spacing:12) {
-            TranslationWorkshopArtwork(motif: page.index == 1 ? .inbox : page.index == 2 ? .proof : .clarity)
+            TranslationWorkshopArtwork(motif: page.index == 1 ? .quillInk : page.index == 2 ? .proof : .clarity)
             Text(page.index == 1 ? "THE EDITOR'S CORRESPONDENCE" : page.index == 2 ? "MARGINAL CORRECTIONS" : "THE CLEARER EXPRESSION")
                 .font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text(editorialPurpose(page.index)).font(.lexiconLong(15))
@@ -447,7 +447,7 @@ struct GuidedWritingForm: View {
     private var output: String { mode == 4 && !session.title.isEmpty ? "Subject: " + session.title + "\n\n" + session.draft : session.draft }
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            TranslationWorkshopArtwork(motif: mode == 4 ? .returnLetter : mode == 5 ? .inbox : .readingWindow)
+            TranslationWorkshopArtwork(motif: mode == 4 ? .returnLetter : mode == 5 ? .pairedLetters : .storyHearth)
             Text(mode == 4 ? "THE CORRESPONDENCE TABLE" : mode == 5 ? "THE PERSONAL LETTER" : "THE STORYTELLER'S WINDOW").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Picker("Intention",selection:$session.kind) {
                 ForEach(correspondenceKinds(mode),id:\.self) { Text($0).tag($0) }

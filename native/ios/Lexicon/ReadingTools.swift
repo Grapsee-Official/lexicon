@@ -305,7 +305,7 @@ struct ReadingLibraryForm: View {
 
     private func volumeRecord(_ book: Book,position: Int) -> some View {
         VStack(alignment:.leading,spacing:10) {
-            TranslationWorkshopArtwork(motif: .boundVolume)
+            TranslationWorkshopArtwork(motif: .sealedVolume)
             Text("THE VOLUME RECORD").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text(book.author.flatMap { $0.isEmpty ? nil : $0 } ?? "Author not recorded").font(.lexiconLong(16))
             Text((languages.first { $0.code == book.language }?.name ?? "Language not specified") + " · UTF-8 text").font(.lexiconBody(13))
@@ -384,7 +384,7 @@ struct ReadingLibraryForm: View {
             highlightSearch.isEmpty || $0.quote.localizedCaseInsensitiveContains(highlightSearch) || $0.note.localizedCaseInsensitiveContains(highlightSearch)
         }
         return VStack(alignment:.leading,spacing:10) {
-            TranslationWorkshopArtwork(motif: .notes)
+            TranslationWorkshopArtwork(motif: .quillInk)
             Text("THE READER'S JOURNAL").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text("Highlighted passages").font(.lexiconDisplay(23))
             TextField("Find a highlight",text:$highlightSearch).textFieldStyle(.roundedBorder)
@@ -725,7 +725,7 @@ struct ParallelReadingForm: View {
     private var target: [String] { paragraphs(session.translation) }
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            TranslationWorkshopArtwork(motif: .reader)
+            TranslationWorkshopArtwork(motif: .pairedLeaves)
             Text("TWO LEAVES OF THE SAME BOOK").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             if !session.reading { preparation }
             else if source.indices.contains(session.index),target.indices.contains(session.index) { pairedLeaves }
