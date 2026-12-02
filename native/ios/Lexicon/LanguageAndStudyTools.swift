@@ -301,7 +301,7 @@ struct ReviewStudyList: View {
             if !started {
                 Text("Return to words whose meanings you wish to keep. The review uses your own confidence ratings, not a timed examination.").font(.lexiconLong(16))
                 Toggle("Only words due for review",isOn:$filterDue)
-                Text("\(eligible.count) available · \(Set(ids).count-available.count) unavailable or without definitions").font(.lexiconLong(15))
+                Text("\(eligible.count) available · \(Set(ids).count-available.count) outside scope, unavailable or without definitions").font(.lexiconLong(15))
                 let goal = UserDefaults.standard.object(forKey:"lexora.learning.daily-goal") as? Int ?? 10
                 let limit = min(50,max(1,goal))
                 Button("Begin up to \(min(limit,eligible.count)) leaves") {

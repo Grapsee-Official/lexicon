@@ -1,5 +1,6 @@
 package com.lexicon.ui.screens
 
+import java.util.Calendar
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -172,7 +173,7 @@ internal class RecallJournal(context:android.content.Context) {
             RecallRecord(fields[0].toInt(),fields[1].toInt(),fields[2].toInt(),fields[3].toLong(),fields[4].toLong())
         }.getOrNull()?.takeIf { it.attempts > 0 && it.recalled in 0..it.attempts && it.interval in 0..90 }
     }
-    fun rate(id:String,rating:Int):Boolean {
+    fun rate(id:String,rating:Int,sessionKey:String? = null,nextQueue:List<String>? = null):Boolean {
         if (rating !in 0..2) return false
         val prior = record(id)
         val now = System.currentTimeMillis()
@@ -192,6 +193,7 @@ internal class RecallJournal(context:android.content.Context) {
         edit.putInt(rememberedKey,(prefs.getInt(rememberedKey,0).coerceIn(0,999999))+if (rating == 2) 1 else 0)
         val cutoff = dayKey(-29)
         prefs.all.keys.filter { it.startsWith("day:") && it.substringAfter("day:").substringBefore(":") < cutoff }.forEach { edit.remove(it) }
+        if (sessionKey != null && nextQueue != null) edit.putString(sessionKey,org.json.JSONArray(nextQueue).toString())
         return edit.commit()
     }
     private fun dayKey(offset:Int):String {
@@ -262,7 +264,8 @@ internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,
     val context = LocalContext.current
     val state by vm.uiState.collectAsStateWithLifecycle()
     val journal = remember(context) { RecallJournal(context) }
-    val store = remember(context) { context.getSharedPreferences("learning_sessions",android.content.Context.MODE_PRIVATE) }
+    val store = remember(context) { context.getSharedPreferences("learning_recall",android.content.Context.MODE_PRIVATE) }
+    val oldStore = remember(context) { context.getSharedPreferences("learning_sessions",android.content.Context.MODE_PRIVATE) }
     val sessionKey = "session:" + listId + ":" + dueOnly + (preferredCode?.takeIf { it.isNotBlank() }?.let { ":" + it } ?: "")
     val available = remember(ids,state.catalogInfo,preferredCode) {
         ids.distinct().filter { id -> vm.resolveWord(id)?.let { word ->
@@ -270,7 +273,7 @@ internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,
         } == true }
     }
     fun loadQueue():ArrayList<String> = runCatching {
-        val json = org.json.JSONArray(store.getString(sessionKey,"[]"))
+        val json = org.json.JSONArray(store.getString(sessionKey,null) ?: oldStore.getString(sessionKey,"[]"))
         ArrayList((0 until minOf(json.length(),50)).map { json.getString(it) }.filter { it in ids }.distinct())
     }.getOrElse { arrayListOf() }
     var queue by rememberSaveable(sessionKey) { mutableStateOf(loadQueue()) }
@@ -296,7 +299,7 @@ internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,
                 androidx.compose.material3.Checkbox(checked = filterDue,onCheckedChange = { filterDue = it })
                 Text("Only words due for review",color = ink)
             }
-            ChildParagraph(eligible.size.toString() + " available · " + (ids.distinct().size-available.size) + " unavailable or without definitions",ink)
+            ChildParagraph(eligible.size.toString() + " available · " + (ids.distinct().size-available.size) + " outside scope, unavailable or without definitions",ink)
             val limit = context.getSharedPreferences("learning",android.content.Context.MODE_PRIVATE).getInt("dailyGoal",10).coerceIn(1,50)
             Button(enabled = eligible.isNotEmpty() && !state.catalogLoading,onClick = {
                 if (save(eligible.take(limit))) { started = true; completed = 0; remembered = 0; status = "" }
@@ -316,11 +319,12 @@ internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,
                 OutlinedButton(onClick = { save(queue.drop(1)) }) { Text("Leave this word for another visit") }
             } else androidx.compose.runtime.key(id) {
                 RecallLeaf(vm,entry,ink,accent,card,rule) { rating ->
-                    if (queue.firstOrNull() != id || !journal.rate(id,rating)) false
-                    else if (!save(queue.drop(1))) {
-                        status = "Rating saved, but review position could not be saved. Leave this word for another visit to avoid a duplicate rating."
-                        queue = ArrayList(queue.drop(1)); completed++; if (rating == 2) remembered++; true
-                    } else { completed++; if (rating == 2) remembered++; status = ""; true }
+                    val next = queue.drop(1)
+                    if (queue.firstOrNull() != id || !journal.rate(id,rating,sessionKey,next)) false
+                    else {
+                        queue = ArrayList(next)
+                        completed++; if (rating == 2) remembered++; status = ""; true
+                    }
                 }
                 TextButton(onClick = { save(queue.drop(1)) }) { Text("Leave this word for another visit") }
             }
