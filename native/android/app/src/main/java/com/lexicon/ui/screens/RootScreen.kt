@@ -393,6 +393,8 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     val rule = if (state.isDark) DarkChipBorder else OldWoodGold.copy(alpha = .32f)
     val context = LocalContext.current
     var languageQuery by rememberSaveable { mutableStateOf("") }
+    var atlasFilter by rememberSaveable { mutableStateOf("All languages") }
+    var familyFilter by rememberSaveable { mutableStateOf("All families") }
     var phraseQuery by rememberSaveable { mutableStateOf("") }
     val clipboard = LocalClipboardManager.current
     if (translation != null && page.index == 0) {
@@ -806,28 +808,40 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             } else if (page.index == 1) {
                 item { LanguagePairForm(state.catalogInfo?.languages?.map { it.code to it.name }.orEmpty(), ink) }
             } else {
-                item { row("Language pair manager", "Choose a preferred source and destination", true) {
-                    vm.openChild(ChildPage(ChildKind.LANGUAGES, index = 1))
-                } }
-                item { row("Offline packs", "Check installed dictionary resources", true) { vm.openChild(ChildPage(ChildKind.LANGUAGES, index = 2)) } }
-                item { row("Phrases and idioms", "Browse figurative English", true) { vm.openChild(ChildPage(ChildKind.IDIOM)) } }
-                val query = languageQuery.trim()
-                item {
-                    OutlinedTextField(languageQuery, { languageQuery = it }, label = { Text("Search languages") },
-                        singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp))
-                }
                 val info = state.catalogInfo
-                if (info != null) {
-                    item { ChildParagraph(if (info.developmentOnly) "Development catalog — partial coverage." else "Verified offline dictionary · " + info.wordCount + " entries.", ink) }
-                    info.languages.filter { it.name.contains(query, true) || it.code.contains(query, true) }.forEach { language -> item {
-                        row(language.name, language.wordCount.toString() + " entries", true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, language.code)) }
-                    } }
-                } else item { ChildParagraph(if (state.catalogLoading) "Checking the bundled dictionary." else "Starter translations only. A full catalog is not installed.", ink) }
-                val installedCodes = info?.languages?.map { it.code }?.toSet().orEmpty()
-                entries.filter { it.second.code !in installedCodes && (it.second.language.contains(query, true) || it.second.code.contains(query, true)) }
-                    .groupBy { it.second.code }.values.sortedBy { it.first().second.language }.forEach { group -> item {
-                    val t = group.first().second
-                    row(t.language, group.size.toString() + " available word translations", true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, t.code)) }
+                val names = (info?.languages.orEmpty().map { it.code to it.name } +
+                    listOf("en" to "English") + LexiconData.thirtySixLanguages.map { it.second to it.first } +
+                    entries.map { it.second.code to it.second.language }).distinctBy { it.first }.sortedBy { it.second }
+                val installed = info?.languages.orEmpty().associateBy { it.code }
+                val starter = entries.groupingBy { it.second.code }.eachCount()
+                item {
+                    Text("THE SCHOLAR'S ATLAS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp,modifier = Modifier.padding(horizontal = 18.dp))
+                    ChildParagraph("Explore the languages of the world, one volume at a time. The atlas includes planned languages as well as resources present on this device.",ink)
+                    ChildParagraph(if (state.catalogLoading) "Checking bundled dictionary…" else installed.size.toString() + " catalog languages · " + names.size + " atlas entries",ink)
+                }
+                item { row("Language pair manager", "Choose preferred directions", true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 1)) } }
+                item { row("Offline library", "Inspect bundled dictionary resources", true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 2)) } }
+                item { row("Phrases and idioms", "Browse recorded English expressions", true) { vm.openChild(ChildPage(ChildKind.IDIOM)) } }
+                item {
+                    Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(languageQuery,{ languageQuery = it.take(100) },label = { Text("Find a language") },singleLine = true,modifier = Modifier.fillMaxWidth())
+                        StudioLanguagePicker("Availability",atlasFilter,listOf("All languages","Catalog installed","Starter only","Not available").map { StudioLanguage(it,it) },"",ink,accent) { atlasFilter = it }
+                        StudioLanguagePicker("Language family",familyFilter,(listOf("All families")+names.map { atlasFamily(it.first) }.distinct().sorted()).map { StudioLanguage(it,it) },"",ink,accent) { familyFilter = it }
+                    }
+                }
+                val query = languageQuery.trim()
+                val visible = names.filter { (code,name) ->
+                    val native = java.util.Locale.forLanguageTag(code).let { it.getDisplayLanguage(it) }
+                    val available = when { code in installed -> "Catalog installed"; code == "en" || code in starter -> "Starter only"; else -> "Not available" }
+                    listOf(name,code,native,atlasFamily(code),atlasScript(code)).any { it.contains(query,true) } &&
+                        (atlasFilter == "All languages" || atlasFilter == available) &&
+                        (familyFilter == "All families" || familyFilter == atlasFamily(code))
+                }
+                if (visible.isEmpty()) item { ChildParagraph("No languages match these filters.",ink) }
+                visible.forEach { (code,name) -> item {
+                    val native = java.util.Locale.forLanguageTag(code).let { it.getDisplayLanguage(it) }
+                    val status = installed[code]?.let { it.wordCount.toString() + " catalog entries" } ?: if (code == "en") "Starter dictionary" else if (code in starter) starter[code].toString() + " starter equivalents" else "Not installed"
+                    row(name, listOf(native,atlasScript(code),atlasFamily(code),status).joinToString(" · "),true) { vm.openChild(ChildPage(ChildKind.LANGUAGE,code)) }
                 } }
             }
             ChildKind.LANGUAGE -> {

@@ -438,3 +438,42 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
     )
 }
+
+internal fun atlasFamily(code:String):String = when(code) {
+    "en","de","nl","sv","no","da","is" -> "Germanic"
+    "fr","es","it","pt","ro" -> "Romance"
+    "ga","cy","gd" -> "Celtic"
+    "pl","cs","ru","uk" -> "Slavic"
+    "fi","hu" -> "Uralic"
+    "el" -> "Hellenic"
+    "tr" -> "Turkic"
+    "ar" -> "Semitic"
+    "fa" -> "Iranian"
+    "hi","bn","ur" -> "Indo-Aryan"
+    "ta" -> "Dravidian"
+    "ja" -> "Japonic"
+    "ko" -> "Koreanic"
+    "zh" -> "Sinitic"
+    "vi" -> "Austroasiatic"
+    "th" -> "Kra-Dai"
+    "id" -> "Austronesian"
+    "sw" -> "Bantu"
+    "la" -> "Italic"
+    else -> "Not recorded"
+}
+
+internal fun atlasScript(code:String):String = when(code) {
+    "en","de","nl","sv","no","da","is","fr","es","it","pt","ro","ga","cy","gd","pl","cs","fi","hu","tr","vi","id","sw","la" -> "Latin"
+    "ru","uk" -> "Cyrillic"
+    "el" -> "Greek"
+    "ar" -> "Arabic"
+    "fa","ur" -> "Perso-Arabic"
+    "hi" -> "Devanagari"
+    "bn" -> "Bengali"
+    "ta" -> "Tamil"
+    "ja" -> "Kanji and kana"
+    "ko" -> "Hangul"
+    "zh" -> "Han"
+    "th" -> "Thai"
+    else -> "Not recorded"
+}

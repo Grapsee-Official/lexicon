@@ -308,6 +308,8 @@ private struct ChildReadingScreen: View {
     @State private var confirmation: String? = nil
     @State private var removeWordId = ""
     @State private var languageQuery = ""
+    @State private var atlasFilter = "All languages"
+    @State private var familyFilter = "All families"
     private var p: LexiconPalette { lexiconPalette(scheme) }
     private var word: WordEntry { vm.detailWord }
     private var note: NoteItem? { vm.notes.first { $0.id == page.key } }
@@ -887,25 +889,37 @@ private struct ChildReadingScreen: View {
     }
 
     @ViewBuilder private var languagesContent: some View {
-        let query = languageQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        link("Language pair manager", "Choose a preferred source and destination") { vm.openChild(ChildPage(kind: .languages, index: 1)) }
-        link("Offline packs", "Check installed dictionary resources") { vm.openChild(ChildPage(kind: .languages, index: 2)) }
-        link("Phrases and idioms", "Browse figurative English") { vm.openChild(ChildPage(kind: .idiom)) }
-        TextField("Search languages", text: $languageQuery).textFieldStyle(.roundedBorder)
-        if let info = vm.catalogInfo {
-            paragraph(info.developmentOnly ? "Development catalog — partial coverage." : "Verified offline dictionary · \(info.wordCount) entries.")
-            ForEach(info.languages.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) || $0.code.localizedCaseInsensitiveContains(query) }) { language in
-                link(language.name, "\(language.wordCount) entries") { vm.openChild(ChildPage(kind: .language, key: language.code)) }
-            }
-        } else {
-            let groups = Dictionary(grouping: entries, by: { $0.1.code })
-            let codes = groups.keys.sorted { (groups[$0]?.first?.1.language ?? $0) < (groups[$1]?.first?.1.language ?? $1) }
-            paragraph(vm.catalogLoading ? "Checking the bundled dictionary." : "Starter translations only. A full catalog is not installed.")
-            ForEach(codes.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) || (groups[$0]?.first?.1.language.localizedCaseInsensitiveContains(query) ?? false) }, id: \.self) { code in
-                if let group = groups[code], let sample = group.first?.1 {
-                    link(sample.language, "\(group.count) available word translations") { vm.openChild(ChildPage(kind: .language, key: code)) }
-                }
-            }
+        let installed = Dictionary(uniqueKeysWithValues:(vm.catalogInfo?.languages ?? []).map { ($0.code,$0) })
+        let starter = Dictionary(grouping:entries,by:{ $0.1.code })
+        let all = (vm.catalogInfo?.languages.map { ($0.code,$0.name) } ?? []) + [("en","English")] + LexiconData.thirtySixLanguages.map { ($0.1,$0.0) } + entries.map { ($0.1.code,$0.1.language) }
+        let names = all.enumerated().filter { pair in !all.prefix(pair.offset).contains { $0.0 == pair.element.0 } }.map(\.element).sorted { $0.1 < $1.1 }
+        let query = languageQuery.trimmingCharacters(in:.whitespacesAndNewlines)
+        Text("THE SCHOLAR'S ATLAS").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+        paragraph("Explore the languages of the world, one volume at a time. The atlas includes planned languages as well as resources present on this device.")
+        paragraph(vm.catalogLoading ? "Checking bundled dictionary…" : "\(installed.count) catalog languages · \(names.count) atlas entries")
+        link("Language pair manager","Choose preferred directions") { vm.openChild(ChildPage(kind:.languages,index:1)) }
+        link("Offline library","Inspect bundled dictionary resources") { vm.openChild(ChildPage(kind:.languages,index:2)) }
+        link("Phrases and idioms","Browse recorded English expressions") { vm.openChild(ChildPage(kind:.idiom)) }
+        TextField("Find a language",text:$languageQuery).textFieldStyle(.roundedBorder)
+        Picker("Availability",selection:$atlasFilter) {
+            ForEach(["All languages","Catalog installed","Starter only","Not available"],id:\.self) { Text($0).tag($0) }
+        }.pickerStyle(.menu)
+        Picker("Language family",selection:$familyFilter) {
+            ForEach(["All families"] + Set(names.map { atlasFamily($0.0) }).sorted(),id:\.self) { Text($0).tag($0) }
+        }.pickerStyle(.menu)
+        let visible = names.filter { pair in
+            let code = pair.0
+            let native = Locale(identifier:code).localizedString(forLanguageCode:code) ?? code
+            let availability = installed[code] != nil ? "Catalog installed" : (code == "en" || starter[code] != nil ? "Starter only" : "Not available")
+            return (query.isEmpty || [pair.1,code,native,atlasFamily(code),atlasScript(code)].contains { $0.localizedCaseInsensitiveContains(query) }) &&
+                (atlasFilter == "All languages" || atlasFilter == availability) && (familyFilter == "All families" || familyFilter == atlasFamily(code))
+        }
+        if visible.isEmpty { paragraph("No languages match these filters.") }
+        ForEach(Array(visible.enumerated()),id:\.offset) { _,pair in
+            let code = pair.0
+            let native = Locale(identifier:code).localizedString(forLanguageCode:code) ?? code
+            let status = installed[code].map { "\($0.wordCount) catalog entries" } ?? (code == "en" ? "Starter dictionary" : starter[code].map { "\($0.count) starter equivalents" } ?? "Not installed")
+            link(pair.1,[native,atlasScript(code),atlasFamily(code),status].joined(separator:" · ")) { vm.openChild(ChildPage(kind:.language,key:code)) }
         }
     }
     @ViewBuilder private var languageContent: some View {

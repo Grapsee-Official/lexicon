@@ -480,3 +480,46 @@ struct SettingsTools: View {
         }
     }
 }
+
+func atlasFamily(_ code:String) -> String {
+    switch code {
+    case "en","de","nl","sv","no","da","is": return "Germanic"
+    case "fr","es","it","pt","ro": return "Romance"
+    case "ga","cy","gd": return "Celtic"
+    case "pl","cs","ru","uk": return "Slavic"
+    case "fi","hu": return "Uralic"
+    case "el": return "Hellenic"
+    case "tr": return "Turkic"
+    case "ar": return "Semitic"
+    case "fa": return "Iranian"
+    case "hi","bn","ur": return "Indo-Aryan"
+    case "ta": return "Dravidian"
+    case "ja": return "Japonic"
+    case "ko": return "Koreanic"
+    case "zh": return "Sinitic"
+    case "vi": return "Austroasiatic"
+    case "th": return "Kra-Dai"
+    case "id": return "Austronesian"
+    case "sw": return "Bantu"
+    case "la": return "Italic"
+    default: return "Not recorded"
+    }
+}
+
+func atlasScript(_ code:String) -> String {
+    switch code {
+    case "en","de","nl","sv","no","da","is","fr","es","it","pt","ro","ga","cy","gd","pl","cs","fi","hu","tr","vi","id","sw","la": return "Latin"
+    case "ru","uk": return "Cyrillic"
+    case "el": return "Greek"
+    case "ar": return "Arabic"
+    case "fa","ur": return "Perso-Arabic"
+    case "hi": return "Devanagari"
+    case "bn": return "Bengali"
+    case "ta": return "Tamil"
+    case "ja": return "Kanji and kana"
+    case "ko": return "Hangul"
+    case "zh": return "Han"
+    case "th": return "Thai"
+    default: return "Not recorded"
+    }
+}
