@@ -415,44 +415,81 @@ internal fun PassageForm(vm: LexiconViewModel, initial: String, ink: Color, acce
 }
 
 @Composable
-internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color) {
+internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color, card: Color, rule: Color) {
     val clipboard = LocalClipboardManager.current
+    val state by vm.uiState.collectAsState()
+    val languages = remember(state.catalogInfo) {
+        (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) } + listOf(StudioLanguage("en","English")) +
+            LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) }).distinctBy { it.code }.sortedBy { it.name }
+    }
     var original by rememberSaveable { mutableStateOf("") }
     var translation by rememberSaveable { mutableStateOf("") }
+    var sourceCode by rememberSaveable { mutableStateOf("") }
+    var targetCode by rememberSaveable { mutableStateOf("") }
     var reading by rememberSaveable { mutableStateOf(false) }
     var index by rememberSaveable { mutableStateOf(0) }
+    var status by rememberSaveable { mutableStateOf("") }
+    var display by rememberSaveable { mutableStateOf("Both") }
+    var confirmed by rememberSaveable { mutableStateOf(false) }
+    fun name(code:String) = languages.firstOrNull { it.code == code }?.name ?: "Not specified"
+    fun update(text:String,source:Boolean) {
+        if (text.length > 16000) { status = "Choose a shorter text of up to 16,000 text units per version."; return }
+        if (source) original = text else translation = text
+        confirmed = false; status = ""
+    }
     val source = original.lineSequence().filter { it.isNotBlank() }.toList()
     val target = translation.lineSequence().filter { it.isNotBlank() }.toList()
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("TWO LEAVES OF THE SAME BOOK",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         if (!reading) {
-            ChildParagraph("Paste two versions of a text. Put matching paragraphs on matching lines.", ink)
-            OutlinedTextField(original, { original = it.take(16_000) }, label = { Text("Original") },
-                minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth())
-            TextButton(onClick = { original = clipboard.getText()?.text?.take(16_000) ?: original }) { Text("Paste original") }
-            OutlinedTextField(translation, { translation = it.take(16_000) }, label = { Text("Translation") },
-                minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth())
-            TextButton(onClick = { translation = clipboard.getText()?.text?.take(16_000) ?: translation }) { Text("Paste translation") }
-            Button(enabled = source.isNotEmpty() && source.size == target.size, onClick = { index = 0; reading = true }) {
-                Text("Read in parallel")
+            ChildParagraph("Bring two existing versions of a text. Each non-empty line on the first leaf must correspond to a line on the second. Lexora does not automatically translate or align them.",ink)
+            StudioLanguagePicker("Original language",name(sourceCode),languages,"Not specified",ink,accent) { sourceCode = it }
+            OutlinedTextField(original,{ update(it,true) },label = { Text("Original text") },minLines = 4,maxLines = 12,modifier = Modifier.fillMaxWidth())
+            TextButton(onClick = { clipboard.getText()?.text?.let { update(it,true) } }) { Text("Paste original") }
+            StudioLanguagePicker("Translation language",name(targetCode),languages,"Not specified",ink,accent) { targetCode = it }
+            OutlinedTextField(translation,{ update(it,false) },label = { Text("Supplied translation") },minLines = 4,maxLines = 12,modifier = Modifier.fillMaxWidth())
+            TextButton(onClick = { clipboard.getText()?.text?.let { update(it,false) } }) { Text("Paste translation") }
+            ChildParagraph(source.size.toString() + " original lines · " + target.size + " translated lines",ink)
+            if (source.isNotEmpty() && target.isNotEmpty() && source.size != target.size) ChildParagraph("The two texts need the same number of non-empty lines.",ink)
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                androidx.compose.material3.Checkbox(checked = confirmed,onCheckedChange = { confirmed = it })
+                Text("I have checked the alignment of the two versions.",color = ink,fontSize = 14.sp)
             }
-            if (source.isNotEmpty() && target.isNotEmpty() && source.size != target.size) {
-                ChildParagraph("The two versions need the same number of paragraphs.", ink)
-            }
+            Button(enabled = confirmed && source.isNotEmpty() && source.size == target.size,onClick = {
+                index = index.coerceIn(source.indices); reading = true
+            },modifier = Modifier.fillMaxWidth()) { Text("Open the paired leaves") }
         } else if (index in source.indices && index in target.indices) {
-            ChildParagraph("Paragraph ${index + 1} of ${source.size}", ink)
-            Text("Original", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
-            SelectionContainer { ChildParagraph(source[index], ink) }
-            Text("Translation", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
-            SelectionContainer { ChildParagraph(target[index], ink) }
-            Row {
-                TextButton(enabled = index > 0, onClick = { index-- }) { Text("Previous") }
-                TextButton(enabled = index < source.lastIndex, onClick = { index++ }) { Text("Next") }
-                TextButton(onClick = { reading = false }) { Text("Edit texts") }
+            Text("Paired leaf " + (index+1) + " of " + source.size,color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+            androidx.compose.material3.LinearProgressIndicator(progress = (index+1).toFloat()/source.size,modifier = Modifier.fillMaxWidth(),color = accent)
+            StudioLanguagePicker("Show",display,listOf("Both","Original","Translation").map { StudioLanguage(it,it) },"",ink,accent) { display = it }
+            listOf(Triple("Original",source[index],sourceCode),Triple("Translation",target[index],targetCode)).filter { display == "Both" || it.first == display }.forEach { (heading,text,code) ->
+                Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(14.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(heading.uppercase() + " · " + name(code),color = accent,fontSize = 12.sp)
+                    var selection by remember(index,heading) { mutableStateOf(TextRange.Zero) }
+                    val from = minOf(selection.start,selection.end).coerceIn(0,text.length)
+                    val to = maxOf(selection.start,selection.end).coerceIn(from,text.length)
+                    val selected = text.substring(from,to)
+                    BasicTextField(TextFieldValue(text,selection),{ selection = it.selection },readOnly = true,modifier = Modifier.fillMaxWidth(),
+                        textStyle = TextStyle(color = ink,fontFamily = LongFontFamily,fontSize = 18.sp,lineHeight = 29.sp))
+                    TextButton(enabled = selected.isNotBlank(),onClick = {
+                        if (selected.length <= 4096) vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = selected,index = 5,sourceCode = code))
+                        else status = "Select a shorter passage."
+                    }) { Text("Look up selected words") }
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(text)); status = "Leaf copied." }) { Text("Copy leaf") }
+                }
             }
-            TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 5)) }) {
-                Text("Look up selected text")
+            Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(enabled = index > 0,onClick = { index--; status = "" }) { Text("Previous pair") }
+                TextButton(enabled = index < source.lastIndex,onClick = { index++; status = "" }) { Text("Next pair") }
             }
+            OutlinedButton(onClick = { reading = false },modifier = Modifier.fillMaxWidth()) { Text("Edit paired texts") }
+            OutlinedButton(onClick = {
+                vm.addNote(com.lexicon.data.NoteCategory.PERSONAL,"Paired leaf " + (index+1),name(sourceCode) + "\n" + source[index] + "\n\n" + name(targetCode) + "\n" + target[index])
+                vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+            },modifier = Modifier.fillMaxWidth()) { Text("Keep this pair in Notes") }
+            ChildParagraph("Both leaves advance together. This is a reader-supplied translation, not a verified semantic alignment.",ink)
         }
+        if (status.isNotBlank()) ChildParagraph(status,ink)
     }
 }
 

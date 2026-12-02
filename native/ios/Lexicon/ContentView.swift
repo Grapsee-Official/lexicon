@@ -590,7 +590,7 @@ private struct ChildReadingScreen: View {
         case .onboarding: WelcomeForm(mode: page.index)
         case .readingLibrary:
             if page.index == 4 { PassageForm(initial: page.key, sourceCode: page.sourceCode) }
-            else if page.index == 5 { ParallelReadingForm() }
+            else if page.index == 5 { ParallelReadingForm(pageId:pageId) }
             else if page.index == 7 { ReaderPreferencesForm() }
             else { ReadingLibraryForm(route: page) }
         case .writingStudio:

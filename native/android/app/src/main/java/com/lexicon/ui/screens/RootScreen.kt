@@ -738,7 +738,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             ChildKind.READING_LIBRARY -> item {
                 when (page.index) {
                     4 -> PassageForm(vm, page.key, ink, accent, card, rule, page.sourceCode)
-                    5 -> ParallelReadingForm(vm, ink)
+                    5 -> ParallelReadingForm(vm, ink, accent, card, rule)
                     7 -> ReaderPreferencesForm(ink)
                     else -> ReadingLibraryForm(vm, page, ink, accent, card, rule)
                 }

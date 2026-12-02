@@ -41,6 +41,12 @@ final class LexiconViewModel: ObservableObject {
     private var writingDraftSessions: [UUID: WritingDraftSession] = [:]
     private var editorialSessions: [UUID: EditorialSession] = [:]
     private var guidedWritingSessions: [UUID: GuidedWritingSession] = [:]
+    private var parallelReadingSessions: [UUID: ParallelReadingSession] = [:]
+    func parallelReadingSession(for id: UUID) -> ParallelReadingSession? { parallelReadingSessions[id] }
+    func rememberParallelReadingSession(_ session: ParallelReadingSession,for id: UUID) {
+        guard id == pageId || readingHistory.contains(where: { $0.pageId == id }) else { return }
+        parallelReadingSessions[id] = session
+    }
     func guidedWritingSession(for id: UUID) -> GuidedWritingSession? { guidedWritingSessions[id] }
     func rememberGuidedWritingSession(_ session: GuidedWritingSession,for id: UUID) {
         guard id == pageId || readingHistory.contains(where: { $0.pageId == id }) else { return }
@@ -295,6 +301,7 @@ final class LexiconViewModel: ObservableObject {
         writingDraftSessions.removeAll()
         editorialSessions.removeAll()
         guidedWritingSessions.removeAll()
+        parallelReadingSessions.removeAll()
         pageId = UUID()
         libraryOpen = true
         activeTab = .home
@@ -383,6 +390,7 @@ final class LexiconViewModel: ObservableObject {
         writingDraftSessions.removeValue(forKey: pageId)
         editorialSessions.removeValue(forKey: pageId)
         guidedWritingSessions.removeValue(forKey: pageId)
+        parallelReadingSessions.removeValue(forKey: pageId)
         pageId = reading?.pageId ?? UUID()
         switch prev {
         case .home: activeTab = .home
@@ -423,6 +431,7 @@ final class LexiconViewModel: ObservableObject {
         writingDraftSessions.removeAll()
         editorialSessions.removeAll()
         guidedWritingSessions.removeAll()
+        parallelReadingSessions.removeAll()
         pageId = UUID()
         childPage = nil
         searchOpen = false

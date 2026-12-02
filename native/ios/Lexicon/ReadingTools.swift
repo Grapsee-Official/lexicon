@@ -574,54 +574,117 @@ struct PassageForm: View {
     }
 }
 
+struct ParallelReadingSession: Equatable {
+    var original = ""
+    var translation = ""
+    var sourceCode = ""
+    var targetCode = ""
+    var reading = false
+    var index = 0
+    var confirmed = false
+    var display = "Both"
+    var status = ""
+}
 struct ParallelReadingForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
-    @State private var original = ""
-    @State private var translation = ""
-    @State private var reading = false
-    @State private var index = 0
-
+    @Environment(\.colorScheme) private var scheme
+    let pageId: UUID
+    @State private var session = ParallelReadingSession()
+    @State private var restored = false
+    @State private var sourceSelection = NSRange(location:0,length:0)
+    @State private var targetSelection = NSRange(location:0,length:0)
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var languages: [StudioLanguage] {
+        let all = (vm.catalogInfo?.languages.map { StudioLanguage(code:$0.code,name:$0.name) } ?? []) +
+            [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code:$0.1,name:$0.0) }
+        var seen = Set<String>()
+        return all.filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
+    }
+    private func name(_ code:String) -> String { languages.first { $0.code == code }?.name ?? "Not specified" }
+    private var source: [String] { paragraphs(session.original) }
+    private var target: [String] { paragraphs(session.translation) }
     var body: some View {
-        let source = paragraphs(original)
-        let target = paragraphs(translation)
-        VStack(alignment: .leading, spacing: 12) {
-            if !reading {
-                Text("Paste two versions of a text. Put matching paragraphs on matching lines.").font(.lexiconLong(15))
-                TextField("Original", text: $original, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
-                    .onChange(of: original) { if $0.count > 16_000 { original = String($0.prefix(16_000)) } }
-                Button("Paste original") { if let text = UIPasteboard.general.string { original = String(text.prefix(16_000)) } }
-                TextField("Translation", text: $translation, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
-                    .onChange(of: translation) { if $0.count > 16_000 { translation = String($0.prefix(16_000)) } }
-                Button("Paste translation") { if let text = UIPasteboard.general.string { translation = String(text.prefix(16_000)) } }
-                Button("Read in parallel") { index = 0; reading = true }
-                    .buttonStyle(.borderedProminent).disabled(source.isEmpty || source.count != target.count)
-                if !source.isEmpty && !target.isEmpty && source.count != target.count {
-                    Text("The two versions need the same number of paragraphs.")
-                }
-            } else if source.indices.contains(index), target.indices.contains(index) {
-                Text("Paragraph \(index + 1) of \(source.count)").font(.lexiconBody(13))
-                Text("Original").font(.lexiconDisplay(18))
-                Text(source[index]).font(.lexiconLong(17)).textSelection(.enabled)
-                Text("Translation").font(.lexiconDisplay(18))
-                Text(target[index]).font(.lexiconLong(17)).textSelection(.enabled)
-                ViewThatFits {
-                    HStack { controls(count: source.count) }
-                    VStack(alignment: .leading) { controls(count: source.count) }
-                }
-                Button("Look up selected text") { vm.openChild(ChildPage(kind: .translationStudio, index: 5)) }
+        VStack(alignment:.leading,spacing:12) {
+            Text("TWO LEAVES OF THE SAME BOOK").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            if !session.reading { preparation }
+            else if source.indices.contains(session.index),target.indices.contains(session.index) { pairedLeaves }
+            if !session.status.isEmpty { Text(session.status).font(.lexiconLong(14)) }
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .onAppear {
+                guard !restored else { return }
+                if let prior = vm.parallelReadingSession(for:pageId) { session = prior }
+                restored = true
             }
+            .onChange(of:session) { _ in if restored { persist() } }
+    }
+    private var preparation: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Text("Bring two existing versions of a text. Each non-empty line on the first leaf must correspond to a line on the second. Lexora does not automatically translate or align them.").font(.lexiconLong(15))
+            languagePicker("Original language",$session.sourceCode)
+            TextEditor(text:Binding(get:{ session.original },set:{ update($0,original:true) })).font(.lexiconLong(17)).frame(minHeight:160).accessibilityLabel("Original text")
+            Button("Paste original") { if let text = UIPasteboard.general.string { update(text,original:true) } }
+            languagePicker("Translation language",$session.targetCode)
+            TextEditor(text:Binding(get:{ session.translation },set:{ update($0,original:false) })).font(.lexiconLong(17)).frame(minHeight:160).accessibilityLabel("Supplied translation")
+            Button("Paste translation") { if let text = UIPasteboard.general.string { update(text,original:false) } }
+            Text("\(source.count) original lines · \(target.count) translated lines").font(.lexiconBody(13))
+            if !source.isEmpty && !target.isEmpty && source.count != target.count { Text("The two texts need the same number of non-empty lines.").font(.lexiconLong(15)) }
+            Toggle("I have checked the alignment of the two versions.",isOn:$session.confirmed)
+            Button("Open the paired leaves") { session.index = min(max(0,session.index),source.count-1); session.reading = true }
+                .buttonStyle(.borderedProminent).disabled(!session.confirmed || source.isEmpty || source.count != target.count)
         }
     }
-
-    private func paragraphs(_ text: String) -> [String] {
-        text.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var pairedLeaves: some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("Paired leaf \(session.index+1) of \(source.count)").font(.lexiconDisplay(23))
+            ProgressView(value:Double(session.index+1),total:Double(source.count))
+            Picker("Show",selection:$session.display) { ForEach(["Both","Original","Translation"],id:\.self) { Text($0).tag($0) } }.pickerStyle(.segmented)
+            if session.display != "Translation" { leaf("Original",source[session.index],session.sourceCode,$sourceSelection) }
+            if session.display != "Original" { leaf("Translation",target[session.index],session.targetCode,$targetSelection) }
+            ViewThatFits {
+                HStack { controls }
+                VStack(alignment:.leading) { controls }
+            }
+            Button("Edit paired texts") { session.reading = false }.buttonStyle(.bordered)
+            Button("Keep this pair in Notes") {
+                persist()
+                vm.addNote(category:.personal,title:"Paired leaf \(session.index+1)",body:name(session.sourceCode) + "\n" + source[session.index] + "\n\n" + name(session.targetCode) + "\n" + target[session.index])
+                if let note = vm.notes.first { vm.openChild(ChildPage(kind:.note,key:note.id)) }
+            }.buttonStyle(.bordered)
+            Text("Both leaves advance together. This is a reader-supplied translation, not a verified semantic alignment.").font(.lexiconLong(14))
+        }
     }
-
-    @ViewBuilder private func controls(count: Int) -> some View {
-        Button("Previous") { index -= 1 }.disabled(index == 0)
-        Button("Next") { index += 1 }.disabled(index + 1 >= count)
-        Button("Edit texts") { reading = false }
+    private func leaf(_ heading:String,_ text:String,_ code:String,_ selection:Binding<NSRange>) -> some View {
+        let value = text as NSString
+        let range = selection.wrappedValue
+        let selected = range.location <= value.length && range.length <= value.length-range.location ? value.substring(with:range) : ""
+        return VStack(alignment:.leading,spacing:8) {
+            Text(heading.uppercased() + " · " + name(code)).font(.lexiconBody(12)).foregroundStyle(p.accent)
+            ReaderPassageText(text:text,selection:selection,ink:UIColor(p.foreground),pointSize:18,lineSpacing:7).id(heading + String(session.index))
+            Button("Look up selected words") {
+                guard selected.utf16.count <= 4096 else { session.status = "Select a shorter passage."; return }
+                persist(); vm.openChild(ChildPage(kind:.translationStudio,key:selected,index:5,sourceCode:code))
+            }.disabled(selected.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            Button("Copy leaf") { UIPasteboard.general.string = text; session.status = "Leaf copied." }
+        }.padding(14).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
     }
+    @ViewBuilder private var controls: some View {
+        Button("Previous pair") { move(-1) }.disabled(session.index == 0)
+        Button("Next pair") { move(1) }.disabled(session.index+1 >= source.count)
+    }
+    private func move(_ delta:Int) {
+        session.index += delta; sourceSelection = NSRange(location:0,length:0); targetSelection = sourceSelection; session.status = ""
+    }
+    private func update(_ text:String,original:Bool) {
+        guard text.utf16.count <= 16000 else { session.status = "Choose a shorter text of up to 16,000 text units per version."; return }
+        if original { session.original = text } else { session.translation = text }
+        session.confirmed = false; session.status = ""
+    }
+    private func paragraphs(_ text:String) -> [String] { text.components(separatedBy:.newlines).filter { !$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty } }
+    private func languagePicker(_ label:String,_ value:Binding<String>) -> some View {
+        Picker(label,selection:value) { Text("Not specified").tag(""); ForEach(languages) { item in Text(item.name).tag(item.code) } }.pickerStyle(.menu)
+    }
+    private func persist() { vm.rememberParallelReadingSession(session,for:pageId) }
 }
 
 struct ReaderPreferencesForm: View {
