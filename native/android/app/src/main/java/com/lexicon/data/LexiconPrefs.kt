@@ -88,6 +88,14 @@ class LexiconPrefs(context: Context) {
                     illustration = if (obj.isNull("illustration")) null else obj.optString("illustration"),
                     linkedWordIds = obj.optJSONArray("linkedWordIds")?.let { ids -> (0 until ids.length()).map { ids.optString(it) }.filter { it.isNotBlank() }.distinct() }.orEmpty(),
                     updatedAt = obj.optLong("updatedAt",0).takeIf { it > 0 },
+                    attachments = obj.optJSONArray("attachments")?.let { entries ->
+                        (0 until minOf(entries.length(),5)).mapNotNull { position ->
+                            runCatching {
+                                val entry = entries.getJSONObject(position)
+                                NoteAttachment(entry.getString("id"),entry.getString("name"),entry.getString("text"),entry.getString("sourceDescription"))
+                            }.getOrNull()?.takeIf { it.valid() }
+                        }.distinctBy { it.id }
+                    }.orEmpty(),
                 )
             }
         }.getOrNull()
@@ -106,6 +114,10 @@ class LexiconPrefs(context: Context) {
                 put("illustration", note.illustration ?: JSONObject.NULL)
                 put("linkedWordIds",JSONArray(note.linkedWordIds))
                 put("updatedAt",note.updatedAt ?: JSONObject.NULL)
+                put("attachments",JSONArray().apply { note.attachments.forEach { attachment ->
+                    put(JSONObject().put("id",attachment.id).put("name",attachment.name)
+                        .put("text",attachment.text).put("sourceDescription",attachment.sourceDescription))
+                } })
             })
         }
         sp.edit().putString(KEY_NOTES, array.toString()).apply()

@@ -1243,7 +1243,8 @@ private let engravingScenes:[Int:EngravingScene] = [
     82: EngravingScene(setting:"a",items:[EngravingPlacement(object:"cabinet",x:75,y:7,w:223,h:237), EngravingPlacement(object:"lock",x:324,y:27,w:171,h:214), EngravingPlacement(object:"scroll",x:511,y:67,w:97,h:174)]),
     83: EngravingScene(setting:"g",items:[EngravingPlacement(object:"specimen",x:86,y:13,w:219,h:229), EngravingPlacement(object:"books",x:350,y:80,w:230,h:164)]),
     84: EngravingScene(setting:"d",items:[EngravingPlacement(object:"folio",x:88,y:22,w:265,h:219), EngravingPlacement(object:"letter",x:366,y:71,w:210,h:167), EngravingPlacement(object:"wax",x:491,y:9,w:109,h:108)]),
-    85: EngravingScene(setting:"l",items:[EngravingPlacement(object:"gate",x:218,y:17,w:212,h:227), EngravingPlacement(object:"books",x:35,y:105,w:164,h:139), EngravingPlacement(object:"tree",x:470,y:17,w:137,h:221)])
+    85: EngravingScene(setting:"l",items:[EngravingPlacement(object:"gate",x:218,y:17,w:212,h:227), EngravingPlacement(object:"books",x:35,y:105,w:164,h:139), EngravingPlacement(object:"tree",x:470,y:17,w:137,h:221)]),
+    86: EngravingScene(setting:"d",items:[EngravingPlacement(object:"folio",x:91,y:29,w:283,h:210), EngravingPlacement(object:"specimen",x:365,y:10,w:177,h:232), EngravingPlacement(object:"quill",x:529,y:19,w:75,h:181)])
 ]
 private let engravingDay:[String:Color] = ["ink":Color(red:0.33333,green:0.28627,blue:0.21569), "paper":Color(red:0.90980,green:0.85098,blue:0.71765), "light":Color(red:0.96471,green:0.92941,blue:0.83137), "shade":Color(red:0.82353,green:0.77255,blue:0.65882), "leather":Color(red:0.49020,green:0.36471,blue:0.29412), "wood":Color(red:0.66667,green:0.50980,blue:0.34902), "sage":Color(red:0.52941,green:0.59216,blue:0.47843), "leaf":Color(red:0.32549,green:0.42353,blue:0.31765), "gold":Color(red:0.72549,green:0.60392,blue:0.39608), "rose":Color(red:0.72157,green:0.45882,blue:0.40392), "sky":Color(red:0.65098,green:0.72549,blue:0.71765), "stone":Color(red:0.76078,green:0.67451,blue:0.53333), "muted":Color(red:0.55294,green:0.50196,blue:0.41569), "flame":Color(red:0.88235,green:0.74118,blue:0.46667)]
 private let engravingNight:[String:Color] = ["ink":Color(red:0.59216,green:0.55294,blue:0.48235), "paper":Color(red:0.44706,green:0.42353,blue:0.38039), "light":Color(red:0.83529,green:0.77647,blue:0.61569), "shade":Color(red:0.14510,green:0.20392,blue:0.26275), "leather":Color(red:0.31765,green:0.24706,blue:0.26275), "wood":Color(red:0.40000,green:0.32549,blue:0.27059), "sage":Color(red:0.26667,green:0.36471,blue:0.32549), "leaf":Color(red:0.43529,green:0.54902,blue:0.46275), "gold":Color(red:0.74510,green:0.60392,blue:0.35686), "rose":Color(red:0.54510,green:0.36863,blue:0.34902), "sky":Color(red:0.21961,green:0.30588,blue:0.38431), "stone":Color(red:0.45490,green:0.43137,blue:0.40392), "muted":Color(red:0.43529,green:0.46667,blue:0.45490), "flame":Color(red:0.91373,green:0.74902,blue:0.46275)]
@@ -1272,7 +1273,7 @@ func heritageScene(_ page: ChildPage) -> Int {
         switch page.index { case 1:return 44; case 2:return 45; case 3:return 46; default:return 50 }
     case .collection:return page.index == 2 ? 48 : page.index == 1 ? 75 : 47
     case .noteEditor:return 49
-    case .note:return 70
+    case .note:return page.index == 1 ? 86 : 70
     case .newNote:return 71
     case .newStudyList:return 72
     case .addToStudy:return 83

@@ -240,7 +240,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.IDIOM_PASSAGE -> if (page.index == 0) "Meaning" else "Usage example"
         ChildKind.WORD_SECTION -> page.key
         ChildKind.WORD_PASSAGE -> page.key + " · " + (page.index + 1)
-        ChildKind.NOTE -> note?.title ?: "Note"
+        ChildKind.NOTE -> if (page.index == 1) "Notebook Attachment" else note?.title ?: "Note"
         ChildKind.NOTE_EDITOR -> "Edit note"
         ChildKind.NEW_NOTE -> "New note"
         ChildKind.NEW_STUDY_LIST -> "New study list"
@@ -349,7 +349,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         else -> "Your private notebook"
     }
     val art = when (page.kind) {
-        ChildKind.NOTE -> note?.illustration ?: "ill_hero_notes"
+        ChildKind.NOTE -> if (page.index == 1) "ill_tpl_write" else note?.illustration ?: "ill_hero_notes"
         ChildKind.NOTE_EDITOR -> "ill_tpl_write"
         ChildKind.NEW_NOTE -> "ill_note_flowers"
         ChildKind.TEMPLATE -> template?.illustration ?: "ill_tpl_write"
@@ -655,9 +655,13 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             }
             ChildKind.NOTE -> {
                 if (note == null) item { ChildParagraph("This note has been removed.", ink) }
+                else if (page.index == 1) item { NotebookAttachmentDetail(vm,note.id,page.attachmentId,ink,accent) }
                 else {
                     item { ChildParagraph(note.body.ifBlank { "This note is empty." }, ink) }
                     note.linkedWordIds.forEach { id -> item { vm.resolveWord(id)?.let { entry -> row(entry.word,"Linked vocabulary · "+entry.language,true) { vm.openWord(entry) } } ?: ChildParagraph("Unavailable linked vocabulary: "+id,ink) } }
+                    note.attachments.forEach { attachment -> item(key = "note-attachment:" + attachment.id) {
+                        row(attachment.name,"Attached reading text",true) { vm.openChild(ChildPage(ChildKind.NOTE,note.id,index = 1,attachmentId = attachment.id)) }
+                    } }
                     item { row("Edit note", note.dateLabel, true) { vm.openChild(ChildPage(ChildKind.NOTE_EDITOR, note.id)) } }
                     item { row(if (note.bookmarked) "Remove bookmark" else "Bookmark note", null, false) { vm.toggleNoteBookmark(note.id) } }
                     item { row("Copy note", null, false) { clipboard.setText(AnnotatedString(note.body)) } }

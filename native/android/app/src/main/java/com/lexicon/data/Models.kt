@@ -79,6 +79,12 @@ enum class NoteCategory(val label: String) {
     IDEA("Idea"),
 }
 
+/** An extracted reading-text attachment; the original file is never modified or retained. */
+data class NoteAttachment(val id: String, val name: String, val text: String, val sourceDescription: String) {
+    fun valid(): Boolean = id.matches(Regex("[A-Za-z0-9-]{1,100}")) &&
+        name.isNotBlank() && name.length <= 240 && text.isNotBlank() && text.length <= 16384 &&
+        sourceDescription.length <= 300 && '\u0000' !in text
+}
 data class NoteItem(
     val id: String,
     val category: NoteCategory,
@@ -89,6 +95,7 @@ data class NoteItem(
     val illustration: String? = null,
     val linkedWordIds: List<String> = emptyList(),
     val updatedAt: Long? = null,
+    val attachments: List<NoteAttachment> = emptyList(),
 )
 
 /** Cross-platform note-only backup, independent of local database identifiers. */
@@ -98,10 +105,11 @@ data class PortableNoteRecord(
     val body: String,
     val linkedWordIds: List<String> = emptyList(),
     val bookmarked: Boolean = false,
+    val attachments: List<NoteAttachment> = emptyList(),
 ) {
     fun normalized() = copy(title = title.trim(), linkedWordIds = linkedWordIds.distinct().sorted())
     companion object {
-        fun from(note: NoteItem) = PortableNoteRecord(note.category, note.title, note.body, note.linkedWordIds, note.bookmarked).normalized()
+        fun from(note: NoteItem) = PortableNoteRecord(note.category, note.title, note.body, note.linkedWordIds, note.bookmarked, note.attachments).normalized()
     }
 }
 
@@ -189,7 +197,7 @@ enum class ScreenRoute {
 
 
 enum class ChildKind { WORD_SECTION, WORD_PASSAGE, NOTE, NOTE_EDITOR, STUDY_LIST, PRACTICE, TEMPLATE, TEMPLATE_DRAFT, HISTORY, TRANSLATION_STUDIO, CONVERSATION, SETTINGS, ONBOARDING, READING_LIBRARY, WRITING_STUDIO, DRAFT_EDITOR, TRANSLATION, LANGUAGES, LANGUAGE, COLLECTION, IDIOM, IDIOM_PASSAGE, NEW_NOTE, NEW_STUDY_LIST, NEW_TEMPLATE, WORD_ACTIONS, ADD_TO_STUDY, EDIT_STUDY_LIST, EDIT_TEMPLATE, SOURCES }
-data class ChildPage(val kind: ChildKind, val key: String = "", val index: Int = 0, val sourceCode: String? = null, val inputTruncated: Boolean = false, val shareKind: String? = null, val targetCode: String? = null, val manuscriptId: String? = null, val manuscriptLeaf: Int? = null, val conversationSpeaker: Int? = null, val conversationCount: Int? = null)
+data class ChildPage(val kind: ChildKind, val key: String = "", val index: Int = 0, val sourceCode: String? = null, val inputTruncated: Boolean = false, val shareKind: String? = null, val targetCode: String? = null, val manuscriptId: String? = null, val manuscriptLeaf: Int? = null, val conversationSpeaker: Int? = null, val conversationCount: Int? = null, val attachmentId: String? = null)
 
 fun WordEntry.sectionItems(section: String): List<String> = when (section) {
     "Meanings" -> definitions

@@ -1372,7 +1372,8 @@ struct NotebookEditor:View {
             }
             Button("Save and close notebook") { save(); vm.navigateBack() }.buttonStyle(.borderedProminent)
             Button("Copy manuscript") { UIPasteboard.general.string = title+"\n\n"+text; status = "Note copied." }
-            Text("Edits are kept locally as you write. A blank title retains the last saved name. File attachments are not supported.").font(.lexiconLong(14))
+            NotebookAttachments(noteId: note.id)
+            Text("Edits are kept locally as you write. A blank title retains the last saved name.").font(.lexiconLong(14))
             if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
         }.foregroundStyle(p.foreground).tint(p.primary).onChange(of:text) { _ in save() }
     }
@@ -1490,11 +1491,12 @@ private struct PortableNotesBackup: View {
     private func valid(_ entry: PortableNoteRecord) -> Bool {
         (1...160).contains(entry.title.utf16.count) && entry.body.utf16.count <= 32000 &&
         (entry.linkedWordIds ?? []).count <= 1000 &&
-        (entry.linkedWordIds ?? []).allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.utf16.count <= 512 }
+        (entry.linkedWordIds ?? []).allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.utf16.count <= 512 } &&
+        (entry.attachments ?? []).count <= 5 && (entry.attachments ?? []).allSatisfy(\.valid) && Set((entry.attachments ?? []).map(\.id)).count == (entry.attachments ?? []).count
     }
     private func encode() -> Data? {
         let records = current
-        let backup = Backup(format: "lexora-notes", version: 2, notes: records)
+        let backup = Backup(format: "lexora-notes", version: 3, notes: records)
         guard (1...1000).contains(records.count), records.allSatisfy(valid),
               let data = try? JSONEncoder().encode(backup),
               let text = String(data: data, encoding: .utf8), text.utf16.count <= 262144 else {
@@ -1506,7 +1508,7 @@ private struct PortableNotesBackup: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Keep a private copy of your note text, categories, bookmarks and linked dictionary entries. The file is unencrypted; keep it somewhere private. Original note identifiers and dates are not transferred.").font(.lexiconLong(16))
+            Text("Keep a private copy of your note text, categories, bookmarks, linked dictionary entries and extracted text attachments. The file is unencrypted; keep it somewhere private. Original note identifiers and dates are not transferred.").font(.lexiconLong(16))
             Text("\(vm.notes.count) notes on this device").font(.lexiconLong(15))
             Button("Save notebook backup file") {
                 if let data = encode() { document = NotebookBackupDocument(data: data); exporting = true }
@@ -1575,7 +1577,7 @@ private struct PortableNotesBackup: View {
         status = ""
         guard let text = raw, text.utf16.count <= 262144,
               let backup = try? JSONDecoder().decode(Backup.self, from: Data(text.utf8)),
-              backup.format == "lexora-notes", (1...2).contains(backup.version),
+              backup.format == "lexora-notes", (1...3).contains(backup.version),
               (1...1000).contains(backup.notes.count) else {
             status = "This is not a supported notes backup, or it exceeds the supported limits."
             return
@@ -1584,9 +1586,12 @@ private struct PortableNotesBackup: View {
             if backup.version == 1 {
                 return PortableNoteRecord(category: raw.category, title: raw.title, body: raw.body).normalized()
             }
+            if backup.version == 2 {
+                return PortableNoteRecord(category: raw.category,title: raw.title,body: raw.body,linkedWordIds: raw.linkedWordIds,bookmarked: raw.bookmarked).normalized()
+            }
             return raw.normalized()
         }
-        guard entries.allSatisfy(valid), backup.version == 1 ||
+        guard (backup.version != 3 || backup.notes.allSatisfy({ $0.attachments != nil })), entries.allSatisfy(valid), backup.version == 1 ||
               backup.notes.allSatisfy({ $0.linkedWordIds != nil && $0.bookmarked != nil }) else {
             status = "This backup contains a note outside the supported limits."
             return
@@ -1867,6 +1872,98 @@ enum StudyReminderSchedule {
             defaults.set(previous.minute ?? 0,forKey:minuteKey)
             _ = await apply(enabled:active)
             return false
+        }
+    }
+}
+
+
+struct NotebookAttachments: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    let noteId: String
+    @State private var choosing = false
+    @State private var busy = false
+    @State private var pending: NoteAttachment?
+    @State private var status = ""
+    private var attachments: [NoteAttachment] { vm.notes.first { $0.id == noteId }?.attachments ?? [] }
+    var body: some View {
+        VStack(alignment: .leading,spacing: 10) {
+            Text("Leaves tucked into the notebook").font(.lexiconDisplay(23))
+            Text("Keep up to five extracted text attachments with this note. Text, Markdown and supported PDFs are accepted. Each attachment is limited to 16,384 text units; original files and layout are not kept.").font(.lexiconLong(15))
+            ForEach(attachments) { attachment in
+                Button(attachment.name) { vm.openChild(ChildPage(kind: .note,key: noteId,index: 1,attachmentId: attachment.id)) }.buttonStyle(.bordered)
+            }
+            Button("Import a text attachment") { choosing = true }.buttonStyle(.bordered)
+                .disabled(busy || attachments.count >= 5 || pending != nil)
+            if busy { ProgressView("Reading attachment…") }
+            if let item = pending {
+                Text("Review attachment").font(.lexiconDisplay(20))
+                Text(item.name + " · " + item.sourceDescription).font(.lexiconLong(15))
+                Text(String(item.text.prefix(1200)) + (item.text.count > 1200 ? "…" : "")).font(.lexiconLong(15))
+                Button("Keep attachment") {
+                    if vm.addNoteAttachment(noteId,name: item.name,text: item.text,description: item.sourceDescription) {
+                        pending = nil; status = "Attachment kept in your notebook."
+                    } else { status = "Unable to keep this attachment. It may already exist, or the note is full." }
+                }.buttonStyle(.borderedProminent)
+                Button("Cancel import") { pending = nil }.buttonStyle(.bordered)
+            }
+            if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
+        }
+        .fileImporter(isPresented: $choosing,allowedContentTypes: readingDocumentTypes) { result in
+            guard case .success(let url) = result else { return }
+            busy = true; status = ""; pending = nil
+            DispatchQueue.global(qos: .userInitiated).async {
+                let loaded = Result<NoteAttachment,Error> {
+                    let item = try importReadingText(url)
+                    let name = boundedEditorText(url.lastPathComponent,limit: 240)
+                    let attachment = NoteAttachment(id: UUID().uuidString,name: name.isEmpty ? "Imported text" : name,
+                        text: item.text,sourceDescription: item.description)
+                    guard attachment.valid else { throw ReadingImportFailure(message: "Choose an attachment containing at most 16,384 text units.") }
+                    return attachment
+                }
+                DispatchQueue.main.async {
+                    busy = false
+                    switch loaded {
+                    case .success(let attachment): pending = attachment
+                    case .failure(let error): status = (error as? ReadingImportFailure)?.message ?? "Unable to import this text attachment."
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct NotebookAttachmentDetail: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    let noteId: String
+    let attachmentId: String?
+    @State private var removing = false
+    @State private var status = ""
+    private var attachment: NoteAttachment? {
+        vm.notes.first { $0.id == noteId }?.attachments?.first { $0.id == attachmentId }
+    }
+    var body: some View {
+        VStack(alignment: .leading,spacing: 12) {
+            if let attachment {
+                Text(attachment.name).font(.lexiconDisplay(28))
+                Text(attachment.sourceDescription).font(.lexiconLong(15))
+                Text(attachment.text).font(.lexiconLong(17)).textSelection(.enabled)
+                Button("Copy attachment text") { UIPasteboard.general.string = attachment.text; status = "Attachment text copied." }.buttonStyle(.bordered)
+                ShareLink(item: attachment.text).buttonStyle(.bordered)
+                Button("Explore attachment vocabulary") {
+                    let text = boundedEditorText(attachment.text,limit: 4096)
+                    vm.openChild(ChildPage(kind: .translationStudio,key: text,index: 5,inputTruncated: text.utf16.count < attachment.text.utf16.count))
+                }.buttonStyle(.bordered)
+                Button("Remove attachment",role: .destructive) { removing = true }
+                if removing {
+                    Text("Remove this extracted text from the notebook? The original file and the note itself remain unchanged.").font(.lexiconLong(15))
+                    Button("Confirm removal",role: .destructive) {
+                        if vm.removeNoteAttachment(noteId,attachmentId: attachment.id) { vm.navigateBack() }
+                        else { status = "This attachment could not be removed." }
+                    }.buttonStyle(.bordered)
+                    Button("Keep attachment") { removing = false }
+                }
+                if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
+            } else { Text("This attachment is no longer available.").font(.lexiconLong(16)) }
         }
     }
 }

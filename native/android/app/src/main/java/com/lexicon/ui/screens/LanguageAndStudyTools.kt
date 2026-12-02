@@ -39,6 +39,10 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.sp
 import com.lexicon.data.NoteCategory
 import com.lexicon.data.PortableNoteRecord
+import com.lexicon.data.NoteAttachment
+import com.lexicon.data.importReadingText
+import com.lexicon.data.readingDocumentMimeTypes
+import com.lexicon.data.DocumentImportFailure
 import com.lexicon.data.PortableVocabulary
 import com.lexicon.data.PortableStudyList
 import com.lexicon.data.PortableTemplate
@@ -1204,7 +1208,8 @@ internal fun NotebookEditor(vm:LexiconViewModel,note:com.lexicon.data.NoteItem,i
         }
         Button(onClick = { save(); vm.navigateBack() },modifier = Modifier.fillMaxWidth()) { Text("Save and close notebook") }
         TextButton(onClick = { clipboard.setText(AnnotatedString(title+"\n\n"+text.text)); status = "Note copied." }) { Text("Copy manuscript") }
-        ChildParagraph("Edits are kept locally as you write. A blank title retains the last saved name. File attachments are not supported.",ink)
+        NotebookAttachments(vm,note.id,ink,accent)
+        ChildParagraph("Edits are kept locally as you write. A blank title retains the last saved name.",ink)
         if (status.isNotBlank()) ChildParagraph(status,ink)
     }
 }
@@ -1291,15 +1296,19 @@ private fun PortableNotesBackup(vm: LexiconViewModel, ink: Color) {
         require(records.size in 1..1000)
         require(records.all { record ->
             record.title.length in 1..160 && record.body.length <= 32000 &&
-                record.linkedWordIds.size <= 1000 && record.linkedWordIds.all { it.isNotBlank() && it.length <= 512 }
+                record.linkedWordIds.size <= 1000 && record.linkedWordIds.all { it.isNotBlank() && it.length <= 512 } &&
+                record.attachments.size <= 5 && record.attachments.all { it.valid() } && record.attachments.distinctBy { it.id }.size == record.attachments.size
         })
         val entries = org.json.JSONArray()
         records.forEach { note ->
             entries.put(org.json.JSONObject().put("category", note.category.label)
                 .put("title", note.title).put("body", note.body)
-                .put("bookmarked", note.bookmarked).put("linkedWordIds", org.json.JSONArray(note.linkedWordIds)))
+                .put("bookmarked", note.bookmarked).put("linkedWordIds", org.json.JSONArray(note.linkedWordIds))
+                .put("attachments",org.json.JSONArray().apply { note.attachments.forEach { attachment ->
+                    put(org.json.JSONObject().put("id",attachment.id).put("name",attachment.name).put("text",attachment.text).put("sourceDescription",attachment.sourceDescription))
+                } }))
         }
-        org.json.JSONObject().put("format", "lexora-notes").put("version", 2).put("notes", entries)
+        org.json.JSONObject().put("format", "lexora-notes").put("version", 3).put("notes", entries)
             .toString().also { require(it.length <= 262144) }
     }.getOrElse { status = "The notebook exceeds the portable backup limits. Shorten unusually long notes before exporting."; null }
     fun review(raw: String) {
@@ -1309,7 +1318,7 @@ private fun PortableNotesBackup(vm: LexiconViewModel, ink: Color) {
             require(raw.length in 1..262144)
             val backup = org.json.JSONObject(raw)
             val version = backup.getInt("version")
-            require(backup.getString("format") == "lexora-notes" && version in 1..2)
+            require(backup.getString("format") == "lexora-notes" && version in 1..3)
             val entries = backup.getJSONArray("notes")
             require(entries.length() in 1..1000)
             val records = (0 until entries.length()).map { index ->
@@ -1323,7 +1332,15 @@ private fun PortableNotesBackup(vm: LexiconViewModel, ink: Color) {
                     (0 until ids.length()).map { (ids.get(it) as String).also { id -> require(id.isNotBlank() && id.length <= 512) } }
                 }
                 val bookmark = if (version == 1) false else item.get("bookmarked") as Boolean
-                PortableNoteRecord(category, title, body, links, bookmark).normalized()
+                val attachments = if (version < 3) emptyList() else item.getJSONArray("attachments").let { array ->
+                    require(array.length() <= 5)
+                    (0 until array.length()).map { position ->
+                        val attachment = array.getJSONObject(position)
+                        NoteAttachment(attachment.get("id") as String,attachment.get("name") as String,
+                            attachment.get("text") as String,attachment.get("sourceDescription") as String).also { require(it.valid()) }
+                    }.also { require(it.distinctBy { attachment -> attachment.id }.size == it.size) }
+                }
+                PortableNoteRecord(category, title, body, links, bookmark, attachments).normalized()
             }.distinct()
             legacy = version == 1
             records
@@ -1375,7 +1392,7 @@ private fun PortableNotesBackup(vm: LexiconViewModel, ink: Color) {
             if (raw == null) status = "The file could not be read as a supported UTF-8 backup." else review(raw)
         }
     }
-    ChildParagraph("Keep a private copy of your note text, categories, bookmarks and linked dictionary entries. The file is unencrypted; keep it somewhere private. Original note identifiers and dates are not transferred.", ink)
+    ChildParagraph("Keep a private copy of your note text, categories, bookmarks, linked dictionary entries and extracted text attachments. The file is unencrypted; keep it somewhere private. Original note identifiers and dates are not transferred.", ink)
     ChildParagraph("${state.notes.size} notes on this device", ink)
     Button(enabled = !busy && state.notes.isNotEmpty(), onClick = {
         encode()?.let { payload ->
@@ -1599,4 +1616,87 @@ private fun ManuscriptStorage(vm: LexiconViewModel, ink: Color) {
         }) { Text("Remove") } },
         dismissButton = { TextButton(onClick = { pendingId = null; clearAll = false }) { Text("Cancel") } }
     )
+}
+
+@Composable
+internal fun NotebookAttachments(vm: LexiconViewModel,noteId: String,ink: Color,accent: Color) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val attachments = state.notes.firstOrNull { it.id == noteId }?.attachments.orEmpty()
+    var busy by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<NoteAttachment?>(null) }
+    var status by rememberSaveable(noteId) { mutableStateOf("") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true; status = ""; pending = null
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val label = context.contentResolver.query(uri,arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),null,null,null)?.use { c ->
+                        if (c.moveToFirst()) c.getString(0) else null
+                    }.orEmpty().ifBlank { "Imported text" }.take(240).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
+                    val imported = importReadingText(context,uri,label)
+                    require(imported.text.length <= 16384) { "Choose an attachment containing at most 16,384 text units." }
+                    NoteAttachment(java.util.UUID.randomUUID().toString(),label,imported.text,imported.description)
+                        .also { require(it.valid()) }
+                }
+            }
+            busy = false
+            result.onSuccess { pending = it }.onFailure { error ->
+                status = (error as? DocumentImportFailure)?.message ?: error.message?.takeIf { it.startsWith("Choose an attachment") } ?: "Unable to import this text attachment."
+            }
+        }
+    }
+    Text("Leaves tucked into the notebook",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+    ChildParagraph("Keep up to five extracted text attachments with this note. Text, Markdown and supported PDFs are accepted. Each attachment is limited to 16,384 text units; original files and layout are not kept.",ink)
+    attachments.forEach { attachment ->
+        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.NOTE,noteId,index = 1,attachmentId = attachment.id)) },
+            modifier = Modifier.fillMaxWidth()) { Text(attachment.name) }
+    }
+    OutlinedButton(enabled = !busy && attachments.size < 5 && pending == null,onClick = {
+        runCatching { picker.launch(readingDocumentMimeTypes) }.onFailure { status = "The document picker could not open." }
+    },modifier = Modifier.fillMaxWidth()) { Text("Import a text attachment") }
+    if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+    pending?.let { item ->
+        Text("Review attachment",color = accent,fontFamily = DisplayFontFamily,fontSize = 20.sp)
+        ChildParagraph(item.name + " · " + item.sourceDescription,ink)
+        ChildParagraph(item.text.take(1200).let { if (it.length < item.text.length) it + "…" else it },ink)
+        Button(onClick = {
+            val saved = vm.addNoteAttachment(noteId,item.name,item.text,item.sourceDescription)
+            if (saved) { status = "Attachment kept in your notebook."; pending = null }
+            else status = "Unable to keep this attachment. It may already exist, or the note is full."
+        },modifier = Modifier.fillMaxWidth()) { Text("Keep attachment") }
+        TextButton(onClick = { pending = null }) { Text("Cancel import") }
+    }
+    if (status.isNotBlank()) ChildParagraph(status,ink)
+}
+
+@Composable
+internal fun NotebookAttachmentDetail(vm: LexiconViewModel,noteId: String,attachmentId: String?,ink: Color,accent: Color) {
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val clipboard = LocalClipboardManager.current
+    val attachment = state.notes.firstOrNull { it.id == noteId }?.attachments?.firstOrNull { it.id == attachmentId }
+    var removing by rememberSaveable { mutableStateOf(false) }
+    var status by rememberSaveable { mutableStateOf("") }
+    if (attachment == null) ChildParagraph("This attachment is no longer available.",ink)
+    else Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(attachment.name,color = ink,fontFamily = DisplayFontFamily,fontSize = 28.sp)
+        ChildParagraph(attachment.sourceDescription,ink)
+        ChildParagraph(attachment.text,ink)
+        OutlinedButton(onClick = { clipboard.setText(AnnotatedString(attachment.text)); status = "Attachment text copied." },modifier = Modifier.fillMaxWidth()) { Text("Copy attachment text") }
+        OutlinedButton(onClick = {
+            val text = attachment.text.take(4096).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
+            vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,text,5,inputTruncated = attachment.text.length > text.length))
+        },modifier = Modifier.fillMaxWidth()) { Text("Explore attachment vocabulary") }
+        TextButton(onClick = { removing = true }) { Text("Remove attachment") }
+        if (removing) {
+            ChildParagraph("Remove this extracted text from the notebook? The original file and the note itself remain unchanged.",ink)
+            Button(onClick = {
+                if (vm.removeNoteAttachment(noteId,attachment.id)) vm.navigateBack() else status = "This attachment could not be removed."
+            }) { Text("Confirm removal") }
+            TextButton(onClick = { removing = false }) { Text("Keep attachment") }
+        }
+        if (status.isNotBlank()) ChildParagraph(status,ink)
+    }
 }

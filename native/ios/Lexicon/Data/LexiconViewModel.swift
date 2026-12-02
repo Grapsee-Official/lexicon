@@ -875,7 +875,7 @@ final class LexiconViewModel: ObservableObject {
             additions.append(NoteItem(id: "note_\(UUID().uuidString)", category: record.category,
                 title: record.title, body: record.body, dateLabel: date,
                 bookmarked: record.bookmarked ?? false, illustration: artwork,
-                linkedWordIds: record.linkedWordIds ?? []))
+                linkedWordIds: record.linkedWordIds ?? [], attachments: record.attachments ?? []))
         }
         if !additions.isEmpty {
             notes.insert(contentsOf: additions, at: 0)
@@ -909,6 +909,28 @@ final class LexiconViewModel: ObservableObject {
         notes[index].title = nextTitle; notes[index].body = body
         notes[index].linkedWordIds = links; notes[index].updatedAt = Date()
         persistLibrary()
+    }
+
+    func addNoteAttachment(_ noteId: String, name: String, text: String, description: String) -> Bool {
+        guard let index = notes.firstIndex(where: { $0.id == noteId }) else { return false }
+        let attachment = NoteAttachment(id: UUID().uuidString,name: name,text: text,sourceDescription: description)
+        let previous = notes[index].attachments ?? []
+        guard attachment.valid, previous.count < 5,
+              !previous.contains(where: { $0.name == name && $0.text == text && $0.sourceDescription == description }) else { return false }
+        notes[index].attachments = previous + [attachment]
+        notes[index].updatedAt = Date()
+        persistLibrary()
+        return true
+    }
+
+    func removeNoteAttachment(_ noteId: String, attachmentId: String) -> Bool {
+        guard let index = notes.firstIndex(where: { $0.id == noteId }),
+              let previous = notes[index].attachments,
+              previous.contains(where: { $0.id == attachmentId }) else { return false }
+        notes[index].attachments = previous.filter { $0.id != attachmentId }
+        notes[index].updatedAt = Date()
+        persistLibrary()
+        return true
     }
 
     func deleteNote(_ noteId: String) {

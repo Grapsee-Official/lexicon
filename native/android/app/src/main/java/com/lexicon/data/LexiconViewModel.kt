@@ -767,6 +767,7 @@ class LexiconViewModel : ViewModel() {
                     NoteCategory.IDEA -> "ill_note_lantern"
                 },
                 linkedWordIds = record.linkedWordIds,
+                attachments = record.attachments,
             )
         }
         if (additions.isNotEmpty()) {
@@ -804,6 +805,29 @@ class LexiconViewModel : ViewModel() {
             })
         }
         prefs?.saveNotes(_uiState.value.notes)
+    }
+
+    fun addNoteAttachment(noteId: String, name: String, text: String, description: String): Boolean {
+        val note = _uiState.value.notes.firstOrNull { it.id == noteId } ?: return false
+        val attachment = NoteAttachment(java.util.UUID.randomUUID().toString(),name,text,description)
+        if (!attachment.valid() || note.attachments.size >= 5 ||
+            note.attachments.any { it.name == name && it.text == text && it.sourceDescription == description }) return false
+        _uiState.update { state -> state.copy(notes = state.notes.map {
+            if (it.id == noteId) it.copy(attachments = it.attachments + attachment, updatedAt = System.currentTimeMillis()) else it
+        }) }
+        prefs?.saveNotes(_uiState.value.notes)
+        return true
+    }
+
+    fun removeNoteAttachment(noteId: String, attachmentId: String): Boolean {
+        val note = _uiState.value.notes.firstOrNull { it.id == noteId } ?: return false
+        if (note.attachments.none { it.id == attachmentId }) return false
+        _uiState.update { state -> state.copy(notes = state.notes.map {
+            if (it.id == noteId) it.copy(attachments = it.attachments.filterNot { a -> a.id == attachmentId },
+                updatedAt = System.currentTimeMillis()) else it
+        }) }
+        prefs?.saveNotes(_uiState.value.notes)
+        return true
     }
 
     fun deleteNote(noteId: String) {

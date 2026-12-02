@@ -339,7 +339,7 @@ private struct ChildReadingScreen: View {
         case .idiomPassage: return page.index == 0 ? "Meaning" : "Usage example"
         case .wordSection: return page.key
         case .wordPassage: return "\(page.key) · \(page.index + 1)"
-        case .note: return note?.title ?? "Note"
+        case .note: return page.index == 1 ? "Notebook Attachment" : (note?.title ?? "Note")
         case .noteEditor: return "Edit note"
         case .newNote: return "New note"
         case .newStudyList: return "New study list"
@@ -453,7 +453,7 @@ private struct ChildReadingScreen: View {
     }
     private var illustration: String {
         switch page.kind {
-        case .note: return note?.illustration ?? "ill-hero-notes"
+        case .note: return page.index == 1 ? "ill-tpl-write" : (note?.illustration ?? "ill-hero-notes")
         case .noteEditor: return "ill-tpl-write"
         case .newNote: return "ill-note-flowers"
         case .template: return template?.illustration ?? "ill-tpl-write"
@@ -643,7 +643,8 @@ private struct ChildReadingScreen: View {
         case .idiomPassage: idiomPassageContent
         case .wordSection: sectionContent
         case .wordPassage: passageContent
-        case .note: noteContent
+        case .note:
+            if page.index == 1 { NotebookAttachmentDetail(noteId: page.key,attachmentId: page.attachmentId) } else { noteContent }
         case .noteEditor, .templateDraft: editorContent
         case .newNote: newNoteContent
         case .newStudyList: ChildCreateStudyList(initialWords: page.index == 1 ? "" : page.key, initialWordId: page.index == 1 ? page.key : nil)
@@ -840,6 +841,9 @@ private struct ChildReadingScreen: View {
             ForEach(note.linkedWordIds ?? [],id:\.self) { id in
                 if let entry = vm.resolveWord(id) { link(entry.word,"Linked vocabulary · "+entry.language) { vm.openWord(entry) } }
                 else { paragraph("Unavailable linked vocabulary: "+id) }
+            }
+            ForEach(note.attachments ?? []) { attachment in
+                link(attachment.name,"Attached reading text") { vm.openChild(ChildPage(kind: .note,key: note.id,index: 1,attachmentId: attachment.id)) }
             }
             link("Edit note", note.dateLabel) { vm.openChild(ChildPage(kind: .noteEditor, key: note.id)) }
             link(note.bookmarked ? "Remove bookmark" : "Bookmark note", trailing: false) { vm.toggleNoteBookmark(note.id) }

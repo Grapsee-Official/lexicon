@@ -83,6 +83,20 @@ enum NoteCategory: String, Codable, CaseIterable {
     case idea = "Idea"
 }
 
+/// An extracted reading-text attachment; the original file is never modified or retained.
+struct NoteAttachment: Codable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    let text: String
+    let sourceDescription: String
+    var valid: Bool {
+        (1...100).contains(id.utf8.count) && id.utf8.allSatisfy {
+            (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45
+        } && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && name.utf16.count <= 240 &&
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text.utf16.count <= 16384 &&
+        sourceDescription.utf16.count <= 300 && !text.contains("\u{0}")
+    }
+}
 struct NoteItem: Codable, Identifiable, Hashable {
     let id: String
     var category: NoteCategory
@@ -93,6 +107,7 @@ struct NoteItem: Codable, Identifiable, Hashable {
     var illustration: String? = nil
     var linkedWordIds: [String]? = nil
     var updatedAt: Date? = nil
+    var attachments: [NoteAttachment]? = nil
 }
 
 /// Cross-platform note-only backup, independent of local database identifiers.
@@ -102,23 +117,25 @@ struct PortableNoteRecord: Codable, Hashable {
     let body: String
     var linkedWordIds: [String]? = nil
     var bookmarked: Bool? = nil
+    var attachments: [NoteAttachment]? = nil
 
     func normalized() -> Self {
         Self(category: category, title: title.trimmingCharacters(in: .whitespacesAndNewlines), body: body,
-             linkedWordIds: Array(Set(linkedWordIds ?? [])).sorted(), bookmarked: bookmarked ?? false)
+             linkedWordIds: Array(Set(linkedWordIds ?? [])).sorted(), bookmarked: bookmarked ?? false, attachments: attachments ?? [])
     }
 
-    init(category: NoteCategory, title: String, body: String, linkedWordIds: [String]? = nil, bookmarked: Bool? = nil) {
+    init(category: NoteCategory, title: String, body: String, linkedWordIds: [String]? = nil, bookmarked: Bool? = nil, attachments: [NoteAttachment]? = nil) {
         self.category = category
         self.title = title
         self.body = body
         self.linkedWordIds = linkedWordIds
         self.bookmarked = bookmarked
+        self.attachments = attachments
     }
 
     init(_ note: NoteItem) {
         self.init(category: note.category, title: note.title, body: note.body,
-                  linkedWordIds: note.linkedWordIds, bookmarked: note.bookmarked)
+                  linkedWordIds: note.linkedWordIds, bookmarked: note.bookmarked, attachments: note.attachments)
     }
 }
 
@@ -229,6 +246,7 @@ struct ChildPage: Hashable {
     var manuscriptLeaf: Int? = nil
     var conversationSpeaker: Int? = nil
     var conversationCount: Int? = nil
+    var attachmentId: String? = nil
 }
 extension WordEntry {
     func sectionItems(_ section: String) -> [String] {
