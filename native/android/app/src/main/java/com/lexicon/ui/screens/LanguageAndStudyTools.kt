@@ -188,8 +188,9 @@ internal class RecallJournal(context:android.content.Context) {
             1 -> 1
             else -> if ((prior?.interval ?: 0) < 1) 3 else ((prior?.interval ?: 1)*2).coerceAtMost(90)
         }
-        val next = RecallRecord(((prior?.attempts ?: 0).coerceAtMost(999999))+1,
-            ((prior?.recalled ?: 0).coerceAtMost(999999)) + if (rating == 2) 1 else 0,
+        val attempts = ((prior?.attempts ?: 0).coerceAtMost(999999)) + 1
+        val recalled = ((prior?.recalled ?: 0).coerceAtMost(999999) + if (rating == 2) 1 else 0).coerceAtMost(attempts)
+        val next = RecallRecord(attempts, recalled,
             interval,now + if (rating == 0) 600_000L else interval*86_400_000L,now)
         val today = dayKey(0)
         val edit = prefs.edit().putString("word:"+id,listOf(next.attempts,next.recalled,next.interval,next.due,next.last).joinToString("|"))

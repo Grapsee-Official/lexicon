@@ -198,7 +198,9 @@ enum RecallJournal {
         let prior = record(id), now = Date()
         let previous = prior?.interval ?? 0
         let interval = rating == 0 ? 0 : rating == 1 ? 1 : previous < 1 ? 3 : min(90,previous*2)
-        let row = RecallRecord(attempts:min(999999,prior?.attempts ?? 0)+1,recalled:min(999999,prior?.recalled ?? 0)+(rating == 2 ? 1 : 0),
+        let attempts = min(999999,prior?.attempts ?? 0)+1
+        let recalled = min(attempts,min(999999,prior?.recalled ?? 0)+(rating == 2 ? 1 : 0))
+        let row = RecallRecord(attempts:attempts,recalled:recalled,
             interval:interval,due:now.addingTimeInterval(rating == 0 ? 600 : Double(interval)*86400),last:now)
         guard let data = try? JSONEncoder().encode(row) else { return false }
         UserDefaults.standard.set(data,forKey:key(id))

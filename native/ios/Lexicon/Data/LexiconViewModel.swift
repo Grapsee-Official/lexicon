@@ -821,18 +821,22 @@ final class LexiconViewModel: ObservableObject {
     /// Keep a chosen word's exact identity; refuse ambiguous or unresolved typed words.
     @discardableResult
     func createStudyList(title: String, words: String, initialWordId: String? = nil) -> Bool {
+        createStudyListRecord(title: title, words: words, initialWordId: initialWordId) != nil
+    }
+
+    func createStudyListRecord(title: String, words: String, initialWordId: String? = nil) -> StudyListItem? {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return false }
+        guard !name.isEmpty else { return nil }
         var ids: [String] = []
         var seen = Set<String>()
         if let initialWordId {
-            guard resolveWord(initialWordId) != nil else { return false }
+            guard resolveWord(initialWordId) != nil else { return nil }
             seen.insert(initialWordId)
             ids.append(initialWordId)
         }
         if words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && initialWordId == nil {
             for id in savedWordIds {
-                guard resolveWord(id) != nil else { return false }
+                guard resolveWord(id) != nil else { return nil }
                 if seen.insert(id).inserted { ids.append(id) }
             }
         } else {
@@ -840,23 +844,24 @@ final class LexiconViewModel: ObservableObject {
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
             for term in terms {
                 let matches = catalog?.exact(term) ?? []
-                guard matches.count <= 1 else { return false }
+                guard matches.count <= 1 else { return nil }
                 let curated = LexiconData.dictionary.filter { $0.word.caseInsensitiveCompare(term) == .orderedSame }
-                if matches.isEmpty && curated.count > 1 { return false }
+                if matches.isEmpty && curated.count > 1 { return nil }
                 guard let entry = matches.first ?? (curated.count == 1 ? curated.first : nil)
                     ?? engine.lookup(word: term).flatMap({ $0.word.caseInsensitiveCompare(term) == .orderedSame ? $0 : nil })
-                    else { return false }
+                    else { return nil }
                 if seen.insert(entry.id).inserted { ids.append(entry.id) }
             }
         }
-        guard !ids.isEmpty else { return false }
-        studyLists.append(StudyListItem(
+        guard !ids.isEmpty else { return nil }
+        let list = StudyListItem(
             id: "sl_custom_\(UUID().uuidString)", title: name,
             totalWords: ids.count, completedWords: 0,
             thumbnail: "ill-thumb-books", wordIds: ids
-        ))
+        )
+        studyLists.append(list)
         persistLibrary()
-        return true
+        return list
     }
 
     @discardableResult
@@ -920,7 +925,7 @@ final class LexiconViewModel: ObservableObject {
         guard let i = studyLists.firstIndex(where: { $0.id == listId }),
               studyLists[i].completedWords < studyLists[i].wordIds.count else { return }
         studyLists[i].completedWords = min(studyLists[i].wordIds.count, studyLists[i].completedWords + 1)
-        todayStudiedWords = min(todayGoalWords, todayStudiedWords + 1)
+        todayStudiedWords = min(999999, max(0, todayStudiedWords)) + 1
         let defaults = UserDefaults.standard
         let last = defaults.string(forKey: lastPracticeDateKey)
         let fmt = DateFormatter()
@@ -934,7 +939,8 @@ final class LexiconViewModel: ObservableObject {
         persistLibrary()
     }
 
-    func createCustomTemplate(title: String, subtitle: String, category: TemplateCategory) {
+    @discardableResult
+    func createCustomTemplate(title: String, subtitle: String, category: TemplateCategory) -> VocabTemplate {
         let tpl = VocabTemplate(
             id: "tpl_\(UUID().uuidString)",
             title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Countryside Journal" : title,
@@ -945,6 +951,7 @@ final class LexiconViewModel: ObservableObject {
         )
         templates.insert(tpl, at: 0)
         persistLibrary()
+        return tpl
     }
 
     func updateCustomTemplate(_ id: String, title: String, subtitle: String, category: TemplateCategory, sampleText: String) {

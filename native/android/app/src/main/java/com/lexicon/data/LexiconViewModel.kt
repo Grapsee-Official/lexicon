@@ -692,34 +692,36 @@ class LexiconViewModel : ViewModel() {
     }
 
     /** Keep a chosen word's exact identity; refuse ambiguous or unresolved typed words. */
-    fun createStudyList(title: String, words: String, initialWordId: String? = null): Boolean {
+    fun createStudyList(title: String, words: String, initialWordId: String? = null): Boolean = createStudyListRecord(title, words, initialWordId) != null
+
+    fun createStudyListRecord(title: String, words: String, initialWordId: String? = null): StudyListItem? {
         val name = title.trim()
-        if (name.isBlank()) return false
+        if (name.isBlank()) return null
         val ids = linkedSetOf<String>()
         if (initialWordId != null) {
-            if (resolveWord(initialWordId) == null) return false
+            if (resolveWord(initialWordId) == null) return null
             ids.add(initialWordId)
         }
         if (words.isBlank() && initialWordId == null) {
             for (id in _uiState.value.savedWordIds) {
-                if (resolveWord(id) == null) return false
+                if (resolveWord(id) == null) return null
                 ids.add(id)
             }
         } else {
             for (token in words.split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }) {
                 val matches = catalog?.exact(token).orEmpty()
-                if (matches.size > 1) return false
+                if (matches.size > 1) return null
                 val curated = LexiconData.dictionary.filter { it.word.equals(token, ignoreCase = true) }
-                if (matches.isEmpty() && curated.size > 1) return false
+                if (matches.isEmpty() && curated.size > 1) return null
                 val entry = matches.singleOrNull()
                     ?: curated.singleOrNull()
                     ?: runCatching { engine.lookup(token)?.let(::mapEngineEntry) }.getOrNull()
                         ?.takeIf { it.word.equals(token, ignoreCase = true) }
-                    ?: return false
+                    ?: return null
                 ids.add(entry.id)
             }
         }
-        if (ids.isEmpty()) return false
+        if (ids.isEmpty()) return null
         val list = StudyListItem(
             id = "sl_custom_" + java.util.UUID.randomUUID().toString(),
             title = name, totalWords = ids.size, completedWords = 0,
@@ -727,7 +729,7 @@ class LexiconViewModel : ViewModel() {
         )
         _uiState.update { it.copy(studyLists = it.studyLists + list) }
         prefs?.saveStudyLists(_uiState.value.studyLists)
-        return true
+        return list
     }
 
     fun addWordToStudyList(listId: String, wordId: String): Boolean {
@@ -790,7 +792,7 @@ class LexiconViewModel : ViewModel() {
                 studyLists = s.studyLists.map { sl ->
                     if (sl.id == listId) sl.copy(completedWords = (sl.completedWords + 1).coerceAtMost(sl.wordIds.size)) else sl
                 },
-                todayStudiedWords = (s.todayStudiedWords + 1).coerceAtMost(s.todayGoalWords),
+                todayStudiedWords = (s.todayStudiedWords.coerceIn(0, 999999) + 1),
                 dayStreak = streak,
             )
         }
@@ -799,7 +801,7 @@ class LexiconViewModel : ViewModel() {
         prefs?.saveTodayStudied(_uiState.value.todayStudiedWords)
     }
 
-    fun createCustomTemplate(title: String, subtitle: String, category: TemplateCategory) {
+    fun createCustomTemplate(title: String, subtitle: String, category: TemplateCategory): VocabTemplate {
         val tpl = VocabTemplate(
             id = "tpl_${java.util.UUID.randomUUID()}",
             title = title.trim().ifEmpty { "Countryside Journal" },
@@ -810,6 +812,7 @@ class LexiconViewModel : ViewModel() {
         )
         _uiState.update { it.copy(templates = listOf(tpl) + it.templates) }
         prefs?.saveTemplates(_uiState.value.templates)
+        return tpl
     }
 
     fun updateCustomTemplate(id: String, title: String, subtitle: String, category: TemplateCategory, sampleText: String) {

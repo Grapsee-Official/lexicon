@@ -1324,10 +1324,9 @@ private struct ChildCreateStudyList: View {
                 .accessibilityLabel("Words to study")
             if error { Text("A word is missing or ambiguous. Open its exact dictionary entry and use Add to study list.").font(.lexiconLong(14)) }
             Button("Create study list") {
-                if vm.createStudyList(title: title, words: words, initialWordId: initialWordId) {
-                    let created = vm.studyLists.last
+                if let created = vm.createStudyListRecord(title: title, words: words, initialWordId: initialWordId) {
                     vm.navigateBack()
-                    if let created { vm.openChild(ChildPage(kind: .studyList, key: created.id)) }
+                    vm.openChild(ChildPage(kind: .studyList, key: created.id))
                 } else { error = true }
             }.buttonStyle(.borderedProminent).tint(p.primary)
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -1361,10 +1360,9 @@ private struct ChildCreateTemplate: View {
                 }.buttonStyle(.plain)
             }
             Button("Create template") {
-                vm.createCustomTemplate(title: title, subtitle: description, category: category)
-                let created = vm.templates.first
+                let created = vm.createCustomTemplate(title: title, subtitle: description, category: category)
                 vm.navigateBack()
-                if let created { vm.openChild(ChildPage(kind: .template, key: created.id)) }
+                vm.openChild(ChildPage(kind: .template, key: created.id))
             }.buttonStyle(.borderedProminent).tint(p.primary)
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }.foregroundStyle(p.foreground)

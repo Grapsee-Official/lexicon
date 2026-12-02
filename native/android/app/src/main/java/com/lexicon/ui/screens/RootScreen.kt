@@ -760,10 +760,10 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     OutlinedTextField(words, { words = it; error = false }, label = { Text("Words to study") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
                     if (error) Text("A word is missing or ambiguous. Open its exact dictionary entry and use Add to study list.", color = ink, fontFamily = LongFontFamily)
                     Button(enabled = heading.isNotBlank(), onClick = {
-                        if (vm.createStudyList(heading, words, if (page.index == 1) page.key else null)) {
-                            val created = vm.uiState.value.studyLists.lastOrNull()
+                        val created = vm.createStudyListRecord(heading, words, if (page.index == 1) page.key else null)
+                        if (created != null) {
                             vm.navigateBack()
-                            if (created != null) vm.openChild(ChildPage(ChildKind.STUDY_LIST, created.id))
+                            vm.openChild(ChildPage(ChildKind.STUDY_LIST, created.id))
                         } else error = true
                     }) { Text("Create study list") }
                 }
@@ -782,10 +782,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                         }
                     }
                     Button(enabled = heading.isNotBlank(), onClick = {
-                        vm.createCustomTemplate(heading, description, category)
-                        val created = vm.uiState.value.templates.firstOrNull()
+                        val created = vm.createCustomTemplate(heading, description, category)
                         vm.navigateBack()
-                        if (created != null) vm.openChild(ChildPage(ChildKind.TEMPLATE, created.id))
+                        vm.openChild(ChildPage(ChildKind.TEMPLATE, created.id))
                     }) { Text("Create template") }
                 }
             }
