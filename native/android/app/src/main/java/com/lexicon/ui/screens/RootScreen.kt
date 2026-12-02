@@ -343,8 +343,12 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         else -> "Your private notebook"
     }
     val art = when (page.kind) {
-        ChildKind.NOTE, ChildKind.NOTE_EDITOR, ChildKind.NEW_NOTE -> "ill_hero_notes"
-        ChildKind.TEMPLATE, ChildKind.TEMPLATE_DRAFT, ChildKind.EDIT_TEMPLATE -> template?.illustration ?: "ill_tpl_write"
+        ChildKind.NOTE -> note?.illustration ?: "ill_hero_notes"
+        ChildKind.NOTE_EDITOR -> "ill_tpl_write"
+        ChildKind.NEW_NOTE -> "ill_note_flowers"
+        ChildKind.TEMPLATE -> template?.illustration ?: "ill_tpl_write"
+        ChildKind.TEMPLATE_DRAFT -> "ill_hero_notes"
+        ChildKind.EDIT_TEMPLATE -> "ill_tpl_exam"
         ChildKind.NEW_TEMPLATE -> "ill_hero_books"
         ChildKind.STUDY_LIST -> when (page.index) {
             1 -> "ill_teacup_books"
@@ -352,7 +356,8 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             3 -> "ill_books_daisies"
             else -> list?.thumbnail ?: "ill_books_daisies"
         }
-        ChildKind.PRACTICE, ChildKind.EDIT_STUDY_LIST -> list?.thumbnail ?: "ill_books_daisies"
+        ChildKind.PRACTICE -> if (page.index in 1..2) "ill_tpl_exam" else "ill_col_studylist"
+        ChildKind.EDIT_STUDY_LIST -> "ill_tpl_write"
         ChildKind.WORD_ACTIONS -> when (page.index) {
             1 -> "ill_note_lantern"
             2 -> "ill_builder_tile"
@@ -360,10 +365,18 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             5 -> "ill_exp_examples"
             else -> "ill_hero_books"
         }
-        ChildKind.NEW_STUDY_LIST, ChildKind.ADD_TO_STUDY -> "ill_hero_books"
-        ChildKind.COLLECTION -> if (page.key == "Favorites") "ill_col_favorites" else "ill_col_bookmarks"
+        ChildKind.NEW_STUDY_LIST -> "ill_col_studylist"
+        ChildKind.ADD_TO_STUDY -> "ill_col_bookmarks"
+        ChildKind.COLLECTION -> when (page.index) {
+            1 -> "ill_hero_books"
+            2 -> "ill_tpl_write"
+            3 -> "ill_books_daisies"
+            else -> if (page.key == "Favorites") "ill_col_favorites" else "ill_col_bookmarks"
+        }
         ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE -> if (page.key == "Etymology") "ill_books_daisies" else "ill_hero_bridge"
-        ChildKind.IDIOM, ChildKind.IDIOM_PASSAGE -> "ill_hero_bridge"
+        ChildKind.IDIOM -> if (page.key.isEmpty()) "ill_exp_idioms" else "ill_exp_phrases"
+        ChildKind.IDIOM_PASSAGE -> if (page.index == 0) "ill_open_book_meadow" else "ill_exp_examples"
+        ChildKind.HISTORY -> if (page.index == 1) "ill_thumb_books" else "ill_col_bookmarks"
         ChildKind.READING_LIBRARY -> when (page.index) {
             0 -> "ill_hero_books"
             1 -> "ill_tpl_write"
@@ -413,8 +426,12 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             5 -> "ill_hero_notes"
             else -> "ill_hero_cottage"
         }
-        ChildKind.LANGUAGES -> if (page.index == 2) "ill_hero_books" else "ill_open_book_meadow"
-        ChildKind.LANGUAGE -> if (page.index < 0) "ill_hero_books" else "ill_open_book_meadow"
+        ChildKind.LANGUAGES -> when (page.index) {
+            1 -> "ill_banner_bridge"
+            2 -> "ill_hero_books"
+            else -> "ill_exp_languages"
+        }
+        ChildKind.LANGUAGE -> if (page.index < 0) "ill_thumb_books" else "ill_exp_languages"
         ChildKind.SOURCES -> "ill_exp_etymology"
         ChildKind.SETTINGS -> when (page.index) {
             0 -> "ill_hero_cottage"
@@ -518,8 +535,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     item { row("Study the usage example",null,true) { vm.openChild(ChildPage(ChildKind.IDIOM_PASSAGE,idiom.id,1)) } }
                     item { row("Explore the words in context","Dictionary senses, not a new interpretation",true) { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,idiom.example,4,sourceCode = "en")) } }
                     item { row("Keep the expression in Notes",null,true) {
-                        vm.addNote(NoteCategory.WORD_NOTE,idiom.phrase,idiom.meaning + "\n\n" + idiom.example)
-                        vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+                        vm.addNote(NoteCategory.WORD_NOTE,idiom.phrase,idiom.meaning + "\n\n" + idiom.example).let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
                     } }
                     item { row("Copy expression",null,false) { clipboard.setText(AnnotatedString(idiom.phrase)) } }
                     item { ChildParagraph("Other expressions in the collection",accent) }
@@ -535,8 +551,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     item { ChildParagraph(passage, ink) }
                     item { row("Copy passage", null, false) { clipboard.setText(AnnotatedString(passage)) } }
                     item { row("Save to notes", null, true) {
-                        vm.addNote(NoteCategory.WORD_NOTE, idiom.phrase, passage)
-                        vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
+                        vm.addNote(NoteCategory.WORD_NOTE, idiom.phrase, passage).let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
                     } }
                 }
             }
@@ -558,8 +573,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     }
                     item { row("Copy passage", null, false) { clipboard.setText(AnnotatedString(passage)) } }
                     item { row("Save to notes", "Create a word note", true) {
-                        vm.addNote(NoteCategory.WORD_NOTE, word.word + " — " + page.key, passage)
-                        vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
+                        vm.addNote(NoteCategory.WORD_NOTE, word.word + " — " + page.key, passage).let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
                     } }
                 }
             }
@@ -623,8 +637,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                         if (word.etymology.isNotBlank()) {
                             TextButton(onClick = { clipboard.setText(AnnotatedString(word.etymology)) }) { Text("Copy origin account") }
                             OutlinedButton(onClick = {
-                                vm.addNote(NoteCategory.WORD_NOTE,word.word + " — Etymology",word.etymology)
-                                vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+                                vm.addNote(NoteCategory.WORD_NOTE,word.word + " — Etymology",word.etymology).let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
                             },modifier = Modifier.fillMaxWidth()) { Text("Keep origin in Notes") }
                         }
                     }
@@ -662,8 +675,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                             vm.openChild(ChildPage(ChildKind.READING_LIBRARY,example.take(4096),4,sourceCode = code))
                         },modifier = Modifier.fillMaxWidth()) { Text("Explore words in this example") }
                         TextButton(onClick = {
-                            vm.addNote(NoteCategory.WORD_NOTE,word.word + " — Usage",example)
-                            vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+                            vm.addNote(NoteCategory.WORD_NOTE,word.word + " — Usage",example).let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
                         }) { Text("Keep in Notes") }
                     }
                 } }
@@ -728,10 +740,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 val category = NoteCategory.entries.firstOrNull { it.name == page.key } ?: NoteCategory.PERSONAL
                 ChildEditor(if (page.index == 1) word.word else "New " + category.label,
                     if (page.index == 1) word.definitions.joinToString("\n") else "") { heading, body ->
-                    vm.addNote(category, heading, body)
-                    val created = vm.uiState.value.notes.firstOrNull()
+                    val created = vm.addNote(category, heading, body)
                     vm.navigateBack()
-                    if (created != null) vm.openChild(ChildPage(ChildKind.NOTE, created.id))
+                    vm.openChild(ChildPage(ChildKind.NOTE, created.id))
                 }
             }
             ChildKind.NEW_STUDY_LIST -> item {
@@ -785,10 +796,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                         if (page.kind == ChildKind.NOTE_EDITOR && note != null) {
                             vm.updateNote(note.id, heading, body); vm.navigateBack()
                         } else if (template != null) {
-                            vm.addNote(template.category.noteCategory(), heading, body)
-                            val created = vm.uiState.value.notes.firstOrNull()
+                            val created = vm.addNote(template.category.noteCategory(), heading, body)
                             vm.navigateBack()
-                            if (created != null) vm.openChild(ChildPage(ChildKind.NOTE, created.id))
+                            vm.openChild(ChildPage(ChildKind.NOTE, created.id))
                         }
                     }
                 }

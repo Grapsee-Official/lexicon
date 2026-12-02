@@ -148,8 +148,7 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
         ChildParagraph("Editorial tools create separate suggestions. They never overwrite this manuscript automatically.",ink)
         Text("Keep or carry your words",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
         OutlinedButton(enabled = field.text.isNotBlank(),onClick = {
-            vm.addNote(NoteCategory.PERSONAL,title.trim().ifEmpty { "Untitled manuscript" },field.text)
-            vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+            vm.addNote(NoteCategory.PERSONAL,title.trim().ifEmpty { "Untitled manuscript" },field.text).let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
         },modifier = Modifier.fillMaxWidth()) { Text("Keep a separate copy in Notes") }
         OutlinedButton(enabled = field.text.isNotBlank(),onClick = { clipboard.setText(AnnotatedString(field.text)); status = "Manuscript copied." },modifier = Modifier.fillMaxWidth()) { Text("Copy manuscript") }
         OutlinedButton(enabled = field.text.isNotBlank(),onClick = {
@@ -449,8 +448,7 @@ internal fun GuidedWritingForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
                 OutlinedButton(enabled = listOf(intention,setting,character,tension,imagery).any { it.isNotBlank() },onClick = {
                     val body = listOf("Form" to kind,"Idea" to intention,"Setting" to setting,"Voice" to character,"Change" to tension,"Sensory details" to imagery)
                         .filter { it.second.isNotBlank() }.joinToString("\n\n") { it.first + "\n" + it.second }
-                    vm.addNote(NoteCategory.IDEA,title.ifBlank { "Story notebook" },body)
-                    vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+                    vm.addNote(NoteCategory.IDEA,title.ifBlank { "Story notebook" },body).let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
                 },modifier = Modifier.fillMaxWidth()) { Text("Keep planning notes separately") }
             }
             ChildParagraph("Choose a word in your draft to explore its recorded definitions, synonyms and pronunciation. Let the language follow the character rather than replacing the character's voice.",ink)

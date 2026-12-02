@@ -81,8 +81,8 @@ struct WritingDraftForm: View {
                 Button("Keep a separate copy in Notes") {
                     persist()
                     let title = session.title.trimmingCharacters(in:.whitespacesAndNewlines)
-                    vm.addNote(category:.personal,title:title.isEmpty ? "Untitled manuscript" : title,body:session.body)
-                    if let note = vm.notes.first { vm.openChild(ChildPage(kind:.note,key:note.id)) }
+                    let note = vm.addNote(category:.personal,title:title.isEmpty ? "Untitled manuscript" : title,body:session.body)
+                    vm.openChild(ChildPage(kind:.note,key:note.id))
                 }.buttonStyle(.bordered).disabled(!nonempty)
                 Button("Copy manuscript") { UIPasteboard.general.string = session.body; session.status = "Manuscript copied." }.buttonStyle(.bordered).disabled(!nonempty)
                 if nonempty { ShareLink(item:session.body) { Label("Share manuscript",systemImage:"square.and.arrow.up") }.buttonStyle(.bordered) }
@@ -507,8 +507,8 @@ struct GuidedWritingForm: View {
                 let fields = [("Form",session.kind),("Idea",session.intention),("Setting",session.setting),("Voice",session.character),("Change",session.tension),("Sensory details",session.imagery)]
                 let body = fields.filter { !$0.1.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }.map { $0.0 + "\n" + $0.1 }.joined(separator:"\n\n")
                 persist()
-                vm.addNote(category:.idea,title:session.title.isEmpty ? "Story notebook" : session.title,body:body)
-                if let note = vm.notes.first { vm.openChild(ChildPage(kind:.note,key:note.id)) }
+                let note = vm.addNote(category:.idea,title:session.title.isEmpty ? "Story notebook" : session.title,body:body)
+                vm.openChild(ChildPage(kind:.note,key:note.id))
             }.buttonStyle(.bordered).disabled([session.intention,session.setting,session.character,session.tension,session.imagery].allSatisfy { $0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty })
             Text("Choose a word in your draft to explore its recorded meanings. Let the language follow the character rather than replacing the character's voice.").font(.lexiconLong(14))
         }

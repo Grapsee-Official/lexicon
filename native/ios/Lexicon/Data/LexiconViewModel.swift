@@ -715,7 +715,8 @@ final class LexiconViewModel: ObservableObject {
     func isSaved(_ id: String) -> Bool { savedWordIds.contains(id) }
     func isFavorite(_ id: String) -> Bool { favoriteWordIds.contains(id) }
 
-    func addNote(category: NoteCategory, title: String, body: String) {
+    @discardableResult
+    func addNote(category: NoteCategory, title: String, body: String) -> NoteItem {
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanBody = body.trimmingCharacters(in: .whitespacesAndNewlines)
         let df = DateFormatter()
@@ -739,6 +740,7 @@ final class LexiconViewModel: ObservableObject {
         )
         notes.insert(item, at: 0)
         persistLibrary()
+        return item
     }
 
     func toggleNoteBookmark(_ noteId: String) {

@@ -449,8 +449,12 @@ private struct ChildReadingScreen: View {
     }
     private var illustration: String {
         switch page.kind {
-        case .note, .noteEditor, .newNote: return "ill-hero-notes"
-        case .template, .templateDraft, .editTemplate: return template?.illustration ?? "ill-tpl-write"
+        case .note: return note?.illustration ?? "ill-hero-notes"
+        case .noteEditor: return "ill-tpl-write"
+        case .newNote: return "ill-note-flowers"
+        case .template: return template?.illustration ?? "ill-tpl-write"
+        case .templateDraft: return "ill-hero-notes"
+        case .editTemplate: return "ill-tpl-exam"
         case .wordActions:
             switch page.index {
             case 1: return "ill-note-lantern"
@@ -459,7 +463,9 @@ private struct ChildReadingScreen: View {
             case 5: return "ill-exp-examples"
             default: return "ill-hero-books"
             }
-        case .newTemplate, .newStudyList, .addToStudy: return "ill-hero-books"
+        case .newTemplate: return "ill-hero-books"
+        case .newStudyList: return "ill-col-studylist"
+        case .addToStudy: return "ill-col-bookmarks"
         case .studyList:
             switch page.index {
             case 1: return "ill-teacup-books"
@@ -467,10 +473,19 @@ private struct ChildReadingScreen: View {
             case 3: return "ill-books-daisies"
             default: return list?.thumbnail ?? "ill-books-daisies"
             }
-        case .practice, .editStudyList: return list?.thumbnail ?? "ill-books-daisies"
-        case .collection: return page.key == "Favorites" ? "ill-col-favorites" : "ill-col-bookmarks"
+        case .practice: return (1...2).contains(page.index) ? "ill-tpl-exam" : "ill-col-studylist"
+        case .editStudyList: return "ill-tpl-write"
+        case .collection:
+            switch page.index {
+            case 1: return "ill-hero-books"
+            case 2: return "ill-tpl-write"
+            case 3: return "ill-books-daisies"
+            default: return page.key == "Favorites" ? "ill-col-favorites" : "ill-col-bookmarks"
+            }
         case .wordSection, .wordPassage: return page.key == "Etymology" ? "ill-books-daisies" : "ill-hero-bridge"
-        case .idiom, .idiomPassage: return "ill-hero-bridge"
+        case .idiom: return page.key.isEmpty ? "ill-exp-idioms" : "ill-exp-phrases"
+        case .idiomPassage: return page.index == 0 ? "ill-open-book-meadow" : "ill-exp-examples"
+        case .history: return page.index == 1 ? "ill-thumb-books" : "ill-col-bookmarks"
         case .readingLibrary:
             switch page.index {
             case 0: return "ill-hero-books"
@@ -520,8 +535,13 @@ private struct ChildReadingScreen: View {
             case 5: return "ill-hero-notes"
             default: return "ill-hero-cottage"
             }
-        case .languages: return page.index == 2 ? "ill-hero-books" : "ill-open-book-meadow"
-        case .language: return page.index < 0 ? "ill-hero-books" : "ill-open-book-meadow"
+        case .languages:
+            switch page.index {
+            case 1: return "ill-banner-bridge"
+            case 2: return "ill-hero-books"
+            default: return "ill-exp-languages"
+            }
+        case .language: return page.index < 0 ? "ill-thumb-books" : "ill-exp-languages"
         case .sources: return "ill-exp-etymology"
         case .settings:
             switch page.index {
@@ -698,8 +718,8 @@ private struct ChildReadingScreen: View {
             link("Study the usage example") { vm.openChild(ChildPage(kind:.idiomPassage,key:idiom.id,index:1)) }
             link("Explore the words in context","Dictionary senses, not a new interpretation") { vm.openChild(ChildPage(kind:.readingLibrary,key:idiom.example,index:4,sourceCode:"en")) }
             link("Keep the expression in Notes") {
-                vm.addNote(category:.wordNote,title:idiom.phrase,body:idiom.meaning + "\n\n" + idiom.example)
-                if let created = vm.notes.first { vm.openChild(ChildPage(kind:.note,key:created.id)) }
+                let created = vm.addNote(category:.wordNote,title:idiom.phrase,body:idiom.meaning + "\n\n" + idiom.example)
+                vm.openChild(ChildPage(kind:.note,key:created.id))
             }
             link("Copy expression",trailing:false) { UIPasteboard.general.string = idiom.phrase }
             Text("Other expressions in the collection").font(.lexiconDisplay(22))
@@ -714,8 +734,8 @@ private struct ChildReadingScreen: View {
             paragraph(passage)
             link("Copy passage", trailing: false) { UIPasteboard.general.string = passage }
             link("Save to notes") {
-                vm.addNote(category: .wordNote, title: idiom.phrase, body: passage)
-                if let created = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: created.id)) }
+                let created = vm.addNote(category: .wordNote, title: idiom.phrase, body: passage)
+                vm.openChild(ChildPage(kind: .note, key: created.id))
             }
         } else { paragraph("This phrase is unavailable.") }
     }
@@ -737,8 +757,8 @@ private struct ChildReadingScreen: View {
             }
             link("Copy passage", trailing: false) { UIPasteboard.general.string = passage }
             link("Save to notes", "Create a word note") {
-                vm.addNote(category: .wordNote, title: "\(word.word) — \(page.key)", body: passage)
-                if let created = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: created.id)) }
+                let created = vm.addNote(category: .wordNote, title: "\(word.word) — \(page.key)", body: passage)
+                vm.openChild(ChildPage(kind: .note, key: created.id))
             }
         } else { paragraph("This passage is no longer available.") }
     }
@@ -827,8 +847,8 @@ private struct ChildReadingScreen: View {
         if !word.etymology.isEmpty {
             Button("Copy origin account") { UIPasteboard.general.string = word.etymology }
             Button("Keep origin in Notes") {
-                vm.addNote(category:.wordNote,title:word.word + " — Etymology",body:word.etymology)
-                if let note = vm.notes.first { vm.openChild(ChildPage(kind:.note,key:note.id)) }
+                let note = vm.addNote(category:.wordNote,title:word.word + " — Etymology",body:word.etymology)
+                vm.openChild(ChildPage(kind:.note,key:note.id))
             }.buttonStyle(.bordered)
         }
         let roots = LexiconData.morphemeRoots.filter { root in root.derivatives.contains { $0.caseInsensitiveCompare(word.word) == .orderedSame } }
@@ -865,8 +885,8 @@ private struct ChildReadingScreen: View {
                 Button("Copy sentence") { UIPasteboard.general.string = example }
                 Button("Explore words in this example") { vm.openChild(ChildPage(kind:.readingLibrary,key:boundedEditorText(example,limit:4096),index:4,sourceCode:code)) }.buttonStyle(.bordered)
                 Button("Keep in Notes") {
-                    vm.addNote(category:.wordNote,title:word.word + " — Usage",body:example)
-                    if let note = vm.notes.first { vm.openChild(ChildPage(kind:.note,key:note.id)) }
+                    let note = vm.addNote(category:.wordNote,title:word.word + " — Usage",body:example)
+                    vm.openChild(ChildPage(kind:.note,key:note.id))
                 }
             }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
                 .background(p.card,in:RoundedRectangle(cornerRadius:12))
@@ -911,10 +931,9 @@ private struct ChildReadingScreen: View {
         let category = NoteCategory(rawValue: page.key) ?? .personal
         return ChildNoteEditor(initialTitle: page.index == 1 ? word.word : "New " + category.rawValue,
                                initialBody: page.index == 1 ? word.definitions.joined(separator: "\n") : "") { title, body in
-            vm.addNote(category: category, title: title, body: body)
-            let created = vm.notes.first
+            let created = vm.addNote(category: category, title: title, body: body)
             vm.navigateBack()
-            if let created { vm.openChild(ChildPage(kind: .note, key: created.id)) }
+            vm.openChild(ChildPage(kind: .note, key: created.id))
         }
     }
     @ViewBuilder private var editorContent: some View {
@@ -922,10 +941,9 @@ private struct ChildReadingScreen: View {
             NotebookEditor(note:note).id(note.id)
         } else if page.kind == .templateDraft, let template {
             ChildNoteEditor(initialTitle: template.title, initialBody: template.sampleWords.isEmpty ? template.subtitle : template.sampleWords.joined(separator: ", ")) { title, body in
-                vm.addNote(category: template.category.noteCategory, title: title, body: body)
-                let created = vm.notes.first
+                let created = vm.addNote(category: template.category.noteCategory, title: title, body: body)
                 vm.navigateBack()
-                if let created { vm.openChild(ChildPage(kind: .note, key: created.id)) }
+                vm.openChild(ChildPage(kind: .note, key: created.id))
             }
         } else { paragraph("This item is no longer available.") }
     }

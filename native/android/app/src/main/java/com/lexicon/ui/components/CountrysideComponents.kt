@@ -156,12 +156,13 @@ fun resolveCountrysideDrawable(baseName: String, isDark: Boolean, scene: String?
         val reference = ctx.resources.getIdentifier("ref_${appearance}_" + scene.replace('-', '_'), "drawable", ctx.packageName)
         if (reference != 0) return reference
     }
-    val target = if (isDark) "${baseName}_dark" else baseName
+    val normalizedBase = baseName.replace('-', '_')
+    val target = if (isDark) "${normalizedBase}_dark" else normalizedBase
     return ctx.resources.getIdentifier(target, "drawable", ctx.packageName)
         .takeIf { it != 0 }
-        ?: ctx.resources.getIdentifier(baseName, "drawable", ctx.packageName)
+        ?: ctx.resources.getIdentifier(normalizedBase, "drawable", ctx.packageName)
             .takeIf { it != 0 }
-        ?: R.drawable.hero_light
+        ?: if (isDark) R.drawable.hero_dark else R.drawable.hero_light
 }
 
 /** Approved art already contains organic alpha edges; never mask them again. */
@@ -192,7 +193,7 @@ fun CountrysideHeroHeader(
     val titleColor = if (isDark) DarkForeground else Color(0xFF31462F)
     val subColor = if (isDark) DarkForeground.copy(alpha = .88f) else Color(0xFF31462F)
     val sprigColor = if (isDark) DarkAccent else OldWoodGold
-    val scene = when (title) {
+    val scene = if (onBack != null && preserveComposition) null else when (title) {
         "Notes" -> "notes-hero"
         "Study List" -> "study-hero"
         "Quick Templates" -> "templates-hero"

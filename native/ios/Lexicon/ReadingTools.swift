@@ -768,8 +768,8 @@ struct ParallelReadingForm: View {
             Button("Edit paired texts") { session.reading = false }.buttonStyle(.bordered)
             Button("Keep this pair in Notes") {
                 persist()
-                vm.addNote(category:.personal,title:"Paired leaf \(session.index+1)",body:name(session.sourceCode) + "\n" + source[session.index] + "\n\n" + name(session.targetCode) + "\n" + target[session.index])
-                if let note = vm.notes.first { vm.openChild(ChildPage(kind:.note,key:note.id)) }
+                let note = vm.addNote(category:.personal,title:"Paired leaf \(session.index+1)",body:name(session.sourceCode) + "\n" + source[session.index] + "\n\n" + name(session.targetCode) + "\n" + target[session.index])
+                vm.openChild(ChildPage(kind:.note,key:note.id))
             }.buttonStyle(.bordered)
             Text("Both leaves advance together. This is a reader-supplied translation, not a verified semantic alignment.").font(.lexiconLong(14))
         }

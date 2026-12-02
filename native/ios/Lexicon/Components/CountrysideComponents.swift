@@ -16,7 +16,9 @@ func countrysideImageName(_ base: String, isDark: Bool, scene: String? = nil) ->
         if UIImage(named: reference) != nil { return reference }
     }
     let clean = base.replacingOccurrences(of: "_", with: "-")
-    return isDark ? "\(clean)-dark" : clean
+    let target = isDark ? "\(clean)-dark" : clean
+    if UIImage(named: target) != nil { return target }
+    return isDark ? "hero-dark" : "hero-light"
 }
 
 /// Fit the complete painting while keeping the artwork separate from the UI.
@@ -117,6 +119,7 @@ struct CountrysideHeroHeader: View {
         }.buttonStyle(.plain).accessibilityLabel("Search history")
     }
     private var scene: String? {
+        if onBack != nil && preserveComposition { return nil }
         switch title {
         case "Notes": return "notes-hero"
         case "Study List": return "study-hero"

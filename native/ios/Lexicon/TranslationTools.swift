@@ -399,8 +399,8 @@ struct ConversationTranslatorForm: View {
             if !session.turns.isEmpty {
                 Text("The conversation stays in this app session unless you choose to save or share it.").font(.lexiconLong(14))
                 Button("Save correspondence") {
-                    vm.addNote(category: .personal, title: "Correspondence", body: conversationNote(session.turns))
-                    if let note = vm.notes.first {
+                    let note = vm.addNote(category: .personal, title: "Correspondence", body: conversationNote(session.turns))
+                    do {
                         let sources = Array(Set(session.turns.map(\.sourceLanguage))).sorted().joined(separator: " / ")
                         let targets = Array(Set(session.turns.map(\.targetLanguage))).sorted().joined(separator: " / ")
                         TranslationHistoryItem.append(.init(wordId: note.id, original: "Correspondence", translationId: "note",
@@ -776,8 +776,8 @@ private struct ScanReviewForm: View {
             }.buttonStyle(.borderedProminent).disabled(passage.isEmpty || passage.utf16.count > 512).accessibilityIdentifier("scan-translate")
             Button("Keep reviewed manuscript in Notes") {
                 persist()
-                vm.addNote(category: .personal, title: "Scanned manuscript · " + language, body: edit.text)
-                if let note = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: note.id)) }
+                let note = vm.addNote(category: .personal, title: "Scanned manuscript · " + language, body: edit.text)
+                vm.openChild(ChildPage(kind: .note, key: note.id))
             }.buttonStyle(.bordered).disabled(edit.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             Button("Copy whole manuscript") { UIPasteboard.general.string = edit.text; status = "Reviewed manuscript copied." }
                 .buttonStyle(.bordered).disabled(edit.text.isEmpty)
@@ -1382,8 +1382,8 @@ private struct ManuscriptAnnotations: View {
             Button("Keep in my notebook") {
                 let title = document.name + " · Leaf " + String(position + 1)
                 let supplied = document.translatedSections[position].map { "\n\nSupplied translation:\n" + $0 } ?? ""
-                vm.addNote(category: .personal, title: title, body: document.sections[position] + supplied + "\n\nReading note:\n" + note)
-                if let item = vm.notes.first {
+                let item = vm.addNote(category: .personal, title: title, body: document.sections[position] + supplied + "\n\nReading note:\n" + note)
+                do {
                     TranslationHistoryItem.append(.init(wordId: item.id,original: title,translationId: "note",language: targetName,
                         translated: "Saved manuscript annotation",date: Date(),source: document.source,kind: "Manuscript",saved: true),explicit: true)
                     vm.openChild(ChildPage(kind: .note, key: item.id))
@@ -1625,8 +1625,8 @@ struct SelectedTextCompanionForm: View {
                     body += "\n\nContext supplied by reader:\n" + session.context
                 }
                 persist()
-                vm.addNote(category:.wordNote,title:String(term.prefix(72)),body:body)
-                if let item = vm.notes.first { vm.openChild(ChildPage(kind:.note,key:item.id)) }
+                let item = vm.addNote(category:.wordNote,title:String(term.prefix(72)),body:body)
+                vm.openChild(ChildPage(kind:.note,key:item.id))
             }.buttonStyle(.bordered).disabled(term.isEmpty)
             Button("Copy selection") { UIPasteboard.general.string = term; status = "Selection copied." }
                 .buttonStyle(.bordered).disabled(term.isEmpty)
@@ -1792,8 +1792,8 @@ struct TranslationResultForm: View {
                 Text("Recorded language variant: " + variant).font(.lexiconLong(14))
             }
             Button {
-                vm.addNote(category: .wordNote, title: word.word + " — " + translation.language, body: noteBody)
-                if let note = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: note.id)) }
+                let note = vm.addNote(category: .wordNote, title: word.word + " — " + translation.language, body: noteBody)
+                vm.openChild(ChildPage(kind: .note, key: note.id))
             } label: {
                 Label("Keep in my notebook", systemImage: "bookmark").frame(maxWidth: .infinity, minHeight: 44)
             }.buttonStyle(.borderedProminent).accessibilityIdentifier("translation-save")

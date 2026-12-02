@@ -539,8 +539,7 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
             }
             OutlinedButton(onClick = { reading = false },modifier = Modifier.fillMaxWidth()) { Text("Edit paired texts") }
             OutlinedButton(onClick = {
-                vm.addNote(com.lexicon.data.NoteCategory.PERSONAL,"Paired leaf " + (index+1),name(sourceCode) + "\n" + source[index] + "\n\n" + name(targetCode) + "\n" + target[index])
-                vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+                vm.addNote(com.lexicon.data.NoteCategory.PERSONAL,"Paired leaf " + (index+1),name(sourceCode) + "\n" + source[index] + "\n\n" + name(targetCode) + "\n" + target[index]).let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
             },modifier = Modifier.fillMaxWidth()) { Text("Keep this pair in Notes") }
             ChildParagraph("Both leaves advance together. This is a reader-supplied translation, not a verified semantic alignment.",ink)
         }

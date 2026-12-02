@@ -500,8 +500,7 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
         if (session.turns.isNotEmpty()) {
             ChildParagraph("The conversation stays in this app session unless you choose to save or share it.", ink)
             OutlinedButton(onClick = {
-                vm.addNote(NoteCategory.PERSONAL, "Correspondence", conversationNote(session.turns))
-                vm.uiState.value.notes.firstOrNull()?.let {
+                vm.addNote(NoteCategory.PERSONAL, "Correspondence", conversationNote(session.turns)).let {
                     recordTranslationHistory(context,TranslationHistoryItem(it.id,"Correspondence","note",
                         session.turns.map { turn -> turn.targetLanguage }.distinct().joinToString(" / "),
                         session.turns.size.toString() + " saved turns",System.currentTimeMillis(),
@@ -757,8 +756,7 @@ private fun ScanReviewForm(vm: LexiconViewModel, draft: ScanDraft, ink: Color, a
             vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = passage, sourceCode = source))
         }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scan-translate")) { Text("Explore selected text in Translation Studio") }
         OutlinedButton(enabled = field.text.isNotBlank(), onClick = {
-            vm.addNote(NoteCategory.PERSONAL, "Scanned manuscript · " + language, field.text)
-            vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
+            vm.addNote(NoteCategory.PERSONAL, "Scanned manuscript · " + language, field.text).let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
         }, modifier = Modifier.fillMaxWidth()) { Text("Keep reviewed manuscript in Notes") }
         OutlinedButton(enabled = field.text.isNotBlank(), onClick = {
             clipboard.setText(AnnotatedString(field.text)); status = "Reviewed manuscript copied."
@@ -1226,8 +1224,7 @@ private fun ManuscriptAnnotations(vm: LexiconViewModel, doc: TranslationManuscri
         OutlinedButton(enabled = note.isNotBlank(), onClick = {
             val title = doc.name + " · Leaf " + (position + 1)
             val supplied = doc.translatedSections[position]
-            vm.addNote(NoteCategory.PERSONAL, title, doc.sections[position] + (supplied?.let { "\n\nSupplied translation:\n" + it } ?: "") + "\n\nReading note:\n" + note.trim())
-            vm.uiState.value.notes.firstOrNull()?.let {
+            vm.addNote(NoteCategory.PERSONAL, title, doc.sections[position] + (supplied?.let { "\n\nSupplied translation:\n" + it } ?: "") + "\n\nReading note:\n" + note.trim()).let {
                 recordTranslationHistory(context,TranslationHistoryItem(it.id,title,"note",targetName,"Saved manuscript annotation",
                     System.currentTimeMillis(),doc.source,"Manuscript",true),explicit = true)
                 vm.openChild(ChildPage(ChildKind.NOTE,it.id))
@@ -1501,8 +1498,7 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
         OutlinedButton(enabled = term.isNotBlank(),onClick = {
             val body = term + (sourceName?.let { "\n\nSource language: " + it } ?: "") +
                 (surrounding.takeIf { it.isNotBlank() }?.let { "\n\nContext supplied by reader:\n" + it } ?: "")
-            vm.addNote(NoteCategory.WORD_NOTE,term.take(72),body)
-            vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+            vm.addNote(NoteCategory.WORD_NOTE,term.take(72),body).let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
         },modifier = Modifier.fillMaxWidth()) { Text("Keep selection in Notes") }
         OutlinedButton(enabled = term.isNotBlank(),onClick = { clipboard.setText(AnnotatedString(term)); status = "Selection copied." },
             modifier = Modifier.fillMaxWidth()) { Text("Copy selection") }
@@ -1572,8 +1568,7 @@ internal fun TranslationResultForm(vm: LexiconViewModel, word: WordEntry, transl
         if (translation.sourceLanguage.isNotBlank() && translation.sourceLanguage != translation.code)
             ChildParagraph("Recorded language variant: " + translation.sourceLanguage, ink)
         Button(onClick = {
-            vm.addNote(NoteCategory.WORD_NOTE, word.word + " — " + translation.language, noteBody)
-            vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
+            vm.addNote(NoteCategory.WORD_NOTE, word.word + " — " + translation.language, noteBody).let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
         }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("translation-save")) { Text("Keep in my notebook") }
         OutlinedButton(onClick = {
             val intent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, noteBody) }
