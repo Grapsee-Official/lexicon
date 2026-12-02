@@ -312,7 +312,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             2 -> "Offline Packs"
             else -> "Language Explorer"
         }
-        ChildKind.LANGUAGE -> if (page.index < 0) "Offline Pack Detail" else catalogLanguage?.name ?: entries.firstOrNull { it.second.code == page.key }?.second?.language ?: "Language"
+        ChildKind.LANGUAGE -> if (page.index < 0) "Offline Pack Detail" else catalogLanguage?.name ?: LexiconData.thirtySixLanguages.firstOrNull { it.second == page.key }?.first ?: if (page.key == "en") "English" else entries.firstOrNull { it.second.code == page.key }?.second?.language ?: "Language"
         ChildKind.SOURCES -> "Word sources"
     }
     val subtitle = when (page.kind) {
@@ -848,6 +848,22 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 val locale = java.util.Locale.forLanguageTag(page.key.replace('_', '-'))
                 val endonym = locale.getDisplayLanguage(locale)
                 if (endonym.isNotBlank()) item { ChildParagraph(endonym + " · " + page.key, ink) }
+                if (page.index == 0) {
+                    item {
+                        Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("A LANGUAGE IN THE ATLAS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+                            ChildParagraph("Language group: " + atlasFamily(page.key),ink)
+                            ChildParagraph("Principal writing system: " + atlasScript(page.key),ink)
+                            ChildParagraph(if (page.key in setOf("ar","fa","ur")) "Main writing direction: right to left" else if (atlasScript(page.key) == "Not recorded") "Writing direction not recorded" else "Horizontal text is ordinarily read left to right; some scripts also have vertical traditions.",ink)
+                            ChildParagraph("Regional spelling and pronunciation can vary. The atlas does not infer dialect coverage from a language code.",ink)
+                        }
+                    }
+                    item { row("Choose a language pair","Set a preferred translation direction",true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 1,sourceCode = page.key)) } }
+                    item { row("Explore this language in Translation Studio","Recorded equivalents only",true) { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,sourceCode = page.key)) } }
+                    val sample = catalogWords.firstOrNull() ?: LexiconData.dictionary.firstOrNull { page.key == "en" && it.language == "English" }
+                    if (sample != null) item { row("Listen to a dictionary entry",sample.word,true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS,index = 1),sample) } }
+                    item { ChildParagraph("Dictionary resources",accent) }
+                }
                 if (page.index < 0) {
                     val info = state.catalogInfo
                     if (catalogLanguage != null && info != null) {
@@ -868,8 +884,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     }
                 } else {
                 item { row("Offline pack details", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key, -1)) } }
+                if (page.key == "en") LexiconData.dictionary.filter { it.language == "English" }.forEach { entry -> item { row(entry.word,entry.definitions.firstOrNull(),true) { vm.openWord(entry) } } }
                 val matching = entries.filter { it.second.code == page.key }.sortedBy { it.first.word.lowercase() }
-                if (matching.isEmpty()) item { ChildParagraph("No translations are available for this language.", ink) }
+                if (matching.isEmpty() && page.key != "en") item { ChildParagraph("No translations are available for this language.", ink) }
                 matching.forEach { pair -> item {
                     row(pair.first.word, pair.second.translated, true) { vm.openChild(ChildPage(ChildKind.TRANSLATION, pair.second.identity), pair.first) }
                 } }

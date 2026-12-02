@@ -419,7 +419,7 @@ private struct ChildReadingScreen: View {
         case .languages:
             if page.index == 1 { return "Language Pair Manager" }
             return page.index == 2 ? "Offline Packs" : "Language Explorer"
-        case .language: return page.index < 0 ? "Offline Pack Detail" : (catalogLanguage?.name ?? entries.first { $0.1.code == page.key }?.1.language ?? "Language")
+        case .language: return page.index < 0 ? "Offline Pack Detail" : (catalogLanguage?.name ?? LexiconData.thirtySixLanguages.first { $0.1 == page.key }?.0 ?? (page.key == "en" ? "English" : entries.first { $0.1.code == page.key }?.1.language ?? "Language"))
         case .sources: return "Word sources"
         }
     }
@@ -927,6 +927,20 @@ private struct ChildReadingScreen: View {
         if let nativeName = locale.localizedString(forLanguageCode: page.key) {
             paragraph(nativeName + " · " + page.key)
         }
+        if page.index == 0 {
+            Text("A LANGUAGE IN THE ATLAS").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            paragraph("Language group: " + atlasFamily(page.key))
+            paragraph("Principal writing system: " + atlasScript(page.key))
+            paragraph(["ar","fa","ur"].contains(page.key) ? "Main writing direction: right to left" : atlasScript(page.key) == "Not recorded" ? "Writing direction not recorded" : "Horizontal text is ordinarily read left to right; some scripts also have vertical traditions.")
+            paragraph("Regional spelling and pronunciation can vary. The atlas does not infer dialect coverage from a language code.")
+            link("Choose a language pair","Set a preferred translation direction") { vm.openChild(ChildPage(kind:.languages,index:1,sourceCode:page.key)) }
+            link("Explore this language in Translation Studio","Recorded equivalents only") { vm.openChild(ChildPage(kind:.translationStudio,sourceCode:page.key)) }
+            let sample = catalogLanguage != nil ? vm.catalogWords(page.key,offset:0,limit:1).first : LexiconData.dictionary.first { page.key == "en" && $0.language == "English" }
+            if let sample {
+                link("Listen to a dictionary entry",sample.word) { vm.openChild(ChildPage(kind:.wordActions,index:1),word:sample) }
+            }
+            Text("Dictionary resources").font(.lexiconDisplay(22))
+        }
         if page.index < 0 {
             if let language = catalogLanguage, let info = vm.catalogInfo {
                 paragraph(language.name)
@@ -950,7 +964,10 @@ private struct ChildReadingScreen: View {
         } else {
             link("Offline pack details") { vm.openChild(ChildPage(kind: .language, key: page.key, index: -1)) }
             let matching = entries.filter { $0.1.code == page.key }.sorted { $0.0.word.localizedCaseInsensitiveCompare($1.0.word) == .orderedAscending }
-            if matching.isEmpty { paragraph("No translations are available for this language.") }
+            if page.key == "en" {
+                ForEach(LexiconData.dictionary.filter { $0.language == "English" }) { entry in link(entry.word,entry.definitions.first) { vm.openWord(entry) } }
+            }
+            if matching.isEmpty && page.key != "en" { paragraph("No translations are available for this language.") }
             ForEach(Array(matching.enumerated()), id: \.offset) { _, pair in
                 link(pair.0.word, pair.1.translated) { vm.openChild(ChildPage(kind: .translation, key: pair.1.id), word: pair.0) }
             }
