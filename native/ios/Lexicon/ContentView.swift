@@ -466,43 +466,82 @@ private struct ChildReadingScreen: View {
             default: return "ill-hero-books"
             }
         case .newTemplate, .newStudyList, .addToStudy: return "ill-hero-books"
-        case .studyList, .practice, .editStudyList: return list?.thumbnail ?? "ill-books-daisies"
+        case .studyList:
+            switch page.index {
+            case 1: return "ill-teacup-books"
+            case 2: return "ill-col-favorites"
+            case 3: return "ill-books-daisies"
+            default: return list?.thumbnail ?? "ill-books-daisies"
+            }
+        case .practice, .editStudyList: return list?.thumbnail ?? "ill-books-daisies"
         case .collection: return page.key == "Favorites" ? "ill-col-favorites" : "ill-col-bookmarks"
         case .wordSection, .wordPassage: return page.key == "Etymology" ? "ill-books-daisies" : "ill-hero-bridge"
         case .idiom, .idiomPassage: return "ill-hero-bridge"
         case .readingLibrary:
             switch page.index {
+            case 0: return "ill-hero-books"
+            case 1: return "ill-tpl-write"
+            case 2: return "ill-books-daisies"
+            case 3: return "ill-open-book-meadow"
             case 4: return "ill-exp-examples"
             case 5: return "ill-hero-bridge"
             case 6: return "ill-col-notes"
             case 7: return "ill-teacup-books"
-            default: return "ill-hero-books"
+            default: return "ill-hero-cottage"
             }
         case .writingStudio:
-            if page.index == 2 { return "ill-tpl-exam" }
-            return page.index == 6 ? "ill-hero-cottage" : "ill-hero-notes"
+            switch page.index {
+            case 0: return "ill-hero-notes"
+            case 1: return "ill-tpl-write"
+            case 2: return "ill-tpl-exam"
+            case 3: return "ill-exp-examples"
+            case 4: return "ill-col-notes"
+            case 5: return "ill-thumb-lavender"
+            case 6: return "ill-hero-cottage"
+            default: return "ill-hero-cottage"
+            }
         case .draftEditor: return "ill-tpl-write"
         case .conversation: return page.index == 1 ? "ill-note-lantern" : "ill-hero-bridge"
         case .translationStudio:
             switch page.index {
-            case 1, 2, 7: return "ill-open-book-meadow"
-            case 8: return "ill-col-notes"
+            case 0: return "ill-tpl-write"
+            case 1: return "ill-hero-cottage"
+            case 2: return "ill-exp-examples"
             case 3: return "ill-hero-books"
             case 4: return "ill-thumb-lavender"
-            case 0: return "ill-tpl-write"
-            default: return "ill-hero-notes"
+            case 5: return "ill-exp-etymology"
+            case 6: return "ill-hero-notes"
+            case 7: return "ill-open-book-meadow"
+            case 8: return "ill-col-notes"
+            default: return "ill-hero-cottage"
             }
         case .translation: return page.index == 0 ? "ill-open-book-meadow" : page.index == 1 ? "ill-exp-etymology" : "ill-hero-books"
         case .onboarding:
             switch page.index {
-            case 1, 2: return "ill-hero-books"
-            case 3, 5: return "ill-hero-notes"
+            case 0: return "ill-hero-cottage"
+            case 1: return "ill-hero-books"
+            case 2: return "ill-open-book-meadow"
+            case 3: return "ill-col-favorites"
             case 4: return "ill-hero-bridge"
+            case 5: return "ill-hero-notes"
             default: return "ill-hero-cottage"
             }
         case .languages: return page.index == 2 ? "ill-hero-books" : "ill-open-book-meadow"
         case .language: return page.index < 0 ? "ill-hero-books" : "ill-open-book-meadow"
         case .sources: return "ill-exp-etymology"
+        case .settings:
+            switch page.index {
+            case 0: return "ill-hero-cottage"
+            case 1: return "ill-note-lantern"
+            case 2: return "ill-open-book-meadow"
+            case 3: return "ill-hero-books"
+            case 4: return "ill-col-notes"
+            case 5: return "ill-thumb-lavender"
+            case 6: return "ill-teacup-books"
+            case 7: return "ill-exp-examples"
+            case 8: return "ill-books-daisies"
+            default: return "ill-hero-cottage"
+            }
         default: return "ill-hero-cottage"
         }
     }
@@ -516,7 +555,7 @@ private struct ChildReadingScreen: View {
                 CountrysideHeroHeader(title: heading, subtitle: subtitle, illustrationBase: illustration,
                     onHistoryClick: { vm.openChild((page.kind == .translationStudio || page.kind == .translation) ? ChildPage(kind: .translationStudio, index: 4) : ChildPage(kind: .history)) },
                     onBack: { vm.navigateBack() },
-                    showHistory: ![.history, .noteEditor, .templateDraft, .newNote, .newStudyList, .newTemplate, .editStudyList, .editTemplate].contains(page.kind), forceStacked: true, preserveComposition: true)
+                    showHistory: !(page.kind == .translationStudio && page.index == 4) && ![.history, .noteEditor, .templateDraft, .newNote, .newStudyList, .newTemplate, .editStudyList, .editTemplate].contains(page.kind), forceStacked: true, preserveComposition: true)
                     .readingAnchor("header")
                 }
                 VStack(alignment: .leading, spacing: 10) { contents }.padding(.horizontal, 18)

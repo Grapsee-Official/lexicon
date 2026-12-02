@@ -346,7 +346,13 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.NOTE, ChildKind.NOTE_EDITOR, ChildKind.NEW_NOTE -> "ill_hero_notes"
         ChildKind.TEMPLATE, ChildKind.TEMPLATE_DRAFT, ChildKind.EDIT_TEMPLATE -> template?.illustration ?: "ill_tpl_write"
         ChildKind.NEW_TEMPLATE -> "ill_hero_books"
-        ChildKind.STUDY_LIST, ChildKind.PRACTICE, ChildKind.EDIT_STUDY_LIST -> list?.thumbnail ?: "ill_books_daisies"
+        ChildKind.STUDY_LIST -> when (page.index) {
+            1 -> "ill_teacup_books"
+            2 -> "ill_col_favorites"
+            3 -> "ill_books_daisies"
+            else -> list?.thumbnail ?: "ill_books_daisies"
+        }
+        ChildKind.PRACTICE, ChildKind.EDIT_STUDY_LIST -> list?.thumbnail ?: "ill_books_daisies"
         ChildKind.WORD_ACTIONS -> when (page.index) {
             1 -> "ill_note_lantern"
             2 -> "ill_builder_tile"
@@ -359,26 +365,39 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE -> if (page.key == "Etymology") "ill_books_daisies" else "ill_hero_bridge"
         ChildKind.IDIOM, ChildKind.IDIOM_PASSAGE -> "ill_hero_bridge"
         ChildKind.READING_LIBRARY -> when (page.index) {
+            0 -> "ill_hero_books"
+            1 -> "ill_tpl_write"
+            2 -> "ill_books_daisies"
+            3 -> "ill_open_book_meadow"
             4 -> "ill_exp_examples"
             5 -> "ill_hero_bridge"
             6 -> "ill_col_notes"
             7 -> "ill_teacup_books"
-            else -> "ill_hero_books"
+            else -> "ill_hero_cottage"
         }
         ChildKind.WRITING_STUDIO -> when (page.index) {
+            0 -> "ill_hero_notes"
+            1 -> "ill_tpl_write"
             2 -> "ill_tpl_exam"
+            3 -> "ill_exp_examples"
+            4 -> "ill_col_notes"
+            5 -> "ill_thumb_lavender"
             6 -> "ill_hero_cottage"
-            else -> "ill_hero_notes"
+            else -> "ill_hero_cottage"
         }
         ChildKind.DRAFT_EDITOR -> "ill_tpl_write"
         ChildKind.CONVERSATION -> if (page.index == 1) "ill_note_lantern" else "ill_hero_bridge"
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
-            1, 2, 7 -> "ill_open_book_meadow"
-            8 -> "ill_col_notes"
+            0 -> "ill_tpl_write"
+            1 -> "ill_hero_cottage"
+            2 -> "ill_exp_examples"
             3 -> "ill_hero_books"
             4 -> "ill_thumb_lavender"
-            0 -> "ill_tpl_write"
-            else -> "ill_hero_notes"
+            5 -> "ill_exp_etymology"
+            6 -> "ill_hero_notes"
+            7 -> "ill_open_book_meadow"
+            8 -> "ill_col_notes"
+            else -> "ill_hero_cottage"
         }
         ChildKind.TRANSLATION -> when (page.index) {
             0 -> "ill_open_book_meadow"
@@ -386,14 +405,29 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             else -> "ill_hero_books"
         }
         ChildKind.ONBOARDING -> when (page.index) {
-            1, 2 -> "ill_hero_books"
-            3, 5 -> "ill_hero_notes"
+            0 -> "ill_hero_cottage"
+            1 -> "ill_hero_books"
+            2 -> "ill_open_book_meadow"
+            3 -> "ill_col_favorites"
             4 -> "ill_hero_bridge"
+            5 -> "ill_hero_notes"
             else -> "ill_hero_cottage"
         }
         ChildKind.LANGUAGES -> if (page.index == 2) "ill_hero_books" else "ill_open_book_meadow"
         ChildKind.LANGUAGE -> if (page.index < 0) "ill_hero_books" else "ill_open_book_meadow"
         ChildKind.SOURCES -> "ill_exp_etymology"
+        ChildKind.SETTINGS -> when (page.index) {
+            0 -> "ill_hero_cottage"
+            1 -> "ill_note_lantern"
+            2 -> "ill_open_book_meadow"
+            3 -> "ill_hero_books"
+            4 -> "ill_col_notes"
+            5 -> "ill_thumb_lavender"
+            6 -> "ill_teacup_books"
+            7 -> "ill_exp_examples"
+            8 -> "ill_books_daisies"
+            else -> "ill_hero_cottage"
+        }
         else -> "ill_hero_cottage"
     }
     val ink = if (state.isDark) DarkForeground else DeepForest
@@ -430,7 +464,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             } else CountrysideHeroHeader(title, subtitle, art, state.isDark,
                 onHistoryClick = { vm.openChild(if (page.kind in setOf(ChildKind.TRANSLATION_STUDIO, ChildKind.TRANSLATION)) ChildPage(ChildKind.TRANSLATION_STUDIO, index = 4) else ChildPage(ChildKind.HISTORY)) },
                 onBack = { vm.navigateBack() },
-                showHistory = page.kind !in setOf(ChildKind.HISTORY, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT, ChildKind.NEW_NOTE, ChildKind.NEW_STUDY_LIST, ChildKind.NEW_TEMPLATE, ChildKind.EDIT_STUDY_LIST, ChildKind.EDIT_TEMPLATE),
+                showHistory = !(page.kind == ChildKind.TRANSLATION_STUDIO && page.index == 4) && page.kind !in setOf(ChildKind.HISTORY, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT, ChildKind.NEW_NOTE, ChildKind.NEW_STUDY_LIST, ChildKind.NEW_TEMPLATE, ChildKind.EDIT_STUDY_LIST, ChildKind.EDIT_TEMPLATE),
                 forceStacked = true, preserveComposition = true)
         }
         when (page.kind) {
