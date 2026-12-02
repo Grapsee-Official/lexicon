@@ -104,7 +104,6 @@ import com.lexicon.data.ChildKind
 import com.lexicon.data.ChildPage
 import com.lexicon.data.LexiconData
 import com.lexicon.data.NoteCategory
-import com.lexicon.ui.components.rememberSearchInputActions
 import com.lexicon.ui.theme.DisplayFontFamily
 import com.lexicon.ui.theme.LongFontFamily
 import androidx.compose.foundation.background
