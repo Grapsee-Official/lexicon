@@ -578,6 +578,54 @@ class LexiconViewModel : ViewModel() {
         _uiState.update { it.copy(wordBuilderOpen = open) }
     }
 
+    fun portableVocabulary(): PortableVocabulary {
+        val state = _uiState.value
+        return PortableVocabulary(
+            state.savedWordIds.distinct(), state.favoriteWordIds.distinct(),
+            state.studyLists.filter { it.id.startsWith("sl_custom_") }
+                .map { PortableStudyList(it.title, it.wordIds) },
+            state.templates.filter { it.id.startsWith("tpl_") }
+                .map { PortableTemplate(it.title, it.subtitle, it.category, it.starred, it.sampleWords) },
+        )
+    }
+
+    /** Merge only missing content, preserving local records, progress and stable word references. */
+    fun restorePortableVocabulary(backup: PortableVocabulary): VocabularyRestoreResult {
+        val current = _uiState.value
+        val saved = backup.savedWordIds.distinct().filterNot { it in current.savedWordIds }
+        val favorites = backup.favoriteWordIds.distinct().filterNot { it in current.favoriteWordIds }
+        val listKeys = current.studyLists.map { PortableStudyList(it.title, it.wordIds) }.toMutableSet()
+        val newLists = backup.studyLists.filter { listKeys.add(it) }.map { list ->
+            StudyListItem("sl_custom_" + java.util.UUID.randomUUID(), list.title, list.wordIds.size, 0,
+                "ill_thumb_books", list.wordIds)
+        }
+        val templateKeys = current.templates.map {
+            PortableTemplate(it.title, it.subtitle, it.category, it.starred, it.sampleWords)
+        }.toMutableSet()
+        val newTemplates = backup.templates.filter { templateKeys.add(it) }.map { template ->
+            VocabTemplate("tpl_" + java.util.UUID.randomUUID(), template.title, template.subtitle,
+                template.category, when (template.category) {
+                    TemplateCategory.LEARNING -> "ill_tpl_daily"
+                    TemplateCategory.EXAM -> "ill_tpl_exam"
+                    TemplateCategory.DAILY_LIFE -> "ill_tpl_travel"
+                    TemplateCategory.WRITING -> "ill_tpl_write"
+                }, template.starred, template.sampleWords)
+        }
+        if (saved.isNotEmpty() || favorites.isNotEmpty() || newLists.isNotEmpty() || newTemplates.isNotEmpty()) {
+            _uiState.update { state ->
+                state.copy(savedWordIds = state.savedWordIds + saved,
+                    favoriteWordIds = state.favoriteWordIds + favorites,
+                    studyLists = state.studyLists + newLists, templates = newTemplates + state.templates)
+            }
+            val updated = _uiState.value
+            prefs?.saveSavedIds(updated.savedWordIds)
+            prefs?.saveFavoriteIds(updated.favoriteWordIds)
+            prefs?.saveStudyLists(updated.studyLists)
+            prefs?.saveTemplates(updated.templates)
+        }
+        return VocabularyRestoreResult(saved.size, favorites.size, newLists.size, newTemplates.size)
+    }
+
     fun toggleSave(id: String) {
         _uiState.update { s ->
             val next = if (s.savedWordIds.contains(id)) s.savedWordIds - id else listOf(id) + s.savedWordIds

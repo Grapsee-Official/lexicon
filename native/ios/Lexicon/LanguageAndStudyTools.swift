@@ -971,7 +971,7 @@ struct WelcomeForm:View {
 let settingsPageNames = [
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
     "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
-    "Accessibility & Reading Controls", "Help & About", "Notebook Backup",
+    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup",
 ]
 
 struct SettingsTools: View {
@@ -996,6 +996,7 @@ struct SettingsTools: View {
         case 7: return .readingSpectacles
         case 8: return .openGuide
         case 9: return .quillInk
+        case 10: return .rootHerbarium
         default: return .quillInk
         }
     }
@@ -1056,7 +1057,11 @@ struct SettingsTools: View {
                 Text("Your notebook").font(.lexiconDisplay(23))
                 Text("Export or restore notes, their bookmarks and linked dictionary entries.").font(.lexiconLong(15))
                 Button("Open notebook backup") { open(.settings, 9) }.buttonStyle(.borderedProminent)
+                Text("Your vocabulary").font(.lexiconDisplay(23))
+                Text("Keep saved words, favourites, custom study lists and templates in a separate portable record.").font(.lexiconLong(15))
+                Button("Open vocabulary backup") { open(.settings, 10) }.buttonStyle(.borderedProminent)
             case 9: PortableNotesBackup()
+            case 10: VocabularyBackup()
             case 6:
                 Text("Word of the Day · 9:00 AM local time").font(.lexiconLong(16))
                 Button(reminders ? "Turn off daily reminder" : "Turn on daily reminder") {
@@ -1482,5 +1487,128 @@ private struct PortableNotesBackup: View {
         var seen = Set<PortableNoteRecord>()
         pending = entries.filter { seen.insert($0).inserted }
         legacy = backup.version == 1
+    }
+}
+
+private struct VocabularyBackup: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    private struct Archive: Codable {
+        let format: String
+        let version: Int
+        let vocabulary: PortableVocabulary
+    }
+    @State private var pending: PortableVocabulary?
+    @State private var status = ""
+    @State private var importing = false
+    @State private var exporting = false
+    @State private var busy = false
+    @State private var document = NotebookBackupDocument(data: Data())
+
+    private func validWordId(_ value: String) -> Bool {
+        !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && value.utf16.count <= 512 &&
+        !value.contains(",") && !value.contains("\n") && !value.contains("\r") && !value.contains("\0")
+    }
+    private func valid(_ backup: PortableVocabulary) -> Bool {
+        !backup.isEmpty && backup.savedWordIds.count <= 5000 && backup.favoriteWordIds.count <= 5000 &&
+        (backup.savedWordIds + backup.favoriteWordIds).allSatisfy(validWordId) &&
+        backup.studyLists.count <= 200 && backup.studyLists.allSatisfy {
+            !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.title.utf16.count <= 160 &&
+            $0.wordIds.count <= 5000 && $0.wordIds.allSatisfy(validWordId) && Set($0.wordIds).count == $0.wordIds.count
+        } && backup.templates.count <= 200 && backup.templates.allSatisfy {
+            !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.title.utf16.count <= 160 &&
+            $0.subtitle.utf16.count <= 2000 && $0.sampleWords.count <= 500 &&
+            $0.sampleWords.allSatisfy { (1...512).contains($0.utf16.count) }
+        }
+    }
+    private func encode() -> Data? {
+        let value = vm.portableVocabulary()
+        guard valid(value),
+              let data = try? JSONEncoder().encode(Archive(format: "lexora-vocabulary", version: 1, vocabulary: value)),
+              let text = String(data: data, encoding: .utf8), text.utf16.count <= 262144 else {
+            status = "The vocabulary record exceeds the portable backup limits."
+            return nil
+        }
+        return data
+    }
+    private func review(_ raw: String?) {
+        pending = nil
+        status = ""
+        guard let raw, raw.utf16.count <= 262144,
+              let archive = try? JSONDecoder().decode(Archive.self, from: Data(raw.utf8)),
+              archive.format == "lexora-vocabulary", archive.version == 1, valid(archive.vocabulary) else {
+            status = "This file is not a supported vocabulary backup, or exceeds its limits."
+            return
+        }
+        var saved = Set<String>(), favorites = Set<String>(), lists = Set<PortableStudyList>(), templates = Set<PortableTemplate>()
+        let value = archive.vocabulary
+        pending = PortableVocabulary(savedWordIds: value.savedWordIds.filter { saved.insert($0).inserted },
+            favoriteWordIds: value.favoriteWordIds.filter { favorites.insert($0).inserted },
+            studyLists: value.studyLists.map { PortableStudyList(title: $0.title.trimmingCharacters(in: .whitespacesAndNewlines), wordIds: $0.wordIds) }.filter { lists.insert($0).inserted },
+            templates: value.templates.map { PortableTemplate(title: $0.title.trimmingCharacters(in: .whitespacesAndNewlines),
+                subtitle: $0.subtitle, category: $0.category, starred: $0.starred, sampleWords: $0.sampleWords) }.filter { templates.insert($0).inserted })
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Transfer saved words, favourites, custom lists and templates between installations. This unencrypted file does not include notes, built-in list changes, recall history, completion counters or imported books.").font(.lexiconLong(16))
+            Button("Save vocabulary backup file") {
+                if let data = encode() { document = NotebookBackupDocument(data: data); exporting = true }
+            }.buttonStyle(.borderedProminent).disabled(vm.portableVocabulary().isEmpty || busy)
+            Button("Copy vocabulary backup") {
+                if let data = encode(), let text = String(data: data, encoding: .utf8) {
+                    UIPasteboard.general.string = text
+                    status = "Vocabulary backup copied."
+                }
+            }.buttonStyle(.bordered).disabled(vm.portableVocabulary().isEmpty || busy)
+            Text("Restore vocabulary").font(.lexiconDisplay(23))
+            Button("Open vocabulary backup file") { importing = true }.buttonStyle(.borderedProminent).disabled(busy)
+            Button("Review vocabulary from clipboard") { review(UIPasteboard.general.string) }.buttonStyle(.bordered).disabled(busy)
+            if busy { ProgressView("Reading vocabulary…") }
+            if let backup = pending {
+                Text("Review incoming vocabulary").font(.lexiconDisplay(23))
+                Text("\(backup.savedWordIds.count) saved words · \(backup.favoriteWordIds.count) favourites · \(backup.studyLists.count) study lists · \(backup.templates.count) templates").font(.lexiconLong(15))
+                Text("Exact matches are skipped. Existing records and progress are not overwritten. New lists begin at zero progress; references remain linked by dictionary ID even when their dictionary is unavailable.").font(.lexiconLong(14))
+                ForEach(Array(backup.studyLists.prefix(5).enumerated()), id: \.offset) { _, list in
+                    Text(list.title + " · \(list.wordIds.count) words").font(.lexiconLong(15))
+                }
+                ForEach(Array(backup.templates.prefix(5).enumerated()), id: \.offset) { _, template in
+                    Text(template.title + " · " + template.category.rawValue).font(.lexiconLong(15))
+                }
+                Button("Merge vocabulary") {
+                    let result = vm.restorePortableVocabulary(backup)
+                    pending = nil
+                    status = "Added \(result.saved) saved words, \(result.favorites) favourites, \(result.lists) lists and \(result.templates) templates."
+                }.buttonStyle(.borderedProminent).disabled(busy)
+                Button("Cancel restore") { pending = nil }.buttonStyle(.bordered)
+            }
+            if !status.isEmpty { Text(status).font(.lexiconBody(14)) }
+        }
+        .fileExporter(isPresented: $exporting, document: document, contentType: .json, defaultFilename: "lexora-vocabulary") { result in
+            document = NotebookBackupDocument(data: Data())
+            switch result {
+            case .success: status = "Vocabulary backup saved."
+            case .failure: status = "Unable to write the backup. Your library is unchanged."
+            }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .plainText], onCompletion: importBackup)
+    }
+    private func importBackup(_ result: Result<URL, Error>) {
+        guard case .success(let url) = result else { return }
+        pending = nil; status = ""; busy = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let raw = try? { () -> String in
+                let accessed = url.startAccessingSecurityScopedResource()
+                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                let handle = try FileHandle(forReadingFrom: url)
+                defer { try? handle.close() }
+                var data = Data()
+                while let chunk = try handle.read(upToCount: 8192), !chunk.isEmpty {
+                    data.append(chunk)
+                    guard data.count <= 786432 else { throw CocoaError(.fileReadTooLarge) }
+                }
+                guard let text = String(data: data, encoding: .utf8) else { throw CocoaError(.fileReadInapplicableStringEncoding) }
+                return text
+            }()
+            DispatchQueue.main.async { busy = false; review(raw) }
+        }
     }
 }

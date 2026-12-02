@@ -153,6 +153,33 @@ struct VocabTemplate: Codable, Identifiable, Hashable {
     var sampleWords: [String] = []
 }
 
+/// Portable vocabulary references. Order is significant in a study list.
+struct PortableStudyList: Codable, Hashable {
+    let title: String
+    let wordIds: [String]
+}
+struct PortableTemplate: Codable, Hashable {
+    let title: String
+    let subtitle: String
+    let category: TemplateCategory
+    let starred: Bool
+    let sampleWords: [String]
+}
+struct PortableVocabulary: Codable {
+    let savedWordIds: [String]
+    let favoriteWordIds: [String]
+    let studyLists: [PortableStudyList]
+    let templates: [PortableTemplate]
+
+    var isEmpty: Bool { savedWordIds.isEmpty && favoriteWordIds.isEmpty && studyLists.isEmpty && templates.isEmpty }
+}
+struct VocabularyRestoreResult {
+    let saved: Int
+    let favorites: Int
+    let lists: Int
+    let templates: Int
+}
+
 struct IdiomPhrase: Codable, Identifiable, Hashable {
     let id: String
     let phrase: String

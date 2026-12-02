@@ -134,6 +134,23 @@ data class VocabTemplate(
     val sampleWords: List<String> = emptyList(),
 )
 
+/** Portable vocabulary references. Order is significant in a study list. */
+data class PortableStudyList(val title: String, val wordIds: List<String>)
+data class PortableTemplate(
+    val title: String, val subtitle: String, val category: TemplateCategory,
+    val starred: Boolean, val sampleWords: List<String>,
+)
+data class PortableVocabulary(
+    val savedWordIds: List<String>,
+    val favoriteWordIds: List<String>,
+    val studyLists: List<PortableStudyList>,
+    val templates: List<PortableTemplate>,
+) {
+    fun isEmpty() = savedWordIds.isEmpty() && favoriteWordIds.isEmpty() && studyLists.isEmpty() && templates.isEmpty()
+}
+
+data class VocabularyRestoreResult(val saved: Int, val favorites: Int, val lists: Int, val templates: Int)
+
 data class IdiomPhrase(
     val id: String,
     val phrase: String,

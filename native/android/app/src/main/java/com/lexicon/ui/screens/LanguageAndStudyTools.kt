@@ -39,6 +39,10 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.sp
 import com.lexicon.data.NoteCategory
 import com.lexicon.data.PortableNoteRecord
+import com.lexicon.data.PortableVocabulary
+import com.lexicon.data.PortableStudyList
+import com.lexicon.data.PortableTemplate
+import com.lexicon.data.TemplateCategory
 import com.lexicon.data.ChildKind
 import com.lexicon.data.ChildPage
 import com.lexicon.data.LexiconData
@@ -891,7 +895,7 @@ internal fun WelcomeForm(vm:LexiconViewModel,mode:Int,ink:Color,accent:Color,car
 internal val settingsPageNames = listOf(
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
     "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
-    "Accessibility & Reading Controls", "Help & About", "Notebook Backup",
+    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup",
 )
 
 @Composable
@@ -924,6 +928,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
         7 -> TranslationMotif.readingSpectacles
         8 -> TranslationMotif.openGuide
         9 -> TranslationMotif.quillInk
+        10 -> TranslationMotif.rootHerbarium
         else -> TranslationMotif.quillInk
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -972,8 +977,12 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
                 Text("Your notebook", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
                 ChildParagraph("Export or restore notes, their bookmarks and linked dictionary entries.", ink)
                 Button(onClick = { navigate(ChildKind.SETTINGS, 9) }, modifier = Modifier.fillMaxWidth()) { Text("Open notebook backup") }
+                Text("Your vocabulary", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
+                ChildParagraph("Keep saved words, favourites, custom study lists and templates in a separate portable record.", ink)
+                Button(onClick = { navigate(ChildKind.SETTINGS, 10) }, modifier = Modifier.fillMaxWidth()) { Text("Open vocabulary backup") }
             }
             9 -> PortableNotesBackup(vm, ink)
+            10 -> VocabularyBackup(vm, ink)
             6 -> {
                 ChildParagraph("Word of the Day · 9:00 AM local time", ink)
                 Button(onClick = {
@@ -1336,6 +1345,159 @@ private fun PortableNotesBackup(vm: LexiconViewModel, ink: Color) {
             status = "Added $count notes."
             pending = null
         }) { Text("Restore missing notes") }
+        TextButton(onClick = { pending = null }) { Text("Cancel restore") }
+    }
+    if (status.isNotEmpty()) ChildParagraph(status, ink)
+}
+
+private fun validPortableWordId(id: String): Boolean =
+    id.isNotBlank() && id.length <= 512 && id.none { it == ',' || it == '\n' || it == '\r' || it == '\u0000' }
+
+private fun validVocabulary(backup: PortableVocabulary): Boolean =
+    backup.savedWordIds.size <= 5000 && backup.favoriteWordIds.size <= 5000 &&
+        (backup.savedWordIds + backup.favoriteWordIds).all(::validPortableWordId) &&
+        backup.studyLists.size <= 200 && backup.studyLists.all {
+            it.title.isNotBlank() && it.title.length <= 160 && it.wordIds.size <= 5000 &&
+                it.wordIds.all(::validPortableWordId) && it.wordIds.distinct().size == it.wordIds.size
+        } && backup.templates.size <= 200 && backup.templates.all {
+            it.title.isNotBlank() && it.title.length <= 160 && it.subtitle.length <= 2000 &&
+                it.sampleWords.size <= 500 && it.sampleWords.all { word -> word.length in 1..512 }
+        }
+
+private fun encodeVocabulary(value: PortableVocabulary): String {
+    require(!value.isEmpty() && validVocabulary(value))
+    val lists = org.json.JSONArray()
+    value.studyLists.forEach {
+        lists.put(org.json.JSONObject().put("title", it.title).put("wordIds", org.json.JSONArray(it.wordIds)))
+    }
+    val templates = org.json.JSONArray()
+    value.templates.forEach {
+        templates.put(org.json.JSONObject().put("title", it.title).put("subtitle", it.subtitle)
+            .put("category", it.category.label).put("starred", it.starred).put("sampleWords", org.json.JSONArray(it.sampleWords)))
+    }
+    return org.json.JSONObject().put("format", "lexora-vocabulary").put("version", 1)
+        .put("vocabulary", org.json.JSONObject().put("savedWordIds", org.json.JSONArray(value.savedWordIds))
+            .put("favoriteWordIds", org.json.JSONArray(value.favoriteWordIds)).put("studyLists", lists)
+            .put("templates", templates)).toString().also { require(it.length <= 262144) }
+}
+
+private fun decodeVocabulary(raw: String): PortableVocabulary {
+    require(raw.length in 1..262144)
+    val root = org.json.JSONObject(raw)
+    require(root.getString("format") == "lexora-vocabulary" && root.getInt("version") == 1)
+    val value = root.getJSONObject("vocabulary")
+    fun strings(obj: org.json.JSONObject, key: String, limit: Int): List<String> {
+        val array = obj.getJSONArray(key)
+        require(array.length() <= limit)
+        return (0 until array.length()).map { array.get(it) as String }
+    }
+    val lists = value.getJSONArray("studyLists")
+    val templates = value.getJSONArray("templates")
+    require(lists.length() <= 200 && templates.length() <= 200)
+    return PortableVocabulary(strings(value, "savedWordIds", 5000).distinct(), strings(value, "favoriteWordIds", 5000).distinct(),
+        (0 until lists.length()).map { n ->
+            val row = lists.getJSONObject(n)
+            PortableStudyList((row.get("title") as String).trim(), strings(row, "wordIds", 5000))
+        }.distinct(),
+        (0 until templates.length()).map { n ->
+            val row = templates.getJSONObject(n)
+            PortableTemplate((row.get("title") as String).trim(), row.get("subtitle") as String,
+                TemplateCategory.entries.first { it.label == row.get("category") as String },
+                row.get("starred") as Boolean, strings(row, "sampleWords", 500))
+        }.distinct()
+    ).also { require(!it.isEmpty() && validVocabulary(it)) }
+}
+
+@Composable
+private fun VocabularyBackup(vm: LexiconViewModel, ink: Color) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    var pending by remember { mutableStateOf<PortableVocabulary?>(null) }
+    var payload by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    fun review(raw: String?) {
+        pending = null
+        status = ""
+        pending = runCatching { decodeVocabulary(raw.orEmpty()) }.getOrElse {
+            status = "This file is not a supported vocabulary backup, or exceeds its limits."; null
+        }
+    }
+    fun encode(): String? = runCatching { encodeVocabulary(vm.portableVocabulary()) }.getOrElse {
+        status = "The vocabulary record exceeds the portable backup limits."; null
+    }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val text = payload
+        payload = null
+        if (uri == null) return@rememberLauncherForActivityResult
+        if (text == null) { status = "Export interrupted. Please start again."; return@rememberLauncherForActivityResult }
+        busy = true
+        scope.launch {
+            val success = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                        ?: error("No writable stream")
+                }.isSuccess
+            }
+            busy = false
+            status = if (success) "Vocabulary backup saved." else "Unable to write the backup. Your library is unchanged."
+        }
+    }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true; pending = null; status = ""
+        scope.launch {
+            val raw = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { stream ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val count = stream.read(buffer)
+                            if (count < 0) break
+                            require(output.size() + count <= 786432)
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    } ?: error("No readable stream")
+                    Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+                }.getOrNull()
+            }
+            busy = false; review(raw)
+        }
+    }
+    ChildParagraph("Transfer saved words, favourites, custom lists and templates between installations. This unencrypted file does not include notes, built-in list changes, recall history, completion counters or imported books.", ink)
+    val hasContent = state.savedWordIds.isNotEmpty() || state.favoriteWordIds.isNotEmpty() ||
+        state.studyLists.any { it.id.startsWith("sl_custom_") } || state.templates.any { it.id.startsWith("tpl_") }
+    Button(enabled = hasContent && !busy, onClick = {
+        encode()?.let {
+            payload = it
+            runCatching { exporter.launch("lexora-vocabulary.json") }.onFailure { payload = null; status = "No document picker is available." }
+        }
+    }) { Text("Save vocabulary backup file") }
+    OutlinedButton(enabled = hasContent && !busy, onClick = {
+        encode()?.let { clipboard.setText(AnnotatedString(it)); status = "Vocabulary backup copied." }
+    }) { Text("Copy vocabulary backup") }
+    Text("Restore vocabulary", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
+    Button(enabled = !busy, onClick = {
+        runCatching { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+            .onFailure { status = "No document picker is available." }
+    }) { Text("Open vocabulary backup file") }
+    OutlinedButton(enabled = !busy, onClick = { review(clipboard.getText()?.text) }) { Text("Review vocabulary from clipboard") }
+    if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+    pending?.let { backup ->
+        Text("Review incoming vocabulary", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
+        ChildParagraph("${backup.savedWordIds.size} saved words · ${backup.favoriteWordIds.size} favourites · ${backup.studyLists.size} study lists · ${backup.templates.size} templates", ink)
+        ChildParagraph("Exact matches are skipped. Existing records and progress are not overwritten. New lists begin at zero progress; references remain linked by dictionary ID even when their dictionary is unavailable.", ink)
+        backup.studyLists.take(5).forEach { ChildParagraph(it.title + " · " + it.wordIds.size + " words", ink) }
+        backup.templates.take(5).forEach { ChildParagraph(it.title + " · " + it.category.label, ink) }
+        Button(enabled = !busy, onClick = {
+            val result = vm.restorePortableVocabulary(backup)
+            pending = null
+            status = "Added ${result.saved} saved words, ${result.favorites} favourites, ${result.lists} lists and ${result.templates} templates."
+        }) { Text("Merge vocabulary") }
         TextButton(onClick = { pending = null }) { Text("Cancel restore") }
     }
     if (status.isNotEmpty()) ChildParagraph(status, ink)

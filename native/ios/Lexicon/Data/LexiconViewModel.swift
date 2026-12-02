@@ -694,6 +694,54 @@ final class LexiconViewModel: ObservableObject {
         navigate(to: .wordDetail, word: next)
     }
 
+    func portableVocabulary() -> PortableVocabulary {
+        PortableVocabulary(savedWordIds: savedWordIds, favoriteWordIds: favoriteWordIds,
+            studyLists: studyLists.filter { $0.id.hasPrefix("sl_custom_") }
+                .map { PortableStudyList(title: $0.title, wordIds: $0.wordIds) },
+            templates: templates.filter { $0.id.hasPrefix("tpl_") }
+                .map { PortableTemplate(title: $0.title, subtitle: $0.subtitle, category: $0.category,
+                                        starred: $0.starred, sampleWords: $0.sampleWords) })
+    }
+
+    /// Merge only missing content, preserving local records, progress and stable word references.
+    func restorePortableVocabulary(_ backup: PortableVocabulary) -> VocabularyRestoreResult {
+        var knownSaved = Set(savedWordIds), knownFavorites = Set(favoriteWordIds)
+        let saved = backup.savedWordIds.filter { knownSaved.insert($0).inserted }
+        let favorites = backup.favoriteWordIds.filter { knownFavorites.insert($0).inserted }
+        var knownLists = Set(studyLists.map { PortableStudyList(title: $0.title, wordIds: $0.wordIds) })
+        let newLists = backup.studyLists.filter { knownLists.insert($0).inserted }.map {
+            StudyListItem(id: "sl_custom_\(UUID().uuidString)", title: $0.title,
+                          totalWords: $0.wordIds.count, completedWords: 0,
+                          thumbnail: "ill-thumb-books", wordIds: $0.wordIds)
+        }
+        var knownTemplates = Set(templates.map {
+            PortableTemplate(title: $0.title, subtitle: $0.subtitle, category: $0.category,
+                             starred: $0.starred, sampleWords: $0.sampleWords)
+        })
+        let newTemplates = backup.templates.filter { knownTemplates.insert($0).inserted }.map { template -> VocabTemplate in
+            let art: String
+            switch template.category {
+            case .learning: art = "ill-tpl-daily"
+            case .exam: art = "ill-tpl-exam"
+            case .dailyLife: art = "ill-tpl-travel"
+            case .writing: art = "ill-tpl-write"
+            }
+            return VocabTemplate(id: "tpl_\(UUID().uuidString)", title: template.title,
+                                 subtitle: template.subtitle, category: template.category,
+                                 illustration: art, starred: template.starred, sampleWords: template.sampleWords)
+        }
+        if !saved.isEmpty || !favorites.isEmpty || !newLists.isEmpty || !newTemplates.isEmpty {
+            savedWordIds.append(contentsOf: saved)
+            favoriteWordIds.append(contentsOf: favorites)
+            studyLists.append(contentsOf: newLists)
+            templates.insert(contentsOf: newTemplates, at: 0)
+            persistSaved()
+            persistLibrary()
+        }
+        return VocabularyRestoreResult(saved: saved.count, favorites: favorites.count,
+                                       lists: newLists.count, templates: newTemplates.count)
+    }
+
     func toggleSave(_ id: String) {
         if let idx = savedWordIds.firstIndex(of: id) {
             savedWordIds.remove(at: idx)

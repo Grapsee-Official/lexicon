@@ -555,6 +555,7 @@ private struct ChildReadingScreen: View {
             case 7: return "ill-exp-examples"
             case 8: return "ill-books-daisies"
             case 9: return "ill-hero-notes"
+            case 10: return "ill-col-studylist"
             default: return "ill-hero-cottage"
             }
         default: return "ill-hero-cottage"
