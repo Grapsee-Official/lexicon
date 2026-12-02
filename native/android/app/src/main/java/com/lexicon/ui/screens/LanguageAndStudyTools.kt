@@ -592,6 +592,46 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when(page.index) {
+            4 -> {
+                val kind = page.shareKind
+                val label = when(kind) {
+                    "word" -> vm.resolveWord(page.key)?.word
+                    "phrase" -> LexiconData.idiomsAndPhrases.firstOrNull { it.id == page.key }?.phrase
+                    "note" -> state.notes.firstOrNull { it.id == page.key }?.title
+                    else -> null
+                }
+                TranslationWorkshopArtwork(TranslationMotif.sealedVolume,accent,card)
+                if (label == null) ChildParagraph("This item is no longer available.",ink)
+                else {
+                    Text("A PLACE FOR YOUR DISCOVERY",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+                    Text(label,color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
+                    ChildParagraph("Keep a reference to this exact record. The original remains unchanged and may belong to more than one volume.",ink)
+                    fun contains(item:PersonalShelf) = when(kind) {
+                        "word" -> page.key in item.words
+                        "phrase" -> page.key in item.phrases
+                        else -> page.key in item.notes
+                    }
+                    fun adding(item:PersonalShelf):PersonalShelf = when(kind) {
+                        "word" -> item.copy(words = (item.words+page.key).distinct())
+                        "phrase" -> item.copy(phrases = (item.phrases+page.key).distinct())
+                        else -> item.copy(notes = (item.notes+page.key).distinct())
+                    }
+                    OutlinedTextField(query,{query = it.take(160)},label = { Text("Find a volume") },modifier = Modifier.fillMaxWidth())
+                    shelves.filter { matches(it.title,it.description) }.sortedBy { it.title.lowercase() }.forEach { item ->
+                        volume(item)
+                        OutlinedButton(onClick = {
+                            if (contains(item) || persist(shelves.map { if (it.id == item.id) adding(it) else it }))
+                                vm.openChild(ChildPage(ChildKind.COLLECTION,item.id,3))
+                        },modifier = Modifier.fillMaxWidth()) { Text(if (contains(item)) "Already kept · Open volume" else "Keep in this volume") }
+                    }
+                    Text("Bind a new volume",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                    OutlinedTextField(title,{title = it.take(100)},label = { Text("New collection name") },modifier = Modifier.fillMaxWidth())
+                    Button(enabled = title.isNotBlank() && shelves.size < 100,onClick = {
+                        val created = adding(PersonalShelf(java.util.UUID.randomUUID().toString(),title.trim(),"",emptyList()))
+                        if (persist(shelves+created)) vm.openChild(ChildPage(ChildKind.COLLECTION,created.id,3))
+                    },modifier = Modifier.fillMaxWidth()) { Text("Create volume and keep item") }
+                }
+            }
             1 -> {
                 TranslationWorkshopArtwork(TranslationMotif.bookshelf, accent, androidx.compose.material3.MaterialTheme.colorScheme.surface)
                 Text("THE PERSONAL BOOKCASE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)

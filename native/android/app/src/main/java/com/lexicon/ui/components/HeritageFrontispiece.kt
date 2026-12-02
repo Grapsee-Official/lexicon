@@ -680,7 +680,8 @@ private val engravingScenes = mapOf(
     83 to EngravingScene("g",listOf(EngravingPlacement("specimen",86f,13f,219f,229f), EngravingPlacement("books",350f,80f,230f,164f))),
     84 to EngravingScene("d",listOf(EngravingPlacement("folio",88f,22f,265f,219f), EngravingPlacement("letter",366f,71f,210f,167f), EngravingPlacement("wax",491f,9f,109f,108f))),
     85 to EngravingScene("l",listOf(EngravingPlacement("gate",218f,17f,212f,227f), EngravingPlacement("books",35f,105f,164f,139f), EngravingPlacement("tree",470f,17f,137f,221f))),
-    86 to EngravingScene("d",listOf(EngravingPlacement("folio",91f,29f,283f,210f), EngravingPlacement("specimen",365f,10f,177f,232f), EngravingPlacement("quill",529f,19f,75f,181f)))
+    86 to EngravingScene("d",listOf(EngravingPlacement("folio",91f,29f,283f,210f), EngravingPlacement("specimen",365f,10f,177f,232f), EngravingPlacement("quill",529f,19f,75f,181f))),
+    87 to EngravingScene("d",listOf(EngravingPlacement("books",58f,54f,253f,190f), EngravingPlacement("letter",336f,52f,239f,185f), EngravingPlacement("wax",450f,8f,125f,102f)))
 )
 private val engravingDay = mapOf("ink" to Color(0xFF554937), "paper" to Color(0xFFE8D9B7), "light" to Color(0xFFF6EDD4), "shade" to Color(0xFFD2C5A8), "leather" to Color(0xFF7D5D4B), "wood" to Color(0xFFAA8259), "sage" to Color(0xFF87977A), "leaf" to Color(0xFF536C51), "gold" to Color(0xFFB99A65), "rose" to Color(0xFFB87567), "sky" to Color(0xFFA6B9B7), "stone" to Color(0xFFC2AC88), "muted" to Color(0xFF8D806A), "flame" to Color(0xFFE1BD77))
 private val engravingNight = mapOf("ink" to Color(0xFF978D7B), "paper" to Color(0xFF726C61), "light" to Color(0xFFD5C69D), "shade" to Color(0xFF253443), "leather" to Color(0xFF513F43), "wood" to Color(0xFF665345), "sage" to Color(0xFF445D53), "leaf" to Color(0xFF6F8C76), "gold" to Color(0xFFBE9A5B), "rose" to Color(0xFF8B5E59), "sky" to Color(0xFF384E62), "stone" to Color(0xFF746E67), "muted" to Color(0xFF6F7774), "flame" to Color(0xFFE9BF76))
@@ -701,7 +702,7 @@ internal fun heritageScene(page: ChildPage): Int = when (page.kind) {
     ChildKind.WORD_PASSAGE,ChildKind.SOURCES -> 78
     ChildKind.PRACTICE -> if (page.index in 1..2) 43 else 42
     ChildKind.STUDY_LIST -> when (page.index) { 1 -> 44; 2 -> 45; 3 -> 46; else -> 50 }
-    ChildKind.COLLECTION -> when (page.index) { 2 -> 48; 1 -> 75; else -> 47 }
+    ChildKind.COLLECTION -> when (page.index) { 2 -> 48; 1 -> 75; 4 -> 87; else -> 47 }
     ChildKind.NOTE_EDITOR -> 49
     ChildKind.NOTE -> if (page.index == 1) 86 else 70
     ChildKind.NEW_NOTE -> 71

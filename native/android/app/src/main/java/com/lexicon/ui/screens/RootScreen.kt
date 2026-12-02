@@ -234,6 +234,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             1 -> "Personal Collections"
             2 -> "Create & Edit Collection"
             3 -> "Collection Detail"
+            4 -> "Keep in a Collection"
             else -> page.key
         }
         ChildKind.IDIOM -> if (page.key.isEmpty()) "Phrase & Idiom Explorer" else idiom?.phrase ?: "Idiom"
@@ -377,6 +378,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             1 -> "ill_hero_books"
             2 -> "ill_tpl_write"
             3 -> "ill_books_daisies"
+            4 -> "ill_col_bookmarks"
             else -> if (page.key == "Favorites") "ill_col_favorites" else "ill_col_bookmarks"
         }
         ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE -> if (page.key == "Etymology") "ill_books_daisies" else "ill_hero_bridge"
@@ -610,6 +612,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     item { row("Study the meaning",null,true) { vm.openChild(ChildPage(ChildKind.IDIOM_PASSAGE,idiom.id,0)) } }
                     item { row("Study the usage example",null,true) { vm.openChild(ChildPage(ChildKind.IDIOM_PASSAGE,idiom.id,1)) } }
                     item { row("Explore the words in context","Dictionary senses, not a new interpretation",true) { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,idiom.example,4,sourceCode = "en")) } }
+                    item { row("Keep in a collection",null,true) { vm.openChild(ChildPage(ChildKind.COLLECTION,idiom.id,4,shareKind = "phrase")) } }
                     item { row("Keep the expression in Notes",null,true) {
                         vm.addNote(NoteCategory.WORD_NOTE,idiom.phrase,idiom.meaning + "\n\n" + idiom.example).let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
                     } }
@@ -662,6 +665,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     note.attachments.forEach { attachment -> item(key = "note-attachment:" + attachment.id) {
                         row(attachment.name,"Attached reading text",true) { vm.openChild(ChildPage(ChildKind.NOTE,note.id,index = 1,attachmentId = attachment.id)) }
                     } }
+                    item { row("Keep in a collection",null,true) { vm.openChild(ChildPage(ChildKind.COLLECTION,note.id,4,shareKind = "note")) } }
                     item { row("Edit note", note.dateLabel, true) { vm.openChild(ChildPage(ChildKind.NOTE_EDITOR, note.id)) } }
                     item { row(if (note.bookmarked) "Remove bookmark" else "Bookmark note", null, false) { vm.toggleNoteBookmark(note.id) } }
                     item { row("Copy note", null, false) { clipboard.setText(AnnotatedString(note.body)) } }
@@ -826,7 +830,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 if (sources.isNotEmpty()) item { row("Word sources", "Attribution and revision history", true) { vm.openChild(ChildPage(ChildKind.SOURCES), word) } }
                 if (vm.resolveWord(word.id) != null) item {
                     row("Add to study list", null, true) { vm.openChild(ChildPage(ChildKind.ADD_TO_STUDY), word) }
-                } else item { ChildParagraph("This entry is not currently available for offline study.", ink) }
+                }
+                if (vm.resolveWord(word.id) != null) item { row("Keep in a collection",null,true) { vm.openChild(ChildPage(ChildKind.COLLECTION,word.id,4,shareKind = "word"),word) } }
+                else item { ChildParagraph("This entry is not currently available for offline study.", ink) }
             }
             ChildKind.ADD_TO_STUDY -> {
                 state.studyLists.forEach { destination -> item {

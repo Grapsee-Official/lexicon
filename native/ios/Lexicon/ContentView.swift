@@ -333,6 +333,7 @@ private struct ChildReadingScreen: View {
             case 1: return "Personal Collections"
             case 2: return "Create & Edit Collection"
             case 3: return "Collection Detail"
+            case 4: return "Keep in a Collection"
             default: return page.key
             }
         case .idiom: return page.key.isEmpty ? "Phrase & Idiom Explorer" : (idiom?.phrase ?? "Idiom")
@@ -484,6 +485,7 @@ private struct ChildReadingScreen: View {
             case 1: return "ill-hero-books"
             case 2: return "ill-tpl-write"
             case 3: return "ill-books-daisies"
+            case 4: return "ill-col-bookmarks"
             default: return page.key == "Favorites" ? "ill-col-favorites" : "ill-col-bookmarks"
             }
         case .wordSection, .wordPassage: return page.key == "Etymology" ? "ill-books-daisies" : "ill-hero-bridge"
@@ -786,6 +788,7 @@ private struct ChildReadingScreen: View {
             link("Study the meaning") { vm.openChild(ChildPage(kind:.idiomPassage,key:idiom.id,index:0)) }
             link("Study the usage example") { vm.openChild(ChildPage(kind:.idiomPassage,key:idiom.id,index:1)) }
             link("Explore the words in context","Dictionary senses, not a new interpretation") { vm.openChild(ChildPage(kind:.readingLibrary,key:idiom.example,index:4,sourceCode:"en")) }
+            link("Keep in a collection") { vm.openChild(ChildPage(kind:.collection,key:idiom.id,index:4,shareKind:"phrase")) }
             link("Keep the expression in Notes") {
                 let created = vm.addNote(category:.wordNote,title:idiom.phrase,body:idiom.meaning + "\n\n" + idiom.example)
                 vm.openChild(ChildPage(kind:.note,key:created.id))
@@ -841,6 +844,7 @@ private struct ChildReadingScreen: View {
             ForEach(note.attachments ?? []) { attachment in
                 link(attachment.name,"Attached reading text") { vm.openChild(ChildPage(kind: .note,key: note.id,index: 1,attachmentId: attachment.id)) }
             }
+            link("Keep in a collection") { vm.openChild(ChildPage(kind:.collection,key:note.id,index:4,shareKind:"note")) }
             link("Edit note", note.dateLabel) { vm.openChild(ChildPage(kind: .noteEditor, key: note.id)) }
             link(note.bookmarked ? "Remove bookmark" : "Bookmark note", trailing: false) { vm.toggleNoteBookmark(note.id) }
             link("Copy note", trailing: false) { UIPasteboard.general.string = note.body }
@@ -991,6 +995,7 @@ private struct ChildReadingScreen: View {
         if !sources.isEmpty { link("Word sources", "Attribution and revision history") { vm.openChild(ChildPage(kind: .sources), word: word) } }
         if vm.resolveWord(word.id) != nil {
             link("Add to study list") { vm.openChild(ChildPage(kind: .addToStudy), word: word) }
+            link("Keep in a collection") { vm.openChild(ChildPage(kind:.collection,key:word.id,index:4,shareKind:"word"),word:word) }
         } else { paragraph("This entry is not currently available for offline study.") }
     }
     @ViewBuilder private var addToStudyContent: some View {

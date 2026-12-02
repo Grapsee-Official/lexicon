@@ -623,7 +623,8 @@ struct PersonalCollections: View {
     private func open(_ item:Shelf,index:Int) { vm.openChild(ChildPage(kind:.collection,key:item.id,index:index)) }
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
-            if page.index == 1 { bookcase }
+            if page.index == 4 { destinationChooser }
+            else if page.index == 1 { bookcase }
             else if page.index == 2 {
                 if !page.key.isEmpty && shelf == nil { Text("This volume no longer exists.") }
                 else { bindingForm }
@@ -653,6 +654,59 @@ struct PersonalCollections: View {
             Spacer(minLength:0)
         }.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:10))
             .overlay(RoundedRectangle(cornerRadius:10).stroke(p.border,lineWidth:1))
+    }
+    private var destinationLabel: String? {
+        switch page.shareKind {
+        case "word": return vm.resolveWord(page.key)?.word
+        case "phrase": return LexiconData.idiomsAndPhrases.first { $0.id == page.key }?.phrase
+        case "note": return vm.notes.first { $0.id == page.key }?.title
+        default: return nil
+        }
+    }
+    private func containsDestination(_ item:Shelf) -> Bool {
+        switch page.shareKind {
+        case "word": return item.words.contains(page.key)
+        case "phrase": return (item.phrases ?? []).contains(page.key)
+        case "note": return (item.notes ?? []).contains(page.key)
+        default: return false
+        }
+    }
+    private func addingDestination(_ item:Shelf) -> Shelf {
+        guard !containsDestination(item) else { return item }
+        switch page.shareKind {
+        case "word":
+            return Shelf(id:item.id,title:item.title,description:item.description,words:item.words+[page.key],
+                         phrases:item.phrases,notes:item.notes,category:item.category,language:item.language,cover:item.cover)
+        case "phrase":
+            var copy = item; copy.phrases = (item.phrases ?? [])+[page.key]; return copy
+        case "note":
+            var copy = item; copy.notes = (item.notes ?? [])+[page.key]; return copy
+        default: return item
+        }
+    }
+    private var destinationChooser:some View {
+        VStack(alignment:.leading,spacing:12) {
+            TranslationWorkshopArtwork(motif:.sealedVolume)
+            if let label = destinationLabel {
+                Text("A PLACE FOR YOUR DISCOVERY").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+                Text(label).font(.lexiconDisplay(26))
+                Text("Keep a reference to this exact record. The original remains unchanged and may belong to more than one volume.").font(.lexiconLong(15))
+                TextField("Find a volume",text:$query).textFieldStyle(.roundedBorder)
+                ForEach(shelves.filter { matches($0.title,$0.description) }.sorted { $0.title < $1.title }) { item in
+                    volume(item)
+                    Button(containsDestination(item) ? "Already kept · Open volume" : "Keep in this volume") {
+                        if containsDestination(item) || persist(shelves.map { $0.id == item.id ? addingDestination($0) : $0 }) { open(item,index:3) }
+                    }.buttonStyle(.bordered)
+                }
+                Text("Bind a new volume").font(.lexiconDisplay(22))
+                TextField("New collection name",text:Binding(get:{title},set:{title = boundedEditorText($0,limit:100)})).textFieldStyle(.roundedBorder)
+                Button("Create volume and keep item") {
+                    let created = addingDestination(Shelf(id:UUID().uuidString,title:title.trimmingCharacters(in:.whitespacesAndNewlines),
+                        description:"",words:[],phrases:[],notes:[],category:"Personal",language:"",cover:"Sage"))
+                    if persist(shelves+[created]) { open(created,index:3) }
+                }.buttonStyle(.borderedProminent).disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || shelves.count >= 100)
+            } else { Text("This item is no longer available.").font(.lexiconLong(15)) }
+        }
     }
     private var bookcase:some View {
         VStack(alignment:.leading,spacing:12) {
