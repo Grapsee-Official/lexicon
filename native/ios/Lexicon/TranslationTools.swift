@@ -350,7 +350,7 @@ struct ConversationTranslatorForm: View {
         VStack(alignment: .leading, spacing: 12) {
             TranslationWorkshopArtwork(motif: voice ? .voice : .conversation)
             Text(voice ? "THE LANTERN ROOM" : "THE CORRESPONDENCE JOURNAL").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
-            Text("On-device dictionary turns. Choose a recorded equivalent before sending; full sentence translation is not available.").font(.lexiconLong(15))
+            Text("Choose a recorded dictionary equivalent or review a machine-translated passage before sending. Both languages stay visible.").font(.lexiconLong(15))
             paper {
                 languagePicker(first: true)
                 languagePicker(first: false)
@@ -360,7 +360,7 @@ struct ConversationTranslatorForm: View {
             }.buttonStyle(.bordered)
             paper {
                 Text("Letter from " + name(session.source)).font(.lexiconDisplay(20))
-                TextField("Word or recorded phrase", text: Binding(get: { session.draft }, set: updateDraft), axis: .vertical)
+                TextField("Word, phrase or passage", text: Binding(get: { session.draft }, set: updateDraft), axis: .vertical)
                     .lineLimit(2...5).textFieldStyle(.roundedBorder).disabled(microphoneBusy).accessibilityIdentifier("conversation-input")
                 HStack {
                     Button("Paste") { if let value = UIPasteboard.general.string { updateDraft(value) } }
@@ -372,8 +372,13 @@ struct ConversationTranslatorForm: View {
                     InterpreterMicrophoneView(language: session.source, onTranscript: updateDraft, onBusyChange: { microphoneBusy = $0 })
                 }
                 Button("Find an equivalent", action: find).buttonStyle(.borderedProminent)
-                    .disabled(microphoneBusy || clean.isEmpty || session.turns.count >= conversationTurnLimit)
+                    .disabled(microphoneBusy || clean.isEmpty || clean.utf16.count > 512 || session.turns.count >= conversationTurnLimit)
                     .accessibilityIdentifier("conversation-lookup")
+                Button("Translate passage on device") {
+                    vm.openChild(ChildPage(kind:.translationStudio,key:clean,index:9,sourceCode:session.source,targetCode:session.target,
+                        conversationSpeaker:session.speaker,conversationCount:session.turns.count))
+                }.buttonStyle(.bordered).disabled(microphoneBusy || clean.isEmpty || session.turns.count >= conversationTurnLimit)
+                if clean.utf16.count > 512 { Text("Dictionary equivalents accept up to 512 text units. Use passage translation for longer letters.").font(.lexiconLong(14)) }
                 Toggle("Automatic lookup", isOn: Binding(get: { session.autoLookup }, set: { vm.conversation.autoLookup = $0 }))
                 Toggle("Pass the turn after sending", isOn: Binding(get: { session.autoAdvance }, set: { vm.conversation.autoAdvance = $0 }))
             }
@@ -422,7 +427,7 @@ struct ConversationTranslatorForm: View {
             }
         }.foregroundStyle(p.foreground).tint(p.primary)
             .task(id: lookupKey) {
-                guard session.autoLookup, !microphoneBusy, !clean.isEmpty else { return }
+                guard session.autoLookup, !microphoneBusy, !clean.isEmpty, clean.utf16.count <= 512 else { return }
                 do { try await Task.sleep(nanoseconds: 450_000_000) } catch { return }
                 guard !Task.isCancelled, !microphoneBusy else { return }
                 find()
@@ -466,13 +471,16 @@ struct ConversationTranslatorForm: View {
             Rectangle().fill(p.border).frame(height: 1)
             Text(turn.targetLanguage).font(.lexiconBody(12)).foregroundStyle(p.accent)
             Text(turn.translated).font(.lexiconDisplay(23)).textSelection(.enabled)
+            if turn.machineTranslated { Text("Machine translation · review before use").font(.lexiconLong(14)) }
             if !turn.sense.isEmpty { Text(turn.sense).font(.lexiconLong(15)) }
             Button("Speak translation") { vm.pronounce(turn.translated, language: turn.targetLanguage) }
             Button("Speak original") { vm.pronounce(turn.original, language: turn.sourceLanguage) }
-            Button("Read dictionary record") {
-                if let entry = vm.resolveWord(turn.wordId), vm.translationsFor(entry).contains(where: { $0.id == turn.translationId }) {
-                    vm.openChild(ChildPage(kind: .translation, key: turn.translationId), word: entry)
-                } else { status = "This dictionary record is no longer available." }
+            if !turn.machineTranslated {
+                Button("Read dictionary record") {
+                    if let entry = vm.resolveWord(turn.wordId), vm.translationsFor(entry).contains(where: { $0.id == turn.translationId }) {
+                        vm.openChild(ChildPage(kind: .translation, key: turn.translationId), word: entry)
+                    } else { status = "This dictionary record is no longer available." }
+                }
             }
         }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
             .background(turn.speaker == 0 ? p.card : p.secondary.opacity(0.20), in: RoundedRectangle(cornerRadius: 12))
@@ -480,9 +488,9 @@ struct ConversationTranslatorForm: View {
             .padding(turn.speaker == 0 ? .trailing : .leading, 16)
     }
     private func clearLookup() { submitted = ""; lookup = StudioLookup(sources: [], matches: []); visibleCount = 20; status = "" }
-    private func updateDraft(_ value: String) { vm.conversation.draft = String(value.prefix(512)); clearLookup() }
+    private func updateDraft(_ value: String) { vm.conversation.draft = boundedEditorText(value,limit:4096); clearLookup() }
     private func find() {
-        guard !clean.isEmpty else { return }
+        guard !clean.isEmpty, clean.utf16.count <= 512 else { return }
         submitted = clean
         lookup = studioLookup(vm.translationEntries(clean, sourceName: name(session.source)),
                               source: session.source, target: session.target, languages: languages, translations: vm.translationsFor)
@@ -2642,6 +2650,11 @@ private struct DevicePassageTranslationForm: View {
     private func name(_ code: String) -> String { languages.first { $0.code == code }?.name ?? code }
     private var valid: Bool { !source.isEmpty && !target.isEmpty && source != target }
     private var manuscript: TranslationManuscript? { vm.manuscripts.first { $0.id == route.manuscriptId } }
+    private var nextConversation: ConversationSession? {
+        guard let speaker = route.conversationSpeaker,let count = route.conversationCount else { return nil }
+        return acceptDeviceConversationTurn(vm.conversation,source:source,target:target,original:draft,
+            translated:result,speaker:speaker,count:count,languages:languages)
+    }
     private var canAttach: Bool {
         guard let doc = manuscript, let index = route.manuscriptLeaf, doc.sections.indices.contains(index) else { return false }
         return doc.sections[index] == draft && doc.source == source && doc.target == target &&
@@ -2713,6 +2726,13 @@ private struct DevicePassageTranslationForm: View {
                         if let index = route.manuscriptLeaf, manuscript?.translatedSections[index] != nil { confirmReplace = true }
                         else { attach() }
                     }.buttonStyle(.borderedProminent).disabled(!canAttach)
+                }
+                if route.conversationSpeaker != nil {
+                    Button("Send reviewed machine translation") {
+                        if let next = nextConversation { vm.conversation = next; vm.navigateBack() }
+                        else { message = "The original conversation turn has changed. Nothing was sent." }
+                    }.buttonStyle(.borderedProminent).disabled(nextConversation == nil)
+                    if nextConversation == nil { Text("The original draft, language pair and turn must remain unchanged to send this translation.").font(.lexiconLong(14)) }
                 }
                 Button("Copy translation") { UIPasteboard.general.string = result; message = "Translation copied." }.buttonStyle(.bordered)
                 ShareLink(item: result).buttonStyle(.bordered)

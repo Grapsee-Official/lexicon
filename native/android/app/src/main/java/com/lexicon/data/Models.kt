@@ -189,7 +189,7 @@ enum class ScreenRoute {
 
 
 enum class ChildKind { WORD_SECTION, WORD_PASSAGE, NOTE, NOTE_EDITOR, STUDY_LIST, PRACTICE, TEMPLATE, TEMPLATE_DRAFT, HISTORY, TRANSLATION_STUDIO, CONVERSATION, SETTINGS, ONBOARDING, READING_LIBRARY, WRITING_STUDIO, DRAFT_EDITOR, TRANSLATION, LANGUAGES, LANGUAGE, COLLECTION, IDIOM, IDIOM_PASSAGE, NEW_NOTE, NEW_STUDY_LIST, NEW_TEMPLATE, WORD_ACTIONS, ADD_TO_STUDY, EDIT_STUDY_LIST, EDIT_TEMPLATE, SOURCES }
-data class ChildPage(val kind: ChildKind, val key: String = "", val index: Int = 0, val sourceCode: String? = null, val inputTruncated: Boolean = false, val shareKind: String? = null, val targetCode: String? = null, val manuscriptId: String? = null, val manuscriptLeaf: Int? = null)
+data class ChildPage(val kind: ChildKind, val key: String = "", val index: Int = 0, val sourceCode: String? = null, val inputTruncated: Boolean = false, val shareKind: String? = null, val targetCode: String? = null, val manuscriptId: String? = null, val manuscriptLeaf: Int? = null, val conversationSpeaker: Int? = null, val conversationCount: Int? = null)
 
 fun WordEntry.sectionItems(section: String): List<String> = when (section) {
     "Meanings" -> definitions
@@ -319,6 +319,7 @@ data class ConversationTurn(
     val speaker: Int, val sourceLanguage: String, val original: String,
     val targetLanguage: String, val translated: String, val sense: String,
     val wordId: String, val translationId: String,
+    val machineTranslated: Boolean = false,
 )
 data class ConversationSession(
     val first: String = "en", val second: String = "fr", val speaker: Int = 0,
@@ -343,10 +344,24 @@ fun acceptConversationTurn(session: ConversationSession, candidate: StudioMatch,
         speaker = if (session.autoAdvance) 1 - session.speaker else session.speaker)
 }
 
+/** Append an explicitly reviewed machine translation only to the original conversation turn. */
+fun acceptDeviceConversationTurn(session: ConversationSession, source: String, target: String,
+    original: String, translated: String, speaker: Int, count: Int, languages: List<StudioLanguage>): ConversationSession? {
+    if (session.speaker != speaker || session.turns.size != count || count >= CONVERSATION_TURN_LIMIT ||
+        session.source != source || session.target != target || source == target ||
+        session.draft.trim() != original || original.isBlank() || original.length > 4096 ||
+        translated.isBlank() || translated.length > 16384) return null
+    val from = languages.firstOrNull { it.code == source }?.name ?: return null
+    val to = languages.firstOrNull { it.code == target }?.name ?: return null
+    val turn = ConversationTurn(speaker,from,original,to,translated,"","","",machineTranslated = true)
+    return session.copy(draft = "",turns = session.turns + turn,speaker = if (session.autoAdvance) 1-speaker else speaker)
+}
+
 fun conversationNote(turns: List<ConversationTurn>): String = turns.joinToString("\n\n") {
     val header = "Correspondent " + (it.speaker + 1)
     listOf(header, it.sourceLanguage + ": " + it.original, it.targetLanguage + ": " + it.translated,
-        if (it.sense.isBlank()) "" else "Recorded sense: " + it.sense).filter { line -> line.isNotBlank() }.joinToString("\n")
+        if (it.sense.isBlank()) "" else "Recorded sense: " + it.sense,
+        if (it.machineTranslated) "Machine translation · review before use" else "").filter { line -> line.isNotBlank() }.joinToString("\n")
 }
 
 

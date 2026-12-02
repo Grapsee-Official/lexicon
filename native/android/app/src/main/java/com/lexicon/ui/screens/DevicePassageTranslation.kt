@@ -129,6 +129,13 @@ internal fun DevicePassageTranslationForm(vm: LexiconViewModel, route: ChildPage
     val canAttach = manuscript != null && leaf != null && leaf in manuscript.sections.indices &&
         manuscript.sections[leaf] == draft && manuscript.source == source && manuscript.target == target && result.length in 1..8192
     var confirmReplace by rememberSaveable { mutableStateOf(false) }
+    var confirmHandoff by rememberSaveable { mutableStateOf(false) }
+    val caller = findHandoffActivity(context)
+    fun nextConversation(): ConversationSession? {
+        val speaker = route.conversationSpeaker ?: return null
+        val count = route.conversationCount ?: return null
+        return acceptDeviceConversationTurn(vm.uiState.value.conversation,source,target,draft,result,speaker,count,languages)
+    }
     fun attach() {
         val id = route.manuscriptId ?: return
         val index = leaf ?: return
@@ -198,6 +205,20 @@ internal fun DevicePassageTranslationForm(vm: LexiconViewModel, route: ChildPage
                     if (leaf != null && manuscript?.translatedSections?.containsKey(leaf) == true) confirmReplace = true else attach()
                 }, modifier = Modifier.fillMaxWidth()) { Text("Attach machine translation to original leaf") }
             }
+            if (route.conversationSpeaker != null) {
+                Button(enabled = nextConversation() != null,onClick = {
+                    val next = nextConversation()
+                    if (next == null) message = "The original conversation turn has changed. Nothing was sent."
+                    else { vm.editConversation { next }; vm.navigateBack() }
+                },modifier = Modifier.fillMaxWidth()) { Text("Send reviewed machine translation") }
+                if (nextConversation() == null) ChildParagraph("The original draft, language pair and turn must remain unchanged to send this translation.",ink)
+            }
+            if (caller?.canReplaceOriginalSelection(draft) == true) {
+                OutlinedButton(onClick = { confirmHandoff = true },modifier = Modifier.fillMaxWidth()) { Text("Replace original selected text") }
+            }
+            if (caller?.hasOriginalTextCaller() == true) {
+                TextButton(onClick = { if (!caller.returnToTextCaller()) message = "The original caller is no longer available." }) { Text("Return to source app without replacing") }
+            }
             OutlinedButton(onClick = { clipboard.setText(AnnotatedString(result)); message = "Translation copied." }, modifier = Modifier.fillMaxWidth()) { Text("Copy translation") }
             OutlinedButton(onClick = {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, result)
@@ -212,6 +233,14 @@ internal fun DevicePassageTranslationForm(vm: LexiconViewModel, route: ChildPage
             }, modifier = Modifier.fillMaxWidth()) { Text("Keep in my notebook") }
         }
     }
+    if (confirmHandoff) AlertDialog(onDismissRequest = { confirmHandoff = false },
+        title = { Text("Replace the selected text?") },
+        text = { Text("The original selection in the calling app will be replaced by this machine translation. Review it before continuing.") },
+        confirmButton = { TextButton(onClick = {
+            confirmHandoff = false
+            if (caller?.replaceOriginalSelection(draft,result) != true) message = "The original selection is no longer eligible for replacement. Copy the result instead."
+        }) { Text("Replace selection") } },
+        dismissButton = { TextButton(onClick = { confirmHandoff = false }) { Text("Cancel") } })
     if (confirmReplace) AlertDialog(onDismissRequest = { confirmReplace = false },
         title = { Text("Replace existing leaf translation?") },
         text = { Text("The existing translation will be replaced with this machine translation. The original text and reading notes will stay unchanged.") },

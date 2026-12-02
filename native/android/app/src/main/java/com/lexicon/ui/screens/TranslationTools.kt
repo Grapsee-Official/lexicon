@@ -391,13 +391,13 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
     val targetLanguage = name(session.target)
     val clean = session.draft.trim()
     val matches = remember(submitted, session.source, session.target, clean, state.catalogInfo) {
-        if (submitted.isBlank() || submitted != clean) emptyList()
+        if (submitted.isBlank() || submitted != clean || submitted.length > 512) emptyList()
         else studioLookup(vm.translationEntries(submitted, sourceLanguage), session.source, session.target,
             languages, vm::translationsFor).matches
     }
     fun updateDraft(text: String) {
         submitted = ""; status = ""; visibleCount = 20
-        vm.editConversation { it.copy(draft = text.take(512)) }
+        vm.editConversation { it.copy(draft = text.take(4096).let { value -> if (value.lastOrNull()?.isHighSurrogate() == true) value.dropLast(1) else value }) }
     }
     fun chooseSide(speaker: Int) {
         submitted = ""; status = ""
@@ -418,7 +418,7 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
     }
     LaunchedEffect(clean, session.source, session.target, session.autoLookup, microphoneBusy) {
         submitted = ""
-        if (session.autoLookup && clean.isNotBlank() && !microphoneBusy) {
+        if (session.autoLookup && clean.isNotBlank() && clean.length <= 512 && !microphoneBusy) {
             delay(450)
             submitted = clean
         }
@@ -427,7 +427,7 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
         TranslationWorkshopArtwork(if (voice) TranslationMotif.voice else TranslationMotif.conversation, accent, card)
         Text(if (voice) "THE LANTERN ROOM" else "THE CORRESPONDENCE JOURNAL",
             color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.4.sp)
-        ChildParagraph("On-device dictionary turns. Choose a recorded equivalent before sending; full sentence translation is not available.", ink)
+        ChildParagraph("Choose a recorded dictionary equivalent or review a machine-translated passage before sending. Both languages stay visible.", ink)
         Column(Modifier.fillMaxWidth().border(1.dp, rule, RoundedCornerShape(12.dp)).background(card, RoundedCornerShape(12.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             StudioLanguagePicker("Correspondent I", name(session.first), languages.filter { it.code != session.second }, "", ink, accent) { chooseLanguage(true, it) }
@@ -439,7 +439,7 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
         Column(Modifier.fillMaxWidth().border(1.dp, rule, RoundedCornerShape(12.dp)).background(card, RoundedCornerShape(12.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Letter from " + sourceLanguage, color = ink, fontFamily = DisplayFontFamily, fontSize = 20.sp)
-            OutlinedTextField(session.draft, ::updateDraft, enabled = !microphoneBusy, label = { Text("Word or recorded phrase") },
+            OutlinedTextField(session.draft, ::updateDraft, enabled = !microphoneBusy, label = { Text("Word, phrase or passage") },
                 modifier = Modifier.fillMaxWidth().testTag("conversation-input"), minLines = 2, maxLines = 5)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { clipboard.getText()?.text?.let(::updateDraft) }, enabled = !microphoneBusy) { Text("Paste") }
@@ -450,8 +450,13 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
                 InterpreterMicrophone(session.source, ::updateDraft, onBusyChange = { microphoneBusy = it })
             }
             Button(onClick = { submitted = clean; visibleCount = 20 },
-                enabled = !microphoneBusy && clean.isNotEmpty() && session.turns.size < CONVERSATION_TURN_LIMIT,
+                enabled = !microphoneBusy && clean.isNotEmpty() && clean.length <= 512 && session.turns.size < CONVERSATION_TURN_LIMIT,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("conversation-lookup")) { Text("Find an equivalent") }
+            OutlinedButton(enabled = !microphoneBusy && clean.isNotBlank() && session.turns.size < CONVERSATION_TURN_LIMIT,onClick = {
+                vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,clean,9,sourceCode = session.source,targetCode = session.target,
+                    conversationSpeaker = session.speaker,conversationCount = session.turns.size))
+            },modifier = Modifier.fillMaxWidth()) { Text("Translate passage on device") }
+            if (clean.length > 512) ChildParagraph("Dictionary equivalents accept up to 512 text units. Use passage translation for longer letters.",ink)
             TextButton(onClick = { vm.editConversation { it.copy(autoLookup = !it.autoLookup) } }) {
                 Text("Automatic lookup: " + if (session.autoLookup) "On" else "Off")
             }
@@ -489,10 +494,11 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
                 Box(Modifier.fillMaxWidth().height(1.dp).background(rule))
                 Text(turn.targetLanguage, color = accent, fontSize = 12.sp)
                 SelectionContainer { Text(turn.translated, color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp) }
+                if (turn.machineTranslated) ChildParagraph("Machine translation · review before use",ink)
                 if (turn.sense.isNotBlank()) ChildParagraph(turn.sense, ink)
                 TextButton(onClick = { vm.pronounce(turn.translated, turn.targetLanguage) }) { Text("Speak translation") }
                 TextButton(onClick = { vm.pronounce(turn.original, turn.sourceLanguage) }) { Text("Speak original") }
-                TextButton(onClick = {
+                if (!turn.machineTranslated) TextButton(onClick = {
                     val entry = vm.resolveWord(turn.wordId)
                     if (entry != null && vm.translationsFor(entry).any { it.identity == turn.translationId })
                         vm.openChild(ChildPage(ChildKind.TRANSLATION, turn.translationId), entry)
@@ -1784,7 +1790,7 @@ internal fun ShareInboxForm(vm: LexiconViewModel, route: ChildPage, ink: Color, 
 }
 
 
-private fun findHandoffActivity(context: android.content.Context): com.lexicon.MainActivity? {
+internal fun findHandoffActivity(context: android.content.Context): com.lexicon.MainActivity? {
     var current = context
     while (current is android.content.ContextWrapper) {
         if (current is com.lexicon.MainActivity) return current

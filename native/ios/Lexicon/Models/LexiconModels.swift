@@ -227,6 +227,8 @@ struct ChildPage: Hashable {
     var targetCode: String? = nil
     var manuscriptId: String? = nil
     var manuscriptLeaf: Int? = nil
+    var conversationSpeaker: Int? = nil
+    var conversationCount: Int? = nil
 }
 extension WordEntry {
     func sectionItems(_ section: String) -> [String] {
@@ -410,6 +412,7 @@ struct ConversationTurn: Hashable {
     let sense: String
     let wordId: String
     let translationId: String
+    var machineTranslated = false
 }
 struct ConversationSession: Equatable {
     var first = "en"
@@ -440,6 +443,22 @@ func acceptConversationTurn(_ session: ConversationSession, candidate: StudioMat
     if next.autoAdvance { next.speaker = 1 - next.speaker }
     return next
 }
+func acceptDeviceConversationTurn(_ session: ConversationSession,source: String,target: String,original: String,
+                                  translated: String,speaker: Int,count: Int,languages: [StudioLanguage]) -> ConversationSession? {
+    guard session.speaker == speaker, session.turns.count == count, count < conversationTurnLimit,
+          session.source == source,session.target == target,source != target,
+          session.draft.trimmingCharacters(in:.whitespacesAndNewlines) == original,
+          !original.isEmpty,original.utf16.count <= 4096,!translated.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,
+          translated.utf16.count <= 16384,
+          let from = languages.first(where:{$0.code == source})?.name,
+          let to = languages.first(where:{$0.code == target})?.name else { return nil }
+    var next = session
+    next.turns.append(ConversationTurn(speaker:speaker,sourceLanguage:from,original:original,targetLanguage:to,
+        translated:translated,sense:"",wordId:"",translationId:"",machineTranslated:true))
+    next.draft = ""
+    if next.autoAdvance { next.speaker = 1 - next.speaker }
+    return next
+}
 func conversationNote(_ turns: [ConversationTurn]) -> String {
     var letters: [String] = []
     for turn in turns {
@@ -447,6 +466,7 @@ func conversationNote(_ turns: [ConversationTurn]) -> String {
         lines.append(turn.sourceLanguage + ": " + turn.original)
         lines.append(turn.targetLanguage + ": " + turn.translated)
         if !turn.sense.isEmpty { lines.append("Recorded sense: " + turn.sense) }
+        if turn.machineTranslated { lines.append("Machine translation · review before use") }
         letters.append(lines.joined(separator: "\n"))
     }
     return letters.joined(separator: "\n\n")
