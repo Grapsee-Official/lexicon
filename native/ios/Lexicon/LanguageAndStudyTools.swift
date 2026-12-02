@@ -1236,7 +1236,7 @@ struct WelcomeForm:View {
 let settingsPageNames = [
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
     "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
-    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup", "Collection Backup", "Writing Backup",
+    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup", "Collection Backup", "Writing Backup", "Reading Volume Backup",
 ]
 
 struct SettingsTools: View {
@@ -1244,6 +1244,7 @@ struct SettingsTools: View {
     @EnvironmentObject private var theme: LexiconThemeState
     @Environment(\.dynamicTypeSize) private var typeSize
     let mode: Int
+    var key:String=""
     @State private var confirm = false
     @State private var historyToClear = ""
     @State private var reminders = false
@@ -1268,6 +1269,7 @@ struct SettingsTools: View {
         case 12: return .memoryLeaf
         case 13: return .bookshelf
         case 14: return .writingDesk
+        case 15: return .readingWindow
         default: return .quillInk
         }
     }
@@ -1353,12 +1355,14 @@ struct SettingsTools: View {
                 Button("Open learning journal backup") { open(.settings,12) }.buttonStyle(.borderedProminent)
                 Button("Open collection backup"){open(.settings,13)}.buttonStyle(.borderedProminent)
                 Button("Open writing backup"){open(.settings,14)}.buttonStyle(.borderedProminent)
+                Button("Open reading volume backup"){open(.settings,15)}.buttonStyle(.borderedProminent)
             case 9: PortableNotesBackup()
             case 10: VocabularyBackup()
             case 11: ManuscriptStorage()
             case 12: RecallBackupForm()
             case 13: CollectionBackupForm()
             case 14: WritingBackupForm()
+            case 15: ReadingBackupForm(preferred:key)
             case 6:
                 Text("Word of the Day · 9:00 AM local time").font(.lexiconLong(16))
                 Button(reminders ? "Turn off daily reminder" : "Turn on daily reminder") {

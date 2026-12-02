@@ -573,6 +573,7 @@ private struct ChildReadingScreen: View {
             case 12: return "ill-col-studylist"
             case 13: return "ill-hero-books"
         case 14: return "ill-tpl-write"
+        case 15: return "ill-hero-books"
             default: return "ill-hero-cottage"
             }
         default: return "ill-hero-cottage"
@@ -683,7 +684,7 @@ private struct ChildReadingScreen: View {
         case .template: templateContent
         case .history:
             if page.index == 1 { ActivityHistoryForm() } else { historyContent }
-        case .settings: SettingsTools(mode: page.index)
+        case .settings: SettingsTools(mode: page.index,key:page.key)
         case .onboarding: WelcomeForm(mode: page.index)
         case .readingLibrary:
             if page.index == 4 { PassageForm(initial: page.key, sourceCode: page.sourceCode) }

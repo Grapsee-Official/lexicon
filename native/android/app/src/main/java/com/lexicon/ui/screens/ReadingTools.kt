@@ -225,6 +225,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                     Text("Volumes waiting to be opened",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
                     ChildParagraph("Return to your own books, revisit a marked passage, or bring a new manuscript into your library.",ink)
                     Button(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 1)) },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Bring a book or document") }
+                    TextButton(onClick={vm.openChild(ChildPage(ChildKind.SETTINGS,index=15))}){Text("Reading volume backups")}
                     OutlinedTextField(shelfQuery,{ shelfQuery = it.take(160) },label = { Text("Find title or author") },singleLine = true,modifier = Modifier.fillMaxWidth())
                     StudioLanguagePicker("Shelf",shelfFilter,listOf("All books","Recently opened","Bookmarked").map { StudioLanguage(it,it) },"",ink,accent) { shelfFilter = it }
                     StudioLanguagePicker("Language",languages.firstOrNull { it.code == shelfLanguage }?.name ?: "All languages",languages,"All languages",ink,accent) { shelfLanguage = it }
@@ -443,6 +444,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                         ChildParagraph("Imported reading text has reading sections rather than verified chapter metadata. Language settings guide dictionary lookup.",ink)
                     }
                     TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, id, 6)) }) { Text("Highlights and notes") }
+                    TextButton(onClick = { vm.openChild(ChildPage(ChildKind.SETTINGS, id, 15)) }) { Text("Back up this volume") }
                     TextButton(onClick = { confirmRemoval = true }) { Text("Remove from library") }
                     if (message.isNotEmpty()) ChildParagraph(message, ink)
                     if (savedSections.isNotEmpty()) Text("Bookmarks", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
@@ -1075,4 +1077,193 @@ internal fun ManuscriptTextSearch(original:List<String>,translations:Map<Int,Str
             if(matches.isEmpty())ChildParagraph("No matching text in the chosen leaves.",ink)
         }
     }
+}
+
+
+// Portable volume records keep the original extracted text and its exact section anchors.
+// A different reader segmentation must not silently attach a note to the wrong passage.
+private const val READING_ARCHIVE_BYTES = 8*1024*1024
+private fun archiveReadingSections(text:String):List<String> =
+    text.lineSequence().flatMap{it.chunked(1800).asSequence()}.filter{it.isNotBlank()}.toList()
+private fun readingSectionDigest(sections:List<String>):String {
+    val digest=java.security.MessageDigest.getInstance("SHA-256")
+    sections.forEach { part ->
+        val bytes=part.toByteArray(Charsets.UTF_8)
+        require(Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()==part)
+        digest.update((bytes.size.toString()+":").toByteArray(Charsets.UTF_8));digest.update(bytes)
+    }
+    return digest.digest().joinToString(""){(it.toInt() and 255).toString(16).padStart(2,'0')}
+}
+private data class PortableReadingVolume(val id:String,val title:String,val author:String,val language:String,
+    val sourceDescription:String,val text:String,val sectionDigest:String,val position:Int,val bookmarks:Set<Int>,
+    val notes:Map<Int,String>,val highlights:List<ReadingHighlight>,val imported:Long,val opened:Long) {
+    fun validate():PortableReadingVolume {
+        require(java.util.UUID.fromString(id).toString().equals(id,true))
+        require(title.isNotBlank() && title.length<=240 && author.length<=160 && language.length<=64 && language.matches(Regex("[A-Za-z0-9-]*")) && sourceDescription.length<=1024)
+        require(listOf(title,author,text,sourceDescription).none{'\u0000' in it})
+        require(text.toByteArray(Charsets.UTF_8).size in 1..262144 && text.isNotBlank())
+        require(imported in 0L..253402300799999L && opened in 0L..253402300799999L)
+        val sections=archiveReadingSections(text)
+        require(sections.isNotEmpty() && readingSectionDigest(sections)==sectionDigest){"Reading section boundaries differ"}
+        require(position in sections.indices && bookmarks.all{it in sections.indices} && notes.size<=4096)
+        require(notes.all{(index,note)->index in sections.indices && note.length<=4096 && '\u0000' !in note})
+        require(highlights.size<=200 && highlights.map{it.id.lowercase(java.util.Locale.ROOT)}.distinct().size==highlights.size)
+        require(highlights.all{mark->
+            java.util.UUID.fromString(mark.id).toString().equals(mark.id,true) &&
+            mark.note.length<=4096 && '\u0000' !in mark.note &&
+            sections.getOrNull(mark.section)?.let{mark.matches(it)}==true
+        })
+        return this
+    }
+}
+private fun readingArchiveJson(row:PortableReadingVolume):ByteArray {
+    row.validate()
+    val notes=org.json.JSONArray()
+    row.notes.toSortedMap().forEach{(index,note)->notes.put(org.json.JSONObject().put("section",index).put("text",note))}
+    val marks=org.json.JSONArray()
+    row.highlights.forEach{marks.put(org.json.JSONObject().put("id",it.id).put("section",it.section)
+        .put("start",it.start).put("end",it.end).put("quote",it.quote).put("note",it.note))}
+    return org.json.JSONObject().put("format","lexora-reading-volume-v1")
+        .put("id",row.id).put("title",row.title).put("author",row.author).put("language",row.language)
+        .put("sourceDescription",row.sourceDescription).put("text",row.text).put("sectionDigest",row.sectionDigest)
+        .put("position",row.position).put("bookmarks",org.json.JSONArray(row.bookmarks.sorted()))
+        .put("notes",notes).put("highlights",marks).put("imported",row.imported).put("opened",row.opened)
+        .toString().toByteArray(Charsets.UTF_8).also{require(it.size<=READING_ARCHIVE_BYTES)}
+}
+private fun decodeReadingArchive(data:ByteArray):PortableReadingVolume {
+    require(data.size<=READING_ARCHIVE_BYTES)
+    val json=org.json.JSONObject(Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(data)).toString())
+    require(json.getString("format")=="lexora-reading-volume-v1")
+    val bookmarks=json.getJSONArray("bookmarks")
+    val notes=json.getJSONArray("notes")
+    val highlights=json.getJSONArray("highlights")
+    require(bookmarks.length()<=262144 && notes.length()<=4096 && highlights.length()<=200)
+    val noteMap=(0 until notes.length()).map{notes.getJSONObject(it).let{n->n.getInt("section") to n.getString("text")}}.toMap()
+    require(noteMap.size==notes.length())
+    return PortableReadingVolume(json.getString("id"),json.getString("title"),json.getString("author"),
+        json.getString("language"),json.getString("sourceDescription"),json.getString("text"),
+        json.getString("sectionDigest"),json.getInt("position"),
+        (0 until bookmarks.length()).map{bookmarks.getInt(it)}.toSet(),noteMap,
+        (0 until highlights.length()).map{highlights.getJSONObject(it).let{n->ReadingHighlight(n.getString("id"),n.getInt("section"),n.getInt("start"),n.getInt("end"),n.getString("quote"),n.getString("note"))}},
+        json.getLong("imported"),json.getLong("opened")).validate()
+}
+private fun exportReadingVolume(context:android.content.Context,id:String):ByteArray {
+    require(java.util.UUID.fromString(id).toString().equals(id,true))
+    val store=context.getSharedPreferences("reader_library",android.content.Context.MODE_PRIVATE)
+    require(id in store.getStringSet("books",emptySet()).orEmpty())
+    val file=java.io.File(java.io.File(context.filesDir,"reading_library"),id)
+    require(file.isFile && file.length() in 1L..262144L)
+    val bytes=file.readBytes();require(bytes.size<=262144)
+    val text=Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+    val sections=archiveReadingSections(text)
+    require(sections.isNotEmpty())
+    val notes=org.json.JSONObject(store.getString(id+":readingNotes","{}") ?: error("Unreadable notes"))
+    val marks=org.json.JSONArray(store.getString(id+":highlights","[]") ?: error("Unreadable highlights"))
+    require(marks.length()<=200 && notes.length()<=4096)
+    return readingArchiveJson(PortableReadingVolume(id,store.getString(id+":title",null) ?: error("Missing title"),
+        store.getString(id+":author","").orEmpty(),store.getString(id+":language","").orEmpty(),
+        store.getString(id+":format","").orEmpty(),text,readingSectionDigest(sections),
+        store.getInt(id+":page",0),store.getStringSet(id+":marks",emptySet()).orEmpty().map{it.toInt()}.toSet(),
+        notes.keys().asSequence().associate{it.toInt() to notes.getString(it)},
+        (0 until marks.length()).map{marks.getJSONObject(it).let{n->ReadingHighlight(n.getString("id"),n.getInt("section"),n.getInt("start"),n.getInt("end"),n.getString("quote"),n.optString("note"))}},
+        store.getLong(id+":imported",0),store.getLong(id+":opened",0)))
+}
+@Synchronized private fun restoreReadingVolume(context:android.content.Context,row:PortableReadingVolume):String {
+    row.validate()
+    val id=java.util.UUID.fromString(row.id).toString()
+    val store=context.getSharedPreferences("reader_library",android.content.Context.MODE_PRIVATE)
+    val ids=store.getStringSet("books",emptySet()).orEmpty().toSet()
+    require(ids.size<100 && ids.none{it.equals(id,true)})
+    val root=java.io.File(context.filesDir,"reading_library")
+    require(root.isDirectory || root.mkdirs())
+    val target=java.io.File(root,id);require(!target.exists())
+    val file=android.util.AtomicFile(target)
+    val output=file.startWrite()
+    try{output.write(row.text.toByteArray(Charsets.UTF_8));file.finishWrite(output)}
+    catch(error:Exception){file.failWrite(output);throw error}
+    val notes=org.json.JSONObject()
+    row.notes.forEach{(index,note)->notes.put(index.toString(),note)}
+    val marks=org.json.JSONArray()
+    row.highlights.forEach{marks.put(org.json.JSONObject().put("id",it.id).put("section",it.section).put("start",it.start).put("end",it.end).put("quote",it.quote).put("note",it.note))}
+    val saved=store.edit().putStringSet("books",ids+id).putString(id+":title",row.title)
+        .putString(id+":author",row.author).putString(id+":language",row.language).putString(id+":format",row.sourceDescription)
+        .putInt(id+":page",row.position).putStringSet(id+":marks",row.bookmarks.map(Int::toString).toSet())
+        .putString(id+":readingNotes",notes.toString()).putString(id+":highlights",marks.toString())
+        .putLong(id+":imported",row.imported).putLong(id+":opened",row.opened).commit()
+    if(!saved){file.delete();error("Library metadata unavailable")}
+    return id
+}
+@Composable
+internal fun ReadingBackupForm(vm:LexiconViewModel,preferred:String,ink:Color) {
+    val context=LocalContext.current
+    val store=remember(context){context.getSharedPreferences("reader_library",android.content.Context.MODE_PRIVATE)}
+    val scope=rememberCoroutineScope()
+    var ids by remember{mutableStateOf(store.getStringSet("books",emptySet()).orEmpty().toSet())}
+    var selected by rememberSaveable{mutableStateOf(preferred.takeIf{it in ids}.orEmpty())}
+    var pending by remember{mutableStateOf<PortableReadingVolume?>(null)}
+    var bytes by remember{mutableStateOf<ByteArray?>(null)}
+    var busy by remember{mutableStateOf(false)}
+    var status by rememberSaveable{mutableStateOf("")}
+    val exporter=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
+        val data=bytes;bytes=null
+        if(uri==null)return@rememberLauncherForActivityResult
+        if(data==null){status="Export interrupted. Start again.";return@rememberLauncherForActivityResult}
+        busy=true
+        scope.launch{
+            val ok=withContext(Dispatchers.IO){runCatching{context.contentResolver.openOutputStream(uri,"wt")?.use{it.write(data)} ?: error("No output stream")}.isSuccess}
+            busy=false;status=if(ok)"Reading volume backup saved." else "Unable to write the backup."
+        }
+    }
+    val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri==null)return@rememberLauncherForActivityResult
+        busy=true;pending=null;status=""
+        scope.launch{
+            pending=withContext(Dispatchers.IO){runCatching{
+                val data=context.contentResolver.openInputStream(uri)?.use{input->
+                    val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192)
+                    while(true){val n=input.read(buffer);if(n<0)break;require(output.size()+n<=READING_ARCHIVE_BYTES);output.write(buffer,0,n)}
+                    output.toByteArray()
+                } ?: error("No readable stream")
+                decodeReadingArchive(data)
+            }.getOrNull()}
+            busy=false
+            if(pending==null)status="The archive is invalid, exceeds its limits, or its section boundaries differ on this device. Nothing was restored."
+        }
+    }
+    Text("Carry a volume and its margins",color=ink,fontFamily=DisplayFontFamily,fontSize=25.sp)
+    ChildParagraph("Back up one saved reading volume at a time, including extracted text, title, author, language, position, bookmarks, highlights and reading notes. Original document layout and translation-desk associations are excluded. Keep the unencrypted file private.",ink)
+    ids.sortedBy{store.getString(it+":title","").orEmpty().lowercase()}.forEach{id->
+        OutlinedButton(enabled=!busy,onClick={selected=id},modifier=Modifier.fillMaxWidth()){
+            Text((if(selected==id)"✓ " else "")+store.getString(id+":title","Untitled volume").orEmpty())
+        }
+    }
+    Button(enabled=!busy && selected in ids,onClick={
+        busy=true;status=""
+        scope.launch{
+            val result=withContext(Dispatchers.IO){runCatching{exportReadingVolume(context,selected)}}
+            busy=false
+            result.onSuccess{data->bytes=data;runCatching{exporter.launch("lexora-reading-volume.json")}.onFailure{bytes=null;status="Could not open the document picker."}}
+                .onFailure{status="This volume could not be exported with all its exact reading anchors."}
+        }
+    },modifier=Modifier.fillMaxWidth()){Text("Export selected volume")}
+    OutlinedButton(enabled=!busy,onClick={runCatching{importer.launch(arrayOf("application/json","text/plain"))}.onFailure{status="Could not open the document picker."}},modifier=Modifier.fillMaxWidth()){Text("Choose reading volume backup")}
+    pending?.let{row->
+        ChildParagraph(row.title+" · "+row.bookmarks.size+" bookmarks · "+row.highlights.size+" highlights · "+row.notes.size+" reading notes",ink)
+        ChildParagraph("Reading position: section "+(row.position+1)+". Existing volumes are never overwritten.",ink)
+        val exists=ids.any{it.equals(row.id,true)}
+        if(exists)ChildParagraph("This volume ID is already on the shelf.",ink)
+        Button(enabled=!busy && !exists && ids.size<100,onClick={
+            busy=true
+            scope.launch{
+                val result=withContext(Dispatchers.IO){runCatching{restoreReadingVolume(context,row)}}
+                busy=false
+                result.onSuccess{id->ids=store.getStringSet("books",emptySet()).orEmpty().toSet();selected=id;pending=null;status="Volume restored with its reading anchors."}
+                    .onFailure{status="Unable to restore the volume. Existing volumes are unchanged."}
+            }
+        },modifier=Modifier.fillMaxWidth()){Text("Restore volume")}
+        TextButton(onClick={pending=null}){Text("Discard backup preview")}
+    }
+    if(busy)androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+    if(status.isNotBlank())ChildParagraph(status,ink)
+    if(selected in ids && !busy)TextButton(onClick={vm.openChild(ChildPage(ChildKind.READING_LIBRARY,selected,2))}){Text("Open selected volume")}
 }

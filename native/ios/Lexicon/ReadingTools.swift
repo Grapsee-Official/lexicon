@@ -5,6 +5,7 @@ import NaturalLanguage
 import PDFKit
 import Vision
 import ZIPFoundation
+import CryptoKit
 
 struct ReadingLanguageHypothesis: Identifiable {
     let code:String
@@ -108,11 +109,14 @@ struct ReadingLibraryForm: View {
 
         static let storage = "lexora.reading-library"
 
-        static func load() -> [Self] {
-            guard let data = UserDefaults.standard.data(forKey: storage),
-                  let books = try? JSONDecoder().decode([Self].self, from: data) else { return [] }
+        static func checkedLoad()throws->[Self]{
+            guard let value=UserDefaults.standard.object(forKey:storage) else{return []}
+            guard let data=value as? Data else{throw CocoaError(.fileReadCorruptFile)}
+            let books=try JSONDecoder().decode([Self].self,from:data)
+            guard books.count<=100,Set(books.map(\.id)).count==books.count else{throw CocoaError(.fileReadCorruptFile)}
             return books
         }
+        static func load()->[Self]{(try? checkedLoad()) ?? []}
 
         static func file(_ id: UUID) throws -> URL {
             let directory = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
@@ -121,6 +125,61 @@ struct ReadingLibraryForm: View {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             return directory.appendingPathComponent(id.uuidString)
         }
+    }
+
+    struct BackupVolumeChoice:Identifiable {
+        let id:String
+        let title:String
+    }
+    static func backupVolumes()throws->[BackupVolumeChoice]{
+        try Book.checkedLoad().map{BackupVolumeChoice(id:$0.id.uuidString,title:$0.title)}.sorted{$0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending}
+    }
+    static func exportVolume(_ id:String)throws->Data{
+        guard let uuid=UUID(uuidString:id),let book=try Book.checkedLoad().first(where:{$0.id==uuid}) else{throw CocoaError(.fileNoSuchFile)}
+        let url=try Book.file(uuid)
+        let handle=try FileHandle(forReadingFrom:url);defer{try? handle.close()}
+        let data=try handle.read(upToCount:262145) ?? Data()
+        guard data.count<=262144,let text=String(data:data,encoding:.utf8),!text.isEmpty else{throw CocoaError(.fileReadCorruptFile)}
+        let sections=archiveReadingSections(text)
+        func millis(_ date:Date?)throws->Int64{
+            guard let date else{return 0}
+            let value=date.timeIntervalSince1970
+            guard value.isFinite,value>=0,value<=253402300799.999 else{throw CocoaError(.fileReadCorruptFile)}
+            return Int64(value*1000)
+        }
+        let row=PortableReadingVolume(format:"lexora-reading-volume-v1",id:id,title:book.title,author:book.author ?? "",
+            language:book.language ?? "",sourceDescription:book.sourceDescription ?? "",text:text,
+            sectionDigest:readingSectionDigest(sections),position:book.position,bookmarks:book.bookmarks.sorted(),
+            notes:(book.sectionNotes ?? [:]).map{PortableReadingNote(section:$0.key,text:$0.value)}.sorted{$0.section<$1.section},
+            highlights:(book.highlights ?? []).map{PortableReadingMark(id:$0.id.uuidString,section:$0.section,start:$0.start,end:$0.end,quote:$0.quote,note:$0.note)},
+            imported:try millis(book.imported),opened:try millis(book.opened))
+        try row.validate()
+        let encoded=try JSONEncoder().encode(row)
+        guard encoded.count<=readingArchiveBytes else{throw CocoaError(.fileWriteOutOfSpace)}
+        return encoded
+    }
+    static func restoreVolume(_ row:PortableReadingVolume)throws->String{
+        try row.validate()
+        guard let uuid=UUID(uuidString:row.id) else{throw CocoaError(.fileReadCorruptFile)}
+        var books=try Book.checkedLoad()
+        guard books.count<100,!books.contains(where:{$0.id==uuid}) else{throw CocoaError(.fileWriteFileExists)}
+        var book=Book(id:uuid,title:row.title)
+        book.author=row.author;book.language=row.language;book.sourceDescription=row.sourceDescription
+        book.position=row.position;book.bookmarks=Set(row.bookmarks)
+        book.sectionNotes=Dictionary(uniqueKeysWithValues:row.notes.map{($0.section,$0.text)})
+        book.highlights=try row.highlights.map{mark in
+            guard let id=UUID(uuidString:mark.id) else{throw CocoaError(.fileReadCorruptFile)}
+            return Highlight(id:id,section:mark.section,start:mark.start,end:mark.end,quote:mark.quote,note:mark.note)
+        }
+        book.imported=row.imported>0 ? Date(timeIntervalSince1970:Double(row.imported)/1000) : nil
+        book.opened=row.opened>0 ? Date(timeIntervalSince1970:Double(row.opened)/1000) : nil
+        books.append(book)
+        let encoded=try JSONEncoder().encode(books)
+        let destination=try Book.file(uuid)
+        guard !FileManager.default.fileExists(atPath:destination.path) else{throw CocoaError(.fileWriteFileExists)}
+        try Data(row.text.utf8).write(to:destination,options:.withoutOverwriting)
+        UserDefaults.standard.set(encoded,forKey:Book.storage)
+        return uuid.uuidString
     }
 
     private var incoming: TranslationManuscript? {
@@ -301,6 +360,7 @@ struct ReadingLibraryForm: View {
                     Button(doc.name) { vm.openChild(ChildPage(kind:.translationStudio,key:doc.id,index:7)) }.buttonStyle(.bordered)
                 }
             }
+            Button("Reading volume backups"){vm.openChild(ChildPage(kind:.settings,index:15))}.buttonStyle(.bordered)
             Text("Reading rooms").font(.lexiconDisplay(22))
             Button("Parallel reading") { vm.openChild(ChildPage(kind:.readingLibrary,index:5)) }.buttonStyle(.bordered)
             Button("Reading preferences") { vm.openChild(ChildPage(kind:.readingLibrary,index:7)) }.buttonStyle(.bordered)
@@ -318,6 +378,7 @@ struct ReadingLibraryForm: View {
         } else if route.index == 2 {
             volumeRecord(book,position:position)
             Button("Highlights and notes") { open(book, index: 6) }
+            Button("Back up this volume"){vm.openChild(ChildPage(kind:.settings,key:book.id.uuidString,index:15))}
             Button("Remove from library", role: .destructive) { confirmRemoval = true }
                 .confirmationDialog("Remove this document?", isPresented: $confirmRemoval, titleVisibility: .visible) {
                     Button("Remove", role: .destructive) { remove(book) }
@@ -567,17 +628,7 @@ struct ReadingLibraryForm: View {
         }
     }
 
-    private func split(_ text: String) -> [String] {
-        text.components(separatedBy: .newlines).flatMap { line -> [String] in
-            var remaining = line[...]
-            var parts: [String] = []
-            while !remaining.isEmpty {
-                parts.append(String(remaining.prefix(1800)))
-                remaining = remaining.dropFirst(1800)
-            }
-            return parts
-        }.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    }
+    private func split(_ text:String)->[String]{archiveReadingSections(text)}
 
     private func keepOriginal(_ manuscript: TranslationManuscript) {
         guard !importing else { return }
@@ -1524,5 +1575,148 @@ struct ManuscriptTextSearch:View {
                 if rows.isEmpty{Text("No matching text in the chosen leaves.").font(.lexiconLong(15))}
             }
         }.foregroundStyle(p.foreground).tint(p.primary)
+    }
+}
+
+
+private let readingArchiveBytes=8*1024*1024
+private func archiveReadingSections(_ text:String)->[String]{
+    text.components(separatedBy:.newlines).flatMap{line->[String] in
+        var remaining=line[...],parts:[String]=[]
+        while !remaining.isEmpty{parts.append(String(remaining.prefix(1800)));remaining=remaining.dropFirst(1800)}
+        return parts
+    }.filter{!$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty}
+}
+private func readingSectionDigest(_ sections:[String])->String{
+    var digest=SHA256()
+    for part in sections{
+        let bytes=Data(part.utf8)
+        digest.update(data:Data((String(bytes.count)+":").utf8));digest.update(data:bytes)
+    }
+    return digest.finalize().map{String(format:"%02x",$0)}.joined()
+}
+struct PortableReadingNote:Codable{
+    let section:Int
+    let text:String
+}
+struct PortableReadingMark:Codable{
+    let id:String
+    let section:Int
+    let start:Int
+    let end:Int
+    let quote:String
+    let note:String
+}
+struct PortableReadingVolume:Codable{
+    let format:String
+    let id:String
+    let title:String
+    let author:String
+    let language:String
+    let sourceDescription:String
+    let text:String
+    let sectionDigest:String
+    let position:Int
+    let bookmarks:[Int]
+    let notes:[PortableReadingNote]
+    let highlights:[PortableReadingMark]
+    let imported:Int64
+    let opened:Int64
+    func validate()throws{
+        guard format=="lexora-reading-volume-v1",UUID(uuidString:id) != nil,
+              !title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,title.utf16.count<=240,author.utf16.count<=160,
+              language.utf16.count<=64,language.range(of:"^[A-Za-z0-9-]*$",options:.regularExpression) != nil,
+              sourceDescription.utf16.count<=1024,
+              ![title,author,text,sourceDescription].contains(where:{$0.contains("\u{0}")}),
+              (1...262144).contains(text.utf8.count),(0...253402300799999).contains(imported),(0...253402300799999).contains(opened)
+        else{throw CocoaError(.fileReadCorruptFile)}
+        let sections=archiveReadingSections(text)
+        guard sections.indices.contains(position),readingSectionDigest(sections)==sectionDigest,
+              bookmarks.allSatisfy({sections.indices.contains($0)}),notes.count<=4096,
+              Set(notes.map(\.section)).count==notes.count,
+              notes.allSatisfy({sections.indices.contains($0.section) && $0.text.utf16.count<=4096 && !$0.text.contains("\u{0}")}),
+              highlights.count<=200,Set(highlights.map{$0.id.lowercased()}).count==highlights.count else{throw CocoaError(.fileReadCorruptFile)}
+        for mark in highlights{
+            guard UUID(uuidString:mark.id) != nil,sections.indices.contains(mark.section),mark.note.utf16.count<=4096,
+                  !mark.note.contains("\u{0}") else{throw CocoaError(.fileReadCorruptFile)}
+            let value=sections[mark.section] as NSString
+            guard mark.start>=0,mark.end>mark.start,mark.end<=value.length,
+                  value.substring(with:NSRange(location:mark.start,length:mark.end-mark.start))==mark.quote else{throw CocoaError(.fileReadCorruptFile)}
+        }
+    }
+}
+private struct ReadingArchiveDocument:FileDocument{
+    static var readableContentTypes:[UTType]{[.json]}
+    var data:Data
+    init(data:Data){self.data=data}
+    init(configuration:ReadConfiguration)throws{
+        guard let data=configuration.file.regularFileContents,data.count<=readingArchiveBytes else{throw CocoaError(.fileReadTooLarge)}
+        self.data=data
+    }
+    func fileWrapper(configuration:WriteConfiguration)throws->FileWrapper{FileWrapper(regularFileWithContents:data)}
+}
+struct ReadingBackupForm:View{
+    @EnvironmentObject private var vm:LexiconViewModel
+    let preferred:String
+    @State private var rows=try? ReadingLibraryForm.backupVolumes()
+    @State private var selected=""
+    @State private var pending:PortableReadingVolume?
+    @State private var busy=false
+    @State private var importing=false
+    @State private var exporting=false
+    @State private var document=ReadingArchiveDocument(data:Data())
+    @State private var status=""
+    var body:some View{
+        VStack(alignment:.leading,spacing:12){
+            Text("Carry a volume and its margins").font(.lexiconDisplay(25))
+            Text("Back up one saved reading volume at a time, including extracted text, title, author, language, position, bookmarks, highlights and reading notes. Original document layout and translation-desk associations are excluded. Keep the unencrypted file private.").font(.lexiconLong(16))
+            if let rows{
+                ForEach(rows){row in
+                    Button((selected==row.id ? "✓ " : "")+row.title){selected=row.id}.buttonStyle(.bordered).disabled(busy)
+                }
+                Button("Export selected volume"){
+                    do{document=ReadingArchiveDocument(data:try ReadingLibraryForm.exportVolume(selected));exporting=true}
+                    catch{status="This volume could not be exported with all its exact reading anchors."}
+                }.buttonStyle(.borderedProminent).disabled(busy || !rows.contains{$0.id==selected})
+                Button("Choose reading volume backup"){importing=true}.buttonStyle(.bordered).disabled(busy)
+                if let pending{
+                    Text("\(pending.title) · \(pending.bookmarks.count) bookmarks · \(pending.highlights.count) highlights · \(pending.notes.count) reading notes").font(.lexiconLong(15))
+                    Text("Reading position: section \(pending.position+1). Existing volumes are never overwritten.").font(.lexiconLong(15))
+                    let exists=rows.contains{$0.id.caseInsensitiveCompare(pending.id) == .orderedSame}
+                    if exists{Text("This volume ID is already on the shelf.").font(.lexiconLong(15))}
+                    Button("Restore volume"){
+                        do{selected=try ReadingLibraryForm.restoreVolume(pending);self.rows=try ReadingLibraryForm.backupVolumes();self.pending=nil;status="Volume restored with its reading anchors."}
+                        catch{status="Unable to restore the volume. Existing volumes are unchanged."}
+                    }.buttonStyle(.borderedProminent).disabled(busy || exists || rows.count>=100)
+                    Button("Discard backup preview"){self.pending=nil}
+                }
+                if rows.contains(where:{$0.id==selected}){Button("Open selected volume"){vm.openChild(ChildPage(kind:.readingLibrary,key:selected,index:2))}}
+            }else{Text("The reading shelf metadata is unreadable. Nothing has been overwritten.").font(.lexiconLong(15))}
+            if busy{ProgressView("Reading archive…")}
+            if !status.isEmpty{Text(status).font(.lexiconLong(14))}
+        }
+        .onAppear{if selected.isEmpty,let rows,rows.contains(where:{$0.id==preferred}){selected=preferred}}
+        .fileExporter(isPresented:$exporting,document:document,contentType:.json,defaultFilename:"lexora-reading-volume.json"){result in
+            document=ReadingArchiveDocument(data:Data())
+            switch result{case .success:status="Reading volume backup saved.";case .failure:status="Unable to write the backup."}
+        }
+        .fileImporter(isPresented:$importing,allowedContentTypes:[.json,.plainText]){result in
+            guard case .success(let url)=result else{return}
+            pending=nil;busy=true;status=""
+            DispatchQueue.global(qos:.userInitiated).async{
+                let access=url.startAccessingSecurityScopedResource();defer{if access{url.stopAccessingSecurityScopedResource()}}
+                let loaded=try? {()->PortableReadingVolume in
+                    let handle=try FileHandle(forReadingFrom:url);defer{try? handle.close()}
+                    var data=Data()
+                    while let chunk=try handle.read(upToCount:8192),!chunk.isEmpty{
+                        guard chunk.count<=readingArchiveBytes-data.count else{throw CocoaError(.fileReadTooLarge)}
+                        data.append(chunk)
+                    }
+                    let row=try JSONDecoder().decode(PortableReadingVolume.self,from:data)
+                    try row.validate();return row
+                }()
+                DispatchQueue.main.async{busy=false;pending=loaded;if loaded==nil{status="The archive is invalid, exceeds its limits, or its section boundaries differ on this device. Nothing was restored."}}
+            }
+        }
     }
 }

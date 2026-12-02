@@ -785,7 +785,8 @@ private val engravingScenes = mapOf(
     114 to EngravingScene("d",listOf(EngravingPlacement("letter",50f,30f,260f,212f),EngravingPlacement("quotationSlip",322f,18f,239f,223f),EngravingPlacement("bookmarkRibbon",537f,12f,70f,180f))),
     115 to EngravingScene("d",listOf(EngravingPlacement("openBook",53f,50f,298f,189f),EngravingPlacement("magnifier",360f,18f,190f,204f),EngravingPlacement("bookmarkRibbon",541f,6f,72f,177f))),
     116 to EngravingScene("d",listOf(EngravingPlacement("quotationSlip",60f,30f,230f,207f),EngravingPlacement("letter",324f,39f,246f,200f),EngravingPlacement("magnifier",235f,9f,151f,161f))),
-    117 to EngravingScene("d",listOf(EngravingPlacement("letter",78f,25f,230f,208f),EngravingPlacement("quotationSlip",300f,18f,215f,220f),EngravingPlacement("quill",490f,16f,105f,212f)))
+    117 to EngravingScene("d",listOf(EngravingPlacement("letter",78f,25f,230f,208f),EngravingPlacement("quotationSlip",300f,18f,215f,220f),EngravingPlacement("quill",490f,16f,105f,212f))),
+    118 to EngravingScene("d",listOf(EngravingPlacement("openBook",62f,42f,326f,196f),EngravingPlacement("bookmarkRibbon",410f,5f,83f,211f),EngravingPlacement("quotationSlip",480f,65f,121f,173f)))
 )
 private val engravingDay = mapOf("ink" to Color(0xFF554937), "paper" to Color(0xFFE8D9B7), "light" to Color(0xFFF6EDD4), "shade" to Color(0xFFD2C5A8), "leather" to Color(0xFF7D5D4B), "wood" to Color(0xFFAA8259), "sage" to Color(0xFF87977A), "leaf" to Color(0xFF536C51), "gold" to Color(0xFFB99A65), "rose" to Color(0xFFB87567), "sky" to Color(0xFFA6B9B7), "stone" to Color(0xFFC2AC88), "muted" to Color(0xFF8D806A), "flame" to Color(0xFFE1BD77))
 private val engravingNight = mapOf("ink" to Color(0xFF978D7B), "paper" to Color(0xFF726C61), "light" to Color(0xFFD5C69D), "shade" to Color(0xFF253443), "leather" to Color(0xFF513F43), "wood" to Color(0xFF665345), "sage" to Color(0xFF445D53), "leaf" to Color(0xFF6F8C76), "gold" to Color(0xFFBE9A5B), "rose" to Color(0xFF8B5E59), "sky" to Color(0xFF384E62), "stone" to Color(0xFF746E67), "muted" to Color(0xFF6F7774), "flame" to Color(0xFFE9BF76))
@@ -830,7 +831,7 @@ internal fun heritageScene(page: ChildPage): Int = when (page.kind) {
     ChildKind.TEMPLATE_DRAFT -> 85
     ChildKind.HISTORY -> if (page.index == 1) 51 else 105
     ChildKind.ONBOARDING -> when (page.index) { 1 -> 53; 2 -> 54; 3 -> 55; 4 -> 56; 5 -> 57; else -> 52 }
-    ChildKind.SETTINGS -> when (page.index) { 1 -> 60; 2 -> 61; 3 -> 62; 4 -> 63; 5 -> 64; 6 -> 65; 7 -> 66; 8 -> 67; 9 -> 80; 10 -> 81; 11 -> 82; 12 -> 112; 13 -> 113; 14 -> 117; else -> 59 }
+    ChildKind.SETTINGS -> when (page.index) { 1 -> 60; 2 -> 61; 3 -> 62; 4 -> 63; 5 -> 64; 6 -> 65; 7 -> 66; 8 -> 67; 9 -> 80; 10 -> 81; 11 -> 82; 12 -> 112; 13 -> 113; 14 -> 117; 15 -> 118; else -> 59 }
 }
 
 private fun engravingLayers(id:Int):List<EngravingLayer> {

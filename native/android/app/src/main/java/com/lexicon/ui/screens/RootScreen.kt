@@ -464,6 +464,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             12 -> "ill_col_studylist"
             13 -> "ill_hero_books"
             14 -> "ill_tpl_write"
+            15 -> "ill_hero_books"
             else -> "ill_hero_cottage"
         }
         else -> "ill_hero_cottage"
@@ -1022,7 +1023,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     vm.resolveWord(id)?.let { entry -> row(entry.word, "Word profile", true) { vm.openWord(entry) } }
                 } }
             }
-            ChildKind.SETTINGS -> item { SettingsTools(vm, page.index, ink) }
+            ChildKind.SETTINGS -> item { SettingsTools(vm, page.index, ink,page.key) }
             ChildKind.ONBOARDING -> item { WelcomeForm(vm, page.index, ink, accent, card, rule) }
             ChildKind.READING_LIBRARY -> item {
                 when (page.index) {
