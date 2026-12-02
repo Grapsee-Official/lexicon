@@ -1192,7 +1192,7 @@ internal fun WelcomeForm(vm:LexiconViewModel,mode:Int,ink:Color,accent:Color,car
 internal val settingsPageNames = listOf(
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
     "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
-    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup", "Collection Backup", "Writing Backup", "Reading Volume Backup",
+    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup", "Collection Backup", "Writing Backup", "Reading Volume Backup", "Help Article",
 )
 
 @Composable
@@ -1233,6 +1233,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
         13 -> TranslationMotif.bookshelf
         14 -> TranslationMotif.writingDesk
         15 -> TranslationMotif.readingWindow
+        16 -> TranslationMotif.openGuide
         else -> TranslationMotif.quillInk
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1316,6 +1317,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
             13 -> CollectionBackupForm(vm,ink)
             14 -> WritingBackupForm(ink)
             15 -> ReadingBackupForm(vm,key,ink)
+            16 -> HelpArticle(vm,key,ink)
             6 -> {
                 ChildParagraph("Word of the Day · 9:00 AM local time", ink)
                 Button(onClick = {
@@ -2213,6 +2215,26 @@ private fun QuietArtworkControl(vm:LexiconViewModel,quiet:Boolean,ink:Color) {
     ChildParagraph("Shorter shared page illustrations, fewer secondary engravings and no interior paper texture. The countryside palette and original artwork are retained; return to full illustrations at any time.",ink)
 }
 private data class HelpEntry(val topic:String,val question:String,val answer:String,val kind:ChildKind,val index:Int)
+private val helpGuideKeys=listOf("translation","communication","documents","text-selection","writing","reading","languages","offline-storage","study","personal-library","profile","privacy","backup","accessibility","reminders")
+private val helpGuideSteps=listOf(
+    listOf("Select the source and destination languages.","Enter a passage and check whether the device supports the requested translation pair.","Read the result beside the original before copying or keeping it."),
+    listOf("Choose the languages of both participants.","Check the recognized or typed text before accepting a turn.","Keep a named conversation snapshot only when you want it retained."),
+    listOf("Choose an image or a supported document from the acquisition controls.","Review the extracted text and correct recognition errors.","Keep the reviewed text in the library, or send it to the translation tools."),
+    listOf("Select text with the host application's native selection controls.","Choose Lexicon where the operating system makes the action available, or share the selection.","Review the result; copy it back if the host does not permit replacement."),
+    listOf("Open a draft or enter text in an editorial tool.","Review recorded alternatives and supported checks one at a time.","Keep only edits you accept; save the resulting draft separately."),
+    listOf("Open a kept volume from the library.","Search inside the volume or use a bookmark to return to a section.","Use parallel reading for aligned pairs and review generated translations before accepting them."),
+    listOf("Open the language directory and choose a language.","Check the installed catalogue coverage and recorded entries.","Choose a preferred translation direction without assuming every word has an equivalent."),
+    listOf("Inspect available catalogue resources and local storage.","Select a trusted staged catalogue folder with its database and metadata.","Wait for integrity verification before using the newly installed catalogue."),
+    listOf("Choose a study list or create one from kept entries.","Recall the meaning before revealing the recorded answer.","Record your own recall rating and return for the next scheduled review."),
+    listOf("Create a named collection or open an existing one.","Add references to words, phrases or notes.","Remove a reference without deleting the underlying record; restore notebook records before collection links."),
+    listOf("Open the local profile.","Set your preferred languages and personal details.","Export portable backups separately before moving to another device."),
+    listOf("Open Privacy and data control.","Choose independently whether to record recent searches or viewed words.","Review deletion actions and keep only the history you want."),
+    listOf("Choose the backup page for the records you want to transfer.","Export the archive to a private location; these archives are not encrypted.","Review the import contents before restoring, and restore linked records in the appropriate order."),
+    listOf("Choose your reading size, spacing and appearance preferences.","Enable Quiet illustrations for a less decorated reading surface.","Use system accessibility settings for additional display and assistive controls."),
+    listOf("Choose a daily study goal and practice days.","Set the local reminder time in Notifications.","Allow system notification permission; exact delivery depends on the operating system.")
+)
+private val helpGuideRelated=listOf(listOf(6,2),listOf(0,11),listOf(5,0),listOf(0,11),listOf(9,5),listOf(2,13),listOf(7,0),listOf(6,12),listOf(14,9),listOf(12,8),listOf(6,12),listOf(12,10),listOf(9,11),listOf(5,10),listOf(8,13))
+internal fun helpArticleTitle(key:String):String=helpEntries.getOrNull(helpGuideKeys.indexOf(key))?.topic ?: "The librarian's guide"
 private val helpEntries=listOf(
     HelpEntry("Translation","How do I translate a sentence?","Choose Translation Studio, then the passage translator. Dictionary results are recorded equivalents, not generated sentences. The system translator requires a supported installed language pair.",ChildKind.TRANSLATION_STUDIO,9),
     HelpEntry("Communication","Can I keep a conversation?","Open the correspondence archive from the conversation translator and keep a named snapshot. Review speech transcription and translation before sending or saving.",ChildKind.CONVERSATION,0),
@@ -2234,18 +2256,13 @@ private val helpEntries=listOf(
 private fun HelpLibrary(vm:LexiconViewModel,ink:Color) {
     val context=LocalContext.current
     var query by rememberSaveable{mutableStateOf("")}
-    var expanded by rememberSaveable{mutableStateOf("")}
     var message by rememberSaveable{mutableStateOf("")}
     Text("The librarian's guide",color=ink,fontFamily=DisplayFontFamily,fontSize=25.sp)
-    OutlinedTextField(query,{query=it.take(160);expanded=""},label={Text("Search help topics")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(query,{query=it.take(160)},label={Text("Search help topics")},singleLine=true,modifier=Modifier.fillMaxWidth())
     val rows=helpEntries.filter{item->listOf(item.topic,item.question,item.answer).any{it.contains(query.trim(),true)}}
     if(rows.isEmpty())ChildParagraph("No matching guide. Try a shorter phrase.",ink)
     rows.forEach{item->
-        OutlinedButton(onClick={expanded=if(expanded==item.question)"" else item.question},modifier=Modifier.fillMaxWidth()){Text(item.question)}
-        if(expanded==item.question){
-            ChildParagraph(item.answer,ink)
-            TextButton(onClick={vm.openChild(ChildPage(item.kind,index=item.index))}){Text("Open "+item.topic.lowercase()+" tools")}
-        }
+        OutlinedButton(onClick={vm.openChild(ChildPage(ChildKind.SETTINGS,key=helpGuideKeys[helpEntries.indexOf(item)],index=16))},modifier=Modifier.fillMaxWidth()){Text(item.question)}
     }
     TextButton(onClick={
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/Grapsee-Official/lexicon/issues"))) }
@@ -2253,4 +2270,20 @@ private fun HelpLibrary(vm:LexiconViewModel,ink:Color) {
     }){Text("Project issue tracker")}
     ChildParagraph("The issue tracker is public. Do not attach private manuscripts, notes, or personal conversation text.",ink)
     if(message.isNotBlank())ChildParagraph(message,ink)
+}
+
+@Composable
+private fun HelpArticle(vm:LexiconViewModel,key:String,ink:Color){
+    val n=helpGuideKeys.indexOf(key)
+    val item=helpEntries.getOrNull(n)
+    if(item==null){ChildParagraph("This guide is unavailable. Return to Help & About.",ink);return}
+    Text(item.question,color=ink,fontFamily=DisplayFontFamily,fontSize=25.sp)
+    ChildParagraph(item.answer,ink)
+    Text("How to proceed",color=ink,fontFamily=DisplayFontFamily,fontSize=20.sp)
+    helpGuideSteps[n].forEachIndexed{index,step->ChildParagraph((index+1).toString()+". "+step,ink)}
+    OutlinedButton(onClick={vm.openChild(ChildPage(item.kind,index=item.index))},modifier=Modifier.fillMaxWidth()){Text("Open "+item.topic.lowercase()+" tools")}
+    Text("Related guides",color=ink,fontFamily=DisplayFontFamily,fontSize=20.sp)
+    helpGuideRelated[n].forEach{related->
+        TextButton(onClick={vm.openChild(ChildPage(ChildKind.SETTINGS,key=helpGuideKeys[related],index=16))}){Text(helpEntries[related].question)}
+    }
 }

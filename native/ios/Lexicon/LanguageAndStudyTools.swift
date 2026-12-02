@@ -1237,7 +1237,7 @@ struct WelcomeForm:View {
 let settingsPageNames = [
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
     "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
-    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup", "Collection Backup", "Writing Backup", "Reading Volume Backup",
+    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup", "Collection Backup", "Writing Backup", "Reading Volume Backup", "Help Article",
 ]
 
 struct SettingsTools: View {
@@ -1271,6 +1271,7 @@ struct SettingsTools: View {
         case 13: return .bookshelf
         case 14: return .writingDesk
         case 15: return .readingWindow
+        case 16: return .openGuide
         default: return .quillInk
         }
     }
@@ -1364,6 +1365,7 @@ struct SettingsTools: View {
             case 13: CollectionBackupForm()
             case 14: WritingBackupForm()
             case 15: ReadingBackupForm(preferred:key)
+            case 16: HelpArticle(key:key)
             case 6:
                 Text("Word of the Day · 9:00 AM local time").font(.lexiconLong(16))
                 Button(reminders ? "Turn off daily reminder" : "Turn on daily reminder") {
@@ -2486,6 +2488,29 @@ private struct HelpEntry:Identifiable {
     let index:Int
     var id:String{question}
 }
+private let helpGuideKeys=["translation","communication","documents","text-selection","writing","reading","languages","offline-storage","study","personal-library","profile","privacy","backup","accessibility","reminders"]
+private let helpGuideSteps:[[String]]=[
+    ["Select the source and destination languages.","Enter a passage and check whether the device supports the requested translation pair.","Read the result beside the original before copying or keeping it."],
+    ["Choose the languages of both participants.","Check the recognized or typed text before accepting a turn.","Keep a named conversation snapshot only when you want it retained."],
+    ["Choose an image or a supported document from the acquisition controls.","Review the extracted text and correct recognition errors.","Keep the reviewed text in the library, or send it to the translation tools."],
+    ["Select text with the host application's native selection controls.","Choose Lexicon where the operating system makes the action available, or share the selection.","Review the result; copy it back if the host does not permit replacement."],
+    ["Open a draft or enter text in an editorial tool.","Review recorded alternatives and supported checks one at a time.","Keep only edits you accept; save the resulting draft separately."],
+    ["Open a kept volume from the library.","Search inside the volume or use a bookmark to return to a section.","Use parallel reading for aligned pairs and review generated translations before accepting them."],
+    ["Open the language directory and choose a language.","Check the installed catalogue coverage and recorded entries.","Choose a preferred translation direction without assuming every word has an equivalent."],
+    ["Inspect available catalogue resources and local storage.","Select a trusted staged catalogue folder with its database and metadata.","Wait for integrity verification before using the newly installed catalogue."],
+    ["Choose a study list or create one from kept entries.","Recall the meaning before revealing the recorded answer.","Record your own recall rating and return for the next scheduled review."],
+    ["Create a named collection or open an existing one.","Add references to words, phrases or notes.","Remove a reference without deleting the underlying record; restore notebook records before collection links."],
+    ["Open the local profile.","Set your preferred languages and personal details.","Export portable backups separately before moving to another device."],
+    ["Open Privacy and data control.","Choose independently whether to record recent searches or viewed words.","Review deletion actions and keep only the history you want."],
+    ["Choose the backup page for the records you want to transfer.","Export the archive to a private location; these archives are not encrypted.","Review the import contents before restoring, and restore linked records in the appropriate order."],
+    ["Choose your reading size, spacing and appearance preferences.","Enable Quiet illustrations for a less decorated reading surface.","Use system accessibility settings for additional display and assistive controls."],
+    ["Choose a daily study goal and practice days.","Set the local reminder time in Notifications.","Allow system notification permission; exact delivery depends on the operating system."]
+]
+private let helpGuideRelated=[[6,2],[0,11],[5,0],[0,11],[9,5],[2,13],[7,0],[6,12],[14,9],[12,8],[6,12],[12,10],[9,11],[5,10],[8,13]]
+func helpArticleTitle(_ key:String)->String{
+    guard let n=helpGuideKeys.firstIndex(of:key) else{return "The librarian's guide"}
+    return helpEntries[n].topic
+}
 private let helpEntries:[HelpEntry]=[
     HelpEntry(topic:"Translation",question:"How do I translate a sentence?",answer:"Choose Translation Studio, then the passage translator. Dictionary results are recorded equivalents, not generated sentences. The system translator requires a supported installed language pair.",kind:.translationStudio,index:9),
     HelpEntry(topic:"Communication",question:"Can I keep a conversation?",answer:"Open the correspondence archive from the conversation translator and keep a named snapshot. Review speech transcription and translation before sending or saving.",kind:.conversation,index:0),
@@ -2506,23 +2531,43 @@ private let helpEntries:[HelpEntry]=[
 private struct HelpLibrary:View {
     @EnvironmentObject private var vm:LexiconViewModel
     @State private var query=""
-    @State private var expanded=""
     var body:some View {
         VStack(alignment:.leading,spacing:8){
             Text("The librarian's guide").font(.lexiconDisplay(25))
-            TextField("Search help topics",text:Binding(get:{query},set:{query=boundedEditorText($0,limit:160);expanded=""})).textFieldStyle(.roundedBorder)
+            TextField("Search help topics",text:Binding(get:{query},set:{query=boundedEditorText($0,limit:160)})).textFieldStyle(.roundedBorder)
             let term=query.trimmingCharacters(in:.whitespacesAndNewlines)
             let rows=helpEntries.filter{item in term.isEmpty || [item.topic,item.question,item.answer].contains{ $0.localizedCaseInsensitiveContains(term) }}
             if rows.isEmpty{Text("No matching guide. Try a shorter phrase.").font(.lexiconLong(15))}
             ForEach(rows){item in
-                Button(item.question){expanded=expanded==item.question ? "" : item.question}.buttonStyle(.bordered)
-                if expanded==item.question {
-                    Text(item.answer).font(.lexiconLong(15))
-                    Button("Open "+item.topic.lowercased()+" tools"){vm.openChild(ChildPage(kind:item.kind,index:item.index))}
+                if let n=helpEntries.firstIndex(where:{$0.id==item.id}){
+                    Button(item.question){vm.openChild(ChildPage(kind:.settings,key:helpGuideKeys[n],index:16))}.buttonStyle(.bordered)
                 }
             }
             if let url=URL(string:"https://github.com/Grapsee-Official/lexicon/issues"){Link("Project issue tracker",destination:url)}
             Text("The issue tracker is public. Do not attach private manuscripts, notes, or personal conversation text.").font(.lexiconLong(14))
+        }
+    }
+}
+
+private struct HelpArticle:View {
+    @EnvironmentObject private var vm:LexiconViewModel
+    let key:String
+    var body:some View {
+        VStack(alignment:.leading,spacing:12){
+            if let n=helpGuideKeys.firstIndex(of:key){
+                let item=helpEntries[n]
+                Text(item.question).font(.lexiconDisplay(25))
+                Text(item.answer).font(.lexiconLong(15))
+                Text("How to proceed").font(.lexiconDisplay(20))
+                ForEach(helpGuideSteps[n].indices,id:\.self){index in
+                    Text(String(index+1)+". "+helpGuideSteps[n][index]).font(.lexiconLong(15))
+                }
+                Button("Open "+item.topic.lowercased()+" tools"){vm.openChild(ChildPage(kind:item.kind,index:item.index))}.buttonStyle(.bordered)
+                Text("Related guides").font(.lexiconDisplay(20))
+                ForEach(helpGuideRelated[n],id:\.self){related in
+                    Button(helpEntries[related].question){vm.openChild(ChildPage(kind:.settings,key:helpGuideKeys[related],index:16))}.buttonStyle(.bordered)
+                }
+            }else{Text("This guide is unavailable. Return to Help & About.").font(.lexiconLong(15))}
         }
     }
 }

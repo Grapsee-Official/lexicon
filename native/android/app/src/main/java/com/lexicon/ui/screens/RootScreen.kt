@@ -271,7 +271,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.TEMPLATE -> template?.title ?: "Template"
         ChildKind.TEMPLATE_DRAFT -> "Write from template"
         ChildKind.HISTORY -> if (page.index == 1) "Activity History" else "Search history"
-        ChildKind.SETTINGS -> settingsPageNames.getOrElse(page.index) { "Settings" }
+        ChildKind.SETTINGS -> if(page.index==16) helpArticleTitle(page.key) else settingsPageNames.getOrElse(page.index) { "Settings" }
         ChildKind.ONBOARDING -> when (page.index) {
             1 -> "Native Language"
             2 -> "Language Selection"

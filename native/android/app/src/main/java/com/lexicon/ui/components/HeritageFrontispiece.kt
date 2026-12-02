@@ -786,7 +786,22 @@ private val engravingScenes = mapOf(
     115 to EngravingScene("d",listOf(EngravingPlacement("openBook",53f,50f,298f,189f),EngravingPlacement("magnifier",360f,18f,190f,204f),EngravingPlacement("bookmarkRibbon",541f,6f,72f,177f))),
     116 to EngravingScene("d",listOf(EngravingPlacement("quotationSlip",60f,30f,230f,207f),EngravingPlacement("letter",324f,39f,246f,200f),EngravingPlacement("magnifier",235f,9f,151f,161f))),
     117 to EngravingScene("d",listOf(EngravingPlacement("letter",78f,25f,230f,208f),EngravingPlacement("quotationSlip",300f,18f,215f,220f),EngravingPlacement("quill",490f,16f,105f,212f))),
-    118 to EngravingScene("d",listOf(EngravingPlacement("openBook",62f,42f,326f,196f),EngravingPlacement("bookmarkRibbon",410f,5f,83f,211f),EngravingPlacement("quotationSlip",480f,65f,121f,173f)))
+    118 to EngravingScene("d",listOf(EngravingPlacement("openBook",62f,42f,326f,196f),EngravingPlacement("bookmarkRibbon",410f,5f,83f,211f),EngravingPlacement("quotationSlip",480f,65f,121f,173f))),
+    119 to EngravingScene("d",listOf(EngravingPlacement("letter",62f,36f,276f,205f),EngravingPlacement("quill",350f,15f,142f,225f),EngravingPlacement("bookIndex",488f,73f,119f,164f))),
+    120 to EngravingScene("w",listOf(EngravingPlacement("letterBox",62f,36f,276f,205f),EngravingPlacement("paperFan",350f,15f,142f,225f),EngravingPlacement("wax",488f,73f,119f,164f))),
+    121 to EngravingScene("d",listOf(EngravingPlacement("camera",62f,36f,276f,205f),EngravingPlacement("folio",350f,15f,142f,225f),EngravingPlacement("magnifier",488f,73f,119f,164f))),
+    122 to EngravingScene("d",listOf(EngravingPlacement("quotationSlip",62f,36f,276f,205f),EngravingPlacement("spectacles",350f,15f,142f,225f),EngravingPlacement("bookmarkRibbon",488f,73f,119f,164f))),
+    123 to EngravingScene("w",listOf(EngravingPlacement("inkwell",62f,36f,276f,205f),EngravingPlacement("quill",350f,15f,142f,225f),EngravingPlacement("paperFan",488f,73f,119f,164f))),
+    124 to EngravingScene("w",listOf(EngravingPlacement("openBook",62f,36f,276f,205f),EngravingPlacement("tea",350f,15f,142f,225f),EngravingPlacement("spectacles",488f,73f,119f,164f))),
+    125 to EngravingScene("a",listOf(EngravingPlacement("globe",62f,36f,276f,205f),EngravingPlacement("map",350f,15f,142f,225f),EngravingPlacement("bookIndex",488f,73f,119f,164f))),
+    126 to EngravingScene("a",listOf(EngravingPlacement("cabinet",62f,36f,276f,205f),EngravingPlacement("boundBook",350f,15f,142f,225f),EngravingPlacement("key",488f,73f,119f,164f))),
+    127 to EngravingScene("d",listOf(EngravingPlacement("cardPacket",62f,36f,276f,205f),EngravingPlacement("hourglass",350f,15f,142f,225f),EngravingPlacement("ledger",488f,73f,119f,164f))),
+    128 to EngravingScene("a",listOf(EngravingPlacement("shelf",62f,36f,276f,205f),EngravingPlacement("bookmarkRibbon",350f,15f,142f,225f),EngravingPlacement("flowers",488f,73f,119f,164f))),
+    129 to EngravingScene("g",listOf(EngravingPlacement("crest",62f,36f,276f,205f),EngravingPlacement("fern",350f,15f,142f,225f),EngravingPlacement("letter",488f,73f,119f,164f))),
+    130 to EngravingScene("a",listOf(EngravingPlacement("lock",62f,36f,276f,205f),EngravingPlacement("key",350f,15f,142f,225f),EngravingPlacement("folio",488f,73f,119f,164f))),
+    131 to EngravingScene("a",listOf(EngravingPlacement("chest",62f,36f,276f,205f),EngravingPlacement("libraryStamp",350f,15f,142f,225f),EngravingPlacement("ledger",488f,73f,119f,164f))),
+    132 to EngravingScene("w",listOf(EngravingPlacement("spectacles",62f,36f,276f,205f),EngravingPlacement("openBook",350f,15f,142f,225f),EngravingPlacement("lantern",488f,73f,119f,164f))),
+    133 to EngravingScene("g",listOf(EngravingPlacement("calendar",62f,36f,276f,205f),EngravingPlacement("bell",350f,15f,142f,225f),EngravingPlacement("botanicalTwin",488f,73f,119f,164f)))
 )
 private val engravingDay = mapOf("ink" to Color(0xFF554937), "paper" to Color(0xFFE8D9B7), "light" to Color(0xFFF6EDD4), "shade" to Color(0xFFD2C5A8), "leather" to Color(0xFF7D5D4B), "wood" to Color(0xFFAA8259), "sage" to Color(0xFF87977A), "leaf" to Color(0xFF536C51), "gold" to Color(0xFFB99A65), "rose" to Color(0xFFB87567), "sky" to Color(0xFFA6B9B7), "stone" to Color(0xFFC2AC88), "muted" to Color(0xFF8D806A), "flame" to Color(0xFFE1BD77))
 private val engravingNight = mapOf("ink" to Color(0xFF978D7B), "paper" to Color(0xFF726C61), "light" to Color(0xFFD5C69D), "shade" to Color(0xFF253443), "leather" to Color(0xFF513F43), "wood" to Color(0xFF665345), "sage" to Color(0xFF445D53), "leaf" to Color(0xFF6F8C76), "gold" to Color(0xFFBE9A5B), "rose" to Color(0xFF8B5E59), "sky" to Color(0xFF384E62), "stone" to Color(0xFF746E67), "muted" to Color(0xFF6F7774), "flame" to Color(0xFFE9BF76))
@@ -831,7 +846,7 @@ internal fun heritageScene(page: ChildPage): Int = when (page.kind) {
     ChildKind.TEMPLATE_DRAFT -> 85
     ChildKind.HISTORY -> if (page.index == 1) 51 else 105
     ChildKind.ONBOARDING -> when (page.index) { 1 -> 53; 2 -> 54; 3 -> 55; 4 -> 56; 5 -> 57; else -> 52 }
-    ChildKind.SETTINGS -> when (page.index) { 1 -> 60; 2 -> 61; 3 -> 62; 4 -> 63; 5 -> 64; 6 -> 65; 7 -> 66; 8 -> 67; 9 -> 80; 10 -> 81; 11 -> 82; 12 -> 112; 13 -> 113; 14 -> 117; 15 -> 118; else -> 59 }
+    ChildKind.SETTINGS -> when (page.index) { 1 -> 60; 2 -> 61; 3 -> 62; 4 -> 63; 5 -> 64; 6 -> 65; 7 -> 66; 8 -> 67; 9 -> 80; 10 -> 81; 11 -> 82; 12 -> 112; 13 -> 113; 14 -> 117; 15 -> 118; 16 -> when(page.key){"translation" -> 119; "communication" -> 120; "documents" -> 121; "text-selection" -> 122; "writing" -> 123; "reading" -> 124; "languages" -> 125; "offline-storage" -> 126; "study" -> 127; "personal-library" -> 128; "profile" -> 129; "privacy" -> 130; "backup" -> 131; "accessibility" -> 132; "reminders" -> 133; else -> 67}; else -> 59 }
 }
 
 private fun engravingLayers(id:Int):List<EngravingLayer> {

@@ -370,7 +370,7 @@ private struct ChildReadingScreen: View {
         case .template: return template?.title ?? "Template"
         case .templateDraft: return "Write from template"
         case .history: return page.index == 1 ? "Activity History" : "Search history"
-        case .settings: return settingsPageNames.indices.contains(page.index) ? settingsPageNames[page.index] : "Settings"
+        case .settings: return page.index==16 ? helpArticleTitle(page.key) : (settingsPageNames.indices.contains(page.index) ? settingsPageNames[page.index] : "Settings")
         case .onboarding:
             switch page.index {
             case 1: return "Native Language"
