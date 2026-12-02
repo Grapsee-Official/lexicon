@@ -1831,8 +1831,8 @@ internal fun TextHandoffForm(vm: LexiconViewModel, word: WordEntry, translation:
         }) { Text("Replace") } },dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
 }
 
-private enum class TranslationMotif {
-    conversation, voice, capture, review, importBook, reader, notes, archive, selection, inbox, returnLetter;
+internal enum class TranslationMotif {
+    conversation, voice, capture, review, importBook, reader, notes, archive, selection, inbox, returnLetter, writingDesk, bookshelf, boundVolume, readingWindow, proof, clarity;
 
     fun strokes(): List<List<Offset>> = when (this) {
         conversation -> listOf(
@@ -1925,11 +1925,57 @@ private enum class TranslationMotif {
             listOf(Offset(163f, 83f), Offset(163f, 52f), Offset(154f, 40f), Offset(137f, 40f)),
             listOf(Offset(148f, 29f), Offset(137f, 40f), Offset(148f, 51f))
         )
+        writingDesk -> listOf(
+            listOf(Offset(25f, 89f), Offset(190f, 89f), Offset(190f, 98f), Offset(25f, 98f), Offset(25f, 89f)),
+            listOf(Offset(40f, 98f), Offset(40f, 113f)),
+            listOf(Offset(175f, 98f), Offset(175f, 113f)),
+            listOf(Offset(57f, 62f), Offset(126f, 62f), Offset(126f, 89f), Offset(57f, 89f), Offset(57f, 62f)),
+            listOf(Offset(137f, 69f), Offset(164f, 69f), Offset(164f, 89f), Offset(137f, 89f), Offset(137f, 69f)),
+            listOf(Offset(152f, 69f), Offset(161f, 44f), Offset(184f, 25f), Offset(178f, 46f), Offset(152f, 69f))
+        )
+        bookshelf -> listOf(
+            listOf(Offset(34f, 25f), Offset(179f, 25f), Offset(179f, 103f), Offset(34f, 103f), Offset(34f, 25f)),
+            listOf(Offset(34f, 65f), Offset(179f, 65f)),
+            listOf(Offset(48f, 32f), Offset(64f, 32f), Offset(64f, 65f), Offset(48f, 65f), Offset(48f, 32f)),
+            listOf(Offset(72f, 40f), Offset(88f, 40f), Offset(88f, 65f), Offset(72f, 65f), Offset(72f, 40f)),
+            listOf(Offset(101f, 35f), Offset(117f, 35f), Offset(117f, 65f), Offset(101f, 65f), Offset(101f, 35f)),
+            listOf(Offset(58f, 76f), Offset(153f, 76f), Offset(153f, 91f), Offset(58f, 91f), Offset(58f, 76f))
+        )
+        boundVolume -> listOf(
+            listOf(Offset(55f, 24f), Offset(157f, 24f), Offset(157f, 103f), Offset(55f, 103f), Offset(55f, 24f)),
+            listOf(Offset(70f, 24f), Offset(70f, 103f)),
+            listOf(Offset(85f, 43f), Offset(140f, 43f), Offset(140f, 77f), Offset(85f, 77f), Offset(85f, 43f)),
+            listOf(Offset(96f, 55f), Offset(129f, 55f)),
+            listOf(Offset(96f, 65f), Offset(122f, 65f))
+        )
+        readingWindow -> listOf(
+            listOf(Offset(57f, 100f), Offset(57f, 52f), Offset(64f, 34f), Offset(82f, 22f), Offset(107f, 18f), Offset(132f, 22f), Offset(150f, 34f), Offset(157f, 52f), Offset(157f, 100f), Offset(57f, 100f)),
+            listOf(Offset(107f, 18f), Offset(107f, 100f)),
+            listOf(Offset(57f, 61f), Offset(157f, 61f)),
+            listOf(Offset(48f, 101f), Offset(166f, 101f)),
+            listOf(Offset(69f, 92f), Offset(82f, 78f), Offset(100f, 90f)),
+            listOf(Offset(116f, 92f), Offset(135f, 79f), Offset(148f, 88f))
+        )
+        proof -> listOf(
+            listOf(Offset(50f, 23f), Offset(142f, 23f), Offset(142f, 104f), Offset(50f, 104f), Offset(50f, 23f)),
+            listOf(Offset(65f, 42f), Offset(121f, 42f)),
+            listOf(Offset(65f, 57f), Offset(102f, 57f)),
+            listOf(Offset(65f, 73f), Offset(116f, 73f)),
+            listOf(Offset(65f, 89f), Offset(103f, 89f)),
+            listOf(Offset(118f, 81f), Offset(133f, 94f), Offset(166f, 57f))
+        )
+        clarity -> listOf(
+            listOf(Offset(45f, 31f), Offset(171f, 31f), Offset(171f, 97f), Offset(45f, 97f), Offset(45f, 31f)),
+            listOf(Offset(62f, 46f), Offset(153f, 46f)),
+            listOf(Offset(62f, 60f), Offset(133f, 60f)),
+            listOf(Offset(62f, 74f), Offset(111f, 74f)),
+            listOf(Offset(62f, 88f), Offset(85f, 88f))
+        )
     }
 }
 
 @Composable
-private fun TranslationWorkshopArtwork(motif: TranslationMotif, accent: Color, paper: Color) {
+internal fun TranslationWorkshopArtwork(motif: TranslationMotif, accent: Color, paper: Color) {
     val strokes = remember(motif) { motif.strokes() }
     Canvas(Modifier.fillMaxWidth().height(84.dp)) {
         val scale = minOf(size.width / 216f, size.height / 128f)

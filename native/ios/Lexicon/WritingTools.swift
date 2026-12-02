@@ -56,6 +56,7 @@ struct WritingDraftForm: View {
         if !available { Text("This saved manuscript is unavailable. Return to the writing room.").font(.lexiconLong(16)) }
         else {
             VStack(alignment:.leading,spacing:12) {
+                TranslationWorkshopArtwork(motif: .notes)
                 Text("AN OPEN MANUSCRIPT").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
                 Text(dirty ? "Unsaved changes · Save your manuscript before leaving the desk." : "Saved manuscript").font(.lexiconLong(14))
                 languageMenu
@@ -293,6 +294,7 @@ struct WritingRevisionForm: View {
         let all = marks
         let preview = editorialPreview(session.original,marks:all,accepted:session.accepted)
         VStack(alignment:.leading,spacing:12) {
+            TranslationWorkshopArtwork(motif: page.index == 1 ? .inbox : page.index == 2 ? .proof : .clarity)
             Text(page.index == 1 ? "THE EDITOR'S CORRESPONDENCE" : page.index == 2 ? "MARGINAL CORRECTIONS" : "THE CLEARER EXPRESSION")
                 .font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text(editorialPurpose(page.index)).font(.lexiconLong(15))
@@ -445,6 +447,7 @@ struct GuidedWritingForm: View {
     private var output: String { mode == 4 && !session.title.isEmpty ? "Subject: " + session.title + "\n\n" + session.draft : session.draft }
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
+            TranslationWorkshopArtwork(motif: mode == 4 ? .returnLetter : mode == 5 ? .inbox : .readingWindow)
             Text(mode == 4 ? "THE CORRESPONDENCE TABLE" : mode == 5 ? "THE PERSONAL LETTER" : "THE STORYTELLER'S WINDOW").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Picker("Intention",selection:$session.kind) {
                 ForEach(correspondenceKinds(mode),id:\.self) { Text($0).tag($0) }
@@ -663,6 +666,7 @@ struct WritingStudioDesk: View {
     }
     var body: some View {
         VStack(alignment:.leading,spacing:13) {
+            TranslationWorkshopArtwork(motif: .writingDesk)
             Text("THE LITERARY WRITING ROOM").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
             Text("A place for your own words").font(.lexiconDisplay(26))
             Text("Begin with a thought, a letter or a scene. Keep your voice; use the dictionary and editorial tools only when you need them.").font(.lexiconLong(16))

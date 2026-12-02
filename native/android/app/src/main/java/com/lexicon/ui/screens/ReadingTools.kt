@@ -166,6 +166,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
         when (route.index) {
             0 -> {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TranslationWorkshopArtwork(TranslationMotif.bookshelf, accent, card)
                     Text("THE PERSONAL LIBRARY",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.4.sp)
                     Text("Volumes waiting to be opened",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
                     ChildParagraph("Return to your own books, revisit a marked passage, or bring a new manuscript into your library.",ink)
@@ -208,6 +209,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
             }
             1 -> {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TranslationWorkshopArtwork(TranslationMotif.importBook, accent, card)
                     Text("THE ACQUISITION SHELF",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                     Text("Bring a volume into the library",color = ink,fontFamily = DisplayFontFamily,fontSize = 25.sp)
                     ChildParagraph("Choose a UTF-8 plain-text book or manuscript, up to 256 KiB. Lexora keeps a local copy; the original file is not edited.",ink)
@@ -243,6 +245,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                     BookPassageNotes(vm, id, volumeTitle, sections, store, ink, accent, card, rule, bookLanguage)
                 } else if (route.index == 2) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TranslationWorkshopArtwork(TranslationMotif.boundVolume, accent, card)
                         Text("THE VOLUME RECORD",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         ChildParagraph(author.ifBlank { "Author not recorded" },ink)
                         ChildParagraph((languages.firstOrNull { it.code == bookLanguage }?.name ?: "Language not specified") + " · UTF-8 text",ink)
@@ -417,6 +420,7 @@ internal fun PassageForm(vm: LexiconViewModel, initial: String, ink: Color, acce
     val visible = filtered.take(shown)
     val entries = remember(visible,source,state.catalogInfo) { visible.map { token -> token to vm.translationEntries(token,name(source)).take(5) } }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(TranslationMotif.selection, accent, card)
         Text("READING BETWEEN THE LINES",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         ChildParagraph("Keep the original passage while exploring its recorded words and possible meanings. No contextual interpretation is invented.",ink)
         StudioLanguagePicker("Passage language",name(source) ?: "Not specified",languages,"Not specified",ink,accent) { source = it; submitted = ""; shown = 10 }
@@ -490,6 +494,7 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
     val source = original.lineSequence().filter { it.isNotBlank() }.toList()
     val target = translation.lineSequence().filter { it.isNotBlank() }.toList()
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(TranslationMotif.reader, accent, card)
         Text("TWO LEAVES OF THE SAME BOOK",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         if (!reading) {
             ChildParagraph("Bring two existing versions of a text. Each non-empty line on the first leaf must correspond to a line on the second. Lexora does not automatically translate or align them.",ink)
@@ -556,6 +561,7 @@ internal fun ReaderPreferencesForm(ink: Color,accent:Color,card:Color,rule:Color
     val paper = when(theme) { "Daylight" -> Color(0xFFF3EBDD); "Moonlight" -> Color(0xFF1A1F28); else -> card }
     val readerInk = when(theme) { "Daylight" -> Color(0xFF31462F); "Moonlight" -> Color(0xFFF3EBDD); else -> ink }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(TranslationMotif.readingWindow, accent, card)
         Text("BESIDE THE READING WINDOW",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.4.sp)
         Text("Make the page your own",color = ink,fontFamily = DisplayFontFamily,fontSize = 25.sp)
         ChildParagraph("Choose the type, spacing and light that suit the books you read. These preferences apply to your personal-library reader, not the entire application.",ink)
@@ -624,6 +630,7 @@ private fun BookPassageNotes(vm: LexiconViewModel, id: String, title: String, se
         store.edit().putString(key, json.toString()).apply()
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        TranslationWorkshopArtwork(TranslationMotif.notes, accent, card)
         Text("THE READER'S JOURNAL",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         Text("Highlighted passages",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
         OutlinedTextField(search,{ search = it.take(160) },label = { Text("Find a highlight") },singleLine = true,modifier = Modifier.fillMaxWidth())

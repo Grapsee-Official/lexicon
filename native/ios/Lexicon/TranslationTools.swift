@@ -2063,8 +2063,8 @@ struct TextHandoffForm: View {
     }
 }
 
-private enum TranslationMotif {
-    case conversation, voice, capture, review, importBook, reader, notes, archive, selection, inbox, returnLetter
+enum TranslationMotif {
+    case conversation, voice, capture, review, importBook, reader, notes, archive, selection, inbox, returnLetter, writingDesk, bookshelf, boundVolume, readingWindow, proof, clarity
 
     var strokes: [[CGPoint]] {
         switch self {
@@ -2169,11 +2169,63 @@ private enum TranslationMotif {
                 [CGPoint(x: 163, y: 83), CGPoint(x: 163, y: 52), CGPoint(x: 154, y: 40), CGPoint(x: 137, y: 40)],
                 [CGPoint(x: 148, y: 29), CGPoint(x: 137, y: 40), CGPoint(x: 148, y: 51)]
             ]
+        case .writingDesk:
+            return [
+                [CGPoint(x: 25, y: 89), CGPoint(x: 190, y: 89), CGPoint(x: 190, y: 98), CGPoint(x: 25, y: 98), CGPoint(x: 25, y: 89)],
+                [CGPoint(x: 40, y: 98), CGPoint(x: 40, y: 113)],
+                [CGPoint(x: 175, y: 98), CGPoint(x: 175, y: 113)],
+                [CGPoint(x: 57, y: 62), CGPoint(x: 126, y: 62), CGPoint(x: 126, y: 89), CGPoint(x: 57, y: 89), CGPoint(x: 57, y: 62)],
+                [CGPoint(x: 137, y: 69), CGPoint(x: 164, y: 69), CGPoint(x: 164, y: 89), CGPoint(x: 137, y: 89), CGPoint(x: 137, y: 69)],
+                [CGPoint(x: 152, y: 69), CGPoint(x: 161, y: 44), CGPoint(x: 184, y: 25), CGPoint(x: 178, y: 46), CGPoint(x: 152, y: 69)]
+            ]
+        case .bookshelf:
+            return [
+                [CGPoint(x: 34, y: 25), CGPoint(x: 179, y: 25), CGPoint(x: 179, y: 103), CGPoint(x: 34, y: 103), CGPoint(x: 34, y: 25)],
+                [CGPoint(x: 34, y: 65), CGPoint(x: 179, y: 65)],
+                [CGPoint(x: 48, y: 32), CGPoint(x: 64, y: 32), CGPoint(x: 64, y: 65), CGPoint(x: 48, y: 65), CGPoint(x: 48, y: 32)],
+                [CGPoint(x: 72, y: 40), CGPoint(x: 88, y: 40), CGPoint(x: 88, y: 65), CGPoint(x: 72, y: 65), CGPoint(x: 72, y: 40)],
+                [CGPoint(x: 101, y: 35), CGPoint(x: 117, y: 35), CGPoint(x: 117, y: 65), CGPoint(x: 101, y: 65), CGPoint(x: 101, y: 35)],
+                [CGPoint(x: 58, y: 76), CGPoint(x: 153, y: 76), CGPoint(x: 153, y: 91), CGPoint(x: 58, y: 91), CGPoint(x: 58, y: 76)]
+            ]
+        case .boundVolume:
+            return [
+                [CGPoint(x: 55, y: 24), CGPoint(x: 157, y: 24), CGPoint(x: 157, y: 103), CGPoint(x: 55, y: 103), CGPoint(x: 55, y: 24)],
+                [CGPoint(x: 70, y: 24), CGPoint(x: 70, y: 103)],
+                [CGPoint(x: 85, y: 43), CGPoint(x: 140, y: 43), CGPoint(x: 140, y: 77), CGPoint(x: 85, y: 77), CGPoint(x: 85, y: 43)],
+                [CGPoint(x: 96, y: 55), CGPoint(x: 129, y: 55)],
+                [CGPoint(x: 96, y: 65), CGPoint(x: 122, y: 65)]
+            ]
+        case .readingWindow:
+            return [
+                [CGPoint(x: 57, y: 100), CGPoint(x: 57, y: 52), CGPoint(x: 64, y: 34), CGPoint(x: 82, y: 22), CGPoint(x: 107, y: 18), CGPoint(x: 132, y: 22), CGPoint(x: 150, y: 34), CGPoint(x: 157, y: 52), CGPoint(x: 157, y: 100), CGPoint(x: 57, y: 100)],
+                [CGPoint(x: 107, y: 18), CGPoint(x: 107, y: 100)],
+                [CGPoint(x: 57, y: 61), CGPoint(x: 157, y: 61)],
+                [CGPoint(x: 48, y: 101), CGPoint(x: 166, y: 101)],
+                [CGPoint(x: 69, y: 92), CGPoint(x: 82, y: 78), CGPoint(x: 100, y: 90)],
+                [CGPoint(x: 116, y: 92), CGPoint(x: 135, y: 79), CGPoint(x: 148, y: 88)]
+            ]
+        case .proof:
+            return [
+                [CGPoint(x: 50, y: 23), CGPoint(x: 142, y: 23), CGPoint(x: 142, y: 104), CGPoint(x: 50, y: 104), CGPoint(x: 50, y: 23)],
+                [CGPoint(x: 65, y: 42), CGPoint(x: 121, y: 42)],
+                [CGPoint(x: 65, y: 57), CGPoint(x: 102, y: 57)],
+                [CGPoint(x: 65, y: 73), CGPoint(x: 116, y: 73)],
+                [CGPoint(x: 65, y: 89), CGPoint(x: 103, y: 89)],
+                [CGPoint(x: 118, y: 81), CGPoint(x: 133, y: 94), CGPoint(x: 166, y: 57)]
+            ]
+        case .clarity:
+            return [
+                [CGPoint(x: 45, y: 31), CGPoint(x: 171, y: 31), CGPoint(x: 171, y: 97), CGPoint(x: 45, y: 97), CGPoint(x: 45, y: 31)],
+                [CGPoint(x: 62, y: 46), CGPoint(x: 153, y: 46)],
+                [CGPoint(x: 62, y: 60), CGPoint(x: 133, y: 60)],
+                [CGPoint(x: 62, y: 74), CGPoint(x: 111, y: 74)],
+                [CGPoint(x: 62, y: 88), CGPoint(x: 85, y: 88)]
+            ]
         }
     }
 }
 
-private struct TranslationWorkshopArtwork: View {
+struct TranslationWorkshopArtwork: View {
     @Environment(\.colorScheme) private var scheme
     let motif: TranslationMotif
 

@@ -139,6 +139,7 @@ struct ReadingLibraryForm: View {
     }
     private var acquisitionShelf: some View {
         VStack(alignment:.leading,spacing:12) {
+            TranslationWorkshopArtwork(motif: .importBook)
             Text("THE ACQUISITION SHELF").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text("Bring a volume into the library").font(.lexiconDisplay(25))
             Text("Choose a UTF-8 plain-text book or manuscript, up to 256 KiB. Lexora keeps a local copy; the original file is not edited.").font(.lexiconLong(16))
@@ -175,6 +176,7 @@ struct ReadingLibraryForm: View {
             return $0.title.localizedStandardCompare($1.title) == .orderedAscending
         }
         return VStack(alignment:.leading,spacing:12) {
+            TranslationWorkshopArtwork(motif: .bookshelf)
             Text("THE PERSONAL LIBRARY").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
             Text("Volumes waiting to be opened").font(.lexiconDisplay(26))
             Text("Return to your own books, revisit a marked passage, or bring a new manuscript into your library.").font(.lexiconLong(16))
@@ -303,6 +305,7 @@ struct ReadingLibraryForm: View {
 
     private func volumeRecord(_ book: Book,position: Int) -> some View {
         VStack(alignment:.leading,spacing:10) {
+            TranslationWorkshopArtwork(motif: .boundVolume)
             Text("THE VOLUME RECORD").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text(book.author.flatMap { $0.isEmpty ? nil : $0 } ?? "Author not recorded").font(.lexiconLong(16))
             Text((languages.first { $0.code == book.language }?.name ?? "Language not specified") + " · UTF-8 text").font(.lexiconBody(13))
@@ -381,6 +384,7 @@ struct ReadingLibraryForm: View {
             highlightSearch.isEmpty || $0.quote.localizedCaseInsensitiveContains(highlightSearch) || $0.note.localizedCaseInsensitiveContains(highlightSearch)
         }
         return VStack(alignment:.leading,spacing:10) {
+            TranslationWorkshopArtwork(motif: .notes)
             Text("THE READER'S JOURNAL").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text("Highlighted passages").font(.lexiconDisplay(23))
             TextField("Find a highlight",text:$highlightSearch).textFieldStyle(.roundedBorder)
@@ -630,6 +634,7 @@ struct PassageForm: View {
         let tokens = passageTerms(submitted,code:source)
         let visible = tokens.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
         VStack(alignment:.leading,spacing:12) {
+            TranslationWorkshopArtwork(motif: .selection)
             Text("READING BETWEEN THE LINES").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text("Keep the original passage while exploring its recorded words and possible meanings. No contextual interpretation is invented.").font(.lexiconLong(16))
             languagePicker("Passage language",$source)
@@ -720,6 +725,7 @@ struct ParallelReadingForm: View {
     private var target: [String] { paragraphs(session.translation) }
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
+            TranslationWorkshopArtwork(motif: .reader)
             Text("TWO LEAVES OF THE SAME BOOK").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             if !session.reading { preparation }
             else if source.indices.contains(session.index),target.indices.contains(session.index) { pairedLeaves }
@@ -822,6 +828,7 @@ struct ReaderPreferencesForm: View {
     var body: some View {
         let colors = readerColors(readerTheme,fallbackInk:p.foreground,fallbackPaper:p.card)
         VStack(alignment:.leading,spacing:12) {
+            TranslationWorkshopArtwork(motif: .readingWindow)
             Text("BESIDE THE READING WINDOW").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
             Text("Make the page your own").font(.lexiconDisplay(25))
             Text("Choose the type, spacing and light that suit the books you read. These preferences apply to your personal-library reader, not the entire application.").font(.lexiconLong(16))

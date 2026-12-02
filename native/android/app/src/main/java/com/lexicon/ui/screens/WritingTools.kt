@@ -105,6 +105,7 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
         if (text.isNotBlank()) vm.openChild(ChildPage(ChildKind.WRITING_STUDIO,key = text,index = index,sourceCode = language))
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(TranslationMotif.notes, accent, card)
         Text("AN OPEN MANUSCRIPT",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         ChildParagraph(if (dirty) "Unsaved changes · Save your manuscript before leaving the desk." else "Saved manuscript",ink)
         StudioLanguagePicker("Writing language",languages.firstOrNull { it.code == language }?.name ?: "Unspecified",languages,"",ink,accent) { language = it }
@@ -279,6 +280,7 @@ internal fun WritingRevisionForm(vm: LexiconViewModel, page: ChildPage, ink: Col
         status = ""
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(when (page.index) { 1 -> TranslationMotif.inbox; 2 -> TranslationMotif.proof; else -> TranslationMotif.clarity }, accent, card)
         Text(when(page.index) { 1 -> "THE EDITOR'S CORRESPONDENCE"; 2 -> "MARGINAL CORRECTIONS"; else -> "THE CLEARER EXPRESSION" },
             color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         ChildParagraph(editorialPurpose(page.index),ink)
@@ -317,7 +319,7 @@ internal fun WritingRevisionForm(vm: LexiconViewModel, page: ChildPage, ink: Col
                     if (mark.id in accepted || mark.id in rejected) {
                         Text(if (mark.id in accepted) "Accepted" else "Declined",color = accent)
                         TextButton(onClick = { accepted = ArrayList(accepted.filterNot { it == mark.id }); rejected = ArrayList(rejected.filterNot { it == mark.id }) }) { Text("Reconsider") }
-                    } else Row {
+                    } else Column {
                         TextButton(onClick = { decide(mark,true) }) { Text("Accept") }
                         TextButton(onClick = { decide(mark,false) }) { Text("Decline") }
                     }
@@ -414,6 +416,7 @@ internal fun GuidedWritingForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
         else -> if (mode == 6) "Give the scene a place, a character and a change that matters." else "Acknowledge the reader, answer the actual question and state your next step."
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TranslationWorkshopArtwork(when (mode) { 4 -> TranslationMotif.returnLetter; 5 -> TranslationMotif.inbox; else -> TranslationMotif.readingWindow }, accent, card)
         Text(when(mode) { 4 -> "THE CORRESPONDENCE TABLE"; 5 -> "THE PERSONAL LETTER"; else -> "THE STORYTELLER'S WINDOW" },color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         StudioLanguagePicker("Intention",kind,correspondenceKinds(mode).map { StudioLanguage(it,it) },"",ink,accent) { kind = it; checks = arrayListOf() }
         ChildParagraph(prompt,ink)
@@ -568,6 +571,7 @@ internal fun WritingStudioDesk(vm: LexiconViewModel, ink: Color, accent: Color, 
     }
     fun open(index: Int) = vm.openChild(ChildPage(ChildKind.WRITING_STUDIO,index = index))
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        TranslationWorkshopArtwork(TranslationMotif.writingDesk, accent, card)
         Text("THE LITERARY WRITING ROOM",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.4.sp)
         Text("A place for your own words",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
         ChildParagraph("Begin with a thought, a letter or a scene. Keep your voice; use the dictionary and editorial tools only when you need them.",ink)
