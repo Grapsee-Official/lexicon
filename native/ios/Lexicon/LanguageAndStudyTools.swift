@@ -8,7 +8,7 @@ struct LanguagePairForm: View {
     @AppStorage("lexora.pair.source") private var savedSource = "en"
     @AppStorage("lexora.pair.sourceName") private var savedSourceName = "English"
     @AppStorage("lexora.pair.target") private var savedTarget = ""
-    @AppStorage("lexora.pair.native") private var native = "en"
+    @AppStorage("lexora.pair.native") private var native = UserDefaults.standard.string(forKey:"lexora.profile.language") ?? "en"
     @AppStorage("lexora.pair.preferredPairs") private var encoded = ""
     let initialSource: String?
     @State private var source = ""

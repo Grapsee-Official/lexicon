@@ -23,6 +23,16 @@ struct MoreScreen: View {
     @EnvironmentObject private var theme: LexiconThemeState
     @Environment(\.colorScheme) private var scheme
     @AppStorage("lexora.profile.name") private var profileName = ""
+    @AppStorage("lexora.profile.interests") private var interests = ""
+    private var shortcuts:[SettingsRowSpec] {
+        let chosen = Set(interests.split(separator:"|").map(String.init))
+        let all:[(String,SettingsRowSpec)] = [("Reading",SettingsRowSpec(icon:"books.vertical",label:"Reading Library",value:"Books",action:{ vm.openChild(ChildPage(kind:.readingLibrary,index:0)) })),
+            ("Writing",SettingsRowSpec(icon:"pencil.and.outline",label:"Writing Studio",value:"Drafts",action:{ vm.openChild(ChildPage(kind:.writingStudio,index:0)) })),
+            ("Translation",SettingsRowSpec(icon:"character.bubble",label:"Translation Studio",value:"Local words",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:0)) })),
+            ("Communication",SettingsRowSpec(icon:"bubble.left.and.bubble.right",label:"Conversation Translator",value:"",action:{ vm.openChild(ChildPage(kind:.conversation,index:0)) })),
+            ("Study",SettingsRowSpec(icon:"list.bullet",label:"Personal study plan",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:3)) }))]
+        return all.filter { chosen.contains($0.0) }.map { $0.1 }
+    }
     @State private var infoKey: String? = nil
     @State private var reminderScheduled = false
     @State private var reminderAllowed = false
@@ -41,6 +51,7 @@ struct MoreScreen: View {
                     SettingsRowSpec(icon: "person.crop.circle", label: "Profile", value: "On device",
                                     action: { vm.openChild(ChildPage(kind: .onboarding, index: 5)) }),
                 ])
+                if !shortcuts.isEmpty { SettingsGroup(title:"Your favourite corners",rows:shortcuts) }
                 SettingsGroup(title: "Appearance", rows: [
                     SettingsRowSpec(
                         icon: isDark ? "moon" : "sun.max",
@@ -65,47 +76,40 @@ struct MoreScreen: View {
                     ),
                 ])
 
-                SettingsGroup(title: "Reading", rows: [
-                    SettingsRowSpec(icon: "books.vertical", label: "Reading Library", value: "Books & documents",
-                                    action: { vm.openChild(ChildPage(kind: .readingLibrary)) }),
-                ])
-                SettingsGroup(title: "Writing", rows: [
-                    SettingsRowSpec(icon: "pencil.and.outline", label: "Writing Studio", value: "Drafts",
-                                    action: { vm.openChild(ChildPage(kind: .writingStudio)) }),
-                ])
-                SettingsGroup(title: "Dictionary", rows: [
-                    SettingsRowSpec(
-                        icon: "bubble.left.and.bubble.right",
-                        label: "Conversation Translator",
-                        value: "Offline words",
-                        action: { vm.openChild(ChildPage(kind: .conversation)) }
-                    ),
-                    SettingsRowSpec(
-                        icon: "character.bubble",
-                        label: "Translation Studio",
-                        value: "Offline",
-                        action: { vm.openChild(ChildPage(kind: .translationStudio)) }
-                    ),
-                    SettingsRowSpec(
-                        icon: "globe",
-                        label: "Language pairs",
-                        value: "Browse",
-                        action: { vm.openChild(ChildPage(kind: .languages)) }
-                    ),
-                    SettingsRowSpec(
-                        icon: "externaldrive",
-                        label: "Storage",
-                        value: "On device",
-                        action: { infoKey = "storage" }
-                    ),
-                    SettingsRowSpec(
-                        icon: "arrow.down.circle",
-                        label: "Offline language library",
-                        value: vm.catalogLoading ? "Checking" : vm.catalogInfo.map { "\($0.languages.count) languages" } ?? "Starter only",
-                        action: { vm.openChild(ChildPage(kind: .languages)) }
-                    ),
+                SettingsGroup(title:"The reading room",rows:[
+                    SettingsRowSpec(icon:"books.vertical",label:"Reading Library",value:"Books",action:{ vm.openChild(ChildPage(kind:.readingLibrary,index:0)) }),
+                    SettingsRowSpec(icon:"textformat.size",label:"Reading preferences",value:"Typography",action:{ vm.openChild(ChildPage(kind:.readingLibrary,index:7)) })
                 ])
 
+                SettingsGroup(title:"The writing desk",rows:[
+                    SettingsRowSpec(icon:"pencil.and.outline",label:"Writing Studio",value:"Drafts",action:{ vm.openChild(ChildPage(kind:.writingStudio,index:0)) })
+                ])
+
+                SettingsGroup(title:"The correspondence room",rows:[
+                    SettingsRowSpec(icon:"character.bubble",label:"Translation Studio",value:"Local words",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:0)) }),
+                    SettingsRowSpec(icon:"bubble.left.and.bubble.right",label:"Conversation Translator",value:"",action:{ vm.openChild(ChildPage(kind:.conversation,index:0)) }),
+                    SettingsRowSpec(icon:"mic",label:"Voice interpreter",value:"",action:{ vm.openChild(ChildPage(kind:.conversation,index:1)) }),
+                    SettingsRowSpec(icon:"text.viewfinder",label:"Selected Text Companion",value:"",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:5)) }),
+                    SettingsRowSpec(icon:"camera",label:"Camera & scan",value:"",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:1)) })
+                ])
+
+                SettingsGroup(title:"The language atlas",rows:[
+                    SettingsRowSpec(icon:"globe",label:"Language Explorer",value:"",action:{ vm.openChild(ChildPage(kind:.languages,index:0)) }),
+                    SettingsRowSpec(icon:"arrow.left.arrow.right",label:"Preferred pairs",value:"",action:{ vm.openChild(ChildPage(kind:.languages,index:1)) }),
+                    SettingsRowSpec(icon:"quote.bubble",label:"Phrases & idioms",value:"",action:{ vm.openChild(ChildPage(kind:.idiom,index:0)) }),
+                    SettingsRowSpec(icon:"arrow.down.circle",label:"Offline library",value:"",action:{ vm.openChild(ChildPage(kind:.languages,index:2)) })
+                ])
+
+                SettingsGroup(title:"The scholar's study",rows:[
+                    SettingsRowSpec(icon:"calendar",label:"Learning goals",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:1)) }),
+                    SettingsRowSpec(icon:"chart.bar",label:"Learning progress",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:2)) }),
+                    SettingsRowSpec(icon:"list.bullet",label:"Personal study plan",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:3)) })
+                ])
+
+                SettingsGroup(title:"Your personal shelves",rows:[
+                    SettingsRowSpec(icon:"books.vertical",label:"Personal collections",value:"",action:{ vm.openChild(ChildPage(kind:.collection,index:1)) }),
+                    SettingsRowSpec(icon:"clock",label:"Activity journal",value:"",action:{ vm.openChild(ChildPage(kind:.history,index:1)) })
+                ])
                 SettingsGroup(title: "Privacy & Data", rows: [
                     SettingsRowSpec(
                         icon: "doc.text",
@@ -125,8 +129,8 @@ struct MoreScreen: View {
                     SettingsRowSpec(
                         icon: "info.circle",
                         label: "About Lexora",
-                        value: "v1.0.0",
-                        action: { infoKey = "about" }
+                        value: "",
+                        action: { vm.openChild(ChildPage(kind:.settings,index:8)) }
                     ),
                     SettingsRowSpec(
                         icon: "doc.text",
@@ -301,7 +305,7 @@ struct MoreScreen: View {
                 Text(profileName.isEmpty ? "Curious Soul" : profileName)
                     .font(.lexiconDisplay(18, weight: .semibold))
                     .foregroundStyle(lexiconPalette(scheme).foreground)
-                Text("Lexora Companion · since 2026")
+                Text("Your private literary companion")
                     .font(.lexiconBody(12))
                     .foregroundStyle(lexiconPalette(scheme).mutedForeground)
                 HStack(spacing: 16) {

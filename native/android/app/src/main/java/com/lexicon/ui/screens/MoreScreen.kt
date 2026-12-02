@@ -169,6 +169,13 @@ fun MoreScreen(viewModel: LexiconViewModel) {
             )
         }
 
+        val interests = context.getSharedPreferences("personal_profile",android.content.Context.MODE_PRIVATE).getStringSet("interests",emptySet()).orEmpty()
+        val shortcuts = listOf(Triple("Reading","Reading Library",ChildPage(ChildKind.READING_LIBRARY,index = 0)),Triple("Writing","Writing Studio",ChildPage(ChildKind.WRITING_STUDIO,index = 0)),Triple("Translation","Translation Studio",ChildPage(ChildKind.TRANSLATION_STUDIO,index = 0)),Triple("Communication","Conversation Translator",ChildPage(ChildKind.CONVERSATION,index = 0)),Triple("Study","Personal study plan",ChildPage(ChildKind.STUDY_LIST,index = 3))).filter { it.first in interests }
+        if (shortcuts.isNotEmpty()) item(key = "chosen-interests") {
+            SettingsGroup(title = "Your favourite corners") {
+                shortcuts.forEachIndexed { index, item -> SettingsRow(Icons.Outlined.Info,item.second,item.second,"",{ viewModel.openChild(item.third) },isLast = index == shortcuts.lastIndex) }
+            }
+        }
         // === Appearance ===
         item(key = "your-lexora") {
             SettingsGroup(title = "Your Lexora") {
@@ -207,62 +214,52 @@ fun MoreScreen(viewModel: LexiconViewModel) {
             }
         }
 
-        // === Dictionary ===
-        item(key = "dictionary") {
-            SettingsGroup(title = "Reading") {
-                SettingsRow(icon = Icons.Outlined.Info, iconLabel = "Reading Library", label = "Reading Library",
-                    value = "Books & documents", onClick = { viewModel.openChild(ChildPage(ChildKind.READING_LIBRARY)) }, isLast = true)
-            }
-            SettingsGroup(title = "Writing") {
-                SettingsRow(
-                    icon = Icons.Outlined.Info,
-                    iconLabel = "Writing Studio",
-                    label = "Writing Studio",
-                    value = "Drafts",
-                    onClick = { viewModel.openChild(ChildPage(ChildKind.WRITING_STUDIO)) },
-                    isLast = true,
-                )
-            }
-            SettingsGroup(title = "Dictionary") {
-                SettingsRow(
-                    icon = Icons.Outlined.Language,
-                    iconLabel = "Conversation Translator",
-                    label = "Conversation Translator",
-                    value = "Offline words",
-                    onClick = { viewModel.openChild(ChildPage(ChildKind.CONVERSATION)) },
-                )
-                SettingsRow(
-                    icon = Icons.Outlined.Language,
-                    iconLabel = "Translation Studio",
-                    label = "Translation Studio",
-                    value = "Offline",
-                    onClick = { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO)) },
-                )
-                SettingsRow(
-                    icon = Icons.Outlined.Language,
-                    iconLabel = "Language pairs",
-                    label = "Language pairs",
-                    value = "Browse",
-                    onClick = { viewModel.openChild(ChildPage(ChildKind.LANGUAGES)) },
-                )
-                SettingsRow(
-                    icon = Icons.Outlined.Storage,
-                    iconLabel = "Storage",
-                    label = "Storage",
-                    value = "On device",
-                    onClick = { infoDialog = "storage" },
-                )
-                SettingsRow(
-                    icon = Icons.Outlined.Download,
-                    iconLabel = "Offline language library",
-                    label = "Offline language library",
-                    value = if (state.catalogLoading) "Checking" else state.catalogInfo?.let { it.languages.size.toString() + " languages" } ?: "Starter only",
-                    onClick = { viewModel.openChild(ChildPage(ChildKind.LANGUAGES)) },
-                    isLast = true,
-                )
+        item(key = "literary-room-0") {
+            SettingsGroup(title = "The reading room") {
+                SettingsRow(Icons.Outlined.Description,"Reading Library","Reading Library","Books",{ viewModel.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 0)) },isLast = false)
+                SettingsRow(Icons.Outlined.Description,"Reading preferences","Reading preferences","Typography",{ viewModel.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 7)) },isLast = true)
             }
         }
 
+        item(key = "literary-room-1") {
+            SettingsGroup(title = "The writing desk") {
+                SettingsRow(Icons.Outlined.Description,"Writing Studio","Writing Studio","Drafts",{ viewModel.openChild(ChildPage(ChildKind.WRITING_STUDIO,index = 0)) },isLast = true)
+            }
+        }
+
+        item(key = "literary-room-2") {
+            SettingsGroup(title = "The correspondence room") {
+                SettingsRow(Icons.Outlined.Language,"Translation Studio","Translation Studio","Local words",{ viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 0)) },isLast = false)
+                SettingsRow(Icons.Outlined.Language,"Conversation Translator","Conversation Translator","",{ viewModel.openChild(ChildPage(ChildKind.CONVERSATION,index = 0)) },isLast = false)
+                SettingsRow(Icons.Outlined.Language,"Voice interpreter","Voice interpreter","",{ viewModel.openChild(ChildPage(ChildKind.CONVERSATION,index = 1)) },isLast = false)
+                SettingsRow(Icons.Outlined.Description,"Selected Text Companion","Selected Text Companion","",{ viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 5)) },isLast = false)
+                SettingsRow(Icons.Outlined.Description,"Camera & scan","Camera & scan","",{ viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 1)) },isLast = true)
+            }
+        }
+
+        item(key = "literary-room-3") {
+            SettingsGroup(title = "The language atlas") {
+                SettingsRow(Icons.Outlined.Language,"Language Explorer","Language Explorer","",{ viewModel.openChild(ChildPage(ChildKind.LANGUAGES,index = 0)) },isLast = false)
+                SettingsRow(Icons.Outlined.Language,"Preferred pairs","Preferred pairs","",{ viewModel.openChild(ChildPage(ChildKind.LANGUAGES,index = 1)) },isLast = false)
+                SettingsRow(Icons.Outlined.Description,"Phrases & idioms","Phrases & idioms","",{ viewModel.openChild(ChildPage(ChildKind.IDIOM,index = 0)) },isLast = false)
+                SettingsRow(Icons.Outlined.Download,"Offline library","Offline library","",{ viewModel.openChild(ChildPage(ChildKind.LANGUAGES,index = 2)) },isLast = true)
+            }
+        }
+
+        item(key = "literary-room-4") {
+            SettingsGroup(title = "The scholar's study") {
+                SettingsRow(Icons.Outlined.Description,"Learning goals","Learning goals","",{ viewModel.openChild(ChildPage(ChildKind.STUDY_LIST,index = 1)) },isLast = false)
+                SettingsRow(Icons.Outlined.Description,"Learning progress","Learning progress","",{ viewModel.openChild(ChildPage(ChildKind.STUDY_LIST,index = 2)) },isLast = false)
+                SettingsRow(Icons.Outlined.Description,"Personal study plan","Personal study plan","",{ viewModel.openChild(ChildPage(ChildKind.STUDY_LIST,index = 3)) },isLast = true)
+            }
+        }
+
+        item(key = "literary-room-5") {
+            SettingsGroup(title = "Your personal shelves") {
+                SettingsRow(Icons.Outlined.Description,"Personal collections","Personal collections","",{ viewModel.openChild(ChildPage(ChildKind.COLLECTION,index = 1)) },isLast = false)
+                SettingsRow(Icons.Outlined.Description,"Activity journal","Activity journal","",{ viewModel.openChild(ChildPage(ChildKind.HISTORY,index = 1)) },isLast = true)
+            }
+        }
         // === Privacy & Data ===
         item(key = "privacy") {
             SettingsGroup(title = "Privacy & Data") {
@@ -293,8 +290,8 @@ fun MoreScreen(viewModel: LexiconViewModel) {
                     icon = Icons.Outlined.Info,
                     iconLabel = "About Lexora",
                     label = "About Lexora",
-                    value = "v1.0.0",
-                    onClick = { infoDialog = "about" },
+                    value = "",
+                    onClick = { viewModel.openChild(ChildPage(ChildKind.SETTINGS,index = 8)) },
                 )
                 SettingsRow(
                     icon = Icons.Outlined.Description,
@@ -453,7 +450,7 @@ private fun ProfileHeader(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "Lexora Companion · since 2026",
+                text = "Your private literary companion",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp,
             )

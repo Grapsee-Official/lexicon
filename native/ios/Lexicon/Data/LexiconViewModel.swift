@@ -170,10 +170,17 @@ final class LexiconViewModel: ObservableObject {
     }
 
     init() {
+        let defaults = UserDefaults.standard
+        let existingKeys = [savedKey,recentKey,favoriteKey,viewedKey,notesKey,studyKey,templatesKey,"lexora.profile.name","lexora.profile.language"]
+        let firstLaunch = defaults.object(forKey:"lexora.profile.setupSeen") == nil && !existingKeys.contains { defaults.object(forKey:$0) != nil } && !ProcessInfo.processInfo.arguments.contains("-lexoraTab")
         loadPersisted()
         todayGoalWords = min(50,max(1,UserDefaults.standard.object(forKey:"lexora.learning.daily-goal") as? Int ?? 10))
         loadedStudyDate = todayDate
         applyLaunchArguments()
+        if firstLaunch && route == .home && childPage == nil {
+            defaults.set(true,forKey:"lexora.profile.setupSeen")
+            openChild(ChildPage(kind:.onboarding))
+        }
         loadBundledCatalog()
     }
 

@@ -59,6 +59,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val profile = getSharedPreferences("personal_profile",MODE_PRIVATE)
+        val firstOrdinaryLaunch = savedInstanceState == null && intent.action == Intent.ACTION_MAIN &&
+            !profile.contains("setupSeen") && !profile.contains("name") && !profile.contains("language") &&
+            getSharedPreferences("lexicon_prefs",MODE_PRIVATE).all.isEmpty() &&
+            (!BuildConfig.DEBUG || intent.extras == null)
         viewModel.attachPrefs(applicationContext)
         if (intent.action == Intent.ACTION_PROCESS_TEXT && callingActivity != null) {
             originalProcessCaller = callingActivity
@@ -67,6 +72,10 @@ class MainActivity : ComponentActivity() {
                 !intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
         }
         handleIncomingIntent(intent)
+        if (firstOrdinaryLaunch && viewModel.uiState.value.route == ScreenRoute.HOME && viewModel.uiState.value.childPage == null) {
+            profile.edit().putBoolean("setupSeen",true).apply()
+            viewModel.openChild(ChildPage(ChildKind.ONBOARDING))
+        }
 
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()

@@ -60,7 +60,7 @@ internal fun LanguagePairForm(vm:LexiconViewModel, initialSource:String?, ink: C
     val starter = remember { LexiconData.dictionary.flatMap { LexiconData.translationsFor(it) }.map { it.code }.toSet() + "en" }
     var source by rememberSaveable { mutableStateOf(initialSource ?: preferences.getString("source","en").orEmpty()) }
     var target by rememberSaveable { mutableStateOf(preferences.getString("target","").orEmpty()) }
-    var native by rememberSaveable { mutableStateOf(preferences.getString("native","en").orEmpty()) }
+    var native by rememberSaveable { mutableStateOf(preferences.getString("native",null) ?: context.getSharedPreferences("personal_profile",android.content.Context.MODE_PRIVATE).getString("language","en").orEmpty()) }
     var pairs by rememberSaveable { mutableStateOf(ArrayList(preferences.getString("preferredPairs","").orEmpty().split(",").filter { it.contains(":") }.distinct().take(20))) }
     var status by rememberSaveable { mutableStateOf("") }
     fun name(code:String) = choices.firstOrNull { it.first == code }?.second ?: code
