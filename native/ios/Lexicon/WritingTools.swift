@@ -383,46 +383,169 @@ struct WritingRevisionForm: View {
     }
 }
 
+private func correspondenceKinds(_ mode: Int) -> [String] {
+    if mode == 4 { return ["Reply","Job application","Request","Follow-up"] }
+    if mode == 5 { return ["Message","Caption","Comment","Reply"] }
+    return ["Scene","Poetry","Dialogue","Description"]
+}
+struct GuidedWritingSession: Equatable {
+    var kind: String
+    var draft: String
+    var language: String
+    var showOriginal: Bool
+    var original = ""
+    var source = "en"
+    var title = ""
+    var intention = ""
+    var originalSelection = NSRange(location:0,length:0)
+    var draftSelection = NSRange(location:0,length:0)
+    var id = UUID().uuidString
+    var status = ""
+}
 struct GuidedWritingForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
-    let mode: Int
-    @State private var original = ""
-    @State private var draft = ""
-
+    @Environment(\.colorScheme) private var scheme
+    let route: ChildPage
+    let pageId: UUID
+    @State private var session: GuidedWritingSession
+    @State private var restored = false
+    init(route: ChildPage,pageId: UUID) {
+        self.route = route; self.pageId = pageId
+        _session = State(initialValue:GuidedWritingSession(kind:correspondenceKinds(route.index)[0],
+            draft:boundedEditorText(route.key,limit:16000),language:route.sourceCode ?? "en",showOriginal:route.index == 4))
+    }
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var mode: Int { route.index }
+    private var empty: Bool { session.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
+    private var languages: [StudioLanguage] {
+        let all = (vm.catalogInfo?.languages.map { StudioLanguage(code:$0.code,name:$0.name) } ?? []) +
+            [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code:$0.1,name:$0.0) }
+        var seen = Set<String>()
+        return all.filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
+    }
     private var prompt: String {
-        switch mode {
-        case 4: return "Acknowledge the message, answer its main question, and state a clear next step."
-        case 5: return "Start with one clear thought. Read it aloud to check how it sounds."
-        default: return "Where does the scene take place? What does your character want, and what stands in their way?"
+        switch session.kind {
+        case "Job application": return "Refer to the actual role and request. Mention only experience and availability you can confirm."
+        case "Request": return "State your request, its context and a practical next step."
+        case "Follow-up": return "Refer to the earlier letter and ask a specific question."
+        case "Caption": return "Begin with the moment behind the image."
+        case "Poetry": return "Listen to the rhythm and choose a concrete image."
+        case "Dialogue": return "Give each speaker a reason to speak."
+        case "Description": return "Notice light, texture, scent and sound."
+        default: return mode == 6 ? "Give the scene a place, a character and a change that matters." : "Acknowledge the reader, answer the actual question and state your next step."
         }
     }
-
+    private var output: String { mode == 4 && !session.title.isEmpty ? "Subject: " + session.title + "\n\n" + session.draft : session.draft }
     var body: some View {
-        let empty = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        VStack(alignment: .leading, spacing: 12) {
-            if mode == 4 {
-                TextField("Incoming email", text: $original, axis: .vertical).lineLimit(3...10)
-                    .textFieldStyle(.roundedBorder)
-                    .onChange(of: original) { if $0.count > 16_000 { original = String($0.prefix(16_000)) } }
-                Button("Paste email") {
-                    if let text = UIPasteboard.general.string { original = String(text.prefix(16_000)) }
-                }
+        VStack(alignment:.leading,spacing:12) {
+            Text(mode == 4 ? "THE CORRESPONDENCE TABLE" : mode == 5 ? "THE PERSONAL LETTER" : "THE STORYTELLER'S WINDOW").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Picker("Intention",selection:$session.kind) {
+                ForEach(correspondenceKinds(mode),id:\.self) { Text($0).tag($0) }
+            }.pickerStyle(.menu)
+            Text(prompt).font(.lexiconLong(16))
+            if mode != 6 {
+                if mode == 5 { Button(session.showOriginal ? "Hide original message" : "Read original message") { session.showOriginal.toggle() } }
+                if session.showOriginal { incoming }
             }
-            Text(prompt).font(.lexiconLong(15))
-            TextField(mode == 4 ? "Reply" : mode == 5 ? "Message or caption" : "Scene draft",
-                      text: $draft, axis: .vertical)
-                .lineLimit(6...16)
-                .textFieldStyle(.roundedBorder)
-                .onChange(of: draft) { if $0.count > 16_000 { draft = String($0.prefix(16_000)) } }
-            Button("Continue in Draft Editor") { vm.openChild(ChildPage(kind: .draftEditor, key: draft)) }
-                .buttonStyle(.borderedProminent).disabled(empty)
-            Button("Review tone") { vm.openChild(ChildPage(kind: .writingStudio, key: draft, index: 1)) }.disabled(empty)
-            Button("Copy draft") { UIPasteboard.general.string = draft }.disabled(empty)
-            if mode != 6 && !empty { ShareLink(item: draft) { Label("Share draft", systemImage: "square.and.arrow.up") } }
+            TextField(mode == 6 ? "Scene or idea" : "What must your message say?",text:$session.intention,axis:.vertical)
+                .lineLimit(2...5).textFieldStyle(.roundedBorder)
+                .onChange(of:session.intention) { value in session.intention = boundedEditorText(value,limit:1000) }
+            manuscript
+            actions
+            Text("Nothing is sent automatically. Incoming text and planning fields remain in the current session; only the outgoing draft is saved.").font(.lexiconLong(14))
+            if !session.status.isEmpty { Text(session.status).font(.lexiconLong(14)) }
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .onAppear {
+                guard !restored else { return }
+                if let prior = vm.guidedWritingSession(for:pageId) { session = prior }
+                restored = true
+            }
+            .onChange(of:session) { _ in if restored { persist() } }
+    }
+    private var incoming: some View {
+        paper {
+            Text("The incoming letter").font(.lexiconDisplay(23))
+            languageMenu("Incoming language",$session.source)
+            ScanManuscriptEditor(text:$session.original,selection:$session.originalSelection,ink:UIColor(p.foreground),maxTextUnits:16000,editorLabel:"Original text").frame(minHeight:160)
+            Button("Paste incoming text") { paste(incoming:true) }
+            Button("Understand selected words") { explore(incoming:true) }.buttonStyle(.bordered).disabled(session.original.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            Text("Select a difficult word to find recorded meanings or translations. The original remains separate.").font(.lexiconLong(14))
         }
+    }
+    private var manuscript: some View {
+        VStack(alignment:.leading,spacing:8) {
+            Text(mode == 4 ? "Your reply" : "Your own words").font(.lexiconDisplay(23))
+            languageMenu("Writing language",$session.language)
+            TextField(mode == 4 ? "Subject" : "Title (optional)",text:$session.title).textFieldStyle(.roundedBorder)
+                .onChange(of:session.title) { value in session.title = boundedEditorText(value,limit:160) }
+            paper {
+                ScanManuscriptEditor(text:$session.draft,selection:$session.draftSelection,ink:UIColor(p.foreground),maxTextUnits:16000,editorLabel:"Manuscript",allowsAutocorrection:true).frame(minHeight:240)
+                Text("\(session.draft.utf16.count) / 16,000 text units").font(.lexiconBody(12)).foregroundStyle(p.accent)
+                Button("Paste into manuscript") { paste(incoming:false) }
+                Button("Explore selected expression") { explore(incoming:false) }.buttonStyle(.bordered).disabled(selected(incoming:false).trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            }
+        }
+    }
+    private var actions: some View {
+        VStack(alignment:.leading,spacing:8) {
+            if session.language != "en" { Text("Editorial wording rules currently cover English only.").font(.lexiconLong(14)) }
+            Button("Review tone") { revise(1) }.buttonStyle(.bordered).disabled(empty || session.language != "en")
+            Button("Review punctuation and spacing") { revise(2) }.buttonStyle(.bordered).disabled(empty || session.language != "en")
+            Button("Review clearer wording") { revise(3) }.buttonStyle(.bordered).disabled(empty || session.language != "en")
+            Button("Save manuscript") {
+                let row = DeskDraft(id:session.id,title:session.title.isEmpty ? session.kind : session.title,body:session.draft,language:session.language,updated:Date())
+                session.status = WritingDeskStore.save(row) ? "Saved in your writing desk." : "Unable to save. Check your draft shelf."
+            }.buttonStyle(.borderedProminent).disabled(empty)
+            Button("Open separate manuscript in Draft Editor") {
+                persist(); vm.openChild(ChildPage(kind:.draftEditor,key:session.draft,sourceCode:session.language))
+            }.buttonStyle(.bordered).disabled(empty)
+            Button("Copy draft") { UIPasteboard.general.string = output; session.status = "Draft copied." }.buttonStyle(.bordered).disabled(empty)
+            if !empty { ShareLink(item:output) { Label("Share draft",systemImage:"square.and.arrow.up") }.buttonStyle(.bordered) }
+        }
+    }
+    private func languageMenu(_ label: String,_ value: Binding<String>) -> some View {
+        Menu { ForEach(languages) { item in Button(item.name) { value.wrappedValue = item.code } } } label: {
+            HStack {
+                Text(label + " · " + (languages.first { $0.code == value.wrappedValue }?.name ?? value.wrappedValue)).font(.lexiconDisplay(17))
+                Spacer(); Image(systemName:"chevron.down")
+            }.padding(10).frame(minHeight:44).background(p.background,in:RoundedRectangle(cornerRadius:9))
+        }
+    }
+    private func selected(incoming: Bool) -> String {
+        let value = (incoming ? session.original : session.draft) as NSString
+        let range = incoming ? session.originalSelection : session.draftSelection
+        guard range.location <= value.length,range.length <= value.length-range.location else { return "" }
+        return value.substring(with:range)
+    }
+    private func paste(incoming: Bool) {
+        guard let copied = UIPasteboard.general.string else { return }
+        let value = (incoming ? session.original : session.draft) as NSString
+        let range = incoming ? session.originalSelection : session.draftSelection
+        guard range.location <= value.length,range.length <= value.length-range.location else { return }
+        let next = value.replacingCharacters(in:range,with:copied)
+        guard next.utf16.count <= 16000 else { session.status = "Choose a shorter excerpt. Existing text is unchanged."; return }
+        let position = NSRange(location:range.location+copied.utf16.count,length:0)
+        if incoming { session.original = next; session.originalSelection = position }
+        else { session.draft = next; session.draftSelection = position }
+    }
+    private func explore(incoming: Bool) {
+        let selection = selected(incoming:incoming)
+        let text = selection.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? (incoming ? session.original : session.draft) : selection
+        guard text.utf16.count <= 4096 else { session.status = "Select a shorter excerpt, up to 4,096 text units."; return }
+        persist()
+        vm.openChild(ChildPage(kind:.translationStudio,key:text,index:5,sourceCode:incoming ? session.source : session.language))
+    }
+    private func revise(_ index: Int) {
+        let selection = selected(incoming:false)
+        persist(); vm.openChild(ChildPage(kind:.writingStudio,key:selection.isEmpty ? session.draft : selection,index:index,sourceCode:session.language))
+    }
+    private func persist() { vm.rememberGuidedWritingSession(session,for:pageId) }
+    private func paper<Content:View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment:.leading,spacing:8,content:content).padding(12).frame(maxWidth:.infinity,alignment:.leading)
+            .background(p.card,in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
     }
 }
-
 
 struct DeskDraft: Codable, Identifiable {
     let id: String

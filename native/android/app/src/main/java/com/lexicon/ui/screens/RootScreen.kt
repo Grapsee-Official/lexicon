@@ -744,7 +744,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 }
             }
             ChildKind.WRITING_STUDIO -> if (page.index in 4..6) {
-                item { GuidedWritingForm(vm, page.index, ink) }
+                item { GuidedWritingForm(vm, page, ink, accent, card, rule) }
             } else if (page.index != 0) {
                 item { WritingRevisionForm(vm, page, ink, accent, card, rule) }
             } else {

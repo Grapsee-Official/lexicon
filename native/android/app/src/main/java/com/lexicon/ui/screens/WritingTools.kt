@@ -346,46 +346,120 @@ internal fun WritingRevisionForm(vm: LexiconViewModel, page: ChildPage, ink: Col
     }
 }
 
-@Composable
-internal fun GuidedWritingForm(vm: LexiconViewModel, mode: Int, ink: Color) {
-    val clipboard = LocalClipboardManager.current
-    val context = LocalContext.current
-    var original by rememberSaveable { mutableStateOf("") }
-    var draft by rememberSaveable { mutableStateOf("") }
-    val prompt = when (mode) {
-        4 -> "Acknowledge the message, answer its main question, and state a clear next step."
-        5 -> "Start with one clear thought. Read it aloud to check how it sounds."
-        else -> "Where does the scene take place? What does your character want, and what stands in their way?"
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (mode == 4) {
-            OutlinedTextField(original, { original = it.take(16_000) }, label = { Text("Incoming email") },
-                minLines = 3, maxLines = 10, modifier = Modifier.fillMaxWidth())
-            TextButton(onClick = { original = clipboard.getText()?.text?.take(16_000) ?: original }) { Text("Paste email") }
-        }
-        ChildParagraph(prompt, ink)
-        OutlinedTextField(draft, { draft = it.take(16_000) },
-            label = { Text(if (mode == 4) "Reply" else if (mode == 5) "Message or caption" else "Scene draft") },
-            minLines = 6, maxLines = 16, modifier = Modifier.fillMaxWidth())
-        Button(enabled = draft.isNotBlank(), onClick = { vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR, draft)) }) {
-            Text("Continue in Draft Editor")
-        }
-        TextButton(enabled = draft.isNotBlank(), onClick = {
-            vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, draft, index = 1))
-        }) { Text("Review tone") }
-        TextButton(enabled = draft.isNotBlank(), onClick = { clipboard.setText(AnnotatedString(draft)) }) { Text("Copy draft") }
-        if (mode != 6) {
-            TextButton(enabled = draft.isNotBlank(), onClick = {
-                val intent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, draft)
-                }
-                context.startActivity(Intent.createChooser(intent, "Share draft"))
-            }) { Text("Share draft") }
-        }
-    }
+private fun correspondenceKinds(mode: Int) = when (mode) {
+    4 -> listOf("Reply", "Job application", "Request", "Follow-up")
+    5 -> listOf("Message", "Caption", "Comment", "Reply")
+    else -> listOf("Scene", "Poetry", "Dialogue", "Description")
 }
 
+@Composable
+internal fun GuidedWritingForm(vm: LexiconViewModel, route: ChildPage, ink: Color, accent: Color, card: Color, rule: Color) {
+    val mode = route.index
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val state by vm.uiState.collectAsState()
+    val store = remember(context) { WritingDeskStore(context) }
+    val languages = remember(state.catalogInfo) {
+        (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) } +
+            listOf(StudioLanguage("en","English")) + LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) })
+            .distinctBy { it.code }.sortedBy { it.name }
+    }
+    var kind by rememberSaveable { mutableStateOf(correspondenceKinds(mode).first()) }
+    var source by rememberSaveable { mutableStateOf("en") }
+    var language by rememberSaveable { mutableStateOf(route.sourceCode ?: "en") }
+    var original by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
+    var draft by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(draftPrefix(route.key,DRAFT_LIMIT))) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var intention by rememberSaveable { mutableStateOf("") }
+    var status by rememberSaveable { mutableStateOf("") }
+    var id by rememberSaveable { mutableStateOf(java.util.UUID.randomUUID().toString()) }
+    var showOriginal by rememberSaveable { mutableStateOf(mode == 4) }
+    fun name(code: String) = languages.firstOrNull { it.code == code }?.name ?: code
+    fun update(value: TextFieldValue, incoming: Boolean) {
+        if (value.text.length > DRAFT_LIMIT) { status = "Choose a passage of up to 16,000 text units."; return }
+        if (incoming) original = value else draft = value
+        status = ""
+    }
+    fun selected(value: TextFieldValue): String = value.text.substring(
+        minOf(value.selection.start,value.selection.end).coerceIn(0,value.text.length),
+        maxOf(value.selection.start,value.selection.end).coerceIn(0,value.text.length))
+    fun explore(value: TextFieldValue, code: String) {
+        val text = selected(value).ifBlank { value.text }
+        if (text.isBlank()) return
+        if (text.length > 4096) { status = "Select a shorter excerpt, up to 4,096 text units."; return }
+        vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = text,index = 5,sourceCode = code))
+    }
+    fun paste(value: TextFieldValue,incoming: Boolean) {
+        val copied = clipboard.getText()?.text ?: return
+        val start = minOf(value.selection.start,value.selection.end).coerceIn(0,value.text.length)
+        val end = maxOf(value.selection.start,value.selection.end).coerceIn(start,value.text.length)
+        update(TextFieldValue(value.text.replaceRange(start,end,copied),TextRange(start + copied.length)),incoming)
+    }
+    val prompt = when (kind) {
+        "Job application" -> "Refer to the actual role and request. Mention only experience and availability you can confirm."
+        "Request" -> "State your request, its context and a practical next step."
+        "Follow-up" -> "Refer to the earlier letter and ask a specific question."
+        "Caption" -> "Begin with the moment behind the image."
+        "Poetry" -> "Listen to the rhythm and choose a concrete image."
+        "Dialogue" -> "Give each speaker a reason to speak."
+        "Description" -> "Notice light, texture, scent and sound."
+        else -> if (mode == 6) "Give the scene a place, a character and a change that matters." else "Acknowledge the reader, answer the actual question and state your next step."
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(when(mode) { 4 -> "THE CORRESPONDENCE TABLE"; 5 -> "THE PERSONAL LETTER"; else -> "THE STORYTELLER'S WINDOW" },color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+        StudioLanguagePicker("Intention",kind,correspondenceKinds(mode).map { StudioLanguage(it,it) },"",ink,accent) { kind = it }
+        ChildParagraph(prompt,ink)
+        if (mode != 6) {
+            if (mode == 5) TextButton(onClick = { showOriginal = !showOriginal }) { Text(if (showOriginal) "Hide original message" else "Read original message") }
+            if (showOriginal) {
+                Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("The incoming letter",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+                    StudioLanguagePicker("Incoming language",name(source),languages,"",ink,accent) { source = it }
+                    OutlinedTextField(original,{ update(it,true) },label = { Text("Original text") },minLines = 4,maxLines = 12,modifier = Modifier.fillMaxWidth(),
+                        textStyle = TextStyle(fontFamily = LongFontFamily,fontSize = 17.sp,color = ink))
+                    TextButton(onClick = { paste(original,true) }) { Text("Paste incoming text") }
+                    OutlinedButton(enabled = original.text.isNotBlank(),onClick = { explore(original,source) },modifier = Modifier.fillMaxWidth()) { Text("Understand selected words") }
+                    ChildParagraph("Select a difficult word to find recorded meanings or translations. The original remains separate.",ink)
+                }
+            }
+        }
+        OutlinedTextField(intention,{ intention = draftPrefix(it,1000) },label = { Text(if (mode == 6) "Scene or idea" else "What must your message say?") },minLines = 2,maxLines = 5,modifier = Modifier.fillMaxWidth())
+        Text(if (mode == 4) "Your reply" else "Your own words",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+        StudioLanguagePicker("Writing language",name(language),languages,"",ink,accent) { language = it }
+        OutlinedTextField(title,{ title = draftPrefix(it,160) },label = { Text(if (mode == 4) "Subject" else "Title (optional)") },singleLine = true,modifier = Modifier.fillMaxWidth())
+        Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(draft,{ update(it,false) },label = { Text("Manuscript") },minLines = 7,maxLines = 18,modifier = Modifier.fillMaxWidth(),
+                textStyle = TextStyle(fontFamily = LongFontFamily,fontSize = 18.sp,lineHeight = 28.sp,color = ink))
+            Text(draft.text.length.toString() + " / 16,000 text units",color = accent,fontSize = 12.sp)
+            TextButton(onClick = { paste(draft,false) }) { Text("Paste into manuscript") }
+            OutlinedButton(enabled = selected(draft).isNotBlank(),onClick = { explore(draft,language) },modifier = Modifier.fillMaxWidth()) { Text("Explore selected expression") }
+        }
+        if (language != "en") ChildParagraph("Editorial wording rules currently cover English only.",ink)
+        listOf(1 to "Review tone",2 to "Review punctuation and spacing",3 to "Review clearer wording").forEach { (index,label) ->
+            OutlinedButton(enabled = draft.text.isNotBlank() && language == "en",onClick = {
+                vm.openChild(ChildPage(ChildKind.WRITING_STUDIO,key = selected(draft).ifBlank { draft.text },index = index,sourceCode = language))
+            },modifier = Modifier.fillMaxWidth()) { Text(label) }
+        }
+        Button(enabled = draft.text.isNotBlank(),onClick = {
+            status = if (store.save(DeskDraft(id,title.ifBlank { kind },draft.text,language,System.currentTimeMillis()))) "Saved in your writing desk." else "Unable to save. Check your draft shelf."
+        },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Save manuscript") }
+        OutlinedButton(enabled = draft.text.isNotBlank(),onClick = {
+            vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR,key = draft.text,sourceCode = language))
+        },modifier = Modifier.fillMaxWidth()) { Text("Open separate manuscript in Draft Editor") }
+        val output = if (mode == 4 && title.isNotBlank()) "Subject: " + title + "\n\n" + draft.text else draft.text
+        OutlinedButton(enabled = draft.text.isNotBlank(),onClick = { clipboard.setText(AnnotatedString(output)); status = "Draft copied." },modifier = Modifier.fillMaxWidth()) { Text("Copy draft") }
+        OutlinedButton(enabled = draft.text.isNotBlank(),onClick = {
+            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"; putExtra(Intent.EXTRA_TEXT,draft.text)
+                if (mode == 4 && title.isNotBlank()) putExtra(Intent.EXTRA_SUBJECT,title)
+            },"Share draft"))
+        },modifier = Modifier.fillMaxWidth()) { Text("Share draft") }
+        ChildParagraph("Nothing is sent automatically. Incoming text and planning fields remain in the current session; only the outgoing draft is saved.",ink)
+        if (status.isNotBlank()) ChildParagraph(status,ink)
+    }
+}
 
 /** Drafts are separate from the personal notebook, never inferred from ordinary notes. */
 internal data class DeskDraft(val id: String, val title: String, val body: String, val language: String, val updated: Long)
