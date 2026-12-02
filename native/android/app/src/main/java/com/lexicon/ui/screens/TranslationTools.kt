@@ -2313,7 +2313,7 @@ private class CorrespondenceShelf(context:android.content.Context) {
     private val maxBytes = 16*1024*1024
     private fun valid(row:SavedCorrespondence):Boolean {
         val session = row.session
-        return row.id.matches(Regex("[A-Za-z0-9-]{1,100}")) && row.title.isNotBlank() && row.title.length <= 160 &&
+        return row.savedAt in 1L..253402300799999L && runCatching { UUID.fromString(row.id).toString().equals(row.id,true) }.getOrDefault(false) && row.title.isNotBlank() && row.title.length <= 160 &&
             session.first.isNotBlank() && session.second.isNotBlank() && session.first != session.second &&
             session.first.length <= 40 && session.second.length <= 40 && session.speaker in 0..1 &&
             session.draft.length <= 4096 && session.turns.size <= CONVERSATION_TURN_LIMIT &&
@@ -2335,11 +2335,15 @@ private class CorrespondenceShelf(context:android.content.Context) {
             }
             output.toByteArray()
         }
+        decode(bytes)
+    }.getOrNull()
+    fun decode(bytes:ByteArray):List<SavedCorrespondence> {
+        require(bytes.size in 1..maxBytes)
         val json = org.json.JSONObject(Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString())
         require(json.getInt("version") == 1)
         val records = json.getJSONArray("records")
         require(records.length() <= 20)
-        (0 until records.length()).map { n ->
+        return (0 until records.length()).map { n ->
             val item = records.getJSONObject(n)
             val value = item.getJSONObject("session")
             val turns = value.getJSONArray("turns")
@@ -2352,11 +2356,10 @@ private class CorrespondenceShelf(context:android.content.Context) {
                             turn.getString("targetLanguage"),turn.getString("translated"),turn.getString("sense"),
                             turn.getString("wordId"),turn.getString("translationId"),turn.getBoolean("machineTranslated"))
                     } })).also { require(valid(it)) }
-        }.also { require(it.distinctBy { row -> row.id }.size == it.size) }
-    }.getOrNull()
-    @Synchronized
-    fun write(records:List<SavedCorrespondence>):Boolean = runCatching {
-        require(records.size <= 20 && records.all { valid(it) } && records.distinctBy { it.id }.size == records.size)
+        }.also { require(it.distinctBy { row -> row.id.lowercase() }.size == it.size) }
+    }
+    fun encode(records:List<SavedCorrespondence>):ByteArray {
+        require(records.size <= 20 && records.all { valid(it) } && records.distinctBy { it.id.lowercase() }.size == records.size)
         val rows = org.json.JSONArray()
         records.forEach { record ->
             val session = record.session
@@ -2370,8 +2373,14 @@ private class CorrespondenceShelf(context:android.content.Context) {
                     .put("speaker",session.speaker).put("draft",session.draft).put("autoAdvance",session.autoAdvance)
                     .put("autoLookup",session.autoLookup).put("turns",turns)))
         }
-        val bytes = org.json.JSONObject().put("version",1).put("records",rows).toString().toByteArray(Charsets.UTF_8)
-        require(bytes.size <= maxBytes && (root.isDirectory || root.mkdirs()))
+        return org.json.JSONObject().put("version",1).put("records",rows).toString().toByteArray(Charsets.UTF_8)
+            .also { require(it.size <= maxBytes) }
+    }
+    @Synchronized
+    fun write(records:List<SavedCorrespondence>):Boolean = runCatching {
+        require(load()!=null)
+        val bytes=encode(records)
+        require(root.isDirectory || root.mkdirs())
         val stream = file.startWrite()
         try { stream.write(bytes); file.finishWrite(stream) }
         catch (error:Exception) { file.failWrite(stream); throw error }
@@ -2384,12 +2393,42 @@ internal fun CorrespondenceArchive(vm:LexiconViewModel,ink:Color,accent:Color,ca
     val state by vm.uiState.collectAsState()
     val store = remember(context) { CorrespondenceShelf(context) }
     var records by remember { mutableStateOf(store.load()) }
+    val scope=rememberCoroutineScope()
+    var payload by remember { mutableStateOf<ByteArray?>(null) }
+    var imported by remember { mutableStateOf<List<SavedCorrespondence>?>(null) }
+    var busy by remember { mutableStateOf(false) }
     var title by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var status by rememberSaveable { mutableStateOf("") }
     var pending by remember { mutableStateOf<Pair<String,SavedCorrespondence>?>(null) }
     val current = state.conversation
     val format = java.text.DateFormat.getDateTimeInstance()
+    val exporter=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
+        val bytes=payload;payload=null
+        if(uri==null)return@rememberLauncherForActivityResult
+        if(bytes==null){status="Export interrupted. Start again.";return@rememberLauncherForActivityResult}
+        busy=true
+        scope.launch {
+            val success=withContext(Dispatchers.IO){runCatching{context.contentResolver.openOutputStream(uri,"wt")?.use{it.write(bytes)} ?: error("No output stream")}.isSuccess}
+            busy=false;status=if(success)"Correspondence backup saved." else "Unable to write the backup."
+        }
+    }
+    val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri==null)return@rememberLauncherForActivityResult
+        busy=true;imported=null;status=""
+        scope.launch{
+            imported=withContext(Dispatchers.IO){runCatching {
+                val bytes=context.contentResolver.openInputStream(uri)?.use{input->
+                    val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(16384)
+                    while(true){val n=input.read(buffer);if(n<0)break;require(n<=16*1024*1024-output.size());output.write(buffer,0,n)}
+                    output.toByteArray()
+                } ?: error("No readable stream")
+                store.decode(bytes).also{require(it.isNotEmpty())}
+            }.getOrNull()}
+            busy=false
+            if(imported==null)status="Invalid or unsupported correspondence backup."
+        }
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         TranslationWorkshopArtwork(TranslationMotif.archive,accent,card)
         Text("LETTERS KEPT UNDER SEAL",color=accent,fontFamily=DisplayFontFamily,fontSize=12.sp,letterSpacing=1.3.sp)
@@ -2397,8 +2436,35 @@ internal fun CorrespondenceArchive(vm:LexiconViewModel,ink:Color,accent:Color,ca
         if (records == null) ChildParagraph("The archive cannot be read. Existing stored data has not been overwritten.",ink)
         else {
             ChildParagraph(records.orEmpty().size.toString()+" of 20 volumes · 16 MiB total storage limit",ink)
+            ChildParagraph("Portable backups contain the full conversation text, including unfinished drafts. They are unencrypted; choose a private destination. Restoring adds only missing snapshot IDs.",ink)
+            OutlinedButton(enabled=!busy && records.orEmpty().isNotEmpty(),onClick={
+                val bytes=runCatching{store.encode(records.orEmpty())}.getOrNull()
+                if(bytes==null)status="Unable to encode this archive."
+                else {payload=bytes;runCatching{exporter.launch("lexora-correspondence.json")}.onFailure{payload=null;status="Unable to open the document picker."}}
+            },modifier=Modifier.fillMaxWidth()){Text("Export correspondence archive")}
+            OutlinedButton(enabled=!busy && imported==null,onClick={
+                runCatching{importer.launch(arrayOf("application/json","text/plain"))}.onFailure{status="Unable to open the document picker."}
+            },modifier=Modifier.fillMaxWidth()){Text("Choose correspondence backup")}
+            if(busy)androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+            imported?.let { source ->
+                val existing=records.orEmpty().map{it.id.lowercase()}.toSet()
+                val missing=source.filter{it.id.lowercase() !in existing}
+                ChildParagraph(source.size.toString()+" snapshots · "+missing.size+" new · "+(source.size-missing.size)+" existing IDs skipped.",ink)
+                Button(enabled=!busy && missing.isNotEmpty() && records.orEmpty().size+missing.size<=20,onClick={
+                    val latest=store.load()
+                    if(latest==null)status="The local archive is unreadable; no data was replaced."
+                    else {
+                        val ids=latest.map{it.id.lowercase()}.toSet()
+                        val additions=source.filter{it.id.lowercase() !in ids}
+                        val next=latest+additions
+                        if(store.write(next)){records=next;imported=null;status=additions.size.toString()+" snapshots restored."}
+                        else status="Unable to restore within the archive capacity."
+                    }
+                },modifier=Modifier.fillMaxWidth()){Text("Restore missing snapshots")}
+                TextButton(onClick={imported=null}){Text("Discard backup preview")}
+            }
             OutlinedTextField(title,{title=it.take(160)},label={Text("Correspondence title")},modifier=Modifier.fillMaxWidth())
-            Button(enabled=title.isNotBlank() && (current.turns.isNotEmpty() || current.draft.isNotBlank()) && records.orEmpty().size < 20,onClick={
+            Button(enabled=!busy && title.isNotBlank() && (current.turns.isNotEmpty() || current.draft.isNotBlank()) && records.orEmpty().size < 20,onClick={
                 val snapshot=SavedCorrespondence(UUID.randomUUID().toString(),title.trim(),System.currentTimeMillis(),current)
                 val next=listOf(snapshot)+records.orEmpty()
                 if(store.write(next)){records=next;title="";status="Correspondence kept in the archive."}

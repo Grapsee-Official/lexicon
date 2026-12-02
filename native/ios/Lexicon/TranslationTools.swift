@@ -2794,7 +2794,7 @@ private struct SavedCorrespondence: Codable, Identifiable {
     let savedAt:Date
     let session:ConversationSession
     var valid:Bool {
-        UUID(uuidString:id) != nil && !title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && title.utf16.count <= 160 &&
+        savedAt.timeIntervalSince1970.isFinite && savedAt.timeIntervalSince1970 >= 0.001 && savedAt.timeIntervalSince1970 <= 253402300799.999 && UUID(uuidString:id) != nil && !title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && title.utf16.count <= 160 &&
         !session.first.isEmpty && !session.second.isEmpty && session.first != session.second &&
         session.first.utf16.count <= 40 && session.second.utf16.count <= 40 && (0...1).contains(session.speaker) &&
         session.draft.utf16.count <= 4096 && session.turns.count <= conversationTurnLimit &&
@@ -2809,6 +2809,33 @@ private struct SavedCorrespondence: Codable, Identifiable {
 private enum CorrespondenceShelf {
     private struct Archive: Codable { let version:Int; let records:[SavedCorrespondence] }
     private static let maxBytes = 16*1024*1024
+    private struct PortableRecord:Codable {
+        let id:String
+        let title:String
+        let savedAt:Int64
+        let session:ConversationSession
+        init(_ item:SavedCorrespondence) {
+            id=item.id;title=item.title;savedAt=Int64((item.savedAt.timeIntervalSince1970*1000).rounded());session=item.session
+        }
+        var record:SavedCorrespondence {
+            SavedCorrespondence(id:id,title:title,savedAt:Date(timeIntervalSince1970:Double(savedAt)/1000),session:session)
+        }
+    }
+    private struct PortableArchive:Codable {let version:Int;let records:[PortableRecord]}
+    static func exportCopy(_ rows:[SavedCorrespondence])throws->Data {
+        guard !rows.isEmpty,rows.count<=20,rows.allSatisfy(\.valid),Set(rows.map{$0.id.lowercased()}).count==rows.count else{throw CocoaError(.fileWriteUnknown)}
+        let data=try JSONEncoder().encode(PortableArchive(version:1,records:rows.map(PortableRecord.init)))
+        guard data.count<=maxBytes else{throw CocoaError(.fileWriteUnknown)}
+        return data
+    }
+    static func readCopy(_ bytes:Data)throws->[SavedCorrespondence] {
+        guard (1...maxBytes).contains(bytes.count) else{throw CocoaError(.fileReadTooLarge)}
+        let archive=try JSONDecoder().decode(PortableArchive.self,from:bytes)
+        let records=archive.records.map(\.record)
+        guard archive.version==1,(1...20).contains(records.count),records.allSatisfy(\.valid),
+            Set(records.map{$0.id.lowercased()}).count==records.count else{throw CocoaError(.fileReadCorruptFile)}
+        return records
+    }
     private static func file(create:Bool) throws -> URL {
         guard let base=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask).first else { throw CocoaError(.fileNoSuchFile) }
         var root=base.appendingPathComponent("CorrespondenceShelf",isDirectory:true)
@@ -2835,7 +2862,7 @@ private enum CorrespondenceShelf {
     }
     static func write(_ rows:[SavedCorrespondence])->Bool {
         do {
-            guard rows.count <= 20,rows.allSatisfy(\.valid),Set(rows.map(\.id)).count == rows.count else { return false }
+            guard load() != nil,rows.count <= 20,rows.allSatisfy(\.valid),Set(rows.map{$0.id.lowercased()}).count == rows.count else { return false }
             let bytes=try JSONEncoder().encode(Archive(version:1,records:rows))
             guard bytes.count <= maxBytes else { return false }
             try bytes.write(to:file(create:true),options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication])
@@ -2844,10 +2871,25 @@ private enum CorrespondenceShelf {
     }
 }
 
+private struct CorrespondenceCopyDocument:FileDocument {
+    static var readableContentTypes:[UTType]{[.json]}
+    var data:Data
+    init(data:Data){self.data=data}
+    init(configuration:ReadConfiguration)throws{
+        guard let bytes=configuration.file.regularFileContents,bytes.count<=16*1024*1024 else{throw CocoaError(.fileReadTooLarge)}
+        data=bytes
+    }
+    func fileWrapper(configuration:WriteConfiguration)throws->FileWrapper{FileWrapper(regularFileWithContents:data)}
+}
 struct CorrespondenceArchive: View {
     @EnvironmentObject private var vm:LexiconViewModel
     @Environment(\.colorScheme) private var scheme
     @State private var records=CorrespondenceShelf.load()
+    @State private var document=CorrespondenceCopyDocument(data:Data())
+    @State private var imported:[SavedCorrespondence]?
+    @State private var importing=false
+    @State private var exporting=false
+    @State private var busy=false
     @State private var title=""
     @State private var query=""
     @State private var status=""
@@ -2861,13 +2903,34 @@ struct CorrespondenceArchive: View {
             Text("Keep a complete private snapshot of exchanged turns, the language direction and any unfinished letter. These snapshots are excluded from device backup and are saved only when you choose.").font(.lexiconLong(15))
             if let rows=records {
                 Text("\(rows.count) of 20 volumes · 16 MiB total storage limit").font(.lexiconLong(14))
+                Text("Portable backups contain the full conversation text, including unfinished drafts. They are unencrypted; choose a private destination. Restoring adds only missing snapshot IDs.").font(.lexiconLong(15))
+                Button("Export correspondence archive"){
+                    do{document=CorrespondenceCopyDocument(data:try CorrespondenceShelf.exportCopy(rows));exporting=true}
+                    catch{status="Unable to encode this archive."}
+                }.buttonStyle(.bordered).disabled(busy || rows.isEmpty)
+                Button("Choose correspondence backup"){importing=true}.buttonStyle(.bordered).disabled(busy || imported != nil)
+                if busy{ProgressView("Reading correspondence…")}
+                if let imported {
+                    let existing=Set(rows.map{$0.id.lowercased()})
+                    let missing=imported.filter{!existing.contains($0.id.lowercased())}
+                    Text("\(imported.count) snapshots · \(missing.count) new · \(imported.count-missing.count) existing IDs skipped.").font(.lexiconLong(15))
+                    Button("Restore missing snapshots"){
+                        guard let latest=CorrespondenceShelf.load() else{status="The local archive is unreadable; no data was replaced.";return}
+                        let ids=Set(latest.map{$0.id.lowercased()})
+                        let additions=imported.filter{!ids.contains($0.id.lowercased())}
+                        let next=latest+additions
+                        if CorrespondenceShelf.write(next){records=next;self.imported=nil;status="\(additions.count) snapshots restored."}
+                        else{status="Unable to restore within the archive capacity."}
+                    }.buttonStyle(.borderedProminent).disabled(busy || missing.isEmpty || rows.count+missing.count>20)
+                    Button("Discard backup preview"){self.imported=nil}
+                }
                 TextField("Correspondence title",text:Binding(get:{title},set:{title=boundedEditorText($0,limit:160)})).textFieldStyle(.roundedBorder)
                 Button("Keep current correspondence") {
                     let row=SavedCorrespondence(id:UUID().uuidString,title:title.trimmingCharacters(in:.whitespacesAndNewlines),savedAt:Date(),session:vm.conversation)
                     let next=[row]+rows
                     if CorrespondenceShelf.write(next) { records=next;title="";status="Correspondence kept in the archive." }
                     else { status="The snapshot could not be saved within the archive limits. No existing volume was removed." }
-                }.buttonStyle(.borderedProminent).disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || rows.count >= 20 || (vm.conversation.turns.isEmpty && vm.conversation.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty))
+                }.buttonStyle(.borderedProminent).disabled(busy || title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || rows.count >= 20 || (vm.conversation.turns.isEmpty && vm.conversation.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty))
                 TextField("Find kept correspondence",text:Binding(get:{query},set:{query=boundedEditorText($0,limit:160)})).textFieldStyle(.roundedBorder)
                 ForEach(rows.filter { query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || $0.title.localizedCaseInsensitiveContains(query) }) { row in
                     VStack(alignment:.leading,spacing:5) {
@@ -2892,5 +2955,26 @@ struct CorrespondenceArchive: View {
             } else { Text("The archive cannot be read. Existing stored data has not been overwritten.").font(.lexiconLong(15)) }
             if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
         }.foregroundStyle(p.foreground).tint(p.primary)
+        .fileExporter(isPresented:$exporting,document:document,contentType:.json,defaultFilename:"lexora-correspondence.json"){result in
+            document=CorrespondenceCopyDocument(data:Data())
+            switch result{case .success:status="Correspondence backup saved.";case .failure:status="Unable to write the backup."}
+        }
+        .fileImporter(isPresented:$importing,allowedContentTypes:[.json,.plainText]){result in
+            guard case .success(let url)=result else{return}
+            busy=true;imported=nil;status=""
+            DispatchQueue.global(qos:.userInitiated).async{
+                let access=url.startAccessingSecurityScopedResource();defer{if access{url.stopAccessingSecurityScopedResource()}}
+                let loaded=try? {()->[SavedCorrespondence] in
+                    let handle=try FileHandle(forReadingFrom:url);defer{try? handle.close()}
+                    var data=Data()
+                    while let chunk=try handle.read(upToCount:16384),!chunk.isEmpty{
+                        guard chunk.count<=16*1024*1024-data.count else{throw CocoaError(.fileReadTooLarge)}
+                        data.append(chunk)
+                    }
+                    return try CorrespondenceShelf.readCopy(data)
+                }()
+                DispatchQueue.main.async{busy=false;imported=loaded;if loaded==nil{status="Invalid or unsupported correspondence backup."}}
+            }
+        }
     }
 }
