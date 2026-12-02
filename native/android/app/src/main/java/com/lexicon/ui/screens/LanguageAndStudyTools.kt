@@ -258,7 +258,7 @@ internal fun RecallLeaf(vm:LexiconViewModel,entry:WordEntry,ink:Color,accent:Col
             when (activeMode) {
                 "Spelling" -> {
                     ChildParagraph("Listen, then type the word exactly, including its accents.",ink)
-                    OutlinedTextField(value = answer,onValueChange = { answer = it },label = { Text("Your spelling") },singleLine = true,modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = answer,onValueChange = { answer = it },label = { Text("Your spelling") },singleLine = true,keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled = false),modifier = Modifier.fillMaxWidth())
                     Button(enabled = answer.isNotBlank(),onClick = { revealed = true },modifier = Modifier.fillMaxWidth()) { Text("Check spelling") }
                     TextButton(onClick = { revealed = true }) { Text("Reveal spelling") }
                 }
@@ -371,7 +371,7 @@ internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,
                 ChildParagraph("This entry is not currently available for recall.",ink)
                 OutlinedButton(onClick = { save(queue.drop(1)) }) { Text("Leave this word for another visit") }
             } else androidx.compose.runtime.key(id) {
-                RecallLeaf(vm,entry,ink,accent,card,rule,practiceWords = available.mapNotNull { vm.resolveWord(it) }) { rating ->
+                RecallLeaf(vm,entry,ink,accent,card,rule,practiceWords = remember(id,available,state.catalogInfo) { available.asSequence().take(100).mapNotNull { vm.resolveWord(it) }.toList() }) { rating ->
                     val next = queue.drop(1)
                     if (queue.firstOrNull() != id || !journal.rate(id,rating,sessionKey,next)) false
                     else {

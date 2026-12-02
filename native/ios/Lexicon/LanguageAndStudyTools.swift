@@ -401,7 +401,7 @@ struct ReviewStudyList: View {
             } else if let id = queue.first {
                 Text("\(queue.count) leaves remaining in this visit").font(.lexiconBody(13)).foregroundStyle(p.accent)
                 if let entry = vm.resolveWord(id), !entry.definitions.isEmpty {
-                    RecallLeaf(entry:entry,practiceWords:available.compactMap { vm.resolveWord($0) }) { rating in
+                    RecallLeaf(entry:entry,practiceWords:Array(available.prefix(100)).compactMap { vm.resolveWord($0) }) { rating in
                         guard queue.first == id, RecallJournal.rate(id,rating) else { return false }
                         save(Array(queue.dropFirst())); completed += 1; if rating == 2 { remembered += 1 }; return true
                     }.id(id)

@@ -2064,10 +2064,69 @@ struct TextHandoffForm: View {
 
 enum TranslationMotif {
     case conversation, voice, capture, review, importBook, reader, notes, archive, selection, inbox, returnLetter, writingDesk, bookshelf, boundVolume, readingWindow, proof, clarity
-    case atlasCompass, languageLeaf, pairedLetters, catalogueCabinet, sealedVolume, rootHerbarium, memoryLeaf, hourglass, gardenGrowth, seasonsCalendar, waxSeal, brassKey, bellFlower, readingSpectacles, openGuide, pairedLeaves, quillInk, storyHearth
+    case atlasCompass, languageLeaf, pairedLetters, catalogueCabinet, sealedVolume, rootHerbarium, memoryLeaf, hourglass, gardenGrowth, seasonsCalendar, waxSeal, brassKey, bellFlower, readingSpectacles, openGuide, pairedLeaves, quillInk, storyHearth, meaningBranches, originScroll, fieldNotebook
 
     var strokes: [[CGPoint]] {
         switch self {
+        case .meaningBranches:
+            return [
+                [CGPoint(x: 108, y: 110), CGPoint(x: 108, y: 86), CGPoint(x: 105, y: 64), CGPoint(x: 108, y: 40), CGPoint(x: 108, y: 17)],
+                [CGPoint(x: 108, y: 91), CGPoint(x: 85, y: 80), CGPoint(x: 61, y: 68), CGPoint(x: 39, y: 44)],
+                [CGPoint(x: 61, y: 68), CGPoint(x: 48, y: 69), CGPoint(x: 30, y: 63)],
+                [CGPoint(x: 85, y: 80), CGPoint(x: 82, y: 58), CGPoint(x: 72, y: 42)],
+                [CGPoint(x: 105, y: 64), CGPoint(x: 128, y: 52), CGPoint(x: 152, y: 38), CGPoint(x: 179, y: 24)],
+                [CGPoint(x: 128, y: 52), CGPoint(x: 130, y: 30), CGPoint(x: 140, y: 16)],
+                [CGPoint(x: 108, y: 90), CGPoint(x: 135, y: 82), CGPoint(x: 161, y: 68), CGPoint(x: 183, y: 63)],
+                [CGPoint(x: 135, y: 82), CGPoint(x: 144, y: 99), CGPoint(x: 161, y: 112)],
+                [CGPoint(x: 39, y: 44), CGPoint(x: 24, y: 34), CGPoint(x: 25, y: 47), CGPoint(x: 39, y: 52), CGPoint(x: 39, y: 44)],
+                [CGPoint(x: 72, y: 42), CGPoint(x: 61, y: 24), CGPoint(x: 56, y: 35), CGPoint(x: 62, y: 46), CGPoint(x: 72, y: 42)],
+                [CGPoint(x: 108, y: 17), CGPoint(x: 98, y: 8), CGPoint(x: 94, y: 19), CGPoint(x: 107, y: 27), CGPoint(x: 108, y: 17)],
+                [CGPoint(x: 140, y: 16), CGPoint(x: 151, y: 9), CGPoint(x: 153, y: 20), CGPoint(x: 143, y: 27), CGPoint(x: 140, y: 16)],
+                [CGPoint(x: 179, y: 24), CGPoint(x: 193, y: 14), CGPoint(x: 197, y: 25), CGPoint(x: 186, y: 36), CGPoint(x: 179, y: 24)],
+                [CGPoint(x: 183, y: 63), CGPoint(x: 198, y: 55), CGPoint(x: 200, y: 65), CGPoint(x: 190, y: 77), CGPoint(x: 183, y: 63)],
+                [CGPoint(x: 30, y: 63), CGPoint(x: 15, y: 59), CGPoint(x: 19, y: 72), CGPoint(x: 30, y: 72), CGPoint(x: 30, y: 63)],
+                [CGPoint(x: 161, y: 112), CGPoint(x: 173, y: 115), CGPoint(x: 171, y: 102), CGPoint(x: 161, y: 96), CGPoint(x: 161, y: 112)],
+                [CGPoint(x: 83, y: 113), CGPoint(x: 108, y: 110), CGPoint(x: 132, y: 114)]
+            ]
+        case .originScroll:
+            return [
+                [CGPoint(x: 45, y: 23), CGPoint(x: 156, y: 23), CGPoint(x: 170, y: 30), CGPoint(x: 173, y: 44), CGPoint(x: 164, y: 52), CGPoint(x: 151, y: 52)],
+                [CGPoint(x: 45, y: 23), CGPoint(x: 32, y: 29), CGPoint(x: 27, y: 40), CGPoint(x: 31, y: 51), CGPoint(x: 43, y: 55), CGPoint(x: 54, y: 47), CGPoint(x: 54, y: 33), CGPoint(x: 45, y: 23)],
+                [CGPoint(x: 54, y: 40), CGPoint(x: 54, y: 93), CGPoint(x: 62, y: 105), CGPoint(x: 160, y: 105)],
+                [CGPoint(x: 151, y: 52), CGPoint(x: 151, y: 93), CGPoint(x: 145, y: 100)],
+                [CGPoint(x: 160, y: 105), CGPoint(x: 175, y: 104), CGPoint(x: 183, y: 94), CGPoint(x: 178, y: 83), CGPoint(x: 164, y: 80), CGPoint(x: 151, y: 88)],
+                [CGPoint(x: 164, y: 80), CGPoint(x: 164, y: 94), CGPoint(x: 173, y: 96)],
+                [CGPoint(x: 69, y: 42), CGPoint(x: 135, y: 42)],
+                [CGPoint(x: 69, y: 50), CGPoint(x: 121, y: 50)],
+                [CGPoint(x: 69, y: 61), CGPoint(x: 137, y: 61)],
+                [CGPoint(x: 69, y: 69), CGPoint(x: 129, y: 69)],
+                [CGPoint(x: 69, y: 80), CGPoint(x: 108, y: 80)],
+                [CGPoint(x: 88, y: 93), CGPoint(x: 98, y: 86), CGPoint(x: 107, y: 93), CGPoint(x: 98, y: 99), CGPoint(x: 88, y: 93)],
+                [CGPoint(x: 98, y: 86), CGPoint(x: 98, y: 82)],
+                [CGPoint(x: 20, y: 115), CGPoint(x: 53, y: 115), CGPoint(x: 85, y: 116), CGPoint(x: 117, y: 115), CGPoint(x: 151, y: 116), CGPoint(x: 196, y: 115)],
+                [CGPoint(x: 15, y: 95), CGPoint(x: 24, y: 87), CGPoint(x: 30, y: 95), CGPoint(x: 24, y: 102), CGPoint(x: 15, y: 95)],
+                [CGPoint(x: 190, y: 38), CGPoint(x: 198, y: 30), CGPoint(x: 204, y: 38), CGPoint(x: 198, y: 45), CGPoint(x: 190, y: 38)]
+            ]
+        case .fieldNotebook:
+            return [
+                [CGPoint(x: 17, y: 100), CGPoint(x: 48, y: 88), CGPoint(x: 69, y: 91), CGPoint(x: 97, y: 81), CGPoint(x: 122, y: 83), CGPoint(x: 150, y: 72), CGPoint(x: 179, y: 80), CGPoint(x: 204, y: 70)],
+                [CGPoint(x: 17, y: 108), CGPoint(x: 43, y: 102), CGPoint(x: 70, y: 105), CGPoint(x: 99, y: 95), CGPoint(x: 131, y: 98), CGPoint(x: 163, y: 86), CGPoint(x: 204, y: 83)],
+                [CGPoint(x: 39, y: 87), CGPoint(x: 39, y: 39), CGPoint(x: 26, y: 54), CGPoint(x: 15, y: 76), CGPoint(x: 39, y: 69), CGPoint(x: 60, y: 76), CGPoint(x: 51, y: 53), CGPoint(x: 39, y: 39)],
+                [CGPoint(x: 175, y: 80), CGPoint(x: 175, y: 26), CGPoint(x: 161, y: 43), CGPoint(x: 148, y: 65), CGPoint(x: 175, y: 57), CGPoint(x: 198, y: 65), CGPoint(x: 188, y: 43), CGPoint(x: 175, y: 26)],
+                [CGPoint(x: 73, y: 43), CGPoint(x: 108, y: 36), CGPoint(x: 141, y: 43), CGPoint(x: 141, y: 91), CGPoint(x: 109, y: 86), CGPoint(x: 73, y: 92), CGPoint(x: 73, y: 43)],
+                [CGPoint(x: 108, y: 36), CGPoint(x: 109, y: 86)],
+                [CGPoint(x: 80, y: 51), CGPoint(x: 101, y: 46)],
+                [CGPoint(x: 80, y: 59), CGPoint(x: 101, y: 54)],
+                [CGPoint(x: 80, y: 68), CGPoint(x: 101, y: 63)],
+                [CGPoint(x: 116, y: 46), CGPoint(x: 134, y: 51)],
+                [CGPoint(x: 116, y: 55), CGPoint(x: 134, y: 60)],
+                [CGPoint(x: 116, y: 64), CGPoint(x: 134, y: 69)],
+                [CGPoint(x: 116, y: 73), CGPoint(x: 129, y: 77)],
+                [CGPoint(x: 83, y: 97), CGPoint(x: 109, y: 91), CGPoint(x: 135, y: 96)],
+                [CGPoint(x: 17, y: 115), CGPoint(x: 197, y: 115)],
+                [CGPoint(x: 83, y: 19), CGPoint(x: 88, y: 13), CGPoint(x: 96, y: 13), CGPoint(x: 100, y: 19)],
+                [CGPoint(x: 113, y: 19), CGPoint(x: 119, y: 12), CGPoint(x: 126, y: 12), CGPoint(x: 130, y: 19)]
+            ]
         case .conversation:
             return [
                 [CGPoint(x: 25, y: 28), CGPoint(x: 121, y: 28), CGPoint(x: 121, y: 78), CGPoint(x: 76, y: 78), CGPoint(x: 51, y: 95), CGPoint(x: 51, y: 78), CGPoint(x: 25, y: 78), CGPoint(x: 25, y: 28)],

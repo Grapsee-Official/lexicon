@@ -540,9 +540,9 @@ struct ReadingLibraryForm: View {
     }
 
     private func openTranslation(_ book: Book) {
-        let id = "library-" + book.id.uuidString
-        if vm.manuscripts.contains(where: { $0.id == id }) {
-            vm.openChild(ChildPage(kind: .translationStudio, key: id, index: 3))
+        let id = book.manuscriptId ?? ("library-" + book.id.uuidString)
+        if let existing = vm.manuscripts.first(where: { $0.id == id || $0.id == "library-" + book.id.uuidString }) {
+            vm.openChild(ChildPage(kind: .translationStudio, key: existing.id, index: 3))
             return
         }
         guard vm.manuscripts.count < 8 else {
@@ -556,7 +556,12 @@ struct ReadingLibraryForm: View {
                 let file = try Book.file(book.id)
                 let handle = try FileHandle(forReadingFrom: file)
                 defer { try? handle.close() }
-                let bytes = try handle.read(upToCount: 262145) ?? Data()
+                var bytes = Data()
+                while bytes.count <= 262144 {
+                    let chunk = try handle.read(upToCount: min(16384,262145 - bytes.count)) ?? Data()
+                    if chunk.isEmpty { break }
+                    bytes.append(chunk)
+                }
                 guard bytes.count <= 262144, let text = String(data: bytes, encoding: .utf8),
                       !text.contains("\u{0}"), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                     throw CocoaError(.fileReadCorruptFile)

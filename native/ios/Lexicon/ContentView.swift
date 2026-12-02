@@ -806,6 +806,7 @@ private struct ChildReadingScreen: View {
 
     @ViewBuilder private var wordRelationshipContents: some View {
         let groups = [("Synonyms",word.synonyms),("Antonyms",word.antonyms),("Related words",word.relatedWords)]
+        TranslationWorkshopArtwork(motif: .meaningBranches)
         Text("A FAMILY OF MEANINGS").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
         Text(word.word).font(.lexiconDisplay(32))
         paragraph(word.language + " · " + word.partOfSpeechLabel)
@@ -840,6 +841,7 @@ private struct ChildReadingScreen: View {
     }
 
     @ViewBuilder private var wordEtymologyContents: some View {
+        TranslationWorkshopArtwork(motif: .originScroll)
         Text("THROUGH THE CENTURIES").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
         Text(word.word).font(.lexiconDisplay(32))
         paragraph(word.language + " · " + word.partOfSpeechLabel)
@@ -873,6 +875,7 @@ private struct ChildReadingScreen: View {
         let code = word.language.caseInsensitiveCompare("English") == .orderedSame ? "en" :
             vm.catalogInfo?.languages.first { $0.name.caseInsensitiveCompare(word.language) == .orderedSame }?.code ??
             LexiconData.thirtySixLanguages.first { $0.0.caseInsensitiveCompare(word.language) == .orderedSame }?.1
+        TranslationWorkshopArtwork(motif: .fieldNotebook)
         Text("WORDS IN THEIR HABITAT").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
         Text(word.word).font(.lexiconDisplay(32))
         paragraph(word.language + " · " + word.partOfSpeechLabel)

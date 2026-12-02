@@ -599,6 +599,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 val groups = listOf("Synonyms" to word.synonyms,"Antonyms" to word.antonyms,"Related words" to word.relatedWords)
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TranslationWorkshopArtwork(TranslationMotif.meaningBranches, accent, MaterialTheme.colorScheme.surface)
                         Text("A FAMILY OF MEANINGS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         Text(word.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 32.sp)
                         ChildParagraph(word.language + " · " + word.partOfSpeechLabel,ink)
@@ -630,6 +631,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             } else if (page.index == 4) {
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TranslationWorkshopArtwork(TranslationMotif.originScroll, accent, MaterialTheme.colorScheme.surface)
                         Text("THROUGH THE CENTURIES",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         Text(word.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 32.sp)
                         ChildParagraph(word.language + " · " + word.partOfSpeechLabel,ink)
@@ -660,6 +662,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     ?: LexiconData.thirtySixLanguages.firstOrNull { it.first.equals(word.language,true) }?.second
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TranslationWorkshopArtwork(TranslationMotif.fieldNotebook, accent, MaterialTheme.colorScheme.surface)
                         Text("WORDS IN THEIR HABITAT",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         Text(word.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 32.sp)
                         ChildParagraph(word.language + " · " + word.partOfSpeechLabel,ink)

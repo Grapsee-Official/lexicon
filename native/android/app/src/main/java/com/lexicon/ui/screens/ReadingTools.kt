@@ -305,8 +305,8 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                         Button(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,3)) },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Continue reading") }
                         OutlinedButton(onClick = { move(0); vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,3)) },modifier = Modifier.fillMaxWidth()) { Text("Read from the beginning") }
                         OutlinedButton(enabled = !busy, onClick = {
-                            val manuscriptId = "library-" + id
-                            val existing = vm.uiState.value.manuscripts.firstOrNull { it.id == manuscriptId }
+                            val manuscriptId = store.getString(id + ":manuscript",null) ?: ("library-" + id)
+                            val existing = vm.uiState.value.manuscripts.firstOrNull { it.id == manuscriptId || it.id == "library-" + id }
                             if (existing != null) vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, existing.id, 3))
                             else if (vm.uiState.value.manuscripts.size >= 8) message = "Eight manuscripts are open. Close one from the acquisition shelf first."
                             else {
