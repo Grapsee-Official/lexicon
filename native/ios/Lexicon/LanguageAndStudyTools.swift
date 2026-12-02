@@ -1935,6 +1935,16 @@ private struct VocabularyBackup: View {
 }
 
 
+private struct ManuscriptCopyDocument:FileDocument {
+    static var readableContentTypes:[UTType]{[.json]}
+    var data:Data
+    init(data:Data){self.data=data}
+    init(configuration:ReadConfiguration)throws{
+        guard let bytes=configuration.file.regularFileContents,bytes.count<=8*1024*1024 else{throw CocoaError(.fileReadTooLarge)}
+        data=bytes
+    }
+    func fileWrapper(configuration:WriteConfiguration)throws->FileWrapper{FileWrapper(regularFileWithContents:data)}
+}
 private struct ManuscriptStorage: View {
     @EnvironmentObject private var vm: LexiconViewModel
     @Environment(\.colorScheme) private var scheme
@@ -1942,10 +1952,27 @@ private struct ManuscriptStorage: View {
     @State private var clearAll = false
     @State private var confirming = false
     @State private var status = ""
+    @State private var incoming:TranslationManuscript?
+    @State private var busy=false
+    @State private var importing=false
+    @State private var exporting=false
+    @State private var document=ManuscriptCopyDocument(data:Data())
     var body: some View {
         let palette = lexiconPalette(scheme)
         VStack(alignment: .leading, spacing: 12) {
             Text("THE PRIVATE ARCHIVE").font(.lexiconDisplay(23))
+            Text("Export a complete working manuscript, including unsaved changes, to an unencrypted file. Restoring creates a new private volume; it never replaces an existing manuscript.").font(.lexiconLong(15))
+            Button("Choose manuscript copy"){importing=true}.buttonStyle(.bordered).disabled(busy || incoming != nil || vm.manuscripts.count>=8)
+            if let incoming {
+                Text(incoming.name).font(.lexiconDisplay(22))
+                Text("\(incoming.sections.count) leaves · \(incoming.translatedSections.count) translations · \(incoming.notes.count) annotations · \(incoming.bookmarks.count) bookmarks").font(.lexiconLong(15))
+                Button("Restore as new private volume"){
+                    if vm.restoreManuscriptCopy(incoming){self.incoming=nil;status="A new private manuscript was restored."}
+                    else{status="Unable to restore the copy within the eight-volume storage limit."}
+                }.buttonStyle(.borderedProminent).disabled(busy || vm.manuscripts.count>=8)
+                Button("Discard import"){self.incoming=nil}
+            }
+            if busy{ProgressView("Reading manuscript…")}
             Text("Only manuscripts you explicitly keep are restored after restart. Their snapshots include supplied translations, notes, bookmarks and reading position. These files are excluded from iOS system backup.").font(.lexiconLong(16))
             Text("\(vm.keptManuscriptIds.count) saved · \(vm.manuscripts.count - vm.keptManuscriptIds.count) session only").font(.lexiconLong(15))
             if vm.manuscriptStorageWarning {
@@ -1959,15 +1986,40 @@ private struct ManuscriptStorage: View {
                     Text(manuscript.name).font(.lexiconDisplay(20))
                     Text("\(manuscript.sections.count) leaves · " + (!kept ? "Session only" : changed ? "Unsaved changes" : "Saved on this device")).font(.lexiconLong(15))
                     Button("Open manuscript") { vm.openChild(ChildPage(kind: .translationStudio, key: manuscript.id, index: 3)) }.buttonStyle(.bordered)
-                    Button("Remove manuscript",role: .destructive) { pendingId = manuscript.id; clearAll = false; confirming = true }
+                    Button("Export complete manuscript copy"){
+                        do{document=ManuscriptCopyDocument(data:try ManuscriptShelf.exportCopy(manuscript));exporting=true}
+                        catch{status="The manuscript exceeds the portable limits."}
+                    }.buttonStyle(.bordered).disabled(busy)
+                    Button("Remove manuscript",role: .destructive) { pendingId = manuscript.id; clearAll = false; confirming = true }.disabled(busy)
                 }.padding(12).frame(maxWidth: .infinity,alignment: .leading)
                     .background(palette.card,in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border,lineWidth: 1))
             }
             Button("Remove entire manuscript archive",role: .destructive) {
                 pendingId = nil; clearAll = true; confirming = true
-            }.buttonStyle(.bordered).disabled(vm.manuscripts.isEmpty && !vm.manuscriptStorageWarning)
+            }.buttonStyle(.bordered).disabled(busy || (vm.manuscripts.isEmpty && !vm.manuscriptStorageWarning))
             if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
+        }
+        .fileExporter(isPresented:$exporting,document:document,contentType:.json,defaultFilename:"lexora-manuscript.json"){result in
+            document=ManuscriptCopyDocument(data:Data())
+            switch result{case .success:status="Manuscript copy exported.";case .failure:status="Unable to write the manuscript copy."}
+        }
+        .fileImporter(isPresented:$importing,allowedContentTypes:[.json,.plainText]){result in
+            guard case .success(let url)=result else{return}
+            busy=true;incoming=nil;status=""
+            DispatchQueue.global(qos:.userInitiated).async{
+                let access=url.startAccessingSecurityScopedResource();defer{if access{url.stopAccessingSecurityScopedResource()}}
+                let loaded=try? {()->TranslationManuscript in
+                    let handle=try FileHandle(forReadingFrom:url);defer{try? handle.close()}
+                    var bytes=Data()
+                    while let chunk=try handle.read(upToCount:16384),!chunk.isEmpty{
+                        guard chunk.count<=8*1024*1024-bytes.count else{throw CocoaError(.fileReadTooLarge)}
+                        bytes.append(chunk)
+                    }
+                    return try ManuscriptShelf.readCopy(bytes)
+                }()
+                DispatchQueue.main.async{busy=false;incoming=loaded;if loaded==nil{status="Invalid or unsupported manuscript copy."}}
+            }
         }
         .confirmationDialog(clearAll ? "Remove the entire archive?" : "Remove this manuscript?",isPresented: $confirming,titleVisibility: .visible) {
             Button("Remove",role: .destructive) {

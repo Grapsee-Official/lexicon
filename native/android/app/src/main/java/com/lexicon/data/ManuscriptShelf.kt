@@ -16,9 +16,15 @@ internal class ManuscriptShelf(context: Context) {
         return AtomicFile(File(directory, "$id.json"))
     }
     private fun strings(values: JSONArray): List<String> =
-        (0 until values.length()).map { values.get(it) as String }
-    private fun annotations(values: JSONObject): Map<Int, String> =
-        values.keys().asSequence().associate { it.toInt() to (values.get(it) as String) }
+        (0 until values.length().also { require(it <= 1024) }).map { values.get(it) as String }
+    private fun annotations(values: JSONObject): Map<Int, String> {
+        require(values.length() <= 1024)
+        return values.keys().asSequence().associate { key ->
+            val index = key.toInt()
+            require(index.toString() == key)
+            index to (values.get(key) as String)
+        }
+    }
 
     private fun valid(item: TranslationManuscript): Boolean =
         identity.matches(item.id) && item.name.isNotBlank() && item.name.length <= 1024 &&
@@ -33,6 +39,11 @@ internal class ManuscriptShelf(context: Context) {
         item.source.length <= 40 && item.target.length <= 40 && item.sourceDescription.length <= 300 &&
         item.displayMode in setOf("Original", "Translation", "Facing leaves")
 
+    fun exportCopy(item: TranslationManuscript): ByteArray = encode(item)
+    fun readCopy(data: ByteArray): TranslationManuscript {
+        val item = decodeBytes(data)
+        return item.copy(id = java.util.UUID.randomUUID().toString())
+    }
     private fun encode(item: TranslationManuscript): ByteArray {
         require(valid(item))
         fun indexed(values: Map<Int,String>) = JSONObject().apply {
@@ -58,15 +69,21 @@ internal class ManuscriptShelf(context: Context) {
             }
             output.toByteArray()
         }
+        return decodeBytes(data).also { require(it.id == id) }
+    }
+    private fun decodeBytes(data:ByteArray):TranslationManuscript {
+        require(data.size in 1..maxBytes)
         val json = JSONObject(Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(data)).toString())
-        require(json.getInt("version") == 1 && json.getString("id") == id)
+        require(json.getInt("version") == 1)
+        val id = json.get("id") as String
         val marks = json.getJSONArray("bookmarks")
+        require(marks.length() <= 1024)
         return TranslationManuscript(id,json.getString("name"),json.getInt("byteCount"),
             strings(json.getJSONArray("sections")),json.getString("source"),json.getString("target"),
             json.getInt("position"),(0 until marks.length()).map { marks.getInt(it) }.toSet(),
             annotations(json.getJSONObject("notes")),annotations(json.getJSONObject("translatedSections")),
             json.getBoolean("largeType"),json.getBoolean("spacious"),json.getString("displayMode"),json.optString("sourceDescription"),
-            json.optJSONArray("machineTranslatedLeaves")?.let { array -> (0 until array.length()).map { array.getInt(it) }.toSet() }.orEmpty())
+            json.optJSONArray("machineTranslatedLeaves")?.let { array -> require(array.length() <= 1024); (0 until array.length()).map { array.getInt(it) }.toSet() }.orEmpty())
             .also { require(valid(it)) }
     }
     data class LoadResult(val items: List<TranslationManuscript>,val hasUnreadable: Boolean)

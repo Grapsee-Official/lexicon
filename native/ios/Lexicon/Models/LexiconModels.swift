@@ -609,6 +609,65 @@ struct CompanionSession: Equatable {
 enum ManuscriptShelf {
     private static let maxBytes = 8 * 1024 * 1024
     private struct Archive: Codable { let version: Int; let manuscript: TranslationManuscript }
+    // Portable wire format is identical to Android; local iOS snapshots retain their existing schema.
+    private struct Portable: Codable {
+        let version:Int
+        let id:String
+        let name:String
+        let byteCount:Int
+        let sections:[String]
+        let source:String
+        let target:String
+        let position:Int
+        let bookmarks:[Int]
+        let notes:[String:String]
+        let translatedSections:[String:String]
+        let largeType:Bool
+        let spacious:Bool
+        let displayMode:String
+        let sourceDescription:String?
+        let machineTranslatedLeaves:[Int]?
+        init(_ item:TranslationManuscript) {
+            version=1;id=item.id;name=item.name;byteCount=item.byteCount;sections=item.sections
+            source=item.source;target=item.target;position=item.position;bookmarks=item.bookmarks.sorted()
+            notes=Dictionary(uniqueKeysWithValues:item.notes.map{(String($0.key),$0.value)})
+            translatedSections=Dictionary(uniqueKeysWithValues:item.translatedSections.map{(String($0.key),$0.value)})
+            largeType=item.largeType;spacious=item.spacious;displayMode=item.displayMode
+            sourceDescription=item.sourceDescription ?? "";machineTranslatedLeaves=(item.machineTranslatedLeaves ?? []).sorted()
+        }
+        func manuscript() throws -> TranslationManuscript {
+            guard version==1,ManuscriptShelf.safe(id),bookmarks.count<=1024,
+                  (machineTranslatedLeaves ?? []).count<=1024 else{throw CocoaError(.fileReadCorruptFile)}
+            func indexed(_ values:[String:String]) throws ->[Int:String] {
+                guard values.count<=1024 else{throw CocoaError(.fileReadCorruptFile)}
+                var result:[Int:String]=[:]
+                for (key,value) in values {
+                    guard let index=Int(key),String(index)==key else{throw CocoaError(.fileReadCorruptFile)}
+                    result[index]=value
+                }
+                return result
+            }
+            return try TranslationManuscript(id:id,name:name,byteCount:byteCount,sections:sections,source:source,target:target,
+                position:position,bookmarks:Set(bookmarks),notes:indexed(notes),translatedSections:indexed(translatedSections),
+                largeType:largeType,spacious:spacious,displayMode:displayMode,sourceDescription:sourceDescription,
+                machineTranslatedLeaves:Set(machineTranslatedLeaves ?? []))
+        }
+    }
+    static func exportCopy(_ item:TranslationManuscript)throws->Data {
+        guard valid(item) else{throw CocoaError(.fileWriteUnknown)}
+        let bytes=try JSONEncoder().encode(Portable(item))
+        guard bytes.count<=maxBytes else{throw CocoaError(.fileWriteUnknown)}
+        return bytes
+    }
+    static func readCopy(_ data:Data)throws->TranslationManuscript {
+        guard (1...maxBytes).contains(data.count) else{throw CocoaError(.fileReadTooLarge)}
+        let item=try JSONDecoder().decode(Portable.self,from:data).manuscript()
+        guard valid(item) else{throw CocoaError(.fileReadCorruptFile)}
+        return TranslationManuscript(id:UUID().uuidString,name:item.name,byteCount:item.byteCount,sections:item.sections,
+            source:item.source,target:item.target,position:item.position,bookmarks:item.bookmarks,notes:item.notes,
+            translatedSections:item.translatedSections,largeType:item.largeType,spacious:item.spacious,
+            displayMode:item.displayMode,sourceDescription:item.sourceDescription,machineTranslatedLeaves:item.machineTranslatedLeaves)
+    }
     private static func directory(create: Bool) throws -> URL {
         guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
             throw CocoaError(.fileNoSuchFile)

@@ -114,6 +114,13 @@ class LexiconViewModel : ViewModel() {
     }
     private var manuscriptShelf: ManuscriptShelf? = null
 
+    fun restoreManuscriptCopy(document:TranslationManuscript):Boolean {
+        if (_uiState.value.manuscripts.size >= 8 || _uiState.value.manuscripts.any { it.id == document.id }) return false
+        if (manuscriptShelf?.save(document) != true) return false
+        _uiState.update { it.copy(manuscripts = it.manuscripts + document, keptManuscriptIds = it.keptManuscriptIds + document.id) }
+        return true
+    }
+
     fun editManuscript(id: String, update: (TranslationManuscript) -> TranslationManuscript) {
         _uiState.update { state ->
             val previous = state.manuscripts.firstOrNull { it.id == id } ?: return@update state

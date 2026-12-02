@@ -104,6 +104,11 @@ final class LexiconViewModel: ObservableObject {
         manuscripts.append(document)
         return true
     }
+    func restoreManuscriptCopy(_ document:TranslationManuscript)->Bool {
+        guard manuscripts.count<8,!manuscripts.contains(where:{$0.id==document.id}),ManuscriptShelf.save(document) else{return false}
+        manuscripts.append(document);keptManuscriptIds.insert(document.id)
+        return true
+    }
     func editManuscript(_ id: String, update: (inout TranslationManuscript) -> Void) {
         guard let index = manuscripts.firstIndex(where: { $0.id == id }) else { return }
         var edited = manuscripts[index]

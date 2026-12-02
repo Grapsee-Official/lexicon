@@ -1868,10 +1868,56 @@ private fun VocabularyBackup(vm: LexiconViewModel, ink: Color) {
 @Composable
 private fun ManuscriptStorage(vm: LexiconViewModel, ink: Color) {
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val context=LocalContext.current
+    val scope=rememberCoroutineScope()
+    val shelf=remember(context){com.lexicon.data.ManuscriptShelf(context)}
+    var exportData by remember{mutableStateOf<ByteArray?>(null)}
+    var incoming by remember{mutableStateOf<com.lexicon.data.TranslationManuscript?>(null)}
+    var busy by remember{mutableStateOf(false)}
     var pendingId by rememberSaveable { mutableStateOf<String?>(null) }
     var clearAll by rememberSaveable { mutableStateOf(false) }
     var status by rememberSaveable { mutableStateOf("") }
+    val exporter=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
+        val bytes=exportData;exportData=null
+        if(uri==null)return@rememberLauncherForActivityResult
+        if(bytes==null){status="Export interrupted. Please start again.";return@rememberLauncherForActivityResult}
+        busy=true
+        scope.launch{
+            val ok=withContext(Dispatchers.IO){runCatching{context.contentResolver.openOutputStream(uri,"wt")?.use{it.write(bytes)} ?: error("No output stream")}.isSuccess}
+            busy=false;status=if(ok)"Manuscript copy exported." else "Unable to write the manuscript copy."
+        }
+    }
+    val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri==null)return@rememberLauncherForActivityResult
+        busy=true;incoming=null;status=""
+        scope.launch{
+            incoming=withContext(Dispatchers.IO){runCatching{
+                val bytes=context.contentResolver.openInputStream(uri)?.use{input->
+                    val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(16384)
+                    while(true){val n=input.read(buffer);if(n<0)break;require(n<=8*1024*1024-output.size());output.write(buffer,0,n)}
+                    output.toByteArray()
+                } ?: error("No readable stream")
+                shelf.readCopy(bytes)
+            }.getOrNull()}
+            busy=false
+            if(incoming==null)status="Invalid or unsupported manuscript copy."
+        }
+    }
     Text("THE PRIVATE ARCHIVE", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
+    ChildParagraph("Export a complete working manuscript, including unsaved changes, to an unencrypted file. Restoring creates a new private volume; it never replaces an existing manuscript.",ink)
+    OutlinedButton(enabled=!busy && incoming==null && state.manuscripts.size<8,onClick={
+        runCatching{importer.launch(arrayOf("application/json","text/plain"))}.onFailure{status="Unable to open the document picker."}
+    },modifier=Modifier.fillMaxWidth()){Text("Choose manuscript copy")}
+    incoming?.let { document ->
+        Text(document.name,color=ink,fontFamily=DisplayFontFamily,fontSize=22.sp)
+        ChildParagraph(document.sections.size.toString()+" leaves · "+document.translatedSections.size+" translations · "+document.notes.size+" annotations · "+document.bookmarks.size+" bookmarks",ink)
+        Button(enabled=!busy && state.manuscripts.size<8,onClick={
+            if(vm.restoreManuscriptCopy(document)){incoming=null;status="A new private manuscript was restored."}
+            else status="Unable to restore the copy within the eight-volume storage limit."
+        },modifier=Modifier.fillMaxWidth()){Text("Restore as new private volume")}
+        TextButton(onClick={incoming=null}){Text("Discard import")}
+    }
+    if(busy)androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
     ChildParagraph("Only manuscripts you explicitly keep are restored after restart. Their snapshots include supplied translations, notes, bookmarks and reading position. These files are excluded from Android system backup.",ink)
     ChildParagraph("${state.keptManuscriptIds.size} saved · ${state.manuscripts.size - state.keptManuscriptIds.size} session only",ink)
     if (state.manuscriptStorageWarning) ChildParagraph("Some saved files could not be read. They remain in private storage. Removing the entire archive also removes these unreadable files.",ink)
@@ -1883,10 +1929,15 @@ private fun ManuscriptStorage(vm: LexiconViewModel, ink: Color) {
             Text(manuscript.name,color = ink,fontFamily = DisplayFontFamily,fontSize = 20.sp)
             ChildParagraph("${manuscript.sections.size} leaves · " + if (!kept) "Session only" else if (changed) "Unsaved changes" else "Saved on this device",ink)
             OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,manuscript.id,3)) },modifier = Modifier.fillMaxWidth()) { Text("Open manuscript") }
-            TextButton(onClick = { pendingId = manuscript.id }) { Text("Remove manuscript") }
+            OutlinedButton(enabled=!busy,onClick={
+                val bytes=runCatching{shelf.exportCopy(manuscript)}.getOrNull()
+                if(bytes==null)status="The manuscript exceeds the portable limits."
+                else{exportData=bytes;runCatching{exporter.launch("lexora-manuscript.json")}.onFailure{exportData=null;status="Unable to open the document picker."}}
+            },modifier=Modifier.fillMaxWidth()){Text("Export complete manuscript copy")}
+            TextButton(enabled=!busy,onClick = { pendingId = manuscript.id }) { Text("Remove manuscript") }
         }
     }
-    OutlinedButton(enabled = state.manuscripts.isNotEmpty() || state.manuscriptStorageWarning,onClick = { clearAll = true },modifier = Modifier.fillMaxWidth()) { Text("Remove entire manuscript archive") }
+    OutlinedButton(enabled = !busy && (state.manuscripts.isNotEmpty() || state.manuscriptStorageWarning),onClick = { clearAll = true },modifier = Modifier.fillMaxWidth()) { Text("Remove entire manuscript archive") }
     if (status.isNotEmpty()) ChildParagraph(status,ink)
     val pending = pendingId
     if (clearAll || pending != null) AlertDialog(
