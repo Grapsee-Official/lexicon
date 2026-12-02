@@ -80,6 +80,7 @@ struct ReadingLibraryForm: View {
         var opened: Date?
         var author: String?
         var imported: Date?
+        var manuscriptId: String?
 
         static let storage = "lexora.reading-library"
 
@@ -96,6 +97,11 @@ struct ReadingLibraryForm: View {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             return directory.appendingPathComponent(id.uuidString)
         }
+    }
+
+    private var incoming: TranslationManuscript? {
+        guard route.index == 1, route.shareKind == "manuscript" else { return nil }
+        return vm.manuscripts.first { $0.id == route.key }
     }
 
     var body: some View {
@@ -115,6 +121,9 @@ struct ReadingLibraryForm: View {
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.plainText], onCompletion: importFile)
         .onAppear {
             books = Book.load()
+            if route.index == 1, let incoming, importTitle.isEmpty {
+                importTitle = boundedEditorText(incoming.name, limit: 160); importLanguage = incoming.source
+            }
             guard route.index >= 2,
                   let id = UUID(uuidString: route.key),
                   let url = try? Book.file(id),
@@ -142,7 +151,13 @@ struct ReadingLibraryForm: View {
             TranslationWorkshopArtwork(motif: .importBook)
             Text("THE ACQUISITION SHELF").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text("Bring a volume into the library").font(.lexiconDisplay(25))
-            Text("Choose a UTF-8 plain-text book or manuscript, up to 256 KiB. Lexora keeps a local copy; the original file is not edited.").font(.lexiconLong(16))
+            if let incoming {
+                Text("Keep the original of " + incoming.name + " on your reading shelf. Its exact text is retained. Session translations, bookmarks and annotations are not transferred by this action.").font(.lexiconLong(16))
+            } else if route.shareKind == "manuscript" {
+                Text("This session manuscript is no longer available. You can still import an original text file.").font(.lexiconLong(16))
+            } else {
+                Text("Choose a UTF-8 plain-text book or manuscript, up to 256 KiB. Lexora keeps a local copy; the original file is not edited.").font(.lexiconLong(16))
+            }
             VStack(alignment:.leading,spacing:8) {
                 TextField("Title (optional, defaults to filename)",text:$importTitle).textFieldStyle(.roundedBorder)
                     .onChange(of:importTitle) { value in importTitle = boundedEditorText(value,limit:160) }
@@ -158,7 +173,11 @@ struct ReadingLibraryForm: View {
                 .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
                 .disabled(importing)
             Text("Destination: your personal reading shelf · \(books.count) of 100 volumes").font(.lexiconLong(15))
-            Button("Choose a text file") { choosing = true }.buttonStyle(.borderedProminent).disabled(importing || books.count >= 100)
+            if let incoming {
+                Button("Keep original in reading library") { keepOriginal(incoming) }.buttonStyle(.borderedProminent).disabled(importing)
+            } else {
+                Button("Choose a text file") { choosing = true }.buttonStyle(.borderedProminent).disabled(importing || books.count >= 100)
+            }
             if importing { ProgressView("Reading and saving the local copy…") }
             if !message.isEmpty { Text(message).font(.lexiconLong(15)) }
             Text("PDF, EPUB, DOCX and protected ebooks are not supported by this importer. Export an authorized plain-text copy first.").font(.lexiconLong(14))
@@ -315,6 +334,8 @@ struct ReadingLibraryForm: View {
             Text("Section \(position+1) of \(sections.count) · position, not mastery").font(.lexiconLong(15))
             Button("Continue reading") { open(book,index:3) }.buttonStyle(.borderedProminent)
             Button("Read from the beginning") { update(book,position:0); open(book,index:3) }.buttonStyle(.bordered)
+            Button("Open original in Translation Studio") { openTranslation(book) }.buttonStyle(.bordered).disabled(importing)
+            if importing { ProgressView("Opening the original…") }
             TextField("Go to section (1–\(sections.count))",text:$jumpQuery).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
                 .onChange(of:jumpQuery) { value in jumpQuery = String(value.filter { "0123456789".contains($0) }.prefix(7)) }
             let jump = Int(jumpQuery).flatMap { (1...sections.count).contains($0) ? $0 : nil }
@@ -479,6 +500,80 @@ struct ReadingLibraryForm: View {
         }.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
+    private func keepOriginal(_ manuscript: TranslationManuscript) {
+        guard !importing else { return }
+        let title = importTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            let book = try saveReadingCopy(manuscript.text,
+                title: title.isEmpty ? boundedEditorText(manuscript.name, limit: 160) : title,
+                author: importAuthor.trimmingCharacters(in: .whitespacesAndNewlines),
+                language: importLanguage, manuscriptId: manuscript.id)
+            open(book, index: 2)
+        } catch { message = "The manuscript could not be kept. Check shelf capacity and available storage." }
+    }
+
+    private func saveReadingCopy(_ text: String, title: String, author: String, language: String,
+                                 manuscriptId: String? = nil) throws -> Book {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !text.contains("\u{0}"), text.utf8.count <= 262144 else { throw CocoaError(.fileReadCorruptFile) }
+        books = Book.load()
+        if let manuscriptId, let existing = books.first(where: { item in
+            (item.manuscriptId == manuscriptId || manuscriptId == "library-" + item.id.uuidString) &&
+            (try? Book.file(item.id)).map { FileManager.default.fileExists(atPath: $0.path) } == true
+        }) { return existing }
+        guard books.count < 100 else { throw CocoaError(.fileWriteOutOfSpace) }
+        var book = Book(id: UUID(), title: title.isEmpty ? "Imported text" : title)
+        book.author = author.isEmpty ? nil : author
+        book.language = language.isEmpty ? nil : language
+        book.imported = Date()
+        book.manuscriptId = manuscriptId
+        let destination = try Book.file(book.id)
+        try text.write(to: destination, atomically: true, encoding: .utf8)
+        books.append(book)
+        guard let encoded = try? JSONEncoder().encode(books) else {
+            books.removeAll { $0.id == book.id }
+            try? FileManager.default.removeItem(at: destination)
+            throw CocoaError(.fileWriteUnknown)
+        }
+        UserDefaults.standard.set(encoded, forKey: Book.storage)
+        return book
+    }
+
+    private func openTranslation(_ book: Book) {
+        let id = "library-" + book.id.uuidString
+        if vm.manuscripts.contains(where: { $0.id == id }) {
+            vm.openChild(ChildPage(kind: .translationStudio, key: id, index: 3))
+            return
+        }
+        guard vm.manuscripts.count < 8 else {
+            message = "Eight manuscripts are open. Close one from the acquisition shelf first."
+            return
+        }
+        guard !importing else { return }
+        importing = true; message = ""
+        DispatchQueue.global(qos: .userInitiated).async {
+            let document: TranslationManuscript? = try? {
+                let file = try Book.file(book.id)
+                let handle = try FileHandle(forReadingFrom: file)
+                defer { try? handle.close() }
+                let bytes = try handle.read(upToCount: 262145) ?? Data()
+                guard bytes.count <= 262144, let text = String(data: bytes, encoding: .utf8),
+                      !text.contains("\u{0}"), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+                return TranslationManuscript(id: id, name: book.title, byteCount: bytes.count,
+                                             sections: manuscriptSections(text), source: book.language ?? "")
+            }()
+            DispatchQueue.main.async {
+                importing = false
+                guard vm.childPage == route else { return }
+                guard let document else { message = "This local copy could not be opened in Translation Studio."; return }
+                guard vm.importManuscript(document) else { message = "The translation desk is full. Close a manuscript first."; return }
+                vm.openChild(ChildPage(kind: .translationStudio, key: id, index: 3))
+            }
+        }
+    }
+
     private func importFile(_ result: Result<URL, Error>) {
         guard !importing else { return }
         guard books.count < 100 else { message = "Your reading shelf holds 100 volumes."; return }
@@ -510,20 +605,9 @@ struct ReadingLibraryForm: View {
                 guard vm.childPage == route else { return }
                 do {
                     let text = try loaded.get()
-                    var book = Book(id:UUID(),title:title.isEmpty ? boundedEditorText(url.lastPathComponent,limit:160) : title)
-                    book.author = author.isEmpty ? nil : author
-                    book.language = language.isEmpty ? nil : language
-                    book.imported = Date()
-                    let destination = try Book.file(book.id)
-                    try text.write(to:destination,atomically:true,encoding:.utf8)
-                    books = Book.load()
-                    guard books.count < 100 else { try? FileManager.default.removeItem(at:destination); message = "Your reading shelf is full."; return }
-                    books.append(book)
-                    guard let encoded = try? JSONEncoder().encode(books) else {
-                        books.removeAll { $0.id == book.id }; try? FileManager.default.removeItem(at:destination)
-                        message = "Library metadata could not be saved."; return
-                    }
-                    UserDefaults.standard.set(encoded,forKey:Book.storage)
+                    let book = try saveReadingCopy(text,
+                        title: title.isEmpty ? boundedEditorText(url.lastPathComponent,limit:160) : title,
+                        author: author, language: language)
                     open(book,index:2)
                 } catch {
                     message = "Choose a readable UTF-8 text file up to 256 KiB."

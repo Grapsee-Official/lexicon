@@ -54,6 +54,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.lexicon.data.LexiconViewModel
+import com.lexicon.data.TranslationManuscript
+import com.lexicon.data.manuscriptSections
 
 private data class ReadingHighlight(val id:String,val section:Int,val start:Int,val end:Int,val quote:String,val note:String = "") {
     fun matches(text:String):Boolean = start >= 0 && end > start && end <= text.length && text.substring(start,end) == quote
@@ -69,6 +71,42 @@ private fun writeHighlights(store:android.content.SharedPreferences,id:String,it
     items.forEach { mark -> json.put(org.json.JSONObject().put("id",mark.id).put("section",mark.section).put("start",mark.start)
         .put("end",mark.end).put("quote",mark.quote).put("note",mark.note)) }
     return store.edit().putString(id + ":highlights",json.toString()).commit()
+}
+
+/** Serialize shelf changes so parallel file pickers cannot exceed capacity or lose metadata. */
+@Synchronized
+private fun keepReadingCopy(context: android.content.Context, text: String, title: String,
+                            author: String, language: String, manuscriptId: String? = null): String {
+    require(text.isNotBlank() && '\u0000' !in text)
+    val bytes = text.toByteArray(Charsets.UTF_8)
+    require(bytes.size <= 262144)
+    val store = context.getSharedPreferences("reader_library", android.content.Context.MODE_PRIVATE)
+    val root = java.io.File(context.filesDir, "reading_library")
+    val ids = store.getStringSet("books", emptySet()).orEmpty().toSet()
+    if (manuscriptId != null) {
+        val existing = ids.firstOrNull { key ->
+            java.io.File(root, key).isFile &&
+                (store.getString(key + ":manuscript", null) == manuscriptId || manuscriptId == "library-" + key)
+        }
+        if (existing != null) return existing
+    }
+    require(ids.size < 100)
+    val key = java.util.UUID.randomUUID().toString()
+    require(root.isDirectory || root.mkdirs())
+    val file = android.util.AtomicFile(java.io.File(root, key))
+    val output = file.startWrite()
+    try { output.write(bytes); file.finishWrite(output) }
+    catch (issue: Exception) { file.failWrite(output); throw issue }
+    val edit = store.edit().putStringSet("books", ids + key)
+        .putString(key + ":title", title.trim().ifBlank { "Imported text" })
+        .putString(key + ":author", author).putString(key + ":language", language)
+        .putLong(key + ":imported", System.currentTimeMillis())
+    if (manuscriptId != null) edit.putString(key + ":manuscript", manuscriptId)
+    if (!edit.commit()) {
+        file.delete()
+        throw java.io.IOException("Library metadata unavailable")
+    }
+    return key
 }
 
 @Composable
@@ -94,9 +132,10 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
     var shelfQuery by rememberSaveable { mutableStateOf("") }
     var shelfFilter by rememberSaveable { mutableStateOf("All books") }
     var shelfLanguage by rememberSaveable { mutableStateOf("") }
-    var importTitle by rememberSaveable { mutableStateOf("") }
+    val incoming = state.manuscripts.firstOrNull { route.index == 1 && route.shareKind == "manuscript" && it.id == route.key }
+    var importTitle by rememberSaveable { mutableStateOf(incoming?.name?.take(160).orEmpty()) }
     var importAuthor by rememberSaveable { mutableStateOf("") }
-    var importLanguage by rememberSaveable { mutableStateOf("") }
+    var importLanguage by rememberSaveable { mutableStateOf(incoming?.source.orEmpty()) }
     var editingMetadata by rememberSaveable { mutableStateOf(false) }
     var jumpQuery by rememberSaveable { mutableStateOf("") }
     val languages = remember(state.catalogInfo) {
@@ -140,20 +179,8 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                         }
                         Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(output.toByteArray())).toString()
                     } ?: throw java.io.IOException("File unavailable")
-                    require(content.removePrefix("\uFEFF").isNotBlank() && '\u0000' !in content)
-                    val key = java.util.UUID.randomUUID().toString()
-                    root.mkdirs()
-                    val file = android.util.AtomicFile(java.io.File(root, key))
-                    val output = file.startWrite()
-                    try { output.write(content.removePrefix("\uFEFF").toByteArray()); file.finishWrite(output) }
-                    catch (issue: java.io.IOException) { file.failWrite(output); throw issue }
-                    val ids = store.getStringSet("books",emptySet()).orEmpty() + key
-                    if (!store.edit().putStringSet("books",ids).putString(key + ":title",chosenTitle.ifBlank { label.take(160) })
-                        .putString(key + ":author",chosenAuthor).putString(key + ":language",chosenLanguage)
-                        .putLong(key + ":imported",System.currentTimeMillis()).commit()) {
-                        file.delete(); throw java.io.IOException("Library metadata unavailable")
-                    }
-                    key
+                    keepReadingCopy(context, content.removePrefix("\uFEFF"), chosenTitle.ifBlank { label.take(160) },
+                        chosenAuthor, chosenLanguage)
                 }
             }
             busy = false
@@ -212,7 +239,11 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                     TranslationWorkshopArtwork(TranslationMotif.importBook, accent, card)
                     Text("THE ACQUISITION SHELF",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                     Text("Bring a volume into the library",color = ink,fontFamily = DisplayFontFamily,fontSize = 25.sp)
-                    ChildParagraph("Choose a UTF-8 plain-text book or manuscript, up to 256 KiB. Lexora keeps a local copy; the original file is not edited.",ink)
+                    if (incoming != null) {
+                        ChildParagraph("Keep the original of " + incoming.name + " on your reading shelf. Its exact text is retained. Session translations, bookmarks and annotations are not transferred by this action.",ink)
+                    } else if (route.shareKind == "manuscript") {
+                        ChildParagraph("This session manuscript is no longer available. You can still import an original text file.",ink)
+                    } else ChildParagraph("Choose a UTF-8 plain-text book or manuscript, up to 256 KiB. Lexora keeps a local copy; the original file is not edited.",ink)
                     Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(importTitle,{ importTitle = it.take(160) },enabled = !busy,label = { Text("Title (optional, defaults to filename)") },modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(importAuthor,{ importAuthor = it.take(160) },enabled = !busy,label = { Text("Author (if known)") },modifier = Modifier.fillMaxWidth())
@@ -220,7 +251,25 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                         ChildParagraph("Language is supplied by you. No automatic book-language detection is currently available.",ink)
                     }
                     ChildParagraph("Destination: your personal reading shelf · " + store.getStringSet("books",emptySet()).orEmpty().size + " of 100 volumes",ink)
-                    Button(enabled = !busy && store.getStringSet("books",emptySet()).orEmpty().size < 100,onClick = { picker.launch(arrayOf("text/plain")) },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Choose a text file") }
+                    if (incoming != null) {
+                        Button(enabled = !busy, onClick = {
+                            val title = importTitle.trim().ifBlank { incoming.name.take(160) }
+                            val author = importAuthor.trim()
+                            val language = importLanguage
+                            busy = true; message = ""
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    runCatching { keepReadingCopy(context, incoming.text, title, author, language, incoming.id) }
+                                }
+                                busy = false
+                                result.onSuccess { key ->
+                                    vm.openChild(ChildPage(ChildKind.READING_LIBRARY, key, 2))
+                                }.onFailure { message = "The manuscript could not be kept. Check shelf capacity and available storage." }
+                            }
+                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Keep original in reading library") }
+                    } else Button(enabled = !busy && store.getStringSet("books",emptySet()).orEmpty().size < 100,onClick = {
+                        runCatching { picker.launch(arrayOf("text/plain")) }.onFailure { message = "The document picker could not open." }
+                    },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Choose a text file") }
                     if (busy) { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()); ChildParagraph("Reading and saving the local copy…",ink) }
                     if (message.isNotEmpty()) ChildParagraph(message,ink)
                     ChildParagraph("PDF, EPUB, DOCX and protected ebooks are not supported by this importer. Export an authorized plain-text copy first.",ink)
@@ -255,6 +304,33 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                         ChildParagraph("Section " + (position+1) + " of " + sections.size + " · position, not mastery",ink)
                         Button(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,3)) },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Continue reading") }
                         OutlinedButton(onClick = { move(0); vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,3)) },modifier = Modifier.fillMaxWidth()) { Text("Read from the beginning") }
+                        OutlinedButton(enabled = !busy, onClick = {
+                            val manuscriptId = "library-" + id
+                            val existing = vm.uiState.value.manuscripts.firstOrNull { it.id == manuscriptId }
+                            if (existing != null) vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, existing.id, 3))
+                            else if (vm.uiState.value.manuscripts.size >= 8) message = "Eight manuscripts are open. Close one from the acquisition shelf first."
+                            else {
+                                busy = true; message = ""
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            val file = java.io.File(root, id)
+                                            require(file.isFile && file.length() in 1..262144)
+                                            val bytes = file.readBytes()
+                                            require(bytes.size <= 262144)
+                                            val text = Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+                                            require(text.isNotBlank() && '\u0000' !in text)
+                                            TranslationManuscript(manuscriptId, volumeTitle, bytes.size, manuscriptSections(text), source = bookLanguage)
+                                        }
+                                    }
+                                    busy = false
+                                    result.onSuccess { document ->
+                                        if (vm.importManuscript(document)) vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, document.id, 3))
+                                        else message = "The translation desk is full. Close a manuscript first."
+                                    }.onFailure { message = "This local copy could not be opened in Translation Studio." }
+                                }
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Open original in Translation Studio") }
                         OutlinedTextField(jumpQuery,{ jumpQuery = it.filter { c -> c in '0'..'9' }.take(7) },label = { Text("Go to section (1–" + sections.size + ")") },singleLine = true,modifier = Modifier.fillMaxWidth())
                         val jump = jumpQuery.toIntOrNull()?.takeIf { it in 1..sections.size }
                         OutlinedButton(enabled = jump != null,onClick = { jump?.let { move(it-1); vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,3)) } },modifier = Modifier.fillMaxWidth()) { Text("Open selected section") }

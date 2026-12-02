@@ -97,8 +97,11 @@ class LexiconViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(LexiconUiState())
     val uiState: StateFlow<LexiconUiState> = _uiState.asStateFlow()
 
-    fun importManuscript(document: TranslationManuscript) {
-        _uiState.update { state -> state.copy(manuscripts = (state.manuscripts.filterNot { it.id == document.id } + document).takeLast(8)) }
+    fun importManuscript(document: TranslationManuscript): Boolean {
+        if (_uiState.value.manuscripts.any { it.id == document.id }) return true
+        if (_uiState.value.manuscripts.size >= 8) return false
+        _uiState.update { state -> state.copy(manuscripts = state.manuscripts + document) }
+        return true
     }
     fun editManuscript(id: String, update: (TranslationManuscript) -> TranslationManuscript) {
         _uiState.update { state -> state.copy(manuscripts = state.manuscripts.map { if (it.id == id) update(it) else it }) }

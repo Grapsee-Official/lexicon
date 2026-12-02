@@ -81,8 +81,12 @@ final class LexiconViewModel: ObservableObject {
     @Published var browse = BrowseState()
     @Published var conversation = ConversationSession()
     @Published private(set) var manuscripts: [TranslationManuscript] = []
-    func importManuscript(_ document: TranslationManuscript) {
-        manuscripts = Array((manuscripts.filter { $0.id != document.id } + [document]).suffix(8))
+    @discardableResult
+    func importManuscript(_ document: TranslationManuscript) -> Bool {
+        if manuscripts.contains(where: { $0.id == document.id }) { return true }
+        guard manuscripts.count < 8 else { return false }
+        manuscripts.append(document)
+        return true
     }
     func editManuscript(_ id: String, update: (inout TranslationManuscript) -> Void) {
         guard let index = manuscripts.firstIndex(where: { $0.id == id }) else { return }

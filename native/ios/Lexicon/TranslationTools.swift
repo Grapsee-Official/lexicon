@@ -1104,6 +1104,9 @@ struct DocumentTranslationForm: View {
                     Button("Open Bilingual Document Reader") {
                         vm.openChild(ChildPage(kind: .translationStudio, key: doc.id, index: 7))
                     }.buttonStyle(.borderedProminent)
+                    Button("Keep original in reading library") {
+                        vm.openChild(ChildPage(kind: .readingLibrary, key: doc.id, index: 1, shareKind: "manuscript"))
+                    }.buttonStyle(.bordered)
                     Button("Close this manuscript", role: .destructive) { confirmRemoval = true }
                 }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
                     .background(p.card, in: RoundedRectangle(cornerRadius: 12))
@@ -1169,8 +1172,9 @@ struct DocumentTranslationForm: View {
                 guard attempt == token else { return }
                 loading = false
                 if let imported {
-                    vm.importManuscript(imported); selectedId = imported.id
-                    message = "Manuscript opened. Choose the reading languages below."
+                    if vm.importManuscript(imported) {
+                        selectedId = imported.id; message = "Manuscript opened. Choose the reading languages below."
+                    } else { message = "The translation desk is full. Close a manuscript first." }
                 } else { message = "Choose a readable UTF-8 plain-text file up to 256 KiB. Your previous manuscript is unchanged." }
             }
         }
@@ -1243,8 +1247,9 @@ struct BilingualDocumentReader: View {
             }
             controls(doc, index: index)
             lookupPanel(doc)
-            Button("Explore this original passage") { vm.openChild(ChildPage(kind: .readingLibrary, key: doc.sections[index], index: 4)) }.buttonStyle(.bordered)
+            Button("Explore this original passage") { vm.openChild(ChildPage(kind: .readingLibrary, key: doc.sections[index], index: 4, sourceCode: doc.source)) }.buttonStyle(.bordered)
             ShareLink(item: exportLeaf(doc, index: index)) { Label("Share this leaf", systemImage: "square.and.arrow.up") }.buttonStyle(.bordered)
+            Button("Keep original in reading library") { vm.openChild(ChildPage(kind: .readingLibrary, key: doc.id, index: 1, shareKind: "manuscript")) }.buttonStyle(.bordered)
             Button("Back to acquisition shelf") { vm.navigateBack() }.buttonStyle(.bordered)
         }.foregroundStyle(p.foreground).tint(p.primary)
             .onAppear { jump = String(index + 1) }

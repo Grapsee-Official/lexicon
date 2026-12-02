@@ -992,8 +992,9 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
                 }
             }
             result.onSuccess {
-                vm.importManuscript(it); selectedId = it.id
-                message = "Manuscript opened. Choose the reading languages below."
+                if (vm.importManuscript(it)) {
+                    selectedId = it.id; message = "Manuscript opened. Choose the reading languages below."
+                } else message = "The translation desk is full. Close a manuscript first."
             }.onFailure { message = "Choose a readable UTF-8 plain-text file up to 256 KiB. Your previous manuscript is unchanged." }
             loading = false
         }
@@ -1047,6 +1048,9 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
                 SelectionContainer { ChildParagraph(document.sections.first().take(300), ink) }
                 Button(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = document.id, index = 7)) },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open Bilingual Document Reader") }
+                OutlinedButton(onClick = {
+                    vm.openChild(ChildPage(ChildKind.READING_LIBRARY, key = document.id, index = 1, shareKind = "manuscript"))
+                }, modifier = Modifier.fillMaxWidth()) { Text("Keep original in reading library") }
                 TextButton(onClick = { confirmRemoval = true }) { Text("Close this manuscript") }
             }
         }
@@ -1174,7 +1178,7 @@ internal fun BilingualDocumentReader(vm: LexiconViewModel, route: ChildPage, ink
             }
         }
         if (matches.size > resultLimit) TextButton(onClick = { resultLimit += 20 }) { Text("More equivalents") }
-        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, key = doc.sections[position], index = 4)) },
+        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, key = doc.sections[position], index = 4, sourceCode = doc.source)) },
             modifier = Modifier.fillMaxWidth()) { Text("Explore this original passage") }
         OutlinedButton(onClick = {
             val body = buildString {
@@ -1184,6 +1188,7 @@ internal fun BilingualDocumentReader(vm: LexiconViewModel, route: ChildPage, ink
             }
             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body) }, "Export reading leaf"))
         }, modifier = Modifier.fillMaxWidth()) { Text("Share this leaf") }
+        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, key = doc.id, index = 1, shareKind = "manuscript")) }, modifier = Modifier.fillMaxWidth()) { Text("Keep original in reading library") }
         OutlinedButton(onClick = { vm.navigateBack() }, modifier = Modifier.fillMaxWidth()) { Text("Back to acquisition shelf") }
     }
 }
