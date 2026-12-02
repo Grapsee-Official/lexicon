@@ -377,7 +377,13 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
             ChildParagraph("The conversation stays in this app session unless you choose to save or share it.", ink)
             OutlinedButton(onClick = {
                 vm.addNote(NoteCategory.PERSONAL, "Correspondence", conversationNote(session.turns))
-                vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
+                vm.uiState.value.notes.firstOrNull()?.let {
+                    recordTranslationHistory(context,TranslationHistoryItem(it.id,"Correspondence","note",
+                        session.turns.map { turn -> turn.targetLanguage }.distinct().joinToString(" / "),
+                        session.turns.size.toString() + " saved turns",System.currentTimeMillis(),
+                        session.turns.map { turn -> turn.sourceLanguage }.distinct().joinToString(" / "),"Correspondence",true),explicit = true)
+                    vm.openChild(ChildPage(ChildKind.NOTE, it.id))
+                }
             }, modifier = Modifier.fillMaxWidth()) { Text("Save correspondence") }
             OutlinedButton(onClick = { clipboard.setText(AnnotatedString(conversationNote(session.turns))); status = "Correspondence copied." }, modifier = Modifier.fillMaxWidth()) { Text("Copy correspondence") }
             OutlinedButton(onClick = {
@@ -1062,6 +1068,7 @@ private fun ManuscriptLeaf(modifier: Modifier, heading: String, language: String
 private fun ManuscriptAnnotations(vm: LexiconViewModel, doc: TranslationManuscript, position: Int, targetName: String,
                                   ink: Color, accent: Color, card: Color, rule: Color) {
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     var note by rememberSaveable(doc.id, position) { mutableStateOf(doc.notes[position].orEmpty()) }
     var translation by rememberSaveable(doc.id, position) { mutableStateOf(doc.translatedSections[position].orEmpty()) }
     var message by rememberSaveable(doc.id, position) { mutableStateOf("") }
@@ -1077,8 +1084,14 @@ private fun ManuscriptAnnotations(vm: LexiconViewModel, doc: TranslationManuscri
             message = "Reading note saved for this session."
         }, modifier = Modifier.fillMaxWidth()) { Text("Save reading note") }
         OutlinedButton(enabled = note.isNotBlank(), onClick = {
-            vm.addNote(NoteCategory.PERSONAL, doc.name + " · Leaf " + (position + 1), doc.sections[position] + "\n\nReading note:\n" + note.trim())
-            vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+            val title = doc.name + " · Leaf " + (position + 1)
+            val supplied = doc.translatedSections[position]
+            vm.addNote(NoteCategory.PERSONAL, title, doc.sections[position] + (supplied?.let { "\n\nSupplied translation:\n" + it } ?: "") + "\n\nReading note:\n" + note.trim())
+            vm.uiState.value.notes.firstOrNull()?.let {
+                recordTranslationHistory(context,TranslationHistoryItem(it.id,title,"note",targetName,"Saved manuscript annotation",
+                    System.currentTimeMillis(),doc.source,"Manuscript",true),explicit = true)
+                vm.openChild(ChildPage(ChildKind.NOTE,it.id))
+            }
         }, modifier = Modifier.fillMaxWidth()) { Text("Keep in my notebook") }
         Text("Supplied translation", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
         if (doc.target.isBlank()) ChildParagraph("Choose a destination language on the acquisition shelf before attaching a translation.", ink)
@@ -1111,7 +1124,13 @@ internal data class TranslationHistoryItem(
     val language: String,
     val translated: String,
     val date: Long,
-)
+    val source: String = "",
+    val kind: String = "Word",
+    val saved: Boolean = false,
+) {
+    val identity: String get() = kind + "\u001f" + wordId + "\u001f" + translationId
+    val pair: String get() = (source.ifBlank { "Source not recorded" }) + " → " + language.ifBlank { "Unspecified" }
+}
 
 internal fun readTranslationHistory(preferences: android.content.SharedPreferences): List<TranslationHistoryItem> {
     val json = runCatching { org.json.JSONArray(preferences.getString("entries", "[]")) }
@@ -1119,55 +1138,121 @@ internal fun readTranslationHistory(preferences: android.content.SharedPreferenc
     return (0 until minOf(json.length(), 100)).mapNotNull { index ->
         json.optJSONObject(index)?.let {
             TranslationHistoryItem(it.optString("wordId"), it.optString("original"), it.optString("translationId"),
-                it.optString("language"), it.optString("translated"), it.optLong("date"))
+                it.optString("language"), it.optString("translated"), it.optLong("date"), it.optString("source"),
+                it.optString("kind","Word"), it.optBoolean("saved",false))
         }
-    }
+    }.filter { it.wordId.isNotBlank() && it.kind in setOf("Word","Correspondence","Manuscript") }.distinctBy { it.identity }
 }
 
 internal fun writeTranslationHistory(preferences: android.content.SharedPreferences, history: List<TranslationHistoryItem>) {
     val json = org.json.JSONArray()
-    history.forEach { entry ->
+    history.take(100).forEach { entry ->
         json.put(org.json.JSONObject().put("wordId", entry.wordId).put("original", entry.original)
             .put("translationId", entry.translationId).put("language", entry.language)
-            .put("translated", entry.translated).put("date", entry.date))
+            .put("translated", entry.translated).put("date", entry.date).put("source",entry.source)
+            .put("kind",entry.kind).put("saved",entry.saved))
     }
     preferences.edit().putString("entries", json.toString()).apply()
 }
 
+internal fun recordTranslationHistory(context: android.content.Context, item: TranslationHistoryItem, explicit: Boolean = false) {
+    val preferences = context.getSharedPreferences("translation_history", android.content.Context.MODE_PRIVATE)
+    if (!explicit && !preferences.getBoolean("recordWords",true)) return
+    val existing = readTranslationHistory(preferences)
+    val previous = existing.firstOrNull { it.identity == item.identity }
+    val updated = item.copy(saved = item.saved || previous?.saved == true)
+    val combined = listOf(updated) + existing.filterNot { it.identity == item.identity }
+    // A passive lookup cannot evict a saved record. Explicit saves still obey the cap.
+    val keep = (combined.filter { it.saved } + combined.filterNot { it.saved }).take(100).sortedByDescending { it.date }
+    writeTranslationHistory(preferences, keep)
+}
+
 @Composable
-internal fun TranslationHistoryForm(vm: LexiconViewModel, ink: Color) {
+internal fun TranslationHistoryForm(vm: LexiconViewModel, ink: Color, accent: Color, card: Color, rule: Color) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val state by vm.uiState.collectAsState()
     val preferences = remember(context) { context.getSharedPreferences("translation_history", android.content.Context.MODE_PRIVATE) }
     var history by remember { mutableStateOf(readTranslationHistory(preferences)) }
+    var recording by remember { mutableStateOf(preferences.getBoolean("recordWords",true)) }
     var query by rememberSaveable { mutableStateOf("") }
-    val filtered = history.filter { entry ->
-        listOf(entry.original, entry.language, entry.translated).any { it.contains(query.trim(), ignoreCase = true) }
+    var kind by rememberSaveable { mutableStateOf("All records") }
+    var pair by rememberSaveable { mutableStateOf("All language pairs") }
+    var savedOnly by rememberSaveable { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<String?>(null) }
+    var status by rememberSaveable { mutableStateOf("") }
+    fun update(items: List<TranslationHistoryItem>) {
+        history = items; writeTranslationHistory(preferences, items)
     }
-    val dateFormat = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedTextField(query, { query = it }, label = { Text("Search translations") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth())
-        if (filtered.isEmpty()) ChildParagraph(if (history.isEmpty()) "No translations yet." else "No matching translations.", ink)
+    val pairs = history.map { it.pair }.distinct().sorted()
+    val filtered = history.filter { entry ->
+        (kind == "All records" || entry.kind == kind) &&
+        (pair == "All language pairs" || entry.pair == pair) && (!savedOnly || entry.saved) &&
+        listOf(entry.original, entry.language, entry.source, entry.translated, entry.kind).any { it.contains(query.trim(), ignoreCase = true) }
+    }.sortedByDescending { it.date }
+    val dateFormat = remember { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("THE CORRESPONDENCE ARCHIVE", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.4.sp)
+        ChildParagraph("Find words you have explored and manuscripts or letters you explicitly kept. Saved notes remain separate from this index.", ink)
+        OutlinedTextField(query, { query = it.take(256) }, label = { Text("Search the archive") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        StudioLanguagePicker("Record type", kind, listOf("Word","Correspondence","Manuscript").map { StudioLanguage(it,it) },
+            "",ink,accent) { kind = it }
+        TextButton(onClick = { kind = "All records" }) { Text("All records") }
+        StudioLanguagePicker("Language pair", pair, pairs.map { StudioLanguage(it,it) }, "All language pairs", ink, accent) {
+            pair = it.ifBlank { "All language pairs" }
+        }
+        androidx.compose.material3.Switch(checked = savedOnly, onCheckedChange = { savedOnly = it })
+        Text(if (savedOnly) "Saved records only" else "Showing saved and recent records", color = ink, fontSize = 14.sp)
+        ChildParagraph(filtered.size.toString() + " records · " + history.count { it.saved } + " saved · 100-record limit", ink)
+        if (filtered.isEmpty()) ChildParagraph(if (history.isEmpty()) "Your correspondence archive is empty." else "No records match these filters.", ink)
         filtered.groupBy { dateFormat.format(java.util.Date(it.date)) }.forEach { (day, items) ->
-            Text(day, color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
+            Text(day, color = ink, fontFamily = DisplayFontFamily, fontSize = 20.sp)
             items.forEach { item ->
-                Column {
-                    SelectionContainer { ChildParagraph(item.original + " → " + item.translated + " · " + item.language, ink) }
-                    Row {
-                        TextButton(onClick = {
-                            vm.resolveWord(item.wordId)?.let { entry ->
-                                vm.openChild(ChildPage(ChildKind.TRANSLATION, item.translationId), entry)
-                            }
-                        }) { Text("Open") }
-                        TextButton(onClick = {
-                            history = history.filterNot { it == item }
-                            writeTranslationHistory(preferences, history)
-                        }) { Text("Remove from history") }
+                Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(item.kind.uppercase() + if (item.saved) " · SAVED" else "",color = accent,fontSize = 12.sp,letterSpacing = 1.sp)
+                    SelectionContainer { Text(item.original,color = ink,fontFamily = DisplayFontFamily,fontSize = 20.sp) }
+                    if (item.translated.isNotBlank()) SelectionContainer { ChildParagraph(item.translated,ink) }
+                    Text(item.pair,color = accent,fontSize = 12.sp)
+                    TextButton(onClick = {
+                        if (item.kind == "Word") {
+                            val word = vm.resolveWord(item.wordId)
+                            if (word != null && vm.translationsFor(word).any { it.identity == item.translationId })
+                                vm.openChild(ChildPage(ChildKind.TRANSLATION,item.translationId),word)
+                            else status = "The original dictionary record is no longer available. The saved history text remains readable."
+                        } else if (state.notes.any { it.id == item.wordId }) vm.openChild(ChildPage(ChildKind.NOTE,item.wordId))
+                        else status = "The linked notebook entry is no longer available."
+                    }) { Text(if (item.kind == "Word") "Open dictionary record" else "Open saved notebook entry") }
+                    TextButton(onClick = { update(history.map { if (it.identity == item.identity) it.copy(saved = !it.saved) else it }) }) {
+                        Text(if (item.saved) "Unsave archive record" else "Keep in archive")
                     }
+                    TextButton(onClick = {
+                        clipboard.setText(AnnotatedString(listOf(item.original,item.pair,item.translated).filter { it.isNotBlank() }.joinToString("\n")))
+                        status = "Archive record copied."
+                    }) { Text("Copy record") }
+                    TextButton(onClick = { pending = item.identity }) { Text("Remove record") }
                 }
             }
         }
+        if (status.isNotBlank()) ChildParagraph(status,ink)
+        Text("Private archive settings",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+        Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Remember viewed word translations",modifier = Modifier.weight(1f),color = ink)
+            androidx.compose.material3.Switch(checked = recording,onCheckedChange = {
+                recording = it; preferences.edit().putBoolean("recordWords",it).apply()
+            })
+        }
+        ChildParagraph("Turning off automatic history stops new word-view records. Explicitly saved letters and manuscript notes may still be indexed. Existing records remain until removed.",ink)
+        TextButton(enabled = history.isNotEmpty(),onClick = { pending = "all" }) { Text("Clear entire archive") }
     }
+    if (pending != null) androidx.compose.material3.AlertDialog(onDismissRequest = { pending = null },
+        title = { Text(if (pending == "all") "Clear translation archive?" else "Remove archive record?") },
+        text = { Text("Only archive records will be removed. Saved notebook entries and original files are unaffected.") },
+        confirmButton = { TextButton(onClick = {
+            update(if (pending == "all") emptyList() else history.filterNot { it.identity == pending })
+            if (pair !in history.map { it.pair }) pair = "All language pairs"
+            pending = null; status = "Archive updated."
+        }) { Text("Remove") } },dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } })
 }
 
 @Composable

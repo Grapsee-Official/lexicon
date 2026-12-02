@@ -397,11 +397,8 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     val clipboard = LocalClipboardManager.current
     if (translation != null && page.index == 0) {
         LaunchedEffect(word.id, translation.identity) {
-            val preferences = context.getSharedPreferences("translation_history", android.content.Context.MODE_PRIVATE)
-            val item = TranslationHistoryItem(word.id, word.word, translation.identity, translation.language, translation.translated, System.currentTimeMillis())
-            val recent = readTranslationHistory(preferences)
-                .filterNot { it.wordId == item.wordId && it.translationId == item.translationId }
-            writeTranslationHistory(preferences, (listOf(item) + recent).take(100))
+            recordTranslationHistory(context, TranslationHistoryItem(word.id, word.word, translation.identity,
+                translation.language, translation.translated, System.currentTimeMillis(), word.language.substringBefore(" (")))
         }
     }
     var confirm by remember(page) { mutableStateOf("") }
@@ -769,7 +766,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             ChildKind.TRANSLATION_STUDIO -> if (page.index in 5..6) {
                 item { SelectedTextCompanion(vm, page.key, ink, shared = page.index == 6) }
             } else if (page.index == 4) {
-                item { TranslationHistoryForm(vm, ink) }
+                item { TranslationHistoryForm(vm, ink, accent, card, rule) }
             } else if (page.index == 3) {
                 item { DocumentTranslationForm(vm, page, ink, accent, card, rule) }
             } else if (page.index in 7..8) {

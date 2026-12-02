@@ -296,7 +296,14 @@ struct ConversationTranslatorForm: View {
                 Text("The conversation stays in this app session unless you choose to save or share it.").font(.lexiconLong(14))
                 Button("Save correspondence") {
                     vm.addNote(category: .personal, title: "Correspondence", body: conversationNote(session.turns))
-                    if let note = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: note.id)) }
+                    if let note = vm.notes.first {
+                        let sources = Array(Set(session.turns.map(\.sourceLanguage))).sorted().joined(separator: " / ")
+                        let targets = Array(Set(session.turns.map(\.targetLanguage))).sorted().joined(separator: " / ")
+                        TranslationHistoryItem.append(.init(wordId: note.id, original: "Correspondence", translationId: "note",
+                            language: targets, translated: String(session.turns.count) + " saved turns",date: Date(),
+                            source: sources,kind: "Correspondence",saved: true),explicit: true)
+                        vm.openChild(ChildPage(kind: .note, key: note.id))
+                    }
                 }.buttonStyle(.bordered)
                 Button("Copy correspondence") { UIPasteboard.general.string = conversationNote(session.turns); status = "Correspondence copied." }.buttonStyle(.bordered)
                 ShareLink(item: conversationNote(session.turns)) { Label("Share correspondence", systemImage: "square.and.arrow.up") }.buttonStyle(.bordered)
@@ -1216,9 +1223,14 @@ private struct ManuscriptAnnotations: View {
                 message = "Reading note saved for this session."
             }.buttonStyle(.borderedProminent)
             Button("Keep in my notebook") {
-                vm.addNote(category: .personal, title: document.name + " · Leaf " + String(position + 1),
-                           body: document.sections[position] + "\n\nReading note:\n" + note)
-                if let item = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: item.id)) }
+                let title = document.name + " · Leaf " + String(position + 1)
+                let supplied = document.translatedSections[position].map { "\n\nSupplied translation:\n" + $0 } ?? ""
+                vm.addNote(category: .personal, title: title, body: document.sections[position] + supplied + "\n\nReading note:\n" + note)
+                if let item = vm.notes.first {
+                    TranslationHistoryItem.append(.init(wordId: item.id,original: title,translationId: "note",language: targetName,
+                        translated: "Saved manuscript annotation",date: Date(),source: document.source,kind: "Manuscript",saved: true),explicit: true)
+                    vm.openChild(ChildPage(kind: .note, key: item.id))
+                }
             }.buttonStyle(.bordered).disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             Text("Supplied translation").font(.lexiconDisplay(22))
             if document.target.isEmpty {
@@ -1257,67 +1269,137 @@ struct TranslationHistoryItem: Codable, Identifiable {
     let language: String
     let translated: String
     let date: Date
-    var id: String { wordId + " · " + translationId }
-
+    var source: String? = nil
+    var kind: String? = nil
+    var saved: Bool? = nil
+    var recordKind: String { kind ?? "Word" }
+    var isSaved: Bool { saved ?? false }
+    var id: String { recordKind + "\u{001f}" + wordId + "\u{001f}" + translationId }
+    var pair: String {
+        let from = source.flatMap { $0.isEmpty ? nil : $0 } ?? "Source not recorded"
+        return from + " → " + (language.isEmpty ? "Unspecified" : language)
+    }
     private static let storageKey = "lexora.translation-history"
+    static let recordingKey = "lexora.translation-history.recordWords"
 
     static func load() -> [Self] {
         guard let data = UserDefaults.standard.data(forKey: storageKey),
               let items = try? JSONDecoder().decode([Self].self, from: data) else { return [] }
-        return Array(items.prefix(100))
+        var seen = Set<String>()
+        return Array(items.filter { !$0.wordId.isEmpty && ["Word","Correspondence","Manuscript"].contains($0.recordKind) && seen.insert($0.id).inserted }.prefix(100))
     }
-
     static func save(_ items: [Self]) {
-        if let data = try? JSONEncoder().encode(items) {
+        if let data = try? JSONEncoder().encode(Array(items.prefix(100))) {
             UserDefaults.standard.set(data, forKey: storageKey)
         }
     }
-
+    static func append(_ item: Self, explicit: Bool = false) {
+        if !explicit, UserDefaults.standard.object(forKey: recordingKey) != nil, !UserDefaults.standard.bool(forKey: recordingKey) { return }
+        let existing = load()
+        var updated = item
+        updated.saved = item.isSaved || existing.first(where: { $0.id == item.id })?.isSaved == true
+        let combined = [updated] + existing.filter { $0.id != updated.id }
+        let keep = Array((combined.filter(\.isSaved) + combined.filter { !$0.isSaved }).prefix(100))
+        save(keep.sorted { $0.date > $1.date })
+    }
     static func record(word: WordEntry, translation: WordTranslation) {
-        let item = Self(wordId: word.id, original: word.word, translationId: translation.id,
-                        language: translation.language, translated: translation.translated, date: Date())
-        save(Array(([item] + load().filter { $0.id != item.id }).prefix(100)))
+        append(Self(wordId: word.id, original: word.word, translationId: translation.id,
+                    language: translation.language, translated: translation.translated, date: Date(),
+                    source: studioLanguageName(word.language)))
     }
 }
 
 struct TranslationHistoryForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    @AppStorage(TranslationHistoryItem.recordingKey) private var recording = true
     @State private var history = TranslationHistoryItem.load()
     @State private var query = ""
-
+    @State private var kind = "All records"
+    @State private var pair = "All language pairs"
+    @State private var savedOnly = false
+    @State private var pending: String?
+    @State private var confirming = false
+    @State private var status = ""
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var pairs: [String] { Array(Set(history.map(\.pair))).sorted() }
+    private var items: [TranslationHistoryItem] {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return history.filter { item in
+            (kind == "All records" || item.recordKind == kind) &&
+            (pair == "All language pairs" || item.pair == pair) && (!savedOnly || item.isSaved) &&
+            (needle.isEmpty || [item.original,item.language,item.source ?? "",item.translated,item.recordKind].contains { $0.localizedCaseInsensitiveContains(needle) })
+        }.sorted { $0.date > $1.date }
+    }
     var body: some View {
-        let filter = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let items = history.filter { entry in
-            filter.isEmpty || [entry.original, entry.translated, entry.language].contains { $0.localizedCaseInsensitiveContains(filter) }
-        }
         let days = Dictionary(grouping: items) { Calendar.current.startOfDay(for: $0.date) }
         VStack(alignment: .leading, spacing: 12) {
-            TextField("Search translations", text: $query).textFieldStyle(.roundedBorder)
-            if items.isEmpty { Text(history.isEmpty ? "No translations yet." : "No matching translations.") }
+            Text("THE CORRESPONDENCE ARCHIVE").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
+            Text("Find words you have explored and manuscripts or letters you explicitly kept. Saved notes remain separate from this index.").font(.lexiconLong(15))
+            TextField("Search the archive", text: $query).textFieldStyle(.roundedBorder)
+                .onChange(of: query) { value in if value.count > 256 { query = String(value.prefix(256)) } }
+            Picker("Record type",selection: $kind) {
+                ForEach(["All records","Word","Correspondence","Manuscript"],id: \.self) { Text($0).tag($0) }
+            }.pickerStyle(.menu)
+            Picker("Language pair",selection: $pair) {
+                ForEach(["All language pairs"] + pairs,id: \.self) { Text($0).tag($0) }
+            }.pickerStyle(.menu)
+            Toggle("Saved records only",isOn: $savedOnly)
+            Text(String(items.count) + " records · " + String(history.filter(\.isSaved).count) + " saved · 100-record limit").font(.lexiconBody(13)).foregroundStyle(p.accent)
+            if items.isEmpty { Text(history.isEmpty ? "Your correspondence archive is empty." : "No records match these filters.").font(.lexiconLong(15)) }
             ForEach(days.keys.sorted(by: >), id: \.self) { day in
-                Text(day, style: .date).font(.lexiconDisplay(18))
-                ForEach(days[day] ?? []) { entry in
-                    Text(entry.original + " → " + entry.translated + " · " + entry.language).textSelection(.enabled)
-                    ViewThatFits {
-                        HStack { actions(entry) }
-                        VStack(alignment: .leading) { actions(entry) }
-                    }
+                Text(day,style: .date).font(.lexiconDisplay(20))
+                ForEach(days[day] ?? []) { item in archiveCard(item) }
+            }
+            if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
+            Text("Private archive settings").font(.lexiconDisplay(22))
+            Toggle("Remember viewed word translations",isOn: $recording)
+            Text("Turning off automatic history stops new word-view records. Explicitly saved letters and manuscript notes may still be indexed. Existing records remain until removed.").font(.lexiconLong(15))
+            Button("Clear entire archive",role: .destructive) { pending = "all"; confirming = true }.disabled(history.isEmpty)
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .onAppear {
+                history = TranslationHistoryItem.load()
+                if !pairs.contains(pair) { pair = "All language pairs" }
+            }
+            .confirmationDialog(pending == "all" ? "Clear translation archive?" : "Remove archive record?",isPresented: $confirming,titleVisibility: .visible) {
+                Button("Remove",role: .destructive) {
+                    if pending == "all" { history = [] }
+                    else { history.removeAll { $0.id == pending } }
+                    TranslationHistoryItem.save(history)
+                    if !pairs.contains(pair) { pair = "All language pairs" }
+                    pending = nil; status = "Archive updated."
+                }
+                Button("Cancel",role: .cancel) { pending = nil }
+            } message: { Text("Only archive records will be removed. Saved notebook entries and original files are unaffected.") }
+    }
+    private func archiveCard(_ item: TranslationHistoryItem) -> some View {
+        VStack(alignment: .leading,spacing: 5) {
+            Text(item.recordKind.uppercased() + (item.isSaved ? " · SAVED" : "")).font(.lexiconBody(12)).tracking(1).foregroundStyle(p.accent)
+            Text(item.original).font(.lexiconDisplay(20)).textSelection(.enabled)
+            if !item.translated.isEmpty { Text(item.translated).font(.lexiconLong(16)).textSelection(.enabled) }
+            Text(item.pair).font(.lexiconBody(12)).foregroundStyle(p.accent)
+            Button(item.recordKind == "Word" ? "Open dictionary record" : "Open saved notebook entry") {
+                if item.recordKind == "Word" {
+                    if let word = vm.resolveWord(item.wordId), vm.translationsFor(word).contains(where: { $0.id == item.translationId }) {
+                        vm.openChild(ChildPage(kind: .translation,key: item.translationId),word: word)
+                    } else { status = "The original dictionary record is no longer available. The saved history text remains readable." }
+                } else if vm.notes.contains(where: { $0.id == item.wordId }) {
+                    vm.openChild(ChildPage(kind: .note,key: item.wordId))
+                } else { status = "The linked notebook entry is no longer available." }
+            }
+            Button(item.isSaved ? "Unsave archive record" : "Keep in archive") {
+                if let index = history.firstIndex(where: { $0.id == item.id }) {
+                    history[index].saved = !item.isSaved; TranslationHistoryItem.save(history)
                 }
             }
-        }
-        .onAppear { history = TranslationHistoryItem.load() }
-    }
-
-    @ViewBuilder private func actions(_ entry: TranslationHistoryItem) -> some View {
-        Button("Open") {
-            if let word = vm.resolveWord(entry.wordId) {
-                vm.openChild(ChildPage(kind: .translation, key: entry.translationId), word: word)
+            Button("Copy record") {
+                UIPasteboard.general.string = [item.original,item.pair,item.translated].filter { !$0.isEmpty }.joined(separator: "\n")
+                status = "Archive record copied."
             }
-        }
-        Button("Remove from history") {
-            history.removeAll { $0.id == entry.id }
-            TranslationHistoryItem.save(history)
-        }
+            Button("Remove record",role: .destructive) { pending = item.id; confirming = true }
+        }.padding(12).frame(maxWidth: .infinity,alignment: .leading)
+            .background(p.card,in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border,lineWidth: 1))
     }
 }
 
