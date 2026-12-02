@@ -2,8 +2,6 @@ package com.lexicon.ui.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -336,44 +334,35 @@ internal fun StudioLanguagePicker(label: String, current: String, languages: Lis
     var query by rememberSaveable { mutableStateOf("") }
     fun close() { query = ""; open = false }
 
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    var visibleCount by rememberSaveable { mutableStateOf(8) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, color = accent, fontFamily = DisplayFontFamily, fontSize = 14.sp)
-        OutlinedButton(onClick = { open = true },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("studio-language:" + label)) {
-            Text(current + "  ▾", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
+        OutlinedButton(onClick = {
+            if (open) close() else { visibleCount = 8; open = true }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("studio-language:" + label)) {
+            Text(current + if (open) "  ▴" else "  ▾", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
         }
-    }
-
-    if (open) {
-        val term = query.trim()
-        val matches = languages.filter {
-            it.name.contains(term, ignoreCase = true) || it.code.contains(term, ignoreCase = true)
-        }
-        val showAutomatic = auto.isNotBlank() && auto.contains(term, ignoreCase = true)
-        AlertDialog(
-            onDismissRequest = ::close,
-            title = { Text("$label language") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(query, { query = it }, label = { Text("Search languages") },
-                        singleLine = true, modifier = Modifier.fillMaxWidth())
-                    if (matches.isEmpty() && !showAutomatic) Text("No matching languages.")
-                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 240.dp)) {
-                        if (showAutomatic) item {
-                            TextButton(onClick = { select(""); close() }, modifier = Modifier.fillMaxWidth()) {
-                                Text(if (auto == current) "$auto · Selected" else auto)
-                            }
-                        }
-                        items(matches, key = { it.code }) { language ->
-                            TextButton(onClick = { select(language.code); close() }, modifier = Modifier.fillMaxWidth()) {
-                                Text(if (language.name == current) "${language.name} · Selected" else language.name)
-                            }
-                        }
-                    }
+        if (open) {
+            val term = query.trim()
+            val matches = languages.filter {
+                it.name.contains(term, ignoreCase = true) || it.code.contains(term, ignoreCase = true)
+            }
+            val showAutomatic = auto.isNotBlank() && auto.contains(term, ignoreCase = true)
+            OutlinedTextField(query, { query = it; visibleCount = 8 }, label = { Text("Search $label") },
+                singleLine = true, modifier = Modifier.fillMaxWidth())
+            if (matches.isEmpty() && !showAutomatic) Text("No matching options.", color = ink)
+            if (showAutomatic) TextButton(onClick = { select(""); close() }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (auto == current) "$auto · Selected" else auto)
+            }
+            matches.take(visibleCount).forEach { language ->
+                TextButton(onClick = { select(language.code); close() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (language.name == current) "${language.name} · Selected" else language.name)
                 }
-            },
-            confirmButton = { TextButton(onClick = ::close) { Text("Cancel") } }
-        )
+            }
+            if (matches.size > visibleCount) {
+                TextButton(onClick = { visibleCount += 8 }) { Text("Show more options") }
+            }
+        }
     }
 }
 

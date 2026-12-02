@@ -13,6 +13,7 @@ struct TranslationStudioForm: View {
     @State private var restored = false
     @State private var activeLanguageField: String?
     @State private var languageQuery = ""
+    @State private var visibleLanguageCount = 8
     @State private var lookup = StudioLookup(sources: [], matches: [])
     @AppStorage("lexora.pair.target") private var defaultTarget = ""
     @AppStorage("lexora.pair.sourceName") private var defaultSource = ""
@@ -196,38 +197,11 @@ struct TranslationStudioForm: View {
 
     private func languagePicker(_ label: String, current: String, automatic: String, select: @escaping (String) -> Void) -> some View {
         let p = lexiconPalette(scheme)
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(label.uppercased()).font(.lexiconDisplay(12)).tracking(1).foregroundStyle(p.accent)
-            Button {
-                languageQuery = ""
-                activeLanguageField = label
-            } label: {
-                HStack {
-                    Text(current).font(.lexiconDisplay(19))
-                    Spacer()
-                    Image(systemName: "chevron.down").font(.lexiconBody(12))
-                }.padding(10).frame(minHeight: 44).foregroundStyle(p.foreground)
-                    .background(p.background, in: RoundedRectangle(cornerRadius: 9))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(label + " language")
-            .accessibilityValue(current)
-            .accessibilityIdentifier("studio-language:" + label)
-            .sheet(isPresented: Binding(
-                get: { activeLanguageField == label },
-                set: { if !$0 { activeLanguageField = nil } }
-            )) {
-                languageSheet(label, current: current, automatic: automatic, select: select)
-            }
-        }
-    }
-
-    private func languageSheet(_ label: String, current: String, automatic: String, select: @escaping (String) -> Void) -> some View {
-        let p = lexiconPalette(scheme)
+        let expanded = activeLanguageField == label
         let term = languageQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        let matches = languages.filter {
+        let matches = expanded ? languages.filter {
             term.isEmpty || $0.name.localizedCaseInsensitiveContains(term) || $0.code.localizedCaseInsensitiveContains(term)
-        }
+        } : []
         let showAutomatic = term.isEmpty || automatic.localizedCaseInsensitiveContains(term)
 
         func row(_ title: String, code: String) -> some View {
@@ -240,22 +214,42 @@ struct TranslationStudioForm: View {
                     Spacer()
                     if title == current { Image(systemName: "checkmark").accessibilityHidden(true) }
                 }.frame(minHeight: 44)
-            }.accessibilityAddTraits(title == current ? .isSelected : [])
+            }
+            .buttonStyle(.borderless)
+            .accessibilityAddTraits(title == current ? .isSelected : [])
         }
 
-        return NavigationStack {
-            List {
-                if showAutomatic { row(automatic, code: "") }
-                ForEach(matches) { row($0.name, code: $0.code) }
-                if matches.isEmpty && !showAutomatic { Text("No matching languages.") }
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.lexiconDisplay(14)).foregroundStyle(p.accent)
+            Button {
+                languageQuery = ""
+                visibleLanguageCount = 8
+                activeLanguageField = expanded ? nil : label
+            } label: {
+                HStack {
+                    Text(current).font(.lexiconDisplay(19))
+                    Spacer()
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        .font(.lexiconBody(12)).accessibilityHidden(true)
+                }.padding(10).frame(minHeight: 44).foregroundStyle(p.foreground)
+                    .background(p.background, in: RoundedRectangle(cornerRadius: 9))
             }
-            .searchable(text: $languageQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search languages")
-            .navigationTitle(label + " language")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { activeLanguageField = nil }
-            } }
-        }.tint(p.primary)
+            .buttonStyle(.plain)
+            .accessibilityLabel(label + " language")
+            .accessibilityValue(current)
+            .accessibilityIdentifier("studio-language:" + label)
+            if expanded {
+                TextField("Search languages", text: $languageQuery)
+                    .textFieldStyle(.roundedBorder)
+                    .onChange(of: languageQuery) { _ in visibleLanguageCount = 8 }
+                if showAutomatic { row(automatic, code: "") }
+                ForEach(Array(matches.prefix(visibleLanguageCount))) { row($0.name, code: $0.code) }
+                if matches.isEmpty && !showAutomatic { Text("No matching languages.") }
+                if matches.count > visibleLanguageCount {
+                    Button("Show more languages") { visibleLanguageCount += 8 }
+                }
+            }
+        }
     }
 
     private func changeText(_ text: String) { session.draft = String(text.prefix(512)); clearLookup() }
