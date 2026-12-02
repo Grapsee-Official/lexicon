@@ -92,12 +92,96 @@ object DailyWordReminder {
     }
 }
 
+
+/** An independent opt-in study reminder. No word data is put into notifications. */
+object StudyReminder {
+    const val ACTION_OPEN = "com.lexicon.OPEN_STUDY_PLAN"
+    const val ACTION_ALARM = "com.lexicon.STUDY_ALARM"
+    private const val CHANNEL = "lexora_study"
+    private const val PREFS = "lexora_study_reminder"
+    private const val NOTIFICATION_ID = 2027
+
+    fun enabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("enabled", false)
+
+    fun allowed(context: Context): Boolean {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = context.getSystemService(NotificationManager::class.java).getNotificationChannel(CHANNEL)
+            if (channel?.importance == NotificationManager.IMPORTANCE_NONE) return false
+        }
+        return true
+    }
+
+    private fun alarmIntent(context: Context): PendingIntent =
+        PendingIntent.getBroadcast(context, 103,
+            Intent(context, DailyWordReminderReceiver::class.java).setAction(ACTION_ALARM),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    private fun scheduleNext(context: Context) {
+        val now = System.currentTimeMillis()
+        val next = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 18); set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= now) add(Calendar.DAY_OF_YEAR, 1)
+        }
+        context.getSystemService(AlarmManager::class.java)
+            .setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.timeInMillis, alarmIntent(context))
+    }
+
+    fun enable(context: Context): Boolean {
+        if (!allowed(context)) return false
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                    NotificationChannel(CHANNEL, "Study reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                        description = "A local reminder to visit your personal study plan."
+                    })
+            }
+            scheduleNext(context)
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
+            true
+        }.getOrDefault(false)
+    }
+
+    fun disable(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
+        context.getSystemService(AlarmManager::class.java).cancel(alarmIntent(context))
+        NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+    }
+
+    fun restore(context: Context) {
+        if (enabled(context)) runCatching { scheduleNext(context) }
+    }
+
+    fun deliver(context: Context) {
+        if (!enabled(context)) return
+        restore(context)
+        if (!allowed(context)) return
+        val launch = PendingIntent.getActivity(context, 104,
+            Intent(context, MainActivity::class.java).setAction(ACTION_OPEN)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val notification = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("A moment at your study desk")
+            .setContentText("Visit your study plan and revisit a few words.")
+            .setContentIntent(launch).setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT).build()
+        runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification) }
+    }
+}
+
 class DailyWordReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             DailyWordReminder.ACTION_ALARM -> DailyWordReminder.deliver(context)
+            StudyReminder.ACTION_ALARM -> StudyReminder.deliver(context)
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
-            Intent.ACTION_MY_PACKAGE_REPLACED -> DailyWordReminder.restore(context)
+            Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                DailyWordReminder.restore(context)
+                StudyReminder.restore(context)
+            }
         }
     }
 }

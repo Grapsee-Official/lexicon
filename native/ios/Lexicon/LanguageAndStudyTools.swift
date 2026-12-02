@@ -380,8 +380,8 @@ struct LearningTools: View {
                     }))
                 }
                 Text("Chosen days guide your personal study plan; they do not prevent study on other days.").font(.lexiconLong(14))
-                Button("Manage daily word reminders") { vm.openChild(ChildPage(kind:.settings,index:6)) }
-                Text("The existing notification is for Word of the Day. Dedicated study notifications are not yet available.").font(.lexiconLong(14))
+                Button("Manage learning reminders") { vm.openChild(ChildPage(kind:.settings,index:6)) }
+                Text("Daily study reminders are optional and independent of your chosen practice days.").font(.lexiconLong(14))
                 Button("Open my study plan") { vm.openChild(ChildPage(kind:.studyList,index:3)) }.buttonStyle(.bordered)
             } else if mode == 2 {
                 progressJournal
@@ -978,6 +978,7 @@ struct SettingsTools: View {
     let mode: Int
     @State private var confirm = false
     @State private var reminders = false
+    @State private var studyReminder = false
     @State private var updatingReminder = false
     @State private var message = ""
 
@@ -1052,6 +1053,11 @@ struct SettingsTools: View {
                 Button(reminders ? "Turn off daily reminder" : "Turn on daily reminder") {
                     Task { await changeReminder() }
                 }.buttonStyle(.borderedProminent).disabled(updatingReminder)
+                Text("Study reminder · 6:00 PM local time, every day").font(.lexiconLong(16))
+                Button(studyReminder ? "Turn off study reminder" : "Turn on study reminder") {
+                    Task { await changeReminder(study: true) }
+                }.buttonStyle(.borderedProminent).disabled(updatingReminder)
+                Button("Open personal study plan") { open(.studyList, 3) }
                 Button("Open system notification settings") { openSystemSettings() }
                 if !message.isEmpty { Text(message).font(.lexiconBody(13)) }
             case 7:
@@ -1068,8 +1074,9 @@ struct SettingsTools: View {
         }
         .task {
             if mode == 6 {
-                reminders = await UNUserNotificationCenter.current().pendingNotificationRequests()
-                    .contains { $0.identifier == "lexora.daily-word" }
+                let pending = await UNUserNotificationCenter.current().pendingNotificationRequests()
+                reminders = pending.contains { $0.identifier == "lexora.daily-word" }
+                studyReminder = pending.contains { $0.identifier == "lexora.study-reminder" }
             }
         }
     }
@@ -1098,17 +1105,17 @@ struct SettingsTools: View {
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 
-    private func changeReminder() async {
+    @MainActor private func changeReminder(study: Bool = false) async {
         guard !updatingReminder else { return }
         updatingReminder = true
         defer { updatingReminder = false }
         let center = UNUserNotificationCenter.current()
-        let id = "lexora.daily-word"
+        let id = study ? "lexora.study-reminder" : "lexora.daily-word"
         message = ""
-        if reminders {
+        if study ? studyReminder : reminders {
             center.removePendingNotificationRequests(withIdentifiers: [id])
             center.removeDeliveredNotifications(withIdentifiers: [id])
-            reminders = false
+            if study { studyReminder = false } else { reminders = false }
             return
         }
         do {
@@ -1117,12 +1124,13 @@ struct SettingsTools: View {
                 return
             }
             let content = UNMutableNotificationContent()
-            content.title = "Word of the Day"
-            content.body = "Discover a word in Lexora."
+            content.title = study ? "A moment at your study desk" : "Word of the Day"
+            content.body = study ? "Visit your study plan and revisit a few words." : "Discover a word in Lexora."
             content.sound = .default
-            let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 9, minute: 0), repeats: true)
+            content.userInfo = ["lexoraRoute": study ? "studyPlan" : "dailyWord"]
+            let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: study ? 18 : 9, minute: 0), repeats: true)
             try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
-            reminders = true
+            if study { studyReminder = true } else { reminders = true }
         } catch {
             message = "Lexora could not schedule this reminder."
         }

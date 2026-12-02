@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
 import com.lexicon.DailyWordReminder
+import com.lexicon.StudyReminder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
@@ -382,8 +383,8 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
                     }
                 }
                 ChildParagraph("Chosen days guide your personal study plan; they do not prevent study on other days.",ink)
-                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.SETTINGS,index = 6)) }) { Text("Manage daily word reminders") }
-                ChildParagraph("The existing notification is for Word of the Day. Dedicated study notifications are not yet available.",ink)
+                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.SETTINGS,index = 6)) }) { Text("Manage learning reminders") }
+                ChildParagraph("Daily study reminders are optional and independent of your chosen practice days.",ink)
                 OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,index = 3)) }) { Text("Open my study plan") }
             }
             2 -> {
@@ -898,6 +899,13 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
         if (approved) reminders = DailyWordReminder.enable(context)
         else message = "Notifications are disabled in system settings."
     }
+    var studyReminder by remember { mutableStateOf(StudyReminder.enabled(context)) }
+    val askStudy = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { approved ->
+        if (approved) {
+            studyReminder = StudyReminder.enable(context)
+            if (!studyReminder) message = "The study reminder could not be scheduled."
+        } else message = "Notifications are disabled in system settings."
+    }
     fun navigate(kind: ChildKind, index: Int) { vm.openChild(ChildPage(kind, index = index)) }
     val colors = androidx.compose.material3.MaterialTheme.colorScheme
     val motif = when (mode) {
@@ -959,11 +967,28 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
                     message = ""
                     when {
                         reminders -> { DailyWordReminder.disable(context); reminders = false }
-                        DailyWordReminder.allowed(context) -> reminders = DailyWordReminder.enable(context)
+                        DailyWordReminder.allowed(context) -> {
+                            reminders = DailyWordReminder.enable(context)
+                            if (!reminders) message = "The daily word reminder could not be scheduled."
+                        }
                         Build.VERSION.SDK_INT >= 33 -> ask.launch(Manifest.permission.POST_NOTIFICATIONS)
                         else -> message = "Notifications are disabled in system settings."
                     }
                 }) { Text(if (reminders) "Turn off daily reminder" else "Turn on daily reminder") }
+                ChildParagraph("Study reminder · around 6:00 PM local time, every day", ink)
+                Button(onClick = {
+                    message = ""
+                    when {
+                        studyReminder -> { StudyReminder.disable(context); studyReminder = false }
+                        StudyReminder.allowed(context) -> {
+                            studyReminder = StudyReminder.enable(context)
+                            if (!studyReminder) message = "The study reminder could not be scheduled."
+                        }
+                        Build.VERSION.SDK_INT >= 33 && !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled() -> askStudy.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        else -> message = "Enable study notifications in system settings."
+                    }
+                }) { Text(if (studyReminder) "Turn off study reminder" else "Turn on study reminder") }
+                TextButton(onClick = { navigate(ChildKind.STUDY_LIST, 3) }) { Text("Open personal study plan") }
                 TextButton(onClick = {
                     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)

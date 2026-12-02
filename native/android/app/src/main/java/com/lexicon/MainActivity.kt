@@ -158,6 +158,10 @@ class MainActivity : ComponentActivity() {
             viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY)
             return
         }
+        if (incoming.action == StudyReminder.ACTION_OPEN) {
+            viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, index = 3))
+            return
+        }
         val sending = incoming.action == Intent.ACTION_SEND
         if (sending) {
             @Suppress("DEPRECATION")
