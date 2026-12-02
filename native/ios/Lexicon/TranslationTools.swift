@@ -1792,7 +1792,7 @@ struct TranslationResultForm: View {
                 Text("Recorded language variant: " + variant).font(.lexiconLong(14))
             }
             Button {
-                let note = vm.addNote(category: .wordNote, title: word.word + " — " + translation.language, body: noteBody)
+                let note = vm.addNote(category: .wordNote, title: word.word + " — " + translation.language, body: noteBody, linkedWordIds: [word.id])
                 vm.openChild(ChildPage(kind: .note, key: note.id))
             } label: {
                 Label("Keep in my notebook", systemImage: "bookmark").frame(maxWidth: .infinity, minHeight: 44)

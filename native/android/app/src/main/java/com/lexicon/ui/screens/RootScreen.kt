@@ -573,7 +573,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     }
                     item { row("Copy passage", null, false) { clipboard.setText(AnnotatedString(passage)) } }
                     item { row("Save to notes", "Create a word note", true) {
-                        vm.addNote(NoteCategory.WORD_NOTE, word.word + " — " + page.key, passage).let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
+                        vm.addNote(NoteCategory.WORD_NOTE, word.word + " — " + page.key, passage, listOf(word.id)).let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
                     } }
                 }
             }
@@ -585,6 +585,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     item { row("Edit note", note.dateLabel, true) { vm.openChild(ChildPage(ChildKind.NOTE_EDITOR, note.id)) } }
                     item { row(if (note.bookmarked) "Remove bookmark" else "Bookmark note", null, false) { vm.toggleNoteBookmark(note.id) } }
                     item { row("Copy note", null, false) { clipboard.setText(AnnotatedString(note.body)) } }
+                    if (note.body.isNotBlank()) item { row("Explore note vocabulary", "Open the selected-text companion", true) {
+                        vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, note.body.take(4096).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }, 5, inputTruncated = note.body.length > 4096))
+                    } }
                     item { row("Delete note", null, false) { confirm = "delete" } }
                 }
             }
@@ -637,7 +640,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                         if (word.etymology.isNotBlank()) {
                             TextButton(onClick = { clipboard.setText(AnnotatedString(word.etymology)) }) { Text("Copy origin account") }
                             OutlinedButton(onClick = {
-                                vm.addNote(NoteCategory.WORD_NOTE,word.word + " — Etymology",word.etymology).let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+                                vm.addNote(NoteCategory.WORD_NOTE,word.word + " — Etymology",word.etymology, listOf(word.id)).let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
                             },modifier = Modifier.fillMaxWidth()) { Text("Keep origin in Notes") }
                         }
                     }
@@ -675,7 +678,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                             vm.openChild(ChildPage(ChildKind.READING_LIBRARY,example.take(4096),4,sourceCode = code))
                         },modifier = Modifier.fillMaxWidth()) { Text("Explore words in this example") }
                         TextButton(onClick = {
-                            vm.addNote(NoteCategory.WORD_NOTE,word.word + " — Usage",example).let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+                            vm.addNote(NoteCategory.WORD_NOTE,word.word + " — Usage",example, listOf(word.id)).let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
                         }) { Text("Keep in Notes") }
                     }
                 } }
@@ -740,7 +743,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 val category = NoteCategory.entries.firstOrNull { it.name == page.key } ?: NoteCategory.PERSONAL
                 ChildEditor(if (page.index == 1) word.word else "New " + category.label,
                     if (page.index == 1) word.definitions.joinToString("\n") else "") { heading, body ->
-                    val created = vm.addNote(category, heading, body)
+                    val created = vm.addNote(category, heading, body, if (page.index == 1) listOf(word.id) else emptyList())
                     vm.navigateBack()
                     vm.openChild(ChildPage(ChildKind.NOTE, created.id))
                 }

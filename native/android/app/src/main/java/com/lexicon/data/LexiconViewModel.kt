@@ -597,7 +597,7 @@ class LexiconViewModel : ViewModel() {
     fun isSaved(id: String): Boolean = _uiState.value.savedWordIds.contains(id)
     fun isFavorite(id: String): Boolean = _uiState.value.favoriteWordIds.contains(id)
 
-    fun addNote(category: NoteCategory, title: String, body: String): NoteItem {
+    fun addNote(category: NoteCategory, title: String, body: String, linkedWordIds: List<String> = emptyList()): NoteItem {
         val cleanTitle = title.trim().ifEmpty { "Untitled Note" }
         val cleanBody = body.trim()
         val today = SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date())
@@ -614,6 +614,7 @@ class LexiconViewModel : ViewModel() {
                 NoteCategory.PERSONAL -> "ill_col_notes"
                 NoteCategory.IDEA -> "ill_note_lantern"
             },
+            linkedWordIds = linkedWordIds.filter { it.isNotBlank() }.distinct(),
         )
         _uiState.update { it.copy(notes = listOf(item) + it.notes) }
         prefs?.saveNotes(_uiState.value.notes)

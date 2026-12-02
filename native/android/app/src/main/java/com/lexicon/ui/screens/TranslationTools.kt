@@ -1568,7 +1568,7 @@ internal fun TranslationResultForm(vm: LexiconViewModel, word: WordEntry, transl
         if (translation.sourceLanguage.isNotBlank() && translation.sourceLanguage != translation.code)
             ChildParagraph("Recorded language variant: " + translation.sourceLanguage, ink)
         Button(onClick = {
-            vm.addNote(NoteCategory.WORD_NOTE, word.word + " — " + translation.language, noteBody).let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
+            vm.addNote(NoteCategory.WORD_NOTE, word.word + " — " + translation.language, noteBody, listOf(word.id)).let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
         }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("translation-save")) { Text("Keep in my notebook") }
         OutlinedButton(onClick = {
             val intent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, noteBody) }

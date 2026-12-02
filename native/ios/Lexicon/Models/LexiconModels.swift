@@ -34,9 +34,9 @@ struct WordEntry: Codable, Identifiable, Hashable {
     let examples: [String]
     let language: String
     var illustration: String? = nil
-    var originPeriod: String = "Late 18th c."
-    var frequency: String = "High"
-    var level: String = "Intermediate"
+    var originPeriod: String = ""
+    var frequency: String = ""
+    var level: String = ""
     var relatedWords: [String] = []
     var didYouKnow: String = ""
     var sourcePartOfSpeech: String? = nil

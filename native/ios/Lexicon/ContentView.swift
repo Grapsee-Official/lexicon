@@ -757,7 +757,7 @@ private struct ChildReadingScreen: View {
             }
             link("Copy passage", trailing: false) { UIPasteboard.general.string = passage }
             link("Save to notes", "Create a word note") {
-                let created = vm.addNote(category: .wordNote, title: "\(word.word) — \(page.key)", body: passage)
+                let created = vm.addNote(category: .wordNote, title: "\(word.word) — \(page.key)", body: passage, linkedWordIds: [word.id])
                 vm.openChild(ChildPage(kind: .note, key: created.id))
             }
         } else { paragraph("This passage is no longer available.") }
@@ -772,6 +772,11 @@ private struct ChildReadingScreen: View {
             link("Edit note", note.dateLabel) { vm.openChild(ChildPage(kind: .noteEditor, key: note.id)) }
             link(note.bookmarked ? "Remove bookmark" : "Bookmark note", trailing: false) { vm.toggleNoteBookmark(note.id) }
             link("Copy note", trailing: false) { UIPasteboard.general.string = note.body }
+            if !note.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                link("Explore note vocabulary", "Open the selected-text companion") {
+                    vm.openChild(ChildPage(kind: .translationStudio, key: boundedEditorText(note.body, limit: 4096), index: 5, inputTruncated: note.body.utf16.count > 4096))
+                }
+            }
             link("Delete note", trailing: false) { confirmation = "delete" }
         } else { paragraph("This note has been removed.") }
     }
@@ -847,7 +852,7 @@ private struct ChildReadingScreen: View {
         if !word.etymology.isEmpty {
             Button("Copy origin account") { UIPasteboard.general.string = word.etymology }
             Button("Keep origin in Notes") {
-                let note = vm.addNote(category:.wordNote,title:word.word + " — Etymology",body:word.etymology)
+                let note = vm.addNote(category:.wordNote,title:word.word + " — Etymology",body:word.etymology,linkedWordIds:[word.id])
                 vm.openChild(ChildPage(kind:.note,key:note.id))
             }.buttonStyle(.bordered)
         }
@@ -885,7 +890,7 @@ private struct ChildReadingScreen: View {
                 Button("Copy sentence") { UIPasteboard.general.string = example }
                 Button("Explore words in this example") { vm.openChild(ChildPage(kind:.readingLibrary,key:boundedEditorText(example,limit:4096),index:4,sourceCode:code)) }.buttonStyle(.bordered)
                 Button("Keep in Notes") {
-                    let note = vm.addNote(category:.wordNote,title:word.word + " — Usage",body:example)
+                    let note = vm.addNote(category:.wordNote,title:word.word + " — Usage",body:example,linkedWordIds:[word.id])
                     vm.openChild(ChildPage(kind:.note,key:note.id))
                 }
             }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
@@ -931,7 +936,7 @@ private struct ChildReadingScreen: View {
         let category = NoteCategory(rawValue: page.key) ?? .personal
         return ChildNoteEditor(initialTitle: page.index == 1 ? word.word : "New " + category.rawValue,
                                initialBody: page.index == 1 ? word.definitions.joined(separator: "\n") : "") { title, body in
-            let created = vm.addNote(category: category, title: title, body: body)
+            let created = vm.addNote(category: category, title: title, body: body, linkedWordIds: page.index == 1 ? [word.id] : [])
             vm.navigateBack()
             vm.openChild(ChildPage(kind: .note, key: created.id))
         }
