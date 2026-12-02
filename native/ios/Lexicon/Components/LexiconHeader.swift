@@ -10,7 +10,6 @@ struct LexiconHeader: View {
     @EnvironmentObject private var theme: LexiconThemeState
     @Environment(\.colorScheme) private var scheme
 
-    @State private var showDailyLetter = false
     @State private var measuredWidth: CGFloat = 390
     private var reference: CGFloat? { homeNight ? measuredWidth : nil }
     private var pageInset: CGFloat { reference.map { min(32, max(12, $0 * 30 / 591)) } ?? 16 }
@@ -84,7 +83,7 @@ struct LexiconHeader: View {
             .layoutPriority(1)
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            button(action: { showDailyLetter = true }, label: LexiconAccessibilityLabels.bell) {
+            button(action: { vm.navigate(to:.wordOfTheDay,word:LexiconData.featuredWord()) }, label: LexiconAccessibilityLabels.bell) {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: "bell")
                         .font(.system(size: symbolSize, weight: .light))
@@ -118,15 +117,6 @@ struct LexiconHeader: View {
                 Color.clear.onAppear { measuredWidth = geo.size.width }
                     .onChange(of: geo.size.width) { measuredWidth = $0 }
             }
-        }
-        .alert("A letter from Lexora", isPresented: $showDailyLetter) {
-            Button("Explore the word") {
-                vm.navigate(to: .wordOfTheDay, word: LexiconData.featuredWord())
-            }
-            Button("Close", role: .cancel) { }
-        } message: {
-            let featured = LexiconData.featuredWord()
-            Text("Today’s word: \(featured.word). \(featured.definitions.first ?? "")")
         }
     }
 

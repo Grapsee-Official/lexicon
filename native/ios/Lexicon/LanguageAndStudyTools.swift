@@ -1237,7 +1237,7 @@ struct WelcomeForm:View {
 let settingsPageNames = [
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
     "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
-    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup", "Collection Backup", "Writing Backup", "Reading Volume Backup", "Help Article", "Complete Library Directory", "Choose a Source Word",
+    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup", "Collection Backup", "Writing Backup", "Reading Volume Backup", "Help Article", "Complete Library Directory", "Choose a Source Word", "Temporary Files", "Open-source Libraries",
 ]
 
 struct SettingsTools: View {
@@ -1319,6 +1319,7 @@ struct SettingsTools: View {
                     Text("\(info.languages.count) languages · \(info.translationCount) translations").font(.lexiconLong(15))
                 }
                 Button("View installed resources") { open(.languages, 2) }.buttonStyle(.borderedProminent)
+                Button("Manage temporary files"){open(.settings,19)}
             case 4:
                 Text("Search history, translation history, notes, and imported books are stored on this device.").font(.lexiconLong(16))
                 Button("Manage app permissions", action: openSystemSettings)
@@ -1368,6 +1369,8 @@ struct SettingsTools: View {
             case 16: HelpArticle(key:key)
             case 17: FamilyDirectory(pageId:vm.pageId)
             case 18: FamilySourceWord(key:key,pageId:vm.pageId)
+            case 19: CacheMaintenanceForm()
+            case 20: NativeLibrariesForm()
             case 6:
                 Text("Word of the Day · 9:00 AM local time").font(.lexiconLong(16))
                 Button(reminders ? "Turn off daily reminder" : "Turn on daily reminder") {
@@ -1408,6 +1411,7 @@ struct SettingsTools: View {
                 Button("How text selection works") { open(.onboarding, 4) }
                 Button("Privacy and stored data") { open(.settings, 4) }
                 Button("Troubleshoot offline resources") { open(.languages, 2) }
+                Button("Open-source libraries"){open(.settings,20)}
                 HelpLibrary()
             }
         }
@@ -2821,6 +2825,93 @@ private struct FamilyRecordChooser:View {
                     }.frame(maxWidth:.infinity,alignment:.leading)
                 }.buttonStyle(.bordered)
             }
+        }
+    }
+}
+
+
+private struct CacheSnapshot {
+    let count:Int
+    let bytes:Int64
+    let limited:Bool
+}
+private func oldCacheFiles()throws->([URL],Bool){
+    let manager=FileManager.default
+    let root=try manager.url(for:.cachesDirectory,in:.userDomainMask,appropriateFor:nil,create:true)
+    let keys:Set<URLResourceKey>=[.isRegularFileKey,.isSymbolicLinkKey,.contentModificationDateKey,.fileSizeKey]
+    guard let iterator=manager.enumerator(at:root,includingPropertiesForKeys:Array(keys),options:[]) else{throw CocoaError(.fileReadUnknown)}
+    let cutoff=Date().addingTimeInterval(-86400)
+    var files:[URL]=[]
+    var visited=0
+    while let url=iterator.nextObject() as? URL {
+        visited+=1
+        if visited>10000{return(files,true)}
+        guard let values=try? url.resourceValues(forKeys:keys)else{continue}
+        if values.isSymbolicLink==true {iterator.skipDescendants();continue}
+        if values.isRegularFile==true,let modified=values.contentModificationDate,modified<cutoff{files.append(url)}
+    }
+    return(files,false)
+}
+private struct CacheMaintenanceForm:View {
+    @State private var snapshot:CacheSnapshot?
+    @State private var busy=false
+    @State private var confirm=false
+    @State private var status=""
+    var body:some View {
+        VStack(alignment:.leading,spacing:12){
+            Text("A tidy writing desk").font(.lexiconDisplay(25))
+            Text("Only ordinary files in this app's cache that have not been modified for at least 24 hours are eligible. Your notes, reading volumes, dictionaries, archives and other permanent records are excluded.").font(.lexiconLong(16))
+            if let snapshot{
+                Text("\(snapshot.count) eligible files · "+ByteCountFormatter.string(fromByteCount:snapshot.bytes,countStyle:.file)+(snapshot.limited ? " · bounded scan" : "")).font(.lexiconLong(15))
+            }
+            if busy{ProgressView("Inspecting temporary files…")}
+            Button("Refresh cache information"){refresh(clear:false)}.buttonStyle(.bordered).disabled(busy)
+            if confirm{
+                Text("Remove the eligible temporary files? Recently modified files will be left untouched.").font(.lexiconLong(15))
+                Button("Remove old temporary files",role:.destructive){refresh(clear:true)}.buttonStyle(.borderedProminent).disabled(busy)
+                Button("Keep files"){confirm=false}
+            }else{
+                Button("Clear old temporary files",role:.destructive){confirm=true}.buttonStyle(.bordered).disabled(busy || (snapshot?.count ?? 0)==0)
+            }
+            if !status.isEmpty{Text(status).font(.lexiconLong(15))}
+        }.onAppear{if snapshot==nil{refresh(clear:false)}}
+    }
+    private func refresh(clear:Bool){
+        guard !busy else{return}
+        busy=true;confirm=false
+        DispatchQueue.global(qos:.utility).async {
+            let result=try? {()->(CacheSnapshot,Int,Int) in
+                let (files,limited)=try oldCacheFiles()
+                let keys:Set<URLResourceKey>=[.isRegularFileKey,.isSymbolicLinkKey,.contentModificationDateKey,.fileSizeKey]
+                let cutoff=Date().addingTimeInterval(-86400)
+                var removed=0
+                if clear{
+                    for file in files{
+                        if let v=try? file.resourceValues(forKeys:keys),v.isRegularFile==true,v.isSymbolicLink != true,
+                           let modified=v.contentModificationDate,modified<cutoff,
+                           (try? FileManager.default.removeItem(at:file)) != nil {removed+=1}
+                    }
+                }
+                let (remaining,more)=clear ? try oldCacheFiles() : (files,limited)
+                let bytes=remaining.reduce(Int64(0)){$0+Int64((try? $1.resourceValues(forKeys:[.fileSizeKey]).fileSize) ?? 0)}
+                return(CacheSnapshot(count:remaining.count,bytes:bytes,limited:more),removed,files.count)
+            }()
+            DispatchQueue.main.async{
+                busy=false
+                if let result{snapshot=result.0;if clear{status="Removed \(result.1) of \(result.2) eligible temporary files."}}
+                else{status="Temporary files could not be inspected."}
+            }
+        }
+    }
+}
+private struct NativeLibrariesForm:View {
+    var body:some View {
+        VStack(alignment:.leading,spacing:12){
+            Text("The tools behind the library").font(.lexiconDisplay(25))
+            Text("Lexicon uses native SwiftUI, Apple platform frameworks, SQLite, ZIPFoundation and the project's C++ dictionary engine. License terms differ by dependency.").font(.lexiconLong(16))
+            Text("The repository is the authoritative location for this build's dependency declarations. This list is not a complete legal attribution inventory.").font(.lexiconLong(15))
+            if let url=URL(string:"https://github.com/Grapsee-Official/lexicon/blob/main/native/ios/Lexicon.xcodeproj/project.pbxproj"){Link("Native iOS dependencies",destination:url)}
+            if let url=URL(string:"https://github.com/Grapsee-Official/lexicon"){Link("Project source",destination:url)}
         }
     }
 }

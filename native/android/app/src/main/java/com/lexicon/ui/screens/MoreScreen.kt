@@ -53,7 +53,6 @@ import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -111,17 +110,9 @@ fun MoreScreen(viewModel: LexiconViewModel) {
     val state by viewModel.uiState.collectAsState()
     val isDark = state.isDark
     val context = LocalContext.current
-    var infoDialog by remember { mutableStateOf<String?>(null) }
     var reminderEnabled by remember { mutableStateOf(DailyWordReminder.enabled(context)) }
     var reminderAllowed by remember { mutableStateOf(DailyWordReminder.allowed(context)) }
     val owner = LocalLifecycleOwner.current
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        reminderAllowed = DailyWordReminder.allowed(context)
-        if (granted && reminderAllowed) {
-            reminderEnabled = DailyWordReminder.enable(context)
-            if (!reminderEnabled) infoDialog = "reminder_failed"
-        } else infoDialog = "reminder_permission"
-    }
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -277,14 +268,14 @@ fun MoreScreen(viewModel: LexiconViewModel) {
                     value = if (state.recentSearches.isNotEmpty())
                         "${state.recentSearches.size} items"
                     else "Empty",
-                    onClick = { infoDialog = "recent" },
+                    onClick = { viewModel.openChild(ChildPage(ChildKind.SETTINGS,index = 4)) },
                 )
                 SettingsRow(
                     icon = Icons.Outlined.Storage,
                     iconLabel = "Clear cache",
                     label = "Clear cache",
                     value = "Temporary files",
-                    onClick = { infoDialog = "cache" },
+                    onClick = { viewModel.openChild(ChildPage(ChildKind.SETTINGS,index = 19)) },
                     isLast = true,
                 )
             }
@@ -312,7 +303,7 @@ fun MoreScreen(viewModel: LexiconViewModel) {
                     iconLabel = "Open source licences",
                     label = "Open source licences",
                     value = "",
-                    onClick = { infoDialog = "licenses" },
+                    onClick = { viewModel.openChild(ChildPage(ChildKind.SETTINGS,index = 20)) },
                     isLast = true,
                 )
             }
@@ -324,86 +315,7 @@ fun MoreScreen(viewModel: LexiconViewModel) {
         }
     }
 
-    if (infoDialog != null) {
-        val title = when (infoDialog) {
-            "text" -> "Comfortable reading"
-            "notifications" -> "Daily-word reminders"
-            "reminder_permission" -> "Allow notifications"
-            "reminder_failed" -> "Reminder not scheduled"
-            "storage" -> "Your offline library"
-            "packs" -> "Language packs"
-            "recent" -> "Clear search history?"
-            "cache" -> "Clear temporary cache?"
-            "about" -> "About Lexora"
-            "privacy" -> "Privacy & local storage"
-            else -> "Open-source libraries"
-        }
-        val description = when (infoDialog) {
-            "text" -> "Lexora follows Android font-size and accessibility settings. Open device Display settings to adjust reading size."
-            "notifications" -> if (reminderEnabled) "Your daily letter is scheduled for about 9 AM, local time. Turn it off whenever you wish." else "Receive one quiet reminder around 9 AM, local time. It opens your Word of the Day, works offline, and can be turned off at any time."
-            "reminder_permission" -> "Notifications are blocked by your device. You can enable them in app notification settings."
-            "reminder_failed" -> "The device could not schedule the reminder. No reminder was enabled."
-            "storage" -> "Saved words, notes, study lists and templates are stored on this device. The bundled dictionary works offline."
-            "packs" -> "The English dictionary is bundled. Additional downloadable language packs are not yet supported. The translation view shows only curated available translations."
-            "recent" -> "Remove recent searches on this device? Your saved words and notes will be kept."
-            "cache" -> "Remove temporary files? Saved words, notes and study progress will remain."
-            "about" -> "Lexora · Words. Wisdom. Worlds. A quiet offline-first language companion inspired by the English countryside."
-            "privacy" -> "Word collections, notes, settings and study progress are kept in local app storage. Search history and temporary files can be cleared separately."
-            else -> "Lexora uses Kotlin, AndroidX, Jetpack Compose, SQLite and a shared C++17 dictionary engine. See the license notices of each dependency before redistribution."
-        }
-        AlertDialog(
-            onDismissRequest = { infoDialog = null },
-            title = { Text(title) },
-            text = { Text(description) },
-            confirmButton = {
-                TextButton(onClick = {
-                    when (infoDialog) {
-                        "text" -> context.startActivity(
-                            Intent(Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                        "notifications" -> {
-                            if (reminderEnabled) {
-                                DailyWordReminder.disable(context)
-                                reminderEnabled = false
-                            } else if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                                infoDialog = null
-                                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                return@TextButton
-                            } else if (!DailyWordReminder.allowed(context)) {
-                                infoDialog = "reminder_permission"
-                                return@TextButton
-                            } else {
-                                reminderEnabled = DailyWordReminder.enable(context)
-                                reminderAllowed = DailyWordReminder.allowed(context)
-                                if (!reminderEnabled) {
-                                    infoDialog = "reminder_failed"
-                                    return@TextButton
-                                }
-                            }
-                        }
-                        "reminder_permission" -> runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
-                        "recent" -> viewModel.clearRecentSearches()
-                        "cache" -> context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
-                    }
-                    infoDialog = null
-                }) {
-                    Text(when (infoDialog) {
-                        "text" -> "Display settings"
-                        "notifications" -> if (reminderEnabled) "Turn off" else "Enable daily reminder"
-                        "reminder_permission" -> "Notification settings"
-                        "recent" -> "Clear history"
-                        "cache" -> "Clear cache"
-                        else -> "Done"
-                    })
-                }
-            },
-            dismissButton = {
-                if (infoDialog in listOf("text", "recent", "cache", "notifications", "reminder_permission")) {
-                    TextButton(onClick = { infoDialog = null }) { Text("Cancel") }
-                }
-            },
-        )
-    }
+
 }
 
 // =======================================================================

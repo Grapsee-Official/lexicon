@@ -1192,7 +1192,7 @@ internal fun WelcomeForm(vm:LexiconViewModel,mode:Int,ink:Color,accent:Color,car
 internal val settingsPageNames = listOf(
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
     "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
-    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup", "Collection Backup", "Writing Backup", "Reading Volume Backup", "Help Article", "Complete Library Directory", "Choose a Source Word",
+    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup", "Collection Backup", "Writing Backup", "Reading Volume Backup", "Help Article", "Complete Library Directory", "Choose a Source Word", "Temporary Files", "Open-source Libraries",
 )
 
 @Composable
@@ -1268,6 +1268,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
                 ChildParagraph(state.catalogInfo?.let { "${it.wordCount} installed dictionary entries" } ?: "Using the bundled starter dictionary.", ink)
                 state.catalogInfo?.let { ChildParagraph("${it.languages.size} languages · ${it.translationCount} translations", ink) }
                 Button(onClick = { navigate(ChildKind.LANGUAGES, 2) }) { Text("View installed resources") }
+                TextButton(onClick={navigate(ChildKind.SETTINGS,19)}){Text("Manage temporary files")}
             }
             4 -> {
                 ChildParagraph("Search history, translation history, notes, and imported books are stored on this device.", ink)
@@ -1321,6 +1322,8 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
             16 -> HelpArticle(vm,key,ink)
             17 -> FamilyDirectory(vm,ink)
             18 -> FamilySourceWord(vm,key,ink)
+            19 -> CacheMaintenanceForm(ink)
+            20 -> NativeLibrariesForm(ink)
             6 -> {
                 ChildParagraph("Word of the Day · 9:00 AM local time", ink)
                 Button(onClick = {
@@ -1387,6 +1390,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
                 TextButton(onClick = { navigate(ChildKind.ONBOARDING, 4) }) { Text("How text selection works") }
                 TextButton(onClick = { navigate(ChildKind.SETTINGS, 4) }) { Text("Privacy and stored data") }
                 TextButton(onClick = { navigate(ChildKind.LANGUAGES, 2) }) { Text("Troubleshoot offline resources") }
+                TextButton(onClick={navigate(ChildKind.SETTINGS,20)}){Text("Open-source libraries")}
                 HelpLibrary(vm,ink)
             }
         }
@@ -2501,4 +2505,88 @@ private fun FamilyRecordChooser(vm:LexiconViewModel,entry:FamilyEntry,ink:Color)
             }
         }
     }
+}
+
+
+private data class CacheSnapshot(val count:Int,val bytes:Long,val limited:Boolean)
+private fun oldCacheFiles(context:android.content.Context):Pair<List<java.io.File>,Boolean> {
+    val root=context.cacheDir.canonicalFile
+    val cutoff=System.currentTimeMillis()-86400000L
+    val queue=java.util.ArrayDeque<java.io.File>()
+    queue.add(root)
+    val files=mutableListOf<java.io.File>()
+    var visited=0
+    while(queue.isNotEmpty() && visited<10000){
+        val current=queue.removeFirst()
+        for(child in current.listFiles().orEmpty()){
+            if(++visited>10000)break
+            if(runCatching{child.canonicalFile!=child.absoluteFile}.getOrDefault(true))continue
+            if(child.isDirectory)queue.add(child)
+            else if(child.isFile && child.lastModified() in 1 until cutoff)files.add(child)
+        }
+    }
+    return files to (queue.isNotEmpty() || visited>=10000)
+}
+@Composable
+private fun CacheMaintenanceForm(ink:Color) {
+    val context=LocalContext.current
+    val scope=rememberCoroutineScope()
+    var snapshot by remember{mutableStateOf<CacheSnapshot?>(null)}
+    var busy by remember{mutableStateOf(false)}
+    var confirm by rememberSaveable{mutableStateOf(false)}
+    var status by rememberSaveable{mutableStateOf("")}
+    fun refresh(clear:Boolean) {
+        if(busy)return
+        busy=true;confirm=false
+        scope.launch {
+            val result=withContext(Dispatchers.IO){
+                runCatching{
+                    val (files,limited)=oldCacheFiles(context)
+                    var removed=0
+                    if(clear) {
+                        val cutoff=System.currentTimeMillis()-86400000L
+                        files.forEach{file->
+                            if(file.isFile && file.lastModified() in 1 until cutoff &&
+                                file.canonicalFile==file.absoluteFile && file.delete())removed++
+                        }
+                    }
+                    val (remaining,more)=if(clear)oldCacheFiles(context)else files to limited
+                    Triple(CacheSnapshot(remaining.size,remaining.sumOf{it.length()},more),removed,files.size)
+                }.getOrNull()
+            }
+            busy=false
+            if(result==null)status="Temporary files could not be inspected."
+            else{
+                snapshot=result.first
+                if(clear)status="Removed "+result.second+" of "+result.third+" eligible temporary files."
+            }
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(Unit){refresh(false)}
+    Text("A tidy writing desk",color=ink,fontFamily=DisplayFontFamily,fontSize=25.sp)
+    ChildParagraph("Only ordinary files in this app's cache that have not been modified for at least 24 hours are eligible. Your notes, reading volumes, dictionaries, archives and other permanent records are excluded.",ink)
+    snapshot?.let {
+        ChildParagraph(it.count.toString()+" eligible files · "+android.text.format.Formatter.formatFileSize(context,it.bytes)+(if(it.limited)" · bounded scan" else ""),ink)
+    }
+    if(busy)androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+    OutlinedButton(enabled=!busy,onClick={refresh(false)},modifier=Modifier.fillMaxWidth()){Text("Refresh cache information")}
+    if(confirm){
+        ChildParagraph("Remove the eligible temporary files? Recently modified files will be left untouched.",ink)
+        Button(enabled=!busy,onClick={refresh(true)},modifier=Modifier.fillMaxWidth()){Text("Remove old temporary files")}
+        TextButton(onClick={confirm=false}){Text("Keep files")}
+    }else OutlinedButton(enabled=!busy && (snapshot?.count ?: 0)>0,onClick={confirm=true},modifier=Modifier.fillMaxWidth()){Text("Clear old temporary files")}
+    if(status.isNotBlank())ChildParagraph(status,ink)
+}
+@Composable
+private fun NativeLibrariesForm(ink:Color) {
+    val context=LocalContext.current
+    var status by rememberSaveable{mutableStateOf("")}
+    Text("The tools behind the library",color=ink,fontFamily=DisplayFontFamily,fontSize=25.sp)
+    ChildParagraph("Lexicon uses native Kotlin and Jetpack Compose, Android platform services, SQLite, PDFBox Android, Google's bundled ML Kit text-recognition and language-identification libraries, and the project's C++ dictionary engine. License terms differ by dependency.",ink)
+    ChildParagraph("The repository is the authoritative location for this build's dependency declarations. This list is not a complete legal attribution inventory.",ink)
+    listOf("Native Android dependencies" to "https://github.com/Grapsee-Official/lexicon/blob/main/native/android/app/build.gradle.kts",
+        "Project source" to "https://github.com/Grapsee-Official/lexicon").forEach { (title,url)->
+        OutlinedButton(onClick={runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)))}.onFailure{status="No browser is available."}},modifier=Modifier.fillMaxWidth()){Text(title)}
+    }
+    if(status.isNotBlank())ChildParagraph(status,ink)
 }

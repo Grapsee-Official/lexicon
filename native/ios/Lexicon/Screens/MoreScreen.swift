@@ -33,7 +33,6 @@ struct MoreScreen: View {
             ("Study",SettingsRowSpec(icon:"list.bullet",label:"Personal study plan",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:3)) }))]
         return all.filter { chosen.contains($0.0) }.map { $0.1 }
     }
-    @State private var infoKey: String? = nil
     @State private var reminderScheduled = false
     @State private var reminderAllowed = false
     private let reminderID = "lexora.daily-word"
@@ -117,13 +116,13 @@ struct MoreScreen: View {
                         icon: "doc.text",
                         label: "Clear recent searches",
                         value: vm.recentSearches.count > 0 ? "\(vm.recentSearches.count) items" : "Empty",
-                        action: { infoKey = "recent" }
+                        action: { vm.openChild(ChildPage(kind:.settings,index:4)) }
                     ),
                     SettingsRowSpec(
                         icon: "externaldrive",
                         label: "Clear cache",
                         value: "Temporary files",
-                        action: { infoKey = "cache" }
+                        action: { vm.openChild(ChildPage(kind:.settings,index:19)) }
                     ),
                 ])
 
@@ -144,7 +143,7 @@ struct MoreScreen: View {
                         icon: "chevron.left.slash.chevron.right",
                         label: "Open source licences",
                         value: "",
-                        action: { infoKey = "licenses" }
+                        action: { vm.openChild(ChildPage(kind:.settings,index:20)) }
                     ),
                 ])
 
@@ -159,70 +158,6 @@ struct MoreScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             Task { await refreshReminder() }
         }
-        .alert(infoTitle, isPresented: Binding(
-            get: { infoKey != nil },
-            set: { if !$0 { infoKey = nil } }
-        )) {
-            if infoKey == "notifications" {
-                Button("Cancel", role: .cancel) { infoKey = nil }
-                Button(reminderScheduled ? "Turn off" : "Enable daily reminder") {
-                    infoKey = nil
-                    Task { await toggleReminder() }
-                }
-            } else if infoKey == "reminder_permission" {
-                Button("Cancel", role: .cancel) { infoKey = nil }
-                Button("Open Settings") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                    infoKey = nil
-                }
-            } else if infoKey == "recent" || infoKey == "cache" {
-                Button("Cancel", role: .cancel) { infoKey = nil }
-                Button(infoKey == "recent" ? "Clear history" : "Clear cache", role: .destructive) {
-                    if infoKey == "recent" {
-                        vm.clearRecentSearches()
-                    } else {
-                        clearTemporaryCache()
-                    }
-                    infoKey = nil
-                }
-            } else {
-                Button("Done", role: .cancel) { infoKey = nil }
-            }
-        } message: {
-            Text(infoMessage)
-        }
-    }
-
-    private var infoTitle: String {
-        switch infoKey {
-        case "text": return "Comfortable reading"
-        case "notifications": return "Daily-word reminders"
-        case "reminder_permission": return "Allow notifications"
-        case "reminder_failed": return "Reminder not scheduled"
-        case "storage": return "Your offline library"
-        case "packs": return "Language packs"
-        case "recent": return "Clear search history?"
-        case "cache": return "Clear temporary cache?"
-        case "about": return "About Lexora"
-        case "privacy": return "Privacy & local storage"
-        default: return "Open-source libraries"
-        }
-    }
-
-    private var infoMessage: String {
-        switch infoKey {
-        case "text": return "Lexora follows Dynamic Type. To change reading size, open iOS Settings → Accessibility → Display & Text Size."
-        case "notifications": return reminderScheduled ? "Your daily letter is scheduled for 9 AM, local time. Turn it off whenever you wish." : "Receive one quiet reminder at 9 AM, local time. It opens your Word of the Day and works offline."
-        case "reminder_permission": return "Notifications are blocked by your device. You can enable them in app settings."
-        case "reminder_failed": return "The device could not schedule your daily letter. No reminder was enabled."
-        case "storage": return "Saved words, notes, study lists and templates are stored on this device. The bundled dictionary works offline."
-        case "packs": return "The English dictionary is bundled. Additional downloadable language packs are not yet supported. The translation view shows only curated available translations."
-        case "recent": return "Remove recent searches on this device? Saved words and notes will be kept."
-        case "cache": return "Remove temporary files? Saved words, notes and study progress will remain."
-        case "about": return "Lexora · Words. Wisdom. Worlds. A quiet offline-first language companion inspired by the English countryside."
-        case "privacy": return "Word collections, notes, settings and study progress are kept in local app storage. Search history and temporary files can be cleared separately."
-        default: return "Lexora uses SwiftUI, SQLite and a shared C++17 dictionary engine. See the license notices of each external dependency before redistribution."
-        }
     }
 
     @MainActor
@@ -233,47 +168,7 @@ struct MoreScreen: View {
         reminderScheduled = await center.pendingNotificationRequests().contains { $0.identifier == reminderID }
     }
 
-    @MainActor
-    private func toggleReminder() async {
-        let center = UNUserNotificationCenter.current()
-        if reminderScheduled {
-            center.removePendingNotificationRequests(withIdentifiers: [reminderID])
-            center.removeDeliveredNotifications(withIdentifiers: [reminderID])
-            reminderScheduled = false
-            return
-        }
-        do {
-            let settings = await center.notificationSettings()
-            if settings.authorizationStatus == .denied {
-                infoKey = "reminder_permission"
-                return
-            }
-            guard try await center.requestAuthorization(options: [.alert, .sound]) else {
-                infoKey = "reminder_permission"
-                return
-            }
-            let content = UNMutableNotificationContent()
-            content.title = "A little letter from Lexora"
-            content.body = "A new word awaits in your library."
-            content.sound = .default
-            content.userInfo = ["lexoraRoute": "dailyWord"]
-            let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 9, minute: 0), repeats: true)
-            try await center.add(UNNotificationRequest(identifier: reminderID, content: content, trigger: trigger))
-            await refreshReminder()
-        } catch { infoKey = "reminder_failed" }
-    }
 
-    private func clearTemporaryCache() {
-        let manager = FileManager.default
-        guard let cache = manager.urls(for: .cachesDirectory, in: .userDomainMask).first,
-              let children = try? manager.contentsOfDirectory(at: cache, includingPropertiesForKeys: nil)
-        else { return }
-        for file in children { try? manager.removeItem(at: file) }
-    }
-
-    // MARK: - Theme resolution
-
-    /// Mirror of the web `(resolvedTheme ?? theme) === "dark"` check.
     private var isDark: Bool {
         switch theme.theme {
         case "dark":  return true
