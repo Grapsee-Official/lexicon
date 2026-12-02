@@ -162,58 +162,188 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
     }
 }
 
-@Composable
-internal fun WritingRevisionForm(vm: LexiconViewModel, page: ChildPage, ink: Color) {
-    var original by rememberSaveable { mutableStateOf(page.key) }
-    var suggestion by rememberSaveable { mutableStateOf<String?>(null) }
-    var friendly by rememberSaveable { mutableStateOf(false) }
-    val clipboard = LocalClipboardManager.current
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ChildParagraph(when (page.index) {
-            1 -> "Preview a few offline English tone changes."
-            2 -> "Check spacing and common punctuation spacing."
-            else -> "Preview simpler versions of common English phrases."
-        }, ink)
-        OutlinedTextField(original, { original = it.take(16_000); suggestion = null },
-            label = { Text("Original") }, minLines = 5, maxLines = 15, modifier = Modifier.fillMaxWidth())
-        if (page.index == 1) {
-            OutlinedButton(onClick = { friendly = !friendly; suggestion = null }) {
-                Text(if (friendly) "Tone: conversational" else "Tone: formal")
-            }
+internal data class EditorialMark(val start: Int,val end: Int,val original: String,val replacement: String,val label: String,val reason: String) {
+    val id: String get() = "$start:$end:$label"
+}
+private data class EditorialRule(val phrase: String,val replacement: String,val reason: String)
+private val formalRules = listOf(
+    EditorialRule("can't","cannot","An expanded contraction may suit formal prose."),
+    EditorialRule("don't","do not","An expanded contraction may suit formal prose."),
+    EditorialRule("won't","will not","An expanded contraction may suit formal prose."),
+    EditorialRule("isn't","is not","An expanded contraction may suit formal prose."),
+    EditorialRule("aren't","are not","An expanded contraction may suit formal prose."),
+    EditorialRule("haven't","have not","An expanded contraction may suit formal prose."))
+private val conversationalRules = listOf(
+    EditorialRule("approximately","about","A shorter familiar equivalent; check precision in technical contexts."),
+    EditorialRule("inquire","ask","A more conversational alternative; check the intended sense."),
+    EditorialRule("commence","begin","A familiar alternative to this formal verb."),
+    EditorialRule("subsequently","afterwards","A less formal alternative when describing sequence."))
+private val clarityRules = listOf(
+    EditorialRule("in order to","to","The shorter phrase often expresses the same purpose."),
+    EditorialRule("at this point in time","now","A shorter expression for the present moment."),
+    EditorialRule("due to the fact that","because","A shorter expression of cause; check the sentence."),
+    EditorialRule("in the event that","if","A shorter conditional expression."),
+    EditorialRule("prior to","before","A shorter expression of time or order."),
+    EditorialRule("subsequent to","after","A shorter expression of time or order."))
+
+internal fun editorialMarks(text: String,mode: Int,style: String): List<EditorialMark> {
+    val marks = mutableListOf<EditorialMark>()
+    // Avoid proposing changes to entire code-like lines and literal web/email addresses.
+    val protected = Regex("(?m)^(?:[ \\t]{4,}|\\t|[ \\t]*\u0060\u0060\u0060).*$|(?i:https?://\\S+|www\\.\\S+|[\\w.+-]+@[\\w.-]+\\.[\\w-]+)")
+        .findAll(text).map { it.range }.toList()
+    fun add(match: MatchResult,replacement: String,label: String,reason: String) {
+        if (match.value == replacement || protected.any { match.range.first <= it.last && match.range.last >= it.first }) return
+        marks.add(EditorialMark(match.range.first,match.range.last + 1,match.value,replacement,label,reason))
+    }
+    if (mode == 2) {
+        Regex("(?<=[^\\s]) {2,}(?=[^\\s])").findAll(text).forEach { add(it," ","Extra spacing","A single space is customary between prose words. Keep intentional alignment.") }
+        Regex("(?<=[\\p{L}\\p{N}]) +(?=[,;!?])").findAll(text).forEach { add(it,"","Punctuation spacing","English prose usually has no space before this punctuation.") }
+        Regex("(?m)(?<=[^\\s]) +(?=\\r?$)").findAll(text).forEach { add(it,"","Trailing space","A trailing space is often unnecessary. Keep intentional line-break formatting.") }
+        Regex("(?i)(?<![\\p{L}\\p{M}\\p{N}])([a-z]+) +\\1(?![\\p{L}\\p{M}\\p{N}])").findAll(text).forEach {
+            add(it,it.groupValues[1],"Repeated word","This may be an accidental repetition. Some repeated words are grammatical or deliberate.")
         }
-        Button(enabled = original.isNotBlank(), onClick = { suggestion = reviseDraft(original, page.index, friendly) }) {
-            Text("Preview changes")
+    } else {
+        val rules = when {
+            mode == 3 || style == "Concise" -> clarityRules
+            style == "Formal" || style == "Academic" -> formalRules
+            style == "Conversational" || style == "Friendly" -> conversationalRules
+            else -> emptyList()
         }
-        suggestion?.let { revision ->
-            if (revision == original) ChildParagraph("No changes suggested by the offline rules.", ink)
-            else {
-                Text("Suggested version", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
-                SelectionContainer { ChildParagraph(revision, ink) }
-                TextButton(onClick = { clipboard.setText(AnnotatedString(revision)) }) { Text("Copy suggestion") }
-                Button(onClick = { vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR, revision)) }) { Text("Open as draft") }
-            }
+        rules.forEach { rule ->
+            val phrase = Regex.escape(rule.phrase).replace("'","\\E['’]\\Q")
+            Regex("(?<![\\p{L}\\p{M}\\p{N}_])" + phrase + "(?![\\p{L}\\p{M}\\p{N}_])",RegexOption.IGNORE_CASE)
+                .findAll(text).forEach { match ->
+                    val replacement = when {
+                        match.value.all { !it.isLetter() || it.isUpperCase() } -> rule.replacement.uppercase(java.util.Locale.ROOT)
+                        match.value.first().isUpperCase() -> rule.replacement.replaceFirstChar { it.titlecase(java.util.Locale.ROOT) }
+                        else -> rule.replacement
+                    }
+                    add(match,replacement,if (mode == 3) "Clarity" else "Wording",rule.reason)
+                }
         }
     }
+    val output = mutableListOf<EditorialMark>()
+    marks.sortedWith(compareBy<EditorialMark> { it.start }.thenByDescending { it.end }).forEach {
+        if (output.lastOrNull()?.end?.let { end -> end > it.start } != true) output.add(it)
+    }
+    return output.take(150)
 }
 
-private fun reviseDraft(text: String, mode: Int, friendly: Boolean): String {
-    val phrases = when {
-        mode == 3 -> listOf("in order to" to "to", "at this point in time" to "now", "due to the fact that" to "because")
-        mode != 1 -> emptyList()
-        friendly -> listOf("approximately" to "about", "purchase" to "buy", "assist" to "help")
-        else -> listOf("can't" to "cannot", "don't" to "do not")
+internal fun editorialPreview(original: String,marks: List<EditorialMark>,accepted: Set<String>): String {
+    var result = original
+    marks.filter { it.id in accepted }.sortedByDescending { it.start }.forEach {
+        if (it.start >= 0 && it.end <= result.length && result.substring(it.start,it.end) == it.original)
+            result = result.replaceRange(it.start,it.end,it.replacement)
     }
-    var revision = text
-    phrases.forEach { (original, replacement) ->
-        revision = Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(original) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
-            .replace(revision) { match ->
-                if (match.value.all { !it.isLetter() || it.isUpperCase() }) replacement.uppercase()
-                else if (match.value.first().isUpperCase()) replacement.replaceFirstChar { it.titlecase() }
-                else replacement
+    return result
+}
+
+private fun editorialPurpose(mode: Int): String = when (mode) {
+    1 -> "Compare recorded wording alternatives. Your tone and intention remain yours."
+    2 -> "Read the manuscript with marginal notes. This is a limited typography and repetition review, not a full grammar or spelling checker."
+    else -> "Look for shorter familiar English expressions. Preserve deliberate rhythm, imagery and meaning."
+}
+private fun toneGuidance(style: String): String = when (style) {
+    "Formal" -> "Use precise wording and a respectful register; expand contractions only where appropriate."
+    "Conversational" -> "Prefer familiar language and natural phrasing."
+    "Friendly" -> "Use a personal greeting, warmth and considerate phrasing; review the familiar-word suggestions."
+    "Concise" -> "Remove unnecessary repetition and retain every material fact."
+    "Academic" -> "Distinguish evidence from interpretation; keep technical vocabulary and qualifications."
+    "Confident" -> "State the central point plainly without adding certainty the evidence does not support."
+    "Persuasive" -> "Give reasons and a clear request without inventing evidence."
+    "Expressive" -> "Choose imagery and rhythm that fit your own voice."
+    else -> "Keep the natural rhythm of the original."
+}
+
+@Composable
+internal fun WritingRevisionForm(vm: LexiconViewModel, page: ChildPage, ink: Color, accent: Color, card: Color, rule: Color) {
+    var original by rememberSaveable { mutableStateOf(draftPrefix(page.key,DRAFT_LIMIT)) }
+    var style by rememberSaveable { mutableStateOf("Formal") }
+    var submitted by rememberSaveable { mutableStateOf(false) }
+    var accepted by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var rejected by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var status by rememberSaveable { mutableStateOf("") }
+    var shown by rememberSaveable { mutableStateOf(12) }
+    val clipboard = LocalClipboardManager.current
+    val english = page.sourceCode.isNullOrBlank() || page.sourceCode == "en"
+    val marks = remember(original,page.index,style,submitted) { if (submitted && english) editorialMarks(original,page.index,style) else emptyList() }
+    val preview = remember(original,marks,accepted) { editorialPreview(original,marks,accepted.toSet()) }
+    fun reset() { submitted = false; accepted = arrayListOf(); rejected = arrayListOf(); shown = 12; status = "" }
+    fun change(value: String) {
+        if (value.length > DRAFT_LIMIT) status = "Choose a passage of up to 16,000 text units."
+        else { original = value; reset() }
+    }
+    fun decide(mark: EditorialMark,accept: Boolean) {
+        accepted = ArrayList(accepted.filterNot { it == mark.id } + if (accept) listOf(mark.id) else emptyList())
+        rejected = ArrayList(rejected.filterNot { it == mark.id } + if (!accept) listOf(mark.id) else emptyList())
+        status = ""
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(when(page.index) { 1 -> "THE EDITOR'S CORRESPONDENCE"; 2 -> "MARGINAL CORRECTIONS"; else -> "THE CLEARER EXPRESSION" },
+            color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+        ChildParagraph(editorialPurpose(page.index),ink)
+        ChildParagraph(if (english) "Rules: English only · Suggestions require your approval." else "No rules for this selected language. Copy or explore the passage in the dictionary.",ink)
+        Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Original manuscript",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+            OutlinedTextField(original,::change,label = { Text("Original") },minLines = 5,maxLines = 15,modifier = Modifier.fillMaxWidth(),
+                textStyle = TextStyle(fontFamily = LongFontFamily,fontSize = 18.sp,color = ink))
+            TextButton(onClick = { clipboard.getText()?.text?.let(::change) }) { Text("Paste manuscript") }
+            Text(original.length.toString() + " / 16,000 text units",color = accent,fontSize = 12.sp)
+        }
+        if (page.index == 1) {
+            val styles = listOf("Formal","Conversational","Friendly","Concise","Academic","Confident","Persuasive","Expressive")
+            StudioLanguagePicker("Editorial intention",style,styles.map { StudioLanguage(it,it) },"",ink,accent) { style = it; reset() }
+            ChildParagraph(toneGuidance(style),ink)
+            if (style in setOf("Confident","Persuasive","Expressive")) ChildParagraph("This intention provides a writing guide only; no automated transformation is available.",ink)
+        }
+        if (page.index == 2) ChildParagraph("Checks: extra spaces, punctuation spacing, trailing spaces and possible repeated words. Proper names, quotations and intentional formatting require a reader's judgement.",ink)
+        if (page.index == 3) ChildParagraph("The rules compare fixed phrases, not entire sentence meanings. Review each alternative in its context.",ink)
+        Button(enabled = original.isNotBlank() && english,onClick = { reset(); submitted = true },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Examine manuscript") }
+        if (submitted) {
+            Text("Editorial annotations",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+            ChildParagraph(marks.size.toString() + " suggestions · " + accepted.size + " accepted · " + rejected.size + " declined" +
+                if (marks.size == 150) " · Review limit reached" else "",ink)
+            if (marks.isEmpty()) ChildParagraph("No matching suggestions. This does not certify that the text is correct or complete.",ink)
+            marks.take(shown).forEach { mark ->
+                Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(mark.label,color = accent,fontSize = 12.sp)
+                    val before = original.substring((mark.start - 45).coerceAtLeast(0),mark.start)
+                    val after = original.substring(mark.end,(mark.end + 45).coerceAtMost(original.length))
+                    SelectionContainer { ChildParagraph("…" + before + "[" + mark.original + "]" + after + "…",ink) }
+                    Text("Suggested: " + mark.replacement.ifEmpty { "(remove extra space)" },color = ink,fontFamily = DisplayFontFamily,fontSize = 19.sp)
+                    ChildParagraph(mark.reason,ink)
+                    if (mark.id in accepted || mark.id in rejected) {
+                        Text(if (mark.id in accepted) "Accepted" else "Declined",color = accent)
+                        TextButton(onClick = { accepted = ArrayList(accepted.filterNot { it == mark.id }); rejected = ArrayList(rejected.filterNot { it == mark.id }) }) { Text("Reconsider") }
+                    } else Row {
+                        TextButton(onClick = { decide(mark,true) }) { Text("Accept") }
+                        TextButton(onClick = { decide(mark,false) }) { Text("Decline") }
+                    }
+                }
             }
+            if (marks.size > shown) TextButton(onClick = { shown += 12 }) { Text("More annotations") }
+            if (marks.isNotEmpty()) {
+                Text("Revised manuscript",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+                Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(14.dp)) {
+                    SelectionContainer { ChildParagraph(preview,ink) }
+                }
+                OutlinedButton(enabled = accepted.isNotEmpty(),onClick = {
+                    clipboard.setText(AnnotatedString(preview)); status = "Accepted revision copied."
+                },modifier = Modifier.fillMaxWidth()) { Text("Copy accepted revision") }
+                Button(enabled = accepted.isNotEmpty() && preview.length <= DRAFT_LIMIT,onClick = {
+                    vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR,key = preview,sourceCode = "en"))
+                },modifier = Modifier.fillMaxWidth()) { Text("Open as a separate manuscript") }
+                if (preview.length > DRAFT_LIMIT) ChildParagraph("This revision exceeds the draft limit. Copy it or decline some expansions.",ink)
+            }
+        }
+        OutlinedButton(enabled = original.isNotBlank() && original.length <= 4096,onClick = {
+            vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = original,index = 5,sourceCode = page.sourceCode))
+        },modifier = Modifier.fillMaxWidth()) { Text("Explore words in the original") }
+        if (status.isNotBlank()) ChildParagraph(status,ink)
+        TextButton(onClick = { vm.navigateBack() }) { Text("Return without changing original") }
     }
-    return if (mode == 2) revision.replace(Regex(" {2,}"), " ")
-        .replace(Regex(" +([,;!?])"), "$1").lines().joinToString("\n") { it.trimEnd() } else revision
 }
 
 @Composable

@@ -154,73 +154,232 @@ struct WritingDraftForm: View {
     private func persist() { vm.rememberWritingDraftSession(session,for:pageId) }
 }
 
+struct EditorialMark: Identifiable {
+    let range: NSRange
+    let original: String
+    let replacement: String
+    let label: String
+    let reason: String
+    var id: String { "\(range.location):\(NSMaxRange(range)):\(label)" }
+}
+private struct EditorialRule {
+    let phrase: String
+    let replacement: String
+    let reason: String
+    init(_ phrase: String,_ replacement: String,_ reason: String) {
+        self.phrase = phrase; self.replacement = replacement; self.reason = reason
+    }
+}
+private let formalRules = [
+    EditorialRule("can't","cannot","An expanded contraction may suit formal prose."),
+    EditorialRule("don't","do not","An expanded contraction may suit formal prose."),
+    EditorialRule("won't","will not","An expanded contraction may suit formal prose."),
+    EditorialRule("isn't","is not","An expanded contraction may suit formal prose."),
+    EditorialRule("aren't","are not","An expanded contraction may suit formal prose."),
+    EditorialRule("haven't","have not","An expanded contraction may suit formal prose.")]
+private let conversationalRules = [
+    EditorialRule("approximately","about","A shorter familiar equivalent; check precision in technical contexts."),
+    EditorialRule("inquire","ask","A more conversational alternative; check the intended sense."),
+    EditorialRule("commence","begin","A familiar alternative to this formal verb."),
+    EditorialRule("subsequently","afterwards","A less formal alternative when describing sequence.")]
+private let clarityRules = [
+    EditorialRule("in order to","to","The shorter phrase often expresses the same purpose."),
+    EditorialRule("at this point in time","now","A shorter expression for the present moment."),
+    EditorialRule("due to the fact that","because","A shorter expression of cause; check the sentence."),
+    EditorialRule("in the event that","if","A shorter conditional expression."),
+    EditorialRule("prior to","before","A shorter expression of time or order."),
+    EditorialRule("subsequent to","after","A shorter expression of time or order.")]
+
+func editorialMarks(_ text: String,mode: Int,style: String) -> [EditorialMark] {
+    let original = text as NSString
+    let whole = NSRange(location:0,length:original.length)
+    var marks: [EditorialMark] = []
+    func matches(_ pattern: String) -> [NSTextCheckingResult] {
+        (try? NSRegularExpression(pattern:pattern))?.matches(in:text,range:whole) ?? []
+    }
+    let protected = matches("(?m)^(?:[ \\t]{4,}|\\t|[ \\t]*\u{0060}\u{0060}\u{0060}).*$|(?i:https?://\\S+|www\\.\\S+|[\\w.+-]+@[\\w.-]+\\.[\\w-]+)").map(\.range)
+    func add(_ match: NSTextCheckingResult,_ replacement: String,_ label: String,_ reason: String) {
+        let old = original.substring(with:match.range)
+        guard old != replacement, !protected.contains(where:{ NSIntersectionRange($0,match.range).length > 0 }) else { return }
+        marks.append(EditorialMark(range:match.range,original:old,replacement:replacement,label:label,reason:reason))
+    }
+    if mode == 2 {
+        for match in matches("(?<=[^\\s]) {2,}(?=[^\\s])") { add(match," ","Extra spacing","A single space is customary between prose words. Keep intentional alignment.") }
+        for match in matches("(?<=[\\p{L}\\p{N}]) +(?=[,;!?])") { add(match,"","Punctuation spacing","English prose usually has no space before this punctuation.") }
+        for match in matches("(?m)(?<=[^\\s]) +(?=\\r?$)") { add(match,"","Trailing space","A trailing space is often unnecessary. Keep intentional line-break formatting.") }
+        for match in matches("(?i)(?<![\\p{L}\\p{M}\\p{N}])([a-z]+) +\\1(?![\\p{L}\\p{M}\\p{N}])") {
+            add(match,original.substring(with:match.range(at:1)),"Repeated word","This may be an accidental repetition. Some repeated words are grammatical or deliberate.")
+        }
+    } else {
+        let rules: [EditorialRule]
+        if mode == 3 || style == "Concise" { rules = clarityRules }
+        else if style == "Formal" || style == "Academic" { rules = formalRules }
+        else if style == "Conversational" || style == "Friendly" { rules = conversationalRules }
+        else { rules = [] }
+        for rule in rules {
+            let phrase = NSRegularExpression.escapedPattern(for:rule.phrase).replacingOccurrences(of:"'",with:"['’]")
+            for match in matches("(?i)(?<![\\p{L}\\p{M}\\p{N}_])" + phrase + "(?![\\p{L}\\p{M}\\p{N}_])") {
+                let old = original.substring(with:match.range)
+                let value: String
+                if old == old.uppercased() { value = rule.replacement.uppercased() }
+                else if old.first?.isUppercase == true { value = rule.replacement.prefix(1).uppercased() + String(rule.replacement.dropFirst()) }
+                else { value = rule.replacement }
+                add(match,value,mode == 3 ? "Clarity" : "Wording",rule.reason)
+            }
+        }
+    }
+    var result: [EditorialMark] = []
+    for mark in marks.sorted(by:{ $0.range.location == $1.range.location ? $0.range.length > $1.range.length : $0.range.location < $1.range.location }) {
+        if let last = result.last, NSMaxRange(last.range) > mark.range.location { continue }
+        result.append(mark)
+        if result.count == 150 { break }
+    }
+    return result
+}
+
+func editorialPreview(_ original: String,marks: [EditorialMark],accepted: Set<String>) -> String {
+    let result = NSMutableString(string:original)
+    for mark in marks.filter({ accepted.contains($0.id) }).sorted(by:{ $0.range.location > $1.range.location }) {
+        guard NSMaxRange(mark.range) <= result.length, result.substring(with:mark.range) == mark.original else { continue }
+        result.replaceCharacters(in:mark.range,with:mark.replacement)
+    }
+    return String(result)
+}
+private func editorialPurpose(_ mode: Int) -> String {
+    if mode == 1 { return "Compare recorded wording alternatives. Your tone and intention remain yours." }
+    if mode == 2 { return "Read the manuscript with marginal notes. This is a limited typography and repetition review, not a full grammar or spelling checker." }
+    return "Look for shorter familiar English expressions. Preserve deliberate rhythm, imagery and meaning."
+}
+private func toneGuidance(_ style: String) -> String {
+    switch style {
+    case "Formal": return "Use precise wording and a respectful register; expand contractions only where appropriate."
+    case "Conversational": return "Prefer familiar language and natural phrasing."
+    case "Friendly": return "Use a personal greeting, warmth and considerate phrasing; review the familiar-word suggestions."
+    case "Concise": return "Remove unnecessary repetition and retain every material fact."
+    case "Academic": return "Distinguish evidence from interpretation; keep technical vocabulary and qualifications."
+    case "Confident": return "State the central point plainly without adding certainty the evidence does not support."
+    case "Persuasive": return "Give reasons and a clear request without inventing evidence."
+    case "Expressive": return "Choose imagery and rhythm that fit your own voice."
+    default: return "Keep the natural rhythm of the original."
+    }
+}
+
+struct EditorialSession: Equatable {
+    var original: String
+    var style = "Formal"
+    var submitted = false
+    var accepted: Set<String> = []
+    var rejected: Set<String> = []
+    var shown = 12
+    var status = ""
+}
+
 struct WritingRevisionForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
     let page: ChildPage
-    @State private var original: String
-    @State private var suggestion: String?
-    @State private var friendly = false
+    let pageId: UUID
+    @State private var session: EditorialSession
+    @State private var restored = false
 
-    init(page: ChildPage) {
-        self.page = page
-        _original = State(initialValue: page.key)
+    init(page: ChildPage,pageId: UUID) {
+        self.page = page; self.pageId = pageId
+        _session = State(initialValue:EditorialSession(original:boundedEditorText(page.key,limit:16000)))
     }
-
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var english: Bool { page.sourceCode == nil || page.sourceCode == "" || page.sourceCode == "en" }
+    private var marks: [EditorialMark] { session.submitted && english ? editorialMarks(session.original,mode:page.index,style:session.style) : [] }
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(page.index == 1 ? "Preview a few offline English tone changes." :
-                 page.index == 2 ? "Check spacing and common punctuation spacing." :
-                 "Preview simpler versions of common English phrases.").font(.lexiconLong(15))
-            TextEditor(text: $original).font(.lexiconLong(17)).frame(minHeight: 165)
-                .accessibilityLabel("Original")
-                .onChange(of: original) { value in
-                    if value.count > 16_000 { original = String(value.prefix(16_000)) }
-                    suggestion = nil
-                }
-            if page.index == 1 {
-                Toggle("Conversational tone", isOn: $friendly).onChange(of: friendly) { _ in suggestion = nil }
+        let all = marks
+        let preview = editorialPreview(session.original,marks:all,accepted:session.accepted)
+        VStack(alignment:.leading,spacing:12) {
+            Text(page.index == 1 ? "THE EDITOR'S CORRESPONDENCE" : page.index == 2 ? "MARGINAL CORRECTIONS" : "THE CLEARER EXPRESSION")
+                .font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text(editorialPurpose(page.index)).font(.lexiconLong(15))
+            Text(english ? "Rules: English only · Suggestions require your approval." : "No rules for this selected language. Copy or explore the passage in the dictionary.").font(.lexiconLong(14))
+            paper {
+                Text("Original manuscript").font(.lexiconDisplay(23))
+                TextEditor(text:Binding(get:{ session.original },set:change)).font(.lexiconLong(18)).scrollContentBackground(.hidden)
+                    .frame(minHeight:180).accessibilityLabel("Original manuscript")
+                Button("Paste manuscript") { if let value = UIPasteboard.general.string { change(value) } }
+                Text("\(session.original.utf16.count) / 16,000 text units").font(.lexiconBody(12)).foregroundStyle(p.accent)
             }
-            Button("Preview changes") { suggestion = reviseDraft() }
-                .buttonStyle(.borderedProminent)
-                .disabled(original.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            if let suggestion {
-                if suggestion == original { Text("No changes suggested by the offline rules.") }
-                else {
-                    Text("Suggested version").font(.lexiconDisplay(18))
-                    Text(suggestion).font(.lexiconLong(17)).textSelection(.enabled)
-                    Button("Copy suggestion") { UIPasteboard.general.string = suggestion }
-                    Button("Open as draft") { vm.openChild(ChildPage(kind: .draftEditor, key: suggestion)) }
+            if page.index == 1 {
+                Picker("Editorial intention",selection:Binding(get:{ session.style },set:{ session.style = $0; reset() })) {
+                    ForEach(["Formal","Conversational","Friendly","Concise","Academic","Confident","Persuasive","Expressive"],id:\.self) { Text($0).tag($0) }
+                }.pickerStyle(.menu)
+                Text(toneGuidance(session.style)).font(.lexiconLong(15))
+                if ["Confident","Persuasive","Expressive"].contains(session.style) { Text("This intention provides a writing guide only; no automated transformation is available.").font(.lexiconLong(14)) }
+            }
+            if page.index == 2 { Text("Checks: extra spaces, punctuation spacing, trailing spaces and possible repeated words. Proper names, quotations and intentional formatting require a reader's judgement.").font(.lexiconLong(15)) }
+            if page.index == 3 { Text("The rules compare fixed phrases, not entire sentence meanings. Review each alternative in its context.").font(.lexiconLong(15)) }
+            Button("Examine manuscript") { reset(); session.submitted = true }.buttonStyle(.borderedProminent)
+                .disabled(!english || session.original.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            if session.submitted {
+                Text("Editorial annotations").font(.lexiconDisplay(23))
+                Text("\(all.count) suggestions · \(session.accepted.count) accepted · \(session.rejected.count) declined" + (all.count == 150 ? " · Review limit reached" : "")).font(.lexiconBody(13))
+                if all.isEmpty { Text("No matching suggestions. This does not certify that the text is correct or complete.").font(.lexiconLong(15)) }
+                ForEach(Array(all.prefix(session.shown))) { mark in annotation(mark) }
+                if all.count > session.shown { Button("More annotations") { session.shown += 12 } }
+                if !all.isEmpty {
+                    Text("Revised manuscript").font(.lexiconDisplay(23))
+                    paper { Text(preview).font(.lexiconLong(18)).textSelection(.enabled) }
+                    Button("Copy accepted revision") { UIPasteboard.general.string = preview; session.status = "Accepted revision copied." }.buttonStyle(.bordered).disabled(session.accepted.isEmpty)
+                    Button("Open as a separate manuscript") {
+                        persist()
+                        vm.openChild(ChildPage(kind:.draftEditor,key:preview,sourceCode:"en"))
+                    }.buttonStyle(.borderedProminent).disabled(session.accepted.isEmpty || preview.utf16.count > 16000)
+                    if preview.utf16.count > 16000 { Text("This revision exceeds the draft limit. Copy it or decline some expansions.").font(.lexiconLong(14)) }
+                }
+            }
+            Button("Explore words in the original") {
+                persist()
+                vm.openChild(ChildPage(kind:.translationStudio,key:session.original,index:5,sourceCode:page.sourceCode))
+            }.buttonStyle(.bordered).disabled(session.original.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || session.original.utf16.count > 4096)
+            if !session.status.isEmpty { Text(session.status).font(.lexiconLong(14)) }
+            Button("Return without changing original") { vm.navigateBack() }
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .onAppear {
+                guard !restored else { return }
+                if let prior = vm.editorialSession(for:pageId) { session = prior }
+                restored = true
+            }
+            .onChange(of:session) { _ in if restored { persist() } }
+    }
+    private func annotation(_ mark: EditorialMark) -> some View {
+        let original = session.original as NSString
+        let first = max(0,mark.range.location - 45)
+        let last = min(original.length,NSMaxRange(mark.range) + 45)
+        return paper {
+            Text(mark.label.uppercased()).font(.lexiconBody(12)).foregroundStyle(p.accent)
+            Text("…" + original.substring(with:NSRange(location:first,length:mark.range.location-first)) + "[" + mark.original + "]" +
+                original.substring(with:NSRange(location:NSMaxRange(mark.range),length:last-NSMaxRange(mark.range))) + "…")
+                .font(.lexiconLong(16)).textSelection(.enabled)
+            Text("Suggested: " + (mark.replacement.isEmpty ? "(remove extra space)" : mark.replacement)).font(.lexiconDisplay(19))
+            Text(mark.reason).font(.lexiconLong(15))
+            if session.accepted.contains(mark.id) || session.rejected.contains(mark.id) {
+                Text(session.accepted.contains(mark.id) ? "Accepted" : "Declined").foregroundStyle(p.accent)
+                Button("Reconsider") { session.accepted.remove(mark.id); session.rejected.remove(mark.id) }
+            } else {
+                HStack {
+                    Button("Accept") { session.accepted.insert(mark.id) }.buttonStyle(.bordered)
+                    Button("Decline") { session.rejected.insert(mark.id) }.buttonStyle(.bordered)
                 }
             }
         }
     }
-
-    private func reviseDraft() -> String {
-        if page.index == 2 {
-            return original.replacingOccurrences(of: " {2,}", with: " ", options: .regularExpression)
-                .replacingOccurrences(of: " +([,;!?])", with: "$1", options: .regularExpression)
-                .replacingOccurrences(of: " +(?=\\n|$)", with: "", options: .regularExpression)
-        }
-        let phrases: [(String, String)] = page.index == 3
-            ? [("in order to", "to"), ("at this point in time", "now"), ("due to the fact that", "because")]
-            : friendly ? [("approximately", "about"), ("purchase", "buy"), ("assist", "help")]
-                       : [("can't", "cannot"), ("don't", "do not")]
-        return phrases.reduce(original) { text, phrase in
-            let escaped = NSRegularExpression.escapedPattern(for: phrase.0)
-            let pattern = "(?<![\\p{L}\\p{N}])" + escaped + "(?![\\p{L}\\p{N}])"
-            guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return text }
-            var result = text
-            for match in regex.matches(in: text, range: NSRange(text.startIndex..<text.endIndex, in: text)).reversed() {
-                guard let range = Range(match.range, in: result) else { continue }
-                let value = String(result[range])
-                let corrected: String
-                if value == value.uppercased() { corrected = phrase.1.uppercased() }
-                else if value.first?.isUppercase == true { corrected = phrase.1.prefix(1).uppercased() + String(phrase.1.dropFirst()) }
-                else { corrected = phrase.1 }
-                result.replaceSubrange(range, with: corrected)
-            }
-            return result
-        }
+    private func change(_ value: String) {
+        guard value.utf16.count <= 16000 else { session.status = "Choose a passage of up to 16,000 text units."; return }
+        session.original = value; reset()
+    }
+    private func reset() {
+        session.submitted = false; session.accepted = []; session.rejected = []; session.shown = 12; session.status = ""
+    }
+    private func persist() { vm.rememberEditorialSession(session,for:pageId) }
+    private func paper<Content:View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment:.leading,spacing:8,content:content).padding(12).frame(maxWidth:.infinity,alignment:.leading)
+            .background(p.card,in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
     }
 }
 

@@ -39,6 +39,12 @@ final class LexiconViewModel: ObservableObject {
     private var studioSessions: [UUID: StudioSession] = [:]
     private var companionSessions: [UUID: CompanionSession] = [:]
     private var writingDraftSessions: [UUID: WritingDraftSession] = [:]
+    private var editorialSessions: [UUID: EditorialSession] = [:]
+    func editorialSession(for id: UUID) -> EditorialSession? { editorialSessions[id] }
+    func rememberEditorialSession(_ session: EditorialSession,for id: UUID) {
+        guard id == pageId || readingHistory.contains(where: { $0.pageId == id }) else { return }
+        editorialSessions[id] = session
+    }
     func writingDraftSession(for id: UUID) -> WritingDraftSession? { writingDraftSessions[id] }
     func rememberWritingDraftSession(_ session: WritingDraftSession,for id: UUID) {
         guard id == pageId || readingHistory.contains(where: { $0.pageId == id }) else { return }
@@ -281,6 +287,7 @@ final class LexiconViewModel: ObservableObject {
         studioSessions.removeAll()
         companionSessions.removeAll()
         writingDraftSessions.removeAll()
+        editorialSessions.removeAll()
         pageId = UUID()
         libraryOpen = true
         activeTab = .home
@@ -367,6 +374,7 @@ final class LexiconViewModel: ObservableObject {
         studioSessions.removeValue(forKey: pageId)
         companionSessions.removeValue(forKey: pageId)
         writingDraftSessions.removeValue(forKey: pageId)
+        editorialSessions.removeValue(forKey: pageId)
         pageId = reading?.pageId ?? UUID()
         switch prev {
         case .home: activeTab = .home
@@ -405,6 +413,7 @@ final class LexiconViewModel: ObservableObject {
         studioSessions.removeAll()
         companionSessions.removeAll()
         writingDraftSessions.removeAll()
+        editorialSessions.removeAll()
         pageId = UUID()
         childPage = nil
         searchOpen = false

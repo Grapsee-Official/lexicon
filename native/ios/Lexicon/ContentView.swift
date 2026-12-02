@@ -596,7 +596,7 @@ private struct ChildReadingScreen: View {
         case .writingStudio:
             if page.index == 0 { WritingStudioDesk() }
             else if (4...6).contains(page.index) { GuidedWritingForm(mode: page.index) }
-            else { WritingRevisionForm(page: page) }
+            else { WritingRevisionForm(page: page,pageId: pageId) }
         case .draftEditor: WritingDraftForm(route: page,pageId: pageId)
         case .conversation: ConversationTranslatorForm(voice: page.index == 1)
         case .translationStudio:
