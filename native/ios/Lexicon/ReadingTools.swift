@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
+import NaturalLanguage
 
 struct ReadingLibraryForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
@@ -470,50 +471,106 @@ private struct ReaderPassageText: UIViewRepresentable {
     }
 }
 
+private func passageTerms(_ text: String,code: String) -> [String] {
+    let tokenizer = NLTokenizer(unit:.word)
+    tokenizer.string = text
+    if !code.isEmpty { tokenizer.setLanguage(NLLanguage(rawValue:code)) }
+    var seen = Set<String>()
+    var terms: [String] = []
+    tokenizer.enumerateTokens(in:text.startIndex..<text.endIndex) { range,_ in
+        let token = String(text[range])
+        if token.contains(where:\.isLetter), token.utf16.count <= 128, seen.insert(token).inserted { terms.append(token) }
+        return terms.count < 100
+    }
+    return terms
+}
 struct PassageForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
     @State private var passage: String
+    @State private var source: String
+    @State private var target = ""
     @State private var submitted = ""
-
-    let sourceCode: String?
-    init(initial: String, sourceCode: String? = nil) { self.sourceCode = sourceCode; _passage = State(initialValue: initial) }
-
-    private var sourceName: String? {
-        guard let code = sourceCode, !code.isEmpty else { return nil }
-        return vm.catalogInfo?.languages.first { $0.code == code }?.name ??
-            (code == "en" ? "English" : LexiconData.thirtySixLanguages.first { $0.1 == code }?.0)
+    @State private var selection = NSRange(location:0,length:0)
+    @State private var query = ""
+    @State private var shown = 10
+    @State private var status = ""
+    init(initial:String,sourceCode:String? = nil) {
+        _passage = State(initialValue:boundedEditorText(initial,limit:4096))
+        _source = State(initialValue:sourceCode ?? "")
     }
-    private var terms: [WordEntry] {
-        let tokens = submitted.split { !$0.isLetter && $0 != "'" && $0 != "’" && $0 != "-" }
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var languages: [StudioLanguage] {
+        let all = (vm.catalogInfo?.languages.map { StudioLanguage(code:$0.code,name:$0.name) } ?? []) +
+            [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code:$0.1,name:$0.0) }
         var seen = Set<String>()
-        var ids = Set<String>()
-        return tokens.filter { $0.count >= 4 && seen.insert($0.lowercased()).inserted }.prefix(16)
-            .flatMap { vm.translationEntries(String($0),sourceName: sourceName).filter { !$0.definitions.isEmpty }.prefix(4) }
-            .filter { ids.insert($0.id).inserted }
+        return all.filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
     }
-
+    private var selected: String {
+        let value = passage as NSString
+        guard selection.location <= value.length,selection.length <= value.length-selection.location else { return "" }
+        return value.substring(with:selection)
+    }
     var body: some View {
-        let matches = terms
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Find recorded meanings for words in a passage.").font(.lexiconLong(15))
-            TextField("Passage", text: $passage, axis: .vertical).lineLimit(4...12).textFieldStyle(.roundedBorder)
-                .onChange(of: passage) {
-                    if $0.count > 4096 { passage = String($0.prefix(4096)) }
-                    submitted = ""
-                }
+        let tokens = passageTerms(submitted,code:source)
+        let visible = tokens.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
+        VStack(alignment:.leading,spacing:12) {
+            Text("READING BETWEEN THE LINES").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text("Keep the original passage while exploring its recorded words and possible meanings. No contextual interpretation is invented.").font(.lexiconLong(16))
+            languagePicker("Passage language",$source)
+            languagePicker("Word equivalents in",$target)
+            ScanManuscriptEditor(text:$passage,selection:$selection,ink:UIColor(p.foreground),maxTextUnits:4096,editorLabel:"Original passage").frame(minHeight:180)
             Button("Paste passage") {
-                if let text = UIPasteboard.general.string { passage = String(text.prefix(4096)) }
+                guard let text = UIPasteboard.general.string else { return }
+                guard text.utf16.count <= 4096 else { status = "Choose a shorter excerpt of up to 4,096 text units."; return }
+                passage = text; selection = NSRange(location:0,length:0); status = ""
             }
-            Button("Find word meanings") { submitted = passage.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .buttonStyle(.borderedProminent).disabled(passage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            if !submitted.isEmpty && matches.isEmpty { Text("No offline entries found for these words.") }
-            ForEach(Array(matches.enumerated()), id: \.offset) { _, entry in
-                Text(entry.word).font(.lexiconDisplay(18))
-                Text(entry.language + " · " + entry.partOfSpeechLabel).font(.lexiconBody(12))
-                ForEach(Array(entry.definitions.enumerated()),id: \.offset) { _, definition in Text(definition).font(.lexiconLong(16)) }
-                Button("Open word entry") { vm.openWord(entry) }
+            Button("Explore exact selection") { vm.openChild(ChildPage(kind:.translationStudio,key:selected,index:5,sourceCode:source)) }.buttonStyle(.bordered).disabled(selected.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            Button("Gather recorded meanings") { submitted = passage.trimmingCharacters(in:.whitespacesAndNewlines); shown = 10; query = "" }.buttonStyle(.borderedProminent)
+                .disabled(passage.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            if !submitted.isEmpty {
+                Text("Words in the passage").font(.lexiconDisplay(23))
+                Text("Up to 100 distinct word segments; up to five dictionary entries per segment. Segmentation and coverage vary by language.").font(.lexiconLong(14))
+                TextField("Find a word in this passage",text:$query).textFieldStyle(.roundedBorder).onChange(of:query) { _ in shown = 10 }
+                if visible.isEmpty { Text("No word segments match this filter.").font(.lexiconLong(15)) }
+                ForEach(Array(visible.prefix(shown)),id:\.self) { token in wordCard(token) }
+                if visible.count > shown { Button("More words") { shown += 10 } }
+                Text("These are dictionary senses and recorded equivalents, not a translation or interpretation of the whole passage.").font(.lexiconLong(14))
             }
-        }
+            if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .onChange(of:passage) { _ in submitted = ""; shown = 10 }
+            .onChange(of:source) { _ in submitted = ""; shown = 10 }
+    }
+    private func languagePicker(_ label:String,_ value:Binding<String>) -> some View {
+        Picker(label,selection:value) {
+            Text("Not specified").tag("")
+            ForEach(languages) { item in Text(item.name).tag(item.code) }
+        }.pickerStyle(.menu)
+    }
+    private func wordCard(_ token:String) -> some View {
+        let entries = vm.translationEntries(token,sourceName:languages.first { $0.code == source }?.name).prefix(5)
+        return VStack(alignment:.leading,spacing:6) {
+            Text(token).font(.lexiconDisplay(22))
+            if entries.isEmpty { Text("No exact local dictionary record. The passage remains unchanged.").font(.lexiconLong(15)) }
+            ForEach(Array(entries)) { entry in
+                Text(entry.language + " · " + entry.partOfSpeechLabel).font(.lexiconBody(12)).foregroundStyle(p.accent)
+                if entry.definitions.isEmpty { Text("No definition recorded.").font(.lexiconLong(15)) }
+                ForEach(Array(entry.definitions.enumerated()),id:\.offset) { _,definition in Text(definition).font(.lexiconLong(16)).textSelection(.enabled) }
+                if !target.isEmpty {
+                    let equivalents = vm.translationsFor(entry).filter { $0.code == target }.prefix(5)
+                    if equivalents.isEmpty { Text("No recorded equivalent in the chosen language.").font(.lexiconLong(15)) }
+                    ForEach(Array(equivalents)) { equivalent in
+                        Button(equivalent.translated + (equivalent.sense.flatMap { $0.isEmpty ? nil : " · " + $0 } ?? "")) {
+                            vm.openChild(ChildPage(kind:.translation,key:equivalent.id),word:entry)
+                        }
+                    }
+                }
+                Button("Open dictionary entry") { vm.openWord(entry) }
+            }
+        }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
+            .background(p.card,in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
     }
 }
 

@@ -326,36 +326,91 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
     }
 }
 
+private fun passageTerms(text: String,code: String): List<String> {
+    val locale = if (code.isBlank()) java.util.Locale.ROOT else java.util.Locale.forLanguageTag(code)
+    val iterator = java.text.BreakIterator.getWordInstance(locale)
+    iterator.setText(text)
+    val seen = linkedSetOf<String>()
+    var start = iterator.first()
+    var end = iterator.next()
+    while (end != java.text.BreakIterator.DONE && seen.size < 100) {
+        val token = text.substring(start,end)
+        if (token.any { it.isLetter() } && token.length <= 128) seen.add(token)
+        start = end; end = iterator.next()
+    }
+    return seen.toList()
+}
+
 @Composable
-internal fun PassageForm(vm: LexiconViewModel, initial: String, ink: Color, sourceCode: String? = null) {
+internal fun PassageForm(vm: LexiconViewModel, initial: String, ink: Color, accent: Color, card: Color, rule: Color, sourceCode: String? = null) {
+    val state by vm.uiState.collectAsState()
     val clipboard = LocalClipboardManager.current
-    var passage by rememberSaveable { mutableStateOf(initial) }
+    val languages = remember(state.catalogInfo) {
+        (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) } + listOf(StudioLanguage("en","English")) +
+            LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) }).distinctBy { it.code }.sortedBy { it.name }
+    }
+    var passage by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(initial.take(4096))) }
     var submitted by rememberSaveable { mutableStateOf("") }
-    val sourceName = sourceCode?.takeIf { it.isNotBlank() }?.let { code ->
-        vm.uiState.value.catalogInfo?.languages?.firstOrNull { it.code == code }?.name
-            ?: if (code == "en") "English" else com.lexicon.data.LexiconData.thirtySixLanguages.firstOrNull { it.second == code }?.first
+    var source by rememberSaveable { mutableStateOf(sourceCode.orEmpty()) }
+    var target by rememberSaveable { mutableStateOf("") }
+    var termQuery by rememberSaveable { mutableStateOf("") }
+    var shown by rememberSaveable { mutableStateOf(10) }
+    var status by rememberSaveable { mutableStateOf("") }
+    fun name(code: String) = languages.firstOrNull { it.code == code }?.name
+    fun update(value: TextFieldValue) {
+        if (value.text.length > 4096) { status = "Choose a shorter excerpt of up to 4,096 text units."; return }
+        if (value.text != passage.text) { submitted = ""; shown = 10 }
+        passage = value; status = ""
     }
-    val terms = remember(submitted,sourceName) {
-        Regex("[\\p{L}][\\p{L}\\p{M}'’\\-]*").findAll(submitted).map { it.value }
-            .filter { it.length >= 4 }.distinctBy { it.lowercase() }.take(16)
-            .flatMap { word -> vm.translationEntries(word,sourceName).filter { it.definitions.isNotEmpty() }.take(4).asSequence() }
-            .distinctBy { it.id }.toList()
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ChildParagraph("Find recorded meanings for words in a passage.", ink)
-        OutlinedTextField(passage, { passage = it.take(4096); submitted = "" }, label = { Text("Passage") },
-            minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth())
-        TextButton(onClick = { clipboard.getText()?.text?.let { passage = it.take(4096); submitted = "" } }) {
-            Text("Paste passage")
+    val tokens = remember(submitted,source) { passageTerms(submitted,source) }
+    val filtered = tokens.filter { it.contains(termQuery.trim(),true) }
+    val visible = filtered.take(shown)
+    val entries = remember(visible,source,state.catalogInfo) { visible.map { token -> token to vm.translationEntries(token,name(source)).take(5) } }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("READING BETWEEN THE LINES",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+        ChildParagraph("Keep the original passage while exploring its recorded words and possible meanings. No contextual interpretation is invented.",ink)
+        StudioLanguagePicker("Passage language",name(source) ?: "Not specified",languages,"Not specified",ink,accent) { source = it; submitted = ""; shown = 10 }
+        StudioLanguagePicker("Word equivalents in",name(target) ?: "Not specified",languages,"Not specified",ink,accent) { target = it }
+        OutlinedTextField(passage,::update,label = { Text("Original passage") },minLines = 4,maxLines = 12,modifier = Modifier.fillMaxWidth(),
+            textStyle = TextStyle(fontFamily = LongFontFamily,fontSize = 18.sp,color = ink))
+        TextButton(onClick = { clipboard.getText()?.text?.let { update(TextFieldValue(it)) } }) { Text("Paste passage") }
+        val from = minOf(passage.selection.start,passage.selection.end).coerceIn(0,passage.text.length)
+        val to = maxOf(passage.selection.start,passage.selection.end).coerceIn(from,passage.text.length)
+        val selection = passage.text.substring(from,to)
+        OutlinedButton(enabled = selection.isNotBlank(),onClick = {
+            vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = selection,index = 5,sourceCode = source))
+        },modifier = Modifier.fillMaxWidth()) { Text("Explore exact selection") }
+        Button(enabled = passage.text.isNotBlank(),onClick = { submitted = passage.text.trim(); shown = 10; termQuery = "" },modifier = Modifier.fillMaxWidth()) { Text("Gather recorded meanings") }
+        if (submitted.isNotBlank()) {
+            Text("Words in the passage",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+            ChildParagraph("Up to 100 distinct word segments; up to five dictionary entries per segment. Segmentation and coverage vary by language.",ink)
+            OutlinedTextField(termQuery,{ termQuery = it.take(128); shown = 10 },label = { Text("Find a word in this passage") },singleLine = true,modifier = Modifier.fillMaxWidth())
+            if (entries.isEmpty()) ChildParagraph("No word segments match this filter.",ink)
+            entries.forEach { (token,matches) ->
+                Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(token,color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                    if (matches.isEmpty()) ChildParagraph("No exact local dictionary record. The passage remains unchanged.",ink)
+                    matches.forEach { entry ->
+                        Text(entry.language + " · " + entry.partOfSpeechLabel,color = accent,fontSize = 12.sp)
+                        if (entry.definitions.isEmpty()) ChildParagraph("No definition recorded.",ink)
+                        entry.definitions.forEach { SelectionContainer { ChildParagraph(it,ink) } }
+                        if (target.isNotBlank()) {
+                            val equivalents = vm.translationsFor(entry).filter { it.code == target }.take(5)
+                            if (equivalents.isEmpty()) ChildParagraph("No recorded equivalent in the chosen language.",ink)
+                            equivalents.forEach { equivalent ->
+                                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION,equivalent.identity),entry) }) {
+                                    Text(equivalent.translated + if (equivalent.sense.isBlank()) "" else " · " + equivalent.sense)
+                                }
+                            }
+                        }
+                        TextButton(onClick = { vm.openWord(entry) }) { Text("Open dictionary entry") }
+                    }
+                }
+            }
+            if (filtered.size > shown) TextButton(onClick = { shown += 10 }) { Text("More words") }
+            ChildParagraph("These are dictionary senses and recorded equivalents, not a translation or interpretation of the whole passage.",ink)
         }
-        Button(onClick = { submitted = passage.trim() }, enabled = passage.isNotBlank()) { Text("Find word meanings") }
-        if (submitted.isNotEmpty() && terms.isEmpty()) ChildParagraph("No offline entries found for these words.", ink)
-        terms.forEach { entry ->
-            Text(entry.word, color = ink, fontFamily = DisplayFontFamily, fontSize = 17.sp)
-            ChildParagraph(entry.language + " · " + entry.partOfSpeechLabel,ink)
-            entry.definitions.forEach { ChildParagraph(it,ink) }
-            TextButton(onClick = { vm.openWord(entry) }) { Text("Open word entry") }
-        }
+        if (status.isNotBlank()) ChildParagraph(status,ink)
     }
 }
 
