@@ -385,6 +385,12 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             1 -> "ill_exp_etymology"
             else -> "ill_hero_books"
         }
+        ChildKind.ONBOARDING -> when (page.index) {
+            1, 2 -> "ill_hero_books"
+            3, 5 -> "ill_hero_notes"
+            4 -> "ill_hero_bridge"
+            else -> "ill_hero_cottage"
+        }
         ChildKind.LANGUAGES, ChildKind.LANGUAGE, ChildKind.SOURCES -> "ill_hero_books"
         else -> "ill_hero_cottage"
     }
@@ -843,7 +849,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 } }
             }
             ChildKind.SETTINGS -> item { SettingsTools(vm, page.index, ink) }
-            ChildKind.ONBOARDING -> item { WelcomeForm(vm, page.index, ink) }
+            ChildKind.ONBOARDING -> item { WelcomeForm(vm, page.index, ink, accent, card, rule) }
             ChildKind.READING_LIBRARY -> item {
                 when (page.index) {
                     4 -> PassageForm(vm, page.key, ink, accent, card, rule, page.sourceCode)

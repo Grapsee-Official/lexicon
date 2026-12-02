@@ -768,79 +768,189 @@ struct ActivityHistoryForm:View {
     }
 }
 
-struct WelcomeForm: View {
-    @EnvironmentObject private var vm: LexiconViewModel
+struct WelcomeForm:View {
+    @EnvironmentObject private var vm:LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
     @AppStorage("lexora.profile.name") private var name = ""
-    @AppStorage("lexora.profile.language") private var language = "en"
+    @AppStorage("lexora.profile.language") private var legacyNative = "en"
+    @AppStorage("lexora.pair.native") private var native = ""
+    @AppStorage("lexora.pair.source") private var savedSource = "en"
+    @AppStorage("lexora.pair.sourceName") private var savedSourceName = "English"
+    @AppStorage("lexora.pair.target") private var savedTarget = ""
+    @AppStorage("lexora.pair.preferredPairs") private var pairs = ""
     @AppStorage("lexora.profile.interests") private var interests = ""
+    @AppStorage("lexora.profile.setupSeen") private var setupSeen = false
     @State private var nameDraft = ""
-    @State private var saved = false
-    let mode: Int
-
-    private var choices: [(String, String)] {
-        let installed = vm.catalogInfo?.languages.map { ($0.code, $0.name) } ?? []
+    @State private var nativeDraft = ""
+    @State private var source = ""
+    @State private var target = ""
+    @State private var query = ""
+    @State private var localOnly = false
+    @State private var message = ""
+    @State private var initialized = false
+    let mode:Int
+    private var p:LexiconPalette { lexiconPalette(scheme) }
+    private var choices:[StudioLanguage] {
+        let all = (vm.catalogInfo?.languages.map { StudioLanguage(code:$0.code,name:$0.name) } ?? []) +
+            [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code:$0.1,name:$0.0) }
         var seen = Set<String>()
-        return ([("en", "English")] + installed + LexiconData.thirtySixLanguages.map { ($0.1, $0.0) })
-            .filter { seen.insert($0.0).inserted }.sorted { $0.1 < $1.1 }
+        return all.filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
     }
-
-    var body: some View {
-        let languages = choices
-        VStack(alignment: .leading, spacing: 12) {
-            switch mode {
-            case 0:
-                Text("Look up a word, bring a passage, or keep a note for next time.").font(.lexiconLong(17))
-                Button("Set up Lexora") { open(1) }.buttonStyle(.borderedProminent)
-                Button("Using selected text") { open(4) }
-            case 1:
-                Text("Choose the language you know best.").font(.lexiconLong(17))
-                Picker("Native language", selection: $language) {
-                    ForEach(Array(languages.enumerated()), id: \.offset) { _, item in Text(item.1).tag(item.0) }
-                }
-                Button("Continue") { open(2) }.buttonStyle(.borderedProminent)
-            case 2:
-                Text("Choose a destination language for word translation.").font(.lexiconLong(17))
-                LanguagePairForm()
-                Button("Continue to interests") { open(3) }
-            case 3:
-                Text("Choose what you’d like to do in Lexora.").font(.lexiconLong(17))
-                ForEach(["Reading", "Writing", "Translation", "Study"], id: \.self) { interest in
-                    Toggle(interest, isOn: Binding(get: {
-                        interests.split(separator: "|").contains(Substring(interest))
-                    }, set: { enabled in
-                        var values = Set(interests.split(separator: "|").map(String.init))
-                        if enabled { values.insert(interest) } else { values.remove(interest) }
-                        interests = values.sorted().joined(separator: "|")
-                    }))
-                }
-                Button("Continue") { open(4) }.buttonStyle(.borderedProminent)
-            case 4:
-                Text("Copy a selection from another app, then paste it into Selected Text Companion. Where Lexora offers a selection action inside the app, it opens the same page.")
-                    .font(.lexiconLong(17))
-                Button("Try Selected Text Companion") {
-                    vm.openChild(ChildPage(kind: .translationStudio, index: 5))
-                }.buttonStyle(.borderedProminent)
-                Button("Open profile") { open(5) }
-            default:
-                TextField("Display name", text: $nameDraft).textFieldStyle(.roundedBorder)
-                    .onChange(of: nameDraft) { _ in saved = false }
-                    .onAppear { nameDraft = name }
-                Text("Native language: " + (languages.first { $0.0 == language }?.1 ?? language))
-                if !interests.isEmpty { Text(interests.split(separator: "|").joined(separator: " · ")) }
-                Text("\(vm.savedWordIds.count) bookmarks · \(vm.notes.count) notes on this device")
-                Button("Save profile") {
-                    name = String(nameDraft.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
-                    saved = true
-                }.buttonStyle(.borderedProminent)
-                if saved { Text("Profile saved on this device.") }
-                Button("Change native language") { open(1) }
-                Button("Edit interests") { open(3) }
-            }
+    private var selectedInterests:Set<String> { Set(interests.split(separator:"|").map(String.init)) }
+    private func label(_ code:String)->String { choices.first { $0.code == code }?.name ?? (code.isEmpty ? "Not selected" : code) }
+    private func localName(_ code:String)->String { Locale(identifier:code).localizedString(forLanguageCode:code) ?? code }
+    private func readiness(_ code:String)->String {
+        if vm.catalogInfo?.languages.contains(where:{ $0.code == code }) == true { return "Local catalogue" }
+        if code == "en" || LexiconData.dictionary.contains(where:{ LexiconData.translationsFor($0).contains { $0.code == code } }) { return "Starter records" }
+        return "No local records yet"
+    }
+    private func usable(_ code:String)->Bool { choices.contains { $0.code == code } }
+    private func open(_ index:Int) { vm.openChild(ChildPage(kind:.onboarding,index:index)) }
+    private func finishSetup() { setupSeen = true; vm.setActiveTab(.home) }
+    private func heading(_ title:String)->some View { Text(title).font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent) }
+    private func paper(_ title:String,_ body:String,_ action:String,_ click:@escaping ()->Void)->some View {
+        VStack(alignment:.leading,spacing:6) {
+            Text(title).font(.lexiconDisplay(23))
+            Text(body).font(.lexiconLong(16))
+            Button(action,action:click)
+        }.padding(14).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
+    }
+    private var filtered:[StudioLanguage] {
+        let term = query.trimmingCharacters(in:.whitespacesAndNewlines)
+        return choices.filter { item in
+            (!localOnly || readiness(item.code) != "No local records yet") &&
+                (term.isEmpty || [item.code,item.name,localName(item.code)].contains { $0.localizedCaseInsensitiveContains(term) })
         }
     }
-
-    private func open(_ index: Int) {
-        vm.openChild(ChildPage(kind: .onboarding, index: index))
+    var body:some View {
+        VStack(alignment:.leading,spacing:14) {
+            if (1...4).contains(mode) {
+                Text("A little introduction · \(mode) of 4").font(.lexiconBody(13)).foregroundStyle(p.accent)
+                ProgressView(value:Double(mode),total:4).tint(p.primary)
+            }
+            switch mode {
+            case 0: welcome
+            case 1: nativeLanguage
+            case 2: direction
+            case 3: interestsPage
+            case 4: companion
+            default: profile
+            }
+            if !message.isEmpty { Text(message).font(.lexiconLong(14)) }
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .onAppear {
+                guard !initialized else { return }
+                nameDraft = name; nativeDraft = native.isEmpty ? legacyNative : native
+                source = savedSource; target = savedTarget; initialized = true
+            }
+    }
+    private var welcome:some View {
+        VStack(alignment:.leading,spacing:14) {
+            heading("A LITTLE WORLD OF WORDS")
+            Text("Come in, curious soul.").font(.lexiconDisplay(34))
+            Text("A place for the words you meet along the way, the books you linger over, and the thoughts you wish to keep.").font(.lexiconLong(18))
+            Text("Read in your own time. Discover languages at your own pace. Your personal notebook stays on this device; no account is required.").font(.lexiconLong(16))
+            Button("Begin my journey") { open(1) }.buttonStyle(.borderedProminent)
+            Button("Explore without setup") { finishSetup() }
+            paper("A companion beside the page","Bring an unfamiliar word or a passage from another app.","See how it works") { open(4) }
+        }
+    }
+    private var nativeLanguage:some View {
+        VStack(alignment:.leading,spacing:12) {
+            heading("THE LANGUAGE YOU CALL HOME")
+            Text("Choose the language you understand best. This preference is independent of the languages you read and translate.").font(.lexiconLong(16))
+            Text("Selected: "+label(nativeDraft)).font(.lexiconBody(13)).foregroundStyle(p.accent)
+            TextField("Find your language",text:$query).textFieldStyle(.roundedBorder)
+            if filtered.isEmpty { Text("No languages match your search.") }
+            ForEach(filtered) { item in
+                Button { nativeDraft = item.code } label: {
+                    HStack {
+                        VStack(alignment:.leading,spacing:3) {
+                            Text(item.name).font(.lexiconDisplay(20))
+                            Text(localName(item.code)+" · "+item.code).font(.lexiconBody(12)).foregroundStyle(p.accent)
+                        }
+                        Spacer(minLength:0)
+                        if nativeDraft == item.code { Image(systemName:"checkmark.circle.fill").foregroundStyle(p.primary) }
+                    }.padding(10).frame(maxWidth:.infinity,alignment:.leading)
+                        .background(p.card,in:RoundedRectangle(cornerRadius:10))
+                }.buttonStyle(.plain).accessibilityAddTraits(nativeDraft == item.code ? .isSelected : [])
+            }
+            Button("Keep this language and continue") { native = nativeDraft; legacyNative = nativeDraft; open(2) }.buttonStyle(.borderedProminent).disabled(!usable(nativeDraft))
+        }
+    }
+    private var direction:some View {
+        VStack(alignment:.leading,spacing:12) {
+            heading("A WINDOW INTO ANOTHER LANGUAGE")
+            Text("Choose a default direction for Translation Studio. A language preference does not install resources or guarantee a translation.").font(.lexiconLong(16))
+            Picker("Source",selection:$source) { ForEach(choices) { Text($0.name).tag($0.code) } }
+            Picker("Destination",selection:$target) { Text("Choose later").tag(""); ForEach(choices) { Text($0.name).tag($0.code) } }
+            Text(label(source)+" · "+readiness(source)).font(.lexiconLong(14))
+            if !target.isEmpty { Text(label(target)+" · "+readiness(target)).font(.lexiconLong(14)) }
+            Button("Reverse direction") { let old = source; source = target; target = old }.disabled(!usable(source) || !usable(target) || source == target)
+            TextField("Search the language catalogue",text:$query).textFieldStyle(.roundedBorder)
+            Toggle("Local resources only",isOn:$localOnly)
+            if filtered.isEmpty { Text("No matching languages.") }
+            ForEach(filtered) { item in
+                VStack(alignment:.leading,spacing:4) {
+                    Text(item.name+" · "+localName(item.code)).font(.lexiconDisplay(19))
+                    Text(item.code+" · "+readiness(item.code)).font(.lexiconLong(14))
+                    Button(target == item.code ? "✓ Destination" : "Choose destination") { target = item.code }.disabled(item.code == source)
+                }
+            }
+            Button("Keep this direction and continue") {
+                savedSource = source; savedSourceName = label(source); savedTarget = target
+                let key = source+":"+target
+                pairs = ([key]+pairs.split(separator:",").map(String.init).filter { $0 != key && $0.contains(":") }).prefix(20).joined(separator:",")
+                open(3)
+            }.buttonStyle(.borderedProminent).disabled(!usable(source) || !usable(target) || source == target)
+            Button("Choose a direction later") { open(3) }
+        }
+    }
+    private var interestsPage:some View {
+        VStack(alignment:.leading,spacing:12) {
+            heading("MAKE YOURSELF AT HOME")
+            Text("What brings you to this little library? Choose as many as you wish, or leave them for another day.").font(.lexiconLong(16))
+            let options = [("Reading","Find meaning without leaving a story."),("Writing","Shape a thought into words."),("Translation","Meet a language beyond your own."),("Communication","Carry words between people."),("Study","Remember the words you discover.")]
+            ForEach(Array(options.enumerated()),id:\.offset) { _,item in
+                paper((selectedInterests.contains(item.0) ? "✓ " : "")+item.0,item.1,selectedInterests.contains(item.0) ? "Remove preference" : "Choose interest") {
+                    var next = selectedInterests
+                    if next.contains(item.0) { next.remove(item.0) } else { next.insert(item.0) }
+                    interests = next.sorted().joined(separator:"|")
+                }
+            }
+            Button("Continue") { open(4) }.buttonStyle(.borderedProminent)
+            Text("Interests are local preferences and help organise the More hub. Nothing is locked away.").font(.lexiconLong(14))
+        }
+    }
+    private var companion:some View {
+        VStack(alignment:.leading,spacing:12) {
+            heading("A COMPANION BEYOND THE DOOR")
+            paper("1. Select a word or passage","Copy text from another app. In Lexora, supported selection actions lead to the same companion.","Try a sample") {
+                vm.openChild(ChildPage(kind:.translationStudio,key:"serendipity",index:5,sourceCode:"en"))
+            }
+            paper("2. Bring the passage to Lexora","Paste text in the companion, or open a supported text or image file in Lexora.","Open the companion") {
+                vm.openChild(ChildPage(kind:.translationStudio,index:5))
+            }
+            Text("Lexora does not install a universal iOS selection action in other apps. It cannot directly replace their text. You choose what to copy, paste or import; no broad accessibility permission is needed.").font(.lexiconLong(16))
+            Button("Enter the library") { finishSetup() }.buttonStyle(.borderedProminent)
+            Button("Personalise my profile") { open(5) }
+        }
+    }
+    private var profile:some View {
+        VStack(alignment:.leading,spacing:12) {
+            heading("YOUR OWN CORNER OF THE LIBRARY")
+            Text(name.isEmpty ? "Curious Soul" : name).font(.lexiconDisplay(30))
+            Text("A local profile, not an online account.").font(.lexiconLong(16))
+            TextField("Display name (optional)",text:$nameDraft).textFieldStyle(.roundedBorder).onChange(of:nameDraft) { _ in message = "" }
+            Button("Save profile") { name = String(nameDraft.trimmingCharacters(in:.whitespacesAndNewlines).prefix(80)); message = "Profile saved on this device." }.buttonStyle(.borderedProminent)
+            paper("Language preferences",label(native.isEmpty ? legacyNative : native)+" · "+label(savedSource)+" → "+label(savedTarget),"Change native language") { open(1) }
+            Button("Change translation direction") { open(2) }
+            paper("My interests",interests.isEmpty ? "No interests chosen" : selectedInterests.sorted().joined(separator:" · "),"Edit interests") { open(3) }
+            paper("My discoveries","\(vm.savedWordIds.count) bookmarks · \(vm.notes.count) notes · \(vm.studyLists.count) study lists","Open activity journal") { vm.openChild(ChildPage(kind:.history,index:1)) }
+            paper("Local data","No cloud account or synchronisation service is configured.","Privacy and data controls") { vm.openChild(ChildPage(kind:.settings,index:4)) }
+            Button("Return to the library") { finishSetup() }.buttonStyle(.borderedProminent)
+        }
     }
 }
 

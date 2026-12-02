@@ -492,6 +492,13 @@ private struct ChildReadingScreen: View {
             default: return "ill-hero-notes"
             }
         case .translation: return page.index == 0 ? "ill-open-book-meadow" : page.index == 1 ? "ill-exp-etymology" : "ill-hero-books"
+        case .onboarding:
+            switch page.index {
+            case 1, 2: return "ill-hero-books"
+            case 3, 5: return "ill-hero-notes"
+            case 4: return "ill-hero-bridge"
+            default: return "ill-hero-cottage"
+            }
         case .languages, .language, .sources: return "ill-hero-books"
         default: return "ill-hero-cottage"
         }

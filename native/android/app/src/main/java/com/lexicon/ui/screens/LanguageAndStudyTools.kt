@@ -722,61 +722,151 @@ internal fun ActivityHistoryForm(vm:LexiconViewModel,ink:Color,accent:Color,card
 }
 
 @Composable
-internal fun WelcomeForm(vm: LexiconViewModel, mode: Int, ink: Color) {
+internal fun WelcomeForm(vm:LexiconViewModel,mode:Int,ink:Color,accent:Color,card:Color,rule:Color) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val preferences = remember(context) { context.getSharedPreferences("personal_profile", android.content.Context.MODE_PRIVATE) }
-    val available = (listOf("en" to "English") + state.catalogInfo?.languages.orEmpty().map { it.code to it.name } +
-        LexiconData.thirtySixLanguages.map { it.second to it.first }).distinctBy { it.first }.sortedBy { it.second }
-    var name by rememberSaveable { mutableStateOf(preferences.getString("name", "").orEmpty()) }
-    var language by rememberSaveable { mutableStateOf(preferences.getString("language", "en").orEmpty()) }
-    var interests by remember { mutableStateOf(preferences.getStringSet("interests", emptySet()).orEmpty().toSet()) }
-    var saved by remember { mutableStateOf(false) }
-    fun open(index: Int) { vm.openChild(ChildPage(ChildKind.ONBOARDING, index = index)) }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        when (mode) {
+    val profile = remember(context) { context.getSharedPreferences("personal_profile",android.content.Context.MODE_PRIVATE) }
+    val pair = remember(context) { context.getSharedPreferences("language_pair",android.content.Context.MODE_PRIVATE) }
+    val choices = remember(state.catalogInfo) {
+        (listOf(StudioLanguage("en","English"))+state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) }+
+            LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) }).distinctBy { it.code }.sortedBy { it.name }
+    }
+    val starter = remember { LexiconData.dictionary.flatMap { LexiconData.translationsFor(it) }.map { it.code }.toSet()+"en" }
+    var name by rememberSaveable { mutableStateOf(profile.getString("name","").orEmpty()) }
+    var native by rememberSaveable { mutableStateOf(pair.getString("native",null) ?: profile.getString("language","en").orEmpty()) }
+    var source by rememberSaveable { mutableStateOf(pair.getString("source","en").orEmpty()) }
+    var target by rememberSaveable { mutableStateOf(pair.getString("target","").orEmpty()) }
+    var interests by rememberSaveable { mutableStateOf(ArrayList(profile.getStringSet("interests",emptySet()).orEmpty().sorted())) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var localOnly by rememberSaveable { mutableStateOf(false) }
+    var message by rememberSaveable { mutableStateOf("") }
+    fun open(index:Int) = vm.openChild(ChildPage(ChildKind.ONBOARDING,index = index))
+    fun finishSetup() {
+        if (profile.edit().putBoolean("setupSeen",true).commit()) vm.setActiveTab(com.lexicon.data.TabKey.HOME)
+        else message = "Unable to save the setup preference."
+    }
+    fun label(code:String) = choices.firstOrNull { it.code == code }?.name ?: code.ifBlank { "Not selected" }
+    fun localName(code:String):String = java.util.Locale.forLanguageTag(code).let { it.getDisplayLanguage(it) }.ifBlank { code }
+    fun readiness(code:String):String = when {
+        state.catalogInfo?.languages?.any { it.code == code } == true -> "Local catalogue"
+        code in starter -> "Starter records"
+        else -> "No local records yet"
+    }
+    fun usable(code:String) = choices.any { it.code == code }
+    @Composable fun heading(text:String) { Text(text,color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp) }
+    @Composable fun paper(title:String,body:String,action:String,click:()->Unit) {
+        Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(14.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title,color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+            ChildParagraph(body,ink)
+            TextButton(onClick = click) { Text(action) }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (mode in 1..4) {
+            ChildParagraph("A little introduction · $mode of 4",accent)
+            androidx.compose.material3.LinearProgressIndicator(progress = mode/4f,modifier = Modifier.fillMaxWidth(),color = accent)
+        }
+        when(mode) {
             0 -> {
-                ChildParagraph("Look up a word, bring a passage, or keep a note for next time.", ink)
-                Button(onClick = { open(1) }) { Text("Set up Lexora") }
-                TextButton(onClick = { open(4) }) { Text("Using selected text") }
+                heading("A LITTLE WORLD OF WORDS")
+                Text("Come in, curious soul.",color = ink,fontFamily = DisplayFontFamily,fontSize = 34.sp)
+                ChildParagraph("A place for the words you meet along the way, the books you linger over, and the thoughts you wish to keep.",ink)
+                ChildParagraph("Read in your own time. Discover languages at your own pace. Your personal notebook stays on this device; no account is required.",ink)
+                Button(onClick = { open(1) },modifier = Modifier.fillMaxWidth()) { Text("Begin my journey") }
+                TextButton(onClick = { finishSetup() }) { Text("Explore without setup") }
+                paper("A companion beside the page","Bring an unfamiliar word or a passage from another app.","See how it works") { open(4) }
             }
             1 -> {
-                ChildParagraph("Choose the language you know best.", ink)
-                LanguagePairChoice("Native language", language, available) { language = it }
-                Button(onClick = { preferences.edit().putString("language", language).apply(); open(2) }) { Text("Continue") }
+                heading("THE LANGUAGE YOU CALL HOME")
+                ChildParagraph("Choose the language you understand best. This preference is independent of the languages you read and translate.",ink)
+                ChildParagraph("Selected: "+label(native),accent)
+                OutlinedTextField(query,{ query = it.take(100) },label = { Text("Find your language") },singleLine = true,modifier = Modifier.fillMaxWidth())
+                val visible = choices.filter { listOf(it.code,it.name,localName(it.code)).any { value -> value.contains(query.trim(),true) } }
+                if (visible.isEmpty()) ChildParagraph("No languages match your search.",ink)
+                visible.forEach { item ->
+                    OutlinedButton(onClick = { native = item.code },modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text((if (native == item.code) "✓ " else "")+item.name,color = ink)
+                            Text(localName(item.code)+" · "+item.code,color = accent,fontSize = 12.sp)
+                        }
+                    }
+                }
+                Button(enabled = usable(native),onClick = {
+                    if (pair.edit().putString("native",native).commit()) {
+                        profile.edit().putString("language",native).apply(); open(2)
+                    } else message = "Unable to save native language."
+                },modifier = Modifier.fillMaxWidth()) { Text("Keep this language and continue") }
             }
             2 -> {
-                ChildParagraph("Choose a destination language for word translation.", ink)
-                LanguagePairForm(available, ink)
-                TextButton(onClick = { open(3) }) { Text("Continue to interests") }
+                heading("A WINDOW INTO ANOTHER LANGUAGE")
+                ChildParagraph("Choose a default direction for Translation Studio. A language preference does not install resources or guarantee a translation.",ink)
+                StudioLanguagePicker("Source",label(source),choices,"",ink,accent) { source = it }
+                StudioLanguagePicker("Destination",label(target),choices,"Choose later",ink,accent) { target = it }
+                ChildParagraph(label(source)+" · "+readiness(source),ink)
+                if (target.isNotBlank()) ChildParagraph(label(target)+" · "+readiness(target),ink)
+                TextButton(enabled = usable(source) && usable(target) && source != target,onClick = { val old = source; source = target; target = old }) { Text("Reverse direction") }
+                OutlinedTextField(query,{ query = it.take(100) },label = { Text("Search the language catalogue") },singleLine = true,modifier = Modifier.fillMaxWidth())
+                TextButton(onClick = { localOnly = !localOnly }) { Text(if (localOnly) "✓ Local resources only" else "Show local resources only") }
+                val visible = choices.filter { (!localOnly || readiness(it.code) != "No local records yet") && listOf(it.name,it.code,localName(it.code)).any { v -> v.contains(query.trim(),true) } }
+                if (visible.isEmpty()) ChildParagraph("No matching languages.",ink)
+                visible.forEach { item ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Text(item.name+" · "+localName(item.code),color = ink,fontFamily = DisplayFontFamily,fontSize = 19.sp)
+                        val script = java.util.Locale.forLanguageTag(item.code).script
+                        ChildParagraph(item.code+" · "+readiness(item.code)+(if (script.isNotBlank()) " · "+script else ""),ink)
+                        TextButton(enabled = item.code != source,onClick = { target = item.code }) { Text(if (target == item.code) "✓ Destination" else "Choose destination") }
+                    }
+                }
+                Button(enabled = usable(source) && usable(target) && source != target,onClick = {
+                    val key = source+":"+target
+                    val saved = pair.getString("preferredPairs","").orEmpty().split(",").filter { it.contains(":") && it != key }
+                    if (pair.edit().putString("source",source).putString("sourceName",label(source)).putString("target",target).putString("preferredPairs",(listOf(key)+saved).distinct().take(20).joinToString(",")).commit()) open(3)
+                    else message = "Unable to save translation direction."
+                },modifier = Modifier.fillMaxWidth()) { Text("Keep this direction and continue") }
+                TextButton(onClick = { open(3) }) { Text("Choose a direction later") }
             }
             3 -> {
-                ChildParagraph("Choose what you’d like to do in Lexora.", ink)
-                listOf("Reading", "Writing", "Translation", "Study").forEach { interest ->
-                    OutlinedButton(onClick = {
-                        interests = if (interest in interests) interests - interest else interests + interest
-                        preferences.edit().putStringSet("interests", interests).apply()
-                    }) { Text((if (interest in interests) "✓ " else "") + interest) }
+                heading("MAKE YOURSELF AT HOME")
+                ChildParagraph("What brings you to this little library? Choose as many as you wish, or leave them for another day.",ink)
+                val options = listOf("Reading" to "Find meaning without leaving a story.","Writing" to "Shape a thought into words.","Translation" to "Meet a language beyond your own.","Communication" to "Carry words between people.","Study" to "Remember the words you discover.")
+                options.forEach { (key,detail) ->
+                    paper((if (key in interests) "✓ " else "")+key,detail,if (key in interests) "Remove preference" else "Choose interest") {
+                        interests = ArrayList(if (key in interests) interests-key else interests+key)
+                        profile.edit().putStringSet("interests",interests.toSet()).apply()
+                    }
                 }
-                Button(onClick = { open(4) }) { Text("Continue") }
+                Button(onClick = { open(4) },modifier = Modifier.fillMaxWidth()) { Text("Continue") }
+                ChildParagraph("Interests are local preferences and help organise the More hub. Nothing is locked away.",ink)
             }
             4 -> {
-                ChildParagraph("In compatible apps, select text and choose Lexora from the text actions or Share menu. You can also copy text and paste it into Selected Text Companion.", ink)
-                Button(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 5)) }) { Text("Try Selected Text Companion") }
-                TextButton(onClick = { open(5) }) { Text("Open profile") }
+                heading("A COMPANION BEYOND THE DOOR")
+                paper("1. Select a word or passage","In compatible Android apps, select text and look for Lexora in the selection actions or overflow menu.","Try a sample") {
+                    vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = "serendipity",index = 5,sourceCode = "en"))
+                }
+                paper("2. Share or copy","If a selection action is unavailable, use the system Share menu for supported content, or copy the passage and paste it into Lexora.","Open the companion") {
+                    vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 5))
+                }
+                ChildParagraph("Lexora receives only the text or file you explicitly send. Replacement is available only for an eligible writable Android text-action caller. No floating overlay or broad accessibility permission is needed.",ink)
+                Button(onClick = { finishSetup() },modifier = Modifier.fillMaxWidth()) { Text("Enter the library") }
+                TextButton(onClick = { open(5) }) { Text("Personalise my profile") }
             }
             else -> {
-                OutlinedTextField(name, { name = it.take(80); saved = false }, label = { Text("Display name") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth())
-                ChildParagraph("Native language: " + (available.firstOrNull { it.first == language }?.second ?: language), ink)
-                if (interests.isNotEmpty()) ChildParagraph(interests.sorted().joinToString(" · "), ink)
-                ChildParagraph("${state.savedWordIds.size} bookmarks · ${state.notes.size} notes on this device", ink)
-                Button(onClick = { preferences.edit().putString("name", name.trim()).apply(); saved = true }) { Text("Save profile") }
-                if (saved) ChildParagraph("Profile saved on this device.", ink)
-                TextButton(onClick = { open(1) }) { Text("Change native language") }
-                TextButton(onClick = { open(3) }) { Text("Edit interests") }
+                heading("YOUR OWN CORNER OF THE LIBRARY")
+                Text(name.ifBlank { "Curious Soul" },color = ink,fontFamily = DisplayFontFamily,fontSize = 30.sp)
+                ChildParagraph("A local profile, not an online account.",ink)
+                OutlinedTextField(name,{ name = it.take(80); message = "" },label = { Text("Display name (optional)") },singleLine = true,modifier = Modifier.fillMaxWidth())
+                Button(onClick = {
+                    message = if (profile.edit().putString("name",name.trim()).commit()) "Profile saved on this device." else "Unable to save profile."
+                },modifier = Modifier.fillMaxWidth()) { Text("Save profile") }
+                paper("Language preferences",label(native)+" · "+label(source)+" → "+label(target),"Change native language") { open(1) }
+                TextButton(onClick = { open(2) }) { Text("Change translation direction") }
+                paper("My interests",interests.joinToString(" · ").ifBlank { "No interests chosen" },"Edit interests") { open(3) }
+                paper("My discoveries",state.savedWordIds.size.toString()+" bookmarks · "+state.notes.size+" notes · "+state.studyLists.size+" study lists","Open activity journal") { vm.openChild(ChildPage(ChildKind.HISTORY,index = 1)) }
+                paper("Local data","No cloud account or synchronisation service is configured.","Privacy and data controls") { vm.openChild(ChildPage(ChildKind.SETTINGS,index = 4)) }
+                Button(onClick = { finishSetup() },modifier = Modifier.fillMaxWidth()) { Text("Return to the library") }
             }
         }
+        if (message.isNotBlank()) ChildParagraph(message,ink)
     }
 }
 
