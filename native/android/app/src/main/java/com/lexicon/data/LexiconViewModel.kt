@@ -242,6 +242,7 @@ class LexiconViewModel : ViewModel() {
                 detailExpanded36 = expand36,
                 recentlyViewedIds = nextViewed,
                 searchOpen = false,
+                selectedWord = null,
             )
         }
         if (word != null) prefs?.saveViewedIds(_uiState.value.recentlyViewedIds)
@@ -280,6 +281,7 @@ class LexiconViewModel : ViewModel() {
                 filterDifficulty = reading?.difficulty ?: s.filterDifficulty,
                 filterSort = reading?.sort ?: s.filterSort,
                 searchOpen = false,
+                selectedWord = null,
                 detailExpanded36 = reading?.expanded ?: (prev == ScreenRoute.EXPANDED_EXPLORATION),
             )
         }

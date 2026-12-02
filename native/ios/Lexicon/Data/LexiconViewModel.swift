@@ -378,6 +378,7 @@ final class LexiconViewModel: ObservableObject {
         activeTab = nextTab
         route = target
         searchOpen = false
+        selectedWord = nil
     }
 
     func navigateBack() {
@@ -409,6 +410,7 @@ final class LexiconViewModel: ObservableObject {
         case .more: activeTab = .more
         }
         searchOpen = false
+        selectedWord = nil
         childPage = reading?.childPage
         if let reading {
             activeTab = reading.tab
