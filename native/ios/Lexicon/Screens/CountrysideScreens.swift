@@ -999,6 +999,8 @@ struct SearchDiscoveryScreen: View {
     @EnvironmentObject private var theme: LexiconThemeState
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var selectedSearchFilter:String?
+    @State private var optionQuery=""
 
     private var isDark: Bool { scheme == .dark }
 
@@ -1176,6 +1178,18 @@ struct SearchDiscoveryScreen: View {
                         filterTile("chart.bar", "Difficulty", vm.filterDifficulty, key: "difficulty", p: p)
                         filterTile("star", "Sort By", vm.filterSort, key: "sort", p: p)
                     }.padding(.horizontal, 16)
+                    if let key=selectedSearchFilter {
+                        let info:[String:(String,String)]=["language":("Language",vm.filterLanguage),"pos":("Part of Speech",vm.filterPos),"difficulty":("Difficulty",vm.filterDifficulty),"sort":("Sort By",vm.filterSort)]
+                        if let (title,value)=info[key]{
+                            let options=vm.searchFilterOptions(key)
+                            if options.count>12{
+                                TextField("Find "+title.lowercased(),text:$optionQuery).textFieldStyle(.roundedBorder).padding(.horizontal,16)
+                            }
+                            InlineLibraryFilter(title:title,options:options.filter{optionQuery.isEmpty || $0.localizedCaseInsensitiveContains(optionQuery)},selected:value,onChoose:{option in
+                                vm.selectSearchFilter(key,value:option);selectedSearchFilter=nil
+                            },onClose:{selectedSearchFilter=nil}).padding(.horizontal,16)
+                        }
+                    }
                 }
 
                 CountrysideQuoteBanner(
@@ -1190,18 +1204,9 @@ struct SearchDiscoveryScreen: View {
     }
 
     private func filterTile(_ icon: String, _ title: String, _ value: String, key: String, p: LexiconPalette) -> some View {
-        Menu {
-            ForEach(vm.searchFilterOptions(key), id: \.self) { option in
-                Button {
-                    vm.selectSearchFilter(key, value: option)
-                } label: {
-                    if option == value {
-                        Label(option, systemImage: "checkmark")
-                    } else {
-                        Text(option)
-                    }
-                }
-            }
+        Button {
+            selectedSearchFilter=selectedSearchFilter==key ? nil : key
+            optionQuery=""
         } label: {
             VStack(spacing: 3) {
                 Image(systemName: icon)

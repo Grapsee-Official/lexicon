@@ -1210,6 +1210,38 @@ private let engravingObjects:[String:[EngravingShape]] = [
         EngravingShape(path:"M 28 43 Q 11 40 12 30 Q 25 29 28 43 Z M 41 31 Q 51 18 55 20 Q 55 32 41 31 Z M 61 39 Q 76 32 78 37 Q 74 47 61 39 Z M 76 46 Q 93 41 95 47 Q 87 53 76 46 Z",fill:"sage",stroke:"leaf",width:0.5)
     ]
 ]
+private let engravingAtmosphere:[String:[EngravingShape]] = [
+    "d": [
+        EngravingShape(path:"M 65 190 L 65 64 Q 65 47 81 47 L 559 47 Q 575 47 575 64 L 575 190",fill:"",stroke:"muted",width:0.7),
+        EngravingShape(path:"M 80 189 L 80 72 Q 80 62 91 62 L 549 62 Q 560 62 560 72 L 560 189",fill:"",stroke:"gold",width:0.55),
+        EngravingShape(path:"M 53 192 L 587 192 M 47 199 L 593 199 M 89 201 L 55 226 M 218 201 L 207 228 M 421 201 L 432 228 M 550 201 L 585 226",fill:"",stroke:"muted",width:0.55)
+    ],
+    "a": [
+        EngravingShape(path:"M 48 193 L 48 43 Q 48 35 58 35 L 582 35 Q 592 35 592 43 L 592 193",fill:"",stroke:"muted",width:0.8),
+        EngravingShape(path:"M 66 188 L 66 51 L 574 51 L 574 188 M 66 111 L 574 111 M 66 176 L 574 176 M 237 51 L 237 188 M 405 51 L 405 188",fill:"",stroke:"muted",width:0.8),
+        EngravingShape(path:"M 79 57 L 93 57 L 93 106 L 79 106 Z M 98 67 L 114 67 L 114 106 L 98 106 Z M 121 59 L 132 59 L 132 106 L 121 106 Z M 510 61 L 525 61 L 525 106 L 510 106 Z M 531 55 L 545 55 L 545 106 L 531 106 Z M 550 71 L 565 71 L 565 106 L 550 106 Z",fill:"sage",stroke:"muted",width:0.5),
+        EngravingShape(path:"M 83 124 L 102 124 L 102 171 L 83 171 Z M 109 118 L 119 118 L 119 171 L 109 171 Z M 523 122 L 538 122 L 538 171 L 523 171 Z M 544 128 L 562 128 L 562 171 L 544 171 Z",fill:"paper",stroke:"muted",width:0.5)
+    ],
+    "w": [
+        EngravingShape(path:"M 186 180 L 186 78 Q 186 25 320 25 Q 454 25 454 78 L 454 180 Z",fill:"sky",stroke:"muted",width:0.85),
+        EngravingShape(path:"M 197 176 L 197 81 Q 197 36 320 36 Q 443 36 443 81 L 443 176 M 320 36 L 320 176 M 197 101 L 443 101 M 183 182 L 457 182",fill:"",stroke:"gold",width:0.8),
+        EngravingShape(path:"M 201 154 Q 250 121 293 150 Q 348 113 439 150 L 439 174 L 201 174 Z",fill:"sage",stroke:"",width:0),
+        EngravingShape(path:"M 203 163 Q 271 148 319 166 Q 370 147 437 162",fill:"",stroke:"muted",width:0.6),
+        EngravingShape(path:"M 173 187 L 467 187 L 475 192 L 165 192 Z",fill:"shade",stroke:"muted",width:0.7)
+    ],
+    "g": [
+        EngravingShape(path:"M 35 207 Q 53 147 43 86 M 43 113 Q 18 99 24 84 Q 42 89 43 113 Z M 45 130 Q 73 110 81 120 Q 70 139 45 130 Z M 44 160 Q 17 142 22 129 Q 43 134 44 160 Z M 39 179 Q 65 161 70 169 Q 61 187 39 179 Z",fill:"sage",stroke:"leaf",width:0.7),
+        EngravingShape(path:"M 603 207 Q 579 152 595 86 M 590 112 Q 615 98 618 85 Q 592 88 590 112 Z M 589 137 Q 564 116 554 126 Q 568 143 589 137 Z M 591 160 Q 617 141 620 150 Q 616 170 591 160 Z M 600 182 Q 574 169 566 176 Q 577 191 600 182 Z",fill:"sage",stroke:"leaf",width:0.7),
+        EngravingShape(path:"M 62 205 Q 130 171 213 192 Q 291 157 371 194 Q 473 168 578 205",fill:"",stroke:"leaf",width:0.7)
+    ],
+    "l": [
+        EngravingShape(path:"M 42 167 Q 103 122 164 146 Q 227 91 312 129 Q 388 100 452 138 Q 533 114 596 163",fill:"",stroke:"muted",width:0.65),
+        EngravingShape(path:"M 56 178 Q 130 147 186 175 M 465 170 Q 522 147 589 178",fill:"",stroke:"leaf",width:0.65),
+        EngravingShape(path:"M 80 171 L 80 154 L 94 143 L 109 154 L 109 171 Z M 106 171 L 106 160 L 117 151 L 129 160 L 129 171 Z",fill:"paper",stroke:"muted",width:0.6),
+        EngravingShape(path:"M 92 157 L 97 157 L 97 163 L 92 163 Z M 112 163 L 118 163 L 118 168 L 112 168 Z",fill:"flame",stroke:"",width:0),
+        EngravingShape(path:"M 530 169 L 530 139 Q 515 135 520 120 Q 528 108 540 120 Q 554 136 535 139 L 535 169 M 562 171 L 562 152 Q 548 144 558 131 Q 571 124 579 140 Q 580 153 567 153 L 567 171",fill:"sage",stroke:"leaf",width:0.6)
+    ]
+]
 private let engravingBackdrops:[String:[EngravingShape]] = [
     "d": [
         EngravingShape(path:"M 70 221 Q 320 180 570 221 Q 606 231 566 246 Q 320 264 74 246 Q 32 235 70 221 Z",fill:"shade",stroke:"",width:0),
@@ -1458,6 +1490,7 @@ private func engravingLayers(_ id:Int) -> [EngravingLayer] {
         output.append(EngravingLayer(path:engravingPath(shape.path,placement:placement),fill:shape.fill,stroke:shape.stroke,
             width:shape.width*(placement.map{min($0.w,$0.h)/100} ?? 1),background:placement == nil))
     }
+    for shape in engravingAtmosphere[scene.setting] ?? [] { append(shape,nil) }
     for shape in engravingBackdrops[scene.setting] ?? [] { append(shape,nil) }
     for placement in scene.items { for shape in engravingObjects[placement.object] ?? [] { append(shape,placement) } }
     return output
@@ -1477,7 +1510,8 @@ struct HeritageFrontispiece:View {
             let wash = palette["sky"] ?? .clear
             local.fill(Path(ellipseIn:CGRect(x:28,y:15,width:584,height:252)),
                 with:.radialGradient(Gradient(colors:[wash.opacity(dark ? 0.22 : 0.21),.clear]),center:CGPoint(x:320,y:147),startRadius:0,endRadius:275))
-            if dark {
+            let setting = engravingScenes[scene]?.setting
+            if dark && (setting == "g" || setting == "l") {
                 let light = palette["flame"] ?? .clear
                 for (index,point) in [CGPoint(x:103,y:30),CGPoint(x:179,y:19),CGPoint(x:438,y:24),CGPoint(x:537,y:35),CGPoint(x:576,y:64)].enumerated() {
                     let radius:CGFloat = index % 2 == 0 ? 1.7 : 1.1
