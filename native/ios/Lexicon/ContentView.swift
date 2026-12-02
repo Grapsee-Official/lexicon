@@ -942,14 +942,25 @@ private struct ChildReadingScreen: View {
             Text("Dictionary resources").font(.lexiconDisplay(22))
         }
         if page.index < 0 {
+            Text("THE OFFLINE VOLUME RECORD").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             if let language = catalogLanguage, let info = vm.catalogInfo {
                 paragraph(language.name)
-                paragraph("\(language.wordCount) entries · \(language.translationCount) translations")
-                paragraph(info.developmentOnly ? "Development catalog with partial coverage." : "Installed in the verified offline catalog.")
+                paragraph("\(language.wordCount) dictionary entries · \(language.translationCount) translation records")
+                paragraph(info.developmentOnly ? "Development catalog with partial coverage." : info.complete ? "Bundled catalog accepted by the coverage and integrity checks." : "Coverage gate has not passed.")
+                paragraph("Shared catalog size: \(ByteCountFormatter.string(fromByteCount:info.fileSizeBytes,countStyle:.file)) · schema \(info.schemaVersion)")
+                paragraph("SHA-256 of the shared catalog: " + info.sha256)
+                paragraph("Languages share one local SQLite catalog. Individual pack sizes, download versions and independent deletion are not supported.")
+                if let sample = vm.catalogWords(page.key,offset:0,limit:1).first {
+                    link("Inspect a recorded entry",sample.word) { vm.openWord(sample) }
+                }
             } else {
                 let count = entries.filter { $0.1.code == page.key }.count
-                paragraph("\(count) starter translations · included with Lexora")
+                paragraph(page.key == "en" ? "Bundled starter English dictionary." : count > 0 ? "\(count) starter equivalents · included with Lexora" : "No local dictionary records identified for this language.")
+                paragraph("No separate pack is installed. No download source is configured.")
             }
+            paragraph("Pronunciation depends on an installed device voice. Dictionary availability does not guarantee a speech voice or sentence translation.")
+            link("Return to language profile") { vm.openChild(ChildPage(kind:.language,key:page.key,index:0)) }
+            link("Offline library and integrity checks") { vm.openChild(ChildPage(kind:.languages,index:2)) }
         } else if let language = catalogLanguage {
             link("Offline pack details") { vm.openChild(ChildPage(kind: .language, key: page.key, index: -1)) }
             let words = vm.catalogWords(page.key, offset: page.index, limit: 100)

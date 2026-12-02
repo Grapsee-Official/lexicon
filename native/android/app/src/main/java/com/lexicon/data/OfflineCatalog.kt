@@ -14,7 +14,8 @@ import java.util.Locale
 
 data class CatalogLanguage(val code: String, val name: String, val wordCount: Long, val translationCount: Long)
 data class CatalogInfo(val wordCount: Long, val translationCount: Long, val complete: Boolean,
-                       val developmentOnly: Boolean, val languages: List<CatalogLanguage>)
+                       val developmentOnly: Boolean, val languages: List<CatalogLanguage>,
+                       val fileSizeBytes: Long = 0, val schemaVersion: Int = 0, val sha256: String = "")
 
 internal class OfflineCatalog private constructor(private val db: SQLiteDatabase, val info: CatalogInfo) : AutoCloseable {
     companion object {
@@ -100,7 +101,7 @@ internal class OfflineCatalog private constructor(private val db: SQLiteDatabase
             require(metadata["development_only"] == manifest.getBoolean("development_only").toString())
             val declared = manifest.getJSONArray("language_codes")
             require((0 until declared.length()).map { declared.getString(it) }.toSet() == languages.map { it.code }.toSet())
-            return CatalogInfo(words, translations, manifest.getBoolean("coverage_gate_passed"), manifest.getBoolean("development_only"), languages)
+            return CatalogInfo(words, translations, manifest.getBoolean("coverage_gate_passed"), manifest.getBoolean("development_only"), languages, manifest.getLong("file_size_bytes"), manifest.getInt("schema_version"), manifest.getString("sha256"))
         }
 
         private fun fold(value: String): String =

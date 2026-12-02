@@ -866,14 +866,24 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 }
                 if (page.index < 0) {
                     val info = state.catalogInfo
+                    item { ChildParagraph("THE OFFLINE VOLUME RECORD",accent) }
                     if (catalogLanguage != null && info != null) {
                         item { ChildParagraph(catalogLanguage.name, ink) }
-                        item { ChildParagraph("${catalogLanguage.wordCount} entries · ${catalogLanguage.translationCount} translations", ink) }
-                        item { ChildParagraph(if (info.developmentOnly) "Development catalog with partial coverage." else "Installed in the verified offline catalog.", ink) }
+                        item { ChildParagraph(catalogLanguage.wordCount.toString() + " dictionary entries · " + catalogLanguage.translationCount + " translation records", ink) }
+                        item { ChildParagraph(if (info.developmentOnly) "Development catalog with partial coverage." else if (info.complete) "Bundled catalog accepted by the coverage and integrity checks." else "Coverage gate has not passed.", ink) }
+                        item { ChildParagraph("Shared catalog size: " + android.text.format.Formatter.formatFileSize(context,info.fileSizeBytes) + " · schema " + info.schemaVersion,ink) }
+                        item { ChildParagraph("SHA-256 of the shared catalog: " + info.sha256,ink) }
+                        item { ChildParagraph("Languages share one local SQLite catalog. Individual pack sizes, download versions and independent deletion are not supported.",ink) }
+                        val sample = vm.catalogWords(page.key,0,1).firstOrNull()
+                        if (sample != null) item { row("Inspect a recorded entry",sample.word,true) { vm.openWord(sample) } }
                     } else {
                         val count = entries.count { it.second.code == page.key }
-                        item { ChildParagraph("$count starter translations · included with Lexora", ink) }
+                        item { ChildParagraph(if (page.key == "en") "Bundled starter English dictionary." else if (count > 0) count.toString() + " starter equivalents · included with Lexora" else "No local dictionary records identified for this language.",ink) }
+                        item { ChildParagraph("No separate pack is installed. No download source is configured.",ink) }
                     }
+                    item { ChildParagraph("Pronunciation depends on an installed device voice. Dictionary availability does not guarantee a speech voice or sentence translation.",ink) }
+                    item { row("Return to language profile",null,true) { vm.openChild(ChildPage(ChildKind.LANGUAGE,page.key,0)) } }
+                    item { row("Offline library and integrity checks",null,true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 2)) } }
                 } else if (catalogLanguage != null) {
                     item { row("Offline pack details", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key, -1)) } }
                     if (catalogWords.isEmpty()) item { ChildParagraph("No entries are available on this page.", ink) }

@@ -17,6 +17,9 @@ struct CatalogInfo: Hashable {
     let complete: Bool
     let developmentOnly: Bool
     let languages: [CatalogLanguage]
+    var fileSizeBytes: Int64 = 0
+    var schemaVersion: Int = 0
+    var sha256: String = ""
 }
 
 struct CatalogManifest: Decodable {
@@ -111,7 +114,8 @@ final class OfflineCatalog: @unchecked Sendable {
         }
         return OfflineCatalog(db: db, info: CatalogInfo(wordCount: manifest.wordCount,
             translationCount: manifest.translationCount, complete: manifest.coverageGatePassed,
-            developmentOnly: manifest.developmentOnly, languages: languages))
+            developmentOnly: manifest.developmentOnly, languages: languages, fileSizeBytes: manifest.fileSizeBytes,
+            schemaVersion: manifest.schemaVersion, sha256: manifest.sha256))
     }
 
     private static func text(_ statement: OpaquePointer, _ index: Int32) -> String {
