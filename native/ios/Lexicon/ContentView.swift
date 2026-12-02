@@ -402,7 +402,7 @@ private struct ChildReadingScreen: View {
             default: return "Writing Studio"
             }
         case .draftEditor: return "Draft Editor"
-        case .conversation: return page.index == 2 ? "Correspondence Archive" : page.index == 1 ? "Live Voice Interpreter" : "Conversation Translator"
+        case .conversation: return page.index == 3 ? "Kept Correspondence" : page.index == 2 ? "Correspondence Archive" : page.index == 1 ? "Live Voice Interpreter" : "Conversation Translator"
         case .translationStudio:
             switch page.index {
             case 1: return "Camera Translator"
@@ -439,7 +439,7 @@ private struct ChildReadingScreen: View {
         case .settings, .onboarding: return ""
         case .readingLibrary: return page.index == 0 ? "Your books and documents" : ""
         case .writingStudio, .draftEditor: return "A quiet place to write"
-        case .conversation: return page.index == 2 ? "Letters kept under seal" : page.index == 1 ? "Speak, review, and choose an equivalent" : "An exchange of words, letter by letter."
+        case .conversation: return page.index == 3 ? "Read the saved exchange" : page.index == 2 ? "Letters kept under seal" : page.index == 1 ? "Speak, review, and choose an equivalent" : "An exchange of words, letter by letter."
         case .translationStudio:
             if page.index == 3 { return "A private shelf for your manuscripts" }
             if page.index == 7 { return "Read the original at your own pace" }
@@ -519,7 +519,7 @@ private struct ChildReadingScreen: View {
             default: return "ill-hero-cottage"
             }
         case .draftEditor: return "ill-tpl-write"
-        case .conversation: return page.index == 1 ? "ill-note-lantern" : "ill-hero-bridge"
+        case .conversation: return page.index == 3 ? "ill-hero-notes" : page.index == 1 ? "ill-note-lantern" : "ill-hero-bridge"
         case .translationStudio:
             switch page.index {
             case 0: return "ill-tpl-write"
@@ -693,7 +693,7 @@ private struct ChildReadingScreen: View {
             else { WritingRevisionForm(page: page,pageId: pageId) }
         case .draftEditor: WritingDraftForm(route: page,pageId: pageId)
         case .conversation:
-            if page.index == 2 { CorrespondenceArchive() } else { ConversationTranslatorForm(voice: page.index == 1) }
+            if page.index == 3 { KeptCorrespondence(id:page.key) } else if page.index == 2 { CorrespondenceArchive() } else { ConversationTranslatorForm(voice: page.index == 1) }
         case .translationStudio:
             if page.index == 0 { TranslationStudioForm(initialText: page.key, pageId: pageId, initialSource: page.sourceCode) }
             else if page.index == 3 { DocumentTranslationForm(route: page) }

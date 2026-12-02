@@ -2476,6 +2476,7 @@ internal fun CorrespondenceArchive(vm:LexiconViewModel,ink:Color,accent:Color,ca
                     verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     Text(row.title,color=ink,fontFamily=DisplayFontFamily,fontSize=23.sp)
                     ChildParagraph(row.session.turns.size.toString()+" turns · "+row.session.first+" / "+row.session.second+" · "+format.format(java.util.Date(row.savedAt)),ink)
+                    OutlinedButton(onClick={vm.openChild(ChildPage(ChildKind.CONVERSATION,row.id,3))},modifier=Modifier.fillMaxWidth()){Text("Read kept correspondence")}
                     TextButton(onClick={pending="resume" to row}){Text("Resume a copy")}
                     TextButton(onClick={pending="remove" to row}){Text("Remove snapshot")}
                 }
@@ -2490,5 +2491,62 @@ internal fun CorrespondenceArchive(vm:LexiconViewModel,ink:Color,accent:Color,ca
             }
         }
         if(status.isNotBlank()) ChildParagraph(status,ink)
+    }
+}
+
+
+@Composable
+internal fun KeptCorrespondence(vm:LexiconViewModel,id:String,ink:Color,accent:Color,card:Color,rule:Color) {
+    val context=LocalContext.current
+    val clipboard=LocalClipboardManager.current
+    val row=remember(id){CorrespondenceShelf(context).load()?.firstOrNull{it.id==id}}
+    var query by rememberSaveable(id){mutableStateOf("")}
+    var side by rememberSaveable(id){mutableStateOf("Facing letters")}
+    var shown by rememberSaveable(id){mutableStateOf(20)}
+    var status by rememberSaveable(id){mutableStateOf("")}
+    Column(Modifier.fillMaxWidth().padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        if(row==null)ChildParagraph("This kept correspondence is missing or unreadable.",ink)
+        else {
+            Text(row.title,color=ink,fontFamily=DisplayFontFamily,fontSize=26.sp)
+            ChildParagraph("Read-only archive · "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(row.savedAt))+" · "+row.session.turns.size+" exchanged letters",ink)
+            ChildParagraph("Read and search the saved exchange without replacing the current conversation. Machine translations are retained with their original label.",ink)
+            OutlinedTextField(query,{query=it.take(160);shown=20},label={Text("Find a passage")},singleLine=true,modifier=Modifier.fillMaxWidth())
+            StudioLanguagePicker("Reading arrangement",side,listOf("Facing letters","Original only","Translation only").map{StudioLanguage(it,it)},"",ink,accent){side=it}
+            val matches=row.session.turns.withIndex().filter{(_,turn)->
+                listOf(turn.original,turn.translated,turn.sense,turn.sourceLanguage,turn.targetLanguage).any{it.contains(query.trim(),true)}
+            }
+            ChildParagraph(matches.size.toString()+" matching letters",ink)
+            matches.take(shown).forEach{(index,turn)->
+                Column(Modifier.fillMaxWidth().border(1.dp,rule,RoundedCornerShape(12.dp)).background(card,RoundedCornerShape(12.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text("Letter "+(index+1)+" · Speaker "+(turn.speaker+1),color=accent,fontFamily=DisplayFontFamily,fontSize=16.sp)
+                    if(side!="Translation only"){
+                        Text(turn.sourceLanguage,color=accent,fontSize=12.sp)
+                        SelectionContainer{Text(turn.original,color=ink,fontFamily=LongFontFamily,fontSize=19.sp)}
+                    }
+                    if(side!="Original only"){
+                        Text(turn.targetLanguage+(if(turn.machineTranslated)" · Machine translation" else " · Recorded equivalent"),color=accent,fontSize=12.sp)
+                        SelectionContainer{Text(turn.translated,color=ink,fontFamily=LongFontFamily,fontSize=19.sp)}
+                        if(turn.sense.isNotBlank())ChildParagraph(turn.sense,ink)
+                    }
+                    TextButton(onClick={clipboard.setText(AnnotatedString(turn.original+"\n\n"+turn.translated));status="Letter copied."}){Text("Copy both versions")}
+                    if(turn.wordId.isNotBlank()) TextButton(onClick={
+                        val entry=vm.resolveWord(turn.wordId)
+                        if(entry!=null)vm.openWord(entry) else status="The original dictionary entry is unavailable."
+                    }){Text("Open recorded dictionary entry")}
+                }
+            }
+            if(matches.size>shown)OutlinedButton(onClick={shown+=20},modifier=Modifier.fillMaxWidth()){Text("Read more letters")}
+            if(row.session.draft.isNotBlank() && query.isBlank()){
+                Text("Unfinished letter",color=ink,fontFamily=DisplayFontFamily,fontSize=22.sp)
+                ChildParagraph(row.session.source,accent)
+                SelectionContainer{Text(row.session.draft,color=ink,fontFamily=LongFontFamily,fontSize=19.sp)}
+            }
+            val transcript=remember(row){conversationNote(row.session.turns)}
+            OutlinedButton(enabled=transcript.isNotBlank() && transcript.length<=262144,onClick={
+                clipboard.setText(AnnotatedString(transcript));status="Complete exchanged transcript copied."
+            },modifier=Modifier.fillMaxWidth()){Text("Copy exchanged transcript")}
+            if(transcript.length>262144)ChildParagraph("The exchange is too large to copy at once. Copy individual letters or export the archive.",ink)
+            if(status.isNotBlank())ChildParagraph(status,ink)
+        }
     }
 }

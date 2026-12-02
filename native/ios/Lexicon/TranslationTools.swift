@@ -2936,6 +2936,7 @@ struct CorrespondenceArchive: View {
                     VStack(alignment:.leading,spacing:5) {
                         Text(row.title).font(.lexiconDisplay(23))
                         Text("\(row.session.turns.count) turns · \(row.session.first) / \(row.session.second) · "+row.savedAt.formatted(date:.abbreviated,time:.shortened)).font(.lexiconLong(14))
+                        Button("Read kept correspondence"){vm.openChild(ChildPage(kind:.conversation,key:row.id,index:3))}.buttonStyle(.bordered)
                         Button("Resume a copy"){removing=false;pending=row}
                         Button("Remove snapshot",role:.destructive){removing=true;pending=row}
                     }.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:12))
@@ -2976,5 +2977,73 @@ struct CorrespondenceArchive: View {
                 DispatchQueue.main.async{busy=false;imported=loaded;if loaded==nil{status="Invalid or unsupported correspondence backup."}}
             }
         }
+    }
+}
+
+
+struct KeptCorrespondence:View {
+    @EnvironmentObject private var vm:LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    let id:String
+    @State private var row:SavedCorrespondence?
+    @State private var query=""
+    @State private var arrangement="Facing letters"
+    @State private var shown=20
+    @State private var status=""
+    init(id:String){
+        self.id=id
+        _row=State(initialValue:CorrespondenceShelf.load()?.first{$0.id==id})
+    }
+    private var p:LexiconPalette{lexiconPalette(scheme)}
+    var body:some View{
+        VStack(alignment:.leading,spacing:12){
+            if let row {
+                Text(row.title).font(.lexiconDisplay(26))
+                Text("Read-only archive · "+row.savedAt.formatted(date:.abbreviated,time:.shortened)+" · \(row.session.turns.count) exchanged letters").font(.lexiconLong(14))
+                Text("Read and search the saved exchange without replacing the current conversation. Machine translations are retained with their original label.").font(.lexiconLong(15))
+                TextField("Find a passage",text:Binding(get:{query},set:{query=boundedEditorText($0,limit:160);shown=20})).textFieldStyle(.roundedBorder)
+                Picker("Reading arrangement",selection:$arrangement){
+                    ForEach(["Facing letters","Original only","Translation only"],id:\.self){Text($0).tag($0)}
+                }.pickerStyle(.menu)
+                let needle=query.trimmingCharacters(in:.whitespacesAndNewlines)
+                let matches=row.session.turns.enumerated().filter{_,turn in
+                    needle.isEmpty || [turn.original,turn.translated,turn.sense,turn.sourceLanguage,turn.targetLanguage].contains{$0.localizedCaseInsensitiveContains(needle)}
+                }
+                Text("\(matches.count) matching letters").font(.lexiconLong(14))
+                ForEach(Array(matches.prefix(shown)),id:\.offset){index,turn in
+                    VStack(alignment:.leading,spacing:8){
+                        Text("Letter \(index+1) · Speaker \(turn.speaker+1)").font(.lexiconDisplay(16)).foregroundStyle(p.accent)
+                        if arrangement != "Translation only"{
+                            Text(turn.sourceLanguage).font(.lexiconBody(12)).foregroundStyle(p.accent)
+                            Text(turn.original).font(.lexiconLong(19)).textSelection(.enabled)
+                        }
+                        if arrangement != "Original only"{
+                            Text(turn.targetLanguage+(turn.machineTranslated ? " · Machine translation" : " · Recorded equivalent")).font(.lexiconBody(12)).foregroundStyle(p.accent)
+                            Text(turn.translated).font(.lexiconLong(19)).textSelection(.enabled)
+                            if !turn.sense.isEmpty{Text(turn.sense).font(.lexiconLong(15))}
+                        }
+                        Button("Copy both versions"){UIPasteboard.general.string=turn.original+"\n\n"+turn.translated;status="Letter copied."}
+                        if !turn.wordId.isEmpty{
+                            Button("Open recorded dictionary entry"){
+                                if let entry=vm.resolveWord(turn.wordId){vm.openWord(entry)}
+                                else{status="The original dictionary entry is unavailable."}
+                            }
+                        }
+                    }.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:12))
+                        .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
+                }
+                if matches.count>shown{Button("Read more letters"){shown+=20}.buttonStyle(.bordered)}
+                if !row.session.draft.isEmpty && needle.isEmpty{
+                    Text("Unfinished letter").font(.lexiconDisplay(22))
+                    Text(row.session.source).foregroundStyle(p.accent)
+                    Text(row.session.draft).font(.lexiconLong(19)).textSelection(.enabled)
+                }
+                let transcript=conversationNote(row.session.turns)
+                Button("Copy exchanged transcript"){UIPasteboard.general.string=transcript;status="Complete exchanged transcript copied."}
+                    .buttonStyle(.bordered).disabled(transcript.isEmpty || transcript.utf16.count>262144)
+                if transcript.utf16.count>262144{Text("The exchange is too large to copy at once. Copy individual letters or export the archive.").font(.lexiconLong(14))}
+                if !status.isEmpty{Text(status).font(.lexiconLong(14))}
+            }else{Text("This kept correspondence is missing or unreadable.").font(.lexiconLong(16))}
+        }.foregroundStyle(p.foreground).tint(p.primary)
     }
 }

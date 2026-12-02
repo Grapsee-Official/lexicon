@@ -299,7 +299,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             else -> "Writing Studio"
         }
         ChildKind.DRAFT_EDITOR -> "Draft Editor"
-        ChildKind.CONVERSATION -> when(page.index) { 1 -> "Live Voice Interpreter"; 2 -> "Correspondence Archive"; else -> "Conversation Translator" }
+        ChildKind.CONVERSATION -> when(page.index) { 1 -> "Live Voice Interpreter"; 2 -> "Correspondence Archive"; 3 -> "Kept Correspondence"; else -> "Conversation Translator" }
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
             1 -> "Camera Translator"
             2 -> "Scan Review"
@@ -336,7 +336,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.SETTINGS, ChildKind.ONBOARDING -> ""
         ChildKind.READING_LIBRARY -> if (page.index == 0) "Your books and documents" else ""
         ChildKind.WRITING_STUDIO, ChildKind.DRAFT_EDITOR -> "A quiet place to write"
-        ChildKind.CONVERSATION -> when(page.index) { 1 -> "Speak, review, and choose an equivalent"; 2 -> "Letters kept under seal"; else -> "An exchange of words, letter by letter." }
+        ChildKind.CONVERSATION -> when(page.index) { 1 -> "Speak, review, and choose an equivalent"; 2 -> "Letters kept under seal"; 3 -> "Read the saved exchange"; else -> "An exchange of words, letter by letter." }
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
             0 -> "Two languages, one quiet desk."
             3 -> "A private shelf for your manuscripts"
@@ -411,7 +411,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             else -> "ill_hero_cottage"
         }
         ChildKind.DRAFT_EDITOR -> "ill_tpl_write"
-        ChildKind.CONVERSATION -> if (page.index == 1) "ill_note_lantern" else "ill_hero_bridge"
+        ChildKind.CONVERSATION -> if (page.index == 3) "ill_hero_notes" else if (page.index == 1) "ill_note_lantern" else "ill_hero_bridge"
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
             0 -> "ill_tpl_write"
             1 -> "ill_hero_cottage"
@@ -1039,7 +1039,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 item { WritingStudioDesk(vm, ink, accent, card, rule) }
             }
             ChildKind.DRAFT_EDITOR -> item { WritingDraftForm(vm, page, ink, accent, card, rule) }
-            ChildKind.CONVERSATION -> item { if (page.index == 2) CorrespondenceArchive(vm,ink,accent,card,rule) else ConversationTranslator(vm, ink, accent, card, rule, voice = page.index == 1) }
+            ChildKind.CONVERSATION -> item { when(page.index) { 2 -> CorrespondenceArchive(vm,ink,accent,card,rule); 3 -> KeptCorrespondence(vm,page.key,ink,accent,card,rule); else -> ConversationTranslator(vm,ink,accent,card,rule,voice=page.index==1) } }
             ChildKind.TRANSLATION_STUDIO -> if (page.index == 6) {
                 item { ShareInboxForm(vm, page, ink, accent, card, rule) }
             } else if (page.index == 5) {
