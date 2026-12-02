@@ -1,5 +1,7 @@
 package com.lexicon.ui.screens
 
+import com.lexicon.data.OcrScript
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
@@ -166,6 +168,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
     var importTitle by rememberSaveable { mutableStateOf(incoming?.name?.take(160).orEmpty()) }
     var importAuthor by rememberSaveable { mutableStateOf("") }
     var importLanguage by rememberSaveable { mutableStateOf(incoming?.source.orEmpty()) }
+    var pdfScript by rememberSaveable { mutableStateOf(OcrScript.LATIN.name) }
     var pendingImport by remember(route) { mutableStateOf<Pair<String,com.lexicon.data.ImportedReadingText>?>(null) }
     var importPreviewExpanded by remember(route) { mutableStateOf(false) }
     var identifyingLanguage by remember(route) { mutableStateOf(false) }
@@ -190,6 +193,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null || busy) return@rememberLauncherForActivityResult
         if (store.getStringSet("books",emptySet()).orEmpty().size >= 100) { message = "Your reading shelf holds 100 volumes. Remove one before importing another."; return@rememberLauncherForActivityResult }
+        val requestedScript = OcrScript.valueOf(pdfScript)
         pendingImport = null
         importPreviewExpanded = false
         languageSuggestions = null
@@ -202,7 +206,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                     val label = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                         if (it.moveToFirst()) it.getString(0) else null
                     } ?: "Imported text"
-                    label.take(160) to importReadingText(context,uri,label)
+                    label.take(160) to importReadingText(context,uri,label,requestedScript)
                 }
             }
             busy = false
@@ -317,9 +321,12 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                                 }.onFailure { message = "The manuscript could not be kept. Check shelf capacity and available storage." }
                             }
                         }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Keep original in reading library") }
-                    } else if (pendingImport == null) Button(enabled = !busy && store.getStringSet("books",emptySet()).orEmpty().size < 100,onClick = {
+                    } else if (pendingImport == null) {
+                        if (!busy) OcrScriptPicker("PDF printed script",pdfScript,ink,accent) { pdfScript = it }
+                        Button(enabled = !busy && store.getStringSet("books",emptySet()).orEmpty().size < 100,onClick = {
                         runCatching { picker.launch(readingDocumentMimeTypes) }.onFailure { message = "The document picker could not open." }
-                    },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Choose text or PDF") }
+                    },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Choose a document") }
+                    }
                     pendingImport?.let { (filename,document) ->
                         Text("THE ACQUISITION LEAF",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         TranslationWorkshopArtwork(TranslationMotif.sealedVolume,accent,card)
@@ -354,7 +361,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                     }
                     if (busy) { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()); ChildParagraph("Preparing your reading copy…",ink) }
                     if (message.isNotEmpty()) ChildParagraph(message,ink)
-                    ChildParagraph("PDFs are read using local Latin-script OCR. Unprotected EPUB and DOCX supply extracted main text. Review the reading order and characters; original layout is not retained.",ink)
+                    ChildParagraph("PDFs are read using the chosen local script model. Unprotected EPUB and DOCX supply extracted main text. Review the reading order and characters; original layout is not retained.",ink)
                 }
             }
             else -> if (id == null || title == null || sections.isEmpty()) {
@@ -676,6 +683,8 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
     val scope = rememberCoroutineScope()
     var importingSide by rememberSaveable { mutableStateOf<String?>(null) }
     var importBusy by remember { mutableStateOf(false) }
+    var originalScript by rememberSaveable { mutableStateOf(OcrScript.LATIN.name) }
+    var translationScript by rememberSaveable { mutableStateOf(OcrScript.LATIN.name) }
     var pendingText by remember { mutableStateOf<Triple<String,String,com.lexicon.data.ImportedReadingText>?>(null) }
     val state by vm.uiState.collectAsState()
     val languages = remember(state.catalogInfo) {
@@ -701,6 +710,7 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
         val side = importingSide
         importingSide = null
         if (uri == null || side == null || importBusy) return@rememberLauncherForActivityResult
+        val requestedScript = OcrScript.valueOf(if (side == "Original") originalScript else translationScript)
         importBusy = true; pendingText = null; status = ""
         scope.launch {
             val loaded = withContext(Dispatchers.IO) {
@@ -708,7 +718,7 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
                     val name = context.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {
                         if (it.moveToFirst()) it.getString(0) else null
                     }.orEmpty().ifBlank { "Imported text" }.take(160)
-                    val text = importReadingText(context,uri,name)
+                    val text = importReadingText(context,uri,name,requestedScript)
                     if (text.text.length > 16000) throw DocumentImportFailure("Choose a shorter text of up to 16,000 text units per version.")
                     Triple(side,name,text)
                 }
@@ -776,10 +786,12 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
             StudioLanguagePicker("Original language",name(sourceCode),languages,"Not specified",ink,accent) { sourceCode = it }
             OutlinedTextField(original,{ update(it,true) },label = { Text("Original text") },minLines = 4,maxLines = 12,modifier = Modifier.fillMaxWidth())
             TextButton(onClick = { clipboard.getText()?.text?.let { update(it,true) } }) { Text("Paste original") }
+            if (!importBusy) OcrScriptPicker("Original PDF script",originalScript,ink,accent) { originalScript = it }
             OutlinedButton(enabled = !importBusy && pendingText == null,onClick = { pick("Original") },modifier = Modifier.fillMaxWidth()) { Text("Import original from file") }
             StudioLanguagePicker("Translation language",name(targetCode),languages,"Not specified",ink,accent) { targetCode = it }
             OutlinedTextField(translation,{ update(it,false) },label = { Text("Supplied translation") },minLines = 4,maxLines = 12,modifier = Modifier.fillMaxWidth())
             TextButton(onClick = { clipboard.getText()?.text?.let { update(it,false) } }) { Text("Paste translation") }
+            if (!importBusy) OcrScriptPicker("Translation PDF script",translationScript,ink,accent) { translationScript = it }
             OutlinedButton(enabled = !importBusy && pendingText == null,onClick = { pick("Translation") },modifier = Modifier.fillMaxWidth()) { Text("Import translation from file") }
             if (importBusy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
             pendingText?.let { (side,filename,document) ->

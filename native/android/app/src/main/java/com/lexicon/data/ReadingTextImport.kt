@@ -10,6 +10,11 @@ import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.text.TextRecognizer
+import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
+import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
+import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 import java.io.File
 import java.nio.ByteBuffer
 import java.util.concurrent.TimeUnit
@@ -28,8 +33,20 @@ internal val readingDocumentMimeTypes = arrayOf("text/plain", "text/markdown", "
 private const val PDF_MAX_BYTES = 16 * 1024 * 1024
 private const val PDF_MAX_PAGES = 12
 
-/** Read a granted document locally. PDF layout is not retained; Android uses bundled Latin OCR. */
-internal fun importReadingText(context: Context, uri: Uri, name: String): ImportedReadingText {
+internal enum class OcrScript(val label: String) {
+    LATIN("Latin"), CHINESE("Chinese"), DEVANAGARI("Devanagari"), JAPANESE("Japanese"), KOREAN("Korean")
+}
+
+internal fun localTextRecognizer(script: OcrScript): TextRecognizer = when (script) {
+    OcrScript.LATIN -> TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    OcrScript.CHINESE -> TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
+    OcrScript.DEVANAGARI -> TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+    OcrScript.JAPANESE -> TextRecognition.getClient(JapaneseTextRecognizerOptions.Builder().build())
+    OcrScript.KOREAN -> TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())
+}
+
+/** Read a granted document locally. PDF layout is not retained; Android uses the selected bundled OCR model. */
+internal fun importReadingText(context: Context, uri: Uri, name: String, script: OcrScript = OcrScript.LATIN): ImportedReadingText {
     val resolver = context.contentResolver
     val mime=resolver.getType(uri)
     val declaredPdf = mime == "application/pdf" || name.endsWith(".pdf",true)
@@ -56,7 +73,7 @@ internal fun importReadingText(context: Context, uri: Uri, name: String): Import
     } ?: throw DocumentImportFailure("This file is unavailable.")
     val pdf = bytes.size >= 5 && String(bytes,0,5,Charsets.US_ASCII) == "%PDF-"
     if (declaredPdf && !pdf) throw DocumentImportFailure("This file is not a readable PDF.")
-    val imported = if (docx || epub) extractPackage(context,bytes,epub) else if (pdf) extractPdf(context,bytes) else {
+    val imported = if (docx || epub) extractPackage(context,bytes,epub) else if (pdf) extractPdf(context,bytes,script) else {
         val utf16le = bytes.size >= 2 && bytes[0] == 0xff.toByte() && bytes[1] == 0xfe.toByte()
         val utf16be = bytes.size >= 2 && bytes[0] == 0xfe.toByte() && bytes[1] == 0xff.toByte()
         val charset = if (utf16le) Charsets.UTF_16LE else if (utf16be) Charsets.UTF_16BE else Charsets.UTF_8
@@ -72,7 +89,7 @@ internal fun importReadingText(context: Context, uri: Uri, name: String): Import
     return imported
 }
 
-private fun extractPdf(context:Context, bytes:ByteArray):ImportedReadingText {
+private fun extractPdf(context:Context, bytes:ByteArray, script:OcrScript):ImportedReadingText {
     val file = File.createTempFile("lexora-pdf-", ".pdf", context.cacheDir)
     try {
         file.writeBytes(bytes)
@@ -85,7 +102,7 @@ private fun extractPdf(context:Context, bytes:ByteArray):ImportedReadingText {
         }
         renderer.use { pdf ->
             if (pdf.pageCount !in 1..PDF_MAX_PAGES) throw DocumentImportFailure("Choose a PDF of 1–12 pages.")
-            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            val recognizer = localTextRecognizer(script)
             try {
                 val pages = ArrayList<String>()
                 var readable = 0
@@ -110,9 +127,9 @@ private fun extractPdf(context:Context, bytes:ByteArray):ImportedReadingText {
                     if (totalBytes > MANUSCRIPT_BYTE_LIMIT) throw DocumentImportFailure("The extracted reading text exceeds 256 KiB. Choose a shorter document.")
                     pages.add(text)
                 }
-                if (readable == 0) throw DocumentImportFailure("No readable Latin-script text was recognised in this PDF.")
+                if (readable == 0) throw DocumentImportFailure("No readable ${script.label} text was recognised in this PDF.")
                 return ImportedReadingText(pages.joinToString("\n\n"),
-                    "PDF · Latin OCR · $readable of ${pdf.pageCount} pages with recognised text · review for errors")
+                    "PDF · ${script.label} OCR · $readable of ${pdf.pageCount} pages with recognised text · review for errors")
             } finally { recognizer.close() }
         }
     } finally { file.delete() }

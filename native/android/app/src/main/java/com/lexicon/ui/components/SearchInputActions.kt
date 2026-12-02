@@ -1,5 +1,7 @@
 package com.lexicon.ui.components
 
+import com.lexicon.data.OcrScript
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -37,8 +39,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.lexicon.data.localTextRecognizer
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -57,6 +58,7 @@ internal fun rememberSearchInputActions(onText: (String) -> Unit): SearchInputAc
     val deliver by rememberUpdatedState(onText)
     var active by remember { mutableStateOf(true) }
     var sourcePicker by remember { mutableStateOf(false) }
+    var script by rememberSaveable { mutableStateOf(OcrScript.LATIN.name) }
     var words by remember { mutableStateOf<List<String>>(emptyList()) }
     var message by remember { mutableStateOf<String?>(null) }
     var reading by remember { mutableStateOf(false) }
@@ -73,14 +75,14 @@ internal fun rememberSearchInputActions(onText: (String) -> Unit): SearchInputAc
 
     fun readImage(image: InputImage) {
         reading = true
-        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        val recognizer = localTextRecognizer(OcrScript.valueOf(script))
         recognizer.process(image)
             .addOnSuccessListener { result ->
                 if (!active) return@addOnSuccessListener
                 val candidates = Regex("""[\p{L}\p{M}]+(?:['’\-][\p{L}\p{M}]+)*""")
                     .findAll(result.text).map { it.value }
                     .distinctBy { it.lowercase(Locale.ROOT) }.take(80).toList()
-                if (candidates.isEmpty()) message = "No readable Latin-script words were found. Try a clearer photograph."
+                if (candidates.isEmpty()) message = "No readable words were found for the selected script. Try a clearer photograph."
                 else words = candidates
             }
             .addOnFailureListener { if (active) message = "This image could not be read on your device." }
@@ -184,7 +186,16 @@ internal fun rememberSearchInputActions(onText: (String) -> Unit): SearchInputAc
         AlertDialog(
             onDismissRequest = { sourcePicker = false },
             title = { Text("Read a printed word") },
-            text = { Text("Photograph a word or choose a photograph. Latin-script text is recognised entirely on your device.") },
+            text = {
+                Column {
+                    Text("Choose the printed script. Recognition runs entirely on this device.")
+                    OcrScript.values().forEach { option ->
+                        TextButton(onClick = { script = option.name }) {
+                            Text(if (script == option.name) "✓ " + option.label else option.label)
+                        }
+                    }
+                }
+            },
             confirmButton = { TextButton(onClick = {
                 sourcePicker = false
                 runCatching {

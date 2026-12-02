@@ -1,5 +1,7 @@
 package com.lexicon.ui.screens
 
+import com.lexicon.data.OcrScript
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.material3.AlertDialog
@@ -38,8 +40,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.lexicon.data.localTextRecognizer
 import java.io.File
 import java.util.UUID
 import com.lexicon.data.StudioLanguage
@@ -836,12 +837,12 @@ private fun decodeScanBitmap(context: android.content.Context, uri: Uri): Bitmap
 private fun ScanCaptureForm(vm: LexiconViewModel, ink: Color, accent: Color, card: Color, rule: Color, incomingImage: String? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val latinCodes = remember { setOf("en","fr","de","es","it","pt","nl","sv","no","da","fi","is","ga","cy","gd","pl","cs","hu","ro","tr","vi","id","sw","la") }
     val languages = remember {
         (listOf(StudioLanguage("en", "English")) + LexiconData.thirtySixLanguages.map { StudioLanguage(it.second, it.first) })
-            .filter { it.code in latinCodes }.sortedBy { it.name }
+            .distinctBy { it.code }.sortedBy { it.name }
     }
     var source by rememberSaveable { mutableStateOf("") }
+    var script by rememberSaveable { mutableStateOf(OcrScript.LATIN.name) }
     var pendingPhoto by rememberSaveable { mutableStateOf<String?>(null) }
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var candidate by remember { mutableStateOf<ScanDraft?>(null) }
@@ -853,6 +854,7 @@ private fun ScanCaptureForm(vm: LexiconViewModel, ink: Color, accent: Color, car
     fun read(uri: Uri, temporary: File? = null) {
         val token = ++attempt
         val requestedSource = source
+        val requestedScript = OcrScript.valueOf(script)
         reading = true
         candidate = null
         bitmap = null
@@ -870,7 +872,7 @@ private fun ScanCaptureForm(vm: LexiconViewModel, ink: Color, accent: Color, car
                 return@launch
             }
             bitmap = decoded
-            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            val recognizer = localTextRecognizer(requestedScript)
             try {
                 recognizer.process(InputImage.fromBitmap(decoded, 0))
                     .addOnSuccessListener { result ->
@@ -879,7 +881,7 @@ private fun ScanCaptureForm(vm: LexiconViewModel, ink: Color, accent: Color, car
                             ScanLine(line.text, line.confidence)
                         }
                         val draft = prepareScanDraft(UUID.randomUUID().toString(), requestedSource, lines)
-                        if (draft.lines.isEmpty()) status = "No readable Latin-script lines were found. Try a clearer photograph."
+                        if (draft.lines.isEmpty()) status = "No readable ${requestedScript.label} lines were found. Try a clearer photograph."
                         else {
                             candidate = draft
                             status = "Page read · " + draft.lines.size + " recognized lines"
@@ -917,7 +919,9 @@ private fun ScanCaptureForm(vm: LexiconViewModel, ink: Color, accent: Color, car
         Text("A WINDOW INTO THE PRINTED PAGE", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.2.sp)
         StudioLanguagePicker("Reading language", languages.firstOrNull { it.code == source }?.name ?: "Not specified",
             languages, "Not specified", ink, accent) { if (!reading) source = it }
-        ChildParagraph("The installed Latin-script model reads photographs locally. The language choice helps dictionary lookup; it does not change the OCR model.", ink)
+        if (!reading) OcrScriptPicker("Printed script",script,ink,accent) { script = it }
+        else ChildParagraph("Reading with the selected " + OcrScript.valueOf(script).label + " model.",ink)
+        ChildParagraph("Five bundled OCR models read Latin, Chinese, Devanagari, Japanese and Korean text locally. Select the printed script before reading; the separate language choice guides dictionary lookup. Other scripts are not supported by these models.", ink)
         Column(Modifier.fillMaxWidth().border(1.dp, rule, RoundedCornerShape(12.dp)).background(card, RoundedCornerShape(12.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)) {
             val image = bitmap
@@ -971,6 +975,7 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedId by rememberSaveable { mutableStateOf(if (route.shareKind == "document") "" else route.key) }
+    var pdfScript by rememberSaveable { mutableStateOf(OcrScript.LATIN.name) }
     var loading by remember { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf("") }
     var confirmRemoval by remember { mutableStateOf(false) }
@@ -983,6 +988,7 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
     fun name(code: String) = languages.firstOrNull { it.code == code }?.name ?: "Not specified"
     fun importUri(uri: Uri) {
         if (loading || state.manuscripts.size >= 8) return
+        val requestedScript = OcrScript.valueOf(pdfScript)
         loading = true; message = ""
         scope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -991,7 +997,7 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
                     val label = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                         if (it.moveToFirst()) it.getString(0) else null
                     }?.take(240) ?: "Imported text"
-                    val imported = importReadingText(context,uri,label)
+                    val imported = importReadingText(context,uri,label,requestedScript)
                     TranslationManuscript(UUID.randomUUID().toString(),label,imported.text.toByteArray(Charsets.UTF_8).size,
                         manuscriptSections(imported.text),sourceDescription = imported.description)
                 }
@@ -1011,6 +1017,7 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
         TranslationWorkshopArtwork(TranslationMotif.importBook, accent, card)
         Text("THE ACQUISITION SHELF", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.4.sp)
         ChildParagraph("Bring a letter, a manuscript or a passage into the private reading room.", ink)
+        if (!loading) OcrScriptPicker("PDF printed script",pdfScript,ink,accent) { pdfScript = it }
         if (route.shareKind == "document") OutlinedButton(enabled = !loading && state.manuscripts.size < 8,onClick = {
             val uri = Uri.parse(route.key)
             if (uri.scheme == "content") importUri(uri) else message = "The shared document is unavailable."
@@ -1061,7 +1068,7 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
                 TextButton(onClick = { confirmRemoval = true }) { Text("Remove this manuscript") }
             }
         }
-        ChildParagraph("Supported formats: UTF-8 and BOM-marked UTF-16 text, Markdown source, and PDFs up to 16 MiB and 12 pages. PDF text is recognised using local Latin OCR; review for errors. Reading text is limited to 256 KiB. Unprotected EPUB and DOCX main text can also be imported (16 MiB package limit). Images, layout, and protected resources are not retained. Use Keep manuscript to retain the original, supplied translations, reading position and notes on this device. Unsaved changes remain in the session. No document is uploaded by Lexora.", ink)
+        ChildParagraph("Supported formats: UTF-8 and BOM-marked UTF-16 text, Markdown source, and PDFs up to 16 MiB and 12 pages. PDF text is recognised using the selected local script model; review for errors. Reading text is limited to 256 KiB. Unprotected EPUB and DOCX main text can also be imported (16 MiB package limit). Images, layout, and protected resources are not retained. Use Keep manuscript to retain the original, supplied translations, reading position and notes on this device. Unsaved changes remain in the session. No document is uploaded by Lexora.", ink)
     }
     if (confirmRemoval && document != null) androidx.compose.material3.AlertDialog(
         onDismissRequest = { confirmRemoval = false }, title = { Text("Remove this manuscript?") },
@@ -2558,4 +2565,11 @@ internal fun KeptCorrespondence(vm:LexiconViewModel,id:String,ink:Color,accent:C
             if(status.isNotBlank())ChildParagraph(status,ink)
         }
     }
+}
+
+
+/** Shared inline OCR selection; only available models are offered. */
+@Composable
+internal fun OcrScriptPicker(label: String, selected: String, ink: Color, accent: Color, onSelect: (String) -> Unit) {
+    StudioLanguagePicker(label,OcrScript.valueOf(selected).label,OcrScript.values().map { StudioLanguage(it.name,it.label) },"",ink,accent,onSelect)
 }

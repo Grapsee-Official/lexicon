@@ -101,8 +101,12 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.material)
 
-    // Bundled Latin-script OCR: no image upload or model download at runtime.
+    // Bundled script-specific OCR: no image upload or model download at runtime.
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
+    implementation("com.google.mlkit:text-recognition-japanese:16.0.1")
+    implementation("com.google.mlkit:text-recognition-korean:16.0.1")
     // Bundled language identification; no model download or network permission.
     implementation("com.google.mlkit:language-id:17.0.6")
 

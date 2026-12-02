@@ -1,5 +1,7 @@
 package com.lexicon.ui.screens
 
+import com.lexicon.data.OcrScript
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -87,6 +89,7 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
     var pendingFile by remember { mutableStateOf<Pair<String,ImportedReadingText>?>(null) }
     var exportPayload by remember { mutableStateOf<String?>(null) }
     var fileBusy by remember { mutableStateOf(false) }
+    var pdfScript by rememberSaveable { mutableStateOf(OcrScript.LATIN.name) }
     val languages = remember(state.catalogInfo) {
         (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) } +
             listOf(StudioLanguage("en","English")) + LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) })
@@ -107,6 +110,7 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
     }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null || fileBusy) return@rememberLauncherForActivityResult
+        val requestedScript = OcrScript.valueOf(pdfScript)
         fileBusy = true; status = ""; pendingFile = null
         scope.launch {
             val loaded = withContext(Dispatchers.IO) {
@@ -114,7 +118,7 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
                     val label = context.contentResolver.query(uri,arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),null,null,null)?.use {
                         if (it.moveToFirst()) it.getString(0) else null
                     }.orEmpty().ifBlank { "Imported manuscript" }
-                    val imported = importReadingText(context,uri,label)
+                    val imported = importReadingText(context,uri,label,requestedScript)
                     if (imported.text.length > DRAFT_LIMIT) throw DocumentImportFailure("The extracted text exceeds the 16,000-text-unit editor limit. No existing text has changed.")
                     draftPrefix(label,160) to imported
                 }
@@ -183,6 +187,7 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
             }
         }
         Text("Bring a written leaf",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+        if (!fileBusy) OcrScriptPicker("PDF printed script",pdfScript,ink,accent) { pdfScript = it }
         OutlinedButton(enabled = !fileBusy && pendingFile == null,onClick = {
             runCatching { importer.launch(readingDocumentMimeTypes) }.onFailure { status = "The document picker could not open." }
         },modifier = Modifier.fillMaxWidth()) { Text("Import a document") }
