@@ -398,6 +398,8 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     var familyFilter by rememberSaveable { mutableStateOf("All families") }
     var phraseQuery by rememberSaveable { mutableStateOf("") }
     var phraseKind by rememberSaveable { mutableStateOf("All expressions") }
+    var relationshipQuery by rememberSaveable { mutableStateOf("") }
+    var relationshipFilter by rememberSaveable { mutableStateOf("All relationships") }
     val clipboard = LocalClipboardManager.current
     if (translation != null && page.index == 0) {
         LaunchedEffect(word.id, translation.identity) {
@@ -530,14 +532,37 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             ChildKind.WORD_ACTIONS -> if (page.index == 2) {
                 item { WordBuilderForm(vm, word.word, ink, accent) }
             } else if (page.index == 3) {
-                listOf("Synonyms" to word.synonyms, "Antonyms" to word.antonyms, "Related words" to word.relatedWords)
-                    .filter { it.second.isNotEmpty() }.forEach { (section, terms) ->
-                        item { ChildParagraph(section, accent) }
-                        terms.forEach { term -> item { row(term, "Look up word", true) { vm.lookupSelectedText(term) } } }
+                val groups = listOf("Synonyms" to word.synonyms,"Antonyms" to word.antonyms,"Related words" to word.relatedWords)
+                item {
+                    Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("A FAMILY OF MEANINGS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+                        Text(word.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 32.sp)
+                        ChildParagraph(word.language + " · " + word.partOfSpeechLabel,ink)
+                        word.definitions.firstOrNull()?.let { ChildParagraph(it,ink) }
+                        ChildParagraph("Follow the recorded relationships outward from this entry. Related words need not be interchangeable.",ink)
+                        OutlinedTextField(relationshipQuery,{ relationshipQuery = it.take(100) },label = { Text("Find a related word") },singleLine = true,modifier = Modifier.fillMaxWidth())
+                        StudioLanguagePicker("Relationship",relationshipFilter,(listOf("All relationships")+groups.map { it.first }).map { StudioLanguage(it,it) },"",ink,accent) { relationshipFilter = it }
                     }
-                if (word.synonyms.isEmpty() && word.antonyms.isEmpty() && word.relatedWords.isEmpty()) {
-                    item { ChildParagraph("No word relationships are recorded in this entry.", ink) }
                 }
+                groups.filter { relationshipFilter == "All relationships" || relationshipFilter == it.first }.forEach { (heading,terms) ->
+                    val matching = terms.distinct().filter { it.contains(relationshipQuery.trim(),true) }
+                    item { ChildParagraph(heading + " · " + matching.size,accent) }
+                    if (matching.isEmpty()) item { ChildParagraph("No matching recorded terms.",ink) }
+                    matching.take(100).forEach { term -> item {
+                        val matches = remember(term,word.language,state.catalogInfo) { vm.translationEntries(term,word.language).take(4) }
+                        Column(Modifier.padding(horizontal = 18.dp,vertical = 6.dp),verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(term,color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                            if (matches.isEmpty()) ChildParagraph("No separate local entry for this spelling.",ink)
+                            matches.forEach { candidate ->
+                                ChildParagraph(candidate.partOfSpeechLabel + " · " + (candidate.definitions.firstOrNull() ?: "No definition recorded"),ink)
+                                TextButton(onClick = { vm.openWord(candidate) }) { Text("Read entry") }
+                            }
+                            TextButton(onClick = { vm.lookupSelectedText(term) }) { Text("Search all languages") }
+                        }
+                    } }
+                }
+                item { ChildParagraph("Intensity, register and semantic distance are not scored unless supplied by the dictionary. Compare the definitions before substituting a word.",ink) }
+                item { row("Return to word profile",word.word,true) { vm.openWord(word) } }
             } else if (page.index == 4) {
                 item { ChildParagraph(word.etymology.ifBlank { "No origin is recorded for this entry." }, ink) }
                 if (sources.isNotEmpty()) item { row("Word sources", null, true) { vm.openChild(ChildPage(ChildKind.SOURCES), word) } }

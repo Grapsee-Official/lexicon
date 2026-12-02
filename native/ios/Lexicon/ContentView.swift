@@ -310,6 +310,8 @@ private struct ChildReadingScreen: View {
     @State private var languageQuery = ""
     @State private var atlasFilter = "All languages"
     @State private var familyFilter = "All families"
+    @State private var relationshipQuery = ""
+    @State private var relationshipFilter = "All relationships"
     private var p: LexiconPalette { lexiconPalette(scheme) }
     private var word: WordEntry { vm.detailWord }
     private var note: NoteItem? { vm.notes.first { $0.id == page.key } }
@@ -722,16 +724,38 @@ private struct ChildReadingScreen: View {
     }
 
     @ViewBuilder private var wordRelationshipContents: some View {
-        let sections = [("Synonyms", word.synonyms), ("Antonyms", word.antonyms), ("Related words", word.relatedWords)]
-        if sections.allSatisfy({ $0.1.isEmpty }) { paragraph("No word relationships are recorded in this entry.") }
-        ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
-            if !section.1.isEmpty {
-                Text(section.0).font(.lexiconDisplay(19))
-                ForEach(Array(section.1.enumerated()), id: \.offset) { _, term in
-                    link(term, "Look up word") { vm.lookupSelectedText(term) }
+        let groups = [("Synonyms",word.synonyms),("Antonyms",word.antonyms),("Related words",word.relatedWords)]
+        Text("A FAMILY OF MEANINGS").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+        Text(word.word).font(.lexiconDisplay(32))
+        paragraph(word.language + " · " + word.partOfSpeechLabel)
+        if let definition = word.definitions.first { paragraph(definition) }
+        paragraph("Follow the recorded relationships outward from this entry. Related words need not be interchangeable.")
+        TextField("Find a related word",text:$relationshipQuery).textFieldStyle(.roundedBorder)
+        Picker("Relationship",selection:$relationshipFilter) {
+            ForEach(["All relationships"] + groups.map { $0.0 },id:\.self) { Text($0).tag($0) }
+        }.pickerStyle(.menu)
+        ForEach(Array(groups.enumerated()),id:\.offset) { _,group in
+            if relationshipFilter == "All relationships" || relationshipFilter == group.0 {
+                let terms = group.1.enumerated().filter { pair in !group.1.prefix(pair.offset).contains(pair.element) && (relationshipQuery.isEmpty || pair.element.localizedCaseInsensitiveContains(relationshipQuery)) }.map(\.element)
+                Text(group.0 + " · " + String(terms.count)).font(.lexiconDisplay(22))
+                if terms.isEmpty { paragraph("No matching recorded terms.") }
+                ForEach(Array(terms.prefix(100)),id:\.self) { term in
+                    let matches = vm.translationEntries(term,sourceName:word.language).prefix(4)
+                    VStack(alignment:.leading,spacing:6) {
+                        Text(term).font(.lexiconDisplay(22))
+                        if matches.isEmpty { paragraph("No separate local entry for this spelling.") }
+                        ForEach(Array(matches)) { candidate in
+                            paragraph(candidate.partOfSpeechLabel + " · " + (candidate.definitions.first ?? "No definition recorded"))
+                            Button("Read entry") { vm.openWord(candidate) }
+                        }
+                        Button("Search all languages") { vm.lookupSelectedText(term) }
+                    }.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:12))
+                    .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
                 }
             }
         }
+        paragraph("Intensity, register and semantic distance are not scored unless supplied by the dictionary. Compare the definitions before substituting a word.")
+        link("Return to word profile",word.word) { vm.openWord(word) }
     }
 
     @ViewBuilder private var wordEtymologyContents: some View {
