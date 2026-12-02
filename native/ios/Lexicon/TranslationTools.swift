@@ -63,10 +63,16 @@ struct TranslationStudioForm: View {
                     .accessibilityLabel("Word or recorded phrase").accessibilityIdentifier("studio-input")
                 Text("\(session.draft.count) / 512 · exact dictionary entries")
                     .font(.lexiconBody(12)).foregroundStyle(p.mutedForeground)
-                HStack {
-                    Button("Paste") { if let value = UIPasteboard.general.string { changeText(value) } }
-                    Spacer()
-                    Button("Clear") { changeText("") }.disabled(session.draft.isEmpty)
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        pasteButton.fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: 12)
+                        clearButton.fixedSize(horizontal: true, vertical: false)
+                    }
+                    VStack(alignment: .leading) {
+                        pasteButton
+                        clearButton
+                    }
                 }.buttonStyle(.borderless)
                 if session.source.isEmpty {
                     Text("Choose a source language to use the microphone.").font(.lexiconLong(13)).foregroundStyle(p.mutedForeground)
@@ -168,6 +174,16 @@ struct TranslationStudioForm: View {
         }
         .onChange(of: session) { value in if restored { vm.rememberStudioSession(value, for: pageId) } }
         .onChange(of: vm.catalogInfo) { _ in refreshLookup() }
+    }
+
+    private var pasteButton: some View {
+        Button("Paste") {
+            if let value = UIPasteboard.general.string { changeText(value) }
+        }
+    }
+
+    private var clearButton: some View {
+        Button("Clear") { changeText("") }.disabled(session.draft.isEmpty)
     }
 
     private func paper<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {

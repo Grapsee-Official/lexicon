@@ -60,6 +60,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import com.lexicon.data.studioLanguageName
 import com.lexicon.data.studioLanguageCode
 import com.lexicon.data.studioLookup
@@ -169,9 +170,21 @@ internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, in
                 textStyle = androidx.compose.ui.text.TextStyle(fontFamily = LongFontFamily, fontSize = 17.sp, color = ink),
                 label = { Text("Word or recorded phrase") }, minLines = 3, maxLines = 6,
                 supportingText = { Text("${draft.length} / 512 · exact dictionary entries") })
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { clipboard.getText()?.text?.let(::changeText) }) { Text("Paste") }
-                TextButton(onClick = { changeText("") }, enabled = draft.isNotEmpty()) { Text("Clear") }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val paste: @Composable () -> Unit = {
+                    TextButton(onClick = { clipboard.getText()?.text?.let(::changeText) }) { Text("Paste") }
+                }
+                val clear: @Composable () -> Unit = {
+                    TextButton(onClick = { changeText("") }, enabled = draft.isNotEmpty()) { Text("Clear") }
+                }
+                if (maxWidth < 192.dp * LocalDensity.current.fontScale) {
+                    Column { paste(); clear() }
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        paste()
+                        clear()
+                    }
+                }
             }
             if (source.isNotBlank()) InterpreterMicrophone(source, ::changeText)
             else ChildParagraph("Choose a source language to use the microphone.", ink)
@@ -298,7 +311,7 @@ internal fun StudioLanguagePicker(label: String, current: String, languages: Lis
                     OutlinedTextField(query, { query = it }, label = { Text("Search languages") },
                         singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (matches.isEmpty() && !showAutomatic) Text("No matching languages.")
-                    LazyColumn(Modifier.heightIn(max = 240.dp)) {
+                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 240.dp)) {
                         if (showAutomatic) item {
                             TextButton(onClick = { select(""); close() }, modifier = Modifier.fillMaxWidth()) {
                                 Text(if (auto == current) "$auto · Selected" else auto)
