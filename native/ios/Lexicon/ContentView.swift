@@ -5,6 +5,7 @@
 
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject private var vm: LexiconViewModel
@@ -421,6 +422,7 @@ private struct ChildReadingScreen: View {
             return "Translation Result"
         case .languages:
             if page.index == 1 { return "Language Pair Manager" }
+            if page.index == 3 { return "Install a catalogue" }
             return page.index == 2 ? "Offline Library & Downloads" : "Language Explorer"
         case .language: return page.index < 0 ? "Offline Pack Detail" : (catalogLanguage?.name ?? LexiconData.thirtySixLanguages.first { $0.1 == page.key }?.0 ?? (page.key == "en" ? "English" : entries.first { $0.1.code == page.key }?.1.language ?? "Language"))
         case .sources: return "Word sources"
@@ -702,6 +704,7 @@ private struct ChildReadingScreen: View {
         case .languages:
             if page.index == 1 { LanguagePairForm(initialSource:page.sourceCode) }
             else if page.index == 2 { offlinePackContents }
+            else if page.index == 3 { LocalCatalogueInstallForm() }
             else { languagesContent }
         case .language: languageContent
         case .sources: sourcesContent
@@ -1143,18 +1146,19 @@ private struct ChildReadingScreen: View {
         Text("THE OFFLINE CATALOGUE").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
         paragraph("Local resources, kept together in one verified dictionary volume.")
         Text("Integrity and storage").font(.lexiconDisplay(23))
-        if vm.catalogLoading { ProgressView("Reading and checking bundled resources…") }
+        if vm.catalogLoading { ProgressView("Reading and checking catalogue resources…") }
         else if let info {
-            paragraph(info.developmentOnly ? "Development catalog accepted · partial coverage" : "Bundled catalog accepted")
+            paragraph(info.developmentOnly ? "Development catalog accepted · partial coverage" : info.imported ? "Imported catalog accepted" : "Bundled catalog accepted")
             paragraph("\(info.languages.count) languages · \(info.wordCount) entries · \(info.translationCount) translation records")
             paragraph("Shared database: " + ByteCountFormatter.string(fromByteCount:info.fileSizeBytes,countStyle:.file))
         } else { paragraph("No accepted full catalog. Starter resources remain available.") }
         if let free = (try? FileManager.default.attributesOfFileSystem(forPath:NSHomeDirectory()))?[.systemFreeSize] as? NSNumber {
             paragraph("Device free space: " + ByteCountFormatter.string(fromByteCount:free.int64Value,countStyle:.file))
         }
-        Button("Recheck bundled resources") { vm.recheckBundledCatalog() }.buttonStyle(.borderedProminent).disabled(vm.catalogLoading)
+        Button("Recheck catalogue resources") { vm.recheckBundledCatalog() }.buttonStyle(.borderedProminent).disabled(vm.catalogLoading)
         Text("Acquisition and updates").font(.lexiconDisplay(23))
-        paragraph("No remote pack source or transfer queue is configured. The shared catalog arrives with the app; no independent download, pause, cancellation or removal is offered.")
+        paragraph("Install a trusted staged catalogue folder from your device. No remote download source is configured.")
+        Button("Manage local catalogue") { vm.openChild(ChildPage(kind:.languages,index:3)) }.buttonStyle(.bordered).disabled(vm.catalogLoading)
         TextField("Find a language volume",text:$filters.languageQuery).textFieldStyle(.roundedBorder)
         Picker("Show",selection:$filters.offlineAvailabilityFilter) { ForEach(["All languages","Catalog installed","Starter only","Not available"],id:\.self) { Text($0).tag($0) } }.pickerStyle(.menu)
         let query = filters.languageQuery.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -1531,5 +1535,38 @@ private struct ChildEditTemplate: View {
             }.buttonStyle(.borderedProminent).tint(p.primary)
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }.foregroundStyle(p.foreground)
+    }
+}
+
+private struct LocalCatalogueInstallForm: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    @State private var choosing = false
+    @State private var selected: URL?
+    @State private var confirmRestore = false
+    @State private var pickerError = ""
+    var body: some View {
+        let p = lexiconPalette(scheme)
+        VStack(alignment:.leading,spacing:12) {
+            Text("A new dictionary volume").font(.lexiconDisplay(23)).foregroundStyle(p.accent)
+            Text("Choose the folder produced by the Lexicon catalogue staging tool. It must contain catalog.json and lexicon.sqlite. Only select files you trust: a matching SHA-256 checks integrity, not publisher authenticity.").font(.lexiconLong(16))
+            Text("The active dictionary is replaced only after a successful copy and verification. Saved words, notes and study lists are not erased. Entries missing from a different corpus may no longer resolve.").font(.lexiconLong(15))
+            Button(selected == nil ? "Choose catalogue folder" : "Choose a different folder") { choosing = true }.buttonStyle(.bordered).disabled(vm.catalogLoading)
+            if let selected {
+                Text("Folder selected. The catalogue can occupy up to 8 GiB of device storage.").font(.lexiconLong(15))
+                Button("Verify and install local catalogue") { vm.installLocalCatalog(folder:selected);self.selected = nil }.buttonStyle(.borderedProminent).disabled(vm.catalogLoading)
+            }
+            if vm.catalogLoading { ProgressView() }
+            if !pickerError.isEmpty { Text(pickerError).font(.lexiconLong(15)) }
+            if !vm.catalogAcquisitionStatus.isEmpty { Text(vm.catalogAcquisitionStatus).font(.lexiconLong(15)) }
+            if vm.importedCatalogPresent { Button("Remove local catalogue",role:.destructive) { confirmRestore = true }.buttonStyle(.bordered).disabled(vm.catalogLoading) }
+        }.foregroundStyle(p.foreground)
+        .fileImporter(isPresented:$choosing,allowedContentTypes:[.folder]) { result in
+            switch result { case .success(let url):selected = url;pickerError = "";case .failure:pickerError = "Folder could not be opened." }
+        }
+        .confirmationDialog("Return to bundled dictionary?",isPresented:$confirmRestore,titleVisibility:.visible) {
+            Button("Remove catalogue",role:.destructive) { vm.restoreBundledCatalog() }
+            Button("Keep",role:.cancel) { }
+        } message: { Text("The imported database will be removed. Your personal records remain.") }
     }
 }

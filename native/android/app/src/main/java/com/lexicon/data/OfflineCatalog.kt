@@ -1,6 +1,9 @@
 package com.lexicon.data
 
 import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.util.AtomicFile
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.icu.lang.UCharacter
@@ -15,7 +18,7 @@ import java.util.Locale
 data class CatalogLanguage(val code: String, val name: String, val wordCount: Long, val translationCount: Long)
 data class CatalogInfo(val wordCount: Long, val translationCount: Long, val complete: Boolean,
                        val developmentOnly: Boolean, val languages: List<CatalogLanguage>,
-                       val fileSizeBytes: Long = 0, val schemaVersion: Int = 0, val sha256: String = "")
+                       val fileSizeBytes: Long = 0, val schemaVersion: Int = 0, val sha256: String = "", val imported: Boolean = false)
 
 internal class OfflineCatalog private constructor(private val db: SQLiteDatabase, val info: CatalogInfo) : AutoCloseable {
     companion object {
@@ -83,19 +86,166 @@ internal class OfflineCatalog private constructor(private val db: SQLiteDatabase
             }
         }.getOrNull()
 
+        // Local acquisition accepts only an explicitly selected, staged catalogue pair.
+        // Its checksum establishes byte integrity, not publisher authenticity.
+        private const val MAX_CATALOG_BYTES = 8L * 1024 * 1024 * 1024
+        private fun importedRoot(context: Context) = File(context.noBackupFilesDir, "imported-catalog")
+        private fun pointer(root: File) = AtomicFile(File(root, "active"))
+        private fun activeId(root: File): String? = runCatching {
+            pointer(root).openRead().use { stream ->
+                val bytes = ByteArray(40)
+                val n = stream.read(bytes)
+                require(n == 36 && stream.read() == -1)
+                String(bytes,0,n,Charsets.UTF_8).also {
+                    require(it.matches(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")))
+                }
+            }
+        }.getOrNull()
+        fun hasImported(context: Context): Boolean = activeId(importedRoot(context)) != null
+
+        private fun boundedManifest(input: java.io.InputStream): ByteArray = input.use { stream ->
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(4096)
+            while (true) {
+                val n = stream.read(buf)
+                if (n < 0) break
+                require(out.size() + n <= 65536)
+                out.write(buf,0,n)
+            }
+            out.toByteArray()
+        }
+        private fun parseImportManifest(data: ByteArray, allowDevelopment: Boolean): JSONObject {
+            val manifest = JSONObject(String(data, Charsets.UTF_8))
+            require(manifest.getInt("catalog_version") == 2 && manifest.getInt("schema_version") == 2)
+            require(manifest.getString("file") == "lexicon.sqlite")
+            require(allowDevelopment || (!manifest.getBoolean("development_only") && manifest.getBoolean("coverage_gate_passed")))
+            require(manifest.getLong("file_size_bytes") in 1L..MAX_CATALOG_BYTES)
+            require(manifest.getLong("word_count") in 1L..1_000_000_000L && manifest.getLong("translation_count") in 0L..1_000_000_000L)
+            require(manifest.getString("sha256").matches(Regex("[0-9a-f]{64}")))
+            val codes = manifest.getJSONArray("language_codes")
+            require(codes.length() in 1..128)
+            require((0 until codes.length()).map { codes.getString(it).also { code -> require(code.matches(Regex("[a-zA-Z0-9-]{1,32}"))) } }.toSet().size == codes.length())
+            return manifest
+        }
+        private fun verifiedImported(folder: File, allowDevelopment: Boolean, fullCheck: Boolean): OfflineCatalog {
+            val manifest = parseImportManifest(boundedManifest(File(folder,"catalog.json").inputStream()),allowDevelopment)
+            val target = File(folder,"lexicon.sqlite")
+            require(target.isFile && target.length() == manifest.getLong("file_size_bytes") && sha(target) == manifest.getString("sha256"))
+            val database = SQLiteDatabase.openDatabase(target.absolutePath,null,SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
+            try {
+                if (fullCheck) {
+                    val required = setOf("words","translations","word_sources","word_lookup","catalog_languages","catalog_word_languages","catalog_language_registry","catalog_metadata")
+                    val ordinary = mutableSetOf<String>()
+                    var fts = false
+                    database.rawQuery("SELECT type,name,sql FROM sqlite_master WHERE type IN ('table','view','trigger')",null).use { rows ->
+                        require(rows.count <= 128)
+                        while (rows.moveToNext()) {
+                            require(rows.getString(0) == "table")
+                            val name = rows.getString(1)
+                            val sql = rows.getString(2).orEmpty().trim().lowercase(Locale.ROOT)
+                            if (name == "words_fts") {
+                                require(sql.startsWith("create virtual table") && Regex("\\busing\\s+fts4\\s*\\(").containsMatchIn(sql))
+                                fts = true
+                            } else {
+                                require(sql.startsWith("create table"))
+                                ordinary.add(name)
+                            }
+                        }
+                    }
+                    require(ordinary.containsAll(required) && fts)
+                    database.rawQuery("PRAGMA quick_check(1)",null).use { require(it.moveToFirst() && it.getString(0) == "ok") }
+                    fun count(table: String): Long = database.rawQuery("SELECT count(*) FROM " + table,null).use { require(it.moveToFirst());it.getLong(0) }
+                    require(count("words") == manifest.getLong("word_count") &&
+                        count("translations") == manifest.getLong("translation_count") &&
+                        count("word_lookup") == manifest.getLong("word_count") &&
+                        count("catalog_word_languages") == manifest.getLong("word_count"))
+                    database.rawQuery("PRAGMA foreign_key_check",null).use { require(!it.moveToFirst()) }
+                }
+                return OfflineCatalog(database,readInfo(database,manifest).copy(imported = true))
+            } catch (error: Throwable) { database.close();throw error }
+        }
+        fun openPreferred(context: Context, allowDevelopment: Boolean): OfflineCatalog? {
+            val root = importedRoot(context)
+            val local = activeId(root)?.let { id -> runCatching { verifiedImported(File(root,id),allowDevelopment,false) }.getOrNull() }
+            return local ?: openBundled(context,allowDevelopment)
+        }
+        fun installLocal(context: Context, tree: Uri, allowDevelopment: Boolean): OfflineCatalog {
+            val resolver = context.contentResolver
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree))
+            val files = mutableMapOf<String,Uri>()
+            resolver.query(children,arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE),null,null,null)?.use { rows ->
+                require(rows.count <= 4096)
+                while (rows.moveToNext()) {
+                    val name = rows.getString(1)
+                    if (name == "catalog.json" || name == "lexicon.sqlite") {
+                        require(rows.getString(2) != DocumentsContract.Document.MIME_TYPE_DIR && name !in files)
+                        files[name] = DocumentsContract.buildDocumentUriUsingTree(tree,rows.getString(0))
+                    }
+                }
+            } ?: error("Folder unavailable")
+            val manifestBytes = boundedManifest(resolver.openInputStream(files["catalog.json"] ?: error("Missing catalogue manifest")) ?: error("Manifest unavailable"))
+            val manifest = parseImportManifest(manifestBytes,allowDevelopment)
+            val size = manifest.getLong("file_size_bytes")
+            val root = importedRoot(context)
+            require(root.isDirectory || root.mkdirs())
+            require(root.usableSpace > size + 16L*1024*1024)
+            val id = java.util.UUID.randomUUID().toString()
+            val folder = File(root,id)
+            require(folder.mkdir())
+            var opened: OfflineCatalog? = null
+            var committed = false
+            try {
+                val source = resolver.openInputStream(files["lexicon.sqlite"] ?: error("Missing catalogue database")) ?: error("Database unavailable")
+                source.use { input ->
+                    FileOutputStream(File(folder,"lexicon.sqlite")).use { output ->
+                        val buf = ByteArray(128*1024)
+                        var copied = 0L
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            copied += n
+                            require(copied <= size)
+                            output.write(buf,0,n)
+                        }
+                        require(copied == size)
+                        output.fd.sync()
+                    }
+                }
+                FileOutputStream(File(folder,"catalog.json")).use { it.write(manifestBytes);it.fd.sync() }
+                val verified = verifiedImported(folder,allowDevelopment,true)
+                opened = verified
+                val atomic = pointer(root)
+                val output = atomic.startWrite()
+                try { output.write(id.toByteArray(Charsets.UTF_8));atomic.finishWrite(output) }
+                catch (error: Throwable) { atomic.failWrite(output);throw error }
+                committed = true
+                return verified
+            } finally {
+                if (!committed) { opened?.close();folder.deleteRecursively() }
+            }
+        }
+        // Called after the replacement handle is published and the former handle closed.
+        fun pruneImported(context: Context) {
+            val root = importedRoot(context)
+            val active = activeId(root)
+            root.listFiles()?.filter { it.isDirectory && it.name.matches(Regex("[0-9a-f-]{36}")) && it.name != active }
+                ?.forEach { it.deleteRecursively() }
+        }
+        fun forgetImported(context: Context) { pointer(importedRoot(context)).delete() }
+
         private fun readInfo(database: SQLiteDatabase, manifest: JSONObject): CatalogInfo {
             val metadata = mutableMapOf<String, String>()
             database.rawQuery("SELECT key,value FROM catalog_metadata", null).use { c ->
-                while (c.moveToNext()) metadata[c.getString(0)] = c.getString(1)
+                while (c.moveToNext()) { require(metadata.size < 64 && c.getString(0) !in metadata);metadata[c.getString(0)] = c.getString(1) }
             }
             require(metadata["catalog_version"] == "2" && metadata["schema_version"] == "2")
             val languages = mutableListOf<CatalogLanguage>()
             database.rawQuery("SELECT code,name,word_count,translation_count FROM catalog_languages ORDER BY name,code", null).use { c ->
-                while (c.moveToNext()) languages += CatalogLanguage(c.getString(0), c.getString(1), c.getLong(2), c.getLong(3))
+                while (c.moveToNext()) { require(languages.size < 128);languages += CatalogLanguage(c.getString(0), c.getString(1), c.getLong(2), c.getLong(3)) }
             }
             val words = manifest.getLong("word_count")
             val translations = manifest.getLong("translation_count")
-            require(words > 0 && languages.sumOf { it.wordCount } == words && languages.sumOf { it.translationCount } == translations)
+            require(words in 1L..1_000_000_000L && translations in 0L..1_000_000_000L && languages.map { it.code }.toSet().size == languages.size && languages.all { it.wordCount in 1L..1_000_000_000L && it.translationCount in 0L..1_000_000_000L } && languages.sumOf { it.wordCount } == words && languages.sumOf { it.translationCount } == translations)
             require(metadata["word_count"] == words.toString() && metadata["translation_count"] == translations.toString())
             require(metadata["coverage_gate_passed"] == manifest.getBoolean("coverage_gate_passed").toString())
             require(metadata["development_only"] == manifest.getBoolean("development_only").toString())

@@ -833,6 +833,7 @@ internal fun VocabularyRevisionForm(vm:LexiconViewModel,page:ChildPage,ink:Color
         StudioLanguagePicker("Language",languageName ?: "Choose language",languages,"",ink,accent){language=it;reset()}
         OutlinedTextField(field,{value->
             if(value.text.length<=DRAFT_LIMIT){
+                if(value.text!=field.text) undo = emptyList()
                 if(value.text!=field.text || value.selection!=field.selection) reset()
                 field=value
             }else status="Choose a passage of up to 16,000 text units."

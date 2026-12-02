@@ -87,6 +87,8 @@ data class LexiconUiState(
     val isOfflinePackReady: Boolean = true,
     val catalogInfo: CatalogInfo? = null,
     val catalogLoading: Boolean = false,
+    val importedCatalogPresent: Boolean = false,
+    val catalogAcquisitionStatus: String = "",
     val conversation: ConversationSession = ConversationSession(),
     val scanDrafts: List<ScanDraft> = emptyList(),
     val manuscripts: List<TranslationManuscript> = emptyList(),
@@ -219,7 +221,8 @@ class LexiconViewModel : ViewModel() {
     private fun loadBundledCatalog(context: Context) {
         _uiState.update { it.copy(catalogLoading = true) }
         viewModelScope.launch(Dispatchers.IO) {
-            val opened = OfflineCatalog.openBundled(context, allowDevelopment = BuildConfig.DEBUG)
+            val opened = OfflineCatalog.openPreferred(context, allowDevelopment = BuildConfig.DEBUG)
+            val localPresent = OfflineCatalog.hasImported(context)
             var published = false
             try {
                 if (!isActive) return@launch
@@ -227,11 +230,47 @@ class LexiconViewModel : ViewModel() {
                     catalog?.close()
                     catalog = opened
                     published = true
-                    _uiState.update { it.copy(catalogInfo = opened?.info, catalogLoading = false) }
+                    _uiState.update { it.copy(catalogInfo = opened?.info, catalogLoading = false, importedCatalogPresent = localPresent) }
                 }
             } finally {
                 if (!published) opened?.close()
             }
+        }
+    }
+
+    fun installLocalCatalog(context: Context, folder: android.net.Uri) {
+        if (_uiState.value.catalogLoading) return
+        val app = context.applicationContext
+        _uiState.update { it.copy(catalogLoading = true,catalogAcquisitionStatus = "Copying and verifying the selected catalogue…") }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { OfflineCatalog.installLocal(app,folder,BuildConfig.DEBUG) } }
+            val opened = result.getOrNull()
+            if (opened != null) {
+                catalog?.close()
+                catalog = opened
+                _uiState.update { it.copy(catalogInfo = opened.info, catalogLoading = false, importedCatalogPresent = true,catalogAcquisitionStatus = "Local catalogue installed.") }
+                withContext(Dispatchers.IO) { OfflineCatalog.pruneImported(app) }
+            } else {
+                _uiState.update { it.copy(catalogLoading = false,catalogAcquisitionStatus = "Installation failed. Check the staged files, coverage, checksum and free storage. Your existing dictionary is unchanged.") }
+            }
+        }
+    }
+    fun restoreBundledCatalog(context: Context) {
+        if (_uiState.value.catalogLoading) return
+        val app = context.applicationContext
+        _uiState.update { it.copy(catalogLoading = true,catalogAcquisitionStatus = "Restoring bundled resources…") }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching {
+                val bundled = OfflineCatalog.openBundled(app,BuildConfig.DEBUG)
+                try { OfflineCatalog.forgetImported(app);bundled } catch (error: Throwable) { bundled?.close();throw error }
+            } }
+            if (result.isSuccess) {
+                catalog?.close()
+                catalog = result.getOrNull()
+                _uiState.update { it.copy(catalogInfo = catalog?.info,catalogLoading = false,importedCatalogPresent = false,
+                    catalogAcquisitionStatus = if (catalog != null) "Bundled catalogue restored." else "Imported catalogue removed. Starter resources remain.") }
+                withContext(Dispatchers.IO) { OfflineCatalog.pruneImported(app) }
+            } else _uiState.update { it.copy(catalogLoading = false,catalogAcquisitionStatus = "Unable to restore bundled resources.") }
         }
     }
 

@@ -193,6 +193,8 @@ final class LexiconViewModel: ObservableObject {
     @Published var isOfflinePackReady: Bool = true
     @Published private(set) var catalogInfo: CatalogInfo? = nil
     @Published private(set) var catalogLoading = true
+    @Published private(set) var importedCatalogPresent = false
+    @Published private(set) var catalogAcquisitionStatus = ""
     private var catalog: OfflineCatalog?
     @Published var isLoading: Bool = false
     @Published var errorBanner: String? = nil
@@ -259,12 +261,68 @@ final class LexiconViewModel: ObservableObject {
         #endif
         Task { [weak self] in
             let opened = await Task.detached(priority: .utility) {
-                OfflineCatalog.openBundled(allowDevelopment: allowDevelopment)
+                OfflineCatalog.openPreferred(allowDevelopment: allowDevelopment)
             }.value
             guard let self else { return }
             self.catalog = opened
             self.catalogInfo = opened?.info
+            self.importedCatalogPresent = OfflineCatalog.hasImported()
             self.catalogLoading = false
+        }
+    }
+
+    func installLocalCatalog(folder: URL) {
+        guard !catalogLoading else { return }
+        catalogLoading = true
+        catalogAcquisitionStatus = "Copying and verifying the selected catalogue…"
+        #if DEBUG
+        let allowDevelopment = true
+        #else
+        let allowDevelopment = false
+        #endif
+        Task {
+            let opened = await Task.detached(priority:.utility) {
+                try? OfflineCatalog.installLocal(folder:folder,allowDevelopment:allowDevelopment)
+            }.value
+            if let opened {
+                catalog = opened
+                catalogInfo = opened.info
+                importedCatalogPresent = true
+                catalogAcquisitionStatus = "Local catalogue installed."
+                catalogLoading = false
+                await Task.detached(priority:.utility) { OfflineCatalog.pruneImported() }.value
+            } else {
+                catalogLoading = false
+                catalogAcquisitionStatus = "Installation failed. Check the staged files, coverage, checksum and free storage. Your existing dictionary is unchanged."
+            }
+        }
+    }
+    func restoreBundledCatalog() {
+        guard !catalogLoading else { return }
+        catalogLoading = true
+        catalogAcquisitionStatus = "Restoring bundled resources…"
+        #if DEBUG
+        let allowDevelopment = true
+        #else
+        let allowDevelopment = false
+        #endif
+        Task {
+            let result = await Task.detached(priority:.utility) { () -> (Bool,OfflineCatalog?) in
+                let bundled = OfflineCatalog.openBundled(allowDevelopment:allowDevelopment)
+                do { try OfflineCatalog.forgetImported();return (true,bundled) }
+                catch { return (false,nil) }
+            }.value
+            if result.0 {
+                catalog = result.1
+                catalogInfo = result.1?.info
+                importedCatalogPresent = false
+                catalogAcquisitionStatus = result.1 == nil ? "Imported catalogue removed. Starter resources remain." : "Bundled catalogue restored."
+                catalogLoading = false
+                await Task.detached(priority:.utility) { OfflineCatalog.pruneImported() }.value
+            } else {
+                catalogLoading = false
+                catalogAcquisitionStatus = "Unable to restore bundled resources."
+            }
         }
     }
 

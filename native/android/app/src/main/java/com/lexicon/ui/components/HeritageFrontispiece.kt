@@ -777,7 +777,8 @@ private val engravingScenes = mapOf(
     106 to EngravingScene("d",listOf(EngravingPlacement("cardPacket",343f,18f,234f,219f),EngravingPlacement("calendar",70f,17f,229f,225f))),
     107 to EngravingScene("d",listOf(EngravingPlacement("folio",78f,28f,266f,211f),EngravingPlacement("quill",360f,8f,121f,222f),EngravingPlacement("bookmarkRibbon",493f,25f,100f,202f))),
     108 to EngravingScene("w",listOf(EngravingPlacement("bookIndex",78f,18f,243f,224f),EngravingPlacement("globe",351f,19f,208f,218f),EngravingPlacement("compass",534f,121f,88f,88f))),
-    109 to EngravingScene("d",listOf(EngravingPlacement("quotationSlip",57f,35f,259f,208f),EngravingPlacement("botanicalTwin",344f,7f,193f,235f),EngravingPlacement("quill",527f,10f,86f,191f)))
+    109 to EngravingScene("d",listOf(EngravingPlacement("quotationSlip",57f,35f,259f,208f),EngravingPlacement("botanicalTwin",344f,7f,193f,235f),EngravingPlacement("quill",527f,10f,86f,191f))),
+    110 to EngravingScene("d",listOf(EngravingPlacement("bookIndex",65f,13f,233f,229f),EngravingPlacement("ledger",307f,30f,217f,211f),EngravingPlacement("libraryStamp",512f,132f,102f,106f)))
 )
 private val engravingDay = mapOf("ink" to Color(0xFF554937), "paper" to Color(0xFFE8D9B7), "light" to Color(0xFFF6EDD4), "shade" to Color(0xFFD2C5A8), "leather" to Color(0xFF7D5D4B), "wood" to Color(0xFFAA8259), "sage" to Color(0xFF87977A), "leaf" to Color(0xFF536C51), "gold" to Color(0xFFB99A65), "rose" to Color(0xFFB87567), "sky" to Color(0xFFA6B9B7), "stone" to Color(0xFFC2AC88), "muted" to Color(0xFF8D806A), "flame" to Color(0xFFE1BD77))
 private val engravingNight = mapOf("ink" to Color(0xFF978D7B), "paper" to Color(0xFF726C61), "light" to Color(0xFFD5C69D), "shade" to Color(0xFF253443), "leather" to Color(0xFF513F43), "wood" to Color(0xFF665345), "sage" to Color(0xFF445D53), "leaf" to Color(0xFF6F8C76), "gold" to Color(0xFFBE9A5B), "rose" to Color(0xFF8B5E59), "sky" to Color(0xFF384E62), "stone" to Color(0xFF746E67), "muted" to Color(0xFF6F7774), "flame" to Color(0xFFE9BF76))
@@ -789,7 +790,7 @@ internal fun heritageScene(page: ChildPage): Int = when (page.kind) {
     ChildKind.WRITING_STUDIO -> when (page.index) { 1 -> 16; 2 -> 17; 3 -> 18; 4 -> 19; 5 -> 20; 6 -> 21; 7 -> 109; else -> 14 }
     ChildKind.DRAFT_EDITOR -> if(page.index == 1) 107 else 15
     ChildKind.READING_LIBRARY -> when (page.index) { 1 -> 23; 2 -> 24; 3 -> 25; 4 -> 26; 5 -> 27; 6 -> 28; 7 -> 29; else -> 22 }
-    ChildKind.LANGUAGES -> when (page.index) { 1 -> 32; 2 -> 34; else -> 30 }
+    ChildKind.LANGUAGES -> when (page.index) { 1 -> 32; 2 -> 34; 3 -> 110; else -> 30 }
     ChildKind.LANGUAGE -> if (page.index < 0) 33 else if(page.index > 0) 108 else 31
     ChildKind.WORD_ACTIONS -> when (page.index) { 1 -> 35; 2 -> 38; 3 -> 39; 4 -> 40; 5 -> 41; else -> 74 }
     ChildKind.IDIOM -> if (page.key.isBlank()) 36 else 37

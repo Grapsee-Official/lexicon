@@ -56,6 +56,8 @@ import com.lexicon.ui.theme.OldWoodGold
 import com.lexicon.ui.theme.BrandGreen
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
@@ -318,6 +320,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.LANGUAGES -> when (page.index) {
             1 -> "Language Pair Manager"
             2 -> "Offline Library & Downloads"
+            3 -> "Install a catalogue"
             else -> "Language Explorer"
         }
         ChildKind.LANGUAGE -> if (page.index < 0) "Offline Pack Detail" else catalogLanguage?.name ?: LexiconData.thirtySixLanguages.firstOrNull { it.second == page.key }?.first ?: if (page.key == "en") "English" else entries.firstOrNull { it.second.code == page.key }?.second?.language ?: "Language"
@@ -1067,7 +1070,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     sources.forEach { source -> item { row("Copy source link", source, false) { clipboard.setText(AnnotatedString(source)) } } }
                 }
             }
-            ChildKind.LANGUAGES -> if (page.index == 2) {
+            ChildKind.LANGUAGES -> if (page.index == 3) {
+                item { LocalCatalogueInstallForm(vm,ink,accent) }
+            } else if (page.index == 2) {
                 val info = state.catalogInfo
                 val names = (info?.languages.orEmpty().map { it.code to it.name } + listOf("en" to "English") +
                     LexiconData.thirtySixLanguages.map { it.second to it.first }).distinctBy { it.first }.sortedBy { it.second }
@@ -1081,16 +1086,17 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                         Text("Integrity and storage",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
                         if (state.catalogLoading) {
                             androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
-                            ChildParagraph("Reading and checking bundled resources…",ink)
+                            ChildParagraph("Reading and checking catalogue resources…",ink)
                         } else if (info != null) {
-                            ChildParagraph(if (info.developmentOnly) "Development catalog accepted · partial coverage" else "Bundled catalog accepted",ink)
+                            ChildParagraph(if (info.developmentOnly) "Development catalog accepted · partial coverage" else if (info.imported) "Imported catalog accepted" else "Bundled catalog accepted",ink)
                             ChildParagraph(info.languages.size.toString() + " languages · " + info.wordCount + " entries · " + info.translationCount + " translation records",ink)
                             ChildParagraph("Shared database: " + android.text.format.Formatter.formatFileSize(context,info.fileSizeBytes),ink)
                         } else ChildParagraph("No accepted full catalog. Starter resources remain available.",ink)
                         ChildParagraph("Device free space: " + android.text.format.Formatter.formatFileSize(context,context.filesDir.usableSpace),ink)
-                        Button(enabled = !state.catalogLoading,onClick = { vm.recheckBundledCatalog(context) },modifier = Modifier.fillMaxWidth()) { Text("Recheck bundled resources") }
+                        Button(enabled = !state.catalogLoading,onClick = { vm.recheckBundledCatalog(context) },modifier = Modifier.fillMaxWidth()) { Text("Recheck catalogue resources") }
                         Text("Acquisition and updates",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
-                        ChildParagraph("No remote pack source or transfer queue is configured. The shared catalog arrives with the app; no independent download, pause, cancellation or removal is offered.",ink)
+                        ChildParagraph("Install a trusted staged catalogue folder from your device. No remote download source is configured.",ink)
+                        Button(enabled = !state.catalogLoading,onClick = { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 3)) },modifier = Modifier.fillMaxWidth()) { Text("Manage local catalogue") }
                         OutlinedTextField(languageQuery,{ languageQuery = it.take(100) },label = { Text("Find a language volume") },singleLine = true,modifier = Modifier.fillMaxWidth())
                         StudioLanguagePicker("Show",offlineAvailabilityFilter,listOf("All languages","Catalog installed","Starter only","Not available").map { StudioLanguage(it,it) },"",ink,accent) { offlineAvailabilityFilter = it }
                     }
@@ -1289,4 +1295,29 @@ private fun ChildEditor(initialTitle: String, initialBody: String, onSave: (Stri
             label = { Text("Your note") }, minLines = 7, textStyle = TextStyle(fontFamily = LongFontFamily, fontSize = 16.sp))
         Button(onClick = { onSave(title, body) }, enabled = title.isNotBlank(), modifier = Modifier.testTag("child-editor-save")) { Text("Save note") }
     }
+}
+
+@Composable
+private fun LocalCatalogueInstallForm(vm: LexiconViewModel,ink: Color,accent: Color) {
+    val context = LocalContext.current
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    var selected by remember { mutableStateOf<android.net.Uri?>(null) }
+    var confirmRestore by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { selected = it }
+    Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("A new dictionary volume",fontFamily = DisplayFontFamily,fontSize = 23.sp,color = accent)
+        ChildParagraph("Choose the folder produced by the Lexicon catalogue staging tool. It must contain catalog.json and lexicon.sqlite. Only select files you trust: a matching SHA-256 checks integrity, not publisher authenticity.",ink)
+        ChildParagraph("The active dictionary is replaced only after a successful copy and verification. Saved words, notes and study lists are not erased. Entries missing from a different corpus may no longer resolve.",ink)
+        OutlinedButton(enabled = !state.catalogLoading,onClick = { picker.launch(null) },modifier = Modifier.fillMaxWidth()) { Text(if(selected == null) "Choose catalogue folder" else "Choose a different folder") }
+        if (selected != null) {
+            ChildParagraph("Folder selected. The catalogue can occupy up to 8 GiB of device storage.",ink)
+            Button(enabled = !state.catalogLoading,onClick = { selected?.let { vm.installLocalCatalog(context,it);selected = null } },modifier = Modifier.fillMaxWidth()) { Text("Verify and install local catalogue") }
+        }
+        if (state.catalogLoading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (state.catalogAcquisitionStatus.isNotEmpty()) ChildParagraph(state.catalogAcquisitionStatus,ink)
+        if (state.importedCatalogPresent) {
+            OutlinedButton(enabled = !state.catalogLoading,onClick = { confirmRestore = true },modifier = Modifier.fillMaxWidth()) { Text("Remove local catalogue") }
+        }
+    }
+    if (confirmRestore) AlertDialog(onDismissRequest = { confirmRestore = false },title = { Text("Return to bundled dictionary?") },text = { Text("The imported database will be removed. Your personal records remain.") },confirmButton = { TextButton(onClick = { confirmRestore = false;vm.restoreBundledCatalog(context) }) { Text("Remove catalogue") } },dismissButton = { TextButton(onClick = { confirmRestore = false }) { Text("Keep") } })
 }

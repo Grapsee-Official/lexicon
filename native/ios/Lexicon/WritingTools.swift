@@ -945,8 +945,8 @@ struct VocabularyRevisionForm:View {
     }
     private var p:LexiconPalette {lexiconPalette(scheme)}
     private var languages:[StudioLanguage] {
-        let all=(vm.catalogInfo?.languages.map{StudioLanguage(code:$0.code,name:$0.name)} ?? [])+
-            [StudioLanguage(code:"en",name:"English")]+LexiconData.thirtySixLanguages.map{StudioLanguage(code:$0.1,name:$0.0)}
+        let all = (vm.catalogInfo?.languages.map{StudioLanguage(code:$0.code,name:$0.name)} ?? []) +
+            [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map{StudioLanguage(code:$0.1,name:$0.0)}
         var seen=Set<String>()
         return all.filter{seen.insert($0.code).inserted}.sorted{$0.name < $1.name}
     }
@@ -984,7 +984,7 @@ struct VocabularyRevisionForm:View {
                 ForEach(languages){Text($0.name).tag($0.code)}
             }.pickerStyle(.menu)
             ScanManuscriptEditor(text:Binding(get:{session.text},set:{value in
-                if value != session.text {session.text=boundedEditorText(value,limit:16000);reset()}
+                if value != session.text {session.undo.removeAll();session.text=boundedEditorText(value,limit:16000);reset()}
             }),selection:Binding(get:{session.selection},set:{range in
                 if range != session.selection {session.selection=range;reset()}
             }),ink:UIColor(p.foreground),maxTextUnits:16000,editorLabel:"Working passage",allowsAutocorrection:true).frame(minHeight:220)

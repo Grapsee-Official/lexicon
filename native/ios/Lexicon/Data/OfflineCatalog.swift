@@ -20,6 +20,7 @@ struct CatalogInfo: Hashable {
     var fileSizeBytes: Int64 = 0
     var schemaVersion: Int = 0
     var sha256: String = ""
+    var imported: Bool = false
 }
 
 struct CatalogManifest: Decodable {
@@ -83,7 +84,7 @@ final class OfflineCatalog: @unchecked Sendable {
 
     /// File bytes must have been verified by the caller. Exposed internally
     /// so the real SQL reader can be exercised on a host SQLite fixture.
-    static func openVerified(file: URL, manifest: CatalogManifest, allowDevelopment: Bool) -> OfflineCatalog? {
+    static func openVerified(file: URL, manifest: CatalogManifest, allowDevelopment: Bool, imported: Bool = false, fullCheck: Bool = false) -> OfflineCatalog? {
         guard manifest.catalogVersion == 2, manifest.schemaVersion == 2,
               manifest.file == "lexicon.sqlite",
               manifest.fileSizeBytes > 0,
@@ -96,13 +97,30 @@ final class OfflineCatalog: @unchecked Sendable {
             if let pointer { sqlite3_close(pointer) }
             return nil
         }
-        let metadataRows = query(db, "SELECT key,value FROM catalog_metadata", []) { (text($0, 0), text($0, 1)) }
+        if fullCheck {
+            let schema = query(db,"SELECT type,name,sql FROM sqlite_master WHERE type IN ('table','view','trigger') LIMIT 129",[]) { (text($0,0),text($0,1),text($0,2).lowercased()) }
+            let required: Set<String> = ["words","translations","word_sources","word_lookup","catalog_languages","catalog_word_languages","catalog_language_registry","catalog_metadata"]
+            let regular = Set(schema.filter { $0.0 == "table" && $0.2.hasPrefix("create table") }.map { $0.1 })
+            let fts = schema.contains { $0.0 == "table" && $0.1 == "words_fts" && $0.2.hasPrefix("create virtual table") && $0.2.range(of:"using\\s+fts4\\s*\\(",options:.regularExpression) != nil }
+            let count = { (table: String) -> Int64? in query(db,"SELECT count(*) FROM " + table,[]) { sqlite3_column_int64($0,0) }.first }
+            guard schema.count <= 128, required.isSubset(of:regular), fts,
+                  schema.allSatisfy({ $0.0 == "table" && (regular.contains($0.1) || $0.1 == "words_fts") }),
+                  query(db,"PRAGMA quick_check(1)",[]) { text($0,0) } == ["ok"],
+                  count("words") == Int64(manifest.wordCount), count("translations") == Int64(manifest.translationCount),
+                  count("word_lookup") == Int64(manifest.wordCount),count("catalog_word_languages") == Int64(manifest.wordCount),
+                  query(db,"PRAGMA foreign_key_check",[]) { text($0,0) }.isEmpty else { sqlite3_close(db);return nil }
+        }
+        let metadataRows = query(db, "SELECT key,value FROM catalog_metadata LIMIT 65", []) { (text($0, 0), text($0, 1)) }
+        guard metadataRows.count <= 64,Set(metadataRows.map { $0.0 }).count == metadataRows.count else { sqlite3_close(db);return nil }
         let metadata = Dictionary(uniqueKeysWithValues: metadataRows)
-        let languages = query(db, "SELECT code,name,word_count,translation_count FROM catalog_languages ORDER BY name,code", []) {
+        let languages = query(db, "SELECT code,name,word_count,translation_count FROM catalog_languages ORDER BY name,code LIMIT 129", []) {
             CatalogLanguage(code: text($0, 0), name: text($0, 1), wordCount: Int(sqlite3_column_int64($0, 2)), translationCount: Int(sqlite3_column_int64($0, 3)))
         }
         guard metadata["catalog_version"] == "2", metadata["schema_version"] == "2",
-              manifest.wordCount > 0, metadata["word_count"] == String(manifest.wordCount),
+              (1...1_000_000_000).contains(manifest.wordCount),(0...1_000_000_000).contains(manifest.translationCount),
+              (1...128).contains(languages.count),Set(languages.map(\.code)).count == languages.count,
+              languages.allSatisfy({ (1...1_000_000_000).contains($0.wordCount) && (0...1_000_000_000).contains($0.translationCount) }),
+              metadata["word_count"] == String(manifest.wordCount),
               metadata["translation_count"] == String(manifest.translationCount),
               metadata["coverage_gate_passed"] == String(manifest.coverageGatePassed),
               metadata["development_only"] == String(manifest.developmentOnly),
@@ -115,7 +133,112 @@ final class OfflineCatalog: @unchecked Sendable {
         return OfflineCatalog(db: db, info: CatalogInfo(wordCount: manifest.wordCount,
             translationCount: manifest.translationCount, complete: manifest.coverageGatePassed,
             developmentOnly: manifest.developmentOnly, languages: languages, fileSizeBytes: manifest.fileSizeBytes,
-            schemaVersion: manifest.schemaVersion, sha256: manifest.sha256))
+            schemaVersion: manifest.schemaVersion, sha256: manifest.sha256, imported: imported))
+    }
+
+    // Only user-selected, trusted staged catalogue folders are accepted.
+    // A matching digest verifies integrity, not the origin of the corpus.
+    private static let maxCatalogBytes: Int64 = 8 * 1024 * 1024 * 1024
+    private static func importedRoot() throws -> URL {
+        var root = try FileManager.default.url(for:.applicationSupportDirectory,in:.userDomainMask,appropriateFor:nil,create:true)
+            .appendingPathComponent("ImportedCatalogue",isDirectory:true)
+        try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try root.setResourceValues(values)
+        return root
+    }
+    private static func activeId(_ root: URL) -> String? {
+        guard let data = try? boundedManifest(root.appendingPathComponent("active")),
+              let id = String(data:data,encoding:.utf8),UUID(uuidString:id) != nil else { return nil }
+        return id
+    }
+    static func hasImported() -> Bool {
+        guard let root = try? importedRoot() else { return false }
+        return activeId(root) != nil
+    }
+    private static func boundedManifest(_ url: URL) throws -> Data {
+        let handle = try FileHandle(forReadingFrom:url)
+        defer { try? handle.close() }
+        var data = Data()
+        while let chunk = try handle.read(upToCount:4096),!chunk.isEmpty {
+            guard data.count + chunk.count <= 65536 else { throw CocoaError(.fileReadCorruptFile) }
+            data.append(chunk)
+        }
+        return data
+    }
+    private static func parseImportManifest(_ data: Data,allowDevelopment: Bool) throws -> CatalogManifest {
+        let m = try JSONDecoder().decode(CatalogManifest.self,from:data)
+        guard m.catalogVersion == 2,m.schemaVersion == 2,m.file == "lexicon.sqlite",
+              (1...maxCatalogBytes).contains(m.fileSizeBytes),
+              (1...1_000_000_000).contains(m.wordCount),(0...1_000_000_000).contains(m.translationCount),
+              m.sha256.range(of:"^[0-9a-f]{64}$",options:.regularExpression) != nil,
+              (1...128).contains(m.languageCodes.count),Set(m.languageCodes).count == m.languageCodes.count,
+              m.languageCodes.allSatisfy({ $0.range(of:"^[A-Za-z0-9-]{1,32}$",options:.regularExpression) != nil }),
+              allowDevelopment || (!m.developmentOnly && m.coverageGatePassed) else { throw CocoaError(.fileReadCorruptFile) }
+        return m
+    }
+    private static func verifiedImported(_ folder: URL,allowDevelopment: Bool,fullCheck: Bool) throws -> OfflineCatalog {
+        let manifest = try parseImportManifest(boundedManifest(folder.appendingPathComponent("catalog.json")),allowDevelopment:allowDevelopment)
+        let file = folder.appendingPathComponent("lexicon.sqlite")
+        #if canImport(CryptoKit)
+        guard digest(file) == manifest.sha256,
+              let catalog = openVerified(file:file,manifest:manifest,allowDevelopment:allowDevelopment,imported:true,fullCheck:fullCheck) else { throw CocoaError(.fileReadCorruptFile) }
+        return catalog
+        #else
+        throw CocoaError(.featureUnsupported)
+        #endif
+    }
+    static func openPreferred(allowDevelopment: Bool) -> OfflineCatalog? {
+        if let root = try? importedRoot(),let id = activeId(root),
+           let catalog = try? verifiedImported(root.appendingPathComponent(id,isDirectory:true),allowDevelopment:allowDevelopment,fullCheck:false) { return catalog }
+        return openBundled(allowDevelopment:allowDevelopment)
+    }
+    static func installLocal(folder source: URL,allowDevelopment: Bool) throws -> OfflineCatalog {
+        let accessed = source.startAccessingSecurityScopedResource()
+        defer { if accessed { source.stopAccessingSecurityScopedResource() } }
+        let data = try boundedManifest(source.appendingPathComponent("catalog.json"))
+        let manifest = try parseImportManifest(data,allowDevelopment:allowDevelopment)
+        let root = try importedRoot()
+        let free = (try FileManager.default.attributesOfFileSystem(forPath:root.path))[.systemFreeSize] as? NSNumber
+        guard let free,free.int64Value > manifest.fileSizeBytes + 16*1024*1024 else { throw CocoaError(.fileWriteOutOfSpace) }
+        let id = UUID().uuidString.lowercased()
+        let folder = root.appendingPathComponent(id,isDirectory:true)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:false)
+        var committed = false
+        defer { if !committed { try? FileManager.default.removeItem(at:folder) } }
+        let target = folder.appendingPathComponent("lexicon.sqlite")
+        guard FileManager.default.createFile(atPath:target.path,contents:nil) else { throw CocoaError(.fileWriteUnknown) }
+        do {
+            let input = try FileHandle(forReadingFrom:source.appendingPathComponent("lexicon.sqlite"))
+            defer { try? input.close() }
+            let output = try FileHandle(forWritingTo:target)
+            defer { try? output.close() }
+            var copied: Int64 = 0
+            while let chunk = try input.read(upToCount:128*1024),!chunk.isEmpty {
+                copied += Int64(chunk.count)
+                guard copied <= manifest.fileSizeBytes else { throw CocoaError(.fileReadCorruptFile) }
+                try output.write(contentsOf:chunk)
+            }
+            guard copied == manifest.fileSizeBytes else { throw CocoaError(.fileReadCorruptFile) }
+            try output.synchronize()
+        }
+        try data.write(to:folder.appendingPathComponent("catalog.json"),options:.atomic)
+        let catalog = try verifiedImported(folder,allowDevelopment:allowDevelopment,fullCheck:true)
+        try Data(id.utf8).write(to:root.appendingPathComponent("active"),options:.atomic)
+        committed = true
+        return catalog
+    }
+    static func forgetImported() throws {
+        let pointer = try importedRoot().appendingPathComponent("active")
+        if FileManager.default.fileExists(atPath:pointer.path) { try FileManager.default.removeItem(at:pointer) }
+    }
+    static func pruneImported() {
+        guard let root = try? importedRoot(),let children = try? FileManager.default.contentsOfDirectory(at:root,includingPropertiesForKeys:[.isDirectoryKey]) else { return }
+        let active = activeId(root)
+        for child in children where UUID(uuidString:child.lastPathComponent) != nil && child.lastPathComponent != active {
+            try? FileManager.default.removeItem(at:child)
+        }
     }
 
     private static func text(_ statement: OpaquePointer, _ index: Int32) -> String {
