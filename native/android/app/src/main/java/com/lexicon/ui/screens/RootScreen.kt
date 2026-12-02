@@ -443,6 +443,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             6 -> "ill_teacup_books"
             7 -> "ill_exp_examples"
             8 -> "ill_books_daisies"
+            9 -> "ill_hero_notes"
             else -> "ill_hero_cottage"
         }
         else -> "ill_hero_cottage"

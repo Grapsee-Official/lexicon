@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import UserNotifications
+import UniformTypeIdentifiers
 
 struct LanguagePairForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
@@ -970,7 +971,7 @@ struct WelcomeForm:View {
 let settingsPageNames = [
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
     "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
-    "Accessibility & Reading Controls", "Help & About",
+    "Accessibility & Reading Controls", "Help & About", "Notebook Backup",
 ]
 
 struct SettingsTools: View {
@@ -994,6 +995,7 @@ struct SettingsTools: View {
         case 6: return .bellFlower
         case 7: return .readingSpectacles
         case 8: return .openGuide
+        case 9: return .quillInk
         default: return .quillInk
         }
     }
@@ -1049,7 +1051,12 @@ struct SettingsTools: View {
                     .confirmationDialog("Clear recent searches?", isPresented: $confirm) {
                         Button("Clear", role: .destructive) { vm.clearRecentSearches() }
                     }
-            case 5: PortableNotesBackup()
+            case 5:
+                Text("Keep a private copy of your work outside this device. Backups are local files you choose to create; no account or cloud service is connected.").font(.lexiconLong(16))
+                Text("Your notebook").font(.lexiconDisplay(23))
+                Text("Export or restore notes, their bookmarks and linked dictionary entries.").font(.lexiconLong(15))
+                Button("Open notebook backup") { open(.settings, 9) }.buttonStyle(.borderedProminent)
+            case 9: PortableNotesBackup()
             case 6:
                 Text("Word of the Day · 9:00 AM local time").font(.lexiconLong(16))
                 Button(reminders ? "Turn off daily reminder" : "Turn on daily reminder") {
@@ -1334,66 +1341,131 @@ struct StudyVolumeDetails:View {
     }
 }
 
+private struct NotebookBackupDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    var data: Data
+    init(data: Data) { self.data = data }
+    init(configuration: ReadConfiguration) throws {
+        guard let contents = configuration.file.regularFileContents, contents.count <= 786432 else {
+            throw CocoaError(.fileReadTooLarge)
+        }
+        data = contents
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
 private struct PortableNotesBackup: View {
     @EnvironmentObject private var vm: LexiconViewModel
-
     private struct Backup: Codable {
         let format: String
         let version: Int
         let notes: [PortableNoteRecord]
     }
-
     @State private var pending: [PortableNoteRecord] = []
     @State private var legacy = false
     @State private var status = ""
+    @State private var importing = false
+    @State private var exporting = false
+    @State private var busy = false
+    @State private var document = NotebookBackupDocument(data: Data())
 
     private var current: [PortableNoteRecord] {
         vm.notes.map { PortableNoteRecord($0).normalized() }
     }
 
-    var body: some View {
-        Text("Keep a private copy of your note text, categories, bookmarks and linked dictionary entries. This is a note-only backup, not a copy of your entire library.").font(.lexiconLong(16))
-        Button("Copy notes backup") {
-            let backup = Backup(format: "lexora-notes", version: 2, notes: current)
-            guard current.count <= 1000,
-                  let data = try? JSONEncoder().encode(backup),
-                  let text = String(data: data, encoding: .utf8),
-                  text.utf16.count <= 262144 else {
-                status = "This backup exceeds the portable note limit."
-                return
-            }
-            UIPasteboard.general.string = text
-            status = "Backup copied. Store it somewhere private."
-        }.buttonStyle(.bordered).disabled(vm.notes.isEmpty)
-        Button("Review backup from clipboard", action: review).buttonStyle(.borderedProminent)
-        if !pending.isEmpty {
-            Text("Review your incoming notebook").font(.lexiconDisplay(23))
-            Text("\(pending.count) distinct notes · \(pending.reduce(0) { $0 + ($1.linkedWordIds?.count ?? 0) }) vocabulary links").font(.lexiconLong(15))
-            Text(legacy ? "This older backup contains note text only. Existing matching notes will be kept." :
-                 "Exact matching notes will be skipped. Different copies are added without overwriting local notes. Restored notes receive new local identifiers and today's date.").font(.lexiconLong(14))
-            ForEach(Array(pending.prefix(5).enumerated()), id: \.offset) { _, note in
-                Text(note.title).font(.lexiconLong(15))
-            }
-            if pending.count > 5 { Text("And \(pending.count - 5) more notes.").font(.lexiconLong(14)) }
-            Button("Restore missing notes") {
-                let count = vm.restorePortableNotes(pending, legacy: legacy)
-                pending = []
-                status = "Added \(count) notes."
-            }.buttonStyle(.borderedProminent)
-            Button("Cancel restore") { pending = [] }.buttonStyle(.bordered)
+    private func valid(_ entry: PortableNoteRecord) -> Bool {
+        (1...160).contains(entry.title.utf16.count) && entry.body.utf16.count <= 32000 &&
+        (entry.linkedWordIds ?? []).count <= 1000 &&
+        (entry.linkedWordIds ?? []).allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.utf16.count <= 512 }
+    }
+    private func encode() -> Data? {
+        let records = current
+        let backup = Backup(format: "lexora-notes", version: 2, notes: records)
+        guard (1...1000).contains(records.count), records.allSatisfy(valid),
+              let data = try? JSONEncoder().encode(backup),
+              let text = String(data: data, encoding: .utf8), text.utf16.count <= 262144 else {
+            status = "The notebook exceeds the portable backup limits. Shorten unusually long notes before exporting."
+            return nil
         }
-        if !status.isEmpty { Text(status).font(.lexiconBody(14)) }
+        return data
     }
 
-    private func review() {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Keep a private copy of your note text, categories, bookmarks and linked dictionary entries. The file is unencrypted; keep it somewhere private. Original note identifiers and dates are not transferred.").font(.lexiconLong(16))
+            Text("\(vm.notes.count) notes on this device").font(.lexiconLong(15))
+            Button("Save notebook backup file") {
+                if let data = encode() { document = NotebookBackupDocument(data: data); exporting = true }
+            }.buttonStyle(.borderedProminent).disabled(vm.notes.isEmpty || busy)
+            Button("Copy notes backup") {
+                if let data = encode(), let text = String(data: data, encoding: .utf8) {
+                    UIPasteboard.general.string = text
+                    status = "Backup copied. Store it somewhere private."
+                }
+            }.buttonStyle(.bordered).disabled(vm.notes.isEmpty || busy)
+            Text("Restore a notebook").font(.lexiconDisplay(23))
+            Button("Open backup file") { importing = true }.buttonStyle(.borderedProminent).disabled(busy)
+            Button("Review backup from clipboard") { review(UIPasteboard.general.string) }.buttonStyle(.bordered).disabled(busy)
+            if busy { ProgressView("Reading notebook…") }
+            if !pending.isEmpty {
+                Text("Review your incoming notebook").font(.lexiconDisplay(23))
+                Text("\(pending.count) distinct notes · \(pending.reduce(0) { $0 + ($1.linkedWordIds?.count ?? 0) }) vocabulary links").font(.lexiconLong(15))
+                Text(legacy ? "This older backup contains note text only. Existing matching notes will be kept." :
+                     "Exact matching notes will be skipped. Different copies are added without overwriting local notes. Restored notes receive new local identifiers and today's date.").font(.lexiconLong(14))
+                ForEach(Array(pending.prefix(5).enumerated()), id: \.offset) { _, note in
+                    Text(note.title).font(.lexiconLong(15))
+                }
+                if pending.count > 5 { Text("And \(pending.count - 5) more notes.").font(.lexiconLong(14)) }
+                Button("Restore missing notes") {
+                    let count = vm.restorePortableNotes(pending, legacy: legacy)
+                    pending = []
+                    status = "Added \(count) notes."
+                }.buttonStyle(.borderedProminent).disabled(busy)
+                Button("Cancel restore") { pending = [] }.buttonStyle(.bordered)
+            }
+            if !status.isEmpty { Text(status).font(.lexiconBody(14)) }
+        }
+        .fileExporter(isPresented: $exporting, document: document, contentType: .json, defaultFilename: "lexora-notebook") { result in
+            document = NotebookBackupDocument(data: Data())
+            switch result {
+            case .success: status = "Notebook backup saved."
+            case .failure: status = "The backup could not be written. Your notes are unchanged."
+            }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .plainText], onCompletion: importBackup)
+    }
+
+    private func importBackup(_ result: Result<URL, Error>) {
+        guard case .success(let url) = result else { return }
+        pending = []; status = ""; busy = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let raw = try? { () -> String in
+                let accessed = url.startAccessingSecurityScopedResource()
+                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                let handle = try FileHandle(forReadingFrom: url)
+                defer { try? handle.close() }
+                var data = Data()
+                while let chunk = try handle.read(upToCount: 8192), !chunk.isEmpty {
+                    data.append(chunk)
+                    guard data.count <= 786432 else { throw CocoaError(.fileReadTooLarge) }
+                }
+                guard let text = String(data: data, encoding: .utf8) else { throw CocoaError(.fileReadInapplicableStringEncoding) }
+                return text
+            }()
+            DispatchQueue.main.async { busy = false; review(raw) }
+        }
+    }
+
+    private func review(_ raw: String?) {
         pending = []
         status = ""
-        guard let text = UIPasteboard.general.string,
-              text.utf16.count <= 262144,
+        guard let text = raw, text.utf16.count <= 262144,
               let backup = try? JSONDecoder().decode(Backup.self, from: Data(text.utf8)),
               backup.format == "lexora-notes", (1...2).contains(backup.version),
               (1...1000).contains(backup.notes.count) else {
-            status = "The clipboard does not contain a supported notes backup."
+            status = "This is not a supported notes backup, or it exceeds the supported limits."
             return
         }
         let entries = backup.notes.map { raw -> PortableNoteRecord in
@@ -1402,11 +1474,8 @@ private struct PortableNotesBackup: View {
             }
             return raw.normalized()
         }
-        guard entries.allSatisfy({ entry in
-            (1...160).contains(entry.title.utf16.count) && entry.body.utf16.count <= 32000 &&
-            (entry.linkedWordIds ?? []).count <= 1000 &&
-            (entry.linkedWordIds ?? []).allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.utf16.count <= 512 }
-        }), backup.version == 1 || backup.notes.allSatisfy({ $0.linkedWordIds != nil && $0.bookmarked != nil }) else {
+        guard entries.allSatisfy(valid), backup.version == 1 ||
+              backup.notes.allSatisfy({ $0.linkedWordIds != nil && $0.bookmarked != nil }) else {
             status = "This backup contains a note outside the supported limits."
             return
         }

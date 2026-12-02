@@ -1,6 +1,10 @@
 package com.lexicon.ui.screens
 
 import java.util.Calendar
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -887,7 +891,7 @@ internal fun WelcomeForm(vm:LexiconViewModel,mode:Int,ink:Color,accent:Color,car
 internal val settingsPageNames = listOf(
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
     "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
-    "Accessibility & Reading Controls", "Help & About",
+    "Accessibility & Reading Controls", "Help & About", "Notebook Backup",
 )
 
 @Composable
@@ -919,6 +923,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
         6 -> TranslationMotif.bellFlower
         7 -> TranslationMotif.readingSpectacles
         8 -> TranslationMotif.openGuide
+        9 -> TranslationMotif.quillInk
         else -> TranslationMotif.quillInk
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -962,7 +967,13 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
                 TextButton(onClick = { navigate(ChildKind.TRANSLATION_STUDIO, 4) }) { Text("Manage translation history") }
                 TextButton(enabled = state.recentSearches.isNotEmpty(), onClick = { confirm = true }) { Text("Clear recent searches") }
             }
-            5 -> PortableNotesBackup(vm, ink)
+            5 -> {
+                ChildParagraph("Keep a private copy of your work outside this device. Backups are local files you choose to create; no account or cloud service is connected.", ink)
+                Text("Your notebook", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
+                ChildParagraph("Export or restore notes, their bookmarks and linked dictionary entries.", ink)
+                Button(onClick = { navigate(ChildKind.SETTINGS, 9) }, modifier = Modifier.fillMaxWidth()) { Text("Open notebook backup") }
+            }
+            9 -> PortableNotesBackup(vm, ink)
             6 -> {
                 ChildParagraph("Word of the Day · 9:00 AM local time", ink)
                 Button(onClick = {
@@ -1198,29 +1209,34 @@ internal fun StudyVolumeDetails(vm:LexiconViewModel,list:com.lexicon.data.StudyL
 @Composable
 private fun PortableNotesBackup(vm: LexiconViewModel, ink: Color) {
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val state by vm.uiState.collectAsStateWithLifecycle()
     var pending by remember { mutableStateOf<List<PortableNoteRecord>?>(null) }
     var legacy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
-    ChildParagraph("Keep a private copy of your note text, categories, bookmarks and linked dictionary entries. This is a note-only backup, not a copy of your entire library.", ink)
-    OutlinedButton(enabled = state.notes.isNotEmpty(), onClick = {
+    var busy by remember { mutableStateOf(false) }
+    var exportText by remember { mutableStateOf<String?>(null) }
+    fun encode(): String? = runCatching {
+        val records = state.notes.map { PortableNoteRecord.from(it) }
+        require(records.size in 1..1000)
+        require(records.all { record ->
+            record.title.length in 1..160 && record.body.length <= 32000 &&
+                record.linkedWordIds.size <= 1000 && record.linkedWordIds.all { it.isNotBlank() && it.length <= 512 }
+        })
         val entries = org.json.JSONArray()
-        state.notes.map(PortableNoteRecord::from).forEach { note ->
+        records.forEach { note ->
             entries.put(org.json.JSONObject().put("category", note.category.label)
                 .put("title", note.title).put("body", note.body)
                 .put("bookmarked", note.bookmarked).put("linkedWordIds", org.json.JSONArray(note.linkedWordIds)))
         }
-        val payload = org.json.JSONObject().put("format", "lexora-notes").put("version", 2).put("notes", entries).toString()
-        if (entries.length() > 1000 || payload.length > 262144) status = "This backup exceeds the portable note limit."
-        else {
-            clipboard.setText(AnnotatedString(payload))
-            status = "Backup copied. Store it somewhere private."
-        }
-    }) { Text("Copy notes backup") }
-    Button(onClick = {
+        org.json.JSONObject().put("format", "lexora-notes").put("version", 2).put("notes", entries)
+            .toString().also { require(it.length <= 262144) }
+    }.getOrElse { status = "The notebook exceeds the portable backup limits. Shorten unusually long notes before exporting."; null }
+    fun review(raw: String) {
         status = ""
+        pending = null
         pending = runCatching {
-            val raw = clipboard.getText()?.text.orEmpty()
             require(raw.length in 1..262144)
             val backup = org.json.JSONObject(raw)
             val version = backup.getInt("version")
@@ -1229,21 +1245,85 @@ private fun PortableNotesBackup(vm: LexiconViewModel, ink: Color) {
             require(entries.length() in 1..1000)
             val records = (0 until entries.length()).map { index ->
                 val item = entries.getJSONObject(index)
-                val category = NoteCategory.values().first { it.label == item.getString("category") }
-                val title = item.getString("title").trim()
-                val body = item.getString("body")
+                val category = NoteCategory.values().first { it.label == (item.get("category") as String) }
+                val title = (item.get("title") as String).trim()
+                val body = item.get("body") as String
                 require(title.length in 1..160 && body.length <= 32000)
                 val links = if (version == 1) emptyList() else item.getJSONArray("linkedWordIds").let { ids ->
                     require(ids.length() <= 1000)
-                    (0 until ids.length()).map { ids.getString(it).also { id -> require(id.isNotBlank() && id.length <= 512) } }
+                    (0 until ids.length()).map { (ids.get(it) as String).also { id -> require(id.isNotBlank() && id.length <= 512) } }
                 }
-                val bookmark = if (version == 1) false else item.getBoolean("bookmarked")
+                val bookmark = if (version == 1) false else item.get("bookmarked") as Boolean
                 PortableNoteRecord(category, title, body, links, bookmark).normalized()
             }.distinct()
             legacy = version == 1
             records
-        }.getOrElse { status = "The clipboard does not contain a supported notes backup."; null }
-    }) { Text("Review backup from clipboard") }
+        }.getOrElse { status = "This is not a supported notes backup, or it exceeds the supported limits."; null }
+    }
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val payload = exportText
+        exportText = null
+        if (uri == null) return@rememberLauncherForActivityResult
+        if (payload == null) {
+            status = "The export was interrupted. Please start it again."
+            return@rememberLauncherForActivityResult
+        }
+        busy = true
+        scope.launch {
+            val written = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                        ?: error("No writable stream")
+                }.isSuccess
+            }
+            busy = false
+            status = if (written) "Notebook backup saved." else "The backup could not be written. Your notes are unchanged."
+        }
+    }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        pending = null
+        status = ""
+        scope.launch {
+            val raw = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { stream ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val count = stream.read(buffer)
+                            if (count < 0) break
+                            require(output.size() + count <= 786432)
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    } ?: error("No readable stream")
+                    Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+                }.getOrNull()
+            }
+            busy = false
+            if (raw == null) status = "The file could not be read as a supported UTF-8 backup." else review(raw)
+        }
+    }
+    ChildParagraph("Keep a private copy of your note text, categories, bookmarks and linked dictionary entries. The file is unencrypted; keep it somewhere private. Original note identifiers and dates are not transferred.", ink)
+    ChildParagraph("${state.notes.size} notes on this device", ink)
+    Button(enabled = !busy && state.notes.isNotEmpty(), onClick = {
+        encode()?.let { payload ->
+            exportText = payload
+            runCatching { export.launch("lexora-notebook.json") }.onFailure { exportText = null; status = "No document picker is available." }
+        }
+    }) { Text("Save notebook backup file") }
+    OutlinedButton(enabled = !busy && state.notes.isNotEmpty(), onClick = {
+        encode()?.let { payload -> clipboard.setText(AnnotatedString(payload)); status = "Backup copied. Store it somewhere private." }
+    }) { Text("Copy notes backup") }
+    Text("Restore a notebook", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
+    Button(enabled = !busy, onClick = {
+        runCatching { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+            .onFailure { status = "No document picker is available." }
+    }) { Text("Open backup file") }
+    OutlinedButton(enabled = !busy, onClick = { review(clipboard.getText()?.text.orEmpty()) }) { Text("Review backup from clipboard") }
+    if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
     pending?.let { entries ->
         Text("Review your incoming notebook", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
         ChildParagraph("${entries.size} distinct notes · ${entries.sumOf { it.linkedWordIds.size }} vocabulary links", ink)
@@ -1251,7 +1331,7 @@ private fun PortableNotesBackup(vm: LexiconViewModel, ink: Color) {
         else ChildParagraph("Exact matching notes will be skipped. Different copies are added without overwriting local notes. Restored notes receive new local identifiers and today's date.", ink)
         entries.take(5).forEach { ChildParagraph(it.title, ink) }
         if (entries.size > 5) ChildParagraph("And ${entries.size - 5} more notes.", ink)
-        Button(onClick = {
+        Button(enabled = !busy, onClick = {
             val count = vm.restorePortableNotes(entries, legacy)
             status = "Added $count notes."
             pending = null
