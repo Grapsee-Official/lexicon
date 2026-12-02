@@ -268,6 +268,7 @@ struct ReviewStudyList: View {
     let listId:String
     let ids:[String]
     let dueOnly:Bool
+    var preferredCode:String? = nil
     @State private var queue:[String] = []
     @State private var started = false
     @State private var restored = false
@@ -277,10 +278,14 @@ struct ReviewStudyList: View {
     @State private var filterDue = false
     @State private var now = Date()
     private var p:LexiconPalette { lexiconPalette(scheme) }
-    private var key:String { "lexora.learning.session." + listId + "." + String(dueOnly) }
+    private var key:String { "lexora.learning.session." + listId + "." + String(dueOnly) + (preferredCode.map { "." + $0 } ?? "") }
     private var available:[String] {
         var seen = Set<String>()
-        return ids.filter { seen.insert($0).inserted && vm.resolveWord($0).map { !$0.definitions.isEmpty } == true }
+        return ids.filter { id in
+            seen.insert(id).inserted && vm.resolveWord(id).map { entry in
+                !entry.definitions.isEmpty && (preferredCode == nil || learningLanguageCode(entry.language,installed:vm.catalogInfo?.languages.map { ($0.code,$0.name) } ?? []) == preferredCode)
+            } == true
+        }
     }
     private var eligible:[String] {
         available.filter { !filterDue || RecallJournal.due($0,now:now) }.sorted { lhs,rhs in
@@ -331,11 +336,16 @@ struct ReviewStudyList: View {
     private func save(_ next:[String]) { UserDefaults.standard.set(next,forKey:key); queue = next }
 }
 
+private func learningLanguageCode(_ name:String,installed:[(String,String)]) -> String? {
+    (installed + [("en","English")] + LexiconData.thirtySixLanguages.map { ($0.1,$0.0) }).first { $0.1.caseInsensitiveCompare(name) == .orderedSame }?.0
+}
+
 struct LearningTools: View {
     @EnvironmentObject private var vm: LexiconViewModel
     @Environment(\.colorScheme) private var scheme
     @AppStorage("lexora.learning.preferredLanguage") private var preferred = ""
     @AppStorage("lexora.learning.practiceDays") private var days = "Mon,Tue,Wed,Thu,Fri,Sat,Sun"
+    @State private var now = Date()
     let mode: Int
     private var p:LexiconPalette { lexiconPalette(scheme) }
     private var languages:[StudioLanguage] {
@@ -344,7 +354,6 @@ struct LearningTools: View {
     }
 
     var body: some View {
-        let remaining = vm.studyLists.reduce(0) { $0 + max(0, $1.wordIds.count - $1.completedWords) }
         let daily = min(max(vm.todayGoalWords, 1), 50)
         VStack(alignment: .leading, spacing: 12) {
             if mode == 1 {
@@ -371,15 +380,52 @@ struct LearningTools: View {
             } else if mode == 2 {
                 progressJournal
             } else {
-                Text(remaining == 0 ? "All current study lists are complete." :
-                     "Aim for \(min(daily, remaining)) words today · \((remaining + daily - 1) / daily) days at this pace.")
-                    .font(.lexiconLong(17))
-                ForEach(vm.studyLists.filter { $0.completedWords < $0.wordIds.count }) { list in
-                    Button("Practice " + list.title) { vm.openChild(ChildPage(kind: .practice, key: list.id)) }
-                        .buttonStyle(.bordered)
-                }
+                studyPlan
             }
         }
+    }
+    private var studyPlan:some View {
+        let installed = vm.catalogInfo?.languages.map { ($0.code,$0.name) } ?? []
+        let all = Set(vm.studyLists.flatMap(\.wordIds)).compactMap { vm.resolveWord($0) }
+        let eligible = all.filter { !$0.definitions.isEmpty && (preferred.isEmpty || learningLanguageCode($0.language,installed:installed) == preferred) }
+        let dueIds = Set(eligible.filter { RecallJournal.due($0.id,now:now) }.map(\.id))
+        let todayStart = Calendar.current.startOfDay(for:now)
+        let reviewedToday = eligible.filter { entry in RecallJournal.record(entry.id).map { $0.last >= todayStart && $0.last <= now } ?? false }.count
+        let remainingGoal = max(0,vm.todayGoalWords-reviewedToday)
+        let weekdays = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]
+        let chosen = Set(days.split(separator:",").map(String.init))
+        let nextDay = (0...6).first { offset in
+            guard let date = Calendar.current.date(byAdding:.day,value:offset,to:now) else { return false }
+            return chosen.contains(weekdays[Calendar.current.component(.weekday,from:date)-1])
+        }
+        let ranked = vm.studyLists.map { ($0,Set($0.wordIds).intersection(dueIds).count) }.sorted { $0.1 > $1.1 }
+        let upcoming = eligible.compactMap { RecallJournal.record($0.id)?.due }.filter { $0 > now }.min()
+        return VStack(alignment:.leading,spacing:12) {
+            Text("A PAGE FOR EVERY SEASON").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text("Your next quiet hour").font(.lexiconDisplay(26))
+            Text("Study language: " + (languages.first { $0.code == preferred }?.name ?? "All languages")).font(.lexiconLong(16))
+            if let nextDay {
+                Text(nextDay == 0 ? "Today is one of your chosen study days." : "Next planned study day is in \(nextDay) \(nextDay == 1 ? "day" : "days").").font(.lexiconLong(15))
+            } else { Text("No regular study days chosen.").font(.lexiconLong(15)) }
+            Text("\(reviewedToday) distinct words reviewed today · target \(vm.todayGoalWords)").font(.lexiconLong(16))
+            ProgressView(value:Double(min(reviewedToday,vm.todayGoalWords)),total:Double(max(1,vm.todayGoalWords))).tint(p.accent)
+            Text("\(dueIds.count) words due or awaiting first review. Suggested next visit: \(min(remainingGoal,dueIds.count)) words.").font(.lexiconLong(16))
+            if remainingGoal == 0 { Text("Your chosen target has been met. You may stop or continue without pressure.").font(.lexiconLong(15)) }
+            Text("Return to a study volume").font(.lexiconDisplay(22))
+            if ranked.allSatisfy({ $0.1 == 0 }) { Text("No matching words are due. Return later or explore your study lists.").font(.lexiconLong(15)) }
+            ForEach(Array(ranked.enumerated()),id:\.offset) { _,row in
+                if row.1 > 0 {
+                    Text(row.0.title + " · \(row.1) due").font(.lexiconDisplay(18))
+                    Button("Review due words") { vm.openChild(ChildPage(kind:.practice,key:row.0.id,index:2,sourceCode:preferred.isEmpty ? nil : preferred)) }.buttonStyle(.bordered)
+                }
+            }
+            if let upcoming { Text("Next scheduled review: " + upcoming.formatted(date:.abbreviated,time:.shortened)).font(.lexiconLong(15)) }
+            Text("A word shared by multiple volumes is counted once in your daily target. Volume counts may overlap. Review intervals are suggestions, not deadlines.").font(.lexiconLong(14))
+            Button("Refresh today's plan") { now = Date() }
+            Button("Adjust my pace") { vm.openChild(ChildPage(kind:.studyList,index:1)) }.buttonStyle(.bordered)
+            Button("Read my learning journal") { vm.openChild(ChildPage(kind:.studyList,index:2)) }.buttonStyle(.bordered)
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .onAppear { now = Date() }
     }
     private var progressJournal:some View {
         let ids = Set(vm.studyLists.flatMap(\.wordIds))

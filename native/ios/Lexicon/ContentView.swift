@@ -588,7 +588,7 @@ private struct ChildReadingScreen: View {
             if (1...3).contains(page.index) { LearningTools(mode: page.index) } else { studyContent }
         case .practice:
             if (1...2).contains(page.index) {
-                if let list { ReviewStudyList(listId:list.id,ids:list.wordIds,dueOnly:page.index == 2) }
+                if let list { ReviewStudyList(listId:list.id,ids:list.wordIds,dueOnly:page.index == 2,preferredCode:page.sourceCode) }
                 else { paragraph("This study list no longer exists.") }
             } else { practiceContent }
         case .template: templateContent

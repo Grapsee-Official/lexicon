@@ -809,7 +809,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             }
             ChildKind.PRACTICE -> if (page.index in 1..2) {
                 if (list == null) item { ChildParagraph("This study list no longer exists.",ink) }
-                else item { ReviewStudyList(vm,list.id,list.wordIds,ink,accent,card,rule,page.index == 2) }
+                else item { ReviewStudyList(vm,list.id,list.wordIds,ink,accent,card,rule,page.index == 2,page.sourceCode) }
             } else {
                 val index = list?.completedWords ?: 0
                 val entry = list?.wordIds?.getOrNull(index)?.let { vm.resolveWord(it) }

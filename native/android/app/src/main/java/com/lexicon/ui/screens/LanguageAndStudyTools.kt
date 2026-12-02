@@ -258,13 +258,17 @@ internal fun FirstPracticeLeaf(vm:LexiconViewModel,list:com.lexicon.data.StudyLi
 }
 
 @Composable
-internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,ink:Color,accent:Color,card:Color,rule:Color,dueOnly:Boolean = false) {
+internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,ink:Color,accent:Color,card:Color,rule:Color,dueOnly:Boolean = false,preferredCode:String? = null) {
     val context = LocalContext.current
     val state by vm.uiState.collectAsStateWithLifecycle()
     val journal = remember(context) { RecallJournal(context) }
     val store = remember(context) { context.getSharedPreferences("learning_sessions",android.content.Context.MODE_PRIVATE) }
-    val sessionKey = "session:" + listId + ":" + dueOnly
-    val available = remember(ids,state.catalogInfo) { ids.distinct().filter { vm.resolveWord(it)?.definitions?.isNotEmpty() == true } }
+    val sessionKey = "session:" + listId + ":" + dueOnly + (preferredCode?.takeIf { it.isNotBlank() }?.let { ":" + it } ?: "")
+    val available = remember(ids,state.catalogInfo,preferredCode) {
+        ids.distinct().filter { id -> vm.resolveWord(id)?.let { word ->
+            word.definitions.isNotEmpty() && (preferredCode.isNullOrBlank() || learningLanguageCode(word.language,state.catalogInfo?.languages.orEmpty().map { it.code to it.name }) == preferredCode)
+        } == true }
+    }
     fun loadQueue():ArrayList<String> = runCatching {
         val json = org.json.JSONArray(store.getString(sessionKey,"[]"))
         ArrayList((0 until minOf(json.length(),50)).map { json.getString(it) }.filter { it in ids }.distinct())
@@ -312,7 +316,7 @@ internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,
                 OutlinedButton(onClick = { save(queue.drop(1)) }) { Text("Leave this word for another visit") }
             } else androidx.compose.runtime.key(id) {
                 RecallLeaf(vm,entry,ink,accent,card,rule) { rating ->
-                    if (!journal.rate(id,rating)) false
+                    if (queue.firstOrNull() != id || !journal.rate(id,rating)) false
                     else if (!save(queue.drop(1))) {
                         status = "Rating saved, but review position could not be saved. Leave this word for another visit to avoid a duplicate rating."
                         queue = ArrayList(queue.drop(1)); completed++; if (rating == 2) remembered++; true
@@ -327,6 +331,9 @@ internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,
     }
 }
 
+internal fun learningLanguageCode(name:String,installed:List<Pair<String,String>>):String? =
+    (installed + listOf("en" to "English") + LexiconData.thirtySixLanguages.map { it.second to it.first }).firstOrNull { it.second.equals(name,true) }?.first
+
 @Composable
 internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Color) {
     val context = LocalContext.current
@@ -339,7 +346,6 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
         (listOf(com.lexicon.data.StudioLanguage("en","English")) + state.catalogInfo?.languages.orEmpty().map { com.lexicon.data.StudioLanguage(it.code,it.name) } +
             LexiconData.thirtySixLanguages.map { com.lexicon.data.StudioLanguage(it.second,it.first) }).distinctBy { it.code }.sortedBy { it.name }
     }
-    val remaining = state.studyLists.sumOf { (it.wordIds.size - it.completedWords).coerceAtLeast(0) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (mode) {
             1 -> {
@@ -410,11 +416,42 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
                 OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,index = 3)) }) { Text("Return to study plan") }
             }
             else -> {
-                ChildParagraph(if (remaining == 0) "All current study lists are complete."
-                    else "Aim for ${minOf(goal, remaining)} words today · ${(remaining + goal - 1) / goal} days at this pace.", ink)
-                state.studyLists.filter { it.completedWords < it.wordIds.size }.forEach { list ->
-                    OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.PRACTICE, list.id)) }) { Text("Practice " + list.title) }
+                val journal = remember(context) { RecallJournal(context) }
+                var refreshed by remember { mutableStateOf(0) }
+                val now = remember(refreshed) { System.currentTimeMillis() }
+                val installed = state.catalogInfo?.languages.orEmpty().map { it.code to it.name }
+                val all = state.studyLists.flatMap { it.wordIds }.distinct().mapNotNull { vm.resolveWord(it) }
+                val eligible = all.filter { it.definitions.isNotEmpty() && (preferred.isBlank() || learningLanguageCode(it.language,installed) == preferred) }
+                val dueIds = eligible.filter { journal.due(it.id,now) }.map { it.id }.toSet()
+                val todayStart = java.util.Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY,0); set(Calendar.MINUTE,0); set(Calendar.SECOND,0); set(Calendar.MILLISECOND,0) }.timeInMillis
+                val reviewedToday = eligible.count { journal.record(it.id)?.last?.let { time -> time >= todayStart && time <= now } == true }
+                val weekdays = listOf("Sun","Mon","Tue","Wed","Thu","Fri","Sat")
+                val nextDay = (0..6).firstOrNull { offset ->
+                    val date = java.util.Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR,offset) }
+                    weekdays[date.get(Calendar.DAY_OF_WEEK)-1] in days
                 }
+                Text("A PAGE FOR EVERY SEASON",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+                Text("Your next quiet hour",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
+                ChildParagraph("Study language: " + (languages.firstOrNull { it.code == preferred }?.name ?: "All languages"),ink)
+                ChildParagraph(when(nextDay) { null -> "No regular study days chosen."; 0 -> "Today is one of your chosen study days."; else -> "Next planned study day is in " + nextDay + if (nextDay == 1) " day." else " days." },ink)
+                ChildParagraph(reviewedToday.toString() + " distinct words reviewed today · target " + goal,ink)
+                androidx.compose.material3.LinearProgressIndicator(progress = (reviewedToday.toFloat()/goal).coerceIn(0f,1f),modifier = Modifier.fillMaxWidth(),color = accent)
+                val remainingGoal = (goal-reviewedToday).coerceAtLeast(0)
+                ChildParagraph(dueIds.size.toString() + " words due or awaiting first review. Suggested next visit: " + minOf(remainingGoal,dueIds.size) + " words.",ink)
+                if (remainingGoal == 0) ChildParagraph("Your chosen target has been met. You may stop or continue without pressure.",ink)
+                Text("Return to a study volume",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                val ranked = state.studyLists.map { list -> list to list.wordIds.distinct().count { it in dueIds } }.sortedByDescending { it.second }
+                ranked.filter { it.second > 0 }.forEach { (list,count) ->
+                    ChildParagraph(list.title + " · " + count + " due",ink)
+                    OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.PRACTICE,list.id,2,sourceCode = preferred.takeIf { it.isNotBlank() })) },modifier = Modifier.fillMaxWidth()) { Text("Review due words") }
+                }
+                if (ranked.none { it.second > 0 }) ChildParagraph("No matching words are due. Return later or explore your study lists.",ink)
+                val upcoming = eligible.mapNotNull { journal.record(it.id)?.due }.filter { it > now }.sorted()
+                if (upcoming.isNotEmpty()) ChildParagraph("Next scheduled review: " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT).format(java.util.Date(upcoming.first())),ink)
+                ChildParagraph("A word shared by multiple volumes is counted once in your daily target. Volume counts may overlap. Review intervals are suggestions, not deadlines.",ink)
+                TextButton(onClick = { refreshed++ }) { Text("Refresh today's plan") }
+                OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,index = 1)) }) { Text("Adjust my pace") }
+                OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,index = 2)) }) { Text("Read my learning journal") }
             }
         }
     }
