@@ -1,1 +1,11 @@
-{"schema":1,"status":"not_started","duration_seconds":21600,"actual_agent_sessions":0,"verified_native_pages":0,"blocker":"No authorized local coding-agent executable or API session in this runtime; local GitHub DNS unavailable"}
+{
+  "schema": 1,
+  "status": "not_started",
+  "duration_seconds": 21600,
+  "actual_agent_sessions": 0,
+  "verified_native_pages": 0,
+  "blocker": "No authorized local coding-agent executable or API session in this runtime; local GitHub DNS unavailable",
+  "source_implemented_through": 13,
+  "next_page": 14,
+  "baseline": "74bde3e80140d4d40fa1472478d8424c645142a1"
+}
