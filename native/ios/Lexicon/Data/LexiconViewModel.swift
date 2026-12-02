@@ -746,6 +746,46 @@ final class LexiconViewModel: ObservableObject {
         return item
     }
 
+    /// Restore without replacing existing notes; persist the batch once.
+    func restorePortableNotes(_ records: [PortableNoteRecord], legacy: Bool) -> Int {
+        var existing = Set(notes.map { PortableNoteRecord($0).normalized() })
+        var legacyKeys = Set(notes.map { PortableNoteRecord(category: $0.category,
+            title: $0.title.trimmingCharacters(in: .whitespacesAndNewlines),
+            body: $0.body.trimmingCharacters(in: .whitespacesAndNewlines)).normalized() })
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "MMM d, yyyy"
+        let date = formatter.string(from: Date())
+        var additions: [NoteItem] = []
+        for raw in records {
+            let record = raw.normalized()
+            guard !record.title.isEmpty else { continue }
+            if legacy {
+                let key = PortableNoteRecord(category: record.category, title: record.title,
+                    body: record.body.trimmingCharacters(in: .whitespacesAndNewlines)).normalized()
+                guard legacyKeys.insert(key).inserted else { continue }
+            } else {
+                guard existing.insert(record).inserted else { continue }
+            }
+            let artwork: String
+            switch record.category {
+            case .wordNote: artwork = "ill-note-flowers"
+            case .study: artwork = "ill-col-bookmarks"
+            case .personal: artwork = "ill-col-notes"
+            case .idea: artwork = "ill-note-lantern"
+            }
+            additions.append(NoteItem(id: "note_\(UUID().uuidString)", category: record.category,
+                title: record.title, body: record.body, dateLabel: date,
+                bookmarked: record.bookmarked ?? false, illustration: artwork,
+                linkedWordIds: record.linkedWordIds ?? []))
+        }
+        if !additions.isEmpty {
+            notes.insert(contentsOf: additions, at: 0)
+            persistLibrary()
+        }
+        return additions.count
+    }
+
     func toggleNoteBookmark(_ noteId: String) {
         if let i = notes.firstIndex(where: { $0.id == noteId }) {
             notes[i].bookmarked.toggle()

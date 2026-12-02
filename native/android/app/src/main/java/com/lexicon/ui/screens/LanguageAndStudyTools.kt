@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.sp
 import com.lexicon.data.NoteCategory
+import com.lexicon.data.PortableNoteRecord
 import com.lexicon.data.ChildKind
 import com.lexicon.data.ChildPage
 import com.lexicon.data.LexiconData
@@ -1197,15 +1198,18 @@ internal fun StudyVolumeDetails(vm:LexiconViewModel,list:com.lexicon.data.StudyL
 private fun PortableNotesBackup(vm: LexiconViewModel, ink: Color) {
     val clipboard = LocalClipboardManager.current
     val state by vm.uiState.collectAsStateWithLifecycle()
-    var pending by remember { mutableStateOf<List<Triple<NoteCategory, String, String>>?>(null) }
+    var pending by remember { mutableStateOf<List<PortableNoteRecord>?>(null) }
+    var legacy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
-    ChildParagraph("Copy a portable backup of note titles, text and categories. Restore adds missing notes to this device.", ink)
+    ChildParagraph("Keep a private copy of your note text, categories, bookmarks and linked dictionary entries. This is a note-only backup, not a copy of your entire library.", ink)
     OutlinedButton(enabled = state.notes.isNotEmpty(), onClick = {
         val entries = org.json.JSONArray()
-        state.notes.forEach { note ->
-            entries.put(org.json.JSONObject().put("category", note.category.label).put("title", note.title).put("body", note.body))
+        state.notes.map(PortableNoteRecord::from).forEach { note ->
+            entries.put(org.json.JSONObject().put("category", note.category.label)
+                .put("title", note.title).put("body", note.body)
+                .put("bookmarked", note.bookmarked).put("linkedWordIds", org.json.JSONArray(note.linkedWordIds)))
         }
-        val payload = org.json.JSONObject().put("format", "lexora-notes").put("version", 1).put("notes", entries).toString()
+        val payload = org.json.JSONObject().put("format", "lexora-notes").put("version", 2).put("notes", entries).toString()
         if (entries.length() > 1000 || payload.length > 262144) status = "This backup exceeds the portable note limit."
         else {
             clipboard.setText(AnnotatedString(payload))
@@ -1213,37 +1217,45 @@ private fun PortableNotesBackup(vm: LexiconViewModel, ink: Color) {
         }
     }) { Text("Copy notes backup") }
     Button(onClick = {
+        status = ""
         pending = runCatching {
             val raw = clipboard.getText()?.text.orEmpty()
             require(raw.length in 1..262144)
             val backup = org.json.JSONObject(raw)
-            require(backup.getString("format") == "lexora-notes" && backup.getInt("version") == 1)
+            val version = backup.getInt("version")
+            require(backup.getString("format") == "lexora-notes" && version in 1..2)
             val entries = backup.getJSONArray("notes")
             require(entries.length() in 1..1000)
-            (0 until entries.length()).map { index ->
+            val records = (0 until entries.length()).map { index ->
                 val item = entries.getJSONObject(index)
                 val category = NoteCategory.values().first { it.label == item.getString("category") }
                 val title = item.getString("title").trim()
-                val body = item.getString("body").trim()
+                val body = item.getString("body")
                 require(title.length in 1..160 && body.length <= 32000)
-                Triple(category, title, body)
+                val links = if (version == 1) emptyList() else item.getJSONArray("linkedWordIds").let { ids ->
+                    require(ids.length() <= 1000)
+                    (0 until ids.length()).map { ids.getString(it).also { id -> require(id.isNotBlank() && id.length <= 512) } }
+                }
+                val bookmark = if (version == 1) false else item.getBoolean("bookmarked")
+                PortableNoteRecord(category, title, body, links, bookmark).normalized()
             }.distinct()
+            legacy = version == 1
+            records
         }.getOrElse { status = "The clipboard does not contain a supported notes backup."; null }
     }) { Text("Review backup from clipboard") }
-    if (status.isNotEmpty()) ChildParagraph(status, ink)
     pending?.let { entries ->
-        AlertDialog(
-            onDismissRequest = { pending = null },
-            title = { Text("Restore notes?") },
-            text = { Text("${entries.size} notes in this backup. Matching notes will be skipped.") },
-            confirmButton = { TextButton(onClick = {
-                val current = vm.uiState.value.notes.map { Triple(it.category, it.title.trim(), it.body.trim()) }.toSet()
-                val additions = entries.filterNot { it in current }
-                additions.forEach { (category, title, body) -> vm.addNote(category, title, body) }
-                status = "Added ${additions.size} notes."
-                pending = null
-            }) { Text("Restore") } },
-            dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } },
-        )
+        Text("Review your incoming notebook", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
+        ChildParagraph("${entries.size} distinct notes · ${entries.sumOf { it.linkedWordIds.size }} vocabulary links", ink)
+        if (legacy) ChildParagraph("This older backup contains note text only. Existing matching notes will be kept.", ink)
+        else ChildParagraph("Exact matching notes will be skipped. Different copies are added without overwriting local notes. Restored notes receive new local identifiers and today's date.", ink)
+        entries.take(5).forEach { ChildParagraph(it.title, ink) }
+        if (entries.size > 5) ChildParagraph("And ${entries.size - 5} more notes.", ink)
+        Button(onClick = {
+            val count = vm.restorePortableNotes(entries, legacy)
+            status = "Added $count notes."
+            pending = null
+        }) { Text("Restore missing notes") }
+        TextButton(onClick = { pending = null }) { Text("Cancel restore") }
     }
+    if (status.isNotEmpty()) ChildParagraph(status, ink)
 }

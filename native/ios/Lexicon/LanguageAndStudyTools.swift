@@ -1335,32 +1335,24 @@ struct StudyVolumeDetails:View {
 private struct PortableNotesBackup: View {
     @EnvironmentObject private var vm: LexiconViewModel
 
-    private struct Entry: Codable, Hashable {
-        let category: NoteCategory
-        let title: String
-        let body: String
-    }
-
     private struct Backup: Codable {
         let format: String
         let version: Int
-        let notes: [Entry]
+        let notes: [PortableNoteRecord]
     }
 
-    @State private var pending: [Entry] = []
-    @State private var reviewing = false
+    @State private var pending: [PortableNoteRecord] = []
+    @State private var legacy = false
     @State private var status = ""
 
-    private var current: [Entry] {
-        vm.notes.map { Entry(category: $0.category,
-                             title: $0.title.trimmingCharacters(in: .whitespacesAndNewlines),
-                             body: $0.body.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    private var current: [PortableNoteRecord] {
+        vm.notes.map { PortableNoteRecord($0).normalized() }
     }
 
     var body: some View {
-        Text("Copy a portable backup of note titles, text and categories. Restore adds missing notes to this device.").font(.lexiconLong(16))
+        Text("Keep a private copy of your note text, categories, bookmarks and linked dictionary entries. This is a note-only backup, not a copy of your entire library.").font(.lexiconLong(16))
         Button("Copy notes backup") {
-            let backup = Backup(format: "lexora-notes", version: 1, notes: current)
+            let backup = Backup(format: "lexora-notes", version: 2, notes: current)
             guard current.count <= 1000,
                   let data = try? JSONEncoder().encode(backup),
                   let text = String(data: data, encoding: .utf8),
@@ -1372,41 +1364,52 @@ private struct PortableNotesBackup: View {
             status = "Backup copied. Store it somewhere private."
         }.buttonStyle(.bordered).disabled(vm.notes.isEmpty)
         Button("Review backup from clipboard", action: review).buttonStyle(.borderedProminent)
-            .confirmationDialog("Restore notes?", isPresented: $reviewing, titleVisibility: .visible) {
-                Button("Restore") {
-                    var existing = Set(current)
-                    let additions = pending.filter { existing.insert($0).inserted }
-                    for item in additions {
-                        vm.addNote(category: item.category, title: item.title, body: item.body)
-                    }
-                    status = "Added \(additions.count) notes."
-                    pending = []
-                }
-                Button("Cancel", role: .cancel) { pending = [] }
-            } message: {
-                Text("\(pending.count) notes in this backup. Matching notes will be skipped.")
+        if !pending.isEmpty {
+            Text("Review your incoming notebook").font(.lexiconDisplay(23))
+            Text("\(pending.count) distinct notes · \(pending.reduce(0) { $0 + ($1.linkedWordIds?.count ?? 0) }) vocabulary links").font(.lexiconLong(15))
+            Text(legacy ? "This older backup contains note text only. Existing matching notes will be kept." :
+                 "Exact matching notes will be skipped. Different copies are added without overwriting local notes. Restored notes receive new local identifiers and today's date.").font(.lexiconLong(14))
+            ForEach(Array(pending.prefix(5).enumerated()), id: \.offset) { _, note in
+                Text(note.title).font(.lexiconLong(15))
             }
+            if pending.count > 5 { Text("And \(pending.count - 5) more notes.").font(.lexiconLong(14)) }
+            Button("Restore missing notes") {
+                let count = vm.restorePortableNotes(pending, legacy: legacy)
+                pending = []
+                status = "Added \(count) notes."
+            }.buttonStyle(.borderedProminent)
+            Button("Cancel restore") { pending = [] }.buttonStyle(.bordered)
+        }
         if !status.isEmpty { Text(status).font(.lexiconBody(14)) }
     }
 
     private func review() {
+        pending = []
+        status = ""
         guard let text = UIPasteboard.general.string,
               text.utf16.count <= 262144,
               let backup = try? JSONDecoder().decode(Backup.self, from: Data(text.utf8)),
-              backup.format == "lexora-notes", backup.version == 1,
+              backup.format == "lexora-notes", (1...2).contains(backup.version),
               (1...1000).contains(backup.notes.count) else {
             status = "The clipboard does not contain a supported notes backup."
             return
         }
-        let entries = backup.notes.map {
-            Entry(category: $0.category, title: $0.title.trimmingCharacters(in: .whitespacesAndNewlines),
-                  body: $0.body.trimmingCharacters(in: .whitespacesAndNewlines))
+        let entries = backup.notes.map { raw -> PortableNoteRecord in
+            if backup.version == 1 {
+                return PortableNoteRecord(category: raw.category, title: raw.title, body: raw.body).normalized()
+            }
+            return raw.normalized()
         }
-        guard entries.allSatisfy({ (1...160).contains($0.title.utf16.count) && $0.body.utf16.count <= 32000 }) else {
+        guard entries.allSatisfy({ entry in
+            (1...160).contains(entry.title.utf16.count) && entry.body.utf16.count <= 32000 &&
+            (entry.linkedWordIds ?? []).count <= 1000 &&
+            (entry.linkedWordIds ?? []).allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.utf16.count <= 512 }
+        }), backup.version == 1 || backup.notes.allSatisfy({ $0.linkedWordIds != nil && $0.bookmarked != nil }) else {
             status = "This backup contains a note outside the supported limits."
             return
         }
-        pending = entries
-        reviewing = true
+        var seen = Set<PortableNoteRecord>()
+        pending = entries.filter { seen.insert($0).inserted }
+        legacy = backup.version == 1
     }
 }

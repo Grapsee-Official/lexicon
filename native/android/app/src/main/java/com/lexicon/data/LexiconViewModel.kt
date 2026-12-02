@@ -621,6 +621,41 @@ class LexiconViewModel : ViewModel() {
         return item
     }
 
+    /** Restore without replacing existing notes; persist the batch once. */
+    fun restorePortableNotes(records: List<PortableNoteRecord>, legacy: Boolean): Int {
+        val current = _uiState.value.notes
+        val existing = current.map(PortableNoteRecord::from).toMutableSet()
+        val contentKeys = current.map { Triple(it.category, it.title.trim(), it.body.trim()) }.toMutableSet()
+        val today = SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date())
+        val additions = records.mapNotNull { raw ->
+            val record = raw.normalized()
+            if (record.title.isBlank()) return@mapNotNull null
+            if (legacy) {
+                if (!contentKeys.add(Triple(record.category, record.title, record.body.trim()))) return@mapNotNull null
+            } else if (!existing.add(record)) return@mapNotNull null
+            NoteItem(
+                id = "note_${java.util.UUID.randomUUID()}",
+                category = record.category,
+                title = record.title,
+                body = record.body,
+                dateLabel = today,
+                bookmarked = record.bookmarked,
+                illustration = when (record.category) {
+                    NoteCategory.WORD_NOTE -> "ill_note_flowers"
+                    NoteCategory.STUDY -> "ill_col_bookmarks"
+                    NoteCategory.PERSONAL -> "ill_col_notes"
+                    NoteCategory.IDEA -> "ill_note_lantern"
+                },
+                linkedWordIds = record.linkedWordIds,
+            )
+        }
+        if (additions.isNotEmpty()) {
+            _uiState.update { it.copy(notes = additions + it.notes) }
+            prefs?.saveNotes(_uiState.value.notes)
+        }
+        return additions.size
+    }
+
     fun toggleNoteBookmark(noteId: String) {
         _uiState.update { s ->
             s.copy(notes = s.notes.map { if (it.id == noteId) it.copy(bookmarked = !it.bookmarked) else it })

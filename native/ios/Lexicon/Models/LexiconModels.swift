@@ -95,6 +95,33 @@ struct NoteItem: Codable, Identifiable, Hashable {
     var updatedAt: Date? = nil
 }
 
+/// Cross-platform note-only backup, independent of local database identifiers.
+struct PortableNoteRecord: Codable, Hashable {
+    let category: NoteCategory
+    let title: String
+    let body: String
+    var linkedWordIds: [String]? = nil
+    var bookmarked: Bool? = nil
+
+    func normalized() -> Self {
+        Self(category: category, title: title.trimmingCharacters(in: .whitespacesAndNewlines), body: body,
+             linkedWordIds: Array(Set(linkedWordIds ?? [])).sorted(), bookmarked: bookmarked ?? false)
+    }
+
+    init(category: NoteCategory, title: String, body: String, linkedWordIds: [String]? = nil, bookmarked: Bool? = nil) {
+        self.category = category
+        self.title = title
+        self.body = body
+        self.linkedWordIds = linkedWordIds
+        self.bookmarked = bookmarked
+    }
+
+    init(_ note: NoteItem) {
+        self.init(category: note.category, title: note.title, body: note.body,
+                  linkedWordIds: note.linkedWordIds, bookmarked: note.bookmarked)
+    }
+}
+
 struct StudyListItem: Codable, Identifiable, Hashable {
     let id: String
     var title: String

@@ -91,6 +91,20 @@ data class NoteItem(
     val updatedAt: Long? = null,
 )
 
+/** Cross-platform note-only backup, independent of local database identifiers. */
+data class PortableNoteRecord(
+    val category: NoteCategory,
+    val title: String,
+    val body: String,
+    val linkedWordIds: List<String> = emptyList(),
+    val bookmarked: Boolean = false,
+) {
+    fun normalized() = copy(title = title.trim(), linkedWordIds = linkedWordIds.distinct().sorted())
+    companion object {
+        fun from(note: NoteItem) = PortableNoteRecord(note.category, note.title, note.body, note.linkedWordIds, note.bookmarked).normalized()
+    }
+}
+
 data class StudyListItem(
     val id: String,
     val title: String,
