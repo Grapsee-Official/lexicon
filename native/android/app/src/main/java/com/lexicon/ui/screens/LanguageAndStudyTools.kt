@@ -225,20 +225,55 @@ internal class RecallJournal(context:android.content.Context) {
 
 @Composable
 internal fun RecallLeaf(vm:LexiconViewModel,entry:WordEntry,ink:Color,accent:Color,card:Color,rule:Color,
-                        onRating:(Int)->Boolean) {
+                        practiceWords:List<WordEntry> = emptyList(),onRating:(Int)->Boolean) {
     var revealed by rememberSaveable(entry.id) { mutableStateOf(false) }
     var error by rememberSaveable(entry.id) { mutableStateOf(false) }
+    var mode by rememberSaveable(entry.id) { mutableStateOf("Meaning") }
+    var answer by rememberSaveable(entry.id) { mutableStateOf("") }
+    var selected by rememberSaveable(entry.id) { mutableStateOf("") }
+    val correct = entry.definitions.firstOrNull().orEmpty()
+    val choices = remember(entry.id,practiceWords) {
+        (practiceWords.filter { it.id != entry.id && it.language == entry.language && it.word != entry.word }
+            .flatMap { it.definitions.take(1) }.filter { it.isNotBlank() && it != correct }.distinct().take(3) + correct)
+            .distinct().sortedBy { (entry.id + it).hashCode() }
+    }
+    val recognition = correct.isNotBlank() && choices.size >= 3
+    val activeMode = if (mode == "Recognition" && !recognition) "Meaning" else mode
+    fun reset() { revealed = false; error = false; answer = ""; selected = "" }
+    fun normalized(value:String) = java.text.Normalizer.normalize(value.trim(),java.text.Normalizer.Form.NFC)
     Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TranslationWorkshopArtwork(TranslationMotif.memoryLeaf, accent, androidx.compose.material3.MaterialTheme.colorScheme.surface)
         Text("A LEAF FOR REMEMBRANCE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
-        Text(entry.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 34.sp)
+        if (practiceWords.isNotEmpty()) {
+            listOf("Meaning","Spelling","Recognition").forEach { option ->
+                OutlinedButton(enabled = option != "Recognition" || recognition,onClick = { mode = option; reset() },modifier = Modifier.fillMaxWidth()) { Text((if (activeMode == option) "✓ " else "") + option) }
+            }
+            if (!recognition) ChildParagraph("Recognition needs at least two other distinct recorded meanings in this language.",ink)
+        }
+        if (activeMode != "Spelling" || revealed) Text(entry.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 34.sp)
         ChildParagraph(entry.language + " · " + entry.partOfSpeechLabel,ink)
         TextButton(onClick = { vm.pronounce(entry.word,entry.language) }) { Text("Listen") }
         if (!revealed) {
-            ChildParagraph("Recall its meaning in your own words before turning the leaf.",ink)
-            Button(onClick = { revealed = true },modifier = Modifier.fillMaxWidth()) { Text("Reveal meaning") }
+            when (activeMode) {
+                "Spelling" -> {
+                    ChildParagraph("Listen, then type the word exactly, including its accents.",ink)
+                    OutlinedTextField(value = answer,onValueChange = { answer = it },label = { Text("Your spelling") },singleLine = true,modifier = Modifier.fillMaxWidth())
+                    Button(enabled = answer.isNotBlank(),onClick = { revealed = true },modifier = Modifier.fillMaxWidth()) { Text("Check spelling") }
+                    TextButton(onClick = { revealed = true }) { Text("Reveal spelling") }
+                }
+                "Recognition" -> {
+                    ChildParagraph("Choose the recorded meaning of this word.",ink)
+                    choices.forEach { choice -> OutlinedButton(onClick = { selected = choice; revealed = true },modifier = Modifier.fillMaxWidth()) { Text(choice) } }
+                }
+                else -> {
+                    ChildParagraph("Recall its meaning in your own words before turning the leaf.",ink)
+                    Button(onClick = { revealed = true },modifier = Modifier.fillMaxWidth()) { Text("Reveal meaning") }
+                }
+            }
         } else {
+            if (activeMode == "Spelling") ChildParagraph(if (answer.isBlank()) "Spelling revealed." else if (normalized(answer) == normalized(entry.word)) "Exact spelling." else "Your spelling: " + answer + " · Recorded spelling: " + entry.word,ink)
+            if (activeMode == "Recognition") ChildParagraph(if (selected == correct) "Matches the recorded definition." else "Your choice: " + selected + " · Recorded meaning: " + correct,ink)
             if (entry.definitions.isEmpty()) ChildParagraph("No definition recorded for this entry.",ink)
             entry.definitions.forEach { Text(it,color = ink,fontFamily = LongFontFamily,fontSize = 18.sp) }
             entry.examples.take(2).forEach { ChildParagraph(it,ink) }
@@ -250,12 +285,13 @@ internal fun RecallLeaf(vm:LexiconViewModel,entry:WordEntry,ink:Color,accent:Col
             ChildParagraph("How well did you remember it?",ink)
             listOf(0 to "Not yet · revisit in 10 minutes",1 to "With effort · tomorrow",2 to "I remembered · a longer interval").forEach { (rating,label) ->
                 OutlinedButton(enabled = entry.definitions.isNotEmpty(),onClick = {
-                    if (onRating(rating)) { revealed = false; error = false } else error = true
+                    if (onRating(rating)) reset() else error = true
                 },modifier = Modifier.fillMaxWidth()) { Text(label) }
             }
             if (error) ChildParagraph("Review could not be saved. Your place is unchanged.",ink)
         }
     }
+    androidx.compose.runtime.DisposableEffect(entry.id) { onDispose { vm.stopPronunciation() } }
 }
 
 @Composable
@@ -335,7 +371,7 @@ internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,
                 ChildParagraph("This entry is not currently available for recall.",ink)
                 OutlinedButton(onClick = { save(queue.drop(1)) }) { Text("Leave this word for another visit") }
             } else androidx.compose.runtime.key(id) {
-                RecallLeaf(vm,entry,ink,accent,card,rule) { rating ->
+                RecallLeaf(vm,entry,ink,accent,card,rule,practiceWords = available.mapNotNull { vm.resolveWord(it) }) { rating ->
                     val next = queue.drop(1)
                     if (queue.firstOrNull() != id || !journal.rate(id,rating,sessionKey,next)) false
                     else {

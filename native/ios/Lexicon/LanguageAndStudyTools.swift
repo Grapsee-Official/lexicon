@@ -209,25 +209,101 @@ enum RecallJournal {
         return true
     }
 }
+struct PronunciationPlaybackControls: View {
+    @EnvironmentObject private var vm:LexiconViewModel
+    let word:WordEntry
+    @State private var selectedVoice = ""
+    @State private var repeatCount = 1
+    @State private var voices:[(id:String,label:String)] = []
+    var body:some View {
+        VStack(alignment:.leading,spacing:10) {
+            Text("Device voice").font(.lexiconDisplay(20))
+            Picker("Device voice",selection:$selectedVoice) {
+                Text("Automatic voice").tag("")
+                ForEach(voices,id:\.id) { voice in Text(voice.label).tag(voice.id) }
+            }.pickerStyle(.menu)
+            if voices.isEmpty { Text("No matching device voice is listed. Refresh after installing a voice.").font(.lexiconLong(14)) }
+            Button("Refresh device voices") { refresh() }
+            Picker("Repeat playback",selection:$repeatCount) {
+                ForEach(1...3,id:\.self) { count in Text("\(count)×").tag(count) }
+            }.pickerStyle(.segmented)
+            Button("Listen") { play(false) }.buttonStyle(.borderedProminent)
+            Button("Listen slowly") { play(true) }.buttonStyle(.bordered)
+            Button("Stop audio") { vm.stopPronunciation() }
+        }.onAppear { refresh() }
+    }
+    private func refresh() {
+        voices = vm.pronunciationVoiceLabels(word.language)
+        if !voices.contains(where: { $0.id == selectedVoice }) { selectedVoice = "" }
+    }
+    private func play(_ slow:Bool) {
+        vm.pronounce(word.word,language:word.language,slow:slow,repetitions:repeatCount,voiceId:selectedVoice.isEmpty ? nil : selectedVoice)
+    }
+}
+
 struct RecallLeaf: View {
     @EnvironmentObject private var vm:LexiconViewModel
     @Environment(\.colorScheme) private var scheme
     let entry:WordEntry
+    var practiceWords:[WordEntry] = []
     let onRating:(Int)->Bool
     @State private var revealed = false
     @State private var error = false
+    @State private var mode = "Meaning"
+    @State private var answer = ""
+    @State private var selected = ""
+    private var correct:String { entry.definitions.first ?? "" }
+    private var choices:[String] {
+        var seen = Set<String>()
+        let other = practiceWords.filter { $0.id != entry.id && $0.language == entry.language && $0.word != entry.word }
+            .compactMap { $0.definitions.first }.filter { !$0.isEmpty && $0 != correct && seen.insert($0).inserted }
+        return (Array(other.prefix(3)) + [correct]).sorted { lhs,rhs in
+            func score(_ value:String) -> UInt64 {
+                (entry.id + value).utf8.reduce(UInt64(14695981039346656037)) { ($0 ^ UInt64($1)) &* 1099511628211 }
+            }
+            return score(lhs) < score(rhs)
+        }
+    }
+    private var recognition:Bool { !correct.isEmpty && choices.count >= 3 }
+    private var activeMode:String { mode == "Recognition" && !recognition ? "Meaning" : mode }
+    private func reset() { revealed = false; error = false; answer = ""; selected = "" }
     var body:some View {
         let p = lexiconPalette(scheme)
         VStack(alignment:.leading,spacing:10) {
             TranslationWorkshopArtwork(motif: .memoryLeaf)
             Text("A LEAF FOR REMEMBRANCE").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
-            Text(entry.word).font(.lexiconDisplay(34))
+            if !practiceWords.isEmpty {
+                ForEach(["Meaning","Spelling","Recognition"],id:\.self) { option in
+                    Button((activeMode == option ? "✓ " : "") + option) { mode = option; reset() }.buttonStyle(.bordered).disabled(option == "Recognition" && !recognition)
+                }
+                if !recognition { Text("Recognition needs at least two other distinct recorded meanings in this language.").font(.lexiconLong(14)) }
+            }
+            if activeMode != "Spelling" || revealed { Text(entry.word).font(.lexiconDisplay(34)) }
             Text(entry.language + " · " + entry.partOfSpeechLabel).font(.lexiconLong(15))
             Button("Listen") { vm.pronounce(entry.word,language:entry.language) }
             if !revealed {
-                Text("Recall its meaning in your own words before turning the leaf.").font(.lexiconLong(16))
-                Button("Reveal meaning") { revealed = true }.buttonStyle(.borderedProminent)
+                if activeMode == "Spelling" {
+                    Text("Listen, then type the word exactly, including its accents.").font(.lexiconLong(16))
+                    TextField("Your spelling",text:$answer).autocorrectionDisabled().textInputAutocapitalization(.never).textFieldStyle(.roundedBorder)
+                    Button("Check spelling") { revealed = true }.buttonStyle(.borderedProminent).disabled(answer.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                    Button("Reveal spelling") { revealed = true }
+                } else if activeMode == "Recognition" {
+                    Text("Choose the recorded meaning of this word.").font(.lexiconLong(16))
+                    ForEach(choices,id:\.self) { choice in
+                        Button(choice) { selected = choice; revealed = true }.buttonStyle(.bordered)
+                    }
+                } else {
+                    Text("Recall its meaning in your own words before turning the leaf.").font(.lexiconLong(16))
+                    Button("Reveal meaning") { revealed = true }.buttonStyle(.borderedProminent)
+                }
             } else {
+                if activeMode == "Spelling" {
+                    let trimmed = answer.trimmingCharacters(in:.whitespacesAndNewlines)
+                    Text(trimmed.isEmpty ? "Spelling revealed." : trimmed.precomposedStringWithCanonicalMapping == entry.word.precomposedStringWithCanonicalMapping ? "Exact spelling." : "Your spelling: " + trimmed + " · Recorded spelling: " + entry.word).font(.lexiconLong(15))
+                }
+                if activeMode == "Recognition" {
+                    Text(selected == correct ? "Matches the recorded definition." : "Your choice: " + selected + " · Recorded meaning: " + correct).font(.lexiconLong(15))
+                }
                 if entry.definitions.isEmpty { Text("No definition recorded for this entry.").font(.lexiconLong(15)) }
                 ForEach(Array(entry.definitions.enumerated()),id:\.offset) { _,definition in Text(definition).font(.lexiconLong(18)) }
                 ForEach(Array(entry.examples.prefix(2).enumerated()),id:\.offset) { _,example in Text(example).font(.lexiconLong(16)) }
@@ -244,9 +320,10 @@ struct RecallLeaf: View {
             }
         }.padding(16).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:12))
             .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1)).foregroundStyle(p.foreground).tint(p.primary)
+            .onDisappear { vm.stopPronunciation() }
     }
     private func ratingButton(_ label:String,_ rating:Int) -> some View {
-        Button(label) { if onRating(rating) { revealed = false; error = false } else { error = true } }
+        Button(label) { if onRating(rating) { reset() } else { error = true } }
             .buttonStyle(.bordered).disabled(entry.definitions.isEmpty)
     }
 }
@@ -324,7 +401,7 @@ struct ReviewStudyList: View {
             } else if let id = queue.first {
                 Text("\(queue.count) leaves remaining in this visit").font(.lexiconBody(13)).foregroundStyle(p.accent)
                 if let entry = vm.resolveWord(id), !entry.definitions.isEmpty {
-                    RecallLeaf(entry:entry) { rating in
+                    RecallLeaf(entry:entry,practiceWords:available.compactMap { vm.resolveWord($0) }) { rating in
                         guard queue.first == id, RecallJournal.rate(id,rating) else { return false }
                         save(Array(queue.dropFirst())); completed += 1; if rating == 2 { remembered += 1 }; return true
                     }.id(id)

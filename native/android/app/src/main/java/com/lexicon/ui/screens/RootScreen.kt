@@ -690,21 +690,38 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             } else if (page.index == 1) {
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val voices by vm.speechVoiceLabels.collectAsStateWithLifecycle()
+                        var selectedVoice by rememberSaveable(word.id) { mutableStateOf("") }
+                        var repeatCount by rememberSaveable(word.id) { mutableStateOf(1) }
+                        LaunchedEffect(word.id,word.language) { vm.loadPronunciationVoices(word.language) }
+                        val voiceId = selectedVoice.takeIf { id -> voices.any { it.first == id } }
+                        TranslationWorkshopArtwork(TranslationMotif.bellFlower, accent, MaterialTheme.colorScheme.surface)
                         Text("THE SOUND OF WORDS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         Text(word.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 36.sp)
                         ChildParagraph(word.language,ink)
                         Text("Recorded pronunciation",color = ink,fontFamily = DisplayFontFamily,fontSize = 20.sp)
                         ChildParagraph(word.phonetic.ifBlank { "No phonetic transcription recorded." },ink)
                         ChildParagraph("Syllable boundaries are shown only if supplied in the entry; Lexora does not guess them.",ink)
-                        Button(onClick = { vm.pronounce(word.word,word.language) },modifier = Modifier.fillMaxWidth()) { Text("Listen") }
-                        OutlinedButton(onClick = { vm.pronounce(word.word,word.language,slow = true) },modifier = Modifier.fillMaxWidth()) { Text("Listen slowly") }
+                        Text("Device voice",color = ink,fontFamily = DisplayFontFamily,fontSize = 20.sp)
+                        OutlinedButton(onClick = { selectedVoice = "" },modifier = Modifier.fillMaxWidth()) { Text(if (voiceId == null) "✓ Automatic voice" else "Automatic voice") }
+                        voices.forEach { (id,label) ->
+                            OutlinedButton(onClick = { selectedVoice = id },modifier = Modifier.fillMaxWidth()) { Text((if (voiceId == id) "✓ " else "") + label) }
+                        }
+                        if (voices.isEmpty()) ChildParagraph("No matching voice is listed yet. Refresh after installing a device voice.",ink)
+                        TextButton(onClick = { vm.loadPronunciationVoices(word.language) }) { Text("Refresh device voices") }
+                        Text("Repeat playback",color = ink,fontFamily = DisplayFontFamily,fontSize = 20.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            (1..3).forEach { count -> OutlinedButton(onClick = { repeatCount = count },modifier = Modifier.weight(1f)) { Text((if (count == repeatCount) "✓ " else "") + count + "×") } }
+                        }
+                        Button(onClick = { vm.pronounce(word.word,word.language,slow = false,repetitions = repeatCount,voiceId = voiceId) },modifier = Modifier.fillMaxWidth()) { Text("Listen") }
+                        OutlinedButton(onClick = { vm.pronounce(word.word,word.language,slow = true,repetitions = repeatCount,voiceId = voiceId) },modifier = Modifier.fillMaxWidth()) { Text("Listen slowly") }
                         TextButton(onClick = { vm.stopPronunciation() }) { Text("Stop audio") }
                         ChildParagraph("Speech uses an installed device voice. Regional pronunciation depends on the voice available; no recorded regional variants are promised.",ink)
                         Text("Hear it in a sentence",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
                         if (word.examples.isEmpty()) ChildParagraph("No recorded examples for this entry.",ink)
                         word.examples.take(10).forEach { example ->
                             ChildParagraph(example,ink)
-                            TextButton(onClick = { vm.pronounce(example,word.language) }) { Text("Listen to example") }
+                            TextButton(onClick = { vm.pronounce(example,word.language,slow = false,repetitions = repeatCount,voiceId = voiceId) }) { Text("Listen to example") }
                         }
                         androidx.compose.runtime.DisposableEffect(word.id) { onDispose { vm.stopPronunciation() } }
                     }

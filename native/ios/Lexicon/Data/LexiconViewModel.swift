@@ -551,41 +551,54 @@ final class LexiconViewModel: ObservableObject {
         navigate(to: .collections, collection: ["All", "Favorites", "Bookmarks"].contains(filter) ? filter : "All")
     }
 
-    /// Use an available voice matching the entry's actual language.
-    func pronounce(_ word: String, language: String = "English") {
-        pronounce(word, language: language, slow: false)
+    private func pronunciationTag(_ language:String) -> String? {
+        let base = String(language.split(separator:"(").first ?? "").trimmingCharacters(in:.whitespaces)
+        if base.caseInsensitiveCompare("English") == .orderedSame { return "en-GB" }
+        return LexiconData.thirtySixLanguages.first { $0.0.caseInsensitiveCompare(base) == .orderedSame }.map {
+            $0.1 == "no" ? "nb-NO" : $0.1 == "zh" ? "zh-CN" : $0.1
+        }
     }
 
-    func pronounce(_ word: String, language: String, slow: Bool) {
-        let clean = word.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func pronunciationVoices(_ language:String) -> [AVSpeechSynthesisVoice] {
+        guard let tag = pronunciationTag(language),let prefix = tag.split(separator:"-").first else { return [] }
+        let accepted:Set<String> = prefix == "nb" ? ["nb","no","nn"] : [String(prefix)]
+        return AVSpeechSynthesisVoice.speechVoices().filter {
+            accepted.contains(String($0.language.split(separator:"-").first ?? ""))
+        }.sorted { lhs,rhs in
+            let l = lhs.language.caseInsensitiveCompare(tag) == .orderedSame
+            let r = rhs.language.caseInsensitiveCompare(tag) == .orderedSame
+            if l != r { return l }
+            if lhs.language != rhs.language { return lhs.language < rhs.language }
+            return lhs.identifier < rhs.identifier
+        }
+    }
+
+    func pronunciationVoiceLabels(_ language:String) -> [(id:String,label:String)] {
+        pronunciationVoices(language).map {
+            ($0.identifier,$0.name + " · " + (Locale.current.localizedString(forIdentifier:$0.language) ?? $0.language))
+        }
+    }
+
+    func pronounce(_ word:String,language:String = "English") {
+        pronounce(word,language:language,slow:false)
+    }
+
+    func pronounce(_ word:String,language:String,slow:Bool,repetitions:Int = 1,voiceId:String? = nil) {
+        let clean = word.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
-        let base = String(language.split(separator: "(").first ?? "").trimmingCharacters(in: .whitespaces)
-        let tag: String?
-        if base.caseInsensitiveCompare("English") == .orderedSame { tag = "en-GB" }
-        else {
-            tag = LexiconData.thirtySixLanguages.first { $0.0.caseInsensitiveCompare(base) == .orderedSame }.map {
-                $0.1 == "no" ? "nb-NO" : $0.1 == "zh" ? "zh-CN" : $0.1
-            }
-        }
-        guard let tag, let prefix = tag.split(separator: "-").first else {
-            errorBanner = "No pronunciation voice for this language."
-            return
-        }
-        let accepted: Set<String> = prefix == "nb" ? ["nb", "no", "nn"] : [String(prefix)]
-        let available = AVSpeechSynthesisVoice.speechVoices().filter {
-            accepted.contains(String($0.language.split(separator: "-").first ?? ""))
-        }
-        guard let voice = available.first(where: { $0.language.caseInsensitiveCompare(tag) == .orderedSame })
-            ?? available.first(where: { $0.language.hasPrefix(String(prefix) + "-") })
-            ?? available.first else {
+        let available = pronunciationVoices(language)
+        guard let voice = voiceId.map({ id in available.first { $0.identifier == id } }) ?? available.first else {
             errorBanner = "No installed pronunciation voice for this language."
             return
         }
-        if nativeSpeech.isSpeaking { nativeSpeech.stopSpeaking(at: .immediate) }
-        let utterance = AVSpeechUtterance(string: clean)
-        utterance.voice = voice
-        utterance.rate = slow ? AVSpeechUtteranceDefaultSpeechRate * 0.72 : AVSpeechUtteranceDefaultSpeechRate
-        nativeSpeech.speak(utterance)
+        nativeSpeech.stopSpeaking(at:.immediate)
+        for _ in 0..<min(3,max(1,repetitions)) {
+            let utterance = AVSpeechUtterance(string:clean)
+            utterance.voice = voice
+            utterance.rate = slow ? AVSpeechUtteranceDefaultSpeechRate * 0.72 : AVSpeechUtteranceDefaultSpeechRate
+            utterance.postUtteranceDelay = 0.35
+            nativeSpeech.speak(utterance)
+        }
     }
 
     func stopPronunciation() { nativeSpeech.stopSpeaking(at:.immediate) }

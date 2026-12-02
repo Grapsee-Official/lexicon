@@ -784,15 +784,14 @@ private struct ChildReadingScreen: View {
     }
     @ViewBuilder private var pronunciationContents: some View {
         VStack(alignment:.leading,spacing:12) {
+            TranslationWorkshopArtwork(motif: .bellFlower)
             Text("THE SOUND OF WORDS").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text(word.word).font(.lexiconDisplay(36)).textSelection(.enabled)
             paragraph(word.language)
             Text("Recorded pronunciation").font(.lexiconDisplay(20))
             paragraph(word.phonetic.isEmpty ? "No phonetic transcription recorded." : word.phonetic)
             paragraph("Syllable boundaries are shown only if supplied in the entry; Lexora does not guess them.")
-            Button("Listen") { vm.pronounce(word.word,language:word.language) }.buttonStyle(.borderedProminent)
-            Button("Listen slowly") { vm.pronounce(word.word,language:word.language,slow:true) }.buttonStyle(.bordered)
-            Button("Stop audio") { vm.stopPronunciation() }
+            PronunciationPlaybackControls(word:word).id(word.id)
             paragraph("Speech uses an installed device voice. Regional pronunciation depends on the voice available; no recorded regional variants are promised.")
             Text("Hear it in a sentence").font(.lexiconDisplay(22))
             if word.examples.isEmpty { paragraph("No recorded examples for this entry.") }

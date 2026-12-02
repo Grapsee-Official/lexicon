@@ -124,7 +124,11 @@ class LexiconViewModel : ViewModel() {
     private var speechContext: Context? = null
     private var nativeSpeech: TextToSpeech? = null
     private var speechReady = false
-    private var pendingSpeech: Triple<String, String, Boolean>? = null
+    private data class SpeechRequest(val word:String,val tag:String,val slow:Boolean,val repetitions:Int,val voiceId:String?)
+    private var pendingSpeech: SpeechRequest? = null
+    private val _speechVoiceLabels = MutableStateFlow<List<Pair<String,String>>>(emptyList())
+    val speechVoiceLabels = _speechVoiceLabels.asStateFlow()
+    private var voiceLanguage: String? = null
     val engine: LexiconEngine = LexiconEngine()
 
     init {
@@ -385,58 +389,90 @@ class LexiconViewModel : ViewModel() {
         navigate(ScreenRoute.COLLECTIONS, collection = if (filter in setOf("All", "Favorites", "Bookmarks")) filter else "All")
     }
 
-    /** Pronounce the actual entry's language, never a different language or a network voice. */
-    fun pronounce(word: String, language: String = "English") = pronounce(word, language, slow = false)
-
-    fun pronounce(word: String, language: String, slow: Boolean) {
-        val clean = word.trim()
-        if (clean.isEmpty()) return
+    private fun pronunciationTag(language:String):String? {
         val base = language.substringBefore(" (").trim()
-        val tag = if (base.equals("English", true)) "en-GB" else
+        return if (base.equals("English", true)) "en-GB" else
             LexiconData.thirtySixLanguages.firstOrNull { it.first.equals(base, true) }?.second?.let {
                 when (it) { "no" -> "nb-NO"; "zh" -> "zh-CN"; else -> it }
             }
-        if (tag == null) { speechUnavailable(); return }
+    }
+
+    private fun installedVoices(speech:TextToSpeech,tag:String):List<android.speech.tts.Voice> {
+        val requested = Locale.forLanguageTag(tag)
+        val accepted = if (requested.language == "nb") setOf("nb","no","nn") else setOf(requested.language)
+        return runCatching {
+            speech.voices.orEmpty().filter {
+                !it.isNetworkConnectionRequired && "notInstalled" !in it.features.orEmpty() &&
+                    it.locale.language in accepted
+            }.sortedWith(compareByDescending<android.speech.tts.Voice> {
+                it.locale.toLanguageTag().equals(tag,true)
+            }.thenByDescending { it.locale.language == requested.language }
+                .thenByDescending { it.quality }.thenBy { it.name })
+        }.getOrDefault(emptyList())
+    }
+
+    fun loadPronunciationVoices(language:String) {
+        voiceLanguage = pronunciationTag(language)
+        _speechVoiceLabels.value = emptyList()
+        if (speechReady) publishPronunciationVoices() else prepareSpeech()
+    }
+
+    private fun publishPronunciationVoices() {
+        val tag = voiceLanguage ?: return
+        val speech = nativeSpeech ?: return
+        _speechVoiceLabels.value = installedVoices(speech,tag).map {
+            it.name to (it.locale.getDisplayName(Locale.getDefault()) + " · " + it.name)
+        }
+    }
+
+    /** Pronounce only the actual entry's language using a locally available voice. */
+    fun pronounce(word:String,language:String = "English") = pronounce(word,language,slow = false)
+
+    fun pronounce(word:String,language:String,slow:Boolean,repetitions:Int = 1,voiceId:String? = null) {
+        val clean = word.trim()
+        if (clean.isEmpty()) return
+        val tag = pronunciationTag(language) ?: run { speechUnavailable(); return }
+        val request = SpeechRequest(clean,tag,slow,repetitions.coerceIn(1,3),voiceId)
         val existing = nativeSpeech
-        if (existing != null && speechReady) { speakOffline(existing, clean, tag, slow); return }
-        pendingSpeech = Triple(clean, tag, slow)
-        if (existing == null) {
-            val ctx = speechContext ?: return
-            nativeSpeech = TextToSpeech(ctx) { status ->
-                // Deliver on the UI thread after the constructor assigned the engine.
-                Handler(Looper.getMainLooper()).post {
-                    val speech = nativeSpeech ?: return@post
-                    speechReady = status == TextToSpeech.SUCCESS
-                    val request = pendingSpeech
-                    pendingSpeech = null
-                    if (speechReady && request != null) {
-                        speakOffline(speech, request.first, request.second, request.third)
-                    } else if (!speechReady) {
-                        speech.shutdown()
-                        nativeSpeech = null
-                        speechUnavailable()
-                    }
+        if (existing != null && speechReady) { speakOffline(existing,request); return }
+        pendingSpeech = request
+        prepareSpeech()
+    }
+
+    private fun prepareSpeech() {
+        if (nativeSpeech != null) return
+        val ctx = speechContext ?: return
+        nativeSpeech = TextToSpeech(ctx) { status ->
+            Handler(Looper.getMainLooper()).post {
+                val speech = nativeSpeech ?: return@post
+                speechReady = status == TextToSpeech.SUCCESS
+                val request = pendingSpeech
+                pendingSpeech = null
+                if (speechReady) {
+                    publishPronunciationVoices()
+                    if (request != null) speakOffline(speech,request)
+                } else {
+                    speech.shutdown()
+                    nativeSpeech = null
+                    _speechVoiceLabels.value = emptyList()
+                    if (request != null) speechUnavailable()
                 }
             }
         }
     }
 
-    private fun speakOffline(speech: TextToSpeech, word: String, tag: String, slow: Boolean) {
-        val requested = Locale.forLanguageTag(tag)
-        val accepted = if (requested.language == "nb") setOf("nb", "no", "nn") else setOf(requested.language)
-        val voice = runCatching {
-            speech.voices.orEmpty().filter {
-                !it.isNetworkConnectionRequired && "notInstalled" !in it.features.orEmpty() &&
-                    it.locale.language in accepted
-            }.sortedWith(compareByDescending<android.speech.tts.Voice> {
-                it.locale.toLanguageTag().equals(tag, true)
-            }.thenByDescending { it.locale.language == requested.language }
-                .thenByDescending { it.quality }.thenBy { it.name }).firstOrNull()
-        }.getOrNull()
+    private fun speakOffline(speech:TextToSpeech,request:SpeechRequest) {
+        val voices = installedVoices(speech,request.tag)
+        val voice = if (request.voiceId == null) voices.firstOrNull() else voices.firstOrNull { it.name == request.voiceId }
         if (voice == null || speech.setVoice(voice) != TextToSpeech.SUCCESS ||
-            speech.setSpeechRate(if (slow) 0.72f else 1f) != TextToSpeech.SUCCESS ||
-            speech.speak(word, TextToSpeech.QUEUE_FLUSH, null, "lexicon-dictionary-word") != TextToSpeech.SUCCESS) {
-            speechUnavailable()
+            speech.setSpeechRate(if (request.slow) 0.72f else 1f) != TextToSpeech.SUCCESS) {
+            speechUnavailable(); return
+        }
+        repeat(request.repetitions) { index ->
+            if (speech.speak(request.word,if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
+                    null,"lexicon-dictionary-word-" + index) != TextToSpeech.SUCCESS) {
+                speech.stop(); speechUnavailable(); return
+            }
         }
     }
 
