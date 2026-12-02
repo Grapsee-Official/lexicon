@@ -11,6 +11,8 @@ struct TranslationStudioForm: View {
     @Environment(\.colorScheme) private var scheme
     @State private var session: StudioSession
     @State private var restored = false
+    @State private var activeLanguageField: String?
+    @State private var languageQuery = ""
     @State private var lookup = StudioLookup(sources: [], matches: [])
     @AppStorage("lexora.pair.target") private var defaultTarget = ""
     @AppStorage("lexora.pair.sourceName") private var defaultSource = ""
@@ -46,6 +48,7 @@ struct TranslationStudioForm: View {
     var body: some View {
         let p = lexiconPalette(scheme)
         VStack(alignment: .leading, spacing: 14) {
+            CorrespondenceArtwork()
             Text("THE CORRESPONDENCE DESK").font(.lexiconDisplay(12)).tracking(1.5).foregroundStyle(p.accent)
             paper {
                 languagePicker("From", current: session.source.isEmpty ? "Detect from word" : name(session.source), automatic: "Detect from word") { code in
@@ -179,9 +182,9 @@ struct TranslationStudioForm: View {
         let p = lexiconPalette(scheme)
         return VStack(alignment: .leading, spacing: 4) {
             Text(label.uppercased()).font(.lexiconDisplay(12)).tracking(1).foregroundStyle(p.accent)
-            Menu {
-                Button(automatic) { select("") }
-                ForEach(languages) { language in Button(language.name) { select(language.code) } }
+            Button {
+                languageQuery = ""
+                activeLanguageField = label
             } label: {
                 HStack {
                     Text(current).font(.lexiconDisplay(19))
@@ -189,8 +192,54 @@ struct TranslationStudioForm: View {
                     Image(systemName: "chevron.down").font(.lexiconBody(12))
                 }.padding(10).frame(minHeight: 44).foregroundStyle(p.foreground)
                     .background(p.background, in: RoundedRectangle(cornerRadius: 9))
-            }.accessibilityLabel(label + " language").accessibilityIdentifier("studio-language:" + label)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(label + " language")
+            .accessibilityValue(current)
+            .accessibilityIdentifier("studio-language:" + label)
+            .sheet(isPresented: Binding(
+                get: { activeLanguageField == label },
+                set: { if !$0 { activeLanguageField = nil } }
+            )) {
+                languageSheet(label, current: current, automatic: automatic, select: select)
+            }
         }
+    }
+
+    private func languageSheet(_ label: String, current: String, automatic: String, select: @escaping (String) -> Void) -> some View {
+        let p = lexiconPalette(scheme)
+        let term = languageQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matches = languages.filter {
+            term.isEmpty || $0.name.localizedCaseInsensitiveContains(term) || $0.code.localizedCaseInsensitiveContains(term)
+        }
+        let showAutomatic = term.isEmpty || automatic.localizedCaseInsensitiveContains(term)
+
+        func row(_ title: String, code: String) -> some View {
+            Button {
+                select(code)
+                activeLanguageField = nil
+            } label: {
+                HStack {
+                    Text(title)
+                    Spacer()
+                    if title == current { Image(systemName: "checkmark").accessibilityHidden(true) }
+                }.frame(minHeight: 44)
+            }.accessibilityAddTraits(title == current ? .isSelected : [])
+        }
+
+        return NavigationStack {
+            List {
+                if showAutomatic { row(automatic, code: "") }
+                ForEach(matches) { row($0.name, code: $0.code) }
+                if matches.isEmpty && !showAutomatic { Text("No matching languages.") }
+            }
+            .searchable(text: $languageQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search languages")
+            .navigationTitle(label + " language")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { activeLanguageField = nil }
+            } }
+        }.tint(p.primary)
     }
 
     private func changeText(_ text: String) { session.draft = String(text.prefix(512)); clearLookup() }
@@ -210,6 +259,50 @@ struct TranslationStudioForm: View {
             recentEncoded = rememberStudioPair(recent, pair: StudioPair(source: actual, target: session.target)).map(\.encoded).joined(separator: ",")
         }
         vm.rememberStudioSession(session, for: pageId)
+    }
+}
+
+private struct CorrespondenceArtwork: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let p = lexiconPalette(scheme)
+        Canvas { context, size in
+            let scale = min(size.width / 216, size.height / 128)
+            let origin = CGPoint(x: (size.width - 216 * scale) / 2, y: (size.height - 128 * scale) / 2)
+            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                CGPoint(x: origin.x + x * scale, y: origin.y + y * scale)
+            }
+            func oval(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat) -> Path {
+                Path(ellipseIn: CGRect(origin: point(x, y), size: CGSize(width: width * scale, height: height * scale)))
+            }
+            context.fill(oval(10, 18, 196, 98), with: .color(p.accent.opacity(0.09)))
+            let strokes: [[CGPoint]] = [
+                [CGPoint(x: 22, y: 73), CGPoint(x: 98, y: 61), CGPoint(x: 110, y: 103), CGPoint(x: 33, y: 115), CGPoint(x: 22, y: 73)],
+                [CGPoint(x: 22, y: 73), CGPoint(x: 65, y: 94), CGPoint(x: 98, y: 61)],
+                [CGPoint(x: 67, y: 73), CGPoint(x: 60, y: 35), CGPoint(x: 133, y: 18), CGPoint(x: 145, y: 77), CGPoint(x: 108, y: 86)],
+                [CGPoint(x: 76, y: 46), CGPoint(x: 124, y: 34)],
+                [CGPoint(x: 78, y: 54), CGPoint(x: 116, y: 44)],
+                [CGPoint(x: 81, y: 62), CGPoint(x: 126, y: 51)],
+                [CGPoint(x: 145, y: 106), CGPoint(x: 159, y: 78), CGPoint(x: 173, y: 55), CGPoint(x: 188, y: 40)],
+                [CGPoint(x: 159, y: 78), CGPoint(x: 148, y: 69), CGPoint(x: 145, y: 58), CGPoint(x: 155, y: 62), CGPoint(x: 159, y: 78)],
+                [CGPoint(x: 172, y: 57), CGPoint(x: 162, y: 47), CGPoint(x: 162, y: 34), CGPoint(x: 172, y: 44), CGPoint(x: 172, y: 57)],
+                [CGPoint(x: 178, y: 52), CGPoint(x: 182, y: 35), CGPoint(x: 195, y: 28), CGPoint(x: 190, y: 41), CGPoint(x: 178, y: 52)],
+                [CGPoint(x: 157, y: 85), CGPoint(x: 171, y: 73), CGPoint(x: 186, y: 73), CGPoint(x: 177, y: 82), CGPoint(x: 157, y: 85)]
+            ]
+            for (index, points) in strokes.enumerated() {
+                let path = Path { path in
+                    path.addLines(points.map { point($0.x, $0.y) })
+                }
+                if index == 0 { context.fill(path, with: .color(p.card)) }
+                if index >= 7 { context.fill(path, with: .color(p.accent.opacity(0.22))) }
+                context.stroke(path, with: .color(p.accent), lineWidth: 1.45 * scale)
+            }
+            context.fill(oval(58, 87, 14, 14), with: .color(p.border))
+            context.fill(oval(61, 90, 8, 8), with: .color(p.accent))
+        }
+        .frame(height: 104)
+        .accessibilityHidden(true)
     }
 }
 

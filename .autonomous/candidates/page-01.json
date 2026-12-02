@@ -1,0 +1,12 @@
+{
+  "id": "page-01",
+  "files": {
+    "native/android/app/src/main/java/com/lexicon/ui/screens/TranslationTools.kt": "5826ec3cf2f3994241ac8ffa8f29b0844277bd1ae0538f34a9a9795ef427f972",
+    "native/ios/Lexicon/TranslationTools.swift": "96bcb182547292c32c127131634e871417f27409f7978190e27c626e64d911c6"
+  },
+  "evidence": [
+    "Native Canvas draws a letter, envelope, wax seal and botanical sprig with platform theme colors.",
+    "Source and destination language pickers support language-name and code filtering, empty results, selection and cancellation.",
+    "Existing lookup, recent pairs, import, scan and result links use their original routing. No native acceptance run."
+  ]
+}

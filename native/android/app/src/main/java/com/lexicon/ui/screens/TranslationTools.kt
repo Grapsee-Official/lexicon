@@ -1,6 +1,13 @@
 package com.lexicon.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.platform.testTag
@@ -152,6 +159,7 @@ internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, in
         preferences.edit().putString("studioRecentPairs", updated).apply()
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        CorrespondenceArtwork(accent, card, rule)
         Text("THE CORRESPONDENCE DESK", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.5.sp)
         Column(Modifier.fillMaxWidth().border(1.dp, rule, RoundedCornerShape(14.dp))
             .background(card, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -224,22 +232,88 @@ internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, in
 }
 
 @Composable
-internal fun StudioLanguagePicker(label: String, current: String, languages: List<StudioLanguage>, auto: String,
-                                 ink: Color, accent: Color, select: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(label.uppercase(), color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.sp)
-        Box(Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("studio-language:" + label)) {
-                Text(current + "  ▾", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
-            }
-            androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                if (auto.isNotBlank()) androidx.compose.material3.DropdownMenuItem(text = { Text(auto) }, onClick = { select(""); open = false })
-                languages.forEach { language ->
-                    androidx.compose.material3.DropdownMenuItem(text = { Text(language.name) }, onClick = { select(language.code); open = false })
+private fun CorrespondenceArtwork(accent: Color, paper: Color, rule: Color) {
+    val strokes = remember {
+        listOf(
+            listOf(Offset(22f, 73f), Offset(98f, 61f), Offset(110f, 103f), Offset(33f, 115f), Offset(22f, 73f)),
+            listOf(Offset(22f, 73f), Offset(65f, 94f), Offset(98f, 61f)),
+            listOf(Offset(67f, 73f), Offset(60f, 35f), Offset(133f, 18f), Offset(145f, 77f), Offset(108f, 86f)),
+            listOf(Offset(76f, 46f), Offset(124f, 34f)),
+            listOf(Offset(78f, 54f), Offset(116f, 44f)),
+            listOf(Offset(81f, 62f), Offset(126f, 51f)),
+            listOf(Offset(145f, 106f), Offset(159f, 78f), Offset(173f, 55f), Offset(188f, 40f)),
+            listOf(Offset(159f, 78f), Offset(148f, 69f), Offset(145f, 58f), Offset(155f, 62f), Offset(159f, 78f)),
+            listOf(Offset(172f, 57f), Offset(162f, 47f), Offset(162f, 34f), Offset(172f, 44f), Offset(172f, 57f)),
+            listOf(Offset(178f, 52f), Offset(182f, 35f), Offset(195f, 28f), Offset(190f, 41f), Offset(178f, 52f)),
+            listOf(Offset(157f, 85f), Offset(171f, 73f), Offset(186f, 73f), Offset(177f, 82f), Offset(157f, 85f))
+        )
+    }
+    Canvas(Modifier.fillMaxWidth().height(104.dp)) {
+        val scale = minOf(size.width / 216f, size.height / 128f)
+        val origin = Offset((size.width - 216f * scale) / 2, (size.height - 128f * scale) / 2)
+        fun point(x: Float, y: Float) = origin + Offset(x * scale, y * scale)
+        drawOval(accent.copy(alpha = .09f), point(10f, 18f), Size(196f * scale, 98f * scale))
+        strokes.forEachIndexed { index, points ->
+            val path = Path().apply {
+                points.forEachIndexed { position, offset ->
+                    val p = point(offset.x, offset.y)
+                    if (position == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
                 }
             }
+            if (index == 0) drawPath(path, paper)
+            if (index >= 7) drawPath(path, accent.copy(alpha = .22f))
+            drawPath(path, accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.45f * scale))
         }
+        drawCircle(rule, 7f * scale, point(65f, 94f))
+        drawCircle(accent, 4f * scale, point(65f, 94f))
+    }
+}
+
+@Composable
+internal fun StudioLanguagePicker(label: String, current: String, languages: List<StudioLanguage>, auto: String,
+                                 ink: Color, accent: Color, select: (String) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    fun close() { query = ""; open = false }
+
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, color = accent, fontFamily = DisplayFontFamily, fontSize = 14.sp)
+        OutlinedButton(onClick = { open = true },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("studio-language:" + label)) {
+            Text(current + "  ▾", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
+        }
+    }
+
+    if (open) {
+        val term = query.trim()
+        val matches = languages.filter {
+            it.name.contains(term, ignoreCase = true) || it.code.contains(term, ignoreCase = true)
+        }
+        val showAutomatic = auto.isNotBlank() && auto.contains(term, ignoreCase = true)
+        AlertDialog(
+            onDismissRequest = ::close,
+            title = { Text("$label language") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(query, { query = it }, label = { Text("Search languages") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth())
+                    if (matches.isEmpty() && !showAutomatic) Text("No matching languages.")
+                    LazyColumn(Modifier.heightIn(max = 240.dp)) {
+                        if (showAutomatic) item {
+                            TextButton(onClick = { select(""); close() }, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (auto == current) "$auto · Selected" else auto)
+                            }
+                        }
+                        items(matches, key = { it.code }) { language ->
+                            TextButton(onClick = { select(language.code); close() }, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (language.name == current) "${language.name} · Selected" else language.name)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = ::close) { Text("Cancel") } }
+        )
     }
 }
 
