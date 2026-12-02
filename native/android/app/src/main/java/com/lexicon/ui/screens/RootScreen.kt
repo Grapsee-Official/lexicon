@@ -426,7 +426,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         }
         when (page.kind) {
             ChildKind.COLLECTION -> if (page.index > 0) {
-                item { PersonalCollections(vm, page, ink) }
+                item { PersonalCollections(vm, page, ink, accent, card, rule) }
             } else {
                 item { row("Personal collections", "Create a named shelf", true) { vm.openChild(ChildPage(ChildKind.COLLECTION, index = 1)) } }
                 val ids = if (page.key == "Favorites") state.favoriteWordIds else state.savedWordIds

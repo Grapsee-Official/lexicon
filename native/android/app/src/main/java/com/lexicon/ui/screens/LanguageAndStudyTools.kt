@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import com.lexicon.data.WordEntry
+import com.lexicon.data.StudioLanguage
 import com.lexicon.ui.theme.LongFontFamily
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -461,86 +462,159 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
     }
 }
 
-private data class PersonalShelf(val id: String, val title: String, val description: String, val words: List<String>)
-
-private fun readShelves(store: android.content.SharedPreferences): List<PersonalShelf> {
-    val data = runCatching { org.json.JSONArray(store.getString("shelves", "[]")) }.getOrElse { org.json.JSONArray() }
-    return (0 until minOf(data.length(), 100)).mapNotNull { index ->
+private data class PersonalShelf(val id:String,val title:String,val description:String,val words:List<String>,
+    val phrases:List<String> = emptyList(),val notes:List<String> = emptyList(),val category:String = "Personal",
+    val language:String = "",val cover:String = "Sage")
+private fun readShelves(store:android.content.SharedPreferences):List<PersonalShelf> {
+    val data = runCatching { org.json.JSONArray(store.getString("shelves","[]")) }.getOrElse { org.json.JSONArray() }
+    return (0 until minOf(data.length(),100)).mapNotNull { index ->
         val item = data.optJSONObject(index) ?: return@mapNotNull null
-        val ids = item.optJSONArray("words") ?: org.json.JSONArray()
-        PersonalShelf(item.optString("id"), item.optString("title"), item.optString("description"),
-            (0 until ids.length()).map { ids.optString(it) }.filter { it.isNotEmpty() })
+        fun ids(key:String):List<String> {
+            val arr = item.optJSONArray(key) ?: return emptyList()
+            return (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }.distinct()
+        }
+        PersonalShelf(item.optString("id"),item.optString("title"),item.optString("description"),ids("words"),ids("phrases"),ids("notes"),
+            item.optString("category","Personal"),item.optString("language"),item.optString("cover","Sage"))
     }
 }
-
 @Composable
-internal fun PersonalCollections(vm: LexiconViewModel, page: ChildPage, ink: Color) {
+internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,accent:Color,card:Color,rule:Color) {
     val context = LocalContext.current
     val state by vm.uiState.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
-    val store = remember(context) { context.getSharedPreferences("personal_shelves", android.content.Context.MODE_PRIVATE) }
+    val store = remember(context) { context.getSharedPreferences("personal_shelves",android.content.Context.MODE_PRIVATE) }
     var shelves by remember { mutableStateOf(readShelves(store)) }
     val shelf = shelves.firstOrNull { it.id == page.key }
     var title by rememberSaveable(page.key) { mutableStateOf(shelf?.title.orEmpty()) }
     var description by rememberSaveable(page.key) { mutableStateOf(shelf?.description.orEmpty()) }
+    var category by rememberSaveable(page.key) { mutableStateOf(shelf?.category ?: "Personal") }
+    var language by rememberSaveable(page.key) { mutableStateOf(shelf?.language.orEmpty()) }
+    var cover by rememberSaveable(page.key) { mutableStateOf(shelf?.cover ?: "Sage") }
     var chosen by rememberSaveable(page.key) { mutableStateOf(ArrayList(shelf?.words.orEmpty())) }
+    var phrases by rememberSaveable(page.key) { mutableStateOf(ArrayList(shelf?.phrases.orEmpty())) }
+    var notes by rememberSaveable(page.key) { mutableStateOf(ArrayList(shelf?.notes.orEmpty())) }
     var query by rememberSaveable(page.key) { mutableStateOf("") }
-    fun save(collection: PersonalShelf) {
-        shelves = if (shelf == null) shelves + collection else shelves.map { if (it.id == collection.id) collection else it }
-        val json = org.json.JSONArray()
-        shelves.forEach { item ->
-            json.put(org.json.JSONObject().put("id", item.id).put("title", item.title)
-                .put("description", item.description).put("words", org.json.JSONArray(item.words)))
-        }
-        store.edit().putString("shelves", json.toString()).apply()
+    var sort by rememberSaveable { mutableStateOf("Alphabetical") }
+    var section by rememberSaveable { mutableStateOf("Words") }
+    var status by rememberSaveable { mutableStateOf("") }
+    var deleting by remember { mutableStateOf(false) }
+    val languages = remember(state.catalogInfo) {
+        (listOf(StudioLanguage("en","English"))+state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) }+
+            LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) }).distinctBy { it.code }.sortedBy { it.name }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        when (page.index) {
+    fun matches(vararg values:String) = values.any { it.contains(query.trim(),true) }
+    fun persist(next:List<PersonalShelf>):Boolean {
+        val json = org.json.JSONArray()
+        next.forEach { item -> json.put(org.json.JSONObject().put("id",item.id).put("title",item.title).put("description",item.description)
+            .put("words",org.json.JSONArray(item.words)).put("phrases",org.json.JSONArray(item.phrases)).put("notes",org.json.JSONArray(item.notes))
+            .put("category",item.category).put("language",item.language).put("cover",item.cover)) }
+        if (!store.edit().putString("shelves",json.toString()).commit()) { status = "Unable to save the shelf."; return false }
+        shelves = next; return true
+    }
+    fun selected(ids:ArrayList<String>,id:String) = ArrayList(if (id in ids) ids-id else ids+id)
+    fun label(code:String) = languages.firstOrNull { it.code == code }?.name ?: code.ifBlank { "Any language" }
+    @Composable fun picker(label:String,value:String,values:List<String>,change:(String)->Unit) {
+        StudioLanguagePicker(label,value,values.map { StudioLanguage(it,it) },"",ink,accent,change)
+    }
+    @Composable fun volume(item:PersonalShelf) {
+        val spine = when(item.cover) { "Leather" -> Color(0xFF8C634C); "Midnight" -> Color(0xFF334A5E); else -> Color(0xFF657D5A) }
+        Row(Modifier.fillMaxWidth().background(card,RoundedCornerShape(10.dp)).border(1.dp,rule,RoundedCornerShape(10.dp)).padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(9.dp,72.dp).background(spine,RoundedCornerShape(3.dp)))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(item.title,color = ink,fontFamily = DisplayFontFamily,fontSize = 25.sp)
+                Text(item.category+" · "+label(item.language),color = accent,fontSize = 12.sp)
+                ChildParagraph(item.words.size.toString()+" words · "+item.phrases.size+" phrases · "+item.notes.size+" notes",ink)
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        when(page.index) {
             1 -> {
-                Button(enabled = shelves.size < 100, onClick = { vm.openChild(ChildPage(ChildKind.COLLECTION, index = 2)) }) {
-                    Text("New collection")
+                Text("THE PERSONAL BOOKCASE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+                ChildParagraph("Keep the words, expressions and thoughts that you wish to return to.",ink)
+                Button(enabled = shelves.size < 100,onClick = { vm.openChild(ChildPage(ChildKind.COLLECTION,index = 2)) },modifier = Modifier.fillMaxWidth()) { Text("Bind a new volume") }
+                OutlinedTextField(query,{ query = it.take(160) },label = { Text("Find a collection") },modifier = Modifier.fillMaxWidth())
+                val visible = shelves.filter { matches(it.title,it.description,it.category) }.sortedBy { it.title.lowercase() }
+                if (visible.isEmpty()) ChildParagraph("No matching volumes. Your discoveries can begin with an empty shelf.",ink)
+                visible.forEach { item ->
+                    volume(item)
+                    OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.COLLECTION,item.id,3)) },modifier = Modifier.fillMaxWidth()) { Text("Open volume") }
                 }
-                if (shelves.isEmpty()) ChildParagraph("Create a shelf for words you want to keep together.", ink)
-                shelves.sortedBy { it.title.lowercase() }.forEach { item ->
-                    OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.COLLECTION, item.id, 3)) }) {
-                        Text(item.title + " · " + item.words.size)
+            }
+            2 -> if (page.key.isNotBlank() && shelf == null) ChildParagraph("This volume no longer exists.",ink) else {
+                Text("BINDING A PERSONAL VOLUME",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+                OutlinedTextField(title,{ title = it.take(100) },label = { Text("Name") },modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(description,{ description = it.take(500) },label = { Text("Description") },modifier = Modifier.fillMaxWidth(),maxLines = 5)
+                picker("Category",category,listOf("Personal","Literature","Study","Travel","Writing")) { category = it }
+                StudioLanguagePicker("Language",label(language),languages,"Any language",ink,accent) { language = it }
+                picker("Binding colour",cover,listOf("Sage","Leather","Midnight")) { cover = it }
+                volume(PersonalShelf("",title.ifBlank { "Untitled volume" },description,chosen,phrases,notes,category,language,cover))
+                ChildParagraph("Visibility: private on this device. Sharing exports a copy only.",ink)
+                picker("Contents",section,listOf("Words","Phrases","Notes")) { section = it; query = "" }
+                OutlinedTextField(query,{ query = it.take(160) },label = { Text("Find an item") },modifier = Modifier.fillMaxWidth())
+                when(section) {
+                    "Words" -> (state.savedWordIds+state.favoriteWordIds+chosen).distinct().forEach { id ->
+                        val word = vm.resolveWord(id)
+                        if (matches(word?.word ?: id,word?.language.orEmpty())) TextButton(onClick = { chosen = selected(chosen,id) }) {
+                            Text((if (id in chosen) "✓ " else "+ ")+(word?.word ?: "Unavailable entry: "+id)+(word?.let { " · "+it.language } ?: ""))
+                        }
+                    }
+                    "Phrases" -> LexiconData.idiomsAndPhrases.filter { matches(it.phrase,it.meaning) }.forEach { item ->
+                        TextButton(onClick = { phrases = selected(phrases,item.id) }) { Text((if (item.id in phrases) "✓ " else "+ ")+item.phrase) }
+                    }
+                    else -> state.notes.filter { matches(it.title,it.body) }.forEach { item ->
+                        TextButton(onClick = { notes = selected(notes,item.id) }) { Text((if (item.id in notes) "✓ " else "+ ")+item.title) }
                     }
                 }
+                Button(enabled = title.isNotBlank() && (shelf != null || shelves.size < 100),onClick = {
+                    val updated = PersonalShelf(shelf?.id ?: java.util.UUID.randomUUID().toString(),title.trim(),description.trim(),chosen,phrases,notes,category,language,cover)
+                    val next = if (shelf == null) shelves+updated else shelves.map { if (it.id == updated.id) updated else it }
+                    if (persist(next)) { if (shelf != null) vm.navigateBack() else vm.openChild(ChildPage(ChildKind.COLLECTION,updated.id,3)) }
+                },modifier = Modifier.fillMaxWidth()) { Text("Save collection") }
             }
-            2 -> {
-                OutlinedTextField(title, { title = it.take(100) }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(description, { description = it.take(500) }, label = { Text("Description") },
-                    modifier = Modifier.fillMaxWidth(), maxLines = 5)
-                ChildParagraph("Choose from your bookmarked and favorite words.", ink)
-                (state.savedWordIds + state.favoriteWordIds + chosen).distinct().mapNotNull { vm.resolveWord(it) }.forEach { word ->
-                    OutlinedButton(onClick = {
-                        chosen = ArrayList(if (word.id in chosen) chosen - word.id else chosen + word.id)
-                    }) { Text((if (word.id in chosen) "✓ " else "") + word.word) }
+            3 -> if (shelf == null) ChildParagraph("This collection is unavailable.",ink) else {
+                volume(shelf)
+                if (shelf.description.isNotBlank()) ChildParagraph(shelf.description,ink)
+                picker("Contents",section,listOf("Words","Phrases","Notes")) { section = it; query = "" }
+                picker("Order",sort,listOf("Alphabetical","Reverse alphabetical","Saved order")) { sort = it }
+                OutlinedTextField(query,{ query = it.take(160) },label = { Text("Search this volume") },modifier = Modifier.fillMaxWidth())
+                val entries = shelf.words.mapNotNull { vm.resolveWord(it) }
+                val expressions = shelf.phrases.mapNotNull { id -> LexiconData.idiomsAndPhrases.firstOrNull { it.id == id } }
+                val annotations = shelf.notes.mapNotNull { id -> state.notes.firstOrNull { it.id == id } }
+                fun <T> ordered(items:List<T>,name:(T)->String):List<T> = when(sort) {
+                    "Alphabetical" -> items.sortedBy { name(it).lowercase() }
+                    "Reverse alphabetical" -> items.sortedByDescending { name(it).lowercase() }
+                    else -> items
                 }
-                Button(enabled = title.isNotBlank(), onClick = {
-                    val updated = PersonalShelf(shelf?.id ?: java.util.UUID.randomUUID().toString(),
-                        title.trim(), description.trim(), chosen)
-                    save(updated)
-                    vm.openChild(ChildPage(ChildKind.COLLECTION, updated.id, 3))
-                }) { Text("Save collection") }
-            }
-            3 -> if (shelf == null) {
-                ChildParagraph("This collection is unavailable.", ink)
-            } else {
-                Text(shelf.title, color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
-                if (shelf.description.isNotEmpty()) ChildParagraph(shelf.description, ink)
-                val words = shelf.words.mapNotNull { vm.resolveWord(it) }.sortedBy { it.word.lowercase() }
-                OutlinedTextField(query, { query = it }, label = { Text("Search collection") }, modifier = Modifier.fillMaxWidth())
-                words.filter { it.word.contains(query.trim(), ignoreCase = true) }.forEach { word ->
-                    TextButton(onClick = { vm.openWord(word) }) { Text(word.word) }
+                val missing = shelf.words.size-entries.size+shelf.phrases.size-expressions.size+shelf.notes.size-annotations.size
+                if (missing > 0) ChildParagraph(missing.toString()+" linked records are currently unavailable. Saved identifiers are retained.",ink)
+                when(section) {
+                    "Words" -> ordered(entries.filter { matches(it.word,it.language,it.definitions.joinToString(" ")) },{ it.word }).forEach {
+                        TextButton(onClick = { vm.openWord(it) }) { Text(it.word+" · "+it.language) }
+                    }
+                    "Phrases" -> ordered(expressions.filter { matches(it.phrase,it.meaning) },{ it.phrase }).forEach {
+                        TextButton(onClick = { vm.openChild(ChildPage(ChildKind.IDIOM,it.id)) }) { Text(it.phrase) }
+                    }
+                    else -> ordered(annotations.filter { matches(it.title,it.body) },{ it.title }).forEach {
+                        TextButton(onClick = { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }) { Text(it.title) }
+                    }
                 }
-                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.COLLECTION, shelf.id, 2)) }) { Text("Edit collection") }
-                TextButton(enabled = words.isNotEmpty(), onClick = {
-                    clipboard.setText(AnnotatedString(words.joinToString("\n") { it.word }))
-                }) { Text("Copy word list") }
+                val export = listOf(shelf.title,shelf.description,"WORDS\n"+entries.joinToString("\n") { it.word+" · "+it.language },
+                    "PHRASES\n"+expressions.joinToString("\n") { it.phrase+" — "+it.meaning },
+                    "NOTES\n"+annotations.joinToString("\n\n") { it.title+"\n"+it.body }).joinToString("\n\n")
+                OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.COLLECTION,shelf.id,2)) },modifier = Modifier.fillMaxWidth()) { Text("Edit collection") }
+                TextButton(onClick = { clipboard.setText(AnnotatedString(export)); status = "Volume copied." }) { Text("Copy entire volume") }
+                TextButton(onClick = { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT,export) },"Share collection")) }) { Text("Share a text copy") }
+                TextButton(onClick = { deleting = true }) { Text("Remove collection") }
             }
         }
+        if (status.isNotBlank()) ChildParagraph(status,ink)
     }
+    if (deleting && shelf != null) AlertDialog(onDismissRequest = { deleting = false },title = { Text("Remove this volume?") },
+        text = { Text("Only the collection and its links are removed. Your original words, phrases and notes remain.") },
+        confirmButton = { TextButton(onClick = { if (persist(shelves.filterNot { it.id == shelf.id })) vm.navigateBack(); deleting = false }) { Text("Remove") } },
+        dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } })
 }
 
 @Composable

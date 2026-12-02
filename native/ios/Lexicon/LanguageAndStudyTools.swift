@@ -473,86 +473,185 @@ struct LearningTools: View {
 }
 
 struct PersonalCollections: View {
-    @EnvironmentObject private var vm: LexiconViewModel
-    let page: ChildPage
+    @EnvironmentObject private var vm:LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    let page:ChildPage
     @State private var shelves = Shelf.load()
     @State private var title = ""
     @State private var description = ""
-    @State private var chosen: Set<String> = []
+    @State private var category = "Personal"
+    @State private var language = ""
+    @State private var cover = "Sage"
+    @State private var chosen:[String] = []
+    @State private var phrases:[String] = []
+    @State private var notes:[String] = []
     @State private var query = ""
-
-    private struct Shelf: Codable, Identifiable {
-        let id: String
-        let title: String
-        let description: String
-        let words: [String]
+    @State private var section = "Words"
+    @State private var sort = "Alphabetical"
+    @State private var status = ""
+    @State private var deleting = false
+    @State private var initialized = false
+    private struct Shelf:Codable,Identifiable {
+        let id:String
+        let title:String
+        let description:String
+        let words:[String]
+        var phrases:[String]?
+        var notes:[String]?
+        var category:String?
+        var language:String?
+        var cover:String?
         static let key = "lexora.personal-shelves"
-
-        static func load() -> [Self] {
-            guard let data = UserDefaults.standard.data(forKey: key),
-                  let shelves = try? JSONDecoder().decode([Self].self, from: data) else { return [] }
-            return Array(shelves.prefix(100))
+        static func load()->[Self] {
+            guard let data = UserDefaults.standard.data(forKey:key),let items = try? JSONDecoder().decode([Self].self,from:data) else { return [] }
+            return Array(items.prefix(100))
         }
     }
-
-    var body: some View {
-        let shelf = shelves.first { $0.id == page.key }
-        VStack(alignment: .leading, spacing: 12) {
-            if page.index == 1 {
-                Button("New collection") { vm.openChild(ChildPage(kind: .collection, index: 2)) }
-                    .buttonStyle(.borderedProminent).disabled(shelves.count >= 100)
-                if shelves.isEmpty { Text("Create a shelf for words you want to keep together.") }
-                ForEach(shelves.sorted { $0.title < $1.title }) { item in
-                    Button(item.title + " · " + String(item.words.count)) { open(item, index: 3) }.buttonStyle(.bordered)
+    private var p:LexiconPalette { lexiconPalette(scheme) }
+    private var languages:[StudioLanguage] {
+        let all = (vm.catalogInfo?.languages.map { StudioLanguage(code:$0.code,name:$0.name) } ?? []) +
+            [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code:$0.1,name:$0.0) }
+        var seen = Set<String>()
+        return all.filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
+    }
+    private var shelf:Shelf? { shelves.first { $0.id == page.key } }
+    private func matches(_ values:String...)->Bool {
+        let needle = query.trimmingCharacters(in:.whitespacesAndNewlines)
+        return needle.isEmpty || values.contains { $0.localizedCaseInsensitiveContains(needle) }
+    }
+    private func name(_ code:String)->String { languages.first { $0.code == code }?.name ?? (code.isEmpty ? "Any language" : code) }
+    private func ordered<T>(_ values:[T],_ name:(T)->String)->[T] {
+        if sort == "Alphabetical" { return values.sorted { name($0).localizedStandardCompare(name($1)) == .orderedAscending } }
+        if sort == "Reverse alphabetical" { return values.sorted { name($0).localizedStandardCompare(name($1)) == .orderedDescending } }
+        return values
+    }
+    private func persist(_ next:[Shelf])->Bool {
+        guard let data = try? JSONEncoder().encode(next) else { status = "Unable to save the shelf."; return false }
+        UserDefaults.standard.set(data,forKey:Shelf.key); shelves = next; return true
+    }
+    private func open(_ item:Shelf,index:Int) { vm.openChild(ChildPage(kind:.collection,key:item.id,index:index)) }
+    var body:some View {
+        VStack(alignment:.leading,spacing:12) {
+            if page.index == 1 { bookcase }
+            else if page.index == 2 {
+                if !page.key.isEmpty && shelf == nil { Text("This volume no longer exists.") }
+                else { bindingForm }
+            } else if let shelf { detail(shelf) }
+            else { Text("This collection is unavailable.") }
+            if !status.isEmpty { Text(status).font(.lexiconLong(14)) }
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .onAppear {
+                shelves = Shelf.load()
+                guard !initialized else { return }
+                if page.index == 2,let shelf {
+                    title = shelf.title; description = shelf.description; category = shelf.category ?? "Personal"
+                    language = shelf.language ?? ""; cover = shelf.cover ?? "Sage"
+                    chosen = shelf.words; phrases = shelf.phrases ?? []; notes = shelf.notes ?? []
                 }
-            } else if page.index == 2 {
-                TextField("Name", text: $title).textFieldStyle(.roundedBorder)
-                TextField("Description", text: $description, axis: .vertical).lineLimit(2...5).textFieldStyle(.roundedBorder)
-                Text("Choose from your bookmarked and favorite words.").font(.lexiconLong(15))
-                let words = Set(vm.savedWordIds).union(vm.favoriteWordIds).union(chosen)
-                    .compactMap { vm.resolveWord($0) }.sorted { $0.word < $1.word }
-                ForEach(words, id: \.id) { word in
-                    Toggle(word.word, isOn: Binding(get: { chosen.contains(word.id) }, set: { enabled in
-                        if enabled { chosen.insert(word.id) } else { chosen.remove(word.id) }
-                    }))
+                initialized = true
+            }
+    }
+    private func volume(_ item:Shelf)->some View {
+        HStack(alignment:.center,spacing:12) {
+            RoundedRectangle(cornerRadius:3).fill(item.cover == "Leather" ? Color(red:0.55,green:0.39,blue:0.30) : item.cover == "Midnight" ? Color(red:0.20,green:0.29,blue:0.37) : Color(red:0.40,green:0.49,blue:0.35)).frame(width:9,height:72)
+            VStack(alignment:.leading,spacing:4) {
+                Text(item.title).font(.lexiconDisplay(25))
+                Text((item.category ?? "Personal")+" · "+name(item.language ?? "")).font(.lexiconBody(12)).foregroundStyle(p.accent)
+                Text("\(item.words.count) words · \(item.phrases?.count ?? 0) phrases · \(item.notes?.count ?? 0) notes").font(.lexiconLong(15))
+            }
+            Spacer(minLength:0)
+        }.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:10))
+            .overlay(RoundedRectangle(cornerRadius:10).stroke(p.border,lineWidth:1))
+    }
+    private var bookcase:some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("THE PERSONAL BOOKCASE").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text("Keep the words, expressions and thoughts that you wish to return to.").font(.lexiconLong(16))
+            Button("Bind a new volume") { vm.openChild(ChildPage(kind:.collection,index:2)) }.buttonStyle(.borderedProminent).disabled(shelves.count >= 100)
+            TextField("Find a collection",text:$query).textFieldStyle(.roundedBorder)
+            let visible = shelves.filter { matches($0.title,$0.description,$0.category ?? "") }.sorted { $0.title < $1.title }
+            if visible.isEmpty { Text("No matching volumes. Your discoveries can begin with an empty shelf.").font(.lexiconLong(15)) }
+            ForEach(visible) { item in
+                Button { open(item,index:3) } label: { volume(item) }.buttonStyle(.plain)
+            }
+        }
+    }
+    private func toggle(_ ids:Binding<[String]>,_ id:String,_ label:String)->some View {
+        Toggle(label,isOn:Binding(get:{ ids.wrappedValue.contains(id) },set:{ enabled in
+            if enabled { if !ids.wrappedValue.contains(id) { ids.wrappedValue.append(id) } }
+            else { ids.wrappedValue.removeAll { $0 == id } }
+        }))
+    }
+    private var contentsPicker:some View {
+        Picker("Contents",selection:$section) { ForEach(["Words","Phrases","Notes"],id:\.self) { Text($0).tag($0) } }.pickerStyle(.segmented)
+            .onChange(of:section) { _ in query = "" }
+    }
+    private var bindingForm:some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("BINDING A PERSONAL VOLUME").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            TextField("Name",text:$title).textFieldStyle(.roundedBorder)
+            TextField("Description",text:$description,axis:.vertical).lineLimit(2...5).textFieldStyle(.roundedBorder)
+            Picker("Category",selection:$category) { ForEach(["Personal","Literature","Study","Travel","Writing"],id:\.self) { Text($0).tag($0) } }
+            Picker("Language",selection:$language) { Text("Any language").tag(""); ForEach(languages) { Text($0.name).tag($0.code) } }
+            Picker("Binding colour",selection:$cover) { ForEach(["Sage","Leather","Midnight"],id:\.self) { Text($0).tag($0) } }
+            volume(Shelf(id:"",title:title.isEmpty ? "Untitled volume" : title,description:description,words:chosen,phrases:phrases,notes:notes,category:category,language:language,cover:cover))
+            Text("Visibility: private on this device. Sharing exports a copy only.").font(.lexiconLong(14))
+            contentsPicker
+            TextField("Find an item",text:$query).textFieldStyle(.roundedBorder)
+            if section == "Words" {
+                ForEach(Array(Set(vm.savedWordIds).union(vm.favoriteWordIds).union(chosen)).sorted(),id:\.self) { id in
+                    let word = vm.resolveWord(id)
+                    if matches(word?.word ?? id,word?.language ?? "") { toggle($chosen,id,(word?.word ?? "Unavailable entry: "+id)+(word.map { " · "+$0.language } ?? "")) }
                 }
-                Button("Save collection") {
-                    let item = Shelf(id: shelf?.id ?? UUID().uuidString,
-                                     title: String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100)),
-                                     description: String(description.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500)),
-                                     words: chosen.sorted())
-                    if let index = shelves.firstIndex(where: { $0.id == item.id }) { shelves[index] = item }
-                    else { shelves.append(item) }
-                    if let data = try? JSONEncoder().encode(shelves) { UserDefaults.standard.set(data, forKey: Shelf.key) }
-                    open(item, index: 3)
-                }.buttonStyle(.borderedProminent).disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            } else if let shelf {
-                Text(shelf.title).font(.lexiconDisplay(23))
-                if !shelf.description.isEmpty { Text(shelf.description).font(.lexiconLong(16)) }
-                let words = shelf.words.compactMap { vm.resolveWord($0) }.sorted { $0.word < $1.word }
-                TextField("Search collection", text: $query).textFieldStyle(.roundedBorder)
-                ForEach(words.filter { query.isEmpty || $0.word.localizedCaseInsensitiveContains(query) }, id: \.id) { word in
-                    Button(word.word) { vm.openWord(word) }
+            } else if section == "Phrases" {
+                ForEach(LexiconData.idiomsAndPhrases.filter { matches($0.phrase,$0.meaning) }) { item in toggle($phrases,item.id,item.phrase) }
+            } else {
+                ForEach(vm.notes.filter { matches($0.title,$0.body) }) { item in toggle($notes,item.id,item.title) }
+            }
+            Button("Save collection") {
+                let item = Shelf(id:shelf?.id ?? UUID().uuidString,title:String(title.trimmingCharacters(in:.whitespacesAndNewlines).prefix(100)),
+                    description:String(description.trimmingCharacters(in:.whitespacesAndNewlines).prefix(500)),words:chosen,phrases:phrases,notes:notes,category:category,language:language,cover:cover)
+                let next = shelf == nil ? shelves+[item] : shelves.map { $0.id == item.id ? item : $0 }
+                if persist(next) { if shelf != nil { vm.navigateBack() } else { open(item,index:3) } }
+            }.buttonStyle(.borderedProminent).disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (shelf == nil && shelves.count >= 100))
+        }
+    }
+    private func detail(_ item:Shelf)->some View {
+        let words = item.words.compactMap { vm.resolveWord($0) }
+        let expressions = (item.phrases ?? []).compactMap { id in LexiconData.idiomsAndPhrases.first { $0.id == id } }
+        let annotations = (item.notes ?? []).compactMap { id in vm.notes.first { $0.id == id } }
+        let missing = item.words.count-words.count+(item.phrases?.count ?? 0)-expressions.count+(item.notes?.count ?? 0)-annotations.count
+        let export = [item.title,item.description,"WORDS\n"+words.map { $0.word+" · "+$0.language }.joined(separator:"\n"),
+            "PHRASES\n"+expressions.map { $0.phrase+" — "+$0.meaning }.joined(separator:"\n"),
+            "NOTES\n"+annotations.map { $0.title+"\n"+$0.body }.joined(separator:"\n\n")].joined(separator:"\n\n")
+        return VStack(alignment:.leading,spacing:12) {
+            volume(item)
+            if !item.description.isEmpty { Text(item.description).font(.lexiconLong(16)) }
+            contentsPicker
+            Picker("Order",selection:$sort) { ForEach(["Alphabetical","Reverse alphabetical","Saved order"],id:\.self) { Text($0).tag($0) } }
+            TextField("Search this volume",text:$query).textFieldStyle(.roundedBorder)
+            if missing > 0 { Text("\(missing) linked records are currently unavailable. Saved identifiers are retained.").font(.lexiconLong(14)) }
+            if section == "Words" {
+                ForEach(ordered(words.filter { matches($0.word,$0.language,$0.definitions.joined(separator:" ")) },{ $0.word })) { word in
+                    Button(word.word+" · "+word.language) { vm.openWord(word) }
                 }
-                Button("Edit collection") { open(shelf, index: 2) }
-                if !words.isEmpty {
-                    ShareLink(item: words.map(\.word).joined(separator: "\n")) { Label("Share word list", systemImage: "square.and.arrow.up") }
+            } else if section == "Phrases" {
+                ForEach(ordered(expressions.filter { matches($0.phrase,$0.meaning) },{ $0.phrase })) { phrase in
+                    Button(phrase.phrase) { vm.openChild(ChildPage(kind:.idiom,key:phrase.id)) }
                 }
             } else {
-                Text("This collection is unavailable.")
+                ForEach(ordered(annotations.filter { matches($0.title,$0.body) },{ $0.title })) { note in
+                    Button(note.title) { vm.openChild(ChildPage(kind:.note,key:note.id)) }
+                }
             }
-        }.onAppear {
-            shelves = Shelf.load()
-            if page.index == 2, let editing = shelves.first(where: { $0.id == page.key }) {
-                title = editing.title
-                description = editing.description
-                chosen = Set(editing.words)
-            }
-        }
-    }
-
-    private func open(_ item: Shelf, index: Int) {
-        vm.openChild(ChildPage(kind: .collection, key: item.id, index: index))
+            Button("Edit collection") { open(item,index:2) }.buttonStyle(.bordered)
+            Button("Copy entire volume") { UIPasteboard.general.string = export; status = "Volume copied." }
+            ShareLink(item:export) { Label("Share a text copy",systemImage:"square.and.arrow.up") }
+            Button("Remove collection",role:.destructive) { deleting = true }
+        }.confirmationDialog("Remove this volume?",isPresented:$deleting,titleVisibility:.visible) {
+            Button("Remove",role:.destructive) { if persist(shelves.filter { $0.id != item.id }) { vm.navigateBack() } }
+            Button("Cancel",role:.cancel) {}
+        } message: { Text("Only the collection and its links are removed. Your original words, phrases and notes remain.") }
     }
 }
 
