@@ -2,6 +2,8 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 import NaturalLanguage
+import PDFKit
+import Vision
 
 struct ReadingLibraryForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
@@ -81,6 +83,7 @@ struct ReadingLibraryForm: View {
         var author: String?
         var imported: Date?
         var manuscriptId: String?
+        var sourceDescription: String?
 
         static let storage = "lexora.reading-library"
 
@@ -118,7 +121,7 @@ struct ReadingLibraryForm: View {
                 } else if !message.isEmpty { Text(message) }
             }
         }
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [.plainText], onCompletion: importFile)
+        .fileImporter(isPresented: $choosing, allowedContentTypes: readingDocumentTypes, onCompletion: importFile)
         .onAppear {
             books = Book.load()
             if route.index == 1, let incoming, importTitle.isEmpty {
@@ -152,11 +155,11 @@ struct ReadingLibraryForm: View {
             Text("THE ACQUISITION SHELF").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text("Bring a volume into the library").font(.lexiconDisplay(25))
             if let incoming {
-                Text("Keep the original of " + incoming.name + " on your reading shelf. Its exact text is retained. Session translations, bookmarks and annotations are not transferred by this action.").font(.lexiconLong(16))
+                Text("Keep the imported reading text of " + incoming.name + " on your reading shelf. The text on this desk is retained exactly. Session translations, bookmarks and annotations are not transferred by this action.").font(.lexiconLong(16))
             } else if route.shareKind == "manuscript" {
                 Text("This session manuscript is no longer available. You can still import an original text file.").font(.lexiconLong(16))
             } else {
-                Text("Choose a UTF-8 plain-text book or manuscript, up to 256 KiB. Lexora keeps a local copy; the original file is not edited.").font(.lexiconLong(16))
+                Text("Choose UTF-8 or BOM-marked UTF-16 text, Markdown source, or a PDF. Text is limited to 256 KiB; PDFs to 16 MiB and 12 pages. The original file is not edited.").font(.lexiconLong(16))
             }
             VStack(alignment:.leading,spacing:8) {
                 TextField("Title (optional, defaults to filename)",text:$importTitle).textFieldStyle(.roundedBorder)
@@ -176,11 +179,11 @@ struct ReadingLibraryForm: View {
             if let incoming {
                 Button("Keep original in reading library") { keepOriginal(incoming) }.buttonStyle(.borderedProminent).disabled(importing)
             } else {
-                Button("Choose a text file") { choosing = true }.buttonStyle(.borderedProminent).disabled(importing || books.count >= 100)
+                Button("Choose text or PDF") { choosing = true }.buttonStyle(.borderedProminent).disabled(importing || books.count >= 100)
             }
             if importing { ProgressView("Reading and saving the local copy…") }
             if !message.isEmpty { Text(message).font(.lexiconLong(15)) }
-            Text("PDF, EPUB, DOCX and protected ebooks are not supported by this importer. Export an authorized plain-text copy first.").font(.lexiconLong(14))
+            Text("PDFs use embedded text when available, and local OCR for image-only pages. Review the text for errors; layout and pages are not preserved. EPUB, DOCX and protected files are not supported.").font(.lexiconLong(14))
         }.foregroundStyle(p.foreground).tint(p.primary)
     }
     private var shelf: some View {
@@ -206,7 +209,7 @@ struct ReadingLibraryForm: View {
                 Text("All languages").tag("")
                 ForEach(languages) { item in Text(item.name).tag(item.code) }
             }.pickerStyle(.menu)
-            if filtered.isEmpty { Text("No volumes on this shelf. Import a UTF-8 text file or change the filters.").font(.lexiconLong(15)) }
+            if filtered.isEmpty { Text("No volumes on this shelf. Import a text file or PDF, or change the filters.").font(.lexiconLong(15)) }
             ForEach(filtered) { book in
                 let available = (try? Book.file(book.id)).map { FileManager.default.fileExists(atPath:$0.path) } ?? false
                 VStack(alignment:.leading,spacing:6) {
@@ -327,7 +330,7 @@ struct ReadingLibraryForm: View {
             TranslationWorkshopArtwork(motif: .sealedVolume)
             Text("THE VOLUME RECORD").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text(book.author.flatMap { $0.isEmpty ? nil : $0 } ?? "Author not recorded").font(.lexiconLong(16))
-            Text((languages.first { $0.code == book.language }?.name ?? "Language not specified") + " · UTF-8 text").font(.lexiconBody(13))
+            Text((languages.first { $0.code == book.language }?.name ?? "Language not specified") + " · " + (book.sourceDescription ?? "UTF-8 reading text")).font(.lexiconBody(13))
             Text("\(sections.count) reading sections").font(.lexiconBody(13))
             Text("Reading position").font(.lexiconDisplay(20))
             ProgressView(value:Double(position+1),total:Double(sections.count)).tint(p.primary)
@@ -364,7 +367,7 @@ struct ReadingLibraryForm: View {
                     save(); editingMetadata = false
                 }.buttonStyle(.borderedProminent).disabled(importTitle.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             }
-            Text("Plain-text files have reading sections rather than verified chapter metadata. Language settings guide dictionary lookup.").font(.lexiconLong(14))
+            Text("Imported reading text has reading sections rather than verified chapter metadata. Language settings guide dictionary lookup.").font(.lexiconLong(14))
         }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
             .background(p.card,in:RoundedRectangle(cornerRadius:12))
             .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
@@ -507,13 +510,13 @@ struct ReadingLibraryForm: View {
             let book = try saveReadingCopy(manuscript.text,
                 title: title.isEmpty ? boundedEditorText(manuscript.name, limit: 160) : title,
                 author: importAuthor.trimmingCharacters(in: .whitespacesAndNewlines),
-                language: importLanguage, manuscriptId: manuscript.id)
+                language: importLanguage, manuscriptId: manuscript.id, sourceDescription: manuscript.sourceDescription)
             open(book, index: 2)
         } catch { message = "The manuscript could not be kept. Check shelf capacity and available storage." }
     }
 
     private func saveReadingCopy(_ text: String, title: String, author: String, language: String,
-                                 manuscriptId: String? = nil) throws -> Book {
+                                 manuscriptId: String? = nil, sourceDescription: String? = nil) throws -> Book {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !text.contains("\u{0}"), text.utf8.count <= 262144 else { throw CocoaError(.fileReadCorruptFile) }
         books = Book.load()
@@ -527,6 +530,7 @@ struct ReadingLibraryForm: View {
         book.language = language.isEmpty ? nil : language
         book.imported = Date()
         book.manuscriptId = manuscriptId
+        book.sourceDescription = sourceDescription
         let destination = try Book.file(book.id)
         try text.write(to: destination, atomically: true, encoding: .utf8)
         books.append(book)
@@ -567,7 +571,7 @@ struct ReadingLibraryForm: View {
                     throw CocoaError(.fileReadCorruptFile)
                 }
                 return TranslationManuscript(id: id, name: book.title, byteCount: bytes.count,
-                                             sections: manuscriptSections(text), source: book.language ?? "")
+                                             sections: manuscriptSections(text), source: book.language ?? "", sourceDescription: book.sourceDescription)
             }()
             DispatchQueue.main.async {
                 importing = false
@@ -588,34 +592,18 @@ struct ReadingLibraryForm: View {
         let language = importLanguage
         message = ""; importing = true
         DispatchQueue.global(qos:.userInitiated).async {
-            let loaded = Result<String,Error> {
-                let accessed = url.startAccessingSecurityScopedResource()
-                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-                let handle = try FileHandle(forReadingFrom:url)
-                defer { try? handle.close() }
-                var bytes = Data()
-                while bytes.count <= 262_144 {
-                    let remaining = 262_145 - bytes.count
-                    if remaining == 0 { break }
-                    guard let chunk = try handle.read(upToCount:min(8192,remaining)), !chunk.isEmpty else { break }
-                    bytes.append(chunk)
-                }
-                guard bytes.count <= 262_144, var text = String(data:bytes,encoding:.utf8), !text.contains("\u{0}") else { throw CocoaError(.fileReadCorruptFile) }
-                if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
-                guard !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { throw CocoaError(.fileReadCorruptFile) }
-                return text
-            }
+            let loaded = Result<ImportedReadingText,Error> { try importReadingText(url) }
             DispatchQueue.main.async {
                 importing = false
                 guard vm.childPage == route else { return }
                 do {
-                    let text = try loaded.get()
-                    let book = try saveReadingCopy(text,
+                    let document = try loaded.get()
+                    let book = try saveReadingCopy(document.text,
                         title: title.isEmpty ? boundedEditorText(url.lastPathComponent,limit:160) : title,
-                        author: author, language: language)
+                        author: author, language: language, sourceDescription: document.description)
                     open(book,index:2)
                 } catch {
-                    message = "Choose a readable UTF-8 text file up to 256 KiB."
+                    message = (error as? ReadingImportFailure)?.message ?? "This document could not be imported. Existing books are unchanged."
                 }
             }
         }
@@ -944,4 +932,81 @@ struct ReaderPreferencesForm: View {
             Text("Changes are kept on this device. System text scaling remains available.").font(.lexiconLong(14))
         }.foregroundStyle(p.foreground).tint(p.primary)
     }
+}
+
+
+let readingDocumentTypes: [UTType] = [.plainText, UTType(filenameExtension:"md") ?? .plainText, .pdf]
+struct ImportedReadingText { let text: String; let description: String }
+struct ReadingImportFailure: Error { let message: String }
+
+/// Local bounded text import. No original PDF or OCR image is retained.
+func importReadingText(_ url: URL) throws -> ImportedReadingText {
+    let accessed = url.startAccessingSecurityScopedResource()
+    defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+    let handle = try FileHandle(forReadingFrom:url)
+    defer { try? handle.close() }
+    var bytes = Data()
+    let declaredPDF = url.pathExtension.lowercased() == "pdf"
+    let head = try handle.read(upToCount:8192) ?? Data()
+    bytes.append(head)
+    let pdf = bytes.starts(with: Data("%PDF-".utf8))
+    if declaredPDF && !pdf { throw ReadingImportFailure(message:"This file is not a readable PDF.") }
+    let limit = pdf ? 16 * 1024 * 1024 : manuscriptByteLimit
+    while let chunk = try handle.read(upToCount:8192), !chunk.isEmpty {
+        guard bytes.count + chunk.count <= limit else {
+            throw ReadingImportFailure(message:pdf ? "Choose a PDF no larger than 16 MiB." : "Choose a text file no larger than 256 KiB.")
+        }
+        bytes.append(chunk)
+    }
+    let result: ImportedReadingText
+    if pdf {
+        guard let document = PDFDocument(data:bytes), !document.isLocked, !document.isEncrypted, document.allowsCopying else {
+            throw ReadingImportFailure(message:"Protected or damaged PDFs are not supported.")
+        }
+        guard (1...12).contains(document.pageCount) else { throw ReadingImportFailure(message:"Choose a PDF of 1–12 pages.") }
+        var pages:[String] = []
+        var recognised = 0, readable = 0, size = 0
+        for index in 0..<document.pageCount {
+            guard let page = document.page(at:index) else { throw ReadingImportFailure(message:"A PDF page could not be opened.") }
+            var text = page.string ?? ""
+            if text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+                let bounds = page.bounds(for:.mediaBox)
+                let longest = max(bounds.width,bounds.height)
+                guard longest.isFinite, longest > 0 else { throw ReadingImportFailure(message:"A PDF page has invalid dimensions.") }
+                let scale = 2048 / longest
+                let size = CGSize(width:max(1,bounds.width*scale),height:max(1,bounds.height*scale))
+                let image = page.thumbnail(of:size,for:.mediaBox)
+                if let pixels = image.cgImage {
+                    let request = VNRecognizeTextRequest()
+                    request.recognitionLevel = .accurate
+                    request.usesLanguageCorrection = false
+                    try VNImageRequestHandler(cgImage:pixels,options:[:]).perform([request])
+                    text = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator:"\n")
+                    if !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty { recognised += 1 }
+                }
+            }
+            if !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty { readable += 1 }
+            size += text.utf8.count + 2
+            guard size <= manuscriptByteLimit else { throw ReadingImportFailure(message:"The extracted reading text exceeds 256 KiB. Choose a shorter document.") }
+            pages.append(text)
+        }
+        guard readable > 0 else { throw ReadingImportFailure(message:"No readable text was found in this PDF.") }
+        result = ImportedReadingText(text:pages.joined(separator:"\n\n"),
+            description:"PDF · \(readable) of \(document.pageCount) pages with text" + (recognised > 0 ? " · \(recognised) OCR pages · review for errors" : " · embedded text · review reading order"))
+    } else {
+        let le = bytes.starts(with:[0xff,0xfe])
+        let be = bytes.starts(with:[0xfe,0xff])
+        let encoding: String.Encoding = le ? .utf16LittleEndian : be ? .utf16BigEndian : .utf8
+        guard var text = String(data:bytes,encoding:encoding) else {
+            throw ReadingImportFailure(message:"Choose UTF-8 text or UTF-16 text with a byte-order mark.")
+        }
+        if text.first == "\u{FEFF}" { text.removeFirst() }
+        result = ImportedReadingText(text:text,description:url.pathExtension.lowercased() == "md" ? "Markdown source text" :
+            le || be ? "UTF-16 text converted to UTF-8" : "UTF-8 text")
+    }
+    guard !result.text.contains("\u{0}"), !result.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else {
+        throw ReadingImportFailure(message:"No readable text was found.")
+    }
+    guard result.text.utf8.count <= manuscriptByteLimit else { throw ReadingImportFailure(message:"The extracted reading text exceeds 256 KiB. Choose a shorter document.") }
+    return result
 }

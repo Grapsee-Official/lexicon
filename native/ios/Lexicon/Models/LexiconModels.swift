@@ -548,6 +548,7 @@ struct TranslationManuscript: Identifiable, Equatable, Codable {
     var largeType = false
     var spacious = true
     var displayMode = "Original"
+    var sourceDescription: String? = nil
     var text: String { sections.joined() }
 }
 
@@ -592,6 +593,7 @@ enum ManuscriptShelf {
         item.notes.allSatisfy { item.sections.indices.contains($0.key) && $0.value.utf16.count <= 32768 } &&
         item.translatedSections.allSatisfy { item.sections.indices.contains($0.key) && $0.value.utf16.count <= 65536 } &&
         item.source.utf16.count <= 40 && item.target.utf16.count <= 40 &&
+        (item.sourceDescription?.utf16.count ?? 0) <= 300 &&
         ["Original", "Translation", "Facing leaves"].contains(item.displayMode)
     }
     static func load() -> (items: [TranslationManuscript], hasUnreadable: Bool) {

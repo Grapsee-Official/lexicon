@@ -419,6 +419,7 @@ data class TranslationManuscript(
     val bookmarks: Set<Int> = emptySet(), val notes: Map<Int, String> = emptyMap(),
     val translatedSections: Map<Int, String> = emptyMap(), val largeType: Boolean = false,
     val spacious: Boolean = true, val displayMode: String = "Original",
+    val sourceDescription: String = "",
 ) {
     val text: String get() = sections.joinToString("")
 }

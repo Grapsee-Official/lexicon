@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import com.lexicon.data.TranslationManuscript
 import com.lexicon.data.MANUSCRIPT_BYTE_LIMIT
+import com.lexicon.data.importReadingText
+import com.lexicon.data.readingDocumentMimeTypes
+import com.lexicon.data.DocumentImportFailure
 import com.lexicon.data.manuscriptSections
 import com.lexicon.data.ScanLine
 import com.lexicon.data.ScanDraft
@@ -975,27 +978,16 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
                     val label = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                         if (it.moveToFirst()) it.getString(0) else null
                     }?.take(240) ?: "Imported text"
-                    val bytes = resolver.openInputStream(uri)?.use { stream ->
-                        val output = java.io.ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        while (true) {
-                            val count = stream.read(buffer)
-                            if (count < 0) break
-                            require(output.size() + count <= MANUSCRIPT_BYTE_LIMIT)
-                            output.write(buffer, 0, count)
-                        }
-                        output.toByteArray()
-                    } ?: error("File unavailable")
-                    val text = Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString().removePrefix("\uFEFF")
-                    require(text.isNotBlank() && '\u0000' !in text)
-                    TranslationManuscript(UUID.randomUUID().toString(), label, bytes.size, manuscriptSections(text))
+                    val imported = importReadingText(context,uri,label)
+                    TranslationManuscript(UUID.randomUUID().toString(),label,imported.text.toByteArray(Charsets.UTF_8).size,
+                        manuscriptSections(imported.text),sourceDescription = imported.description)
                 }
             }
             result.onSuccess {
                 if (vm.importManuscript(it)) {
                     selectedId = it.id; message = "Manuscript opened. Choose the reading languages below."
                 } else message = "The translation desk is full. Close a manuscript first."
-            }.onFailure { message = "Choose a readable UTF-8 plain-text file up to 256 KiB. Your previous manuscript is unchanged." }
+            }.onFailure { message = (it as? DocumentImportFailure)?.message ?: "This document could not be imported. Your previous manuscript is unchanged." }
             loading = false
         }
     }
@@ -1011,8 +1003,8 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
             if (uri.scheme == "content") importUri(uri) else message = "The shared document is unavailable."
         },modifier = Modifier.fillMaxWidth()) { Text("Import the shared manuscript") }
         Button(enabled = !loading && state.manuscripts.size < 8, onClick = {
-            runCatching { picker.launch(arrayOf("text/plain")) }.onFailure { message = "The document picker could not open." }
-        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Choose a text manuscript") }
+            runCatching { picker.launch(readingDocumentMimeTypes) }.onFailure { message = "The document picker could not open." }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Choose text or PDF") }
         if (state.manuscripts.size >= 8) ChildParagraph("Eight manuscripts are open. Remove one from this session before importing another.", ink)
         if (loading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
         if (message.isNotBlank()) ChildParagraph(message, ink)
@@ -1032,7 +1024,7 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
             Column(Modifier.fillMaxWidth().background(card, RoundedCornerShape(12.dp)).border(1.dp, rule, RoundedCornerShape(12.dp)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text(document.name, color = ink, fontFamily = DisplayFontFamily, fontSize = 24.sp)
-                ChildParagraph("UTF-8 plain text · " + document.byteCount + " bytes", ink)
+                ChildParagraph(document.sourceDescription.ifBlank { "UTF-8 reading text" } + " · " + document.text.toByteArray(Charsets.UTF_8).size + " reading-text bytes", ink)
                 ChildParagraph(document.sections.size.toString() + " reading sections · not original printed page numbers", ink)
                 if (document.translatedSections.isEmpty()) {
                     StudioLanguagePicker("Original language", name(document.source), languages, "Not specified", ink, accent) { code ->
@@ -1056,7 +1048,7 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
                 TextButton(onClick = { confirmRemoval = true }) { Text("Remove this manuscript") }
             }
         }
-        ChildParagraph("Supported format: UTF-8 plain text, up to 256 KiB. PDF, EPUB and DOCX extraction are not supported here. Use Keep manuscript to retain the original, supplied translations, reading position and notes on this device. Unsaved changes remain in the session. No document is uploaded by Lexora.", ink)
+        ChildParagraph("Supported formats: UTF-8 and BOM-marked UTF-16 text, Markdown source, and PDFs up to 16 MiB and 12 pages. PDF text is recognised using local Latin OCR; review for errors. Reading text is limited to 256 KiB. EPUB and DOCX are not supported. Use Keep manuscript to retain the original, supplied translations, reading position and notes on this device. Unsaved changes remain in the session. No document is uploaded by Lexora.", ink)
     }
     if (confirmRemoval && document != null) androidx.compose.material3.AlertDialog(
         onDismissRequest = { confirmRemoval = false }, title = { Text("Remove this manuscript?") },
@@ -1770,7 +1762,7 @@ internal fun ShareInboxForm(vm: LexiconViewModel, route: ChildPage, ink: Color, 
             when (route.shareKind) {
                 "document" -> Button(onClick = { vm.openChild(route.copy(index = 3)) },modifier = Modifier.fillMaxWidth()) { Text("Open manuscript import") }
                 "image" -> Button(onClick = { vm.openChild(route.copy(index = 1)) },modifier = Modifier.fillMaxWidth()) { Text("Open local image reader") }
-                else -> ChildParagraph("The attachment type or read permission is unavailable. Share a UTF-8 text file or an image, or choose a file yourself.",ink)
+                else -> ChildParagraph("The attachment type or read permission is unavailable. Share a text file, PDF or image, or choose a file yourself.",ink)
             }
         }
         OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 3)) },modifier = Modifier.fillMaxWidth()) { Text("Choose another document") }

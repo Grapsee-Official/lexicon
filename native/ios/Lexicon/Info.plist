@@ -94,10 +94,10 @@
     <key>CFBundleDocumentTypes</key>
     <array>
         <dict>
-            <key>CFBundleTypeName</key><string>Plain-text manuscript</string>
+            <key>CFBundleTypeName</key><string>Text or PDF manuscript</string>
             <key>CFBundleTypeRole</key><string>Viewer</string>
             <key>LSHandlerRank</key><string>Alternate</string>
-            <key>LSItemContentTypes</key><array><string>public.plain-text</string></array>
+            <key>LSItemContentTypes</key><array><string>public.plain-text</string><string>com.adobe.pdf</string></array>
         </dict>
         <dict>
             <key>CFBundleTypeName</key><string>Image for local OCR</string>

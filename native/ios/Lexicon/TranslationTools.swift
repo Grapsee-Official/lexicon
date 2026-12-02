@@ -1064,7 +1064,7 @@ struct DocumentTranslationForm: View {
                 Button("Import the shared manuscript") { loadDocument(.success(url)) }
                     .buttonStyle(.bordered).disabled(loading || vm.manuscripts.count >= 8)
             }
-            Button("Choose a text manuscript") { choosing = true }
+            Button("Choose text or PDF") { choosing = true }
                 .buttonStyle(.borderedProminent).disabled(loading || vm.manuscripts.count >= 8)
             if vm.manuscripts.count >= 8 { Text("Eight manuscripts are open. Remove one from this session before importing another.").font(.lexiconLong(15)) }
             if loading { ProgressView() }
@@ -1090,7 +1090,7 @@ struct DocumentTranslationForm: View {
             if let doc = document {
                 VStack(alignment: .leading, spacing: 9) {
                     Text(doc.name).font(.lexiconDisplay(24))
-                    Text("UTF-8 plain text · " + String(doc.byteCount) + " bytes").font(.lexiconLong(15))
+                    Text((doc.sourceDescription ?? "UTF-8 reading text") + " · " + String(doc.text.utf8.count) + " reading-text bytes").font(.lexiconLong(15))
                     Text(String(doc.sections.count) + " reading sections · not original printed page numbers").font(.lexiconLong(14))
                     if doc.translatedSections.isEmpty {
                         languageMenu(doc, source: true)
@@ -1114,13 +1114,13 @@ struct DocumentTranslationForm: View {
                     .background(p.card, in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
             }
-            Text("Supported format: UTF-8 plain text, up to 256 KiB. PDF, EPUB and DOCX extraction are not supported here. Use Keep manuscript to retain the original, supplied translations, reading position and notes on this device. Unsaved changes remain in the session. No document is uploaded by Lexora.").font(.lexiconLong(14))
+            Text("Supported formats: UTF-8 and BOM-marked UTF-16 text, Markdown source, and PDFs up to 16 MiB and 12 pages. PDFKit reads embedded text and uses local OCR for image-only pages. Reading text is limited to 256 KiB. EPUB and DOCX are not supported. Use Keep manuscript to retain the original, supplied translations, reading position and notes on this device. Unsaved changes remain in the session. No document is uploaded by Lexora.").font(.lexiconLong(14))
         }.foregroundStyle(p.foreground).tint(p.primary)
             .onAppear {
                 if selectedId.isEmpty { selectedId = route.key.isEmpty || route.shareKind == "document" ? vm.manuscripts.last?.id ?? "" : route.key }
             }
             .onDisappear { attempt = UUID(); loading = false }
-            .fileImporter(isPresented: $choosing, allowedContentTypes: [.plainText], onCompletion: loadDocument)
+            .fileImporter(isPresented: $choosing, allowedContentTypes: readingDocumentTypes, onCompletion: loadDocument)
             .confirmationDialog("Remove this manuscript?", isPresented: $confirmRemoval, titleVisibility: .visible) {
                 Button("Remove", role: .destructive) {
                     if vm.removeManuscript(selectedId) { selectedId = "" }
@@ -1157,30 +1157,21 @@ struct DocumentTranslationForm: View {
         let token = UUID()
         attempt = token; loading = true; message = ""
         DispatchQueue.global(qos: .userInitiated).async {
-            let imported: TranslationManuscript? = try? {
-                let accessed = url.startAccessingSecurityScopedResource()
-                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-                let handle = try FileHandle(forReadingFrom: url)
-                defer { try? handle.close() }
-                var bytes = Data()
-                while let chunk = try handle.read(upToCount: min(8192, manuscriptByteLimit + 1 - bytes.count)), !chunk.isEmpty {
-                    bytes.append(chunk)
-                    guard bytes.count <= manuscriptByteLimit else { throw CocoaError(.fileReadTooLarge) }
-                }
-                guard var text = String(data: bytes, encoding: .utf8), !text.contains("\u{0}") else { throw CocoaError(.fileReadCorruptFile) }
-                if text.first == "\u{FEFF}" { text.removeFirst() }
-                let sections = manuscriptSections(text)
-                guard !sections.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
-                return TranslationManuscript(id: UUID().uuidString, name: String(url.lastPathComponent.prefix(240)), byteCount: bytes.count, sections: sections)
-            }()
+            let imported = Result<TranslationManuscript,Error> {
+                let document = try importReadingText(url)
+                return TranslationManuscript(id:UUID().uuidString,name:String(url.lastPathComponent.prefix(240)),
+                    byteCount:document.text.utf8.count,sections:manuscriptSections(document.text),sourceDescription:document.description)
+            }
             DispatchQueue.main.async {
                 guard attempt == token else { return }
                 loading = false
-                if let imported {
+                switch imported {
+                case .success(let imported):
                     if vm.importManuscript(imported) {
                         selectedId = imported.id; message = "Manuscript opened. Choose the reading languages below."
                     } else { message = "The translation desk is full. Close a manuscript first." }
-                } else { message = "Choose a readable UTF-8 plain-text file up to 256 KiB. Your previous manuscript is unchanged." }
+                case .failure(let error): message = (error as? ReadingImportFailure)?.message ?? "This document could not be imported. Your previous manuscript is unchanged."
+                }
             }
         }
     }
@@ -2043,7 +2034,7 @@ struct ShareInboxForm: View {
                             next.index = route.shareKind == "document" ? 3 : 1
                             vm.openChild(next)
                         }.buttonStyle(.borderedProminent)
-                    } else { Text("This attachment type is not supported. Open a UTF-8 text file or an image instead.").font(.lexiconLong(15)) }
+                    } else { Text("This attachment type is not supported. Open a text file, PDF or image instead.").font(.lexiconLong(15)) }
                 }.padding(14).frame(maxWidth:.infinity,alignment:.leading)
                     .background(p.card,in:RoundedRectangle(cornerRadius:12))
                     .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))

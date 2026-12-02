@@ -170,7 +170,7 @@ class MainActivity : ComponentActivity() {
             if (stream != null) {
                 val mime = incoming.type.orEmpty().lowercase()
                 val kind = when {
-                    mime == "text/plain" -> "document"
+                    mime in setOf("text/plain","text/markdown","application/pdf") -> "document"
                     mime.startsWith("image/") -> "image"
                     else -> "unsupported"
                 }
@@ -185,12 +185,12 @@ class MainActivity : ComponentActivity() {
                     index = 6, shareKind = if (authorized) kind else "unavailable"))
                 return
             }
-            if (incoming.type.orEmpty().startsWith("image/")) {
+            if (incoming.type.orEmpty().startsWith("image/") || incoming.type == "application/pdf") {
                 viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 6, shareKind = "unavailable"))
                 return
             }
         }
-        val shared = sending && incoming.type == "text/plain"
+        val shared = sending && incoming.type in setOf("text/plain","text/markdown")
         val rawWord = when {
             shared -> incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
             incoming.action == Intent.ACTION_PROCESS_TEXT ->
