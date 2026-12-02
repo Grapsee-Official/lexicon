@@ -29,6 +29,9 @@ struct ReadingLibraryForm: View {
     @State private var importAuthor = ""
     @State private var importLanguage = ""
     @State private var importing = false
+    @State private var pendingImport: ImportedReadingText?
+    @State private var pendingFilename = ""
+    @State private var importPreviewExpanded = false
     @State private var editingMetadata = false
     @State private var jumpQuery = ""
     @State private var readingSelection = NSRange(location:0,length:0)
@@ -178,10 +181,34 @@ struct ReadingLibraryForm: View {
             Text("Destination: your personal reading shelf · \(books.count) of 100 volumes").font(.lexiconLong(15))
             if let incoming {
                 Button("Keep original in reading library") { keepOriginal(incoming) }.buttonStyle(.borderedProminent).disabled(importing)
+            } else if let document = pendingImport {
+                Text("THE ACQUISITION LEAF").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+                TranslationWorkshopArtwork(motif: .sealedVolume)
+                Text(pendingFilename + " · " + document.description).font(.lexiconLong(15))
+                Text("\(document.text.utf16.count) text units · \(document.text.utf8.count) UTF-8 bytes").font(.lexiconLong(14))
+                Text("Review the extracted text before keeping it. You can still adjust the title, author and language above. No volume has been created yet.").font(.lexiconLong(15))
+                Text(importPreviewExpanded ? document.text : boundedEditorText(document.text,limit:2000))
+                    .font(.lexiconLong(17)).textSelection(.enabled)
+                if document.text.utf16.count > 2000 {
+                    Button(importPreviewExpanded ? "Show shorter preview" : "Read the entire extracted text") { importPreviewExpanded.toggle() }
+                }
+                Button("Keep reviewed volume") {
+                    do {
+                        let title = importTitle.trimmingCharacters(in:.whitespacesAndNewlines)
+                        let book = try saveReadingCopy(document.text,title:title.isEmpty ? pendingFilename : title,
+                            author:importAuthor.trimmingCharacters(in:.whitespacesAndNewlines),language:importLanguage,
+                            sourceDescription:document.description)
+                        pendingImport = nil
+                        open(book,index:2)
+                    } catch { message = "The reading copy could not be saved. Your extracted text is still available to retry." }
+                }.buttonStyle(.borderedProminent).disabled(importing)
+                Button("Discard import",role:.destructive) {
+                    pendingImport = nil; importPreviewExpanded = false; message = "Import cancelled. No volume was created."
+                }.buttonStyle(.bordered).disabled(importing)
             } else {
                 Button("Choose text or PDF") { choosing = true }.buttonStyle(.borderedProminent).disabled(importing || books.count >= 100)
             }
-            if importing { ProgressView("Reading and saving the local copy…") }
+            if importing { ProgressView("Preparing your reading copy…") }
             if !message.isEmpty { Text(message).font(.lexiconLong(15)) }
             Text("PDFs use embedded text when available, and local OCR for image-only pages. Review the text for errors; layout and pages are not preserved. EPUB, DOCX and protected files are not supported.").font(.lexiconLong(14))
         }.foregroundStyle(p.foreground).tint(p.primary)
@@ -587,23 +614,18 @@ struct ReadingLibraryForm: View {
         guard !importing else { return }
         guard books.count < 100 else { message = "Your reading shelf holds 100 volumes."; return }
         guard case .success(let url) = result else { message = "No document was imported."; return }
-        let title = importTitle.trimmingCharacters(in:.whitespacesAndNewlines)
-        let author = importAuthor.trimmingCharacters(in:.whitespacesAndNewlines)
-        let language = importLanguage
-        message = ""; importing = true
+        message = ""; importing = true; pendingImport = nil; importPreviewExpanded = false
         DispatchQueue.global(qos:.userInitiated).async {
             let loaded = Result<ImportedReadingText,Error> { try importReadingText(url) }
             DispatchQueue.main.async {
                 importing = false
                 guard vm.childPage == route else { return }
                 do {
-                    let document = try loaded.get()
-                    let book = try saveReadingCopy(document.text,
-                        title: title.isEmpty ? boundedEditorText(url.lastPathComponent,limit:160) : title,
-                        author: author, language: language, sourceDescription: document.description)
-                    open(book,index:2)
+                    pendingImport = try loaded.get()
+                    pendingFilename = boundedEditorText(url.lastPathComponent,limit:160)
+                    if importTitle.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty { importTitle = pendingFilename }
                 } catch {
-                    message = (error as? ReadingImportFailure)?.message ?? "This document could not be imported. Existing books are unchanged."
+                    message = (error as? ReadingImportFailure)?.message ?? "This document could not be read. Existing books are unchanged."
                 }
             }
         }

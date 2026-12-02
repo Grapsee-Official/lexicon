@@ -140,6 +140,8 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
     var importTitle by rememberSaveable { mutableStateOf(incoming?.name?.take(160).orEmpty()) }
     var importAuthor by rememberSaveable { mutableStateOf("") }
     var importLanguage by rememberSaveable { mutableStateOf(incoming?.source.orEmpty()) }
+    var pendingImport by remember(route) { mutableStateOf<Pair<String,com.lexicon.data.ImportedReadingText>?>(null) }
+    var importPreviewExpanded by remember(route) { mutableStateOf(false) }
     var editingMetadata by rememberSaveable { mutableStateOf(false) }
     var jumpQuery by rememberSaveable { mutableStateOf("") }
     val languages = remember(state.catalogInfo) {
@@ -160,9 +162,8 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null || busy) return@rememberLauncherForActivityResult
         if (store.getStringSet("books",emptySet()).orEmpty().size >= 100) { message = "Your reading shelf holds 100 volumes. Remove one before importing another."; return@rememberLauncherForActivityResult }
-        val chosenTitle = importTitle.trim()
-        val chosenAuthor = importAuthor.trim()
-        val chosenLanguage = importLanguage
+        pendingImport = null
+        importPreviewExpanded = false
         busy = true
         message = ""
         scope.launch {
@@ -172,15 +173,14 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                     val label = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                         if (it.moveToFirst()) it.getString(0) else null
                     } ?: "Imported text"
-                    val document = importReadingText(context,uri,label)
-                    keepReadingCopy(context,document.text,chosenTitle.ifBlank { label.take(160) },
-                        chosenAuthor,chosenLanguage,sourceDescription = document.description)
+                    label.take(160) to importReadingText(context,uri,label)
                 }
             }
             busy = false
-            imported.onSuccess { key ->
-                vm.openChild(ChildPage(ChildKind.READING_LIBRARY, key, 2))
-            }.onFailure { message = (it as? DocumentImportFailure)?.message ?: "This document could not be imported. Existing books are unchanged." }
+            imported.onSuccess { candidate ->
+                pendingImport = candidate
+                if (importTitle.isBlank()) importTitle = candidate.first
+            }.onFailure { message = (it as? DocumentImportFailure)?.message ?: "This document could not be read. Existing books are unchanged." }
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -261,10 +261,42 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                                 }.onFailure { message = "The manuscript could not be kept. Check shelf capacity and available storage." }
                             }
                         }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Keep original in reading library") }
-                    } else Button(enabled = !busy && store.getStringSet("books",emptySet()).orEmpty().size < 100,onClick = {
+                    } else if (pendingImport == null) Button(enabled = !busy && store.getStringSet("books",emptySet()).orEmpty().size < 100,onClick = {
                         runCatching { picker.launch(readingDocumentMimeTypes) }.onFailure { message = "The document picker could not open." }
                     },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Choose text or PDF") }
-                    if (busy) { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()); ChildParagraph("Reading and saving the local copy…",ink) }
+                    pendingImport?.let { (filename,document) ->
+                        Text("THE ACQUISITION LEAF",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+                        TranslationWorkshopArtwork(TranslationMotif.sealedVolume,accent,card)
+                        ChildParagraph(filename + " · " + document.description,ink)
+                        ChildParagraph(document.text.length.toString() + " text units · " + document.text.toByteArray(Charsets.UTF_8).size + " UTF-8 bytes",ink)
+                        ChildParagraph("Review the extracted text before keeping it. You can still adjust the title, author and language above. No volume has been created yet.",ink)
+                        SelectionContainer {
+                            Text(if (importPreviewExpanded) document.text else document.text.take(2000).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it },
+                                color = ink,fontFamily = LongFontFamily,fontSize = 17.sp)
+                        }
+                        if (document.text.length > 2000) TextButton(onClick = { importPreviewExpanded = !importPreviewExpanded }) {
+                            Text(if (importPreviewExpanded) "Show shorter preview" else "Read the entire extracted text")
+                        }
+                        Button(enabled = !busy,onClick = {
+                            val selectedTitle = importTitle.trim().ifBlank { filename }
+                            val selectedAuthor = importAuthor.trim()
+                            val selectedLanguage = importLanguage
+                            busy = true; message = ""
+                            scope.launch {
+                                val saved = withContext(Dispatchers.IO) {
+                                    runCatching { keepReadingCopy(context,document.text,selectedTitle,selectedAuthor,selectedLanguage,
+                                        sourceDescription = document.description) }
+                                }
+                                busy = false
+                                saved.onSuccess { key ->
+                                    pendingImport = null
+                                    vm.openChild(ChildPage(ChildKind.READING_LIBRARY,key,2))
+                                }.onFailure { message = "The reading copy could not be saved. Your extracted text is still available to retry." }
+                            }
+                        },modifier = Modifier.fillMaxWidth()) { Text("Keep reviewed volume") }
+                        TextButton(enabled = !busy,onClick = { pendingImport = null; importPreviewExpanded = false; message = "Import cancelled. No volume was created." }) { Text("Discard import") }
+                    }
+                    if (busy) { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()); ChildParagraph("Preparing your reading copy…",ink) }
                     if (message.isNotEmpty()) ChildParagraph(message,ink)
                     ChildParagraph("PDFs are read using local Latin-script OCR, not exact embedded-text extraction. Review the reading text for errors; layout and pages are not preserved. EPUB, DOCX and protected files are not supported.",ink)
                 }
