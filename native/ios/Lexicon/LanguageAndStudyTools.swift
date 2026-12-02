@@ -838,8 +838,18 @@ struct PersonalCollections: View {
                 }
             } else if section == "Phrases" {
                 ForEach(LexiconData.idiomsAndPhrases.filter { matches($0.phrase,$0.meaning) }) { item in toggle($phrases,item.id,item.phrase) }
+                ForEach(phrases.filter { id in !LexiconData.idiomsAndPhrases.contains { $0.id == id } },id:\.self) { id in
+                    if matches(id,"Unavailable phrase") {
+                        Button("Remove unavailable phrase · " + String(id.suffix(12)),role:.destructive){ phrases.removeAll { $0 == id } }
+                    }
+                }
             } else {
                 ForEach(vm.notes.filter { matches($0.title,$0.body) }) { item in toggle($notes,item.id,item.title) }
+                ForEach(notes.filter { id in !vm.notes.contains { $0.id == id } },id:\.self) { id in
+                    if matches(id,"Unavailable note") {
+                        Button("Remove unavailable note · " + String(id.suffix(12)),role:.destructive){ notes.removeAll { $0 == id } }
+                    }
+                }
             }
             Button("Save collection") {
                 let item = Shelf(id:shelf?.id ?? UUID().uuidString,title:String(title.trimmingCharacters(in:.whitespacesAndNewlines).prefix(100)),

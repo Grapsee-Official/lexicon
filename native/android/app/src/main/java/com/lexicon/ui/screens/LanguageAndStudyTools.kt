@@ -751,11 +751,25 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
                             Text((if (id in chosen) "✓ " else "+ ")+(word?.word ?: "Unavailable entry: "+id)+(word?.let { " · "+it.language } ?: ""))
                         }
                     }
-                    "Phrases" -> LexiconData.idiomsAndPhrases.filter { matches(it.phrase,it.meaning) }.forEach { item ->
-                        TextButton(onClick = { phrases = selected(phrases,item.id) }) { Text((if (item.id in phrases) "✓ " else "+ ")+item.phrase) }
+                    "Phrases" -> {
+                        LexiconData.idiomsAndPhrases.filter { matches(it.phrase,it.meaning) }.forEach { item ->
+                            TextButton(onClick = { phrases = selected(phrases,item.id) }) { Text((if (item.id in phrases) "✓ " else "+ ")+item.phrase) }
+                        }
+                        phrases.filter { id -> LexiconData.idiomsAndPhrases.none { it.id == id } }.forEach { id ->
+                            if (matches(id,"Unavailable phrase")) TextButton(onClick = { phrases = selected(phrases,id) }) {
+                                Text("Remove unavailable phrase · " + id.takeLast(12))
+                            }
+                        }
                     }
-                    else -> state.notes.filter { matches(it.title,it.body) }.forEach { item ->
-                        TextButton(onClick = { notes = selected(notes,item.id) }) { Text((if (item.id in notes) "✓ " else "+ ")+item.title) }
+                    else -> {
+                        state.notes.filter { matches(it.title,it.body) }.forEach { item ->
+                            TextButton(onClick = { notes = selected(notes,item.id) }) { Text((if (item.id in notes) "✓ " else "+ ")+item.title) }
+                        }
+                        notes.filter { id -> state.notes.none { it.id == id } }.forEach { id ->
+                            if (matches(id,"Unavailable note")) TextButton(onClick = { notes = selected(notes,id) }) {
+                                Text("Remove unavailable note · " + id.takeLast(12))
+                            }
+                        }
                     }
                 }
                 Button(enabled = title.isNotBlank() && (shelf != null || shelves.size < 100),onClick = {
