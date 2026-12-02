@@ -370,41 +370,41 @@
   {
     "id": "page-47",
     "title": "Collection Detail",
-    "requirements": "saved words/phrases/notes, search, sort, export. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Inspect current routes before implementing.",
+    "requirements": "saved words/phrases/notes, search, sort, export. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Source implementation exists. Inspect current source first; repair genuine gaps and prepare independent review evidence.",
     "profile": "native_page",
-    "priority": 47,
+    "priority": 147,
     "depends_on": []
   },
   {
     "id": "page-48",
     "title": "Create & Edit Collection",
-    "requirements": "name, description, cover, category, language, visibility. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Inspect current routes before implementing.",
+    "requirements": "name, description, cover, category, language, visibility. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Source implementation exists. Inspect current source first; repair genuine gaps and prepare independent review evidence.",
     "profile": "native_page",
-    "priority": 48,
+    "priority": 148,
     "depends_on": []
   },
   {
     "id": "page-49",
     "title": "Note Editor",
-    "requirements": "rich text, links, formatting, attachments, timestamps, autosave. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Inspect current routes before implementing.",
+    "requirements": "rich text, links, formatting, attachments, timestamps, autosave. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Source implementation exists. Inspect current source first; repair genuine gaps and prepare independent review evidence.",
     "profile": "native_page",
-    "priority": 49,
+    "priority": 149,
     "depends_on": []
   },
   {
     "id": "page-50",
     "title": "Study List Detail",
-    "requirements": "words, completion, difficulty, revision and management. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Inspect current routes before implementing.",
+    "requirements": "words, completion, difficulty, revision and management. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Source implementation exists. Inspect current source first; repair genuine gaps and prepare independent review evidence.",
     "profile": "native_page",
-    "priority": 50,
+    "priority": 150,
     "depends_on": []
   },
   {
     "id": "page-51",
     "title": "Full Activity History",
-    "requirements": "search, filter, dates, pairs, restore, delete. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Inspect current routes before implementing.",
+    "requirements": "search, filter, dates, pairs, restore, delete. Implement native Android and iOS with nested flows, honest data, heritage day/night design, and independent review evidence. Source implementation exists. Inspect current source first; repair genuine gaps and prepare independent review evidence.",
     "profile": "native_page",
-    "priority": 51,
+    "priority": 151,
     "depends_on": []
   },
   {
