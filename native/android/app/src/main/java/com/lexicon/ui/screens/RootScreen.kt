@@ -403,6 +403,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     val context = LocalContext.current
     var languageQuery by rememberSaveable { mutableStateOf("") }
     var atlasFilter by rememberSaveable { mutableStateOf("All languages") }
+    var offlineAvailabilityFilter by rememberSaveable { mutableStateOf("All languages") }
     var familyFilter by rememberSaveable { mutableStateOf("All families") }
     var phraseQuery by rememberSaveable { mutableStateOf("") }
     var phraseKind by rememberSaveable { mutableStateOf("All expressions") }
@@ -925,13 +926,13 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                         Text("Acquisition and updates",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
                         ChildParagraph("No remote pack source or transfer queue is configured. The shared catalog arrives with the app; no independent download, pause, cancellation or removal is offered.",ink)
                         OutlinedTextField(languageQuery,{ languageQuery = it.take(100) },label = { Text("Find a language volume") },singleLine = true,modifier = Modifier.fillMaxWidth())
-                        StudioLanguagePicker("Show",atlasFilter,listOf("All languages","Catalog installed","Starter only","Not available").map { StudioLanguage(it,it) },"",ink,accent) { atlasFilter = it }
+                        StudioLanguagePicker("Show",offlineAvailabilityFilter,listOf("All languages","Catalog installed","Starter only","Not available").map { StudioLanguage(it,it) },"",ink,accent) { offlineAvailabilityFilter = it }
                     }
                 }
                 val visible = names.filter { (code,name) ->
                     val status = when { code in installed -> "Catalog installed"; code == "en" || code in starter -> "Starter only"; else -> "Not available" }
                     (name.contains(languageQuery.trim(),true) || code.contains(languageQuery.trim(),true)) &&
-                        (atlasFilter == "All languages" || atlasFilter == status)
+                        (offlineAvailabilityFilter == "All languages" || offlineAvailabilityFilter == status)
                 }
                 if (visible.isEmpty()) item { ChildParagraph("No matching volumes.",ink) }
                 visible.forEach { (code,name) ->

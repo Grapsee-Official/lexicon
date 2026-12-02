@@ -309,6 +309,7 @@ private struct ChildReadingScreen: View {
     @State private var removeWordId = ""
     @State private var languageQuery = ""
     @State private var atlasFilter = "All languages"
+    @State private var offlineAvailabilityFilter = "All languages"
     @State private var familyFilter = "All families"
     @State private var relationshipQuery = ""
     @State private var relationshipFilter = "All relationships"
@@ -1012,12 +1013,12 @@ private struct ChildReadingScreen: View {
         Text("Acquisition and updates").font(.lexiconDisplay(23))
         paragraph("No remote pack source or transfer queue is configured. The shared catalog arrives with the app; no independent download, pause, cancellation or removal is offered.")
         TextField("Find a language volume",text:$languageQuery).textFieldStyle(.roundedBorder)
-        Picker("Show",selection:$atlasFilter) { ForEach(["All languages","Catalog installed","Starter only","Not available"],id:\.self) { Text($0).tag($0) } }.pickerStyle(.menu)
+        Picker("Show",selection:$offlineAvailabilityFilter) { ForEach(["All languages","Catalog installed","Starter only","Not available"],id:\.self) { Text($0).tag($0) } }.pickerStyle(.menu)
         let query = languageQuery.trimmingCharacters(in:.whitespacesAndNewlines)
         let visible = names.filter { pair in
             let status = installed[pair.0] != nil ? "Catalog installed" : (pair.0 == "en" || starter[pair.0] != nil ? "Starter only" : "Not available")
             return (query.isEmpty || pair.0.localizedCaseInsensitiveContains(query) || pair.1.localizedCaseInsensitiveContains(query)) &&
-                (atlasFilter == "All languages" || atlasFilter == status)
+                (offlineAvailabilityFilter == "All languages" || offlineAvailabilityFilter == status)
         }
         if visible.isEmpty { paragraph("No matching volumes.") }
         ForEach(Array(visible.enumerated()),id:\.offset) { _,pair in
