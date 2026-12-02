@@ -571,9 +571,48 @@ internal fun PassageForm(vm: LexiconViewModel, initial: String, ink: Color, acce
     }
 }
 
+private data class KeptParallelReading(val id:String,val title:String,val original:String,val translation:String,
+    val sourceCode:String,val targetCode:String,val position:Int,val display:String,val updated:Long) {
+    fun valid():Boolean {
+        val count = original.lineSequence().count { it.isNotBlank() }
+        return id.matches(Regex("[A-Za-z0-9-]{1,100}")) && title.isNotBlank() && title.length <= 160 &&
+            original.length <= 16000 && translation.length <= 16000 && '\u0000' !in original && '\u0000' !in translation &&
+            count > 0 && count == translation.lineSequence().count { it.isNotBlank() } && position in 0 until count &&
+            sourceCode.length <= 40 && targetCode.length <= 40 && display in listOf("Both","Original","Translation")
+    }
+}
+private class ParallelReadingStore(context:android.content.Context) {
+    private val prefs = context.getSharedPreferences("parallel_reading",android.content.Context.MODE_PRIVATE)
+    fun load():List<KeptParallelReading> = runCatching {
+        val rows = org.json.JSONArray(prefs.getString("volumes","[]") ?: "[]")
+        require(rows.length() <= 30)
+        (0 until rows.length()).map { index ->
+            val row = rows.getJSONObject(index)
+            KeptParallelReading(row.getString("id"),row.getString("title"),row.getString("original"),row.getString("translation"),
+                row.getString("sourceCode"),row.getString("targetCode"),row.getInt("position"),row.getString("display"),row.getLong("updated"))
+                .also { require(it.valid()) }
+        }.also { require(it.distinctBy { row -> row.id }.size == it.size) }
+    }.getOrThrow()
+    fun write(rows:List<KeptParallelReading>):Boolean = runCatching {
+        require(rows.size <= 30 && rows.all { it.valid() })
+        val json = org.json.JSONArray()
+        rows.forEach { row -> json.put(org.json.JSONObject().put("id",row.id).put("title",row.title)
+            .put("original",row.original).put("translation",row.translation).put("sourceCode",row.sourceCode)
+            .put("targetCode",row.targetCode).put("position",row.position).put("display",row.display).put("updated",row.updated)) }
+        prefs.edit().putString("volumes",json.toString()).commit()
+    }.getOrDefault(false)
+}
+
 @Composable
 internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color, card: Color, rule: Color) {
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val store = remember(context) { ParallelReadingStore(context) }
+    var archive by remember { mutableStateOf(runCatching { store.load() }.getOrNull()) }
+    var volumeId by rememberSaveable { mutableStateOf(java.util.UUID.randomUUID().toString()) }
+    var volumeTitle by rememberSaveable { mutableStateOf("") }
+    var pendingOpen by remember { mutableStateOf<KeptParallelReading?>(null) }
+    var pendingRemove by rememberSaveable { mutableStateOf<String?>(null) }
     val state by vm.uiState.collectAsState()
     val languages = remember(state.catalogInfo) {
         (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) } + listOf(StudioLanguage("en","English")) +
@@ -596,10 +635,55 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
     }
     val source = original.lineSequence().filter { it.isNotBlank() }.toList()
     val target = translation.lineSequence().filter { it.isNotBlank() }.toList()
+    val active = archive?.firstOrNull { it.id == volumeId }
+    fun snapshot() = KeptParallelReading(volumeId,volumeTitle.trim(),original,translation,sourceCode,targetCode,
+        index.coerceIn(0,(source.size-1).coerceAtLeast(0)),display,System.currentTimeMillis())
+    val dirty = active?.let { snapshot().copy(updated = it.updated) != it } ?: (original.isNotBlank() || translation.isNotBlank() || volumeTitle.isNotBlank())
+    fun openVolume(row:KeptParallelReading) {
+        volumeId = row.id; volumeTitle = row.title; original = row.original; translation = row.translation
+        sourceCode = row.sourceCode; targetCode = row.targetCode; index = row.position; display = row.display
+        confirmed = true; reading = true; status = ""; pendingOpen = null
+    }
+    fun saveVolume() {
+        val rows = archive ?: return
+        val row = snapshot()
+        if (!confirmed || !row.valid()) { status = "Name the volume and confirm its paired texts before keeping it."; return }
+        val next = listOf(row) + rows.filterNot { it.id == row.id }
+        if (store.write(next)) { archive = next; status = "Paired volume and reading position saved." }
+        else status = "Unable to save this volume. The existing archive is unchanged."
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TranslationWorkshopArtwork(TranslationMotif.pairedLeaves, accent, card)
         Text("TWO LEAVES OF THE SAME BOOK",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         if (!reading) {
+            Text("The paired bookshelf",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+            if (archive == null) ChildParagraph("The saved paired bookshelf cannot be read. Its stored contents have not been overwritten.",ink)
+            archive.orEmpty().sortedByDescending { it.updated }.forEach { row ->
+                OutlinedButton(onClick = { if (dirty) pendingOpen = row else openVolume(row) },modifier = Modifier.fillMaxWidth()) {
+                    Text(row.title + " · Leaf " + (row.position+1))
+                }
+                TextButton(onClick = { pendingRemove = row.id }) { Text("Remove " + row.title) }
+            }
+            pendingOpen?.let { row ->
+                ChildParagraph("Open " + row.title + " and discard unsaved edits to the current pair?",ink)
+                Button(onClick = { openVolume(row) }) { Text("Open saved volume") }
+                TextButton(onClick = { pendingOpen = null }) { Text("Continue editing") }
+            }
+            pendingRemove?.let { id ->
+                ChildParagraph("Remove the saved paired volume? Original files and separate notes will remain unchanged.",ink)
+                Button(onClick = {
+                    val next = archive.orEmpty().filterNot { it.id == id }
+                    if (store.write(next)) {
+                        archive = next
+                        if (volumeId == id) volumeId = java.util.UUID.randomUUID().toString()
+                        status = "Saved paired volume removed."
+                    } else status = "Unable to remove the volume."
+                    pendingRemove = null
+                }) { Text("Confirm removal") }
+                TextButton(onClick = { pendingRemove = null }) { Text("Cancel removal") }
+            }
+            OutlinedTextField(volumeTitle,{ volumeTitle = it.take(160) },label = { Text("Paired volume title") },modifier = Modifier.fillMaxWidth())
+            if (active != null) TextButton(onClick = { volumeId = java.util.UUID.randomUUID().toString(); status = "Editing a separate copy. Save it under a new name." }) { Text("Keep as a new volume instead") }
             ChildParagraph("Bring two existing versions of a text. Each non-empty line on the first leaf must correspond to a line on the second. Lexora does not automatically translate or align them.",ink)
             StudioLanguagePicker("Original language",name(sourceCode),languages,"Not specified",ink,accent) { sourceCode = it }
             OutlinedTextField(original,{ update(it,true) },label = { Text("Original text") },minLines = 4,maxLines = 12,modifier = Modifier.fillMaxWidth())
@@ -640,6 +724,10 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
                 TextButton(enabled = index > 0,onClick = { index--; status = "" }) { Text("Previous pair") }
                 TextButton(enabled = index < source.lastIndex,onClick = { index++; status = "" }) { Text("Next pair") }
             }
+            OutlinedTextField(volumeTitle,{ volumeTitle = it.take(160) },label = { Text("Paired volume title") },modifier = Modifier.fillMaxWidth())
+            Button(enabled = confirmed && volumeTitle.isNotBlank() && archive != null && (active != null || archive.orEmpty().size < 30),
+                onClick = { saveVolume() },modifier = Modifier.fillMaxWidth()) { Text(if (active == null) "Keep paired volume" else "Save reading position and edits") }
+            if (active != null) ChildParagraph(if (dirty) "Unsaved changes to the paired volume." else "Saved on this device.",ink)
             OutlinedButton(onClick = { reading = false },modifier = Modifier.fillMaxWidth()) { Text("Edit paired texts") }
             OutlinedButton(onClick = {
                 vm.addNote(com.lexicon.data.NoteCategory.PERSONAL,"Paired leaf " + (index+1),name(sourceCode) + "\n" + source[index] + "\n\n" + name(targetCode) + "\n" + target[index]).let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }

@@ -794,6 +794,8 @@ struct PassageForm: View {
 }
 
 struct ParallelReadingSession: Equatable {
+    var volumeId = UUID().uuidString
+    var volumeTitle = ""
     var original = ""
     var translation = ""
     var sourceCode = ""
@@ -804,11 +806,47 @@ struct ParallelReadingSession: Equatable {
     var display = "Both"
     var status = ""
 }
+private struct KeptParallelReading: Codable,Identifiable,Equatable {
+    let id: String
+    let title: String
+    let original: String
+    let translation: String
+    let sourceCode: String
+    let targetCode: String
+    let position: Int
+    let display: String
+    let updated: Date
+    var valid: Bool {
+        let count = original.components(separatedBy:.newlines).filter { !$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }.count
+        let translated = translation.components(separatedBy:.newlines).filter { !$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }.count
+        return UUID(uuidString:id) != nil && !title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && title.utf16.count <= 160 &&
+            original.utf16.count <= 16000 && translation.utf16.count <= 16000 && !original.contains("\u{0}") && !translation.contains("\u{0}") &&
+            count > 0 && count == translated && (0..<count).contains(position) &&
+            sourceCode.utf16.count <= 40 && targetCode.utf16.count <= 40 && ["Both","Original","Translation"].contains(display)
+    }
+}
+private enum ParallelReadingStore {
+    static let key = "lexora.parallel.volumes"
+    static func load() -> [KeptParallelReading]? {
+        guard let data = UserDefaults.standard.data(forKey:key) else { return [] }
+        guard let rows = try? JSONDecoder().decode([KeptParallelReading].self,from:data),
+              rows.count <= 30, rows.allSatisfy(\.valid), Set(rows.map(\.id)).count == rows.count else { return nil }
+        return rows
+    }
+    static func write(_ rows:[KeptParallelReading]) -> Bool {
+        guard rows.count <= 30, rows.allSatisfy(\.valid),let data = try? JSONEncoder().encode(rows) else { return false }
+        UserDefaults.standard.set(data,forKey:key)
+        return true
+    }
+}
 struct ParallelReadingForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
     @Environment(\.colorScheme) private var scheme
     let pageId: UUID
     @State private var session = ParallelReadingSession()
+    @State private var archive = ParallelReadingStore.load()
+    @State private var pendingOpen: KeptParallelReading?
+    @State private var pendingRemove: String?
     @State private var restored = false
     @State private var sourceSelection = NSRange(location:0,length:0)
     @State private var targetSelection = NSRange(location:0,length:0)
@@ -822,6 +860,32 @@ struct ParallelReadingForm: View {
     private func name(_ code:String) -> String { languages.first { $0.code == code }?.name ?? "Not specified" }
     private var source: [String] { paragraphs(session.original) }
     private var target: [String] { paragraphs(session.translation) }
+    private var active: KeptParallelReading? { archive?.first { $0.id == session.volumeId } }
+    private func snapshot(date: Date = Date()) -> KeptParallelReading {
+        KeptParallelReading(id:session.volumeId,title:session.volumeTitle.trimmingCharacters(in:.whitespacesAndNewlines),
+            original:session.original,translation:session.translation,sourceCode:session.sourceCode,targetCode:session.targetCode,
+            position:min(max(0,session.index),max(0,source.count-1)),display:session.display,updated:date)
+    }
+    private var dirty: Bool {
+        if let active { return snapshot(date:active.updated) != active }
+        return !session.original.isEmpty || !session.translation.isEmpty || !session.volumeTitle.isEmpty
+    }
+    private func openVolume(_ row:KeptParallelReading) {
+        session.volumeId = row.id; session.volumeTitle = row.title
+        session.original = row.original; session.translation = row.translation
+        session.sourceCode = row.sourceCode; session.targetCode = row.targetCode
+        session.index = row.position; session.display = row.display; session.confirmed = true; session.reading = true
+        sourceSelection = NSRange(location:0,length:0); targetSelection = sourceSelection
+        session.status = ""; pendingOpen = nil
+    }
+    private func saveVolume() {
+        guard let archive else { return }
+        let row = snapshot()
+        guard session.confirmed,row.valid else { session.status = "Name the volume and confirm its paired texts before keeping it."; return }
+        let next = [row] + archive.filter { $0.id != row.id }
+        if ParallelReadingStore.write(next) { self.archive = next; session.status = "Paired volume and reading position saved." }
+        else { session.status = "Unable to save this volume. The existing archive is unchanged." }
+    }
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
             TranslationWorkshopArtwork(motif: .pairedLeaves)
@@ -839,6 +903,34 @@ struct ParallelReadingForm: View {
     }
     private var preparation: some View {
         VStack(alignment:.leading,spacing:10) {
+            Text("The paired bookshelf").font(.lexiconDisplay(23))
+            if archive == nil { Text("The saved paired bookshelf cannot be read. Its stored contents have not been overwritten.").font(.lexiconLong(15)) }
+            ForEach((archive ?? []).sorted { $0.updated > $1.updated }) { row in
+                Button(row.title + " · Leaf \(row.position+1)") { if dirty { pendingOpen = row } else { openVolume(row) } }.buttonStyle(.bordered)
+                Button("Remove " + row.title,role:.destructive) { pendingRemove = row.id }
+            }
+            if let row = pendingOpen {
+                Text("Open " + row.title + " and discard unsaved edits to the current pair?").font(.lexiconLong(15))
+                Button("Open saved volume") { openVolume(row) }.buttonStyle(.borderedProminent)
+                Button("Continue editing") { pendingOpen = nil }
+            }
+            if let id = pendingRemove {
+                Text("Remove the saved paired volume? Original files and separate notes will remain unchanged.").font(.lexiconLong(15))
+                Button("Confirm removal",role:.destructive) {
+                    let next = (archive ?? []).filter { $0.id != id }
+                    if ParallelReadingStore.write(next) {
+                        archive = next
+                        if session.volumeId == id { session.volumeId = UUID().uuidString }
+                        session.status = "Saved paired volume removed."
+                    } else { session.status = "Unable to remove the volume." }
+                    pendingRemove = nil
+                }.buttonStyle(.bordered)
+                Button("Cancel removal") { pendingRemove = nil }
+            }
+            TextField("Paired volume title",text:Binding(get:{session.volumeTitle},set:{session.volumeTitle = boundedEditorText($0,limit:160)})).textFieldStyle(.roundedBorder)
+            if active != nil {
+                Button("Keep as a new volume instead") { session.volumeId = UUID().uuidString; session.status = "Editing a separate copy. Save it under a new name." }
+            }
             Text("Bring two existing versions of a text. Each non-empty line on the first leaf must correspond to a line on the second. Lexora does not automatically translate or align them.").font(.lexiconLong(15))
             languagePicker("Original language",$session.sourceCode)
             TextEditor(text:Binding(get:{ session.original },set:{ update($0,original:true) })).font(.lexiconLong(17)).frame(minHeight:160).accessibilityLabel("Original text")
@@ -864,6 +956,10 @@ struct ParallelReadingForm: View {
                 HStack { controls }
                 VStack(alignment:.leading) { controls }
             }
+            TextField("Paired volume title",text:Binding(get:{session.volumeTitle},set:{session.volumeTitle = boundedEditorText($0,limit:160)})).textFieldStyle(.roundedBorder)
+            Button(active == nil ? "Keep paired volume" : "Save reading position and edits") { saveVolume() }.buttonStyle(.borderedProminent)
+                .disabled(!session.confirmed || session.volumeTitle.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || archive == nil || (active == nil && (archive?.count ?? 0) >= 30))
+            if active != nil { Text(dirty ? "Unsaved changes to the paired volume." : "Saved on this device.").font(.lexiconLong(14)) }
             Button("Edit paired texts") { session.reading = false }.buttonStyle(.bordered)
             Button("Keep this pair in Notes") {
                 persist()
