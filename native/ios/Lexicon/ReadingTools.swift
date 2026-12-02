@@ -26,13 +26,32 @@ struct ReadingLibraryForm: View {
     @State private var editingMetadata = false
     @State private var jumpQuery = ""
     @State private var readingSelection = NSRange(location:0,length:0)
+    @State private var highlightSearch = ""
+    @State private var editingHighlight: UUID?
+    @State private var highlightNote = ""
+    @State private var pendingHighlight: UUID?
+    @State private var confirmHighlight = false
 
+    private struct Highlight: Codable,Identifiable {
+        let id: UUID
+        let section: Int
+        let start: Int
+        let end: Int
+        let quote: String
+        var note: String = ""
+        var range: NSRange { NSRange(location:max(0,start),length:max(0,end-max(0,start))) }
+        func matches(_ text:String) -> Bool {
+            let value = text as NSString
+            return start >= 0 && end > start && end <= value.length && value.substring(with:range) == quote
+        }
+    }
     private struct Book: Codable, Identifiable {
         let id: UUID
         var title: String
         var position = 0
         var bookmarks: Set<Int> = []
         var sectionNotes: [Int: String]?
+        var highlights: [Highlight]?
         var language: String?
         var opened: Date?
         var author: String?
@@ -207,13 +226,24 @@ struct ReadingLibraryForm: View {
             ProgressView(value:Double(position+1),total:Double(sections.count)).tint(p.primary)
             Button("Reading settings") { vm.openChild(ChildPage(kind:.readingLibrary,index:7)) }
             ReaderPassageText(text:passage,selection:$readingSelection,ink:UIColor(p.foreground),
-                pointSize:largeType ? 23 : 18,lineSpacing:openLineSpacing ? 12 : 6)
+                pointSize:largeType ? 23 : 18,lineSpacing:openLineSpacing ? 12 : 6,
+                highlights:(book.highlights ?? []).filter { $0.section == position && $0.matches(passage) }.map(\.range))
                 .id(position).padding(.vertical,12)
             if !selected.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
                 Text("In the margin").font(.lexiconDisplay(20)).foregroundStyle(p.accent)
                 Text(String(selected.prefix(120)) + (selected.count > 120 ? "…" : "")).font(.lexiconLong(15))
                 Button("Look up selected words") { vm.openChild(ChildPage(kind:.translationStudio,key:selected,index:5,sourceCode:book.language)) }.buttonStyle(.bordered)
                 Button("Explore selected passage") { vm.openChild(ChildPage(kind:.readingLibrary,key:selected,index:4,sourceCode:book.language)) }.buttonStyle(.bordered)
+                Button("Highlight selected passage") {
+                    guard let index = books.firstIndex(where:{ $0.id == book.id }) else { return }
+                    var items = books[index].highlights ?? []
+                    guard !items.contains(where:{ $0.section == position && $0.start == range.location && $0.end == NSMaxRange(range) && $0.quote == selected }) else {
+                        message = "This exact selection is already highlighted."; return
+                    }
+                    guard items.count < 200 else { message = "This volume holds 200 highlights."; return }
+                    items.append(Highlight(id:UUID(),section:position,start:range.location,end:NSMaxRange(range),quote:selected))
+                    books[index].highlights = items; save(); message = "Passage highlighted."
+                }.buttonStyle(.bordered)
                 Button("Copy selection") { UIPasteboard.general.string = selected; message = "Selection copied." }
             } else { Text("Touch and hold a word to bring its meaning into the margin.").font(.lexiconLong(15)) }
             Button(book.bookmarks.contains(position) ? "Remove bookmark" : "Bookmark section") {
@@ -287,7 +317,8 @@ struct ReadingLibraryForm: View {
         let notes = book.sectionNotes ?? [:]
         let positions = book.bookmarks.union(notes.keys).union([position]).sorted()
         let selected = noteSection ?? position
-        Text("Notes and bookmarked sections").font(.lexiconDisplay(19))
+        highlightsJournal(book)
+        Text("Notes and bookmarked sections").font(.lexiconDisplay(23))
         ForEach(positions.filter { sections.indices.contains($0) }, id: \.self) { section in
             Button("Section \(section + 1)" + (section == selected ? " · editing" : "")) {
                 noteSection = section
@@ -310,6 +341,50 @@ struct ReadingLibraryForm: View {
                 Button("Read this section") { update(book, position: section); open(book, index: 3) }
             }
         }
+    }
+
+    private func highlightsJournal(_ book:Book) -> some View {
+        let items = (book.highlights ?? []).filter {
+            highlightSearch.isEmpty || $0.quote.localizedCaseInsensitiveContains(highlightSearch) || $0.note.localizedCaseInsensitiveContains(highlightSearch)
+        }
+        return VStack(alignment:.leading,spacing:10) {
+            Text("THE READER'S JOURNAL").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text("Highlighted passages").font(.lexiconDisplay(23))
+            TextField("Find a highlight",text:$highlightSearch).textFieldStyle(.roundedBorder)
+            if items.isEmpty { Text("No matching highlights. Select a passage in the reader to keep it here.").font(.lexiconLong(15)) }
+            ForEach(items) { mark in
+                let valid = sections.indices.contains(mark.section) && mark.matches(sections[mark.section])
+                VStack(alignment:.leading,spacing:6) {
+                    Text("Section \(mark.section+1)" + (valid ? "" : " · source range unavailable")).font(.lexiconBody(12)).foregroundStyle(p.accent)
+                    Text(mark.quote).font(.lexiconLong(17)).textSelection(.enabled)
+                    if !mark.note.isEmpty { Text(mark.note).font(.lexiconLong(15)) }
+                    Button("Return to source section") { update(book,position:mark.section); open(book,index:3) }.disabled(!valid)
+                    Button("Explore highlighted words") { vm.openChild(ChildPage(kind:.translationStudio,key:mark.quote,index:5,sourceCode:book.language)) }
+                    Button("Edit annotation") { editingHighlight = mark.id; highlightNote = mark.note }
+                    if editingHighlight == mark.id {
+                        TextField("Personal annotation",text:$highlightNote,axis:.vertical).lineLimit(3...7).textFieldStyle(.roundedBorder)
+                            .onChange(of:highlightNote) { value in highlightNote = boundedEditorText(value,limit:4096) }
+                        Button("Save annotation") {
+                            guard let index = books.firstIndex(where:{ $0.id == book.id }),
+                                  let markIndex = books[index].highlights?.firstIndex(where:{ $0.id == mark.id }) else { return }
+                            books[index].highlights?[markIndex].note = highlightNote.trimmingCharacters(in:.whitespacesAndNewlines)
+                            save(); editingHighlight = nil
+                        }.buttonStyle(.borderedProminent)
+                        Button("Cancel") { editingHighlight = nil }
+                    }
+                    Button("Remove highlight",role:.destructive) { pendingHighlight = mark.id; confirmHighlight = true }
+                }.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:12))
+                    .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
+            }
+        }.confirmationDialog("Remove this highlight?",isPresented:$confirmHighlight,titleVisibility:.visible) {
+            Button("Remove",role:.destructive) {
+                if let index = books.firstIndex(where:{ $0.id == book.id }),let pendingHighlight {
+                    books[index].highlights?.removeAll { $0.id == pendingHighlight }; save()
+                }
+                pendingHighlight = nil
+            }
+            Button("Cancel",role:.cancel) { pendingHighlight = nil }
+        } message: { Text("The original passage is unchanged. Its saved highlight and annotation will be removed.") }
     }
 
     private func updateNote(_ book: Book, section: Int, value: String?) {
@@ -428,6 +503,7 @@ private struct ReaderPassageText: UIViewRepresentable {
     let ink: UIColor
     let pointSize: CGFloat
     let lineSpacing: CGFloat
+    var highlights: [NSRange] = []
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeUIView(context:Context) -> UITextView {
         let view = UITextView()
@@ -448,7 +524,10 @@ private struct ReaderPassageText: UIViewRepresentable {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = lineSpacing
         let font = UIFontMetrics(forTextStyle:.body).scaledFont(for:UIFont(name:"Lora-Regular",size:pointSize) ?? UIFont.systemFont(ofSize:pointSize))
-        let attributed = NSAttributedString(string:text,attributes:[.font:font,.foregroundColor:ink,.paragraphStyle:paragraph])
+        let attributed = NSMutableAttributedString(string:text,attributes:[.font:font,.foregroundColor:ink,.paragraphStyle:paragraph])
+        for range in highlights where range.location <= attributed.length && range.length <= attributed.length-range.location {
+            attributed.addAttribute(.backgroundColor,value:UIColor(red:0.72,green:0.62,blue:0.29,alpha:0.25),range:range)
+        }
         if !view.attributedText.isEqual(to:attributed) { view.attributedText = attributed }
         let length = (text as NSString).length
         let start = min(selection.location,length)

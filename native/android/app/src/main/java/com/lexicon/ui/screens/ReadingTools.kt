@@ -13,6 +13,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -49,6 +51,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.lexicon.data.LexiconViewModel
+
+private data class ReadingHighlight(val id:String,val section:Int,val start:Int,val end:Int,val quote:String,val note:String = "") {
+    fun matches(text:String):Boolean = start >= 0 && end > start && end <= text.length && text.substring(start,end) == quote
+}
+private fun readHighlights(store:android.content.SharedPreferences,id:String):List<ReadingHighlight> = runCatching {
+    val json = org.json.JSONArray(store.getString(id + ":highlights","[]"))
+    (0 until minOf(json.length(),200)).mapNotNull { n ->
+        json.optJSONObject(n)?.let { ReadingHighlight(it.getString("id"),it.getInt("section"),it.getInt("start"),it.getInt("end"),it.getString("quote"),it.optString("note")) }
+    }
+}.getOrElse { emptyList() }
+private fun writeHighlights(store:android.content.SharedPreferences,id:String,items:List<ReadingHighlight>):Boolean {
+    val json = org.json.JSONArray()
+    items.forEach { mark -> json.put(org.json.JSONObject().put("id",mark.id).put("section",mark.section).put("start",mark.start)
+        .put("end",mark.end).put("quote",mark.quote).put("note",mark.note)) }
+    return store.edit().putString(id + ":highlights",json.toString()).commit()
+}
 
 @Composable
 internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Color, accent: Color, card: Color, rule: Color) {
@@ -213,7 +231,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                 Text(volumeTitle, color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
                 ChildParagraph("Section ${position + 1} of ${sections.size}", ink)
                 if (route.index == 6) {
-                    BookPassageNotes(vm, id, volumeTitle, sections, store, ink)
+                    BookPassageNotes(vm, id, volumeTitle, sections, store, ink, accent, card, rule, bookLanguage)
                 } else if (route.index == 2) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("THE VOLUME RECORD",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
@@ -258,6 +276,15 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                     val from = minOf(selection.start,selection.end).coerceIn(0,passage.length)
                     val to = maxOf(selection.start,selection.end).coerceIn(from,passage.length)
                     val selected = passage.substring(from,to)
+                    var highlights by remember(id) { mutableStateOf(readHighlights(store,id)) }
+                    val marked = remember(passage,position,highlights,accent) {
+                        buildAnnotatedString {
+                            append(passage)
+                            highlights.filter { it.section == position && it.matches(passage) }.forEach {
+                                addStyle(SpanStyle(background = accent.copy(alpha = .22f)),it.start,it.end)
+                            }
+                        }
+                    }
                     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
                             TextButton(enabled = position > 0,onClick = { move(position-1) }) { Text("Previous") }
@@ -268,7 +295,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                             TextButton(onClick = { largeType = !largeType; store.edit().putBoolean("largeType",largeType).apply() }) { Text(if (largeType) "Smaller text" else "Larger text") }
                             TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 7)) }) { Text("Reading settings") }
                         }
-                        BasicTextField(value = TextFieldValue(passage,selection),onValueChange = { selection = it.selection },readOnly = true,
+                        BasicTextField(value = TextFieldValue(marked,selection),onValueChange = { selection = it.selection },readOnly = true,
                             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                             textStyle = TextStyle(color = ink,fontFamily = LongFontFamily,fontSize = if (largeType) 23.sp else 18.sp,
                                 lineHeight = ((if (largeType) 34 else 28) + if (openLineSpacing) 6 else 0).sp))
@@ -281,6 +308,14 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                             OutlinedButton(onClick = {
                                 vm.openChild(ChildPage(ChildKind.READING_LIBRARY,key = selected,index = 4,sourceCode = bookLanguage))
                             },modifier = Modifier.fillMaxWidth()) { Text("Explore selected passage") }
+                            val existing = highlights.firstOrNull { it.section == position && it.start == from && it.end == to && it.quote == selected }
+                            OutlinedButton(onClick = {
+                                if (existing != null) { message = "This exact selection is already highlighted."; return@OutlinedButton }
+                                if (highlights.size >= 200) { message = "This volume holds 200 highlights."; return@OutlinedButton }
+                                val next = highlights + ReadingHighlight(java.util.UUID.randomUUID().toString(),position,from,to,selected)
+                                if (writeHighlights(store,id,next)) { highlights = next; message = "Passage highlighted." }
+                                else message = "The highlight could not be saved."
+                            },modifier = Modifier.fillMaxWidth()) { Text("Highlight selected passage") }
                             TextButton(onClick = { clipboard.setText(AnnotatedString(selected)); message = "Selection copied." }) { Text("Copy selection") }
                         } else ChildParagraph("Touch and hold a word to bring its meaning into the margin.",ink)
                         OutlinedButton(onClick = {
@@ -317,7 +352,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                     } else {
                         val ids = store.getStringSet("books", emptySet()).orEmpty() - id
                         store.edit().putStringSet("books", ids)
-                            .remove(id + ":title").remove(id + ":opened").remove(id + ":language").remove(id + ":author").remove(id + ":imported").remove(id + ":page").remove(id + ":marks").remove(id + ":readingNotes").apply()
+                            .remove(id + ":title").remove(id + ":opened").remove(id + ":language").remove(id + ":author").remove(id + ":imported").remove(id + ":page").remove(id + ":marks").remove(id + ":readingNotes").remove(id + ":highlights").apply()
                         vm.navigateBack()
                     }
                 }) { Text("Remove") }
@@ -515,8 +550,14 @@ internal fun ReaderPreferencesForm(ink: Color) {
 
 @Composable
 private fun BookPassageNotes(vm: LexiconViewModel, id: String, title: String, sections: List<String>,
-                             store: android.content.SharedPreferences, ink: Color) {
+                             store: android.content.SharedPreferences, ink: Color, accent:Color,card:Color,rule:Color,language:String) {
     val key = id + ":readingNotes"
+    var highlights by remember(id) { mutableStateOf(readHighlights(store,id)) }
+    var search by rememberSaveable { mutableStateOf("") }
+    var editingHighlight by rememberSaveable { mutableStateOf("") }
+    var highlightNote by rememberSaveable { mutableStateOf("") }
+    var pendingHighlight by remember { mutableStateOf<ReadingHighlight?>(null) }
+    var status by rememberSaveable { mutableStateOf("") }
     var notes by remember(id) {
         val json = runCatching { org.json.JSONObject(store.getString(key, "{}")) }.getOrElse { org.json.JSONObject() }
         mutableStateOf(json.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { it to json.optString(k) } }.toMap())
@@ -532,8 +573,39 @@ private fun BookPassageNotes(vm: LexiconViewModel, id: String, title: String, se
         notes.forEach { (position, note) -> json.put(position.toString(), note) }
         store.edit().putString(key, json.toString()).apply()
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ChildParagraph("Notes and bookmarked sections · " + title, ink)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("THE READER'S JOURNAL",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+        Text("Highlighted passages",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+        OutlinedTextField(search,{ search = it.take(160) },label = { Text("Find a highlight") },singleLine = true,modifier = Modifier.fillMaxWidth())
+        val filtered = highlights.filter { it.quote.contains(search.trim(),true) || it.note.contains(search.trim(),true) }
+        if (filtered.isEmpty()) ChildParagraph("No matching highlights. Select a passage in the reader to keep it here.",ink)
+        filtered.forEach { mark ->
+            val valid = sections.getOrNull(mark.section)?.let { mark.matches(it) } == true
+            Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Section " + (mark.section+1) + if (valid) "" else " · source range unavailable",color = accent,fontSize = 12.sp)
+                SelectionContainer { ChildParagraph(mark.quote,ink) }
+                if (mark.note.isNotBlank()) ChildParagraph(mark.note,ink)
+                TextButton(enabled = valid,onClick = {
+                    store.edit().putInt(id + ":page",mark.section).apply()
+                    vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,3))
+                }) { Text("Return to source section") }
+                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = mark.quote,index = 5,sourceCode = language)) }) { Text("Explore highlighted words") }
+                TextButton(onClick = { editingHighlight = mark.id; highlightNote = mark.note }) { Text("Edit annotation") }
+                if (editingHighlight == mark.id) {
+                    OutlinedTextField(highlightNote,{ highlightNote = it.take(4096) },label = { Text("Personal annotation") },minLines = 3,maxLines = 7,modifier = Modifier.fillMaxWidth())
+                    Button(onClick = {
+                        val next = highlights.map { if (it.id == mark.id) it.copy(note = highlightNote.trim()) else it }
+                        if (writeHighlights(store,id,next)) { highlights = next; editingHighlight = ""; status = "Annotation saved." }
+                        else status = "Could not save the annotation."
+                    }) { Text("Save annotation") }
+                    TextButton(onClick = { editingHighlight = "" }) { Text("Cancel") }
+                }
+                TextButton(onClick = { pendingHighlight = mark }) { Text("Remove highlight") }
+            }
+        }
+        if (status.isNotBlank()) ChildParagraph(status,ink)
+        Text("Notes and bookmarked sections",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+        ChildParagraph(title,ink)
         positions.forEach { section ->
             TextButton(onClick = { editing = section; draft = notes[section].orEmpty() }) {
                 Text("Section ${section + 1}" + if (section == editing) " · editing" else "")
@@ -551,4 +623,12 @@ private fun BookPassageNotes(vm: LexiconViewModel, id: String, title: String, se
             }
         }
     }
+    if (pendingHighlight != null) AlertDialog(onDismissRequest = { pendingHighlight = null },title = { Text("Remove this highlight?") },
+        text = { Text("The passage in the original book is unchanged. Its saved highlight and annotation will be removed.") },
+        confirmButton = { TextButton(onClick = {
+            val next = highlights.filterNot { it.id == pendingHighlight?.id }
+            if (writeHighlights(store,id,next)) { highlights = next; status = "Highlight removed." }
+            else status = "Could not remove the highlight."
+            pendingHighlight = null
+        }) { Text("Remove") } },dismissButton = { TextButton(onClick = { pendingHighlight = null }) { Text("Cancel") } })
 }
