@@ -391,7 +391,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             4 -> "ill_hero_bridge"
             else -> "ill_hero_cottage"
         }
-        ChildKind.LANGUAGES, ChildKind.LANGUAGE, ChildKind.SOURCES -> "ill_hero_books"
+        ChildKind.LANGUAGES -> if (page.index == 2) "ill_hero_books" else "ill_open_book_meadow"
+        ChildKind.LANGUAGE -> if (page.index < 0) "ill_hero_books" else "ill_open_book_meadow"
+        ChildKind.SOURCES -> "ill_exp_etymology"
         else -> "ill_hero_cottage"
     }
     val ink = if (state.isDark) DarkForeground else DeepForest
@@ -998,6 +1000,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 }
                 if (page.index < 0) {
                     val info = state.catalogInfo
+                    item { TranslationWorkshopArtwork(TranslationMotif.boundVolume, accent, card) }
                     item { ChildParagraph("THE OFFLINE VOLUME RECORD",accent) }
                     if (catalogLanguage != null && info != null) {
                         item { ChildParagraph(catalogLanguage.name, ink) }
@@ -1021,6 +1024,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     if (catalogWords.isEmpty()) item { ChildParagraph("No entries are available on this page.", ink) }
                     else item { ChildParagraph("Entries " + (page.index + 1) + "–" + (page.index + catalogWords.size) + " of " + catalogLanguage.wordCount, ink) }
                     catalogWords.forEach { entry -> item { row(entry.word, entry.definitions.firstOrNull(), true) { vm.openWord(entry) } } }
+                    if (page.index > 0) item { row("First page", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key)) } }
                     if (catalogWords.isNotEmpty() && page.index.toLong() + catalogWords.size < catalogLanguage.wordCount) item {
                         row("Next page", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key, page.index + catalogWords.size)) }
                     }

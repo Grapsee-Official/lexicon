@@ -499,7 +499,9 @@ private struct ChildReadingScreen: View {
             case 4: return "ill-hero-bridge"
             default: return "ill-hero-cottage"
             }
-        case .languages, .language, .sources: return "ill-hero-books"
+        case .languages: return page.index == 2 ? "ill-hero-books" : "ill-open-book-meadow"
+        case .language: return page.index < 0 ? "ill-hero-books" : "ill-open-book-meadow"
+        case .sources: return "ill-exp-etymology"
         default: return "ill-hero-cottage"
         }
     }
@@ -1078,6 +1080,7 @@ private struct ChildReadingScreen: View {
             Text("Dictionary resources").font(.lexiconDisplay(22))
         }
         if page.index < 0 {
+            TranslationWorkshopArtwork(motif: .boundVolume)
             Text("THE OFFLINE VOLUME RECORD").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             if let language = catalogLanguage, let info = vm.catalogInfo {
                 paragraph(language.name)
@@ -1104,6 +1107,9 @@ private struct ChildReadingScreen: View {
             else { paragraph("Entries \(page.index + 1)–\(page.index + words.count) of \(language.wordCount)") }
             ForEach(words) { entry in
                 link(entry.word, entry.definitions.first) { vm.openWord(entry) }
+            }
+            if page.index > 0 {
+                link("First page") { vm.openChild(ChildPage(kind: .language, key: page.key)) }
             }
             if !words.isEmpty && page.index + words.count < language.wordCount {
                 link("Next page") { vm.openChild(ChildPage(kind: .language, key: page.key, index: page.index + words.count)) }
