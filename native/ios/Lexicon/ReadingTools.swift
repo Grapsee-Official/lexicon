@@ -24,6 +24,7 @@ struct ReadingLibraryForm: View {
     @State private var importing = false
     @State private var editingMetadata = false
     @State private var jumpQuery = ""
+    @State private var readingSelection = NSRange(location:0,length:0)
 
     private struct Book: Codable, Identifiable {
         let id: UUID
@@ -188,26 +189,52 @@ struct ReadingLibraryForm: View {
                 }
             }
         } else {
+            reader(book,position:position)
+        }
+    }
+
+    private func reader(_ book: Book,position: Int) -> some View {
+        let passage = sections[position]
+        let value = passage as NSString
+        let range = readingSelection
+        let selected = range.location <= value.length && range.length <= value.length-range.location ? value.substring(with:range) : ""
+        return VStack(alignment:.leading,spacing:12) {
             ViewThatFits {
-                HStack { controls(book, position: position) }
-                VStack(alignment: .leading) { controls(book, position: position) }
+                HStack { controls(book,position:position) }
+                VStack(alignment:.leading) { controls(book,position:position) }
             }
-            Text(sections[position])
-                .font(.lexiconLong(largeType ? 23 : 17))
-                .lineSpacing(openLineSpacing ? 12 : (largeType ? 10 : 6))
-                .textSelection(.enabled)
+            ProgressView(value:Double(position+1),total:Double(sections.count)).tint(p.primary)
+            Button("Reading settings") { vm.openChild(ChildPage(kind:.readingLibrary,index:7)) }
+            ReaderPassageText(text:passage,selection:$readingSelection,ink:UIColor(p.foreground),
+                pointSize:largeType ? 23 : 18,lineSpacing:openLineSpacing ? 12 : 6)
+                .id(position).padding(.vertical,12)
+            if !selected.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+                Text("In the margin").font(.lexiconDisplay(20)).foregroundStyle(p.accent)
+                Text(String(selected.prefix(120)) + (selected.count > 120 ? "…" : "")).font(.lexiconLong(15))
+                Button("Look up selected words") { vm.openChild(ChildPage(kind:.translationStudio,key:selected,index:5,sourceCode:book.language)) }.buttonStyle(.bordered)
+                Button("Explore selected passage") { vm.openChild(ChildPage(kind:.readingLibrary,key:selected,index:4,sourceCode:book.language)) }.buttonStyle(.bordered)
+                Button("Copy selection") { UIPasteboard.general.string = selected; message = "Selection copied." }
+            } else { Text("Touch and hold a word to bring its meaning into the margin.").font(.lexiconLong(15)) }
             Button(book.bookmarks.contains(position) ? "Remove bookmark" : "Bookmark section") {
-                if let index = books.firstIndex(where: { $0.id == book.id }) {
+                if let index = books.firstIndex(where:{ $0.id == book.id }) {
                     if !books[index].bookmarks.insert(position).inserted { books[index].bookmarks.remove(position) }
                     save()
                 }
+            }.buttonStyle(.bordered)
+            Button("Highlights and notes") { open(book,index:6) }.buttonStyle(.bordered)
+            Button("Explore this passage") { vm.openChild(ChildPage(kind:.readingLibrary,key:passage,index:4,sourceCode:book.language)) }.buttonStyle(.bordered)
+            ViewThatFits {
+                HStack {
+                    Button("Previous section") { update(book,position:position-1) }.disabled(position == 0)
+                    Spacer()
+                    Button("Next section") { update(book,position:position+1) }.disabled(position == sections.count-1)
+                }
+                VStack(alignment:.leading) {
+                    Button("Previous section") { update(book,position:position-1) }.disabled(position == 0)
+                    Button("Next section") { update(book,position:position+1) }.disabled(position == sections.count-1)
+                }
             }
-            Button("Highlights and notes") { open(book, index: 6) }
-            Button("Explore this passage") {
-                vm.openChild(ChildPage(kind: .readingLibrary, key: sections[position], index: 4,sourceCode:book.language))
-            }
-            Button("Look up selected text") { vm.openChild(ChildPage(kind: .translationStudio, index: 5)) }
-        }
+        }.foregroundStyle(p.foreground).tint(p.primary)
     }
 
     private func volumeRecord(_ book: Book,position: Int) -> some View {
@@ -304,6 +331,7 @@ struct ReadingLibraryForm: View {
 
     private func update(_ book: Book, position: Int) {
         guard sections.indices.contains(position), let i = books.firstIndex(where: { $0.id == book.id }) else { return }
+        readingSelection = NSRange(location:0,length:0)
         books[i].position = position
         save()
     }
@@ -388,6 +416,56 @@ struct ReadingLibraryForm: View {
                     message = "Choose a readable UTF-8 text file up to 256 KiB."
                 }
             }
+        }
+    }
+}
+
+/// Read-only selectable text with a natural page height, not a nested scrolling editor.
+private struct ReaderPassageText: UIViewRepresentable {
+    let text: String
+    @Binding var selection: NSRange
+    let ink: UIColor
+    let pointSize: CGFloat
+    let lineSpacing: CGFloat
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeUIView(context:Context) -> UITextView {
+        let view = UITextView()
+        view.isEditable = false
+        view.isSelectable = true
+        view.isScrollEnabled = false
+        view.backgroundColor = .clear
+        view.textContainerInset = .zero
+        view.textContainer.lineFragmentPadding = 0
+        view.adjustsFontForContentSizeCategory = true
+        view.delegate = context.coordinator
+        return view
+    }
+    func updateUIView(_ view:UITextView,context:Context) {
+        context.coordinator.parent = self
+        context.coordinator.updating = true
+        defer { context.coordinator.updating = false }
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = lineSpacing
+        let font = UIFontMetrics(forTextStyle:.body).scaledFont(for:UIFont(name:"Lora-Regular",size:pointSize) ?? UIFont.systemFont(ofSize:pointSize))
+        let attributed = NSAttributedString(string:text,attributes:[.font:font,.foregroundColor:ink,.paragraphStyle:paragraph])
+        if !view.attributedText.isEqual(to:attributed) { view.attributedText = attributed }
+        let length = (text as NSString).length
+        let start = min(selection.location,length)
+        let valid = NSRange(location:start,length:min(selection.length,length-start))
+        if view.selectedRange != valid { view.selectedRange = valid }
+    }
+    func sizeThatFits(_ proposal:ProposedViewSize,uiView:UITextView,context:Context) -> CGSize? {
+        guard let width = proposal.width,width > 0 else { return nil }
+        let size = uiView.sizeThatFits(CGSize(width:width,height:.greatestFiniteMagnitude))
+        return CGSize(width:width,height:ceil(size.height))
+    }
+    final class Coordinator:NSObject,UITextViewDelegate {
+        var parent:ReaderPassageText
+        var updating = false
+        init(_ parent:ReaderPassageText) { self.parent = parent }
+        func textViewDidChangeSelection(_ textView:UITextView) {
+            guard !updating else { return }
+            parent.selection = textView.selectedRange
         }
     }
 }

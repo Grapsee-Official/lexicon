@@ -8,6 +8,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.collectAsState
 import com.lexicon.data.StudioLanguage
 import com.lexicon.data.LexiconData
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -49,6 +54,7 @@ import com.lexicon.data.LexiconViewModel
 internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Color, accent: Color, card: Color, rule: Color) {
     val state by vm.uiState.collectAsState()
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val store = remember(context) { context.getSharedPreferences("reader_library", android.content.Context.MODE_PRIVATE) }
     val root = remember(context) { java.io.File(context.filesDir, "reading_library") }
     val scope = rememberCoroutineScope()
@@ -247,27 +253,50 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                         }
                     }
                 } else {
-                    Row {
-                        TextButton(enabled = position > 0, onClick = { move(position - 1) }) { Text("Previous") }
-                        TextButton(enabled = position < sections.lastIndex, onClick = { move(position + 1) }) { Text("Next") }
-                        TextButton(onClick = { largeType = !largeType; store.edit().putBoolean("largeType", largeType).apply() }) { Text(if (largeType) "Smaller text" else "Larger text") }
-                    }
-                    SelectionContainer {
-                        Text(sections[position], color = ink, fontFamily = LongFontFamily,
-                            fontSize = if (largeType) 23.sp else 17.sp,
-                            lineHeight = ((if (largeType) 34 else 27) + if (openLineSpacing) 6 else 0).sp)
-                    }
-                    TextButton(onClick = {
-                        val key = position.toString()
-                        savedSections = if (key in savedSections) savedSections - key else savedSections + key
-                        store.edit().putStringSet(id + ":marks", savedSections).apply()
-                    }) { Text(if (position.toString() in savedSections) "Remove bookmark" else "Bookmark section") }
-                    TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, id, 6)) }) { Text("Highlights and notes") }
-                    TextButton(onClick = {
-                        vm.openChild(ChildPage(ChildKind.READING_LIBRARY, sections[position], index = 4,sourceCode = bookLanguage))
-                    }) { Text("Explore this passage") }
-                    TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 5)) }) {
-                        Text("Look up selected text")
+                    val passage = sections[position]
+                    var selection by remember(id,position) { mutableStateOf(TextRange.Zero) }
+                    val from = minOf(selection.start,selection.end).coerceIn(0,passage.length)
+                    val to = maxOf(selection.start,selection.end).coerceIn(from,passage.length)
+                    val selected = passage.substring(from,to)
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
+                            TextButton(enabled = position > 0,onClick = { move(position-1) }) { Text("Previous") }
+                            TextButton(enabled = position < sections.lastIndex,onClick = { move(position+1) }) { Text("Next") }
+                        }
+                        androidx.compose.material3.LinearProgressIndicator(progress = (position+1).toFloat()/sections.size,modifier = Modifier.fillMaxWidth(),color = accent)
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
+                            TextButton(onClick = { largeType = !largeType; store.edit().putBoolean("largeType",largeType).apply() }) { Text(if (largeType) "Smaller text" else "Larger text") }
+                            TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 7)) }) { Text("Reading settings") }
+                        }
+                        BasicTextField(value = TextFieldValue(passage,selection),onValueChange = { selection = it.selection },readOnly = true,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                            textStyle = TextStyle(color = ink,fontFamily = LongFontFamily,fontSize = if (largeType) 23.sp else 18.sp,
+                                lineHeight = ((if (largeType) 34 else 28) + if (openLineSpacing) 6 else 0).sp))
+                        if (selected.isNotBlank()) {
+                            Text("In the margin",color = accent,fontFamily = DisplayFontFamily,fontSize = 20.sp)
+                            ChildParagraph(selected.take(120) + if (selected.length > 120) "…" else "",ink)
+                            OutlinedButton(onClick = {
+                                vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = selected,index = 5,sourceCode = bookLanguage))
+                            },modifier = Modifier.fillMaxWidth()) { Text("Look up selected words") }
+                            OutlinedButton(onClick = {
+                                vm.openChild(ChildPage(ChildKind.READING_LIBRARY,key = selected,index = 4,sourceCode = bookLanguage))
+                            },modifier = Modifier.fillMaxWidth()) { Text("Explore selected passage") }
+                            TextButton(onClick = { clipboard.setText(AnnotatedString(selected)); message = "Selection copied." }) { Text("Copy selection") }
+                        } else ChildParagraph("Touch and hold a word to bring its meaning into the margin.",ink)
+                        OutlinedButton(onClick = {
+                            val key = position.toString()
+                            savedSections = if (key in savedSections) savedSections - key else savedSections + key
+                            store.edit().putStringSet(id + ":marks",savedSections).apply()
+                        },modifier = Modifier.fillMaxWidth()) { Text(if (position.toString() in savedSections) "Remove bookmark" else "Bookmark section") }
+                        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,6)) },modifier = Modifier.fillMaxWidth()) { Text("Highlights and notes") }
+                        OutlinedButton(onClick = {
+                            vm.openChild(ChildPage(ChildKind.READING_LIBRARY,passage,index = 4,sourceCode = bookLanguage))
+                        },modifier = Modifier.fillMaxWidth()) { Text("Explore this passage") }
+                        if (message.isNotBlank()) ChildParagraph(message,ink)
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
+                            TextButton(enabled = position > 0,onClick = { move(position-1) }) { Text("Previous section") }
+                            TextButton(enabled = position < sections.lastIndex,onClick = { move(position+1) }) { Text("Next section") }
+                        }
                     }
                 }
             }

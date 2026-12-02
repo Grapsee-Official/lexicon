@@ -1,0 +1,3 @@
+# Page 25 — Immersive Reader
+
+Read-only native selectable prose with literary typography, section navigation above and below the passage, reading position, text size, reading preferences, bookmarks, and exact selection handoff into dictionary or passage exploration. iOS uses a naturally sized non-scrolling UITextView; Android uses a read-only BasicTextField with selection state. Reader preserves book language when opening the companion, and never opens an empty selection by default. Existing section indexing retained for saved bookmarks. Exact selection highlight persistence is addressed in page 28. No native build/device verification performed.
