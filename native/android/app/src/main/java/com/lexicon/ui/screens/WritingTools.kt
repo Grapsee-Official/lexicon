@@ -6,6 +6,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import com.lexicon.data.StudioLanguage
 import com.lexicon.data.LexiconData
 import com.lexicon.ui.theme.LongFontFamily
@@ -39,39 +42,123 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.lexicon.data.LexiconViewModel
 
+private const val DRAFT_LIMIT = 16000
+private fun draftPrefix(text: String, limit: Int): String {
+    val cut = text.take(limit)
+    return if (cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1) else cut
+}
+
 @Composable
-internal fun WritingDraftForm(vm: LexiconViewModel, ink: Color, initial: String) {
-    var title by rememberSaveable { mutableStateOf("") }
-    var body by rememberSaveable { mutableStateOf(initial) }
-    var undo by remember { mutableStateOf(listOf<String>()) }
-    var redo by remember { mutableStateOf(listOf<String>()) }
-    val count = remember(body) { body.splitToSequence(Regex("\\s+")).count { it.isNotBlank() } }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedTextField(title, { title = it.take(160) }, label = { Text("Title") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(body, {
-            if (it.length <= 16_000) { undo = (undo + body).takeLast(24); redo = emptyList(); body = it }
-        }, label = { Text("Draft") }, minLines = 8, maxLines = 20, modifier = Modifier.fillMaxWidth())
-        ChildParagraph("$count words", ink)
-        Row {
-            TextButton(enabled = undo.isNotEmpty(), onClick = {
-                redo = redo + body
-                body = undo.last()
-                undo = undo.dropLast(1)
-            }) { Text("Undo") }
-            TextButton(enabled = redo.isNotEmpty(), onClick = {
-                undo = undo + body
-                body = redo.last()
-                redo = redo.dropLast(1)
-            }) { Text("Redo") }
+internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color, accent: Color, card: Color, rule: Color) {
+    val state by vm.uiState.collectAsState()
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val store = remember(context) { WritingDeskStore(context) }
+    val existing = remember(route) { if (route.index == 1) store.load().firstOrNull { it.id == route.key } else null }
+    if (route.index == 1 && existing == null) {
+        ChildParagraph("This saved manuscript is unavailable. Return to the writing room.",ink)
+        return
+    }
+    var id by rememberSaveable { mutableStateOf(existing?.id ?: java.util.UUID.randomUUID().toString()) }
+    var title by rememberSaveable { mutableStateOf(existing?.title.orEmpty()) }
+    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(existing?.body ?: draftPrefix(route.key,DRAFT_LIMIT)))
+    }
+    var language by rememberSaveable { mutableStateOf(existing?.language ?: route.sourceCode ?: "en") }
+    var savedTitle by rememberSaveable { mutableStateOf(existing?.title.orEmpty()) }
+    var savedBody by rememberSaveable { mutableStateOf(existing?.body.orEmpty()) }
+    var savedLanguage by rememberSaveable { mutableStateOf(existing?.language ?: language) }
+    var wasSaved by rememberSaveable { mutableStateOf(existing != null) }
+    var status by rememberSaveable { mutableStateOf(if (route.index == 0 && route.key.length > DRAFT_LIMIT)
+        "The opening text exceeded the editor limit. Only its first 16,000 text units were loaded." else "") }
+    var undo by remember { mutableStateOf(listOf<TextFieldValue>()) }
+    var redo by remember { mutableStateOf(listOf<TextFieldValue>()) }
+    val languages = remember(state.catalogInfo) {
+        (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) } +
+            listOf(StudioLanguage("en","English")) + LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) })
+            .distinctBy { it.code }.sortedBy { it.name }
+    }
+    val start = minOf(field.selection.start,field.selection.end).coerceIn(0,field.text.length)
+    val end = maxOf(field.selection.start,field.selection.end).coerceIn(start,field.text.length)
+    val selected = field.text.substring(start,end)
+    val dirty = !wasSaved || title != savedTitle || field.text != savedBody || language != savedLanguage
+    val wordCount = remember(field.text) { field.text.splitToSequence(Regex("\\s+")).count { it.isNotBlank() } }
+    fun change(value: TextFieldValue) {
+        if (value.text.length > DRAFT_LIMIT) {
+            status = "The manuscript limit is 16,000 text units. The previous text is unchanged."
+            return
         }
-        Button(enabled = body.isNotBlank(), onClick = {
-            vm.addNote(NoteCategory.PERSONAL, title.trim().ifEmpty { "Untitled draft" }, body)
-            vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
-        }) { Text("Save to Notes") }
-        TextButton(enabled = body.isNotBlank(), onClick = {
-            vm.openChild(ChildPage(ChildKind.WRITING_STUDIO, body, index = 1))
-        }) { Text("Review tone") }
+        if (value.text != field.text) { undo = (undo + field).takeLast(24); redo = emptyList(); status = "" }
+        field = value
+    }
+    fun save(): Boolean {
+        if (field.text.isBlank() && title.isBlank()) { status = "Write a title or a passage first."; return false }
+        val ok = store.save(DeskDraft(id,title,field.text,language,System.currentTimeMillis()))
+        if (ok) {
+            wasSaved = true; savedTitle = title; savedBody = field.text; savedLanguage = language
+            status = "Manuscript saved on this device."
+        } else status = "The manuscript could not be saved. Check whether the writing desk is full."
+        return ok
+    }
+    fun inspect(index: Int) {
+        val text = selected.ifBlank { field.text }
+        if (text.isNotBlank()) vm.openChild(ChildPage(ChildKind.WRITING_STUDIO,key = text,index = index,sourceCode = language))
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("AN OPEN MANUSCRIPT",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+        ChildParagraph(if (dirty) "Unsaved changes · Save your manuscript before leaving the desk." else "Saved manuscript",ink)
+        StudioLanguagePicker("Writing language",languages.firstOrNull { it.code == language }?.name ?: "Unspecified",languages,"",ink,accent) { language = it }
+        Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(title,{ title = draftPrefix(it,160) },label = { Text("Manuscript title") },singleLine = true,
+                modifier = Modifier.fillMaxWidth(),textStyle = TextStyle(fontFamily = DisplayFontFamily,fontSize = 23.sp,color = ink))
+            OutlinedTextField(field,::change,label = { Text("Your own words") },minLines = 9,maxLines = 22,
+                modifier = Modifier.fillMaxWidth(),textStyle = TextStyle(fontFamily = LongFontFamily,fontSize = 18.sp,lineHeight = 28.sp,color = ink))
+            Text("$wordCount whitespace-delimited words · " + field.text.length + " / 16,000 text units",color = accent,fontSize = 12.sp)
+            Row {
+                TextButton(enabled = undo.isNotEmpty(),onClick = {
+                    redo = (redo + field).takeLast(24); field = undo.last(); undo = undo.dropLast(1); status = ""
+                }) { Text("Undo") }
+                TextButton(enabled = redo.isNotEmpty(),onClick = {
+                    undo = (undo + field).takeLast(24); field = redo.last(); redo = redo.dropLast(1); status = ""
+                }) { Text("Redo") }
+                TextButton(onClick = {
+                    val pasted = clipboard.getText()?.text.orEmpty()
+                    val next = field.text.replaceRange(start,end,pasted)
+                    change(TextFieldValue(next,TextRange(start + pasted.length)))
+                }) { Text("Paste") }
+            }
+        }
+        Button(enabled = field.text.isNotBlank() || title.isNotBlank(),onClick = { save() },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Save manuscript") }
+        if (status.isNotBlank()) ChildParagraph(status,ink)
+        Text("Words in the margin",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+        if (selected.isNotBlank()) ChildParagraph("Selected: " + selected.take(120) + if (selected.length > 120) "…" else "",ink)
+        else ChildParagraph("Touch and hold a word or passage to select it for dictionary help.",ink)
+        OutlinedButton(enabled = selected.isNotBlank() && selected.length <= 4096,onClick = {
+            vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = selected,index = 5,sourceCode = language))
+        },modifier = Modifier.fillMaxWidth()) { Text("Explore selected words") }
+        OutlinedButton(enabled = selected.isNotBlank(),onClick = { clipboard.setText(AnnotatedString(selected)); status = "Selection copied." },
+            modifier = Modifier.fillMaxWidth()) { Text("Copy selection") }
+        Text("The editor's annotations",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+        if (language != "en") ChildParagraph("The current wording rules cover English only. Your original language remains unchanged.",ink)
+        listOf(1 to "Review tone",2 to "Check punctuation and spacing",3 to "Explore clearer wording").forEach { (index,label) ->
+            OutlinedButton(enabled = field.text.isNotBlank() && language == "en",onClick = { inspect(index) },modifier = Modifier.fillMaxWidth()) { Text(label) }
+        }
+        ChildParagraph("Editorial tools create separate suggestions. They never overwrite this manuscript automatically.",ink)
+        Text("Keep or carry your words",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+        OutlinedButton(enabled = field.text.isNotBlank(),onClick = {
+            vm.addNote(NoteCategory.PERSONAL,title.trim().ifEmpty { "Untitled manuscript" },field.text)
+            vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+        },modifier = Modifier.fillMaxWidth()) { Text("Keep a separate copy in Notes") }
+        OutlinedButton(enabled = field.text.isNotBlank(),onClick = { clipboard.setText(AnnotatedString(field.text)); status = "Manuscript copied." },modifier = Modifier.fillMaxWidth()) { Text("Copy manuscript") }
+        OutlinedButton(enabled = field.text.isNotBlank(),onClick = {
+            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"; putExtra(Intent.EXTRA_TEXT,field.text)
+            },"Share manuscript"))
+        },modifier = Modifier.fillMaxWidth()) { Text("Share manuscript") }
+        OutlinedButton(enabled = field.text.isNotBlank() || title.isNotBlank(),onClick = {
+            if (save()) vm.navigateBack()
+        },modifier = Modifier.fillMaxWidth()) { Text("Save and return") }
     }
 }
 

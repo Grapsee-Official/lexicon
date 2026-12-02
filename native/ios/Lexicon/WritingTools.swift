@@ -1,52 +1,157 @@
 import SwiftUI
 import UIKit
 
+struct WritingDraftSession: Equatable {
+    var id: String
+    var title: String
+    var body: String
+    var language: String
+    var selection = NSRange(location:0,length:0)
+    var savedTitle = ""
+    var savedBody = ""
+    var savedLanguage = ""
+    var wasSaved = false
+    var status = ""
+}
+
 struct WritingDraftForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
-    @State private var title = ""
-    @State private var draft: String
+    @Environment(\.colorScheme) private var scheme
+    let route: ChildPage
+    let pageId: UUID
+    let available: Bool
+    @State private var session: WritingDraftSession
+    @State private var restored = false
     @State private var undo: [String] = []
     @State private var redo: [String] = []
 
-    init(initial: String) { _draft = State(initialValue: initial) }
-
-    private var editing: Binding<String> {
-        Binding(get: { draft }, set: { value in
-            guard value.count <= 16_000, value != draft else { return }
-            undo = Array((undo + [draft]).suffix(24))
-            redo = []
-            draft = value
-        })
+    init(route: ChildPage,pageId: UUID) {
+        self.route = route; self.pageId = pageId
+        let existing = route.index == 1 ? WritingDeskStore.load().first { $0.id == route.key } : nil
+        available = route.index != 1 || existing != nil
+        let body = existing?.body ?? boundedEditorText(route.key,limit:16000)
+        let language = existing?.language ?? route.sourceCode ?? "en"
+        _session = State(initialValue: WritingDraftSession(id:existing?.id ?? UUID().uuidString,title:existing?.title ?? "",body:body,language:language,
+            savedTitle:existing?.title ?? "",savedBody:existing?.body ?? "",savedLanguage:language,wasSaved:existing != nil,
+            status:route.index == 0 && route.key.utf16.count > 16000 ? "The opening text exceeded the editor limit. Only its first 16,000 text units were loaded." : ""))
     }
-
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var languages: [StudioLanguage] {
+        let all = (vm.catalogInfo?.languages.map { StudioLanguage(code:$0.code,name:$0.name) } ?? []) +
+            [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code:$0.1,name:$0.0) }
+        var seen = Set<String>()
+        return all.filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
+    }
+    private var dirty: Bool {
+        !session.wasSaved || session.title != session.savedTitle || session.body != session.savedBody || session.language != session.savedLanguage
+    }
+    private var selection: String {
+        let text = session.body as NSString
+        let range = session.selection
+        guard range.location <= text.length,range.length <= text.length - range.location else { return "" }
+        return text.substring(with:range)
+    }
+    private var nonempty: Bool { !session.body.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TextField("Title", text: $title).textFieldStyle(.roundedBorder)
-            TextEditor(text: editing)
-                .font(.lexiconLong(17))
-                .frame(minHeight: 225)
-                .accessibilityLabel("Draft")
-            Text("\(draft.split(whereSeparator: \.isWhitespace).count) words").font(.lexiconBody(13))
-            HStack {
-                Button("Undo") {
-                    if let previous = undo.popLast() { redo.append(draft); draft = previous }
-                }.disabled(undo.isEmpty)
-                Button("Redo") {
-                    if let next = redo.popLast() { undo.append(draft); draft = next }
-                }.disabled(redo.isEmpty)
-            }
-            Button("Save to Notes") {
-                let label = String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(160))
-                vm.addNote(category: .personal, title: label.isEmpty ? "Untitled draft" : label, body: draft)
-                if let note = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: note.id)) }
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            Button("Review tone") {
-                vm.openChild(ChildPage(kind: .writingStudio, key: draft, index: 1))
-            }.disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        if !available { Text("This saved manuscript is unavailable. Return to the writing room.").font(.lexiconLong(16)) }
+        else {
+            VStack(alignment:.leading,spacing:12) {
+                Text("AN OPEN MANUSCRIPT").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+                Text(dirty ? "Unsaved changes · Save your manuscript before leaving the desk." : "Saved manuscript").font(.lexiconLong(14))
+                languageMenu
+                manuscript
+                Button("Save manuscript") { _ = save() }.buttonStyle(.borderedProminent).disabled(!nonempty && session.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                if !session.status.isEmpty { Text(session.status).font(.lexiconLong(14)) }
+                Text("Words in the margin").font(.lexiconDisplay(22))
+                Text(selection.isEmpty ? "Touch and hold a word or passage to select it for dictionary help." :
+                    "Selected: " + String(selection.prefix(120)) + (selection.count > 120 ? "…" : "")).font(.lexiconLong(15))
+                Button("Explore selected words") {
+                    persist()
+                    vm.openChild(ChildPage(kind:.translationStudio,key:selection,index:5,sourceCode:session.language))
+                }.buttonStyle(.bordered).disabled(selection.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || selection.utf16.count > 4096)
+                Button("Copy selection") { UIPasteboard.general.string = selection; session.status = "Selection copied." }.buttonStyle(.bordered).disabled(selection.isEmpty)
+                Text("The editor's annotations").font(.lexiconDisplay(22))
+                if session.language != "en" { Text("The current wording rules cover English only. Your original language remains unchanged.").font(.lexiconLong(15)) }
+                Button("Review tone") { inspect(1) }.buttonStyle(.bordered).disabled(!nonempty || session.language != "en")
+                Button("Check punctuation and spacing") { inspect(2) }.buttonStyle(.bordered).disabled(!nonempty || session.language != "en")
+                Button("Explore clearer wording") { inspect(3) }.buttonStyle(.bordered).disabled(!nonempty || session.language != "en")
+                Text("Editorial tools create separate suggestions. They never overwrite this manuscript automatically.").font(.lexiconLong(15))
+                Text("Keep or carry your words").font(.lexiconDisplay(22))
+                Button("Keep a separate copy in Notes") {
+                    persist()
+                    let title = session.title.trimmingCharacters(in:.whitespacesAndNewlines)
+                    vm.addNote(category:.personal,title:title.isEmpty ? "Untitled manuscript" : title,body:session.body)
+                    if let note = vm.notes.first { vm.openChild(ChildPage(kind:.note,key:note.id)) }
+                }.buttonStyle(.bordered).disabled(!nonempty)
+                Button("Copy manuscript") { UIPasteboard.general.string = session.body; session.status = "Manuscript copied." }.buttonStyle(.bordered).disabled(!nonempty)
+                if nonempty { ShareLink(item:session.body) { Label("Share manuscript",systemImage:"square.and.arrow.up") }.buttonStyle(.bordered) }
+                Button("Save and return") { if save() { vm.navigateBack() } }.buttonStyle(.bordered).disabled(!nonempty && session.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            }.foregroundStyle(p.foreground).tint(p.primary)
+                .onAppear {
+                    guard !restored else { return }
+                    if let previous = vm.writingDraftSession(for:pageId) { session = previous }
+                    restored = true
+                }
+                .onChange(of:session) { _ in if restored { persist() } }
         }
     }
+    private var languageMenu: some View {
+        Menu {
+            ForEach(languages) { item in Button(item.name) { session.language = item.code } }
+        } label: {
+            HStack {
+                Text("Writing language · " + (languages.first { $0.code == session.language }?.name ?? "Unspecified")).font(.lexiconDisplay(17))
+                Spacer(); Image(systemName:"chevron.down")
+            }.padding(10).frame(minHeight:44).background(p.card,in:RoundedRectangle(cornerRadius:10))
+        }
+    }
+    private var manuscript: some View {
+        VStack(alignment:.leading,spacing:8) {
+            TextField("Manuscript title",text:$session.title).font(.lexiconDisplay(23)).textFieldStyle(.roundedBorder)
+                .onChange(of:session.title) { value in session.title = boundedEditorText(value,limit:160) }
+            ScanManuscriptEditor(text:Binding(get:{ session.body },set:change),selection:$session.selection,ink:UIColor(p.foreground),
+                maxTextUnits:16000,editorLabel:"Your own words",allowsAutocorrection:true)
+                .frame(minHeight:260)
+            Text("\(session.body.split(whereSeparator:\.isWhitespace).count) whitespace-delimited words · \(session.body.utf16.count) / 16,000 text units")
+                .font(.lexiconBody(12)).foregroundStyle(p.accent)
+            HStack {
+                Button("Undo") {
+                    if let previous = undo.popLast() { redo = Array((redo + [session.body]).suffix(24)); session.body = previous; session.selection = NSRange(location:0,length:0) }
+                }.disabled(undo.isEmpty)
+                Button("Redo") {
+                    if let next = redo.popLast() { undo = Array((undo + [session.body]).suffix(24)); session.body = next; session.selection = NSRange(location:0,length:0) }
+                }.disabled(redo.isEmpty)
+                Spacer()
+                Button("Paste") {
+                    guard let pasted = UIPasteboard.general.string else { return }
+                    let value = session.body as NSString
+                    let range = session.selection
+                    guard range.location <= value.length,range.length <= value.length - range.location else { return }
+                    let next = value.replacingCharacters(in:range,with:pasted)
+                    if next.utf16.count <= 16000 { change(next); session.selection = NSRange(location:range.location + pasted.utf16.count,length:0) }
+                    else { session.status = "The manuscript limit is 16,000 text units. The previous text is unchanged." }
+                }
+            }
+        }.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
+    }
+    private func change(_ value: String) {
+        guard value != session.body else { return }
+        guard value.utf16.count <= 16000 else { session.status = "The manuscript limit is 16,000 text units. The previous text is unchanged."; return }
+        undo = Array((undo + [session.body]).suffix(24)); redo = []; session.body = value; session.status = ""
+    }
+    private func save() -> Bool {
+        let row = DeskDraft(id:session.id,title:session.title,body:session.body,language:session.language,updated:Date())
+        guard WritingDeskStore.save(row) else { session.status = "The manuscript could not be saved. Check whether the writing desk is full."; return false }
+        session.wasSaved = true; session.savedTitle = session.title; session.savedBody = session.body; session.savedLanguage = session.language
+        session.status = "Manuscript saved in the writing desk."; persist()
+        return true
+    }
+    private func inspect(_ index: Int) {
+        persist()
+        vm.openChild(ChildPage(kind:.writingStudio,key:selection.isEmpty ? session.body : selection,index:index,sourceCode:session.language))
+    }
+    private func persist() { vm.rememberWritingDraftSession(session,for:pageId) }
 }
 
 struct WritingRevisionForm: View {

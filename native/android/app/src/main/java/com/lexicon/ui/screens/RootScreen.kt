@@ -750,7 +750,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             } else {
                 item { WritingStudioDesk(vm, ink, accent, card, rule) }
             }
-            ChildKind.DRAFT_EDITOR -> item { WritingDraftForm(vm, ink, page.key) }
+            ChildKind.DRAFT_EDITOR -> item { WritingDraftForm(vm, page, ink, accent, card, rule) }
             ChildKind.CONVERSATION -> item { ConversationTranslator(vm, ink, accent, card, rule, voice = page.index == 1) }
             ChildKind.TRANSLATION_STUDIO -> if (page.index == 6) {
                 item { ShareInboxForm(vm, page, ink, accent, card, rule) }

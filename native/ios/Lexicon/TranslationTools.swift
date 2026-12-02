@@ -703,10 +703,25 @@ private struct ScanReviewForm: View {
 }
 
 /// UITextView preserves native text selection and the selected range on iOS 16+.
-private struct ScanManuscriptEditor: UIViewRepresentable {
+func boundedEditorText(_ text: String, limit: Int) -> String {
+    guard text.utf16.count > limit else { return text }
+    var result = ""
+    var size = 0
+    for character in text {
+        let next = String(character).utf16.count
+        if size + next > limit { break }
+        result.append(character); size += next
+    }
+    return result
+}
+
+struct ScanManuscriptEditor: UIViewRepresentable {
     @Binding var text: String
     @Binding var selection: NSRange
     let ink: UIColor
+    var maxTextUnits = scanTextLimit
+    var editorLabel = "Correct recognized text"
+    var allowsAutocorrection = false
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
     func makeUIView(context: Context) -> UITextView {
         let view = UITextView()
@@ -715,8 +730,8 @@ private struct ScanManuscriptEditor: UIViewRepresentable {
         view.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: UIFont(name: "Lora-Regular", size: 18) ?? UIFont.systemFont(ofSize: 18))
         view.adjustsFontForContentSizeCategory = true
         view.textContainerInset = UIEdgeInsets(top: 8, left: 6, bottom: 8, right: 6)
-        view.autocorrectionType = .no
-        view.accessibilityLabel = "Correct recognized text"
+        view.autocorrectionType = allowsAutocorrection ? .default : .no
+        view.accessibilityLabel = editorLabel
         view.delegate = context.coordinator
         return view
     }
@@ -741,7 +756,7 @@ private struct ScanManuscriptEditor: UIViewRepresentable {
             guard !updating else { return }
             // Don't cut marked text while an input method is composing.
             guard view.markedTextRange == nil else { return }
-            let bounded = boundedScanText(view.text)
+            let bounded = boundedEditorText(view.text,limit:parent.maxTextUnits)
             if view.text != bounded {
                 updating = true; view.text = bounded; updating = false
             }
@@ -1517,7 +1532,7 @@ struct SelectedTextCompanionForm: View {
         VStack(alignment: .leading,spacing: 8) {
             Text("The selected passage").font(.lexiconDisplay(22))
             if session.truncated { Text("Only the first 4,096 text units are present. Select a smaller excerpt in the source app for the remaining text.").font(.lexiconLong(15)) }
-            ScanManuscriptEditor(text: Binding(get: { session.text },set: change),selection: $session.selection,ink: UIColor(p.foreground))
+            ScanManuscriptEditor(text: Binding(get: { session.text },set: change),selection: $session.selection,ink: UIColor(p.foreground),maxTextUnits:4096,editorLabel:"Selected passage")
                 .frame(minHeight: 145).accessibilityIdentifier("companion-input")
             HStack {
                 Button("Paste") { if let value = UIPasteboard.general.string { change(value); session.selection = NSRange(location:0,length:0) } }
