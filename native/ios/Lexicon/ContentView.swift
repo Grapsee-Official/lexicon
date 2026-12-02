@@ -724,11 +724,13 @@ private struct ChildReadingScreen: View {
         } : matching
         VStack(alignment: .leading,spacing: 12) {
             Text("THE WORDS YOU HAVE KEPT").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
-            TextField("Search words and meanings",text: $filters.shelfQuery).textFieldStyle(.roundedBorder)
-            Picker("Language",selection: Binding(get: { language },set: { filters.shelfLanguage = $0 })) {
+            TextField("Search words and meanings",text: Binding(get: { filters.shelfQuery },set: { value in
+                filters.shelfQuery = String(value.prefix(160)); filters.shelfLimit = 50; shelfExportStatus = ""
+            })).textFieldStyle(.roundedBorder)
+            Picker("Language",selection: Binding(get: { language },set: { filters.shelfLanguage = $0; filters.shelfLimit = 50; shelfExportStatus = "" })) {
                 ForEach(languages,id: \.self) { Text($0).tag($0) }
             }
-            Picker("Order",selection: $filters.shelfSort) {
+            Picker("Order",selection: Binding(get: { filters.shelfSort },set: { filters.shelfSort = $0; filters.shelfLimit = 50; shelfExportStatus = "" })) {
                 Text("Recently saved").tag("Recently saved")
                 Text("Alphabetical").tag("Alphabetical")
             }
@@ -758,12 +760,6 @@ private struct ChildReadingScreen: View {
                 }
             }
         }
-        .onChange(of: filters.shelfQuery) { value in
-            if value.count > 160 { filters.shelfQuery = String(value.prefix(160)) }
-            filters.shelfLimit = 50; shelfExportStatus = ""
-        }
-        .onChange(of: filters.shelfLanguage) { _ in filters.shelfLimit = 50; shelfExportStatus = "" }
-        .onChange(of: filters.shelfSort) { _ in filters.shelfLimit = 50; shelfExportStatus = "" }
         .task(id: distinctIds) {
             shelfEntries = nil
             var loaded: [WordEntry] = []

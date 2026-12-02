@@ -69,10 +69,12 @@ data class LexiconUiState(
     val filterSort: String = "Relevance",
     val savedWordIds: List<String> = listOf("serendipity", "ethereal", "tranquility"),
     val favoriteWordIds: List<String> = listOf("serendipity", "solitude", "wanderlust", "eloquence"),
-    val recentSearches: List<String> = listOf("serendipity", "tranquility", "eloquence", "nostalgia", "wanderlust"),
+    val recentSearches: List<String> = emptyList(),
+    val recentSearchDates: Map<String,Long> = emptyMap(),
     val popularSearches: List<String> = listOf("serendipity", "eloquence", "nostalgia", "tranquility", "wanderlust"),
     val bookmarkedArticleIds: Set<String> = emptySet(),
-    val recentlyViewedIds: List<String> = listOf("ephemeral", "wanderlust", "serendipity", "limerence", "ethereal"),
+    val recentlyViewedIds: List<String> = emptyList(),
+    val recentlyViewedDates: Map<String,Long> = emptyMap(),
     val notes: List<NoteItem> = LexiconData.defaultNotes,
     val studyLists: List<StudyListItem> = LexiconData.defaultStudyLists,
     val templates: List<VocabTemplate> = LexiconData.defaultTemplates,
@@ -177,6 +179,8 @@ class LexiconViewModel : ViewModel() {
                     savedWordIds = if (store.hasSavedIds) saved else s.savedWordIds,
                     recentSearches = if (store.hasRecentSearches) recent else s.recentSearches,
                     recentlyViewedIds = store.loadViewedIds() ?: s.recentlyViewedIds,
+                    recentSearchDates = store.loadSearchDates().filterKeys { it in recent },
+                    recentlyViewedDates = store.loadViewedDates().filterKeys { it in store.loadViewedIds().orEmpty() },
                     favoriteWordIds = store.loadFavoriteIds() ?: s.favoriteWordIds,
                     bookmarkedArticleIds = store.loadArticleBookmarks(),
                     notes = store.loadNotes() ?: s.notes,
@@ -266,9 +270,13 @@ class LexiconViewModel : ViewModel() {
                 ScreenRoute.MORE -> TabKey.MORE
             }
             val resolvedWord = word ?: if (to == ScreenRoute.WORD_OF_THE_DAY) LexiconData.featuredWord() else s.detailWord
-            val nextViewed = if (word != null) {
-                (listOf(word.id) + s.recentlyViewedIds.filter { it != word.id }).take(8)
+            val viewedWord = word ?: if (to == ScreenRoute.WORD_OF_THE_DAY) resolvedWord else null
+            val nextViewed = if (viewedWord != null) {
+                (listOf(viewedWord.id) + s.recentlyViewedIds.filter { it != viewedWord.id }).take(8)
             } else s.recentlyViewedIds
+            val nextViewedDates = if (viewedWord != null)
+                (s.recentlyViewedDates + (viewedWord.id to System.currentTimeMillis())).filterKeys { it in nextViewed }
+                else s.recentlyViewedDates
             s.copy(
                 activeTab = nextTab,
                 route = to,
@@ -281,11 +289,15 @@ class LexiconViewModel : ViewModel() {
                 detailWord = resolvedWord,
                 detailExpanded36 = expand36,
                 recentlyViewedIds = nextViewed,
+                recentlyViewedDates = nextViewedDates,
                 searchOpen = false,
                 selectedWord = null,
             )
         }
-        if (word != null) prefs?.saveViewedIds(_uiState.value.recentlyViewedIds)
+        if (word != null || to == ScreenRoute.WORD_OF_THE_DAY) {
+            val current = _uiState.value
+            prefs?.saveViewedIds(current.recentlyViewedIds,current.recentlyViewedDates)
+        }
     }
 
     fun navigateBack() {
@@ -990,25 +1002,27 @@ class LexiconViewModel : ViewModel() {
             val next = (listOf(trimmed) + s.recentSearches.filter {
                 !it.equals(trimmed, ignoreCase = true)
             }).take(8)
-            prefs?.saveRecentSearches(next)
-            s.copy(recentSearches = next)
+            val dates = (s.recentSearchDates + (trimmed to System.currentTimeMillis())).filterKeys { it in next }
+            s.copy(recentSearches = next,recentSearchDates = dates)
         }
+        val current = _uiState.value
+        prefs?.saveRecentSearches(current.recentSearches,current.recentSearchDates)
     }
 
     fun forgetSearch(term:String) {
-        _uiState.update { s -> s.copy(recentSearches = s.recentSearches.filterNot { it == term }) }
-        prefs?.saveRecentSearches(_uiState.value.recentSearches)
+        _uiState.update { s -> s.copy(recentSearches = s.recentSearches.filterNot { it == term },recentSearchDates = s.recentSearchDates - term) }
+        val current = _uiState.value
+        prefs?.saveRecentSearches(current.recentSearches,current.recentSearchDates)
     }
     fun forgetViewedWord(id:String) {
-        _uiState.update { s -> s.copy(recentlyViewedIds = s.recentlyViewedIds.filterNot { it == id }) }
-        prefs?.saveViewedIds(_uiState.value.recentlyViewedIds)
+        _uiState.update { s -> s.copy(recentlyViewedIds = s.recentlyViewedIds.filterNot { it == id },recentlyViewedDates = s.recentlyViewedDates - id) }
+        val current = _uiState.value
+        prefs?.saveViewedIds(current.recentlyViewedIds,current.recentlyViewedDates)
     }
 
     fun clearRecentSearches() {
-        _uiState.update { s ->
-            prefs?.saveRecentSearches(emptyList())
-            s.copy(recentSearches = emptyList())
-        }
+        _uiState.update { it.copy(recentSearches = emptyList(),recentSearchDates = emptyMap()) }
+        prefs?.saveRecentSearches(emptyList(),emptyMap())
     }
 
     fun clearPopularSearches() {

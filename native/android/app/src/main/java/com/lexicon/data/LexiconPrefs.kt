@@ -26,10 +26,10 @@ class LexiconPrefs(context: Context) {
             ?.split(',')
             ?.filter { it.isNotBlank() }
             ?: emptyList()
-        val recent = sp.getString(KEY_RECENT, "")
-            ?.split('\n')
-            ?.filter { it.isNotBlank() }
-            ?: emptyList()
+        val recent = if (sp.contains("recent_searches_v2")) runCatching {
+            val values = JSONArray(sp.getString("recent_searches_v2","[]") ?: "[]")
+            (0 until values.length()).map { values.getString(it) }.filter { it.isNotBlank() }.distinct().take(8)
+        }.getOrDefault(emptyList()) else sp.getString(KEY_RECENT,"").orEmpty().split('\n').filter { it.isNotBlank() }.distinct().take(8)
         val isDark = sp.getBoolean(KEY_DARK, false)
         return Triple(saved, recent, isDark)
     }
@@ -38,8 +38,21 @@ class LexiconPrefs(context: Context) {
         sp.edit().putString(KEY_SAVED, ids.joinToString(",")).apply()
     }
 
-    fun saveRecentSearches(list: List<String>) {
-        sp.edit().putString(KEY_RECENT, list.joinToString("\n")).apply()
+    private fun activityDates(key: String): Map<String,Long> = runCatching {
+        val values = JSONObject(sp.getString(key,"{}") ?: "{}")
+        values.keys().asSequence().mapNotNull { id ->
+            values.optLong(id,0).takeIf { it > 0 }?.let { id to it }
+        }.toMap()
+    }.getOrDefault(emptyMap())
+
+    fun loadSearchDates(): Map<String,Long> = activityDates("recent_search_dates")
+    fun loadViewedDates(): Map<String,Long> = activityDates("viewed_word_dates")
+
+    fun saveRecentSearches(list: List<String>, dates: Map<String,Long> = emptyMap()) {
+        val values = JSONObject()
+        dates.filterKeys { it in list }.forEach { (id,date) -> values.put(id,date) }
+        sp.edit().putString("recent_searches_v2",JSONArray(list).toString())
+            .putString("recent_search_dates",values.toString()).remove(KEY_RECENT).apply()
     }
 
     fun saveIsDark(isDark: Boolean) {
@@ -48,7 +61,7 @@ class LexiconPrefs(context: Context) {
 
     // Distinguish an intentionally empty collection from a first launch.
     val hasSavedIds: Boolean get() = sp.contains(KEY_SAVED)
-    val hasRecentSearches: Boolean get() = sp.contains(KEY_RECENT)
+    val hasRecentSearches: Boolean get() = sp.contains("recent_searches_v2") || sp.contains(KEY_RECENT)
 
     fun loadArticleBookmarks(): Set<String> =
         sp.getStringSet(KEY_ARTICLE_BOOKMARKS, emptySet())?.toSet() ?: emptySet()
@@ -67,8 +80,11 @@ class LexiconPrefs(context: Context) {
     fun loadViewedIds(): List<String>? = if (!sp.contains(KEY_VIEWED)) null else
         sp.getString(KEY_VIEWED, "").orEmpty().split("\n").filter { it.isNotBlank() }
 
-    fun saveViewedIds(ids: List<String>) {
-        sp.edit().putString(KEY_VIEWED, ids.joinToString("\n")).apply()
+    fun saveViewedIds(ids: List<String>, dates: Map<String,Long> = emptyMap()) {
+        val values = JSONObject()
+        dates.filterKeys { it in ids }.forEach { (id,date) -> values.put(id,date) }
+        sp.edit().putString(KEY_VIEWED,ids.joinToString("\n"))
+            .putString("viewed_word_dates",values.toString()).apply()
     }
 
     fun loadNotes(): List<NoteItem>? {

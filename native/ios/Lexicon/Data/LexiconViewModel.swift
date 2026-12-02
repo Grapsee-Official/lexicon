@@ -164,11 +164,13 @@ final class LexiconViewModel: ObservableObject {
 
     @Published var savedWordIds: [String] = ["serendipity", "ethereal", "tranquility"]
     @Published var favoriteWordIds: [String] = ["serendipity", "solitude", "wanderlust", "eloquence"]
-    @Published var recentSearches: [String] = ["serendipity", "tranquility", "eloquence", "nostalgia", "wanderlust"]
+    @Published var recentSearches: [String] = []
+    @Published private(set) var recentSearchDates: [String: Date] = [:]
     @Published var popularSearches: [String] = ["serendipity", "eloquence", "nostalgia", "tranquility", "wanderlust"]
     @Published var bookmarkedArticleIds: Set<String> =
         Set(UserDefaults.standard.stringArray(forKey: "lexicon.articleBookmarks") ?? [])
-    @Published var recentlyViewedIds: [String] = ["ephemeral", "wanderlust", "serendipity", "limerence", "ethereal"]
+    @Published var recentlyViewedIds: [String] = []
+    @Published private(set) var recentlyViewedDates: [String: Date] = [:]
 
     @Published var notes: [NoteItem] = LexiconData.defaultNotes
     @Published var studyLists: [StudyListItem] = LexiconData.defaultStudyLists
@@ -421,7 +423,9 @@ final class LexiconViewModel: ObservableObject {
         if let w = word ?? (target == .wordOfTheDay ? LexiconData.featuredWord() : nil) {
             detailWord = w
             recentlyViewedIds = Array(([w.id] + recentlyViewedIds.filter { $0 != w.id }).prefix(8))
-            UserDefaults.standard.set(recentlyViewedIds, forKey: viewedKey)
+            recentlyViewedDates[w.id] = Date()
+            recentlyViewedDates = recentlyViewedDates.filter { recentlyViewedIds.contains($0.key) }
+            persistViewed()
         }
         detailExpanded36 = expand36
         activeTab = nextTab
@@ -1107,19 +1111,23 @@ final class LexiconViewModel: ObservableObject {
         let lower = trimmed.lowercased()
         let filtered = recentSearches.filter { $0.lowercased() != lower }
         recentSearches = Array(([trimmed] + filtered).prefix(8))
+        recentSearchDates[trimmed] = Date()
+        recentSearchDates = recentSearchDates.filter { recentSearches.contains($0.key) }
         persistRecent()
     }
 
     func forgetSearch(_ term:String) {
-        recentSearches.removeAll { $0 == term }; persistRecent()
+        recentSearches.removeAll { $0 == term }; recentSearchDates.removeValue(forKey: term); persistRecent()
     }
     func forgetViewedWord(_ id:String) {
         recentlyViewedIds.removeAll { $0 == id }
-        UserDefaults.standard.set(recentlyViewedIds,forKey:viewedKey)
+        recentlyViewedDates.removeValue(forKey: id)
+        persistViewed()
     }
 
     func clearRecentSearches() {
         recentSearches = []
+        recentSearchDates = [:]
         persistRecent()
     }
 
@@ -1219,6 +1227,12 @@ final class LexiconViewModel: ObservableObject {
         if let viewed = defaults.array(forKey: viewedKey) as? [String] {
             recentlyViewedIds = viewed
         }
+        if let data = defaults.data(forKey: "lexicon.recentSearchDates"), let dates = try? JSONDecoder().decode([String:Date].self,from:data) {
+            recentSearchDates = dates.filter { recentSearches.contains($0.key) }
+        }
+        if let data = defaults.data(forKey: "lexicon.recentlyViewedDates"), let dates = try? JSONDecoder().decode([String:Date].self,from:data) {
+            recentlyViewedDates = dates.filter { recentlyViewedIds.contains($0.key) }
+        }
         if let data = defaults.data(forKey: notesKey),
            let stored = try? JSONDecoder().decode([NoteItem].self, from: data) {
             notes = stored
@@ -1265,5 +1279,15 @@ final class LexiconViewModel: ObservableObject {
 
     private func persistRecent() {
         UserDefaults.standard.set(recentSearches, forKey: recentKey)
+        if let data = try? JSONEncoder().encode(recentSearchDates) {
+            UserDefaults.standard.set(data,forKey:"lexicon.recentSearchDates")
+        }
+    }
+
+    private func persistViewed() {
+        UserDefaults.standard.set(recentlyViewedIds,forKey:viewedKey)
+        if let data = try? JSONEncoder().encode(recentlyViewedDates) {
+            UserDefaults.standard.set(data,forKey:"lexicon.recentlyViewedDates")
+        }
     }
 }

@@ -720,21 +720,24 @@ internal fun ActivityHistoryForm(vm:LexiconViewModel,ink:Color,accent:Color,card
         ChildParagraph("Return to words, correspondence, reading places and manuscripts kept on this device. This is an index of existing records, not a record of every action.",ink)
         StudioLanguagePicker("Activity",section,listOf("Searches","Viewed words","Translations","Reading","Writing","Notes").map { StudioLanguage(it,it) },"",ink,accent) { section = it; query = ""; period = "Any date"; pair = "All pairs" }
         OutlinedTextField(query,{ query = it.take(160) },label = { Text("Find in this journal") },modifier = Modifier.fillMaxWidth(),singleLine = true)
-        if (section in listOf("Translations","Reading","Writing")) StudioLanguagePicker("Date",period,listOf("Any date","Today","Last 7 days").map { StudioLanguage(it,it) },"",ink,accent) { period = it }
+        if (section != "Notes") StudioLanguagePicker("Date",period,listOf("Any date","Today","Last 7 days").map { StudioLanguage(it,it) },"",ink,accent) { period = it }
         when(section) {
             "Searches" -> {
-                ChildParagraph("Recent searches are stored in recency order without individual dates.",ink)
-                val rows = state.recentSearches.filter { matches(it) }
+                ChildParagraph("The last eight distinct searches. Older records without dates appear only under Any date.",ink)
+                val rows = state.recentSearches.filter { matches(it) && within(state.recentSearchDates[it] ?: 0L) }
                 if (rows.isEmpty()) ChildParagraph("No matching searches.",ink)
-                rows.forEach { term -> leaf(term,"Search again",{ vm.lookupCategoryTerm(term) },{ pending = "Searches" to term }) }
+                rows.forEach { term ->
+                    val date = state.recentSearchDates[term]?.let { format.format(java.util.Date(it)) } ?: "Date not recorded"
+                    leaf(term,"Search again · " + date,{ vm.lookupCategoryTerm(term) },{ pending = "Searches" to term })
+                }
             }
             "Viewed words" -> {
-                ChildParagraph("Recent dictionary entries, without recorded timestamps.",ink)
-                val rows = state.recentlyViewedIds.filter { id -> val entry = vm.resolveWord(id); matches(entry?.word ?: id,entry?.language.orEmpty()) }
+                ChildParagraph("The last eight distinct viewed entries. Older records without dates appear only under Any date.",ink)
+                val rows = state.recentlyViewedIds.filter { id -> val entry = vm.resolveWord(id); within(state.recentlyViewedDates[id] ?: 0L) && matches(entry?.word ?: id,entry?.language.orEmpty()) }
                 if (rows.isEmpty()) ChildParagraph("No matching viewed words.",ink)
                 rows.forEach { id ->
                     val word = vm.resolveWord(id)
-                    leaf(word?.word ?: "Unavailable entry",word?.language ?: id,word?.let { { vm.openWord(it) } },{ pending = "Viewed words" to id })
+                    leaf(word?.word ?: "Unavailable entry",(word?.language ?: id) + " · " + (state.recentlyViewedDates[id]?.let { format.format(java.util.Date(it)) } ?: "Date not recorded"),word?.let { { vm.openWord(it) } },{ pending = "Viewed words" to id })
                 }
             }
             "Translations" -> {

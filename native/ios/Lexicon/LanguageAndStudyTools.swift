@@ -783,7 +783,7 @@ struct ActivityHistoryForm:View {
             Picker("Activity",selection:$section) { ForEach(["Searches","Viewed words","Translations","Reading","Writing","Notes"],id:\.self) { Text($0).tag($0) } }
                 .onChange(of:section) { _ in query = ""; period = "Any date"; pair = "All pairs"; pending = nil }
             TextField("Find in this journal",text:$query).textFieldStyle(.roundedBorder)
-            if ["Translations","Reading","Writing"].contains(section) {
+            if section != "Notes" {
                 Picker("Date",selection:$period) { ForEach(["Any date","Today","Last 7 days"],id:\.self) { Text($0).tag($0) } }
             }
             records
@@ -816,17 +816,19 @@ struct ActivityHistoryForm:View {
     @ViewBuilder private var records:some View {
         switch section {
         case "Searches":
-            Text("Recent searches are stored in recency order without individual dates.").font(.lexiconLong(14))
-            let rows = vm.recentSearches.filter { matches($0) }
+            Text("The last eight distinct searches. Older records without dates appear only under Any date.").font(.lexiconLong(14))
+            let rows = vm.recentSearches.filter { matches($0) && within(vm.recentSearchDates[$0] ?? .distantPast) }
             if rows.isEmpty { Text("No matching searches.") }
-            ForEach(Array(rows.enumerated()),id:\.offset) { _,term in leaf(term,"Search again",open:{ vm.lookupCategoryTerm(term) },forgetId:term) }
+            ForEach(Array(rows.enumerated()),id:\.offset) { _,term in
+                leaf(term,"Search again · " + (vm.recentSearchDates[term]?.formatted(date:.abbreviated,time:.shortened) ?? "Date not recorded"),open:{ vm.lookupCategoryTerm(term) },forgetId:term)
+            }
         case "Viewed words":
-            Text("Recent dictionary entries, without recorded timestamps.").font(.lexiconLong(14))
-            let rows = vm.recentlyViewedIds.filter { id in let entry = vm.resolveWord(id); return matches(entry?.word ?? id,entry?.language ?? "") }
+            Text("The last eight distinct viewed entries. Older records without dates appear only under Any date.").font(.lexiconLong(14))
+            let rows = vm.recentlyViewedIds.filter { id in let entry = vm.resolveWord(id); return within(vm.recentlyViewedDates[id] ?? .distantPast) && matches(entry?.word ?? id,entry?.language ?? "") }
             if rows.isEmpty { Text("No matching viewed words.") }
             ForEach(rows,id:\.self) { id in
                 let word = vm.resolveWord(id)
-                leaf(word?.word ?? "Unavailable entry",word?.language ?? id,open:word.map { entry in { vm.openWord(entry) } },forgetId:id)
+                leaf(word?.word ?? "Unavailable entry",(word?.language ?? id) + " · " + (vm.recentlyViewedDates[id]?.formatted(date:.abbreviated,time:.shortened) ?? "Date not recorded"),open:word.map { entry in { vm.openWord(entry) } },forgetId:id)
             }
         case "Translations":
             Picker("Language pair",selection:$pair) { ForEach(["All pairs"]+Set(history.map(\.pair)).sorted(),id:\.self) { Text($0).tag($0) } }
