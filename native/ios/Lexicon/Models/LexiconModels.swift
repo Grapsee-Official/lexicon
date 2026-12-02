@@ -166,6 +166,7 @@ struct ChildPage: Hashable {
     var key: String = ""
     var index: Int = 0
     var sourceCode: String? = nil
+    var inputTruncated = false
 }
 extension WordEntry {
     func sectionItems(_ section: String) -> [String] {
@@ -491,4 +492,14 @@ struct TranslationManuscript: Identifiable, Equatable {
     var spacious = true
     var displayMode = "Original"
     var text: String { sections.joined() }
+}
+
+
+struct CompanionSession: Equatable {
+    var text: String
+    var source: String
+    var context = ""
+    var mode = ""
+    var selection = NSRange(location: 0, length: 0)
+    var truncated = false
 }

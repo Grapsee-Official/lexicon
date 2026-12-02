@@ -764,7 +764,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             ChildKind.DRAFT_EDITOR -> item { WritingDraftForm(vm, ink, page.key) }
             ChildKind.CONVERSATION -> item { ConversationTranslator(vm, ink, accent, card, rule, voice = page.index == 1) }
             ChildKind.TRANSLATION_STUDIO -> if (page.index in 5..6) {
-                item { SelectedTextCompanion(vm, page.key, ink, shared = page.index == 6) }
+                item { SelectedTextCompanion(vm, page, ink, accent, card, rule) }
             } else if (page.index == 4) {
                 item { TranslationHistoryForm(vm, ink, accent, card, rule) }
             } else if (page.index == 3) {

@@ -1256,38 +1256,117 @@ internal fun TranslationHistoryForm(vm: LexiconViewModel, ink: Color, accent: Co
 }
 
 @Composable
-internal fun SelectedTextCompanion(vm: LexiconViewModel, initialText: String, ink: Color, shared: Boolean) {
+internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: Color, accent: Color, card: Color, rule: Color) {
+    val state by vm.uiState.collectAsState()
     val clipboard = LocalClipboardManager.current
-    var selection by rememberSaveable { mutableStateOf(initialText) }
-    var lookup by rememberSaveable { mutableStateOf(false) }
-    val term = selection.trim()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(selection, { selection = it.take(4096); lookup = false },
-            label = { Text(if (shared) "Shared text or link" else "Selected text") }, modifier = Modifier.fillMaxWidth(), maxLines = 8)
-        TextButton(onClick = {
-            clipboard.getText()?.text?.take(4096)?.let { selection = it; lookup = false }
-        }) { Text("Paste selection") }
-        Button(enabled = term.isNotEmpty(), onClick = {
-            vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = term))
-        }) { Text("Find word translations") }
-        OutlinedButton(enabled = term.isNotEmpty(), onClick = { lookup = true }) { Text("Definitions and synonyms") }
-        if (lookup) {
-            val matches = remember(term) { vm.translationEntries(term) }
-            if (matches.isEmpty()) ChildParagraph("No exact offline dictionary entry for this selection.", ink)
-            matches.forEach { entry ->
-                ChildParagraph(entry.word + " · " + entry.language, ink)
-                entry.definitions.forEach { ChildParagraph(it, ink) }
-                if (entry.synonyms.isNotEmpty()) ChildParagraph("Synonyms: " + entry.synonyms.joinToString(", "), ink)
-                TextButton(onClick = { vm.pronounce(entry.word, entry.language) }) { Text("Pronounce") }
+    val shared = route.index == 6
+    val languages = remember(state.catalogInfo) {
+        (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) } + listOf(StudioLanguage("en","English")) +
+            LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) }).distinctBy { it.code }.sortedBy { it.name }
+    }
+    fun bounded(text: String): String {
+        val cut = text.take(4096)
+        return if (cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1) else cut
+    }
+    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(bounded(route.key))) }
+    var source by rememberSaveable { mutableStateOf(route.sourceCode.orEmpty()) }
+    var surrounding by rememberSaveable { mutableStateOf("") }
+    var contextOpen by rememberSaveable { mutableStateOf(false) }
+    var truncated by rememberSaveable { mutableStateOf(route.inputTruncated || route.key.length > 4096) }
+    var mode by rememberSaveable { mutableStateOf("") }
+    var status by rememberSaveable { mutableStateOf("") }
+    var limit by rememberSaveable { mutableStateOf(12) }
+    val from = minOf(field.selection.start, field.selection.end).coerceIn(0,field.text.length)
+    val to = maxOf(field.selection.start, field.selection.end).coerceIn(from,field.text.length)
+    val chosen = field.text.substring(from,to).trim()
+    val term = chosen.ifBlank { field.text.trim() }
+    val sourceName = languages.firstOrNull { it.code == source }?.name
+    val exact = remember(term,sourceName,state.catalogInfo,mode) {
+        if (term.isEmpty() || mode.isEmpty() || term.length > 512) emptyList()
+        else vm.translationEntries(term,sourceName)
+    }
+    fun change(value: TextFieldValue) {
+        val text = bounded(value.text)
+        truncated = value.text.length > text.length
+        field = if (text == value.text) value else TextFieldValue(text,TextRange(value.selection.start.coerceAtMost(text.length),value.selection.end.coerceAtMost(text.length)))
+        mode = ""; status = ""; limit = 12
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(if (shared) "THE INCOMING LETTER" else "A NOTE IN THE MARGIN",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+        ChildParagraph(if (shared) "Read the text shared with Lexora. Nothing is fetched from a shared link." else
+            "Keep your place in the original reading. Explore the selected words without inventing their surrounding context.",ink)
+        Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("The selected passage",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+            if (truncated) ChildParagraph("Only the first 4,096 text units are present. Select a smaller excerpt in the source app for the remaining text.",ink)
+            OutlinedTextField(field,::change,label = { Text(if (shared) "Shared text or link" else "Selected text") },
+                modifier = Modifier.fillMaxWidth().testTag("companion-input"),minLines = 3,maxLines = 10,
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = LongFontFamily,fontSize = 18.sp,color = ink))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { clipboard.getText()?.text?.let { change(TextFieldValue(it)) } }) { Text("Paste") }
+                TextButton(enabled = field.text.isNotEmpty(),onClick = { change(TextFieldValue("")) }) { Text("Clear") }
+            }
+            if (chosen.isNotBlank()) ChildParagraph("Working on: " + chosen.take(150) + if (chosen.length > 150) "…" else "",ink)
+            StudioLanguagePicker("Source language",sourceName ?: "Not specified",languages,"Not specified",ink,accent) {
+                source = it; mode = ""; limit = 12
+            }
+            TextButton(onClick = { contextOpen = !contextOpen }) { Text(if (contextOpen) "Hide surrounding context" else "Add surrounding context") }
+            if (contextOpen) {
+                ChildParagraph("The source app supplies only the selected text. Add context yourself if needed; it is not used to guess a meaning.",ink)
+                OutlinedTextField(surrounding,{ surrounding = bounded(it) },label = { Text("Optional surrounding passage") },
+                    modifier = Modifier.fillMaxWidth(),minLines = 2,maxLines = 5)
             }
         }
-        TextButton(enabled = term.isNotEmpty(), onClick = {
-            vm.addNote(NoteCategory.WORD_NOTE, term.take(72), term)
-            vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
-        }) { Text("Save selection as a note") }
+        Button(enabled = term.isNotBlank() && term.length <= 512,onClick = {
+            vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = term,sourceCode = source))
+        },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Translate a word or recorded phrase") }
+        if (term.length > 512) ChildParagraph("Select a shorter word or phrase within the passage for dictionary translation.",ink)
+        listOf("Definitions","Synonyms","Pronunciation").forEach { action ->
+            OutlinedButton(enabled = term.isNotBlank() && term.length <= 512,onClick = { mode = action; limit = 12; status = "" },
+                modifier = Modifier.fillMaxWidth()) { Text(action) }
+        }
+        OutlinedButton(enabled = term.isNotBlank(),onClick = {
+            vm.openChild(ChildPage(ChildKind.READING_LIBRARY,key = term,index = 4,sourceCode = source))
+        },modifier = Modifier.fillMaxWidth()) { Text("Explore passage meanings") }
+        if (mode.isNotEmpty()) {
+            Text(mode,color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+            if (exact.isEmpty()) ChildParagraph("No exact dictionary record for this selection and language. Try a shorter word or a different language.",ink)
+            exact.take(limit).forEach { entry ->
+                Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(entry.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+                    Text(entry.language + " · " + entry.partOfSpeechLabel,color = accent,fontSize = 12.sp)
+                    when (mode) {
+                        "Definitions" -> {
+                            if (entry.definitions.isEmpty()) ChildParagraph("No definition recorded.",ink)
+                            entry.definitions.forEach { SelectionContainer { ChildParagraph(it,ink) } }
+                        }
+                        "Synonyms" -> {
+                            if (entry.synonyms.isEmpty()) ChildParagraph("No synonyms recorded.",ink)
+                            else SelectionContainer { ChildParagraph(entry.synonyms.joinToString(", "),ink) }
+                        }
+                        "Pronunciation" -> {
+                            ChildParagraph(entry.phonetic.ifBlank { "Phonetic notation not recorded." },ink)
+                            TextButton(onClick = { vm.pronounce(entry.word,entry.language) }) { Text("Speak this word") }
+                        }
+                    }
+                    TextButton(onClick = { vm.openWord(entry) }) { Text("Read complete dictionary entry") }
+                }
+            }
+            if (exact.size > limit) TextButton(onClick = { limit += 12 }) { Text("More dictionary entries") }
+        }
+        Text("Keep the discovery",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+        OutlinedButton(enabled = term.isNotBlank(),onClick = {
+            val body = term + (sourceName?.let { "\n\nSource language: " + it } ?: "") +
+                (surrounding.takeIf { it.isNotBlank() }?.let { "\n\nContext supplied by reader:\n" + it } ?: "")
+            vm.addNote(NoteCategory.WORD_NOTE,term.take(72),body)
+            vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+        },modifier = Modifier.fillMaxWidth()) { Text("Keep selection in Notes") }
+        OutlinedButton(enabled = term.isNotBlank(),onClick = { clipboard.setText(AnnotatedString(term)); status = "Selection copied." },
+            modifier = Modifier.fillMaxWidth()) { Text("Copy selection") }
+        if (status.isNotBlank()) ChildParagraph(status,ink)
     }
 }
-
 
 /** A bilingual folio: source and destination are separate selectable native text surfaces. */
 @Composable

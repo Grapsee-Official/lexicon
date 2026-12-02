@@ -604,7 +604,7 @@ private struct ChildReadingScreen: View {
             else if page.index == 3 { DocumentTranslationForm(route: page) }
             else if (7...8).contains(page.index) { BilingualDocumentReader(route: page) }
             else if page.index == 4 { TranslationHistoryForm() }
-            else if (5...6).contains(page.index) { SelectedTextCompanionForm(initialText: page.key, shared: page.index == 6) }
+            else if (5...6).contains(page.index) { SelectedTextCompanionForm(route: page, pageId: pageId) }
             else { ScanTranslationForm(page: page) }
         case .translation: translationContent
         case .languages:

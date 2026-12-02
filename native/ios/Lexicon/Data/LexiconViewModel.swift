@@ -37,6 +37,12 @@ final class LexiconViewModel: ObservableObject {
     @Published private(set) var pageId = UUID()
     private var readingAnchors: [UUID: String] = [:]
     private var studioSessions: [UUID: StudioSession] = [:]
+    private var companionSessions: [UUID: CompanionSession] = [:]
+    func companionSession(for id: UUID) -> CompanionSession? { companionSessions[id] }
+    func rememberCompanionSession(_ session: CompanionSession, for id: UUID) {
+        guard id == pageId || readingHistory.contains(where: { $0.pageId == id }) else { return }
+        companionSessions[id] = session
+    }
     @Published var browse = BrowseState()
     @Published var conversation = ConversationSession()
     @Published private(set) var manuscripts: [TranslationManuscript] = []
@@ -267,6 +273,7 @@ final class LexiconViewModel: ObservableObject {
         readingHistory = []
         readingAnchors.removeAll()
         studioSessions.removeAll()
+        companionSessions.removeAll()
         pageId = UUID()
         libraryOpen = true
         activeTab = .home
@@ -351,6 +358,7 @@ final class LexiconViewModel: ObservableObject {
         let reading = readingHistory.popLast()
         readingAnchors.removeValue(forKey: pageId)
         studioSessions.removeValue(forKey: pageId)
+        companionSessions.removeValue(forKey: pageId)
         pageId = reading?.pageId ?? UUID()
         switch prev {
         case .home: activeTab = .home
@@ -387,6 +395,7 @@ final class LexiconViewModel: ObservableObject {
         readingHistory = []
         readingAnchors.removeAll()
         studioSessions.removeAll()
+        companionSessions.removeAll()
         pageId = UUID()
         childPage = nil
         searchOpen = false

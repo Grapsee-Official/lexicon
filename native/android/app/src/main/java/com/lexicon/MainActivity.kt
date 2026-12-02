@@ -114,9 +114,12 @@ class MainActivity : ComponentActivity() {
                 incoming.getStringExtra(LexiconWordActionReceiver.EXTRA_WORD)
             BuildConfig.DEBUG -> args?.getString("lexora_word")
             else -> null
-        }?.trim()?.take(4096)
+        }?.trim()
         if (!rawWord.isNullOrEmpty()) {
-            viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, rawWord, index = if (shared) 6 else 5))
+            val prefix = rawWord.take(4096)
+            val bounded = if (prefix.lastOrNull()?.isHighSurrogate() == true) prefix.dropLast(1) else prefix
+            viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, bounded, index = if (shared) 6 else 5,
+                inputTruncated = bounded.length < rawWord.length))
         }
     }
 }

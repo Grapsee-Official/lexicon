@@ -1405,53 +1405,145 @@ struct TranslationHistoryForm: View {
 
 struct SelectedTextCompanionForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
-    @State private var selection: String
-    @State private var lookup = false
+    @Environment(\.colorScheme) private var scheme
+    let route: ChildPage
+    let pageId: UUID
+    @State private var session: CompanionSession
+    @State private var restored = false
+    @State private var contextOpen = false
+    @State private var status = ""
+    @State private var limit = 12
 
-    let shared: Bool
-
-    init(initialText: String, shared: Bool = false) {
-        self.shared = shared
-        _selection = State(initialValue: initialText)
+    init(route: ChildPage, pageId: UUID) {
+        self.route = route; self.pageId = pageId
+        _session = State(initialValue: CompanionSession(text: String(route.key.prefix(4096)), source: route.sourceCode ?? "",
+            truncated: route.inputTruncated || route.key.count > 4096))
     }
-
+    private var p: LexiconPalette { lexiconPalette(scheme) }
+    private var languages: [StudioLanguage] {
+        let all = (vm.catalogInfo?.languages.map { StudioLanguage(code:$0.code,name:$0.name) } ?? []) +
+            [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code:$0.1,name:$0.0) }
+        var seen = Set<String>()
+        return all.filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
+    }
+    private var sourceName: String? { languages.first { $0.code == session.source }?.name }
+    private var chosen: String {
+        let value = session.text as NSString
+        let range = session.selection
+        guard range.location <= value.length, range.length <= value.length - range.location else { return "" }
+        return value.substring(with: range).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    private var term: String { chosen.isEmpty ? session.text.trimmingCharacters(in: .whitespacesAndNewlines) : chosen }
+    private var exact: [WordEntry] {
+        guard !session.mode.isEmpty, !term.isEmpty, term.utf16.count <= 512 else { return [] }
+        return vm.translationEntries(term,sourceName: sourceName)
+    }
     var body: some View {
-        let term = selection.trimmingCharacters(in: .whitespacesAndNewlines)
         VStack(alignment: .leading, spacing: 12) {
-            TextField(shared ? "Shared text or link" : "Selected text", text: $selection, axis: .vertical)
-                .lineLimit(2...8)
-                .textFieldStyle(.roundedBorder)
-                .onChange(of: selection) { value in
-                    if value.count > 4096 { selection = String(value.prefix(4096)) }
-                    lookup = false
-                }
-            Button("Paste selection") {
-                if let text = UIPasteboard.general.string { selection = String(text.prefix(4096)) }
+            Text(route.index == 6 ? "THE INCOMING LETTER" : "A NOTE IN THE MARGIN").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text(route.index == 6 ? "Read the text shared with Lexora. Nothing is fetched from a shared link." :
+                 "Keep your place in the original reading. Explore the selected words without inventing their surrounding context.").font(.lexiconLong(15))
+            manuscript
+            Button("Translate a word or recorded phrase") {
+                persist()
+                vm.openChild(ChildPage(kind: .translationStudio,key: term,sourceCode: session.source))
+            }.buttonStyle(.borderedProminent).disabled(term.isEmpty || term.utf16.count > 512)
+            if term.utf16.count > 512 { Text("Select a shorter word or phrase within the passage for dictionary translation.").font(.lexiconLong(15)) }
+            ForEach(["Definitions","Synonyms","Pronunciation"],id: \.self) { action in
+                Button(action) { session.mode = action; limit = 12; status = "" }
+                    .buttonStyle(.bordered).disabled(term.isEmpty || term.utf16.count > 512)
             }
-            Button("Find word translations") {
-                vm.openChild(ChildPage(kind: .translationStudio, key: term))
-            }.buttonStyle(.borderedProminent).disabled(term.isEmpty)
-            Button("Definitions and synonyms") { lookup = true }.disabled(term.isEmpty)
-            if lookup {
-                let matches = vm.translationEntries(term)
-                if matches.isEmpty { Text("No exact offline dictionary entry for this selection.") }
-                ForEach(matches, id: \.id) { entry in
-                    Text(entry.word + " · " + entry.language).font(.lexiconDisplay(18))
-                    ForEach(Array(entry.definitions.enumerated()), id: \.offset) { _, definition in
-                        Text(definition).font(.lexiconLong(16))
+            Button("Explore passage meanings") {
+                persist()
+                vm.openChild(ChildPage(kind: .readingLibrary,key: term,index: 4,sourceCode: session.source))
+            }.buttonStyle(.bordered).disabled(term.isEmpty)
+            if !session.mode.isEmpty { results }
+            Text("Keep the discovery").font(.lexiconDisplay(22))
+            Button("Keep selection in Notes") {
+                var body = term
+                if let sourceName { body += "\n\nSource language: " + sourceName }
+                if !session.context.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    body += "\n\nContext supplied by reader:\n" + session.context
+                }
+                persist()
+                vm.addNote(category:.wordNote,title:String(term.prefix(72)),body:body)
+                if let item = vm.notes.first { vm.openChild(ChildPage(kind:.note,key:item.id)) }
+            }.buttonStyle(.bordered).disabled(term.isEmpty)
+            Button("Copy selection") { UIPasteboard.general.string = term; status = "Selection copied." }
+                .buttonStyle(.bordered).disabled(term.isEmpty)
+            if !status.isEmpty { Text(status).font(.lexiconBody(13)) }
+        }.foregroundStyle(p.foreground).tint(p.primary)
+            .onAppear {
+                guard !restored else { return }
+                if let stored = vm.companionSession(for:pageId) { session = stored; contextOpen = !stored.context.isEmpty }
+                restored = true
+            }
+            .onChange(of: session) { _ in if restored { persist() } }
+    }
+    private var manuscript: some View {
+        VStack(alignment: .leading,spacing: 8) {
+            Text("The selected passage").font(.lexiconDisplay(22))
+            if session.truncated { Text("Only the first 4,096 text units are present. Select a smaller excerpt in the source app for the remaining text.").font(.lexiconLong(15)) }
+            ScanManuscriptEditor(text: Binding(get: { session.text },set: change),selection: $session.selection,ink: UIColor(p.foreground))
+                .frame(minHeight: 145).accessibilityIdentifier("companion-input")
+            HStack {
+                Button("Paste") { if let value = UIPasteboard.general.string { change(value); session.selection = NSRange(location:0,length:0) } }
+                Spacer()
+                Button("Clear") { change(""); session.selection = NSRange(location:0,length:0) }.disabled(session.text.isEmpty)
+            }
+            if !chosen.isEmpty { Text("Working on: " + String(chosen.prefix(150)) + (chosen.count > 150 ? "…" : "")).font(.lexiconLong(14)) }
+            Menu {
+                Button("Not specified") { session.source = ""; session.mode = "" }
+                ForEach(languages) { item in Button(item.name) { session.source = item.code; session.mode = ""; limit = 12 } }
+            } label: {
+                HStack {
+                    Text("Source language · " + (sourceName ?? "Not specified")).font(.lexiconDisplay(17))
+                    Spacer(); Image(systemName:"chevron.down")
+                }.padding(10).frame(minHeight:44).background(p.background,in:RoundedRectangle(cornerRadius:9))
+            }
+            Button(contextOpen ? "Hide surrounding context" : "Add surrounding context") { contextOpen.toggle() }
+            if contextOpen {
+                Text("The source app supplies only the selected text. Add context yourself if needed; it is not used to guess a meaning.").font(.lexiconLong(14))
+                TextField("Optional surrounding passage",text:$session.context,axis:.vertical).lineLimit(2...5).textFieldStyle(.roundedBorder)
+                    .onChange(of:session.context) { value in if value.count > 4096 { session.context = String(value.prefix(4096)) } }
+            }
+        }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
+            .background(p.card,in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
+    }
+    private var results: some View {
+        let entries = exact
+        return VStack(alignment:.leading,spacing:9) {
+            Text(session.mode).font(.lexiconDisplay(23))
+            if entries.isEmpty { Text("No exact dictionary record for this selection and language. Try a shorter word or a different language.").font(.lexiconLong(15)) }
+            ForEach(Array(entries.prefix(limit))) { entry in
+                VStack(alignment:.leading,spacing:5) {
+                    Text(entry.word).font(.lexiconDisplay(23))
+                    Text(entry.language + " · " + entry.partOfSpeechLabel).font(.lexiconBody(12)).foregroundStyle(p.accent)
+                    if session.mode == "Definitions" {
+                        if entry.definitions.isEmpty { Text("No definition recorded.") }
+                        ForEach(Array(entry.definitions.enumerated()),id:\.offset) { _, definition in Text(definition).font(.lexiconLong(16)).textSelection(.enabled) }
+                    } else if session.mode == "Synonyms" {
+                        Text(entry.synonyms.isEmpty ? "No synonyms recorded." : entry.synonyms.joined(separator:", ")).font(.lexiconLong(16)).textSelection(.enabled)
+                    } else {
+                        Text(entry.phonetic.isEmpty ? "Phonetic notation not recorded." : entry.phonetic).font(.lexiconLong(16))
+                        Button("Speak this word") { vm.pronounce(entry.word,language:entry.language) }
                     }
-                    if !entry.synonyms.isEmpty { Text("Synonyms: " + entry.synonyms.joined(separator: ", ")) }
-                    Button("Pronounce") { vm.pronounce(entry.word, language: entry.language) }
-                }
+                    Button("Read complete dictionary entry") { persist(); vm.openWord(entry) }
+                }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
+                    .background(p.card,in:RoundedRectangle(cornerRadius:12))
+                    .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
             }
-            Button("Save selection as a note") {
-                vm.addNote(category: .wordNote, title: String(term.prefix(72)), body: term)
-                if let note = vm.notes.first { vm.openChild(ChildPage(kind: .note, key: note.id)) }
-            }.disabled(term.isEmpty)
+            if entries.count > limit { Button("More dictionary entries") { limit += 12 } }
         }
     }
+    private func change(_ text: String) {
+        let bounded = String(text.prefix(4096))
+        session.truncated = bounded.count < text.count
+        session.text = bounded; session.mode = ""; status = ""; limit = 12
+    }
+    private func persist() { vm.rememberCompanionSession(session,for:pageId) }
 }
-
 
 /// The paired leaves stay selectable and reflow vertically on small screens.
 struct TranslationResultForm: View {
