@@ -5,7 +5,7 @@
   "actual_agent_sessions": 0,
   "verified_native_pages": 0,
   "blocker": "No authorized local coding-agent executable or API session in this runtime; local GitHub DNS unavailable",
-  "source_implemented_through": 29,
-  "next_page": 30,
-  "baseline": "9dcc31e50ad0186f003c9d47f2e5ab98155a9e9f"
+  "source_implemented_through": 41,
+  "next_page": 42,
+  "baseline": "b0970423bfc32d928757030a9727e07c6b413fac"
 }
