@@ -469,7 +469,7 @@ object LexiconData {
     val idiomsAndPhrases: List<IdiomPhrase> = listOf(
         IdiomPhrase("ip1", "A breath of fresh air", "Someone or something refreshingly new and peaceful.", "The village bookshop was a breath of fresh air.", "Idiom"),
         IdiomPhrase("ip2", "Turn over a new leaf", "Begin anew with fresh resolve, like opening a clean page.", "With autumn arriving, he turned over a new leaf in his studies.", "Idiom"),
-        IdiomPhrase("ip3", "Through thick and thin", "Originally 'through thicket and thin wood' along English forest paths.", "Old friends walk beside us through thick and thin.", "Phrase"),
+        IdiomPhrase("ip3", "Through thick and thin", "Remaining loyal or persevering in both easy and difficult circumstances.", "Old friends walk beside us through thick and thin.", "Phrase"),
         IdiomPhrase("ip4", "Halcyon days", "A period of calm, golden tranquility remembered fondly.", "Those meadow summers remain our halcyon days.", "Phrase"),
     )
 

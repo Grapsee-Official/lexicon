@@ -453,10 +453,32 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     } }
                 } else if (idiom == null) item { ChildParagraph("This phrase is unavailable.", ink) }
                 else {
-                    item { ChildParagraph(idiom.kind + " · English", ink) }
-                    item { row("Hear this phrase", null, false) { vm.pronounce(idiom.phrase) } }
-                    item { row("Meaning", idiom.meaning, true) { vm.openChild(ChildPage(ChildKind.IDIOM_PASSAGE, idiom.id, 0)) } }
-                    item { row("Usage example", idiom.example, true) { vm.openChild(ChildPage(ChildKind.IDIOM_PASSAGE, idiom.id, 1)) } }
+                    item {
+                        Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("AN EXPRESSION FROM THE LIBRARY",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp)
+                            Text(idiom.phrase,color = ink,fontFamily = DisplayFontFamily,fontSize = 30.sp)
+                            ChildParagraph(idiom.kind + " · English",ink)
+                            Text("What it means",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                            ChildParagraph(idiom.meaning,ink)
+                            Text("In a sentence",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                            ChildParagraph(idiom.example,ink)
+                            Button(onClick = { vm.pronounce(idiom.phrase) },modifier = Modifier.fillMaxWidth()) { Text("Hear the expression") }
+                            OutlinedButton(onClick = { vm.pronounce(idiom.phrase,"English",true) },modifier = Modifier.fillMaxWidth()) { Text("Hear slowly") }
+                            ChildParagraph("Literal readings, historical origins and cross-language equivalents are not recorded for this entry. Do not infer an idiom's meaning by translating its words individually.",ink)
+                        }
+                    }
+                    item { row("Study the meaning",null,true) { vm.openChild(ChildPage(ChildKind.IDIOM_PASSAGE,idiom.id,0)) } }
+                    item { row("Study the usage example",null,true) { vm.openChild(ChildPage(ChildKind.IDIOM_PASSAGE,idiom.id,1)) } }
+                    item { row("Explore the words in context","Dictionary senses, not a new interpretation",true) { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,idiom.example,4,sourceCode = "en")) } }
+                    item { row("Keep the expression in Notes",null,true) {
+                        vm.addNote(NoteCategory.WORD_NOTE,idiom.phrase,idiom.meaning + "\n\n" + idiom.example)
+                        vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+                    } }
+                    item { row("Copy expression",null,false) { clipboard.setText(AnnotatedString(idiom.phrase)) } }
+                    item { ChildParagraph("Other expressions in the collection",accent) }
+                    LexiconData.idiomsAndPhrases.filter { it.id != idiom.id && it.kind == idiom.kind }.forEach { related -> item {
+                        row(related.phrase,"Same catalogue category, not necessarily equivalent",true) { vm.openChild(ChildPage(ChildKind.IDIOM,related.id)) }
+                    } }
                 }
             }
             ChildKind.IDIOM_PASSAGE -> {

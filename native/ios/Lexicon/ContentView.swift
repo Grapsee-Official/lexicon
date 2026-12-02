@@ -631,10 +631,28 @@ private struct ChildReadingScreen: View {
     }
     @ViewBuilder private var idiomContent: some View {
         if let idiom {
+            Text("AN EXPRESSION FROM THE LIBRARY").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+            Text(idiom.phrase).font(.lexiconDisplay(30))
             paragraph(idiom.kind + " · English")
-            link("Hear this phrase", trailing: false) { vm.pronounce(idiom.phrase) }
-            link("Meaning", idiom.meaning) { vm.openChild(ChildPage(kind: .idiomPassage, key: idiom.id, index: 0)) }
-            link("Usage example", idiom.example) { vm.openChild(ChildPage(kind: .idiomPassage, key: idiom.id, index: 1)) }
+            Text("What it means").font(.lexiconDisplay(22))
+            paragraph(idiom.meaning)
+            Text("In a sentence").font(.lexiconDisplay(22))
+            paragraph(idiom.example)
+            Button("Hear the expression") { vm.pronounce(idiom.phrase) }.buttonStyle(.borderedProminent)
+            Button("Hear slowly") { vm.pronounce(idiom.phrase,language:"English",slow:true) }.buttonStyle(.bordered)
+            paragraph("Literal readings, historical origins and cross-language equivalents are not recorded for this entry. Do not infer an idiom's meaning by translating its words individually.")
+            link("Study the meaning") { vm.openChild(ChildPage(kind:.idiomPassage,key:idiom.id,index:0)) }
+            link("Study the usage example") { vm.openChild(ChildPage(kind:.idiomPassage,key:idiom.id,index:1)) }
+            link("Explore the words in context","Dictionary senses, not a new interpretation") { vm.openChild(ChildPage(kind:.readingLibrary,key:idiom.example,index:4,sourceCode:"en")) }
+            link("Keep the expression in Notes") {
+                vm.addNote(category:.wordNote,title:idiom.phrase,body:idiom.meaning + "\n\n" + idiom.example)
+                if let created = vm.notes.first { vm.openChild(ChildPage(kind:.note,key:created.id)) }
+            }
+            link("Copy expression",trailing:false) { UIPasteboard.general.string = idiom.phrase }
+            Text("Other expressions in the collection").font(.lexiconDisplay(22))
+            ForEach(LexiconData.idiomsAndPhrases.filter { $0.id != idiom.id && $0.kind == idiom.kind }) { related in
+                link(related.phrase,"Same catalogue category, not necessarily equivalent") { vm.openChild(ChildPage(kind:.idiom,key:related.id)) }
+            }
         } else { paragraph("This phrase is unavailable.") }
     }
     @ViewBuilder private var idiomPassageContent: some View {

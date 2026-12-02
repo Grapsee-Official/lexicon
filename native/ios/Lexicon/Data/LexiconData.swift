@@ -440,7 +440,7 @@ enum LexiconData {
     static let idiomsAndPhrases: [IdiomPhrase] = [
         IdiomPhrase(id: "ip1", phrase: "A breath of fresh air", meaning: "Someone or something refreshingly new and peaceful.", example: "The village bookshop was a breath of fresh air.", kind: "Idiom"),
         IdiomPhrase(id: "ip2", phrase: "Turn over a new leaf", meaning: "Begin anew with fresh resolve, like opening a clean page.", example: "With autumn arriving, he turned over a new leaf in his studies.", kind: "Idiom"),
-        IdiomPhrase(id: "ip3", phrase: "Through thick and thin", meaning: "Originally 'through thicket and thin wood' along English forest paths.", example: "Old friends walk beside us through thick and thin.", kind: "Phrase"),
+        IdiomPhrase(id: "ip3", phrase: "Through thick and thin", meaning: "Remaining loyal or persevering in both easy and difficult circumstances.", example: "Old friends walk beside us through thick and thin.", kind: "Phrase"),
         IdiomPhrase(id: "ip4", phrase: "Halcyon days", meaning: "A period of calm, golden tranquility remembered fondly.", example: "Those meadow summers remain our halcyon days.", kind: "Phrase"),
     ]
 
