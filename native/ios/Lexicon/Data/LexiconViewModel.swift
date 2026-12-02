@@ -7,6 +7,16 @@ import Foundation
 import SwiftUI
 import AVFoundation
 
+struct ChildReadingFilters: Equatable {
+    var languageQuery = ""
+    var atlasFilter = "All languages"
+    var offlineAvailabilityFilter = "All languages"
+    var familyFilter = "All families"
+    var relationshipQuery = ""
+    var relationshipFilter = "All relationships"
+    var usageQuery = ""
+}
+
 @MainActor
 final class LexiconViewModel: ObservableObject {
 
@@ -35,6 +45,7 @@ final class LexiconViewModel: ObservableObject {
     private var readingHistory: [ReadingContext] = []
     @Published var childPage: ChildPage? = nil
     @Published private(set) var pageId = UUID()
+    private var childFilters: [UUID: ChildReadingFilters] = [:]
     private var readingAnchors: [UUID: String] = [:]
     private var studioSessions: [UUID: StudioSession] = [:]
     private var companionSessions: [UUID: CompanionSession] = [:]
@@ -304,6 +315,7 @@ final class LexiconViewModel: ObservableObject {
         routeHistory = []
         readingHistory = []
         readingAnchors.removeAll()
+        childFilters.removeAll()
         studioSessions.removeAll()
         companionSessions.removeAll()
         writingDraftSessions.removeAll()
@@ -394,6 +406,7 @@ final class LexiconViewModel: ObservableObject {
         if !routeHistory.isEmpty { routeHistory.removeLast() }
         let reading = readingHistory.popLast()
         readingAnchors.removeValue(forKey: pageId)
+        childFilters.removeValue(forKey: pageId)
         studioSessions.removeValue(forKey: pageId)
         companionSessions.removeValue(forKey: pageId)
         writingDraftSessions.removeValue(forKey: pageId)
@@ -436,6 +449,7 @@ final class LexiconViewModel: ObservableObject {
         routeHistory = []
         readingHistory = []
         readingAnchors.removeAll()
+        childFilters.removeAll()
         studioSessions.removeAll()
         companionSessions.removeAll()
         writingDraftSessions.removeAll()
@@ -459,6 +473,12 @@ final class LexiconViewModel: ObservableObject {
     func rememberStudioSession(_ session: StudioSession, for id: UUID) {
         guard id == pageId || readingHistory.contains(where: { $0.pageId == id }) else { return }
         studioSessions[id] = session
+    }
+
+    func childReadingFilters(for id: UUID) -> ChildReadingFilters { childFilters[id] ?? ChildReadingFilters() }
+
+    func rememberChildReadingFilters(_ filters: ChildReadingFilters, for id: UUID) {
+        childFilters[id] = filters
     }
 
     func readingAnchor(for id: UUID) -> String? { readingAnchors[id] }

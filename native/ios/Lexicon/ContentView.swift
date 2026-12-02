@@ -302,18 +302,12 @@ struct ContentView: View {
 private struct ChildReadingScreen: View {
     let page: ChildPage
     let pageId: UUID
+    @State private var filters = ChildReadingFilters()
     @State private var didRestoreAnchor = false
     @EnvironmentObject private var vm: LexiconViewModel
     @Environment(\.colorScheme) private var scheme
     @State private var confirmation: String? = nil
     @State private var removeWordId = ""
-    @State private var languageQuery = ""
-    @State private var atlasFilter = "All languages"
-    @State private var offlineAvailabilityFilter = "All languages"
-    @State private var familyFilter = "All families"
-    @State private var relationshipQuery = ""
-    @State private var relationshipFilter = "All relationships"
-    @State private var usageQuery = ""
     private var p: LexiconPalette { lexiconPalette(scheme) }
     private var word: WordEntry { vm.detailWord }
     private var note: NoteItem? { vm.notes.first { $0.id == page.key } }
@@ -564,11 +558,15 @@ private struct ChildReadingScreen: View {
         .coordinateSpace(name: "child-reading-scroll")
         .onAppear {
             guard !didRestoreAnchor else { return }
+            filters = vm.childReadingFilters(for: pageId)
             let saved = vm.readingAnchor(for: pageId)
             DispatchQueue.main.async {
                 if let saved { proxy.scrollTo(saved, anchor: .top) }
                 didRestoreAnchor = true
             }
+        }
+        .onChange(of: filters) { value in
+            if vm.pageId == pageId { vm.rememberChildReadingFilters(value, for: pageId) }
         }
         .onPreferenceChange(ChildReadingAnchorKey.self) { positions in
             guard didRestoreAnchor else { return }
@@ -787,13 +785,13 @@ private struct ChildReadingScreen: View {
         paragraph(word.language + " · " + word.partOfSpeechLabel)
         if let definition = word.definitions.first { paragraph(definition) }
         paragraph("Follow the recorded relationships outward from this entry. Related words need not be interchangeable.")
-        TextField("Find a related word",text:$relationshipQuery).textFieldStyle(.roundedBorder)
-        Picker("Relationship",selection:$relationshipFilter) {
+        TextField("Find a related word",text:$filters.relationshipQuery).textFieldStyle(.roundedBorder)
+        Picker("Relationship",selection:$filters.relationshipFilter) {
             ForEach(["All relationships"] + groups.map { $0.0 },id:\.self) { Text($0).tag($0) }
         }.pickerStyle(.menu)
         ForEach(Array(groups.enumerated()),id:\.offset) { _,group in
-            if relationshipFilter == "All relationships" || relationshipFilter == group.0 {
-                let terms = group.1.enumerated().filter { pair in !group.1.prefix(pair.offset).contains(pair.element) && (relationshipQuery.isEmpty || pair.element.localizedCaseInsensitiveContains(relationshipQuery)) }.map { $0.element }
+            if filters.relationshipFilter == "All relationships" || filters.relationshipFilter == group.0 {
+                let terms = group.1.enumerated().filter { pair in !group.1.prefix(pair.offset).contains(pair.element) && (filters.relationshipQuery.isEmpty || pair.element.localizedCaseInsensitiveContains(filters.relationshipQuery)) }.map { $0.element }
                 Text(group.0 + " · " + String(terms.count)).font(.lexiconDisplay(22))
                 if terms.isEmpty { paragraph("No matching recorded terms.") }
                 ForEach(Array(terms.prefix(100)),id:\.self) { term in
@@ -854,9 +852,9 @@ private struct ChildReadingScreen: View {
         paragraph(word.language + " · " + word.partOfSpeechLabel)
         ForEach(Array(word.definitions.enumerated()),id:\.offset) { _,definition in paragraph(definition) }
         paragraph("Observe the recorded examples and compare their vocabulary and sentence structure. Register and grammatical patterns are not automatically classified.")
-        TextField("Find a phrase in the examples",text:$usageQuery).textFieldStyle(.roundedBorder)
+        TextField("Find a phrase in the examples",text:$filters.usageQuery).textFieldStyle(.roundedBorder)
         let examples = word.examples.enumerated().filter { pair in
-            !word.examples.prefix(pair.offset).contains(pair.element) && (usageQuery.isEmpty || pair.element.localizedCaseInsensitiveContains(usageQuery))
+            !word.examples.prefix(pair.offset).contains(pair.element) && (filters.usageQuery.isEmpty || pair.element.localizedCaseInsensitiveContains(filters.usageQuery))
         }.map { $0.element }
         Text("\(examples.count) matching recorded examples").font(.lexiconBody(13)).foregroundStyle(p.accent)
         if examples.isEmpty { paragraph("No recorded examples match. Try clearing the search.") }
@@ -1051,13 +1049,13 @@ private struct ChildReadingScreen: View {
         Button("Recheck bundled resources") { vm.recheckBundledCatalog() }.buttonStyle(.borderedProminent).disabled(vm.catalogLoading)
         Text("Acquisition and updates").font(.lexiconDisplay(23))
         paragraph("No remote pack source or transfer queue is configured. The shared catalog arrives with the app; no independent download, pause, cancellation or removal is offered.")
-        TextField("Find a language volume",text:$languageQuery).textFieldStyle(.roundedBorder)
-        Picker("Show",selection:$offlineAvailabilityFilter) { ForEach(["All languages","Catalog installed","Starter only","Not available"],id:\.self) { Text($0).tag($0) } }.pickerStyle(.menu)
-        let query = languageQuery.trimmingCharacters(in:.whitespacesAndNewlines)
+        TextField("Find a language volume",text:$filters.languageQuery).textFieldStyle(.roundedBorder)
+        Picker("Show",selection:$filters.offlineAvailabilityFilter) { ForEach(["All languages","Catalog installed","Starter only","Not available"],id:\.self) { Text($0).tag($0) } }.pickerStyle(.menu)
+        let query = filters.languageQuery.trimmingCharacters(in:.whitespacesAndNewlines)
         let visible = names.filter { pair in
             let status = installed[pair.0] != nil ? "Catalog installed" : (pair.0 == "en" || starter[pair.0] != nil ? "Starter only" : "Not available")
             return (query.isEmpty || pair.0.localizedCaseInsensitiveContains(query) || pair.1.localizedCaseInsensitiveContains(query)) &&
-                (offlineAvailabilityFilter == "All languages" || offlineAvailabilityFilter == status)
+                (filters.offlineAvailabilityFilter == "All languages" || filters.offlineAvailabilityFilter == status)
         }
         if visible.isEmpty { paragraph("No matching volumes.") }
         ForEach(Array(visible.enumerated()),id:\.offset) { _,pair in
@@ -1071,18 +1069,18 @@ private struct ChildReadingScreen: View {
         let starter = Dictionary(grouping:entries,by:{ $0.1.code })
         let all = (vm.catalogInfo?.languages.map { ($0.code,$0.name) } ?? []) + [("en","English")] + LexiconData.thirtySixLanguages.map { ($0.1,$0.0) } + entries.map { ($0.1.code,$0.1.language) }
         let names = all.enumerated().filter { pair in !all.prefix(pair.offset).contains { $0.0 == pair.element.0 } }.map { $0.element }.sorted { $0.1 < $1.1 }
-        let query = languageQuery.trimmingCharacters(in:.whitespacesAndNewlines)
+        let query = filters.languageQuery.trimmingCharacters(in:.whitespacesAndNewlines)
         Text("THE SCHOLAR'S ATLAS").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
         paragraph("Explore the languages of the world, one volume at a time. The atlas includes planned languages as well as resources present on this device.")
         paragraph(vm.catalogLoading ? "Checking bundled dictionary…" : "\(installed.count) catalog languages · \(names.count) atlas entries")
         link("Language pair manager","Choose preferred directions") { vm.openChild(ChildPage(kind:.languages,index:1)) }
         link("Offline library","Inspect bundled dictionary resources") { vm.openChild(ChildPage(kind:.languages,index:2)) }
         link("Phrases and idioms","Browse recorded English expressions") { vm.openChild(ChildPage(kind:.idiom)) }
-        TextField("Find a language",text:$languageQuery).textFieldStyle(.roundedBorder)
-        Picker("Availability",selection:$atlasFilter) {
+        TextField("Find a language",text:$filters.languageQuery).textFieldStyle(.roundedBorder)
+        Picker("Availability",selection:$filters.atlasFilter) {
             ForEach(["All languages","Catalog installed","Starter only","Not available"],id:\.self) { Text($0).tag($0) }
         }.pickerStyle(.menu)
-        Picker("Language family",selection:$familyFilter) {
+        Picker("Language family",selection:$filters.familyFilter) {
             ForEach(["All families"] + Set(names.map { atlasFamily($0.0) }).sorted(),id:\.self) { Text($0).tag($0) }
         }.pickerStyle(.menu)
         let visible = names.filter { pair in
@@ -1090,7 +1088,7 @@ private struct ChildReadingScreen: View {
             let native = Locale(identifier:code).localizedString(forLanguageCode:code) ?? code
             let availability = installed[code] != nil ? "Catalog installed" : (code == "en" || starter[code] != nil ? "Starter only" : "Not available")
             return (query.isEmpty || [pair.1,code,native,atlasFamily(code),atlasScript(code)].contains { $0.localizedCaseInsensitiveContains(query) }) &&
-                (atlasFilter == "All languages" || atlasFilter == availability) && (familyFilter == "All families" || familyFilter == atlasFamily(code))
+                (filters.atlasFilter == "All languages" || filters.atlasFilter == availability) && (filters.familyFilter == "All families" || filters.familyFilter == atlasFamily(code))
         }
         if visible.isEmpty { paragraph("No languages match these filters.") }
         ForEach(Array(visible.enumerated()),id:\.offset) { _,pair in
