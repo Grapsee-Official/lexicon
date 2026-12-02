@@ -267,6 +267,8 @@ final class LexiconViewModel: ObservableObject {
             self.catalog = opened
             self.catalogInfo = opened?.info
             self.importedCatalogPresent = OfflineCatalog.hasImported()
+            self.catalogAcquisitionStatus = self.importedCatalogPresent && opened?.info.imported != true
+                ? "The imported catalogue could not be verified. Bundled or starter resources are active; the imported files are retained." : ""
             self.catalogLoading = false
         }
     }
@@ -288,9 +290,10 @@ final class LexiconViewModel: ObservableObject {
                 catalog = opened
                 catalogInfo = opened.info
                 importedCatalogPresent = true
+                catalogAcquisitionStatus = "Local catalogue installed. Cleaning former copies…"
+                await Task.detached(priority:.utility) { OfflineCatalog.pruneImported() }.value
                 catalogAcquisitionStatus = "Local catalogue installed."
                 catalogLoading = false
-                await Task.detached(priority:.utility) { OfflineCatalog.pruneImported() }.value
             } else {
                 catalogLoading = false
                 catalogAcquisitionStatus = "Installation failed. Check the staged files, coverage, checksum and free storage. Your existing dictionary is unchanged."
@@ -316,9 +319,10 @@ final class LexiconViewModel: ObservableObject {
                 catalog = result.1
                 catalogInfo = result.1?.info
                 importedCatalogPresent = false
+                catalogAcquisitionStatus = "Removing former copies…"
+                await Task.detached(priority:.utility) { OfflineCatalog.pruneImported() }.value
                 catalogAcquisitionStatus = result.1 == nil ? "Imported catalogue removed. Starter resources remain." : "Bundled catalogue restored."
                 catalogLoading = false
-                await Task.detached(priority:.utility) { OfflineCatalog.pruneImported() }.value
             } else {
                 catalogLoading = false
                 catalogAcquisitionStatus = "Unable to restore bundled resources."

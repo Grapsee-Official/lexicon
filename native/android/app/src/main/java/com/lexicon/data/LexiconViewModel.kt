@@ -230,7 +230,8 @@ class LexiconViewModel : ViewModel() {
                     catalog?.close()
                     catalog = opened
                     published = true
-                    _uiState.update { it.copy(catalogInfo = opened?.info, catalogLoading = false, importedCatalogPresent = localPresent) }
+                    _uiState.update { it.copy(catalogInfo = opened?.info, catalogLoading = false, importedCatalogPresent = localPresent,
+                        catalogAcquisitionStatus = if(localPresent && opened?.info?.imported != true) "The imported catalogue could not be verified. Bundled or starter resources are active; the imported files are retained." else "") }
                 }
             } finally {
                 if (!published) opened?.close()
@@ -248,8 +249,9 @@ class LexiconViewModel : ViewModel() {
             if (opened != null) {
                 catalog?.close()
                 catalog = opened
-                _uiState.update { it.copy(catalogInfo = opened.info, catalogLoading = false, importedCatalogPresent = true,catalogAcquisitionStatus = "Local catalogue installed.") }
-                withContext(Dispatchers.IO) { OfflineCatalog.pruneImported(app) }
+                _uiState.update { it.copy(catalogInfo = opened.info, importedCatalogPresent = true,catalogAcquisitionStatus = "Local catalogue installed. Cleaning former copies…") }
+                try { withContext(Dispatchers.IO) { OfflineCatalog.pruneImported(app) } }
+                finally { _uiState.update { it.copy(catalogLoading = false,catalogAcquisitionStatus = "Local catalogue installed.") } }
             } else {
                 _uiState.update { it.copy(catalogLoading = false,catalogAcquisitionStatus = "Installation failed. Check the staged files, coverage, checksum and free storage. Your existing dictionary is unchanged.") }
             }
@@ -267,9 +269,10 @@ class LexiconViewModel : ViewModel() {
             if (result.isSuccess) {
                 catalog?.close()
                 catalog = result.getOrNull()
-                _uiState.update { it.copy(catalogInfo = catalog?.info,catalogLoading = false,importedCatalogPresent = false,
-                    catalogAcquisitionStatus = if (catalog != null) "Bundled catalogue restored." else "Imported catalogue removed. Starter resources remain.") }
-                withContext(Dispatchers.IO) { OfflineCatalog.pruneImported(app) }
+                _uiState.update { it.copy(catalogInfo = catalog?.info,importedCatalogPresent = false,catalogAcquisitionStatus = "Removing former copies…") }
+                try { withContext(Dispatchers.IO) { OfflineCatalog.pruneImported(app) } }
+                finally { _uiState.update { it.copy(catalogLoading = false,
+                    catalogAcquisitionStatus = if (catalog != null) "Bundled catalogue restored." else "Imported catalogue removed. Starter resources remain.") } }
             } else _uiState.update { it.copy(catalogLoading = false,catalogAcquisitionStatus = "Unable to restore bundled resources.") }
         }
     }

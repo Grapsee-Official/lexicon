@@ -108,7 +108,7 @@ final class OfflineCatalog: @unchecked Sendable {
                   query(db,"PRAGMA quick_check(1)",[]) { text($0,0) } == ["ok"],
                   count("words") == Int64(manifest.wordCount), count("translations") == Int64(manifest.translationCount),
                   count("word_lookup") == Int64(manifest.wordCount),count("catalog_word_languages") == Int64(manifest.wordCount),
-                  query(db,"PRAGMA foreign_key_check",[]) { text($0,0) }.isEmpty else { sqlite3_close(db);return nil }
+                  hasNoForeignKeyViolations(db) else { sqlite3_close(db);return nil }
         }
         let metadataRows = query(db, "SELECT key,value FROM catalog_metadata LIMIT 65", []) { (text($0, 0), text($0, 1)) }
         guard metadataRows.count <= 64,Set(metadataRows.map { $0.0 }).count == metadataRows.count else { sqlite3_close(db);return nil }
@@ -155,7 +155,7 @@ final class OfflineCatalog: @unchecked Sendable {
     }
     static func hasImported() -> Bool {
         guard let root = try? importedRoot() else { return false }
-        return activeId(root) != nil
+        return activeId(root) != nil || FileManager.default.fileExists(atPath:root.appendingPathComponent("active").path)
     }
     private static func boundedManifest(_ url: URL) throws -> Data {
         let handle = try FileHandle(forReadingFrom:url)
@@ -236,11 +236,22 @@ final class OfflineCatalog: @unchecked Sendable {
     static func pruneImported() {
         guard let root = try? importedRoot(),let children = try? FileManager.default.contentsOfDirectory(at:root,includingPropertiesForKeys:[.isDirectoryKey]) else { return }
         let active = activeId(root)
+        if active == nil && FileManager.default.fileExists(atPath:root.appendingPathComponent("active").path) { return }
         for child in children where UUID(uuidString:child.lastPathComponent) != nil && child.lastPathComponent != active {
             try? FileManager.default.removeItem(at:child)
         }
     }
 
+    private static func hasNoForeignKeyViolations(_ db: OpaquePointer) -> Bool {
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db,"PRAGMA foreign_key_check",-1,&statement,nil)==SQLITE_OK,let prepared=statement else {
+            if let statement {sqlite3_finalize(statement)}
+            return false
+        }
+        defer {sqlite3_finalize(prepared)}
+        // SQLITE_ROW is a violation, any error is a failed check, only DONE succeeds.
+        return sqlite3_step(prepared)==SQLITE_DONE
+    }
     private static func text(_ statement: OpaquePointer, _ index: Int32) -> String {
         guard let value = sqlite3_column_text(statement, index) else { return "" }
         return String(cString: value)

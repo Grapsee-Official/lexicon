@@ -93,15 +93,18 @@ internal class OfflineCatalog private constructor(private val db: SQLiteDatabase
         private fun pointer(root: File) = AtomicFile(File(root, "active"))
         private fun activeId(root: File): String? = runCatching {
             pointer(root).openRead().use { stream ->
-                val bytes = ByteArray(40)
-                val n = stream.read(bytes)
-                require(n == 36 && stream.read() == -1)
-                String(bytes,0,n,Charsets.UTF_8).also {
+                val bytes = ByteArray(36)
+                java.io.DataInputStream(stream).readFully(bytes)
+                require(stream.read() == -1)
+                String(bytes,Charsets.UTF_8).also {
                     require(it.matches(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")))
                 }
             }
         }.getOrNull()
-        fun hasImported(context: Context): Boolean = activeId(importedRoot(context)) != null
+        fun hasImported(context: Context): Boolean {
+            val root = importedRoot(context)
+            return activeId(root) != null || File(root,"active").exists() || File(root,"active.bak").exists()
+        }
 
         private fun boundedManifest(input: java.io.InputStream): ByteArray = input.use { stream ->
             val out = java.io.ByteArrayOutputStream()
@@ -228,10 +231,15 @@ internal class OfflineCatalog private constructor(private val db: SQLiteDatabase
         fun pruneImported(context: Context) {
             val root = importedRoot(context)
             val active = activeId(root)
+            // A damaged pointer must not cause a sweep of potentially recoverable databases.
+            if (active == null && hasImported(context)) return
             root.listFiles()?.filter { it.isDirectory && it.name.matches(Regex("[0-9a-f-]{36}")) && it.name != active }
                 ?.forEach { it.deleteRecursively() }
         }
-        fun forgetImported(context: Context) { pointer(importedRoot(context)).delete() }
+        fun forgetImported(context: Context) {
+            pointer(importedRoot(context)).delete()
+            check(!hasImported(context)) { "The imported catalogue pointer could not be removed" }
+        }
 
         private fun readInfo(database: SQLiteDatabase, manifest: JSONObject): CatalogInfo {
             val metadata = mutableMapOf<String, String>()
