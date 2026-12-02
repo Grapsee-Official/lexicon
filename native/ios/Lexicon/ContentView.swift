@@ -759,8 +759,33 @@ private struct ChildReadingScreen: View {
     }
 
     @ViewBuilder private var wordEtymologyContents: some View {
+        Text("THROUGH THE CENTURIES").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
+        Text(word.word).font(.lexiconDisplay(32))
+        paragraph(word.language + " · " + word.partOfSpeechLabel)
+        Text("The recorded origin").font(.lexiconDisplay(23))
         paragraph(word.etymology.isEmpty ? "No origin is recorded for this entry." : word.etymology)
-        if !sources.isEmpty { link("Word sources") { vm.openChild(ChildPage(kind: .sources), word: word) } }
+        Text("Historical record").font(.lexiconDisplay(22))
+        if !word.originPeriod.isEmpty && !word.etymology.isEmpty {
+            paragraph("Catalogue period: " + word.originPeriod + ". This is the entry's recorded period, not a separately verified earliest attestation.")
+        } else { paragraph("No separate dated historical milestone is recorded.") }
+        paragraph("Language transitions are preserved in the original etymology text. Lexora does not infer dates or split a prose account into unverified milestones.")
+        if !word.etymology.isEmpty {
+            Button("Copy origin account") { UIPasteboard.general.string = word.etymology }
+            Button("Keep origin in Notes") {
+                vm.addNote(category:.wordNote,title:word.word + " — Etymology",body:word.etymology)
+                if let note = vm.notes.first { vm.openChild(ChildPage(kind:.note,key:note.id)) }
+            }.buttonStyle(.bordered)
+        }
+        let roots = LexiconData.morphemeRoots.filter { root in root.derivatives.contains { $0.caseInsensitiveCompare(word.word) == .orderedSame } }
+        if !roots.isEmpty {
+            Text("Recorded root notebook connections").font(.lexiconDisplay(22))
+            ForEach(roots,id:\.root) { root in
+                link(root.root,root.meaning + " · " + root.origin) { vm.openChild(ChildPage(kind:.wordActions,index:2),word:word) }
+            }
+        }
+        if !sources.isEmpty { link("Word sources","Attribution for the original entry") { vm.openChild(ChildPage(kind:.sources),word:word) } }
+        else { paragraph("No separate source record is available.") }
+        link("Word relationships") { vm.openChild(ChildPage(kind:.wordActions,index:3),word:word) }
     }
 
     @ViewBuilder private var wordUsageContents: some View {

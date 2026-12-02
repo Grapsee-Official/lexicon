@@ -564,8 +564,34 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 item { ChildParagraph("Intensity, register and semantic distance are not scored unless supplied by the dictionary. Compare the definitions before substituting a word.",ink) }
                 item { row("Return to word profile",word.word,true) { vm.openWord(word) } }
             } else if (page.index == 4) {
-                item { ChildParagraph(word.etymology.ifBlank { "No origin is recorded for this entry." }, ink) }
-                if (sources.isNotEmpty()) item { row("Word sources", null, true) { vm.openChild(ChildPage(ChildKind.SOURCES), word) } }
+                item {
+                    Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("THROUGH THE CENTURIES",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
+                        Text(word.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 32.sp)
+                        ChildParagraph(word.language + " · " + word.partOfSpeechLabel,ink)
+                        Text("The recorded origin",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+                        ChildParagraph(word.etymology.ifBlank { "No origin is recorded for this entry." },ink)
+                        Text("Historical record",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+                        if (word.originPeriod.isNotBlank() && word.etymology.isNotBlank()) ChildParagraph("Catalogue period: " + word.originPeriod + ". This is the entry's recorded period, not a separately verified earliest attestation.",ink)
+                        else ChildParagraph("No separate dated historical milestone is recorded.",ink)
+                        ChildParagraph("Language transitions are preserved in the original etymology text. Lexora does not infer dates or split a prose account into unverified milestones.",ink)
+                        if (word.etymology.isNotBlank()) {
+                            TextButton(onClick = { clipboard.setText(AnnotatedString(word.etymology)) }) { Text("Copy origin account") }
+                            OutlinedButton(onClick = {
+                                vm.addNote(NoteCategory.WORD_NOTE,word.word + " — Etymology",word.etymology)
+                                vm.uiState.value.notes.firstOrNull()?.let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
+                            },modifier = Modifier.fillMaxWidth()) { Text("Keep origin in Notes") }
+                        }
+                    }
+                }
+                val roots = LexiconData.morphemeRoots.filter { root -> root.derivatives.any { it.equals(word.word,true) } }
+                if (roots.isNotEmpty()) {
+                    item { ChildParagraph("Recorded root notebook connections",accent) }
+                    roots.forEach { root -> item { row(root.root,root.meaning + " · " + root.origin,true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS,index = 2),word) } } }
+                }
+                if (sources.isNotEmpty()) item { row("Word sources","Attribution for the original entry",true) { vm.openChild(ChildPage(ChildKind.SOURCES),word) } }
+                else item { ChildParagraph("No separate source record is available.",ink) }
+                item { row("Word relationships",null,true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS,index = 3),word) } }
             } else if (page.index == 5) {
                 if (word.examples.isEmpty()) item { ChildParagraph("No usage examples are recorded for this entry.", ink) }
                 word.examples.forEach { example ->
