@@ -974,25 +974,56 @@ let settingsPageNames = [
 struct SettingsTools: View {
     @EnvironmentObject private var vm: LexiconViewModel
     @EnvironmentObject private var theme: LexiconThemeState
+    @Environment(\.dynamicTypeSize) private var typeSize
     let mode: Int
     @State private var confirm = false
     @State private var reminders = false
     @State private var updatingReminder = false
     @State private var message = ""
 
+    private var artwork: TranslationMotif {
+        switch mode {
+        case 1: return .readingWindow
+        case 2: return .conversation
+        case 3: return .bookshelf
+        case 4: return .archive
+        case 5: return .voice
+        case 6: return .reader
+        case 7: return .selection
+        case 8: return .boundVolume
+        default: return .writingDesk
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            TranslationWorkshopArtwork(motif: artwork)
             switch mode {
             case 0:
                 settingsGroup("Reading and language", pages: [1, 2, 7])
                 settingsGroup("On this device", pages: [3, 4, 5])
                 settingsGroup("Support", pages: [6, 8])
             case 1:
-                Picker("Theme", selection: $theme.theme) {
-                    Text("System").tag("system")
-                    Text("Daylight").tag("light")
-                    Text("Moonlight").tag("dark")
-                }.pickerStyle(.segmented)
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(["system", "light", "dark"], id: \.self) { option in
+                            let label = option == "system" ? "System" : option == "light" ? "Daylight" : "Moonlight"
+                            Button {
+                                theme.theme = option
+                            } label: {
+                                Label(label, systemImage: theme.theme == option ? "checkmark.circle.fill" : "circle")
+                                    .frame(minHeight: 44)
+                            }
+                            .accessibilityAddTraits(theme.theme == option ? .isSelected : [])
+                        }
+                    }
+                } else {
+                    Picker("Theme", selection: $theme.theme) {
+                        Text("System").tag("system")
+                        Text("Daylight").tag("light")
+                        Text("Moonlight").tag("dark")
+                    }.pickerStyle(.segmented)
+                }
                 Button("Reading typography") { open(.readingLibrary, 7) }
             case 2:
                 Button("Native language") { open(.onboarding, 1) }

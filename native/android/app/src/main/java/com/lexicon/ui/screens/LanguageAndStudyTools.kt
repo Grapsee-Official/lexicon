@@ -899,7 +899,20 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color) {
         else message = "Notifications are disabled in system settings."
     }
     fun navigate(kind: ChildKind, index: Int) { vm.openChild(ChildPage(kind, index = index)) }
+    val colors = androidx.compose.material3.MaterialTheme.colorScheme
+    val motif = when (mode) {
+        1 -> TranslationMotif.readingWindow
+        2 -> TranslationMotif.conversation
+        3 -> TranslationMotif.bookshelf
+        4 -> TranslationMotif.archive
+        5 -> TranslationMotif.voice
+        6 -> TranslationMotif.reader
+        7 -> TranslationMotif.selection
+        8 -> TranslationMotif.boundVolume
+        else -> TranslationMotif.writingDesk
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        TranslationWorkshopArtwork(motif, colors.primary, colors.surface)
         when (mode) {
             0 -> listOf("Reading and language" to listOf(1, 2, 7),
                 "On this device" to listOf(3, 4, 5), "Support" to listOf(6, 8)).forEach { (group, pages) ->
