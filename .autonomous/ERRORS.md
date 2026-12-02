@@ -6,3 +6,5 @@ Page 19–21 combined editing attempt did not commit: first attempt stopped at a
 Page 30 first source assembly stopped at JavaScript interpolation of Kotlin strings; rebuilt with concatenation and committed. Page 39 first source assembly stopped at an absent Swift state anchor; inspected actual source and committed the revised patch. No failed attempt updated main.
 
 Pages 42–46 source inspection found a missing Calendar import, ambiguous filtered-review availability label, and split Android rating/queue writes; corrected import/label and made Android review rating, activity and queue update atomic. iOS separate writes remain an interruption-consistency gap. No builds or device tests performed by request.
+
+Page 58 initial patch assembly failed before creating any tree due to a mismatched file index for Android native-preference migration; rebuilt with the correct file mapping and successfully advanced main.
