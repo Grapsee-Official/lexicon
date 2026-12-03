@@ -74,7 +74,7 @@ jobs:
           retention-days: 7
 
   corpus-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation'
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[no-corpus]')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -125,4 +125,22 @@ jobs:
         with:
           name: phase1-cpp-benchmark-and-unicode
           path: phase1-evidence/cpp/
+          retention-days: 7
+
+  translation-phase1:
+    if: github.ref == 'refs/heads/phase1/controlled-validation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Reproducible four-direction rule translation
+        run: python experiments/phase1/rule_translation.py --out phase1-evidence/translation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-rule-translation-and-human-review
+          path: phase1-evidence/translation/
           retention-days: 7
