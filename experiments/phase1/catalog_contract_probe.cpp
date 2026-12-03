@@ -17,9 +17,9 @@ int main(int argc, char** argv) {
   auto rows=sqlite3_column_int64(stmt,0);
   sqlite3_finalize(stmt); sqlite3_close(db);
   bool sidecars=std::filesystem::exists(dir/"lexicon.ht") && std::filesystem::exists(dir/"lexicon.dawg");
-  LexiconEngine engine;
+  lexicon::LexiconEngine engine;
   bool loaded=engine.load_database(dir.string());
-  LexiconEngine embedded;
+  lexicon::LexiconEngine embedded;
   bool control=embedded.load_database(":embedded:");
   std::cout<<"{\"sqlite_readonly_rows\":"<<rows<<",\"both_legacy_sidecars_present\":"<<(sidecars?"true":"false")<<",\"engine_load_catalog\":"<<(loaded?"true":"false")<<",\"embedded_control\":"<<(control?"true":"false")<<"}\n";
   // Nonzero is a diagnostic infrastructure failure; false catalog load is reported as incompatibility.
