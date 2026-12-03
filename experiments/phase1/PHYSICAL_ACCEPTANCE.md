@@ -4,7 +4,7 @@ Scope: isolated phase1/controlled-validation only. No merge, store release or Ph
 
 ## Android hardware
 - Confirm actual Moto G model, installed OS, RAM and supported ABI. Current minSdk=24 and arm64-v8a/x86_64 builds do not support a 32-bit-only handset. Mark incompatible hardware BLOCKED rather than pretending a different device satisfies this gate.
-- Download and extract real catalogue integration artifact from https://github.com/Grapsee-Official/lexicon/actions/runs/47161458332/artifacts/15753831750 . Use the directory containing catalog.json and lexicon.sqlite (SHA256 126a0b43520e1d6d9278504d04f32cd2ecadfb1f2ee65f15c1efffb9cb93ff0c). Preserve original archive and license/source records. Stage only instrumentation resources, never the production data bundle.
+- Download and extract real catalogue integration artifact from https://github.com/Grapsee-Official/lexicon/actions/runs/47196052237/artifacts/15770628224 . Use the directory containing catalog.json and lexicon.sqlite (SHA256 633455067c000eb70f4bbe8718e19985152d0b7b8f73849aca1858c08d9047ce). Preserve original archive and license/source records. Stage only instrumentation resources, never the production data bundle.
 - At the checkout root:
 ```sh
 python3 experiments/phase1/prepare_mobile_catalog.py --catalog /path/to/catalog --out native/android/app/src/androidTest/assets/phase1_catalog
@@ -52,3 +52,6 @@ Two independent bilingual reviewers per language pair should assess anonymized v
 | | | | | | | NOT RUN |
 
 No physical-device or independent human-review results have been recorded in this document.
+
+## Latest fixture and review evidence
+The rebuilt catalogue above preserves every entry, source and translation from the frozen sample; only legacy accent keys changed. Retrieve artifacts before the seven-day retention expires. For real-device run logs, include the exact installed code commit and catalogue hash, not just branch name. Independent offline Iberian candidate blinded reviewer packets are in https://github.com/Grapsee-Official/lexicon/actions/runs/47197027746/artifacts/15770647305 ; follow IBERIAN_REVIEW.md. Do not conflate candidate outputs with Lexora production translation. The five-language corpus review sample is in https://github.com/Grapsee-Official/lexicon/actions/runs/47195245786/artifacts/15769751633 . No scores have been supplied.
