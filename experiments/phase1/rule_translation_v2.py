@@ -125,7 +125,7 @@ def tokens(lang,frame):
 def rendered(lang,frame):
     seq=tokens(lang,frame)
     if seq is None:return None
-    text=" ".join(seq)
+    text=" ".join("I" if lang=="en" and token=="i" else token for token in seq)
     if lang=="bn":return nfc(text+("?" if frame.question else "।"))
     return nfc(("¿" if lang=="es" and frame.question else "")+text[0].upper()+text[1:]+("?" if frame.question else "."))
 
