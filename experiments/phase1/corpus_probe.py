@@ -28,7 +28,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "native/etl/scripts"))
 from etl_pipeline import run_pipeline, digest
 from stage_native_packs import build_catalog
-from wiktextract_records import pack_code
+from wiktextract_records import pack_code, iter_entries, clean_entry
+from package_native_catalog import validate_catalog
 import zstandard as zstd
 
 CODES = ("en", "bn", "ar", "zh", "th")
@@ -66,11 +67,13 @@ def acquire(raw, evidence):
     write_json(evidence / "upstream.json", metadata)
     return metadata
 
-def sample(raw, output, count, seed):
+def sample(raw, output, count, seed, arabic_count):
     # Uniform reservoir across the entire stream, not just first N records.
     reservoirs = {code: [] for code in CODES}
     counts = collections.Counter()
-    rng = random.Random(seed)
+    limits = {code: count for code in CODES}
+    limits['ar'] = arabic_count
+    rng = {code: random.Random(f'{seed}:{code}') for code in CODES}
     with gzip.open(raw, "rb") as stream:
         for number, line in enumerate(stream, 1):
             obj = json.loads(line)
@@ -81,11 +84,11 @@ def sample(raw, output, count, seed):
                 continue
             counts[code] += 1
             buf = reservoirs[code]
-            if len(buf) < count:
+            if len(buf) < limits[code]:
                 buf.append(line)
             else:
-                pos = rng.randrange(counts[code])
-                if pos < count:
+                pos = rng[code].randrange(counts[code])
+                if pos < limits[code]:
                     buf[pos] = line
             if number % 1000000 == 0:
                 print("sample stream", number, dict(counts), flush=True)
@@ -94,7 +97,7 @@ def sample(raw, output, count, seed):
             for line in reservoirs[code]:
                 out.write(line.rstrip(b"\r\n") + b"\n")
     return {"method": "uniform record reservoir per language over complete source stream",
-            "seed": seed, "source_records": dict(counts),
+            "seed": seed, "target_records": limits, "source_records": dict(counts),
             "sampled_records": {code: len(reservoirs[code]) for code in CODES},
             "raw_senses": {code: sum(len(json.loads(row).get("senses", [])) for row in reservoirs[code])
                            for code in CODES},
@@ -195,14 +198,28 @@ def main():
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--raw", type=Path, required=True)
     p.add_argument("--records", type=int, default=3000)
+    p.add_argument("--arabic-records", type=int, default=12000)
     p.add_argument("--minimum-entries", type=int, default=1000)
     args=p.parse_args()
     out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
     metadata=acquire(args.raw,out)
     sample_path=out/"sample.jsonl"
-    sampled=sample(args.raw,sample_path,args.records,20261203)
+    sampled=sample(args.raw,sample_path,args.records,20261203,args.arabic_records)
     write_json(out/"sampling.json",sampled)
     args.raw.unlink() # do not retain entire 2.9GB source in Actions artifacts
+    valid = collections.Counter()
+    rejected = {code: collections.Counter() for code in CODES}
+    ids = {code: set() for code in CODES}
+    for entry in iter_entries(str(sample_path)):
+        try:
+            entry = clean_entry(entry)
+        except ValueError as exc:
+            rejected[entry.code][str(exc)] += 1
+            continue
+        valid[entry.code] += 1
+        ids[entry.code].add(entry.id)
+    quality = {code: {'valid_records': valid[code], 'duplicate_valid_records': valid[code]-len(ids[code]), 'rejected_by_reason': dict(rejected[code])} for code in CODES}
+    write_json(out/'record_quality.json', quality)
     pack_dir=out/"packs"
     started=time.perf_counter()
     manifest=run_pipeline(str(sample_path),str(pack_dir),minimum_words=args.minimum_entries,
@@ -213,17 +230,25 @@ def main():
         code=item["language_code"]
         results[code]=inspect_pack(pack_dir/item["file"],item,out)
         results[code]["sample_records_minus_merged_entries"] = sampled["sampled_records"][code]-item["word_count"]
-        # Difference includes rejects and duplicates; not a pure duplicate count.
+        results[code].update(quality[code])
+        assert len(ids[code]) == item["word_count"], "dedup count mismatch"
     report={"environment":{"platform":platform.platform(),"python":sys.version,
                            "sqlite":sqlite3.sqlite_version,"cpu":platform.processor(),"logical_cpus":os.cpu_count(),
                            "peak_process_rss_kib_linux":resource.getrusage(resource.RUSAGE_SELF).ru_maxrss},
             "etl_seconds":elapsed,"sample":sampled,"packs":results,
             "notice":"CI-host preliminary measurements, not Moto G. Record counts are a sample, not language completeness. Raw senses vs flattened definitions differ by design."}
     write_json(out/"report.json",report)
+    print(json.dumps(report,ensure_ascii=False,indent=2),flush=True)
     if set(results)!=set(CODES) or any(r["entries"]<args.minimum_entries for r in results.values()):
         raise RuntimeError("five-language sample coverage gate failed")
     catalog=build_catalog(pack_dir,out/"native_catalog",allow_partial=True)
     assert catalog["development_only"] and not catalog["coverage_gate_passed"]
-    print(json.dumps(report,ensure_ascii=False,indent=2),flush=True)
+    validate_catalog(out/"native_catalog", allow_development=True)
+    try:
+        validate_catalog(out/"native_catalog", allow_development=False)
+    except ValueError as exc:
+        print("Production eligibility rejected as expected:", exc, flush=True)
+    else:
+        raise RuntimeError("Partial catalog incorrectly accepted for production")
 
 if __name__ == "__main__": main()

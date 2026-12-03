@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   build:
-    if: "!contains(github.event.head_commit.message, '[android-only]')"
+    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]')"
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
@@ -33,7 +33,7 @@ jobs:
           xcodebuild -project Lexicon.xcodeproj -scheme Lexicon -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -configuration Release -derivedDataPath "${RUNNER_TEMP}/DerivedData" ARCHS="$ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" OTHER_LDFLAGS='$(inherited) -llexicon-engine -lsqlite3 -lc++ -L$(SRCROOT)/Lexicon/Engine/lib' HEADER_SEARCH_PATHS='$(inherited) $(SRCROOT)/Lexicon $(SRCROOT)/Lexicon/Engine $(SRCROOT)/Lexicon/Engine/lib $(SRCROOT)/../cpp/include' build
 
   android-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation'
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[corpus-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -90,7 +90,17 @@ jobs:
       - name: Actual source reservoir sample and ETL
         run: |
           mkdir -p phase1-evidence/corpus
+          { uname -a; lscpu; free -m; df -h; python --version; } > phase1-evidence/corpus/environment.txt
           python experiments/phase1/corpus_probe.py --out phase1-evidence/corpus --raw "${RUNNER_TEMP}/enwiktionary.jsonl.gz"
+      - name: Compare actual native catalog with existing C++ loader
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libsqlite3-dev cmake g++
+          cmake -S native/cpp -B "$RUNNER_TEMP/phase1-corpus-cpp" -DBUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/phase1-corpus-cpp" --parallel 3
+          g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/catalog_contract_probe.cpp "$RUNNER_TEMP/phase1-corpus-cpp/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/catalog-probe"
+          set -o pipefail
+          "$RUNNER_TEMP/catalog-probe" phase1-evidence/corpus/native_catalog | tee phase1-evidence/corpus/cpp-catalog-contract.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -98,7 +108,7 @@ jobs:
           path: phase1-evidence/corpus/
           retention-days: 7
   cpp-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -130,7 +140,7 @@ jobs:
           retention-days: 7
 
   translation-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -148,7 +158,7 @@ jobs:
           retention-days: 7
 
   extensions-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]')
     runs-on: macos-15-intel
     timeout-minutes: 35
     steps:
