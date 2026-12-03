@@ -3,7 +3,7 @@ import argparse,hashlib,json,sqlite3,sys
 from collections import defaultdict
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"native/etl/scripts"))
-from etl_pipeline import run_pipeline,strip_diacritics
+from etl_pipeline import run_pipeline,catalog_accent_key
 from stage_native_packs import build_catalog
 from package_native_catalog import validate_catalog
 p=argparse.ArgumentParser()
@@ -47,8 +47,9 @@ def stats(c):
   if len(folds)>1:totals[lang]["collision_groups"]+=1
  return totals,keys
 b,bk=stats(before);n,nk=stats(after)
-for word,key in after.execute("SELECT word,word_no_diacritics FROM words"):
- assert key==strip_diacritics(word),word
+for word,key,lang in after.execute("SELECT w.word,w.word_no_diacritics,l.code FROM words w JOIN catalog_word_languages l ON l.id=w.id"):
+ assert key==catalog_accent_key(word,lang),word
+assert n["zh"]["collision_groups"]==0
 report={"baseline_sha256":base_info["sha256"],"rebuilt_sha256":new["sha256"],"source_sample_sha256":sampling["sample_sha256"],"identities_preserved":12866,"translations_preserved":5271,"changed_accent_keys":sum(bk[k]!=nk[k] for k in bk),"before":b,"after":n,"translation_only_retained":after.execute("SELECT count(*) FROM words WHERE definitions='[]' AND EXISTS(SELECT 1 FROM translations t WHERE t.word_id=words.id)").fetchone()[0],"note":"Latin accent fallback may still collide; not an identity key. Existing frozen source has one translation-only record; no fabricated gloss."}
 (a.out/"key_contract_report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
 print(json.dumps(report,ensure_ascii=False))

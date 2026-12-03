@@ -421,8 +421,8 @@ jobs:
           path: ${{ runner.temp }}/source-sample
       - uses: actions/download-artifact@v4
         with:
-          name: phase1-catalog-contract-and-icu-reference
-          run-id: 47161458332
+          name: phase1-etl-key-contract
+          run-id: 47196052237
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/baseline
       - name: Run original ETL tests and rebuild frozen sample
@@ -655,8 +655,8 @@ jobs:
           set -o pipefail
           mkdir -p phase1-evidence/bengali-fst
           sudo apt-get update -qq
-          sudo apt-get install -y lttoolbox apertium
-          dpkg-query -W lttoolbox apertium > phase1-evidence/bengali-fst/tool-versions.txt
+          sudo apt-get install -y lttoolbox lttoolbox-dev apertium
+          dpkg-query -W lttoolbox lttoolbox-dev apertium > phase1-evidence/bengali-fst/tool-versions.txt
           git -C bengali-upstream rev-parse HEAD > phase1-evidence/bengali-fst/upstream.txt
           cp bengali-upstream/COPYING phase1-evidence/bengali-fst/upstream-COPYING.txt
           cp bengali-upstream/modes.xml phase1-evidence/bengali-fst/upstream-modes.xml

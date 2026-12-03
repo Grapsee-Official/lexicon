@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 import zstandard as zstd
-from etl_pipeline import run_pipeline, digest, strip_diacritics
+from etl_pipeline import run_pipeline, digest, strip_diacritics, catalog_accent_key
 from validate import validate_db, validate_json
 from wiktextract_records import SUPPORTED_LANGUAGES, iter_entries
 
@@ -78,6 +78,11 @@ class PackPipelineTests(unittest.TestCase):
                 self.assertEqual(unicodedata.normalize("NFC", word), strip_diacritics(word))
         self.assertNotEqual(strip_diacritics("কি"), strip_diacritics("কী"))
         self.assertNotEqual(strip_diacritics("มา"), strip_diacritics("ม้า"))
+
+    def test_mandarin_tone_key(self):
+        self.assertNotEqual(catalog_accent_key("diǎnyǎ", "zh"), catalog_accent_key("diǎnyā", "zh"))
+        self.assertEqual("diǎnyǎ", catalog_accent_key("diǎnyǎ", "zh"))
+        self.assertEqual("cafe", catalog_accent_key("café", "en"))
 
     def test_missing_language_gate_does_not_publish(self):
         output = self.root / "strict"

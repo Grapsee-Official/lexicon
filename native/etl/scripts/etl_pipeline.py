@@ -45,6 +45,14 @@ def strip_diacritics(text: str) -> str:
             out.append(c)
     return unicodedata.normalize("NFC", "".join(out))
 
+def catalog_accent_key(text: str, language_code: str) -> str:
+    """Language-scoped optional fallback; Mandarin romanization carries tones.
+    Preserve all marks for zh, including cmn records grouped into that pack.
+    This field must never be used for unique identity or automatic replacement.
+    """
+    return unicodedata.normalize("NFC", text) if language_code == "zh" else strip_diacritics(text)
+
+
 def parse_wiktextract_json(input_path: str) -> dict[str, list[WordEntry]]:
     """Compatibility helper for small test fixtures. Production uses iter_entries."""
     result = {}
@@ -112,7 +120,7 @@ def store(conn: sqlite3.Connection, word: WordEntry) -> None:
             antonyms=excluded.antonyms, examples=excluded.examples
     """, (word.id, word.word, phonetic, word.part_of_speech, definitions,
           etymology, synonyms, antonyms, examples, word.language,
-          normalize_nfc(word.word), strip_diacritics(word.word)))
+          normalize_nfc(word.word), catalog_accent_key(word.word, word.code)))
     conn.execute("INSERT OR REPLACE INTO word_lookup(id,folded) VALUES(?,?)",
                  (word.id, unicodedata.normalize("NFC", word.word.casefold())))
     conn.execute("INSERT OR IGNORE INTO word_sources(word_id,source_language,page_title,page_url) VALUES(?,?,?,?)",

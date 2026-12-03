@@ -24,6 +24,10 @@ std::string casefold(std::string_view input);
 // e.g., "tiếng" → "tieng", "über" → "uber"
 std::string strip_diacritics(std::string_view input);
 
+// Language-scoped optional catalogue fallback, never an identity key.
+// Mandarin romanization retains its lexical tone marks.
+std::string catalog_accent_key(std::string_view input, std::string_view language_code);
+
 // Get the base character (without diacritic)
 // e.g., 'é' → 'e', 'ü' → 'u', 'ọ' → 'o'
 char32_t base_char(char32_t cp);

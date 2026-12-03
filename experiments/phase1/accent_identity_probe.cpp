@@ -26,7 +26,17 @@ int main(int argc,char** argv){
   ++n;
  }
  sqlite3_finalize(s);sqlite3_close(db);
- require(n>0,"no real collision records tested");
- std::cout<<"ACCENT_IDENTITY PASS collision_members="<<n<<"\n";
+ // Former real collision: both identities must survive, even when the
+ // rebuilt language-specific fallback key no longer collides.
+ const std::string id1="6ced7b7a377a4a6f",id2="ef099491f5bc29ff";
+ auto a=engine.get_word_by_id(id1),b=engine.get_word_by_id(id2);
+ require(a&&b&&a->word=="diǎnyǎ"&&b->word=="diǎnyā","frozen Mandarin records missing");
+ require(lexicon::unicode::catalog_accent_key(a->word,"zh")!=lexicon::unicode::catalog_accent_key(b->word,"zh"),"tone keys collapsed");
+ for(const auto& e:{*a,*b}){
+   auto exact=engine.lookup_all(e.word,"zh",500);
+   require(std::any_of(exact.begin(),exact.end(),[&](const auto& r){return r.id==e.id;}),"tone identity missing");
+   for(auto& r:exact)require(lexicon::unicode::casefold(r.word)==lexicon::unicode::casefold(e.word),"tone identity mixed");
+ }
+ std::cout<<"ACCENT_IDENTITY PASS residual_collision_members="<<n<<" historical_tone_identities=2\n";
  }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
 }

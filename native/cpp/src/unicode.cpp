@@ -77,4 +77,7 @@ std::string strip_diacritics(std::string_view input) {
     }
     return normalize_nfc(utf32_to_utf8(out));
 }
+std::string catalog_accent_key(std::string_view input, std::string_view language_code) {
+    return language_code == "zh" ? normalize_nfc(input) : strip_diacritics(input);
+}
 } // namespace lexicon::unicode

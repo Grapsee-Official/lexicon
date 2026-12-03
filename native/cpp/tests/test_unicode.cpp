@@ -110,3 +110,10 @@ TEST(UnicodeTest, FullFoldAndNonLatinMarks) {
     EXPECT_EQ(strip_diacritics("عَرَبِيّ"), "عَرَبِيّ");
     EXPECT_EQ(normalize_nfc(std::string("\xff",1)), "\xef\xbf\xbd");
 }
+
+TEST(UnicodeTest, CatalogueMandarinToneIdentity) {
+    EXPECT_NE(lexicon::unicode::catalog_accent_key("diǎnyǎ", "zh"),
+              lexicon::unicode::catalog_accent_key("diǎnyā", "zh"));
+    EXPECT_EQ(lexicon::unicode::catalog_accent_key("diǎnyǎ", "zh"), "diǎnyǎ");
+    EXPECT_EQ(lexicon::unicode::catalog_accent_key("café", "en"), "cafe");
+}
