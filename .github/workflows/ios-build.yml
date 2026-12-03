@@ -72,3 +72,57 @@ jobs:
             native/android/app/build/outputs/androidTest-results/
             native/android/app/build/reports/tests/
           retention-days: 7
+
+  corpus-phase1:
+    if: github.ref == 'refs/heads/phase1/controlled-validation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r native/etl/scripts/requirements.txt
+      - name: Existing ETL contract regressions
+        run: python -m unittest discover -s native/etl/scripts -p 'test_*.py' -v
+      - name: Actual source reservoir sample and ETL
+        run: |
+          mkdir -p phase1-evidence/corpus
+          python experiments/phase1/corpus_probe.py --out phase1-evidence/corpus --raw "${RUNNER_TEMP}/enwiktionary.jsonl.gz"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-real-corpus-evidence
+          path: phase1-evidence/corpus/
+          retention-days: 7
+  cpp-phase1:
+    if: github.ref == 'refs/heads/phase1/controlled-validation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record CI environment
+        run: |
+          mkdir -p phase1-evidence/cpp
+          { uname -a; lscpu; free -m; df -h; g++ --version; } > phase1-evidence/cpp/environment.txt
+      - name: Run existing C++ benchmarks and tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y cmake g++ libsqlite3-dev libgtest-dev
+          cmake -S native/cpp -B native/cpp/build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON -DTARGET_ANDROID=OFF -DTARGET_IOS=OFF
+          cmake --build native/cpp/build --parallel 3
+          set -o pipefail
+          LEXICON_PERF_LEVEL=1 LEXICON_PERF_LOG="$PWD/phase1-evidence/cpp/perf.jsonl" ctest --test-dir native/cpp/build -V --output-on-failure | tee phase1-evidence/cpp/ctest.log
+      - name: Unicode 15.0 normalization conformance
+        if: always()
+        run: |
+          curl -fsSL --retry 3 https://www.unicode.org/Public/15.0.0/ucd/NormalizationTest.txt -o phase1-evidence/cpp/NormalizationTest.txt
+          g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/unicode_probe.cpp native/cpp/src/unicode.cpp -o "${RUNNER_TEMP}/unicode-probe"
+          set -o pipefail
+          "${RUNNER_TEMP}/unicode-probe" phase1-evidence/cpp/NormalizationTest.txt | tee phase1-evidence/cpp/normalization.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-cpp-benchmark-and-unicode
+          path: phase1-evidence/cpp/
+          retention-days: 7
