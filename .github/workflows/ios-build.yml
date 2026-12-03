@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   build:
-    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]')"
+    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]')"
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
@@ -37,7 +37,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -88,7 +88,7 @@ jobs:
           retention-days: 7
 
   corpus-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[no-corpus]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[no-corpus]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -120,7 +120,7 @@ jobs:
           path: phase1-evidence/corpus/
           retention-days: 7
   cpp-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -153,7 +153,7 @@ jobs:
           retention-days: 7
 
   translation-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -174,7 +174,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]')
     runs-on: macos-15-intel
     timeout-minutes: 35
     steps:
@@ -532,3 +532,108 @@ jobs:
           name: phase1-stress-evidence
           path: phase1-evidence/stress/
           retention-days: 7
+
+  phase1-deep-corpus-audit:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && (contains(github.event.head_commit.message, '[deep-audit-only]') || contains(github.event.head_commit.message, '[full-validation]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-real-corpus-evidence
+          run-id: 47151670405
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/frozen-source
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-etl-key-contract
+          run-id: 47196052237
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/real-catalog
+      - name: Audit real corpus and collision identities
+        run: |
+          set -o pipefail
+          mkdir -p phase1-evidence/deep-audit
+          python -m pip install -r native/etl/scripts/requirements.txt
+          python -m unittest discover -s native/etl/scripts -p 'test_*.py' -v 2>&1 | tee phase1-evidence/deep-audit/etl-regression.log
+          python experiments/phase1/audit_arabic_and_accents.py --source "$RUNNER_TEMP/frozen-source" --catalog "$RUNNER_TEMP/real-catalog/catalog" --out phase1-evidence/deep-audit
+          sudo apt-get update -qq
+          sudo apt-get install -y libsqlite3-dev cmake g++
+          cmake -S native/cpp -B "$RUNNER_TEMP/audit-cpp" -DBUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/audit-cpp" --parallel 3
+          g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/accent_identity_probe.cpp "$RUNNER_TEMP/audit-cpp/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/accent-probe"
+          "$RUNNER_TEMP/accent-probe" "$RUNNER_TEMP/real-catalog/catalog" | tee phase1-evidence/deep-audit/accent-identity.log
+          g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/catalog_integration.cpp "$RUNNER_TEMP/audit-cpp/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/integration"
+          "$RUNNER_TEMP/integration" "$RUNNER_TEMP/real-catalog/catalog" | tee phase1-evidence/deep-audit/integration.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-deep-corpus-audit
+          path: phase1-evidence/deep-audit/
+          retention-days: 14
+
+  phase1-ios-tail-attribution:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && (contains(github.event.head_commit.message, '[deep-audit-only]') || contains(github.event.head_commit.message, '[full-validation]'))
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 92049b55cc964a1c70a44cd748e34c5ff6cc0eb1
+          path: phase1-baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-etl-key-contract
+          run-id: 47196052237
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/real-catalog
+      - name: Compare paired simulator engine revisions using identical test and database
+        run: |
+          set -euo pipefail
+          mkdir -p phase1-evidence/ios-tail native/ios/Lexicon/Engine/lib
+          { sw_vers; uname -a; xcodebuild -version; sysctl -n hw.memsize; xcrun simctl list devices available; } > phase1-evidence/ios-tail/environment.txt
+          SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          ARCH="$(uname -m)"
+          for variant in baseline candidate; do
+            src=native/cpp
+            if [ "$variant" = baseline ]; then src=phase1-baseline/native/cpp; fi
+            objdir="$RUNNER_TEMP/objects-$variant"
+            mkdir -p "$objdir"
+            for file in "$src"/src/*.cpp; do
+              def=""
+              if [ "$(basename "$file")" = hash_table.cpp ]; then def="-DLEXICON_UNICODE_EXTERNAL"; fi
+              xcrun --sdk iphonesimulator clang++ -target "$ARCH-apple-ios16.0-simulator" -isysroot "$SDK" -std=c++17 -O2 -fPIC $def -I "$src/include" -c "$file" -o "$objdir/$(basename "${file%.cpp}").o"
+            done
+            xcrun --sdk iphonesimulator clang -target "$ARCH-apple-ios16.0-simulator" -isysroot "$SDK" -std=c99 -O2 -fPIC -DUTF8PROC_STATIC -c "$src/third_party/utf8proc/utf8proc.c" -o "$objdir/utf8proc.o"
+            xcrun --sdk iphonesimulator libtool -static -o "$RUNNER_TEMP/$variant.a" "$objdir"/*.o
+          done
+          python3 experiments/phase1/prepare_mobile_catalog.py --catalog "$RUNNER_TEMP/real-catalog/catalog" --out experiments/phase1/ios/phase1_catalog
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cd experiments/phase1/ios
+          xcodegen generate --spec project.yml
+          SIM=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$SIM" || true
+          xcrun simctl bootstatus "$SIM" -b
+          for variant in baseline candidate; do
+            cp "$RUNNER_TEMP/$variant.a" ../../../native/ios/Lexicon/Engine/lib/liblexicon-engine.a
+            xcodebuild -project LexoraPhase1.xcodeproj -scheme Phase1Host -sdk iphonesimulator -destination "id=$SIM" -configuration Debug -derivedDataPath "$RUNNER_TEMP/tail-$variant" ARCHS="$ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -parallel-testing-enabled NO -only-testing:Phase1EngineTests/EngineTests/testLookupLatencyAttribution test | tee "$GITHUB_WORKSPACE/phase1-evidence/ios-tail/$variant.log"
+          done
+          cd "$GITHUB_WORKSPACE"
+          python3 experiments/phase1/summarize_ios_latency.py --out phase1-evidence/ios-tail/summary.json phase1-evidence/ios-tail/baseline.log phase1-evidence/ios-tail/candidate.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-ios-tail-attribution
+          path: phase1-evidence/ios-tail/
+          retention-days: 14
