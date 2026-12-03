@@ -53,7 +53,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: phase1-etl-key-contract
-          run-id: 47196052237
+          run-id: 47200186302
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/real-catalog
       - name: Prepare real catalogue instrumentation assets
@@ -200,7 +200,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: phase1-etl-key-contract
-          run-id: 47196052237
+          run-id: 47200186302
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/real-catalog
       - name: Prepare real catalogue XCTest resources
@@ -349,6 +349,7 @@ jobs:
           python experiments/phase1/prepare_blind_review.py --results phase1-evidence/grammar/human_review.csv --out phase1-evidence/grammar/blinded
           bash -n experiments/phase1/physical_android_preflight.sh
           python -m py_compile experiments/phase1/score_blind_review.py
+          python experiments/phase1/test_review_contract.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -501,7 +502,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: phase1-etl-key-contract
-          run-id: 47196052237
+          run-id: 47200186302
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/real-catalog
       - name: Official Unicode case folding and sanitized actual-catalogue stress
@@ -557,7 +558,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: phase1-etl-key-contract
-          run-id: 47196052237
+          run-id: 47200186302
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/real-catalog
       - name: Audit real corpus and collision identities
@@ -598,7 +599,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: phase1-etl-key-contract
-          run-id: 47196052237
+          run-id: 47200186302
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/real-catalog
       - name: Compare paired simulator engine revisions using identical test and database

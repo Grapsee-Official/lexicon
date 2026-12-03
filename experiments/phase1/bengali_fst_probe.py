@@ -22,7 +22,12 @@ def split_fields(s):
  return re.split(r"(?<!\\)/",s)
 def measure(lang,sentences):
  text="\n".join(sentences)+"\n"
- r=subprocess.run(["lt-proc",str(a.fst/(lang+".automorf.bin"))],input=text,text=True,capture_output=True,check=True,timeout=120)
+ # lt-proc consumes an Apertium stream, not arbitrary unescaped source
+ # text. Deformat plain text first to protect reserved stream characters.
+ encoded=subprocess.run(["apertium-destxt"],input=text,text=True,capture_output=True,check=True,timeout=60)
+ r=subprocess.run(["lt-proc",str(a.fst/(lang+".automorf.bin"))],input=encoded.stdout,text=True,capture_output=True,timeout=120)
+ if r.returncode:
+  raise RuntimeError(f"lt-proc {lang}: {r.stderr.strip()} (exit {r.returncode})")
  counts=collections.Counter();unknown=collections.Counter()
  for m in unit.finditer(r.stdout):
   fields=split_fields(m.group(1))

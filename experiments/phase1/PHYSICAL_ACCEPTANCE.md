@@ -4,7 +4,7 @@ Scope: isolated phase1/controlled-validation only. No merge, store release or Ph
 
 ## Android hardware
 - Confirm actual Moto G model, installed OS, RAM and supported ABI. Current minSdk=24 and arm64-v8a/x86_64 builds do not support a 32-bit-only handset. Mark incompatible hardware BLOCKED rather than pretending a different device satisfies this gate.
-- Download and extract real catalogue integration artifact from https://github.com/Grapsee-Official/lexicon/actions/runs/47196052237/artifacts/15770628224 . Use the directory containing catalog.json and lexicon.sqlite (SHA256 633455067c000eb70f4bbe8718e19985152d0b7b8f73849aca1858c08d9047ce). Preserve original archive and license/source records. Stage only instrumentation resources, never the production data bundle.
+- Download and extract real catalogue integration artifact from https://github.com/Grapsee-Official/lexicon/actions/runs/47200186302/artifacts/15773280545 . Use the directory containing catalog.json and lexicon.sqlite (SHA256 386596ae9f876569bde0fd00b4cbb86ffcb4822d4e69d30152352e80596f94fe). Preserve original archive and license/source records. Stage only instrumentation resources, never the production data bundle.
 - At the checkout root:
 ```sh
 python3 experiments/phase1/prepare_mobile_catalog.py --catalog /path/to/catalog --out native/android/app/src/androidTest/assets/phase1_catalog
