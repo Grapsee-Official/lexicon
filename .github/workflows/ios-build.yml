@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   build:
-    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]')"
+    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]') && !contains(github.event.head_commit.message, '[bn-transfer-only]')"
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
@@ -37,7 +37,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]') && !contains(github.event.head_commit.message, '[bn-transfer-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -88,7 +88,7 @@ jobs:
           retention-days: 7
 
   corpus-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[no-corpus]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[no-corpus]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]') && !contains(github.event.head_commit.message, '[bn-transfer-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -120,7 +120,7 @@ jobs:
           path: phase1-evidence/corpus/
           retention-days: 7
   cpp-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]') && !contains(github.event.head_commit.message, '[bn-transfer-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -153,7 +153,7 @@ jobs:
           retention-days: 7
 
   translation-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]') && !contains(github.event.head_commit.message, '[bn-transfer-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -174,7 +174,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]') && !contains(github.event.head_commit.message, '[bn-transfer-only]')
     runs-on: macos-15-intel
     timeout-minutes: 35
     steps:
@@ -677,4 +677,50 @@ jobs:
         with:
           name: phase1-bengali-morphology-reference
           path: phase1-evidence/bengali-fst/
+          retention-days: 14
+
+  phase1-bengali-unambiguous-transfer:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && (contains(github.event.head_commit.message, '[bn-transfer-only]') || contains(github.event.head_commit.message, '[full-validation]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: apertium/apertium-bn-en
+          ref: f61cc8e19daf538a74736880308a7957604878dc
+          path: bengali-upstream
+          persist-credentials: false
+      - name: Compile deterministic morphology and structural transfer only
+        run: |
+          set -euo pipefail
+          mkdir -p phase1-evidence/bengali-transfer "$RUNNER_TEMP/bn-fst"
+          sudo apt-get update -qq
+          sudo apt-get install -y lttoolbox lttoolbox-dev apertium apertium-dev
+          dpkg-query -W lttoolbox lttoolbox-dev apertium apertium-dev > phase1-evidence/bengali-transfer/tool-versions.txt
+          cp bengali-upstream/COPYING phase1-evidence/bengali-transfer/upstream-COPYING.txt
+          for direction in bn-en en-bn; do
+            src="${direction%-*}"; tgt="${direction#*-}"
+            lt-comp lr "bengali-upstream/apertium-bn-en.$src.dix" "$RUNNER_TEMP/bn-fst/$direction.automorf.bin"
+            lt-comp rl "bengali-upstream/apertium-bn-en.$tgt.dix" "$RUNNER_TEMP/bn-fst/$direction.autogen.bin"
+            orientation=lr
+            if [ "$direction" = en-bn ]; then orientation=rl; fi
+            lt-comp "$orientation" bengali-upstream/apertium-bn-en.bn-en.dix "$RUNNER_TEMP/bn-fst/$direction.autobil.bin"
+            for stage in t1x t2x t3x; do
+              apertium-preprocess-transfer "bengali-upstream/apertium-bn-en.$direction.$stage" "$RUNNER_TEMP/bn-fst/$direction.$stage.bin"
+            done
+          done
+      - name: Evaluate independent corpus with explicit ambiguity abstention
+        run: |
+          set -o pipefail
+          curl -fL --retry 2 --max-time 300 https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz -o "$RUNNER_TEMP/flores200.tar.gz"
+          curl -fL --retry 2 --max-time 180 https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/bn-en.txt.zip -o "$RUNNER_TEMP/bn-en.zip"
+          echo 'b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6  '"$RUNNER_TEMP/flores200.tar.gz" | sha256sum -c -
+          echo 'b0381a89d194ef915aa8c02d41251dd4c6cf3f83a79bd1be6b56138aba11452f  '"$RUNNER_TEMP/bn-en.zip" | sha256sum -c -
+          python experiments/phase1/bengali_unambiguous_transfer.py --fst "$RUNNER_TEMP/bn-fst" --upstream bengali-upstream --flores "$RUNNER_TEMP/flores200.tar.gz" --short "$RUNNER_TEMP/bn-en.zip" --out phase1-evidence/bengali-transfer | tee phase1-evidence/bengali-transfer/evaluation.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-bengali-unambiguous-transfer
+          path: phase1-evidence/bengali-transfer/
           retention-days: 14
