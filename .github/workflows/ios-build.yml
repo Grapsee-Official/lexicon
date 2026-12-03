@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   build:
-    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]')"
+    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]')"
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
@@ -33,7 +33,7 @@ jobs:
           xcodebuild -project Lexicon.xcodeproj -scheme Lexicon -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -configuration Release -derivedDataPath "${RUNNER_TEMP}/DerivedData" ARCHS="$ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" OTHER_LDFLAGS='$(inherited) -llexicon-engine -lsqlite3 -lc++ -L$(SRCROOT)/Lexicon/Engine/lib' HEADER_SEARCH_PATHS='$(inherited) $(SRCROOT)/Lexicon $(SRCROOT)/Lexicon/Engine $(SRCROOT)/Lexicon/Engine/lib $(SRCROOT)/../cpp/include' build
 
   android-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -76,7 +76,7 @@ jobs:
           retention-days: 7
 
   corpus-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[no-corpus]') && !contains(github.event.head_commit.message, '[contract-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[no-corpus]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -108,7 +108,7 @@ jobs:
           path: phase1-evidence/corpus/
           retention-days: 7
   cpp-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -140,7 +140,7 @@ jobs:
           retention-days: 7
 
   translation-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -158,7 +158,7 @@ jobs:
           retention-days: 7
 
   extensions-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]')
     runs-on: macos-15-intel
     timeout-minutes: 35
     steps:
@@ -260,4 +260,25 @@ jobs:
         with:
           name: phase1-catalog-contract-and-icu-reference
           path: phase1-evidence/contract/
+          retention-days: 7
+
+  translation-independent-reference:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && contains(github.event.head_commit.message, '[holdout-only]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Independent public human reference evaluation
+        run: |
+          mkdir -p phase1-evidence/independent-reference
+          curl -fL --retry 2 --max-time 300 https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz -o "$RUNNER_TEMP/flores200.tar.gz"
+          python experiments/phase1/independent_translation_probe.py --archive "$RUNNER_TEMP/flores200.tar.gz" --out phase1-evidence/independent-reference
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-independent-reference-and-review
+          path: phase1-evidence/independent-reference/
           retention-days: 7
