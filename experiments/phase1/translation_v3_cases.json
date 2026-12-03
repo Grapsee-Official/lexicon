@@ -1,0 +1,197 @@
+[
+  {
+    "id": "v3-1",
+    "source": "en",
+    "target": "bn",
+    "input": "I wrote a letter yesterday.",
+    "expected": "আমি গতকাল একটি চিঠি লিখলাম।",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-2",
+    "source": "bn",
+    "target": "en",
+    "input": "আমি গতকাল একটি চিঠি লিখলাম।",
+    "expected": "I wrote a letter yesterday.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-3",
+    "source": "en",
+    "target": "bn",
+    "input": "I drink water.",
+    "expected": "আমি পানি পান করি।",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-4",
+    "source": "bn",
+    "target": "en",
+    "input": "আমি পানি পান করি।",
+    "expected": "I drink water.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-5",
+    "source": "en",
+    "target": "bn",
+    "input": "I don't drink tea.",
+    "expected": "আমি চা পান করি না।",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-6",
+    "source": "en",
+    "target": "bn",
+    "input": "Do they open the windows?",
+    "expected": "তারা কি জানালাগুলো খোলে?",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-7",
+    "source": "bn",
+    "target": "en",
+    "input": "তারা কি জানালাগুলো খোলে?",
+    "expected": "Do they open the windows?",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-8",
+    "source": "en",
+    "target": "bn",
+    "input": "I bought the red flowers yesterday.",
+    "expected": "আমি গতকাল লাল ফুলগুলো কিনলাম।",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-9",
+    "source": "bn",
+    "target": "en",
+    "input": "আমি গতকাল লাল ফুলগুলো কিনলাম।",
+    "expected": "I bought the red flowers yesterday.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-10",
+    "source": "en",
+    "target": "bn",
+    "input": "I like the new book.",
+    "expected": "আমি নতুন বইটি পছন্দ করি।",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-11",
+    "source": "es",
+    "target": "pt",
+    "input": "Yo escribí una carta ayer.",
+    "expected": "Eu escrevi uma carta ontem.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-12",
+    "source": "pt",
+    "target": "es",
+    "input": "Eu escrevi uma carta ontem.",
+    "expected": "Yo escribí una carta ayer.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-13",
+    "source": "es",
+    "target": "pt",
+    "input": "Ella abre las ventanas.",
+    "expected": "Ela abre as janelas.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-14",
+    "source": "pt",
+    "target": "es",
+    "input": "Ela abre as janelas.",
+    "expected": "Ella abre las ventanas.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-15",
+    "source": "es",
+    "target": "pt",
+    "input": "¿Ellos comprarán las flores rojas mañana?",
+    "expected": "Eles comprarão as flores vermelhas amanhã?",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-16",
+    "source": "pt",
+    "target": "es",
+    "input": "Eles comprarão as flores vermelhas amanhã?",
+    "expected": "¿Ellos comprarán las flores rojas mañana?",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-17",
+    "source": "es",
+    "target": "pt",
+    "input": "Yo bebo agua.",
+    "expected": "Eu bebo água.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-18",
+    "source": "pt",
+    "target": "es",
+    "input": "Eu bebo água.",
+    "expected": "Yo bebo agua.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-19",
+    "source": "en",
+    "target": "bn",
+    "input": "I will find the key tomorrow.",
+    "expected": "আমি আগামীকাল চাবিটি খুঁজে পাব।",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-20",
+    "source": "bn",
+    "target": "en",
+    "input": "আমি আগামীকাল চাবিটি খুঁজে পাব।",
+    "expected": "I will find the key tomorrow.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v3-gender",
+    "source": "bn",
+    "target": "en",
+    "input": "সে চিঠিটি লেখে।",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "v3-register",
+    "source": "en",
+    "target": "bn",
+    "input": "You open the door.",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "v3-tense",
+    "source": "es",
+    "target": "pt",
+    "input": "Nosotros compramos las flores rojas.",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "v3-unsupported",
+    "source": "en",
+    "target": "bn",
+    "input": "I didn't open the door.",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "v3-semantic",
+    "source": "en",
+    "target": "bn",
+    "input": "I drink a book.",
+    "expected_status": "unsupported"
+  }
+]

@@ -344,11 +344,11 @@ jobs:
           if command -v apertium >/dev/null; then args+=(--apertium); fi
           if test -s "$RUNNER_TEMP/bn-en.zip"; then args+=(--tatoeba-bn-en "$RUNNER_TEMP/bn-en.zip"); fi
           if test -s "$RUNNER_TEMP/es-pt.zip"; then args+=(--tatoeba-es-pt "$RUNNER_TEMP/es-pt.zip"); fi
-          python experiments/phase1/translation_v2_eval.py --flores "$RUNNER_TEMP/flores200.tar.gz" --out phase1-evidence/grammar "${args[@]}"
+          python experiments/phase1/translation_v3_eval.py --flores "$RUNNER_TEMP/flores200.tar.gz" --out phase1-evidence/grammar "${args[@]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: phase1-grammar-v2-independent-evaluation
+          name: phase1-grammar-v3-independent-evaluation
           path: phase1-evidence/grammar/
           retention-days: 7
 
