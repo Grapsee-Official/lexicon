@@ -38,14 +38,31 @@ class MainActivity : ComponentActivity() {
     fun hasOriginalTextCaller(): Boolean = originalProcessCaller != null &&
         callingActivity == originalProcessCaller && intent.action == Intent.ACTION_PROCESS_TEXT && !isFinishing
 
+    fun originalSelectionForReplacement(original: String): String? {
+        val selection = originalProcessText ?: return null
+        if (!hasOriginalTextCaller() || !originalProcessWritable || original.isBlank()) return null
+        // The lookup form trims boundary whitespace. Preserve the caller's exact
+        // selection and allow only the identical trimmed content, not an edited
+        // passage, fuzzy match, or another caller's selection.
+        return selection.takeIf { it.trim() == original.trim() }
+    }
+
     fun canReplaceOriginalSelection(original: String): Boolean =
-        hasOriginalTextCaller() && originalProcessWritable && original.isNotBlank() &&
-            originalProcessText == original
+        originalSelectionForReplacement(original) != null
+
+    fun replacementForOriginalSelection(original: String, replacement: String): String? {
+        val selection = originalSelectionForReplacement(original) ?: return null
+        if (replacement.isBlank()) return null
+        val first = selection.indexOfFirst { !it.isWhitespace() }
+        val last = selection.indexOfLast { !it.isWhitespace() }
+        if (first < 0) return null
+        return selection.substring(0, first) + replacement.trim() + selection.substring(last + 1)
+    }
 
     fun replaceOriginalSelection(original: String, replacement: String): Boolean {
-        if (!canReplaceOriginalSelection(original) || replacement.isBlank()) return false
+        val reviewed = replacementForOriginalSelection(original, replacement) ?: return false
         originalProcessWritable = false
-        setResult(RESULT_OK, Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, replacement))
+        setResult(RESULT_OK, Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, reviewed))
         finish()
         return true
     }

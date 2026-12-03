@@ -134,7 +134,7 @@ fun WordDetailProfileScreen(viewModel: LexiconViewModel) {
     val card = if (dark) DarkCard.copy(alpha = .45f) else Color.Transparent
     val rule = if (dark) DarkChipBorder else OldWoodGold.copy(alpha = .34f)
     val shape = RoundedCornerShape(14.dp)
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp),
+    LazyColumn(Modifier.fillMaxSize().testTag("word-profile-scroll"), contentPadding = PaddingValues(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)) {
         item(key = "dictionary_heading") {
             Box {
@@ -195,7 +195,7 @@ fun WordDetailProfileScreen(viewModel: LexiconViewModel) {
         sections.filter { it.second.isNotBlank() }.forEach { (title, body) ->
             item(key = title) {
                 Row(Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(shape).background(card)
-                    .border(1.dp, rule, shape)
+                    .border(1.dp, rule, shape).testTag("word-section:" + title)
                     .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, title), word) }.padding(13.dp),
                     horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     LeafSprig(color = accent, modifier = Modifier.size(19.dp))
@@ -239,6 +239,14 @@ fun WordDetailProfileScreen(viewModel: LexiconViewModel) {
                         }
                     }
                 }
+            }
+        }
+        item(key = "keep-word") {
+            Row(Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(shape).border(1.dp, rule, shape)
+                .testTag("word-keep").clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.WORD_ACTIONS), word) }
+                .heightIn(min = 48.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Keep this word", color = ink, modifier = Modifier.weight(1f))
+                Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = accent)
             }
         }
         item(key = "closing") {

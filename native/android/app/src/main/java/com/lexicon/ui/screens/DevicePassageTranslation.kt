@@ -236,7 +236,7 @@ internal fun DevicePassageTranslationForm(vm: LexiconViewModel, route: ChildPage
     }
     if (confirmHandoff) InlineConfirmation(onDismissRequest = { confirmHandoff = false },
         title = { Text("Replace the selected text?") },
-        text = { Text("The original selection in the calling app will be replaced by this machine translation. Review it before continuing.") },
+        text = { Text("The original selection in the calling app will be replaced by:\n\n" + (caller?.replacementForOriginalSelection(draft, result) ?: result) + "\n\nReview it before continuing.") },
         confirmButton = { TextButton(onClick = {
             confirmHandoff = false
             if (caller?.replaceOriginalSelection(draft,result) != true) message = "The original selection is no longer eligible for replacement. Copy the result instead."

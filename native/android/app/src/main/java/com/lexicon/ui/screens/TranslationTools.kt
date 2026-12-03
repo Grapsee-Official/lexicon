@@ -1862,7 +1862,7 @@ internal fun TextHandoffForm(vm: LexiconViewModel, word: WordEntry, translation:
     }
     if (confirm) InlineConfirmation(onDismissRequest = { confirm = false },
         title = { Text("Replace the selected text?") },
-        text = { Text(word.word + "\n→ " + translation.translated + "\n\nThe calling app will receive only this replacement. Review the wording before continuing.") },
+        text = { Text((activity?.originalSelectionForReplacement(word.word) ?: word.word) + "\n→ " + (activity?.replacementForOriginalSelection(word.word, translation.translated) ?: translation.translated) + "\n\nThe calling app will receive only this replacement. Review the wording before continuing.") },
         confirmButton = { TextButton(onClick = {
             confirm = false
             if (activity?.replaceOriginalSelection(word.word,translation.translated) != true) status = "The replacement request is no longer available. Copy the result instead."

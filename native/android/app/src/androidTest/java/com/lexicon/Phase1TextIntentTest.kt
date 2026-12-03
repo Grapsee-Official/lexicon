@@ -109,13 +109,13 @@ class Phase1TextIntentTest {
         }
     }
 
-    @Test fun trimmedWritableSelectionExposesCurrentContractLimitation() {
-        roundTrip("  Solitude  ", false) {
+    @Test fun trimmedWritableSelectionPreservesBoundaryWhitespace() {
+        roundTrip("  Solitude  ", false, "  নির্জনতা  ") {
             assertStudio(it, "Solitude", 5)
-            assertTrue(it.hasOriginalTextCaller())
-            assertFalse("Current route trims whitespace, so the exact caller original differs",
-                it.canReplaceOriginalSelection("Solitude"))
-            assertTrue(it.returnToTextCaller())
+            assertEquals("  Solitude  ", it.originalSelectionForReplacement("Solitude"))
+            assertFalse(it.canReplaceOriginalSelection("Another word"))
+            assertEquals("  নির্জনতা  ", it.replacementForOriginalSelection("Solitude", "নির্জনতা"))
+            assertTrue(it.replaceOriginalSelection("Solitude", "নির্জনতা"))
         }
     }
 
