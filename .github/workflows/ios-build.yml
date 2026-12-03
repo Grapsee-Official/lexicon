@@ -346,6 +346,9 @@ jobs:
           if test -s "$RUNNER_TEMP/es-pt.zip"; then args+=(--tatoeba-es-pt "$RUNNER_TEMP/es-pt.zip"); fi
           python experiments/phase1/translation_metrics.py
           python experiments/phase1/translation_v4_eval.py --flores "$RUNNER_TEMP/flores200.tar.gz" --out phase1-evidence/grammar "${args[@]}"
+          python experiments/phase1/prepare_blind_review.py --results phase1-evidence/grammar/human_review.csv --out phase1-evidence/grammar/blinded
+          bash -n experiments/phase1/physical_android_preflight.sh
+          python -m py_compile experiments/phase1/score_blind_review.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
