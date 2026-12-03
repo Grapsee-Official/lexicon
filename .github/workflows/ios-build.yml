@@ -312,7 +312,7 @@ jobs:
           retention-days: 7
 
   translation-expanded-grammar:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && contains(github.event.head_commit.message, '[grammar-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && (contains(github.event.head_commit.message, '[grammar-only]') || contains(github.event.head_commit.message, '[full-validation]'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -345,11 +345,11 @@ jobs:
           if test -s "$RUNNER_TEMP/bn-en.zip"; then args+=(--tatoeba-bn-en "$RUNNER_TEMP/bn-en.zip"); fi
           if test -s "$RUNNER_TEMP/es-pt.zip"; then args+=(--tatoeba-es-pt "$RUNNER_TEMP/es-pt.zip"); fi
           python experiments/phase1/translation_metrics.py
-          python experiments/phase1/translation_v3_eval.py --flores "$RUNNER_TEMP/flores200.tar.gz" --out phase1-evidence/grammar "${args[@]}"
+          python experiments/phase1/translation_v4_eval.py --flores "$RUNNER_TEMP/flores200.tar.gz" --out phase1-evidence/grammar "${args[@]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: phase1-grammar-v3-independent-evaluation
+          name: phase1-grammar-v4-independent-evaluation
           path: phase1-evidence/grammar/
           retention-days: 7
 
@@ -451,7 +451,7 @@ jobs:
           retention-days: 7
 
   phase1-iberian-candidate:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && contains(github.event.head_commit.message, '[iberian-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && (contains(github.event.head_commit.message, '[iberian-only]') || contains(github.event.head_commit.message, '[full-validation]'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -636,4 +636,41 @@ jobs:
         with:
           name: phase1-ios-tail-attribution
           path: phase1-evidence/ios-tail/
+          retention-days: 14
+
+  phase1-bengali-morphology:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && (contains(github.event.head_commit.message, '[grammar-only]') || contains(github.event.head_commit.message, '[full-validation]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: apertium/apertium-bn-en
+          ref: f61cc8e19daf538a74736880308a7957604878dc
+          path: bengali-upstream
+          persist-credentials: false
+      - name: Build only pinned finite-state analyzers
+        run: |
+          set -o pipefail
+          mkdir -p phase1-evidence/bengali-fst
+          sudo apt-get update -qq
+          sudo apt-get install -y lttoolbox apertium
+          dpkg-query -W lttoolbox apertium > phase1-evidence/bengali-fst/tool-versions.txt
+          git -C bengali-upstream rev-parse HEAD > phase1-evidence/bengali-fst/upstream.txt
+          cp bengali-upstream/COPYING phase1-evidence/bengali-fst/upstream-COPYING.txt
+          cp bengali-upstream/modes.xml phase1-evidence/bengali-fst/upstream-modes.xml
+          for lang in bn en; do
+            lt-comp lr "bengali-upstream/apertium-bn-en.$lang.dix" "$RUNNER_TEMP/$lang.automorf.bin" 2>&1 | tee "phase1-evidence/bengali-fst/$lang-build.log"
+          done
+      - name: Independent morphology coverage
+        run: |
+          curl -fL --retry 2 --max-time 300 https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz -o "$RUNNER_TEMP/flores200.tar.gz"
+          curl -fL --retry 2 --max-time 180 https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/bn-en.txt.zip -o "$RUNNER_TEMP/bn-en.zip"
+          python experiments/phase1/bengali_fst_probe.py --fst "$RUNNER_TEMP" --flores "$RUNNER_TEMP/flores200.tar.gz" --short "$RUNNER_TEMP/bn-en.zip" --out phase1-evidence/bengali-fst
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-bengali-morphology-reference
+          path: phase1-evidence/bengali-fst/
           retention-days: 14

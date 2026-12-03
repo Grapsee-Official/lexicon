@@ -1,0 +1,197 @@
+[
+  {
+    "id": "v4-1",
+    "source": "en",
+    "target": "bn",
+    "input": "I am reading the book.",
+    "expected": "আমি বইটি পড়ছি।",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-2",
+    "source": "bn",
+    "target": "en",
+    "input": "আমি বইটি পড়ছি।",
+    "expected": "I am reading the book.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-3",
+    "source": "en",
+    "target": "bn",
+    "input": "I'm drinking water.",
+    "expected": "আমি পানি পান করছি।",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-4",
+    "source": "bn",
+    "target": "en",
+    "input": "আমি পানি পান করছি।",
+    "expected": "I am drinking water.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-5",
+    "source": "en",
+    "target": "bn",
+    "input": "Are they working?",
+    "expected": "তারা কি কাজ করছে?",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-6",
+    "source": "bn",
+    "target": "en",
+    "input": "তারা কি কাজ করছে?",
+    "expected": "Are they working?",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-7",
+    "source": "en",
+    "target": "bn",
+    "input": "The girl is writing a letter.",
+    "expected": "মেয়েটি একটি চিঠি লিখছে।",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-8",
+    "source": "bn",
+    "target": "en",
+    "input": "মেয়েটি একটি চিঠি লিখছে।",
+    "expected": "The girl is writing a letter.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-9",
+    "source": "en",
+    "target": "bn",
+    "input": "The boy reads the book.",
+    "expected": "ছেলেটি বইটি পড়ে।",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-10",
+    "source": "bn",
+    "target": "en",
+    "input": "ছেলেটি বইটি পড়ে।",
+    "expected": "The boy reads the book.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-11",
+    "source": "en",
+    "target": "bn",
+    "input": "The girls bought the flowers.",
+    "expected": "মেয়েরা ফুলগুলো কিনল।",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-12",
+    "source": "bn",
+    "target": "en",
+    "input": "মেয়েরা ফুলগুলো কিনল।",
+    "expected": "The girls bought the flowers.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-13",
+    "source": "es",
+    "target": "pt",
+    "input": "Yo estoy leyendo un libro.",
+    "expected": "Eu estou lendo um livro.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-14",
+    "source": "pt",
+    "target": "es",
+    "input": "Eu estou lendo um livro.",
+    "expected": "Yo estoy leyendo un libro.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-15",
+    "source": "es",
+    "target": "pt",
+    "input": "¿La niña está escribiendo una carta?",
+    "expected": "A menina está escrevendo uma carta?",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-16",
+    "source": "pt",
+    "target": "es",
+    "input": "A menina está escrevendo uma carta?",
+    "expected": "¿La niña está escribiendo una carta?",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-17",
+    "source": "es",
+    "target": "pt",
+    "input": "Los niños abren las ventanas.",
+    "expected": "Os meninos abrem as janelas.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-18",
+    "source": "pt",
+    "target": "es",
+    "input": "Os meninos abrem as janelas.",
+    "expected": "Los niños abren las ventanas.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-19",
+    "source": "en",
+    "target": "bn",
+    "input": "I am not sleeping.",
+    "expected": "আমি ঘুমাচ্ছি না।",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-20",
+    "source": "bn",
+    "target": "en",
+    "input": "আমি ঘুমাচ্ছি না।",
+    "expected": "I am not sleeping.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v4-gender",
+    "source": "bn",
+    "target": "en",
+    "input": "সে বইটি পড়ছে।",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "v4-register",
+    "source": "en",
+    "target": "bn",
+    "input": "You are working.",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "v4-unknown",
+    "source": "en",
+    "target": "bn",
+    "input": "The accountant is reviewing the contract.",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "v4-agreement",
+    "source": "en",
+    "target": "bn",
+    "input": "The girl are writing a letter.",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "v4-progressivepast",
+    "source": "en",
+    "target": "bn",
+    "input": "I was reading the book.",
+    "expected_status": "unsupported"
+  }
+]
