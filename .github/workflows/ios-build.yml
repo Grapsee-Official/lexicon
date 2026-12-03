@@ -223,7 +223,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: phase1-real-corpus-evidence
-          run-id: 47148963087
+          run-id: 47151670405
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/first-corpus
       - name: Stage and validate real partial catalog
@@ -255,6 +255,9 @@ jobs:
           g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/catalog_contract_probe.cpp "$RUNNER_TEMP/phase1-corpus-cpp/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/catalog-probe"
           set -o pipefail
           "$RUNNER_TEMP/catalog-probe" phase1-evidence/contract/catalog | tee phase1-evidence/contract/cpp-catalog-contract.json
+          g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/catalog_integration.cpp "$RUNNER_TEMP/phase1-corpus-cpp/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/catalog-integration"
+          { uname -a; lscpu; free -m; g++ --version; } > phase1-evidence/contract/environment.txt
+          /usr/bin/time -v "$RUNNER_TEMP/catalog-integration" phase1-evidence/contract/catalog 2>&1 | tee phase1-evidence/contract/catalog-integration.log
           curl -fsSL --retry 3 https://www.unicode.org/Public/15.0.0/ucd/NormalizationTest.txt -o "$RUNNER_TEMP/NormalizationTest.txt"
           g++ -std=c++17 -O2 experiments/phase1/icu_reference_probe.cpp $(pkg-config --cflags --libs icu-uc) -o "$RUNNER_TEMP/icu-probe"
           "$RUNNER_TEMP/icu-probe" "$RUNNER_TEMP/NormalizationTest.txt" | tee phase1-evidence/contract/icu-reference.log
