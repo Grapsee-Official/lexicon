@@ -29,6 +29,7 @@ final class EngineTests:XCTestCase {
         let rows=try XCTUnwrap(JSONSerialization.jsonObject(with:Data(contentsOf:cases)) as? [[String:Any]])
         var languages=Set<String>()
         var samples:[Double]=[]
+        var timings:[[String:Any]]=[]
         for row in rows {
             let id=try XCTUnwrap(row["id"] as? String)
             let word=try XCTUnwrap(row["word"] as? String)
@@ -37,7 +38,9 @@ final class EngineTests:XCTestCase {
             languages.insert(try XCTUnwrap(row["language"] as? String))
             let t=DispatchTime.now().uptimeNanoseconds
             let entry=try XCTUnwrap(lexicon_engine_get_word_by_id(handle,id))
-            samples.append(Double(DispatchTime.now().uptimeNanoseconds-t)/1_000_000)
+            let elapsed=Double(DispatchTime.now().uptimeNanoseconds-t)/1_000_000
+            samples.append(elapsed)
+            timings.append(["id":id,"language":row["language"] as? String ?? "", "ms":elapsed])
             defer { lexicon_engine_free_entry(entry) }
             XCTAssertEqual(String(cString:entry.pointee.word),word)
             XCTAssertEqual(Int(entry.pointee.definition_count),definitions.count)
@@ -56,9 +59,29 @@ final class EngineTests:XCTestCase {
         }
         XCTAssertEqual(languages,Set(["ar","bn","en","th","zh"]))
         XCTAssertGreaterThanOrEqual(rows.count,100)
-        samples.sort()
-        func p(_ q:Double)->Double{samples[Int(ceil(Double(samples.count)*q))-1]}
-        print("PHASE1_IOS_CATALOG PASS n=\(rows.count) load_ms=\(load) p50_ms=\(p(0.5)) p95_ms=\(p(0.95)) p99_ms=\(p(0.99)) engine_bytes=\(lexicon_engine_get_memory_usage(handle).total_bytes)")
+        func report(_ label:String,_ values:[Double]) {
+            let sorted=values.sorted()
+            func p(_ q:Double)->Double{sorted[Int(ceil(Double(sorted.count)*q))-1]}
+            print("PHASE1_IOS_CATALOG \(label) n=\(values.count) first_ms=\(values[0]) p50_ms=\(p(0.5)) p95_ms=\(p(0.95)) p99_ms=\(p(0.99)) max_ms=\(sorted.last!) engine_bytes=\(lexicon_engine_get_memory_usage(handle).total_bytes)")
+        }
+        report("first_pass",samples)
+        let slow=timings.sorted{($0["ms"] as! Double)>($1["ms"] as! Double)}.prefix(5)
+        print("PHASE1_IOS_SLOW_ROWS \(Array(slow))")
+        var warm:[Double]=[]
+        for _ in 0..<20 {
+            for row in rows {
+                let id=try XCTUnwrap(row["id"] as? String)
+                let t=DispatchTime.now().uptimeNanoseconds
+                let e=try XCTUnwrap(lexicon_engine_get_word_by_id(handle,id))
+                XCTAssertEqual(String(cString:e.pointee.id),id)
+                lexicon_engine_free_entry(e)
+                warm.append(Double(DispatchTime.now().uptimeNanoseconds-t)/1_000_000)
+            }
+        }
+        report("warm_repeated_including_free",warm)
+        print("PHASE1_IOS_CATALOG PASS n=\(rows.count) load_ms=\(load)")
+        // No filesystem cache flushing or physical-device claim; report both
+        // first-pass and steady-state distributions, never discard outliers.
     }
     func testRepeatedLookupTiming() {
         let start=DispatchTime.now().uptimeNanoseconds

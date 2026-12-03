@@ -21,6 +21,7 @@ struct Statement {
     }
     ~Statement(){sqlite3_finalize(p);}
     Statement(const Statement&)=delete;
+    void reset() noexcept { if(p){sqlite3_reset(p);sqlite3_clear_bindings(p);} }
     explicit operator bool()const{return p!=nullptr;}
     bool bind(int i,std::string_view s){return p && s.size()<=static_cast<size_t>(std::numeric_limits<int>::max()) &&
       sqlite3_bind_text(p,i,s.empty()?"":s.data(),static_cast<int>(s.size()),SQLITE_TRANSIENT)==SQLITE_OK;}
@@ -31,12 +32,22 @@ struct Statement {
     }
     bool row(){return p && sqlite3_step(p)==SQLITE_ROW;}
 };
+// All access is serialized by LexiconEngine::Impl::mutex. A lease clears
+// bindings and releases the read cursor on every exit, including exceptions.
+struct StatementLease {
+    Statement& statement;
+    explicit StatementLease(Statement& s):statement(s){statement.reset();}
+    ~StatementLease(){statement.reset();}
+    StatementLease(const StatementLease&)=delete;
+};
 class Catalog {
     sqlite3* db_=nullptr;
+    std::unique_ptr<Statement> by_id_statement_, array_statement_;
     static constexpr const char* columns="w.id,w.word,w.phonetic,w.part_of_speech,w.definitions,w.etymology,w.synonyms,w.antonyms,w.examples,w.language";
     std::vector<std::string> array(const std::string& json) const {
         std::vector<std::string> out;
-        Statement s(db_,"SELECT value FROM json_each(?) WHERE type='text' ORDER BY key");
+        auto& s=*array_statement_;
+        StatementLease lease(s);
         if(s.bind(1,json.empty()?"[]":json)) while(s.row()) out.push_back(s.text(0));
         return out;
     }
@@ -48,7 +59,7 @@ class Catalog {
     static std::string fold(std::string_view s){return unicode::casefold(s);}
     static bool usable(std::string_view s){return !s.empty() && s.size()<=4096 && s.find('\0')==std::string_view::npos;}
 public:
-    ~Catalog(){if(db_) sqlite3_close(db_);}
+    ~Catalog(){array_statement_.reset();by_id_statement_.reset();if(db_) sqlite3_close(db_);}
     Catalog()=default;
     Catalog(const Catalog&)=delete;
     static std::unique_ptr<Catalog> open(const std::string& path) {
@@ -67,10 +78,14 @@ public:
         Statement translations(db,"SELECT target_language,source_language,translated,transliteration,sense FROM translations LIMIT 0");
         Statement json(db,"SELECT value FROM json_each('[\"probe\"]')");
         if(!schema||!fts||!sources||!translations||!json.row()||json.text(0)!="probe")return nullptr;
+        c->by_id_statement_=std::make_unique<Statement>(db,"SELECT "+std::string(columns)+" FROM words w WHERE w.id=?");
+        c->array_statement_=std::make_unique<Statement>(db,"SELECT value FROM json_each(?) WHERE type='text' ORDER BY key");
+        if(!*c->by_id_statement_||!*c->array_statement_)return nullptr;
         return c;
     }
     std::optional<WordEntry> by_id(const std::string& id) const {
-        Statement s(db_,"SELECT "+std::string(columns)+" FROM words w WHERE w.id=?");
+        auto& s=*by_id_statement_;
+        StatementLease lease(s);
         if(s.bind(1,id)&&s.row())return entry(s);
         return std::nullopt;
     }

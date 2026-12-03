@@ -351,3 +351,51 @@ jobs:
           name: phase1-grammar-v2-independent-evaluation
           path: phase1-evidence/grammar/
           retention-days: 7
+
+  phase1-cache-quality:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && contains(github.event.head_commit.message, '[cache-quality]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: c2aefae803970acdef349b26d1cde6203375005e
+          path: phase1-baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-catalog-contract-and-icu-reference
+          run-id: 47161458332
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/real-catalog
+      - name: Compare identical real-catalogue workloads
+        run: |
+          set -o pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y libsqlite3-dev cmake g++ libgtest-dev
+          mkdir -p phase1-evidence/cache-quality
+          { uname -a; lscpu; free -m; g++ --version; } > phase1-evidence/cache-quality/environment.txt
+          for variant in baseline candidate; do
+            src=native/cpp
+            if [ "$variant" = baseline ]; then src=phase1-baseline/native/cpp; fi
+            cmake -S "$src" -B "$RUNNER_TEMP/$variant" -DBUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
+            cmake --build "$RUNNER_TEMP/$variant" --parallel 3
+            g++ -std=c++17 -O2 -I "$src/include" experiments/phase1/catalog_cache_bench.cpp "$RUNNER_TEMP/$variant/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/bench-$variant"
+          done
+          for variant in baseline candidate candidate baseline; do
+            /usr/bin/time -v "$RUNNER_TEMP/bench-$variant" "$RUNNER_TEMP/real-catalog/catalog" 2>&1 | tee -a "phase1-evidence/cache-quality/$variant.log"
+          done
+          g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/catalog_integration.cpp "$RUNNER_TEMP/candidate/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/integration"
+          "$RUNNER_TEMP/integration" "$RUNNER_TEMP/real-catalog/catalog" | tee phase1-evidence/cache-quality/integration.log
+      - name: Audit five-language structural quality
+        if: always()
+        run: python3 experiments/phase1/catalog_quality_audit.py --catalog "$RUNNER_TEMP/real-catalog/catalog" --out phase1-evidence/cache-quality/quality
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-cache-quality-evidence
+          path: phase1-evidence/cache-quality/
+          retention-days: 7
