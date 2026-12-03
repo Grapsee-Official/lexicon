@@ -34,6 +34,9 @@ jobs:
           xcodebuild -project Lexicon.xcodeproj -scheme Lexicon -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -configuration Release -derivedDataPath "${RUNNER_TEMP}/DerivedData" ARCHS="$ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" OTHER_LDFLAGS='$(inherited) -llexicon-engine -lsqlite3 -lc++ -L$(SRCROOT)/Lexicon/Engine/lib' HEADER_SEARCH_PATHS='$(inherited) $(SRCROOT)/Lexicon $(SRCROOT)/Lexicon/Engine $(SRCROOT)/Lexicon/Engine/lib $(SRCROOT)/../cpp/include' build
 
   android-phase1:
+    permissions:
+      contents: read
+      actions: read
     if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -47,6 +50,14 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-34 build-tools;34.0.0 ndk;26.3.11579264 cmake;3.22.1'
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-catalog-contract-and-icu-reference
+          run-id: 47161458332
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/real-catalog
+      - name: Prepare real catalogue instrumentation assets
+        run: python3 experiments/phase1/prepare_mobile_catalog.py --catalog "$RUNNER_TEMP/real-catalog/catalog" --out native/android/app/src/androidTest/assets/phase1_catalog
       - name: Build and run existing unit tests
         working-directory: native/android
         run: |
@@ -160,6 +171,9 @@ jobs:
           retention-days: 7
 
   extensions-phase1:
+    permissions:
+      contents: read
+      actions: read
     if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]')
     runs-on: macos-15-intel
     timeout-minutes: 35
@@ -183,6 +197,14 @@ jobs:
           xcrun --sdk iphonesimulator clang -target "${ARCH}-apple-ios16.0-simulator" -isysroot "$SDK" -std=c99 -O2 -fPIC -DUTF8PROC_STATIC -c native/cpp/third_party/utf8proc/utf8proc.c -o native/cpp/build-ios-sim/utf8proc.o
           xcrun --sdk iphonesimulator libtool -static -o native/ios/Lexicon/Engine/lib/liblexicon-engine.a native/cpp/build-ios-sim/*.o
           cp -r native/cpp/include/lexicon native/ios/Lexicon/Engine/lib/
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-catalog-contract-and-icu-reference
+          run-id: 47161458332
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/real-catalog
+      - name: Prepare real catalogue XCTest resources
+        run: python3 experiments/phase1/prepare_mobile_catalog.py --catalog "$RUNNER_TEMP/real-catalog/catalog" --out experiments/phase1/ios/phase1_catalog
       - name: Generate isolated extension project
         working-directory: experiments/phase1/ios
         run: |

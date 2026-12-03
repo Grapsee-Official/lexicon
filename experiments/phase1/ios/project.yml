@@ -89,7 +89,13 @@ targets:
   Phase1EngineTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests, Shared]
+    sources:
+      - Tests
+      - Shared
+      - path: phase1_catalog
+        type: folder
+        buildPhase: resources
+        optional: true
     dependencies:
       - target: Phase1Host
     settings:
@@ -104,3 +110,5 @@ schemes:
         Phase1EngineTests: [test]
     test:
       targets: [Phase1EngineTests]
+      environmentVariables:
+        LEXORA_REQUIRE_CATALOG: "1"

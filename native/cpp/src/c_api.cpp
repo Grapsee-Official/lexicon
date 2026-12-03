@@ -117,8 +117,8 @@ LexiconSearchResults* lexicon_engine_fuzzy_search(
     int max_distance,
     uint32_t limit
 ) {
-    if (!handle || !query) return nullptr;
-    auto results = handle->engine.fuzzy_search(query, max_distance, limit ? limit : 20);
+    if (!handle || !query || !limit || max_distance < 0) return nullptr;
+    auto results = handle->engine.fuzzy_search(query, max_distance, limit);
     if (results.empty()) return nullptr;
 
     LexiconSearchResults* out = static_cast<LexiconSearchResults*>(std::malloc(sizeof(LexiconSearchResults)));

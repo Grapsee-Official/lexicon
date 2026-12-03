@@ -15,6 +15,10 @@ set -o pipefail
 intent_rc=$?
 cp -r app/build/outputs/androidTest-results "$evidence/intent-xml" 2>/dev/null || true
 adb logcat -d -t 3000 > "$evidence/intent-logcat.txt" 2>&1
+./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.lexicon.Phase1CatalogTest --no-daemon --stacktrace 2>&1 | tee "$evidence/catalog-tests.log"
+catalog_rc=$?
+cp -r app/build/outputs/androidTest-results "$evidence/catalog-xml" 2>/dev/null || true
+adb logcat -d -t 3000 > "$evidence/catalog-logcat.txt" 2>&1
 ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.lexicon.NestedNavigationTest --no-daemon --stacktrace 2>&1 | tee "$evidence/existing-navigation-tests.log"
 navigation_rc=$?
 cp -r app/build/outputs/androidTest-results "$evidence/navigation-xml" 2>/dev/null || true
@@ -47,4 +51,4 @@ summary={"intent_test_exit":int(sys.argv[2]),"existing_navigation_test_exit":int
 (root/"summary.json").write_text(json.dumps(summary,indent=2)+"\n")
 print(json.dumps(summary))
 PY
-if [ "$intent_rc" -ne 0 ] || [ "$navigation_rc" -ne 0 ]; then exit 1; fi
+if [ "$intent_rc" -ne 0 ] || [ "$navigation_rc" -ne 0 ] || [ "$catalog_rc" -ne 0 ]; then exit 1; fi
