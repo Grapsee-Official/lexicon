@@ -28,6 +28,9 @@ struct LexiconSearchResult {
     int edit_distance;
 };
 
+struct CatalogTranslation { std::string target_language, source_language, translated, transliteration, sense; };
+struct CatalogSource { std::string source_language, page_title, page_url; };
+
 struct MemoryInfo {
     size_t hash_table_bytes;
     size_t dawg_bytes;
@@ -39,11 +42,18 @@ public:
     LexiconEngine();
     ~LexiconEngine();
 
-    // Load database from directory (contains .ht, .dawg, .sqlite files)
+    // Load canonical staged v2 lexicon.sqlite directory, or explicit :embedded: starter.
     bool load_database(const std::string& db_dir);
 
     // Exact lookup (NFC-normalized internally)
     std::optional<WordEntry> lookup(std::string_view word) const;
+
+    // All exact identities, optionally scoped by catalog language code.
+    std::vector<WordEntry> lookup_all(std::string_view word, std::string_view language = {}, size_t limit = 50) const;
+    std::vector<WordEntry> full_text_search(std::string_view query, std::string_view language = {}, size_t limit = 50) const;
+    std::vector<CatalogTranslation> translations_for(std::string_view id, size_t limit = 100) const;
+    std::vector<CatalogSource> sources_for(std::string_view id, size_t limit = 100) const;
+    bool catalog_loaded() const;
 
     // Fuzzy search (Levenshtein ≤ max_distance)
     std::vector<LexiconSearchResult> fuzzy_search(std::string_view query, int max_distance = 2, size_t limit = 20) const;

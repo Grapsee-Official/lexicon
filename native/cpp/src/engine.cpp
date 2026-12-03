@@ -5,7 +5,7 @@
 #include "lexicon/dawg.hpp"
 #include "lexicon/unicode.hpp"
 
-#include "lexicon/sqlite3_shim.h"
+#include "catalog.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -20,9 +20,7 @@ struct LexiconEngine::Impl {
     MemoryMappedHashTable hash_table;
     Dawg dawg;
     LevenshteinAutomaton levenshtein;
-#ifdef LEXICON_USE_SQLITE
-    sqlite3* db = nullptr;
-#endif
+    std::unique_ptr<detail::Catalog> catalog;
     std::string dawg_path;
     std::vector<std::string> indexed_words;
     std::unordered_map<std::string, std::string> id_to_word;
@@ -31,9 +29,6 @@ struct LexiconEngine::Impl {
     mutable std::mutex mutex;
 
     ~Impl() {
-#ifdef LEXICON_USE_SQLITE
-        if (db) sqlite3_close(db);
-#endif
         hash_table.unload();
         dawg.unload();
     }
@@ -115,6 +110,10 @@ struct LexiconEngine::Impl {
     // Unlocked helper — caller MUST already hold `mutex`!
     std::optional<WordEntry> lookup_unlocked(std::string_view word) const {
         if (!loaded) return std::nullopt;
+        if (catalog) {
+            auto entries=catalog->exact(word,{},1);
+            return entries.empty()?std::nullopt:std::optional<WordEntry>(std::move(entries.front()));
+        }
 
         std::string normalized = unicode::normalize_nfc(word);
         std::string folded = unicode::casefold(normalized);
@@ -134,38 +133,14 @@ struct LexiconEngine::Impl {
     }
 
     std::optional<WordEntry> get_by_id_unlocked(const std::string& id) const {
-        auto it = id_to_word.find(id);
-        if (it != id_to_word.end()) {
-            return lookup_unlocked(it->second);
-        }
-        if (auto direct = lookup_unlocked(id)) {
-            return direct;
-        }
-#ifdef LEXICON_USE_SQLITE
-        if (!db) return std::nullopt;
-        sqlite3_stmt* stmt = nullptr;
-        if (sqlite3_prepare_v2(
-                db,
-                "SELECT word, phonetic, part_of_speech, definitions, etymology, "
-                "synonyms, antonyms, examples, language FROM words WHERE id = ?",
-                -1, &stmt, nullptr) != SQLITE_OK) {
-            return std::nullopt;
-        }
-        sqlite3_bind_text(stmt, 1, id.c_str(), -1, SQLITE_TRANSIENT);
-        if (sqlite3_step(stmt) != SQLITE_ROW) {
-            sqlite3_finalize(stmt);
-            return std::nullopt;
-        }
-        WordEntry entry;
-        entry.id = id;
-        if (auto* c = sqlite3_column_text(stmt, 0)) entry.word = reinterpret_cast<const char*>(c);
-        if (auto* c = sqlite3_column_text(stmt, 1)) entry.phonetic = reinterpret_cast<const char*>(c);
-        if (auto* c = sqlite3_column_text(stmt, 2)) entry.part_of_speech = reinterpret_cast<const char*>(c);
-        sqlite3_finalize(stmt);
-        return entry;
-#else
+        if(catalog)return catalog->by_id(id);
+        auto it=id_to_word.find(id);
+        if(it!=id_to_word.end())return lookup_unlocked(it->second);
         return std::nullopt;
-#endif
+    }
+
+    void reset_unlocked(){
+        catalog.reset();hash_table.unload();dawg.unload();indexed_words.clear();id_to_word.clear();dawg_path.clear();dawg_enabled=false;loaded=false;
     }
 
     void seed_starter_lexicon_unlocked() {
@@ -378,51 +353,16 @@ bool LexiconEngine::load_database(const std::string& db_dir) {
     std::lock_guard<std::mutex> lock(impl_->mutex);
 
     if (db_dir == ":embedded:" || db_dir == "embedded") {
+        impl_->reset_unlocked();
         impl_->seed_starter_lexicon_unlocked();
         return true;
     }
-
-    std::string ht_path = db_dir + "/lexicon.ht";
-    if (!impl_->hash_table.load_from_file(ht_path.c_str())) {
-        // If no external .ht pack exists on disk yet, fall back to ":embedded:" only when explicitly requested
-        return false;
-    }
-
-    impl_->dawg_path = db_dir + "/lexicon.dawg";
-    if (impl_->dawg.load_from_file(impl_->dawg_path.c_str())) {
-        impl_->dawg_enabled = true;
-        impl_->indexed_words = impl_->dawg.prefix_search("", 5000);
-        impl_->id_to_word.clear();
-        for (const auto& w : impl_->indexed_words) {
-            uint32_t vlen = 0;
-            const char* val = impl_->hash_table.lookup(w, &vlen);
-            if (val && vlen >= 2) {
-                uint16_t id_len = 0;
-                std::memcpy(&id_len, val, 2);
-                if (2u + id_len <= vlen) {
-                    impl_->id_to_word.emplace(std::string(val + 2, id_len), w);
-                }
-            }
-        }
-    }
-
-#ifdef LEXICON_USE_SQLITE
-    if (impl_->db) {
-        sqlite3_close(impl_->db);
-        impl_->db = nullptr;
-    }
-    std::string sqlite_path = db_dir + "/lexicon.sqlite";
-    std::ifstream sq_check(sqlite_path);
-    if (sq_check.good()) {
-        if (sqlite3_open(sqlite_path.c_str(), &impl_->db) != SQLITE_OK) {
-            impl_->db = nullptr;
-        } else {
-            sqlite3_exec(impl_->db, "PRAGMA journal_mode=WAL;", nullptr, nullptr, nullptr);
-        }
-    }
-#endif
-
-    impl_->loaded = true;
+    // Validate a new catalog before dropping the currently loaded data.
+    auto catalog=detail::Catalog::open(db_dir+"/lexicon.sqlite");
+    if(!catalog)return false;
+    impl_->reset_unlocked();
+    impl_->catalog=std::move(catalog);
+    impl_->loaded=true;
     return true;
 }
 
@@ -438,7 +378,8 @@ std::vector<LexiconSearchResult> LexiconEngine::fuzzy_search(
 ) const {
     std::lock_guard<std::mutex> lock(impl_->mutex);
     std::vector<LexiconSearchResult> results;
-    if (!impl_->loaded || query.empty()) return results;
+    if (!impl_->loaded || query.empty() || !limit || max_distance < 0) return results;
+    if (impl_->catalog) return impl_->catalog->fuzzy(query,max_distance,limit);
 
     std::string normalized = unicode::casefold(unicode::normalize_nfc(query));
     std::vector<std::pair<std::string, std::string>> candidates;
@@ -477,23 +418,7 @@ std::vector<LexiconSearchResult> LexiconEngine::fuzzy_search(
         }
     }
 
-#ifdef LEXICON_USE_SQLITE
-    if (impl_->db) {
-        sqlite3_stmt* stmt = nullptr;
-        if (sqlite3_prepare_v2(
-                impl_->db,
-                "SELECT word, id FROM words WHERE word MATCH ? LIMIT 100",
-                -1, &stmt, nullptr) == SQLITE_OK) {
-            sqlite3_bind_text(stmt, 1, normalized.c_str(), -1, SQLITE_TRANSIENT);
-            while (sqlite3_step(stmt) == SQLITE_ROW) {
-                const char* word = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
-                const char* id = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 1));
-                if (word && id) candidates.emplace_back(word, id);
-            }
-            sqlite3_finalize(stmt);
-        }
-    }
-#endif
+
 
     // Deduplicate candidate pairs before Levenshtein evaluation
     std::sort(candidates.begin(), candidates.end());
@@ -529,6 +454,7 @@ std::vector<LexiconSearchResult> LexiconEngine::fuzzy_search(
 
 std::vector<std::string> LexiconEngine::prefix_search(std::string_view prefix, size_t limit) const {
     std::lock_guard<std::mutex> lock(impl_->mutex);
+    if(impl_->catalog){std::vector<std::string> words;for(auto& entry:impl_->catalog->prefix(prefix,limit))words.push_back(std::move(entry.word));return words;}
     if (!impl_->loaded || !impl_->dawg_enabled || !impl_->dawg.is_loaded()) return {};
 
     std::string normalized = unicode::casefold(unicode::normalize_nfc(prefix));
@@ -542,6 +468,7 @@ std::optional<WordEntry> LexiconEngine::get_word_by_id(const std::string& id) co
 
 void LexiconEngine::enable_dawg(bool enabled) {
     std::lock_guard<std::mutex> lock(impl_->mutex);
+    if(impl_->catalog)return; // SQLite prefix index does not use a DAWG.
     if (enabled && !impl_->dawg.is_loaded()) {
         if (!impl_->dawg_path.empty()) {
             impl_->dawg.load_from_file(impl_->dawg_path.c_str());
@@ -565,23 +492,31 @@ MemoryInfo LexiconEngine::get_memory_usage() const {
     std::lock_guard<std::mutex> lock(impl_->mutex);
     size_t ht = impl_->hash_table.memory_usage_bytes();
     size_t dg = impl_->dawg.memory_usage_bytes();
-    return {ht, dg, ht + dg};
+    return {ht, dg, ht + dg + (impl_->catalog?impl_->catalog->memory():0)};
 }
 
 void LexiconEngine::close() {
     std::lock_guard<std::mutex> lock(impl_->mutex);
-    impl_->hash_table.unload();
-    impl_->dawg.unload();
-    impl_->indexed_words.clear();
-    impl_->id_to_word.clear();
-#ifdef LEXICON_USE_SQLITE
-    if (impl_->db) {
-        sqlite3_close(impl_->db);
-        impl_->db = nullptr;
-    }
-#endif
-    impl_->dawg_enabled = false;
-    impl_->loaded = false;
+    impl_->reset_unlocked();
 }
 
+bool LexiconEngine::catalog_loaded() const {
+    std::lock_guard<std::mutex> lock(impl_->mutex);return bool(impl_->catalog);
+}
+std::vector<WordEntry> LexiconEngine::lookup_all(std::string_view word,std::string_view language,size_t limit) const {
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    if(impl_->catalog)return impl_->catalog->exact(word,language,limit);
+    if(!language.empty()||!limit)return {};
+    if(auto entry=impl_->lookup_unlocked(word))return {std::move(*entry)};
+    return {};
+}
+std::vector<WordEntry> LexiconEngine::full_text_search(std::string_view query,std::string_view language,size_t limit) const {
+    std::lock_guard<std::mutex> lock(impl_->mutex);return impl_->catalog?impl_->catalog->full_text(query,language,limit):std::vector<WordEntry>{};
+}
+std::vector<CatalogTranslation> LexiconEngine::translations_for(std::string_view id,size_t limit) const {
+    std::lock_guard<std::mutex> lock(impl_->mutex);return impl_->catalog?impl_->catalog->translations(id,limit):std::vector<CatalogTranslation>{};
+}
+std::vector<CatalogSource> LexiconEngine::sources_for(std::string_view id,size_t limit) const {
+    std::lock_guard<std::mutex> lock(impl_->mutex);return impl_->catalog?impl_->catalog->sources(id,limit):std::vector<CatalogSource>{};
+}
 } // namespace lexicon

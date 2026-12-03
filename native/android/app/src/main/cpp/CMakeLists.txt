@@ -81,27 +81,31 @@ set_source_files_properties(
 )
 
 # -----------------------------------------------------------------------------
-# 5. SQLite3 — try the system package first, fall back to a built-in stub.
-#
-#    The stub (sqlite3_stub/sqlite3.h + sqlite3_stub.c) provides no-op
-#    definitions of the symbols engine.cpp references. sqlite3_open() returns
-#    SQLITE_ERROR so the engine treats SQLite as unavailable — engine.cpp
-#    already handles that case gracefully (hash table + DAWG still work;
-#    full-text search simply won't).
+# 5. Bundled SQLite from a pinned upstream archive, never private Android
+# system SQLite symbols and never a no-op stub. Build-time download only.
+# Cache the checked archive for offline rebuilds.
 # -----------------------------------------------------------------------------
-find_package(SQLite3 QUIET)
-if(SQLite3_FOUND)
-    target_link_libraries(lexicon-engine PUBLIC SQLite::SQLite3)
-    message(STATUS "Lexicon: using system SQLite3 (${SQLite3_VERSION})")
-else()
-    message(STATUS
-        "Lexicon: SQLite3 not found via find_package — using built-in stub. "
-        "Engine will run without FTS5 (hash table + DAWG remain functional).")
-    target_include_directories(lexicon-engine PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/sqlite3_stub")
-    target_sources(lexicon-engine PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/sqlite3_stub/sqlite3_stub.c")
+set(SQLITE_VERSION 3530400)
+set(SQLITE_SHA3 628a44cfe82c66aed1ccbbe85a562d2e33ebe64b3288981ed76285612227934e)
+set(LEXICON_SQLITE_CACHE "${CMAKE_CURRENT_BINARY_DIR}/sqlite-cache" CACHE PATH "Directory for verified SQLite archive")
+file(MAKE_DIRECTORY "${LEXICON_SQLITE_CACHE}")
+set(SQLITE_ARCHIVE "${LEXICON_SQLITE_CACHE}/sqlite-amalgamation-${SQLITE_VERSION}.zip")
+if(NOT EXISTS "${SQLITE_ARCHIVE}")
+    file(DOWNLOAD "https://sqlite.org/2026/sqlite-amalgamation-${SQLITE_VERSION}.zip"
+         "${SQLITE_ARCHIVE}" EXPECTED_HASH SHA3_256=${SQLITE_SHA3} TLS_VERIFY ON TIMEOUT 180)
 endif()
+file(SHA3_256 "${SQLITE_ARCHIVE}" actual_hash)
+if(NOT actual_hash STREQUAL SQLITE_SHA3)
+    message(FATAL_ERROR "SQLite archive checksum mismatch")
+endif()
+file(ARCHIVE_EXTRACT INPUT "${SQLITE_ARCHIVE}" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
+set(SQLITE_DIR "${CMAKE_CURRENT_BINARY_DIR}/sqlite-amalgamation-${SQLITE_VERSION}")
+target_sources(lexicon-engine PRIVATE "${SQLITE_DIR}/sqlite3.c")
+target_include_directories(lexicon-engine PRIVATE "${SQLITE_DIR}")
+target_compile_definitions(lexicon-engine PRIVATE SQLITE_ENABLE_FTS4 SQLITE_ENABLE_FTS5 SQLITE_OMIT_LOAD_EXTENSION SQLITE_THREADSAFE=1)
+find_library(ANDROID_DL dl)
+find_library(ANDROID_M m)
+target_link_libraries(lexicon-engine PRIVATE ${ANDROID_DL} ${ANDROID_M})
 
 # -----------------------------------------------------------------------------
 # 6. Android runtime deps + hardening flags.
