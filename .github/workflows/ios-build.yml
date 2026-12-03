@@ -344,6 +344,7 @@ jobs:
           if command -v apertium >/dev/null; then args+=(--apertium); fi
           if test -s "$RUNNER_TEMP/bn-en.zip"; then args+=(--tatoeba-bn-en "$RUNNER_TEMP/bn-en.zip"); fi
           if test -s "$RUNNER_TEMP/es-pt.zip"; then args+=(--tatoeba-es-pt "$RUNNER_TEMP/es-pt.zip"); fi
+          python experiments/phase1/translation_metrics.py
           python experiments/phase1/translation_v3_eval.py --flores "$RUNNER_TEMP/flores200.tar.gz" --out phase1-evidence/grammar "${args[@]}"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -476,6 +477,7 @@ jobs:
           curl -fL --retry 2 --max-time 180 https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/es-pt.txt.zip -o "$RUNNER_TEMP/es-pt.zip"
           echo 'b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6  '"$RUNNER_TEMP/flores200.tar.gz" | sha256sum -c -
           echo '950667536f2cb54f9e2e916eb9e7526f33af14bdecea4f269a9147a35128c3b2  '"$RUNNER_TEMP/es-pt.zip" | sha256sum -c -
+          python experiments/phase1/translation_metrics.py
           python experiments/phase1/apertium_candidate_eval.py --flores "$RUNNER_TEMP/flores200.tar.gz" --short "$RUNNER_TEMP/es-pt.zip" --out phase1-evidence/iberian
       - uses: actions/upload-artifact@v4
         if: always()

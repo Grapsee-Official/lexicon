@@ -4,6 +4,7 @@ from collections import Counter
 from pathlib import Path
 from apertium_candidate import OfflineCandidate,nfc
 from rule_translation_v3 import translate as v3
+from translation_metrics import exact_scores
 def read_flores(path):
     texts={}
     with tarfile.open(path,"r:gz") as tar:
@@ -30,9 +31,11 @@ def evaluate(name,src,tgt,pairs,engine,review):
     for i,((source,reference),out) in enumerate(zip(pairs,candidates),1):
         old=v3(src,tgt,source)
         summary["v3_outputs"]+=old["status"]!="unsupported"
-        summary["v3_exact"]+=bool(old.get("output")) and nfc(old["output"])==nfc(reference)
+        literal,boundary=exact_scores(old.get("output",""),reference)
+        summary["v3_exact"]+=literal;summary["v3_boundary_exact"]+=boundary
         summary["candidate_outputs"]+=out.status=="candidate"
-        summary["candidate_exact"]+=bool(out.output) and nfc(out.output)==nfc(reference)
+        literal,boundary=exact_scores(out.output,reference)
+        summary["candidate_exact"]+=literal;summary["candidate_boundary_exact"]+=boundary
         if out.output:
             summary["candidate_unchanged_source"]+=nfc(out.output).casefold()==nfc(source).casefold()
             summary["candidate_digit_token_changed"]+=numeric(out.output)!=numeric(source)
@@ -76,7 +79,7 @@ def main():
         with (a.out/name).open("w",encoding="utf-8-sig",newline="") as f:
             w=csv.DictWriter(f,fieldnames=list(blinded[0]));w.writeheader();w.writerows(blinded)
     (a.out/"coordinator-key.json").write_text(json.dumps(key,ensure_ascii=False,indent=2))
-    report={"results":summary,"review_rows":len(blinded),"human_quality":"NOT RUN","flores_sha256":hashlib.sha256(a.flores.read_bytes()).hexdigest(),"short_sha256":hashlib.sha256(a.short.read_bytes()).hexdigest(),"note":"No-marker output is a candidate, not an accepted translation. This locally installed external engine remains experimental. No production dependency or redistribution."}
+    report={"results":summary,"review_rows":len(blinded),"human_quality":"NOT RUN","flores_sha256":hashlib.sha256(a.flores.read_bytes()).hexdigest(),"short_sha256":hashlib.sha256(a.short.read_bytes()).hexdigest(),"note":"No-marker output is a candidate, not an accepted translation. Literal exact and NFC plus boundary-trim exact are distinct; neither measures semantic adequacy. This locally installed external engine remains experimental. No production dependency or redistribution."}
     (a.out/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
     print(json.dumps(report,ensure_ascii=False))
 if __name__=="__main__":main()
