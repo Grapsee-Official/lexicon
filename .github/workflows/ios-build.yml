@@ -52,8 +52,8 @@ jobs:
           packages: 'platforms;android-34 build-tools;34.0.0 ndk;26.3.11579264 cmake;3.22.1'
       - uses: actions/download-artifact@v4
         with:
-          name: phase1-catalog-contract-and-icu-reference
-          run-id: 47161458332
+          name: phase1-etl-key-contract
+          run-id: 47196052237
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/real-catalog
       - name: Prepare real catalogue instrumentation assets
@@ -199,8 +199,8 @@ jobs:
           cp -r native/cpp/include/lexicon native/ios/Lexicon/Engine/lib/
       - uses: actions/download-artifact@v4
         with:
-          name: phase1-catalog-contract-and-icu-reference
-          run-id: 47161458332
+          name: phase1-etl-key-contract
+          run-id: 47196052237
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/real-catalog
       - name: Prepare real catalogue XCTest resources
@@ -484,4 +484,51 @@ jobs:
         with:
           name: phase1-offline-iberian-candidate
           path: phase1-evidence/iberian/
+          retention-days: 7
+
+  phase1-stress:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && contains(github.event.head_commit.message, '[stress]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-etl-key-contract
+          run-id: 47196052237
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/real-catalog
+      - name: Official Unicode case folding and sanitized actual-catalogue stress
+        run: |
+          set -o pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y libsqlite3-dev cmake g++
+          mkdir -p phase1-evidence/stress
+          { uname -a; lscpu; free -m; g++ --version; } > phase1-evidence/stress/environment.txt
+          dbdir="$RUNNER_TEMP/real-catalog/catalog"
+          python3 experiments/phase1/prepare_invalid_catalogs.py --catalog "$dbdir" --out "$RUNNER_TEMP/invalid-catalogs"
+          sha256sum "$dbdir/lexicon.sqlite" > phase1-evidence/stress/before.sha256
+          chmod 444 "$dbdir/lexicon.sqlite"
+          chmod 555 "$dbdir"
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          cmake -S native/cpp -B "$RUNNER_TEMP/sanitized" -DBUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="$flags" -DCMAKE_C_FLAGS="$flags"
+          cmake --build "$RUNNER_TEMP/sanitized" --parallel 3
+          g++ -std=c++17 -O1 $flags -I native/cpp/include experiments/phase1/catalog_stress.cpp "$RUNNER_TEMP/sanitized/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/catalog-stress"
+          g++ -std=c++17 -O1 $flags -I native/cpp/include experiments/phase1/casefold_conformance.cpp "$RUNNER_TEMP/sanitized/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/casefold"
+          curl -fsSL --retry 3 https://www.unicode.org/Public/15.1.0/ucd/CaseFolding.txt -o phase1-evidence/stress/CaseFolding.txt
+          export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1
+          export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
+          "$RUNNER_TEMP/casefold" phase1-evidence/stress/CaseFolding.txt 2>&1 | tee phase1-evidence/stress/casefold.log
+          "$RUNNER_TEMP/catalog-stress" "$dbdir" "$RUNNER_TEMP/invalid-catalogs/"* 2>&1 | tee phase1-evidence/stress/catalog-stress.log
+          sha256sum -c phase1-evidence/stress/before.sha256 | tee phase1-evidence/stress/read-only-hash.log
+          test ! -e "$dbdir/lexicon.sqlite-wal" && test ! -e "$dbdir/lexicon.sqlite-journal"
+          chmod 755 "$dbdir"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-stress-evidence
+          path: phase1-evidence/stress/
           retention-days: 7

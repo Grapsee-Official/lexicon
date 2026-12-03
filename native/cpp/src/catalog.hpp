@@ -5,6 +5,8 @@
 #include "lexicon/unicode.hpp"
 #include <sqlite3.h>
 #include <algorithm>
+#include <charconv>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <numeric>
@@ -71,6 +73,24 @@ public:
         Statement version(db,"SELECT (SELECT value FROM catalog_metadata WHERE key='catalog_version'),"
                              "(SELECT value FROM catalog_metadata WHERE key='schema_version')");
         if(!version.row() || version.text(0)!="2" || version.text(1)!="2")return nullptr;
+        // Cheap manifest consistency check at the engine boundary. Full file
+        // hash, integrity and row-count validation remain the staging gate.
+        Statement counts(db,"SELECT (SELECT value FROM catalog_metadata WHERE key='word_count'),"
+                            "(SELECT value FROM catalog_metadata WHERE key='translation_count'),"
+                            "coalesce(sum(word_count),0),coalesce(sum(translation_count),0),count(*) "
+                            "FROM catalog_languages");
+        if(!counts.row())return nullptr;
+        auto parse_count=[](const std::string& text,std::uint64_t& out){
+            auto result=std::from_chars(text.data(),text.data()+text.size(),out);
+            return result.ec==std::errc{}&&result.ptr==text.data()+text.size();
+        };
+        std::uint64_t declared=0,translated=0,word_sum=0,translation_sum=0,languages=0;
+        if(!parse_count(counts.text(0),declared)||!parse_count(counts.text(1),translated)||
+           !parse_count(counts.text(2),word_sum)||!parse_count(counts.text(3),translation_sum)||
+           !parse_count(counts.text(4),languages)||!declared||!languages||
+           declared!=word_sum||translated!=translation_sum)return nullptr;
+        Statement has_words(db,"SELECT 1 FROM words LIMIT 1");
+        if(!has_words.row())return nullptr;
         Statement schema(db,"SELECT "+std::string(columns)+" FROM words w JOIN word_lookup k ON k.id=w.id "
                            "JOIN catalog_word_languages l ON l.id=w.id LIMIT 0");
         Statement fts(db,"SELECT rowid FROM words_fts WHERE words_fts MATCH ? LIMIT 0");
