@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 import zstandard as zstd
-from etl_pipeline import run_pipeline, digest
+from etl_pipeline import run_pipeline, digest, strip_diacritics
 from validate import validate_db, validate_json
 from wiktextract_records import SUPPORTED_LANGUAGES, iter_entries
 
@@ -68,6 +68,16 @@ class PackPipelineTests(unittest.TestCase):
             self.assertEqual({"fr", "ur"}, {r[0] for r in db.execute("SELECT target_language FROM translations")})
             self.assertEqual("café", db.execute("SELECT folded FROM word_lookup").fetchone()[0])
             self.assertEqual(1, db.execute("SELECT count(*) FROM word_sources").fetchone()[0])
+
+    def test_script_preserving_accent_key(self):
+        import unicodedata
+        self.assertEqual("cafe", strip_diacritics("café"))
+        self.assertEqual("tieng", strip_diacritics("tiếng"))
+        for word in ("বাংলা", "عَرَبِيّ", "ภาษาไทย", "น้ำ", "書", "ά", "한글"):
+            with self.subTest(word=word):
+                self.assertEqual(unicodedata.normalize("NFC", word), strip_diacritics(word))
+        self.assertNotEqual(strip_diacritics("কি"), strip_diacritics("কী"))
+        self.assertNotEqual(strip_diacritics("มา"), strip_diacritics("ม้า"))
 
     def test_missing_language_gate_does_not_publish(self):
         output = self.root / "strict"

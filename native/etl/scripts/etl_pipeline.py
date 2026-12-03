@@ -28,8 +28,22 @@ SCHEMA_VERSION = 2
 SCHEMA = Path(__file__).resolve().parents[2] / "cloud" / "schema" / "lexicon_sqlite.sql"
 
 def strip_diacritics(text: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFD", text)
-                   if unicodedata.category(c) != "Mn")
+    """Legacy accent fallback: same Latin-base policy as C++ unicode.cpp.
+
+    Never remove Arabic/Indic/Thai combining marks. This is a search key,
+    not an identity or a language-independent equivalence relation.
+    """
+    out = []
+    latin = False
+    for c in unicodedata.normalize("NFD", text):
+        mark = unicodedata.category(c) in ("Mn", "Mc", "Me")
+        if not mark:
+            cp = ord(c)
+            latin = (ord("A") <= cp <= ord("Z") or ord("a") <= cp <= ord("z")
+                     or 0x00C0 <= cp <= 0x024F or 0x1E00 <= cp <= 0x1EFF)
+        if not (latin and mark):
+            out.append(c)
+    return unicodedata.normalize("NFC", "".join(out))
 
 def parse_wiktextract_json(input_path: str) -> dict[str, list[WordEntry]]:
     """Compatibility helper for small test fixtures. Production uses iter_entries."""

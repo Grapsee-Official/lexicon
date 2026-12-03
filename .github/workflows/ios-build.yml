@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   build:
-    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]')"
+    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]')"
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
@@ -37,7 +37,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -88,7 +88,7 @@ jobs:
           retention-days: 7
 
   corpus-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[no-corpus]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[no-corpus]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -120,7 +120,7 @@ jobs:
           path: phase1-evidence/corpus/
           retention-days: 7
   cpp-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -153,7 +153,7 @@ jobs:
           retention-days: 7
 
   translation-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -174,7 +174,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]')
     runs-on: macos-15-intel
     timeout-minutes: 35
     steps:
@@ -398,4 +398,53 @@ jobs:
         with:
           name: phase1-cache-quality-evidence
           path: phase1-evidence/cache-quality/
+          retention-days: 7
+
+  phase1-etl-key-contract:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && contains(github.event.head_commit.message, '[keys-only]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-real-corpus-evidence
+          run-id: 47151670405
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/source-sample
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-catalog-contract-and-icu-reference
+          run-id: 47161458332
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/baseline
+      - name: Run original ETL tests and rebuild frozen sample
+        run: |
+          set -o pipefail
+          mkdir -p phase1-evidence/key-contract
+          python -m pip install -r native/etl/scripts/requirements.txt
+          python -m unittest discover -s native/etl/scripts -p 'test_*.py' -v 2>&1 | tee phase1-evidence/key-contract/etl-tests.log
+          python experiments/phase1/rebuild_key_contract.py --sample-root "$RUNNER_TEMP/source-sample" --baseline "$RUNNER_TEMP/baseline/catalog" --out phase1-evidence/key-contract
+      - name: Verify all ETL keys using production C++ implementation
+        run: |
+          set -o pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y libsqlite3-dev cmake g++
+          cmake -S native/cpp -B "$RUNNER_TEMP/keys-cpp" -DBUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/keys-cpp" --parallel 3
+          g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/key_contract_probe.cpp "$RUNNER_TEMP/keys-cpp/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/key-probe"
+          "$RUNNER_TEMP/key-probe" phase1-evidence/key-contract/catalog/lexicon.sqlite | tee phase1-evidence/key-contract/cpp-keys.log
+          g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/catalog_integration.cpp "$RUNNER_TEMP/keys-cpp/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/integration"
+          "$RUNNER_TEMP/integration" phase1-evidence/key-contract/catalog | tee phase1-evidence/key-contract/integration.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-etl-key-contract
+          path: phase1-evidence/key-contract/
           retention-days: 7
