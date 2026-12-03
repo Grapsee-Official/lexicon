@@ -65,8 +65,8 @@ TEST(UnicodeTest, Casefold) {
 }
 
 TEST(UnicodeTest, CasefoldTurkishI) {
-    // Turkish İ (U+0130) should casefold to i
-    EXPECT_EQ(casefold("İstanbul"), "istanbul");
+    // Default Unicode full case fold retains the combining dot (not Turkic tailoring).
+    EXPECT_EQ(casefold("İstanbul"), "i\xCC\x87stanbul");
 }
 
 TEST(UnicodeTest, IsCombiningMark) {
@@ -95,4 +95,18 @@ TEST(UnicodeTest, UTF8RoundTrip) {
     auto u32 = utf8_to_utf32(s);
     std::string back = utf32_to_utf8(u32);
     EXPECT_EQ(s, back);
+}
+
+TEST(UnicodeTest, CanonicalOrderingAndHangul) {
+    EXPECT_EQ(normalize_nfc("a\u0315\u0300"), "\u00e0\u0315");
+    EXPECT_EQ(normalize_nfc("\u1100\u1161\u11a8"), "\uac01");
+    EXPECT_EQ(normalize_nfd("\uac01"), "\u1100\u1161\u11a8");
+    EXPECT_EQ(normalize_nfc("\u09a1\u09bc"), "\u09a1\u09bc");
+}
+TEST(UnicodeTest, FullFoldAndNonLatinMarks) {
+    EXPECT_EQ(casefold("Straße"), "strasse");
+    EXPECT_EQ(casefold("Σς"), "σσ");
+    EXPECT_EQ(strip_diacritics("বাংলা"), "বাংলা");
+    EXPECT_EQ(strip_diacritics("عَرَبِيّ"), "عَرَبِيّ");
+    EXPECT_EQ(normalize_nfc(std::string("\xff",1)), "\xef\xbf\xbd");
 }

@@ -44,6 +44,7 @@ set(LEXICON_ENGINE_SOURCES
     "${LEXICON_SRC_DIR}/c_api.cpp"
     "${LEXICON_SRC_DIR}/hash_table.cpp"
     "${LEXICON_SRC_DIR}/unicode.cpp"
+    "${LEXICON_ENGINE_ROOT}/third_party/utf8proc/utf8proc.c"
     "${LEXICON_SRC_DIR}/dawg.cpp"
     "${LEXICON_SRC_DIR}/levenshtein.cpp"
     "${LEXICON_SRC_DIR}/performance.cpp"
@@ -66,6 +67,7 @@ add_library(lexicon-engine SHARED
     ${LEXICON_JNI_SOURCE}
 )
 
+target_compile_definitions(lexicon-engine PRIVATE UTF8PROC_STATIC)
 target_include_directories(lexicon-engine PUBLIC
     ${LEXICON_INCLUDE_DIR}
 )
