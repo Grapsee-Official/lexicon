@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   build:
-    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]')"
+    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]')"
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
@@ -37,7 +37,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -88,7 +88,7 @@ jobs:
           retention-days: 7
 
   corpus-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[no-corpus]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[no-corpus]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -120,7 +120,7 @@ jobs:
           path: phase1-evidence/corpus/
           retention-days: 7
   cpp-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -153,7 +153,7 @@ jobs:
           retention-days: 7
 
   translation-phase1:
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -174,7 +174,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]')
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]')
     runs-on: macos-15-intel
     timeout-minutes: 35
     steps:
@@ -447,4 +447,39 @@ jobs:
         with:
           name: phase1-etl-key-contract
           path: phase1-evidence/key-contract/
+          retention-days: 7
+
+  phase1-iberian-candidate:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && contains(github.event.head_commit.message, '[iberian-only]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install isolated offline rule engine and capture licensing metadata
+        run: |
+          set -o pipefail
+          mkdir -p phase1-evidence/iberian
+          sudo apt-get update -qq
+          sudo apt-get install -y apertium apertium-es-pt
+          dpkg-query -W apertium apertium-es-pt lttoolbox > phase1-evidence/iberian/versions.txt
+          apertium -l > phase1-evidence/iberian/modes.txt
+          cp /usr/share/doc/apertium/copyright phase1-evidence/iberian/apertium-copyright.txt
+          cp /usr/share/doc/apertium-es-pt/copyright phase1-evidence/iberian/apertium-es-pt-copyright.txt
+          apt-cache search apertium | grep -Ei 'bengali|bangla|apertium-bn|apertium-ben' > phase1-evidence/iberian/bengali-package-search.txt || true
+          python experiments/phase1/apertium_candidate.py | tee phase1-evidence/iberian/self-test.log
+      - name: Evaluate independent frozen corpora
+        run: |
+          curl -fL --retry 2 --max-time 300 https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz -o "$RUNNER_TEMP/flores200.tar.gz"
+          curl -fL --retry 2 --max-time 180 https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/es-pt.txt.zip -o "$RUNNER_TEMP/es-pt.zip"
+          echo 'b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6  '"$RUNNER_TEMP/flores200.tar.gz" | sha256sum -c -
+          echo '950667536f2cb54f9e2e916eb9e7526f33af14bdecea4f269a9147a35128c3b2  '"$RUNNER_TEMP/es-pt.zip" | sha256sum -c -
+          python experiments/phase1/apertium_candidate_eval.py --flores "$RUNNER_TEMP/flores200.tar.gz" --short "$RUNNER_TEMP/es-pt.zip" --out phase1-evidence/iberian
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-offline-iberian-candidate
+          path: phase1-evidence/iberian/
           retention-days: 7
