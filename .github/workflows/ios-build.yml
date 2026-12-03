@@ -144,3 +144,51 @@ jobs:
           name: phase1-rule-translation-and-human-review
           path: phase1-evidence/translation/
           retention-days: 7
+
+  extensions-phase1:
+    if: github.ref == 'refs/heads/phase1/controlled-validation'
+    runs-on: macos-15-intel
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Capture macOS runner details
+        run: |
+          mkdir -p phase1-evidence/ios-extensions
+          { sw_vers; uname -a; xcodebuild -version; sysctl -n hw.memsize; xcrun simctl list devices available; } > phase1-evidence/ios-extensions/environment.txt
+      - name: Build C++ engine for iOS simulator
+        run: |
+          SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          ARCH="$(uname -m)"
+          mkdir -p native/cpp/build-ios-sim native/ios/Lexicon/Engine/lib
+          for src in native/cpp/src/*.cpp; do
+            def=""
+            if [ "$(basename "$src")" = "hash_table.cpp" ]; then def="-DLEXICON_UNICODE_EXTERNAL"; fi
+            obj="native/cpp/build-ios-sim/$(basename "${src%.cpp}").o"
+            xcrun --sdk iphonesimulator clang++ -target "${ARCH}-apple-ios16.0-simulator" -isysroot "$SDK" -std=c++17 -O2 -fPIC ${def} -I native/cpp/include -c "$src" -o "$obj"
+          done
+          xcrun --sdk iphonesimulator libtool -static -o native/ios/Lexicon/Engine/lib/liblexicon-engine.a native/cpp/build-ios-sim/*.o
+          cp -r native/cpp/include/lexicon native/ios/Lexicon/Engine/lib/
+      - name: Generate isolated extension project
+        working-directory: experiments/phase1/ios
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate --spec project.yml
+      - name: Compile unsigned Action Share and Keyboard extensions
+        working-directory: experiments/phase1/ios
+        run: |
+          set -o pipefail
+          xcodebuild -project LexoraPhase1.xcodeproj -scheme Phase1Host -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -configuration Debug -derivedDataPath "${RUNNER_TEMP}/Phase1Extensions" ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tee "$GITHUB_WORKSPACE/phase1-evidence/ios-extensions/build.log"
+          find "${RUNNER_TEMP}/Phase1Extensions/Build/Products" -name '*.appex' -print | tee "$GITHUB_WORKSPACE/phase1-evidence/ios-extensions/extension-bundles.txt"
+          for ext in Phase1Action Phase1Share Phase1Keyboard; do test -d "${RUNNER_TEMP}/Phase1Extensions/Build/Products/Debug-iphonesimulator/Phase1Host.app/PlugIns/$ext.appex"; done
+      - name: Execute shared C ABI simulator tests
+        working-directory: experiments/phase1/ios
+        run: |
+          SIM=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for devices in json.load(sys.stdin)["devices"].values() for d in devices if d["name"].startswith("iPhone")))')
+          set -o pipefail
+          xcodebuild -project LexoraPhase1.xcodeproj -scheme Phase1Host -sdk iphonesimulator -destination "id=$SIM" -configuration Debug -derivedDataPath "${RUNNER_TEMP}/Phase1Extensions" ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -resultBundlePath "$GITHUB_WORKSPACE/phase1-evidence/ios-extensions/tests.xcresult" test | tee "$GITHUB_WORKSPACE/phase1-evidence/ios-extensions/test.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-ios-extension-evidence
+          path: phase1-evidence/ios-extensions/
+          retention-days: 7
