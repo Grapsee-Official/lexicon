@@ -539,10 +539,13 @@ struct WritingRevisionForm: View {
         let original = session.original as NSString
         let first = max(0,mark.range.location - 45)
         let last = min(original.length,NSMaxRange(mark.range) + 45)
+        let leading = original.substring(with: NSRange(location: first, length: mark.range.location - first))
+        let trailingStart = NSMaxRange(mark.range)
+        let trailing = original.substring(with: NSRange(location: trailingStart, length: last - trailingStart))
+        let excerpt = ["…", leading, "[", mark.original, "]", trailing, "…"].joined()
         return paper {
             Text(mark.label.uppercased()).font(.lexiconBody(12)).foregroundStyle(p.accent)
-            Text("…" + original.substring(with:NSRange(location:first,length:mark.range.location-first)) + "[" + mark.original + "]" +
-                original.substring(with:NSRange(location:NSMaxRange(mark.range),length:last-NSMaxRange(mark.range))) + "…")
+            Text(excerpt)
                 .font(.lexiconLong(16)).textSelection(.enabled)
             Text("Suggested: " + (mark.replacement.isEmpty ? "(remove extra space)" : mark.replacement)).font(.lexiconDisplay(19))
             Text(mark.reason).font(.lexiconLong(15))

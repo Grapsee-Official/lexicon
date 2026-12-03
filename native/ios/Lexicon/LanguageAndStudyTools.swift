@@ -885,10 +885,16 @@ struct PersonalCollections: View {
         let words = item.words.compactMap { vm.resolveWord($0) }
         let expressions = (item.phrases ?? []).compactMap { id in LexiconData.idiomsAndPhrases.first { $0.id == id } }
         let annotations = (item.notes ?? []).compactMap { id in vm.notes.first { $0.id == id } }
-        let missing = item.words.count-words.count+(item.phrases?.count ?? 0)-expressions.count+(item.notes?.count ?? 0)-annotations.count
-        let export = [item.title,item.description,"WORDS\n"+words.map { $0.word+" · "+$0.language }.joined(separator:"\n"),
-            "PHRASES\n"+expressions.map { $0.phrase+" — "+$0.meaning }.joined(separator:"\n"),
-            "NOTES\n"+annotations.map { $0.title+"\n"+$0.body }.joined(separator:"\n\n")].joined(separator:"\n\n")
+        let missingWords = item.words.count - words.count
+        let missingPhrases = (item.phrases?.count ?? 0) - expressions.count
+        let missingNotes = (item.notes?.count ?? 0) - annotations.count
+        let missing = missingWords + missingPhrases + missingNotes
+        let wordLines = words.map { $0.word + " · " + $0.language }.joined(separator: "\n")
+        let phraseLines = expressions.map { $0.phrase + " — " + $0.meaning }.joined(separator: "\n")
+        let noteLines = annotations.map { $0.title + "\n" + $0.body }.joined(separator: "\n\n")
+        let sections: [String] = [item.title, item.description, "WORDS\n" + wordLines,
+                                  "PHRASES\n" + phraseLines, "NOTES\n" + noteLines]
+        let export = sections.joined(separator: "\n\n")
         return VStack(alignment:.leading,spacing:12) {
             volume(item)
             if !item.description.isEmpty { Text(item.description).font(.lexiconLong(16)) }
@@ -2814,7 +2820,7 @@ private struct FamilyRecordChooser:View {
             let term=query.trimmingCharacters(in:.whitespacesAndNewlines)
             let source=rows
             let matches=source.filter{term.isEmpty || $0.title.localizedCaseInsensitiveContains(term) || $0.detail.localizedCaseInsensitiveContains(term)}
-                .sorted{$0.title.localizedStandardCompare($1.title)==.orderedAscending}
+                .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
             Text("\(matches.count) matching records").font(.lexiconBody(14))
             if matches.isEmpty{Text(source.isEmpty ? "No source records are available yet." : "No matching records. Change the search.").font(.lexiconLong(15))}
             ForEach(matches){item in
