@@ -7,10 +7,10 @@
 #include <vector>
 namespace lexora::linguistic {
 enum class Language { Spanish, BrazilianPortuguese };
-enum class Pos { Pronoun, Determiner, Noun, VerbTransitive, VerbIntransitive, Adjective, Negation, VerbCopular, VerbPrepositional, Adverb, Clitic, Preposition, Conjunction };
+enum class Pos { Pronoun, Determiner, Noun, VerbTransitive, VerbIntransitive, Adjective, Negation, VerbCopular, VerbPrepositional, Adverb, Clitic, Preposition, Conjunction, Auxiliary };
 enum class Number { None, Singular, Plural };
 enum class Gender { None, Masculine, Feminine };
-enum class Tense { None, Present, Past, Future, Imperfect };
+enum class Tense { None, Present, Past, Future, Imperfect, Infinitive };
 enum class Person { None, First, Second, Third };
 struct Features {
     Person person=Person::None; Number number=Number::None;
@@ -30,6 +30,7 @@ struct Clause {
     bool implicit_subject=false;
     bool has_location=false; NounPhrase location;
     bool experiencer_construction=false;
+    std::string modality;
 };
 struct Result {
     lexora_linguistic_status status=LEXORA_LINGUISTIC_ABSTAIN;

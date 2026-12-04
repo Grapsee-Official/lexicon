@@ -175,3 +175,53 @@ jobs:
           name: stage-b-iberian-research-evidence
           path: evidence/
           retention-days: 14
+
+  stage-b-macos-pack:
+    if: github.ref == 'refs/heads/pilot/iberian-deterministic'
+    needs: stage-b-resource-and-evaluation
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage-b-iberian-research-evidence
+          path: linux-evidence
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-grammar-v4-independent-evaluation
+          run-id: 47303376564
+          github-token: ${{ github.token }}
+          path: frozen
+      - name: Exercise identical research resource pack and compare diagnostics
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/stage-b
+          (cd linux-evidence/pack && shasum -a 256 -c SHA256SUMS)
+          cmake -S experiments/translation-engine -B build-pilot -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-pilot --parallel 3
+          ctest --test-dir build-pilot -V | tee evidence/stage-a.log
+          python3 experiments/translation-engine/tools/test_stage_b.py --cli build-pilot/lexora_translate --pack linux-evidence/pack --out evidence/stage-b | tee evidence/development.log
+          python3 experiments/translation-engine/tools/evaluate_stage_b.py --historical frozen/human_review.csv --cli build-pilot/lexora_translate --pack linux-evidence/pack --out evidence/stage-b | tee evidence/evaluation.log
+          python3 - <<'PY'
+          import csv
+          from pathlib import Path
+          def read(p):
+              with Path(p).open(encoding='utf-8-sig',newline='') as f:
+                  rows=list(csv.DictReader(f))
+              for r in rows:r.pop('latency_ms')
+              return rows
+          a=read('linux-evidence/stage-b/native-results.csv')
+          b=read('evidence/stage-b/native-results.csv')
+          assert len(a)==len(b)==4024 and a==b
+          print('CROSS_HOST_DIAGNOSTICS 4024/4024 identical')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-b-macos-pack-evidence
+          path: evidence/
+          retention-days: 14

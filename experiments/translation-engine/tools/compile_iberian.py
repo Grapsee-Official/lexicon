@@ -111,6 +111,7 @@ def main():
  verb_forms={};nom_forms={};morph_stats={}
  for l,key in (("es","spa"),("pt-BR","por")):
   requested={lemma.casefold() for (lang,i),(lemma,pos) in specs.items() if lang==l}
+  requested.update(("ir","querer","poder"))
   verb_forms[l],nom_forms[l],morph_stats[l]=unimorph(a.cache/key,requested,l)
  pt_nom,pt_nom_stats=portilex(a.cache/"portilex-nouns","noun")
  pt_adj,pt_adj_stats=portilex(a.cache/"portilex-adjectives","adj")
@@ -119,7 +120,7 @@ def main():
  morph_stats["pt_BR_PortiLexicon_adjectives"]=pt_adj_stats
  # Historical source supplements missing *cells* only, never overrides a
  # currently attested form. No generated paradigm is masqueraded as data.
- historical,_,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"},"es")
+ historical,_,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"}|{"ir","querer","poder"},"es")
  historical_cells=set()
  for cell,values in sorted(historical.items()):
   if cell not in verb_forms["es"]:
@@ -246,6 +247,29 @@ def main():
  # Fail closed if one direction lacks its generated target forms.
  avail={(r[0],r[1],r[2]) for r in formset}
  kept=[r for r in kept if (r[0],r[1],r[4]) in avail and (r[2],r[3],r[5]) in avail]
+ # Compositional modality: lexical infinitive is the attested WordNet
+ # lemma, not a guessed stem. In these languages the uninflected
+ # dictionary verb headword is the infinitive. No extra lexical sense
+ # is invented. Only mapped, finite-paradigm-bearing verbs are admitted.
+ # Auxiliaries use independently loaded, attested finite morphology.
+ modal_counts=collections.Counter()
+ for l in ("es","pt-BR"):
+  for sense,lemma in (("prospective","ir"),("desire","querer"),("ability","poder")):
+   for (lem,p,n,t),surfaces in sorted(verb_forms[l].items()):
+    if lem!=lemma:continue
+    if sense=="prospective" and t not in ("present","imperfect"):continue
+    for surface in sorted(surfaces):
+     # Spanish ir a versus Brazilian Portuguese ir + infinitive.
+     if sense=="prospective" and l=="es":surface+=" a"
+     add(l,sense,"aux",p,n,"-",t,surface,"authored_auxiliary_construction_from_UniMorph")
+     modal_counts[l+"/"+sense]+=1
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  for l,i,pos in ((sl,src,sp),(tl,tgt,tp)):
+   if not pos.startswith("v") or (l,i) not in specs:continue
+   lemma=specs[l,i][0]
+   if not lemma.isalpha() or not lemma.endswith(("ar","er","ir")):continue
+   add(l,i,pos,"-","-","-","infinitive",lemma,"WordNet_attested_infinitive_lemma")
+ morph_stats["compositional_auxiliary_forms"]=dict(modal_counts)
  # Automatic *noun* transfer candidates: a lemma must have one documented
  # WordNet noun synset, exactly one gender, one attested singular and plural,
  # and exactly one eligible target lemma. Do not prefer target by frequency.

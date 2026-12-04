@@ -4,7 +4,7 @@ CPU wall latency includes IPC/JSON and diagnostic processing, excludes pack
 loading (separately measured). The historical PT corpus is not locale-certified.
 No human quality inference from output, token or reference counts.
 """
-import argparse,csv,hashlib,json,math,subprocess,time,unicodedata,resource
+import argparse,csv,hashlib,json,math,subprocess,time,unicodedata,resource,sys
 from collections import Counter,defaultdict
 from pathlib import Path
 p=argparse.ArgumentParser()
@@ -65,6 +65,6 @@ rng.shuffle(selected)
 for name in ("reviewer-A.csv","reviewer-B.csv"):
  with (a.out/name).open("w",encoding="utf-8-sig",newline="") as f:
   w=csv.DictWriter(f,fieldnames=list(selected[0]));w.writeheader();w.writerows(selected)
-result={"results":report,"total":len(rows),"review_rows":len(selected),"host_child_peak_rss_kib":resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,"pack_bytes":sum(x.stat().st_size for x in a.pack.iterdir() if x.is_file()),"human_review":"PENDING","human_acceptable":None,"critical_semantic_errors":None,"locked_acceptance_corpus":"PENDING independent evaluator","note":"Recognition is runtime lexical-form coverage (multiword where parseable); morphological analysis means at least one feature-bearing reading, not correctness; resolved ambiguity is contextual single parse, not gold-annotated accuracy. Latency is warm host CLI roundtrip, not physical mobile. No corpus exclusions or tuning."}
+result={"results":report,"total":len(rows),"review_rows":len(selected),"host_child_peak_rss_kib":resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss//(1024 if sys.platform=="darwin" else 1),"pack_bytes":sum(x.stat().st_size for x in a.pack.iterdir() if x.is_file()),"human_review":"PENDING","human_acceptable":None,"critical_semantic_errors":None,"locked_acceptance_corpus":"PENDING independent evaluator","note":"Recognition is runtime lexical-form coverage (multiword where parseable); morphological analysis means at least one feature-bearing reading, not correctness; resolved ambiguity is contextual single parse, not gold-annotated accuracy. Latency is warm host CLI roundtrip, not physical mobile. No corpus exclusions or tuning."}
 (a.out/"report.json").write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n")
 print("STAGE_B_FROZEN",json.dumps(result,ensure_ascii=False))
