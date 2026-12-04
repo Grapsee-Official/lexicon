@@ -363,6 +363,12 @@ def main():
  def corroboration(sl,lemma,pos):
   return direct_index.get((sl,lemma,pos)) or relation_index.get((sl,lemma,pos))
  direct_verb_targets={l:{x[l]:x["pt-BR" if l=="es" else "es"] for x in direct_pairs if x["pos"]=="v"} for l in ("es","pt-BR")}
+ # Unique directional dictionary records need not be reciprocal.
+ for (sl,lemma,pos),record in sorted(direct_index.items()):
+  if pos=="v":
+   target=record["target_lemma"]
+   assert lemma not in direct_verb_targets[sl] or direct_verb_targets[sl][lemma]==target
+   direct_verb_targets[sl][lemma]=target
  specs={};maps=[];seen=set()
  for sl,tl,name in (("es","pt-BR","es-ptBR"),("pt-BR","es","ptBR-es")):
   for src,tgt,lemma,translation,sp,tp,objects,note in rows(HERE/(name+".tsv"),8):
@@ -409,10 +415,19 @@ def main():
    if sig:covered_verbs[l][lemma]=(frozenset(senses),sig)
  # The UD data is existing annotation, not a runtime statistical tagger.
  # Only grammatical lemma-relation pairs enter the research derivative.
- ud_objects={};ud_intransitives={}
- for l,key in (("es","ud-es-train"),("pt-BR","ud-pt-train")):
-  with (a.cache/key).open(encoding="utf-8") as source:ud_objects[l]=ud_object_annotations(source)
-  with (a.cache/key).open(encoding="utf-8") as source:ud_intransitives[l]=ud_intransitive_annotations(source)
+ ud_objects={l:collections.defaultdict(set) for l in ("es","pt-BR")}
+ ud_intransitives={l:set() for l in ("es","pt-BR")}
+ ud_object_sources=collections.defaultdict(set);ud_iv_sources=collections.defaultdict(set)
+ ud_corpus_stats={}
+ for l,key in (("es","ud-es-train"),("es","ud-es-ancora-train"),("pt-BR","ud-pt-train"),("pt-BR","ud-pt-porttinari-train")):
+  with (a.cache/key).open(encoding="utf-8") as source:objects=ud_object_annotations(source)
+  with (a.cache/key).open(encoding="utf-8") as source:intransitives=ud_intransitive_annotations(source)
+  for verb,nouns in objects.items():
+   ud_objects[l][verb].update(nouns)
+   for noun in nouns:ud_object_sources[l,verb,noun].add(key)
+  ud_intransitives[l].update(intransitives)
+  for verb in intransitives:ud_iv_sources[l,verb].add(key)
+  ud_corpus_stats[key]={"object_verb_lemmas":len(objects),"object_pairs":sum(map(len,objects.values())),"intransitive_verb_lemmas":len(intransitives)}
  ud_candidates={l:{lemma for lemma in ud_objects[l] if lemma.endswith(("ar","er","ir")) and (wn_data[l].get((lemma,"v")) or lemma in direct_verb_targets[l])} for l in ("es","pt-BR")}
  ud_iv_candidates={l:{lemma for lemma in ud_intransitives[l] if lemma.endswith(("ar","er","ir")) and wn_data[l].get((lemma,"v")) and wn_data[l][lemma,"v"]<=possible_iv} for l in ("es","pt-BR")}
  # Synthetic structural fixture: an ordinary direct object is recorded;
@@ -426,7 +441,7 @@ def main():
  assert not ud_intransitive_annotations([*iv_sample,sample[2]])
  assert not ud_intransitive_annotations([*iv_sample,sample[2].replace("\tobj\t","\tobl\t")])
  assert not ud_intransitive_annotations([iv_sample[1]])
- verb_forms={};nom_forms={};morph_stats={}
+ verb_forms={};nom_forms={};morph_stats={"independent_ud_corpora":ud_corpus_stats}
  imperatives={l:set() for l in ("es","pt-BR")}
  for l,key in (("es","spa"),("pt-BR","por")):
   requested={lemma.casefold() for (lang,i),(lemma,pos) in specs.items() if lang==l}
@@ -1441,7 +1456,7 @@ def main():
       add(lang,ident,"vt",p,n,"-",t,surface,origin)
     add(lang,ident,"vt","-","-","-","infinitive",lex,"WordNet_attested_infinitive_lemma")
    kept.append((sl,src,tl,tgt,"vt","vt",",".join(sorted({p[0][3:] for p in pairs}))))
-   record={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(ud_cells[tl][target][0]),"object_pairs":[list(p) for p in sorted(pairs)],"evidence":"independent UD GSD basic obj and explicit nsubj annotations; no source sentences reproduced","quality":"UNREVIEWED","direct_bilingual_corroboration":direct_verb_targets[sl].get(lemma)==target}
+   record={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(ud_cells[tl][target][0]),"object_pairs":[list(p) for p in sorted(pairs)],"object_pair_sources":[{"source_lemma":p[2],"target_lemma":p[3],"source_corpora":sorted(ud_object_sources[sl,lemma,p[2]]),"target_corpora":sorted(ud_object_sources[tl,target,p[3]])} for p in sorted(pairs)],"evidence":"independent UD training basic obj and explicit nsubj annotations; no source sentences reproduced","quality":"UNREVIEWED","direct_bilingual_corroboration":direct_verb_targets[sl].get(lemma)==target}
    ud_evidence.append(record);evidence.append(record);ud_counts[sl]+=1
  morph_stats["ud_direct_object_alignment"]={"observed_verbs":{l:len(v) for l,v in ud_objects.items()},"observed_pairs":{l:sum(map(len,v.values())) for l,v in ud_objects.items()},"eligible_paradigms":{l:len(v) for l,v in ud_cells.items()},"directional_maps":dict(ud_counts),"withheld":dict(ud_withheld),"alignment_funnel":dict(ud_funnel)}
  # Independent intransitive transfer: all documented senses must have
@@ -1481,7 +1496,7 @@ def main():
       add(lang,ident,"vi",p,n,"-",t,surface,origin)
     add(lang,ident,"vi","-","-","-","infinitive",lex,"WordNet_attested_infinitive_lemma")
    kept.append((sl,src,tl,tgt,"vi","vi","-"))
-   record={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(senses),"evidence":"positive complete finite intransitive UD construction in each language; generic subject frame 2 on every documented WordNet sense","quality":"UNREVIEWED"}
+   record={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(senses),"source_corpora":sorted(ud_iv_sources[sl,lemma]),"target_corpora":sorted(ud_iv_sources[tl,target]),"evidence":"positive complete finite intransitive UD construction in each language; generic subject frame 2 on every documented WordNet sense","quality":"UNREVIEWED"}
    if corroborated:record["direct_corroboration"]=corroboration(sl,lemma,"v")
    ud_evidence.append(record);evidence.append(record);iv_counts[sl]+=1
  morph_stats["ud_intransitive_alignment"]={"observed_verbs":{l:len(v) for l,v in ud_intransitives.items()},"eligible_paradigms":{l:len(v) for l,v in iv_cells.items()},"directional_maps":dict(iv_counts),"withheld":dict(iv_rejected)}
@@ -1548,6 +1563,8 @@ def main():
  for s in audit:
   if "license" in s["id"] or "citation" in s["id"]:shutil.copyfile(a.cache/s["id"],a.out/(s["id"]+".txt"))
  write("ATTRIBUTION.txt","UniMorph Spanish: English Wiktionary contributors; UniMorph Portuguese: source described by upstream as Wikipedia. UniMorph data CC BY-SA 3.0.\nMCR 3.0 Spanish WordNet CC BY 3.0; OpenWN-PT CC BY-SA 3.0; Princeton WordNet 3.0 attribution/license obligations remain applicable to concept IDs. See copied upstream notices, citation files, provenance.json and https://wordnet.princeton.edu/license-and-commercial-use ; https://creativecommons.org/licenses/by-sa/3.0/ ; https://creativecommons.org/licenses/by/3.0/ .\nPortiLexicon-UD: Lopes, Duran, Fernandes and Pardo (LREC 2022), https://aclanthology.org/2022.lrec-1.715/ ; repository MIT notice and authors\x27 resource page https://sites.google.com/icmc.usp.br/poetisa/resources-and-tools (CC BY for data); based partly on UNITEX-PB, upstream production redistribution review remains outstanding. No upstream scripts or taggers executed.\nCompiled modifications: filtered morphology, Brazilian finite cells from pinned PortiLexicon-UD VERB/AUX with all UniMorph discrepancies audited, missing-cell supplement from pinned historical UniMorph Spanish, explicit regular tuteo policy, original regular finite -ir paradigm supplement for escribir, curated context/lexical mappings and BR feature policy. No upstream executable or probabilistic model imported. Not cleared for production distribution.\nUD Spanish-GSD and Portuguese-GSD: Universal Dependencies contributors, pinned revisions and citation READMEs in provenance.json; annotations CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Extracted lemma-level positive grammatical relations, no underlying sentence texts or frequency weights. Upstream README identifies some automatically generated annotations; not independent linguistic gold. Combined research adaptation CC BY-SA 4.0; original notices retained.\n")
+ with (a.out/"ATTRIBUTION.txt").open("a",encoding="utf-8") as attribution:
+  attribution.write("UD Spanish-AnCora: Taulé, Martí and Recasens (LREC 2008), University of Barcelona; pinned CC BY 4.0 LICENSE and original README copied. UD Portuguese-Porttinari: Duran, Lopes, Nunes and Pardo (STIL 2023), Pardo et al. (STIL 2021), pinned CC BY 4.0 LICENSE and README copied. Only positive lemma-level annotation relations extracted from training folds; no news sentence text redistributed. See https://universaldependencies.org/treebanks/es_ancora/ and https://universaldependencies.org/treebanks/pt_porttinari/ . Production text-rights and resource clearance are not claimed.\n")
  if a.direct_lexicon:
   with (a.out/"ATTRIBUTION.txt").open("a",encoding="utf-8") as attribution:attribution.write("DBnary: Gilles Serasset, Wiktionary contributors, fixed 20250801 dataset, https://doi.org/10.5281/zenodo.17686806. Zenodo CC BY 4.0 metadata; upstream Wiktionary CC BY-SA attribution and share-alike retained. Only core direct lexical translations, no inferred enhancement data. Build-time RDF extraction; no runtime dependency.\n")
  assert len(kept)>=20 and sum(provenance.values())>500, (len(kept),provenance)

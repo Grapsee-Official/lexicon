@@ -190,5 +190,53 @@
     "path": "LICENSE.txt",
     "git_blob_sha1": "9af2e0b2f73cf29fe1f60cb6376b176d9c2ba846",
     "license": "CC-BY-SA-4.0 annotations; underlying sentences have separate rights; only extracted lemma relation evidence redistributed"
+  },
+  {
+    "id": "ud-es-ancora-train",
+    "repository": "UniversalDependencies/UD_Spanish-AnCora",
+    "revision": "3ea1f747220979d91787a6d04b85734a42bf22a4",
+    "path": "es_ancora-ud-train.conllu",
+    "git_blob_sha1": "b79930277539d8e9ba7b1fece20e3834c45360ed",
+    "license": "CC-BY-4.0 per pinned LICENSE.txt; extract only lexical relation and morphological annotation evidence, no original news sentences; upstream text rights and production clearance remain separate"
+  },
+  {
+    "id": "ud-es-ancora-citation",
+    "repository": "UniversalDependencies/UD_Spanish-AnCora",
+    "revision": "3ea1f747220979d91787a6d04b85734a42bf22a4",
+    "path": "README.md",
+    "git_blob_sha1": "20984b16102e20e8bedd0fb2f0cfe73eab44b748",
+    "license": "CC-BY-4.0 per pinned LICENSE.txt; extract only lexical relation and morphological annotation evidence, no original news sentences; upstream text rights and production clearance remain separate"
+  },
+  {
+    "id": "ud-es-ancora-license",
+    "repository": "UniversalDependencies/UD_Spanish-AnCora",
+    "revision": "3ea1f747220979d91787a6d04b85734a42bf22a4",
+    "path": "LICENSE.txt",
+    "git_blob_sha1": "349a65a17a7259bf4897226bcc11ea74de399582",
+    "license": "CC-BY-4.0 per pinned LICENSE.txt; extract only lexical relation and morphological annotation evidence, no original news sentences; upstream text rights and production clearance remain separate"
+  },
+  {
+    "id": "ud-pt-porttinari-train",
+    "repository": "UniversalDependencies/UD_Portuguese-Porttinari",
+    "revision": "36e089fdf03ee8c2b4b6f643347b675b5d0f9d3f",
+    "path": "pt_porttinari-ud-train.conllu",
+    "git_blob_sha1": "6dac8d4a5b6bf208dc9146291e7b9014e404bc59",
+    "license": "CC-BY-4.0 per pinned LICENSE.txt; extract only lexical relation and morphological annotation evidence, no original news sentences; upstream text rights and production clearance remain separate"
+  },
+  {
+    "id": "ud-pt-porttinari-citation",
+    "repository": "UniversalDependencies/UD_Portuguese-Porttinari",
+    "revision": "36e089fdf03ee8c2b4b6f643347b675b5d0f9d3f",
+    "path": "README.md",
+    "git_blob_sha1": "3091fe6d652b45b2117c486c5b16de4af190705c",
+    "license": "CC-BY-4.0 per pinned LICENSE.txt; extract only lexical relation and morphological annotation evidence, no original news sentences; upstream text rights and production clearance remain separate"
+  },
+  {
+    "id": "ud-pt-porttinari-license",
+    "repository": "UniversalDependencies/UD_Portuguese-Porttinari",
+    "revision": "36e089fdf03ee8c2b4b6f643347b675b5d0f9d3f",
+    "path": "LICENSE.txt",
+    "git_blob_sha1": "a7b465577bca288b1eb6f7eed92d83558e038d68",
+    "license": "CC-BY-4.0 per pinned LICENSE.txt; extract only lexical relation and morphological annotation evidence, no original news sentences; upstream text rights and production clearance remain separate"
   }
 ]
