@@ -339,8 +339,8 @@ struct Engine::Impl {
    if(!agrees(f.gender,d.second.first.gender)||!agrees(f.number,d.second.first.number)){reject("determiner_noun_agreement");continue;}
    // Plural quantifiers and distributive cada require explicit noun
    // agreement. These closed-class senses are not interchangeable.
-   if((d.first=="many"||d.first=="few"||d.first=="several"||d.first=="some")&&f.number!=Number::Plural){reject("quantifier_number");continue;}
-   if(d.first=="each"&&f.number!=Number::Singular){reject("quantifier_number");continue;}
+   if((d.first=="many"||d.first=="few"||d.first=="several"||d.first=="some"||d.first=="all_def")&&f.number!=Number::Plural){reject("quantifier_number");continue;}
+   if((d.first=="each"||d.first=="every"||d.first=="negative_indef")&&f.number!=Number::Singular){reject("quantifier_number");continue;}
    if(d.first.empty()&&f.number==Number::Singular&&!mass.count(concept(n.form->sense))){reject("unsupported_bare_singular");continue;}
    if(!mapping(l,n.form->sense)){reject("missing_directional_noun");continue;}
    NounPhrase np{n.form->sense,d.first,"",f};
@@ -478,6 +478,19 @@ struct Engine::Impl {
   std::map<std::string,std::pair<Clause,Pos>> parses;
   auto add=[&](Clause c,Pos pos,std::size_t stop){
    auto store=[&](Clause x){
+    // Spanish and Brazilian Portuguese have negative concord. An overt
+    // preverbal negative subject licenses a negative object without
+    // verbal no/não. Otherwise a postverbal negative indefinite requires
+    // an overt verbal negator. Do not erase any of these operators.
+    bool ns=x.nominal_subject&&x.subject_np.determiner=="negative_indef";
+    bool no=x.has_object&&x.object.determiner=="negative_indef";
+    bool other=(x.has_nominal_complement&&x.nominal_complement.determiner=="negative_indef")||
+      (x.has_location&&x.location.determiner=="negative_indef")||
+      (!x.path_role.empty()&&x.path_place.determiner=="negative_indef");
+    if(other||(ns&&x.negative)||(no&&!ns&&!x.negative)||
+       ((ns||no)&&(!x.modality.empty()||frequency(x.temporal)||x.experiencer_construction||complement_head||x.shared_subject))){
+     reject("negative_quantifier_scope_unresolved");return;
+    }
     // Scope is a linguistic constraint, not a word-order preference.
     // Keep simple, unnegated finite propositions and standalone nunca;
     // competing negation, modal, question and experiencer scopes abstain.
@@ -517,7 +530,7 @@ struct Engine::Impl {
     for(auto n:neg)for(auto v:analyze(l,ts,n.second,end,Pos::Auxiliary,budget)){
      if(v.form->sense!="existential")continue;
      for(auto np:nominal(l,ts,v.end,end,budget,true,diagnostics,false)){
-      static const std::set<std::string> allowed={"","indef","many","few","several","some","cardinal"};
+      static const std::set<std::string> allowed={"","indef","many","few","several","some","cardinal","negative_indef"};
       if(!allowed.count(np.np.determiner)||np.np.possessor||np.np.coordinate)continue;
       Clause x;x.existential=true;x.predicate="existential";x.verb_features=v.form->features;
       x.negative=n.first;x.temporal=st.first;x.has_object=true;x.object=np.np;
