@@ -142,5 +142,53 @@
     "path": "packages/corpora/wordnet.zip",
     "git_blob_sha1": "3c68cd207844f071a5206f7fbed23e5c607ec02f",
     "license": "Princeton WordNet 3.0 License; copy original notice from archive"
+  },
+  {
+    "id": "ud-es-train",
+    "repository": "UniversalDependencies/UD_Spanish-GSD",
+    "revision": "1b694f5c6bbeed3b130c6eeae75d70836a360832",
+    "path": "es_gsd-ud-train.conllu",
+    "git_blob_sha1": "e569ce881a8f2bf39923d12fb1c5c9b11b184843",
+    "license": "CC-BY-SA-4.0 annotations; underlying sentences have separate rights; only extracted lemma relation evidence redistributed"
+  },
+  {
+    "id": "ud-es-citation",
+    "repository": "UniversalDependencies/UD_Spanish-GSD",
+    "revision": "1b694f5c6bbeed3b130c6eeae75d70836a360832",
+    "path": "README.md",
+    "git_blob_sha1": "77fc421bbbb325925b2c6721489eae32c8450da9",
+    "license": "CC-BY-SA-4.0 annotations; underlying sentences have separate rights; only extracted lemma relation evidence redistributed"
+  },
+  {
+    "id": "ud-es-license",
+    "repository": "UniversalDependencies/UD_Spanish-GSD",
+    "revision": "1b694f5c6bbeed3b130c6eeae75d70836a360832",
+    "path": "LICENSE.txt",
+    "git_blob_sha1": "9af2e0b2f73cf29fe1f60cb6376b176d9c2ba846",
+    "license": "CC-BY-SA-4.0 annotations; underlying sentences have separate rights; only extracted lemma relation evidence redistributed"
+  },
+  {
+    "id": "ud-pt-train",
+    "repository": "UniversalDependencies/UD_Portuguese-GSD",
+    "revision": "58dccb570416fa13a52b6f6b398b17bea872907c",
+    "path": "pt_gsd-ud-train.conllu",
+    "git_blob_sha1": "254ca7a4b54e41d90eaf53e509590ab93754fc8a",
+    "license": "CC-BY-SA-4.0 annotations; underlying sentences have separate rights; only extracted lemma relation evidence redistributed"
+  },
+  {
+    "id": "ud-pt-citation",
+    "repository": "UniversalDependencies/UD_Portuguese-GSD",
+    "revision": "58dccb570416fa13a52b6f6b398b17bea872907c",
+    "path": "README.md",
+    "git_blob_sha1": "9556bb486c7ebbfe4fe12d295cd6d28aac7a639f",
+    "license": "CC-BY-SA-4.0 annotations; underlying sentences have separate rights; only extracted lemma relation evidence redistributed"
+  },
+  {
+    "id": "ud-pt-license",
+    "repository": "UniversalDependencies/UD_Portuguese-GSD",
+    "revision": "58dccb570416fa13a52b6f6b398b17bea872907c",
+    "path": "LICENSE.txt",
+    "git_blob_sha1": "9af2e0b2f73cf29fe1f60cb6376b176d9c2ba846",
+    "license": "CC-BY-SA-4.0 annotations; underlying sentences have separate rights; only extracted lemma relation evidence redistributed"
   }
 ]
