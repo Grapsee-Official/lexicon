@@ -109,7 +109,7 @@ def lexical_entries(graph,lang):
   if target_word is None:
    counts["missing_or_conflicting_sense_coverage"]+=1;continue
   if not target_word.isalpha():counts["non_single_word_target"]+=1;continue
-  result[key]=(target_word,str(entry),sorted(str(sense) for sense in senses))
+  result[key]=(target_word,str(entry),sorted(str(sense) if isinstance(sense,URIRef) else "anonymous-sense" for sense in senses))
   counts["single_sense" if len(senses)==1 else "all_senses_agree"]+=1
  return result,{"entry_keys":len(entries),"entries_with_target":len(translations),"senses_with_target":len(sense_translations),"single_entry_single_sense_unique_direct":counts["single_sense"],"complete_multi_sense_unique_direct":counts["all_senses_agree"],"selection":dict(counts)}
 
@@ -165,8 +165,15 @@ def main():
   if reverse and reverse[0]==es:
    pairs.append({"es":es,"pt-BR":pt,"pos":pos,"es_entry":es_entry,"pt_entry":reverse[1],"es_senses":es_senses,"pt_senses":reverse[2]})
  if not lex["es"] or not lex["pt-BR"]:raise RuntimeError(f"no direct entries extracted: {stats}")
- out={"schema":1,"sources":sources,"stats":stats,"pairs":pairs,"method":"core direct translation, independent reciprocal single-entry complete explicitly linked sense coverage and unique target; no enhancement graph or inference"}
+ # Keep independently attested one-way relations as evidence for
+ # selecting among already eligible complete-sense WordNet targets.
+ # These records alone never create a translation mapping.
+ directional=[]
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for (lemma,pos),(target,entry,senses) in sorted(lex[sl].items()):
+   directional.append({"source_language":sl,"target_language":tl,"source_lemma":lemma,"target_lemma":target,"pos":pos,"source_entry":entry,"source_senses":senses})
+ out={"schema":1,"sources":sources,"stats":stats,"pairs":pairs,"directional":directional,"method":"core direct translation, independently attested directional single-entry complete explicitly linked sense coverage and unique target; reciprocal subset for standalone pair ingestion; no enhancement graph or inference"}
  args.out.parent.mkdir(parents=True,exist_ok=True)
  args.out.write_text(json.dumps(out,ensure_ascii=False,sort_keys=True,indent=2)+"\n",encoding="utf-8")
- print("DBNARY_DIRECT",json.dumps({"stats":stats,"reciprocal_pairs":len(pairs),"by_pos":dict(collections.Counter(p["pos"] for p in pairs))},sort_keys=True))
+ print("DBNARY_DIRECT",json.dumps({"stats":stats,"reciprocal_pairs":len(pairs),"directional_records":len(directional),"by_pos":dict(collections.Counter(p["pos"] for p in pairs))},sort_keys=True))
 if __name__=="__main__":main()

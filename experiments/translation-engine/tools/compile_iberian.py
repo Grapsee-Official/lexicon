@@ -234,10 +234,24 @@ def portilex_finite(paths,requested,imperatives=None):
    result[lemma,p,n,t].add(surface);stats["selected_rows"]+=1
  return result,stats
 
+def corroborated_target(targets,direct):
+ # Preserve existing unique WordNet mappings. Only resolve previously
+ # withheld multiple covers when independent direct evidence selects an
+ # already eligible target; never widen the semantic or morphology gate.
+ if len(targets)==1:return targets[0],False
+ if len(targets)>1 and direct and direct["target_lemma"] in targets:
+  return direct["target_lemma"],True
+ return None,False
+
 def main():
+ assert corroborated_target(["a","b"],{"target_lemma":"b"})==("b",True)
+ assert corroborated_target(["a","b"],{"target_lemma":"c"})==(None,False)
+ assert corroborated_target(["a","b"],None)==(None,False)
+ assert corroborated_target([],{"target_lemma":"a"})==(None,False)
+ assert corroborated_target(["a"],{"target_lemma":"b"})==("a",False)
  p=argparse.ArgumentParser();p.add_argument("--cache",type=Path,required=True);p.add_argument("--out",type=Path,required=True);p.add_argument("--download",action="store_true");p.add_argument("--direct-lexicon",type=Path);a=p.parse_args()
  audit=acquire(a.cache,a.download);a.out.mkdir(parents=True,exist_ok=True)
- direct_pairs=[]
+ direct_pairs=[];direct_index={}
  if a.direct_lexicon:
   raw=a.direct_lexicon.read_bytes()
   if len(raw)>8_000_000:raise ValueError("direct lexicon size")
@@ -247,6 +261,17 @@ def main():
   for l in ("es","pt-BR"):
    keys=[(x[l],x["pos"]) for x in direct_pairs]
    assert len(keys)==len(set(keys)) and all(k[0].isalpha() and k[1] in ("n","a","v") for k in keys)
+  directional=direct.get("directional",[])
+  assert len(directional)<=50000
+  for record in directional:
+   sl,tl=record["source_language"],record["target_language"]
+   assert (sl,tl) in (("es","pt-BR"),("pt-BR","es"))
+   lemma,target,pos=record["source_lemma"],record["target_lemma"],record["pos"]
+   assert lemma.isalpha() and target.isalpha() and pos in ("n","a","v")
+   assert record["source_entry"] and record["source_senses"]
+   key=(sl,lemma,pos)
+   assert key not in direct_index
+   direct_index[key]=record
   audit.append({"id":"dbnary-direct-derived","sha256":digest(raw),"bytes":len(raw),"sources":direct["sources"],"method":direct["method"]})
  direct_verb_targets={l:{x[l]:x["pt-BR" if l=="es" else "es"] for x in direct_pairs if x["pos"]=="v"} for l in ("es","pt-BR")}
  specs={};maps=[];seen=set()
@@ -714,20 +739,25 @@ def main():
  assert covering_targets(frozenset({"a"}),fixture_index,fixture_cells,6)==["exact","wide"]
  assert not covering_targets(frozenset({"a","c"}),fixture_index,fixture_cells,6)
  assert not covering_targets(frozenset({"a","b"}),fixture_index,fixture_cells,13)
- existing={(r[0],r[1]) for r in kept};cover_counts=collections.Counter();cover_rejected=collections.Counter()
+ existing={(r[0],r[1]) for r in kept};cover_counts=collections.Counter();cover_rejected=collections.Counter();direct_corroborated=collections.Counter()
  for sl,tl in (("es","pt-BR"),("pt-BR","es")):
   for lemma,(src,senses,gender,plural,lexfile) in sorted(covered_cells[sl].items()):
    if (sl,src) in existing:continue
    targets=covering_targets(senses,covered_index[tl],covered_cells[tl],lexfile)
-   if len(targets)!=1:
+   direct_record=direct_index.get((sl,lemma,"n"))
+   target,corroborated=corroborated_target(targets,direct_record)
+   if target is None:
     cover_rejected[sl+("/no_cover" if not targets else "/multiple_covers")]+=1
     continue
-   target=targets[0];tgt,target_senses,tg,tp,_=covered_cells[tl][target]
+   tgt,target_senses,tg,tp,_=covered_cells[tl][target]
    for lang,ident,lex,g,pl in ((sl,src,lemma,gender,plural),(tl,tgt,target,tg,tp)):
     origin="UniMorph_directional_sense_cover_noun" if lang=="es" else "PortiLexicon_directional_sense_cover_noun"
     add(lang,ident,"noun","-","sg",g,"-",lex,noun_origin(lang,lex,g,"sg",origin));add(lang,ident,"noun","-","pl",g,"-",pl,noun_origin(lang,lex,g,"pl",origin))
    kept.append((sl,src,tl,tgt,"noun","noun","-"));existing.add((sl,src))
-   evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(target_senses),"lexfile":lexfile,"curated_context":"unique directional target covering every documented source sense in same lexical file; UNREVIEWED"})
+   evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(target_senses),"lexfile":lexfile,"curated_context":"directional target covering every documented source sense in same lexical file; UNREVIEWED"})
+   if corroborated:
+    evidence[-1]["direct_corroboration"]=direct_record
+    direct_corroborated[sl+"/noun"]+=1
    cover_counts[sl]+=1
  morph_stats["directional_sense_cover_nouns"]={"eligible":{l:len(v) for l,v in covered_cells.items()},"directional_maps":dict(cover_counts),"withheld":dict(cover_rejected)}
  # Automatic adjective transfer: require one shared synset, unique target
@@ -770,8 +800,10 @@ def main():
  for sl,tl in (("es","pt-BR"),("pt-BR","es")):
   for lemma,(syn,cells) in sorted(adj_cells[sl].items()):
    targets=adj_by_syn[tl].get(syn,[])
-   if len(targets)!=1:continue
-   target=targets[0];src=adj_id(sl,lemma,syn);tgt=adj_id(tl,target,syn)
+   direct_record=direct_index.get((sl,lemma,"a"))
+   target,corroborated=corroborated_target(targets,direct_record)
+   if target is None:continue
+   src=adj_id(sl,lemma,syn);tgt=adj_id(tl,target,syn)
    for lang,ident,lex in ((sl,src,lemma),(tl,tgt,target)):
     for (g,n),surfaces in sorted(adj_cells[lang][lex][1].items()):
      for surface in sorted(surfaces):
@@ -779,6 +811,9 @@ def main():
       add(lang,ident,"adj","-",n,g,"-",surface,origin)
    kept.append((sl,src,tl,tgt,"adj","adj","-"))
    evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":[syn],"curated_context":"automatic one-synset attributive adjective, complete attested agreement; no inferred copular valency; UNREVIEWED"})
+   if corroborated:
+    evidence[-1]["direct_corroboration"]=direct_record
+    direct_corroborated[sl+"/adj"]+=1
    aa_counts[sl]+=1
  morph_stats["auto_adjective_alignment"]={"eligible":{l:len(v) for l,v in adj_cells.items()},"directional_maps":dict(aa_counts),"explicit_headword_identity_cells":len(adj_headword_cells)}
  # Extend the executable verb inventory using real WordNet frame evidence.
@@ -887,9 +922,11 @@ def main():
    kind,lexfile,classes=sig;src=cv_id(sl,lemma,senses,kind)
    if (sl,src) in cv_existing:continue
    targets=cv_targets(senses,sig,cv_index[tl],cv_cells[tl])
-   if len(targets)!=1:
+   direct_record=direct_index.get((sl,lemma,"v"))
+   target,corroborated=corroborated_target(targets,direct_record)
+   if target is None:
     cv_withheld[sl+("/no_cover" if not targets else "/multiple_covers")]+=1;continue
-   target=targets[0];target_senses,_,_=cv_cells[tl][target];tgt=cv_id(tl,target,target_senses,kind)
+   target_senses,_,_=cv_cells[tl][target];tgt=cv_id(tl,target,target_senses,kind)
    for lang,ident,lex in ((sl,src,lemma),(tl,tgt,target)):
     for (p,n,t),values in sorted(cv_cells[lang][lex][2].items()):
      for surface in sorted(values):
@@ -899,7 +936,11 @@ def main():
    kept.append((sl,src,tl,tgt,kind,kind,"__class_only__" if kind=="vt" else "-"));cv_existing.add((sl,src))
    if kind=="vt":auto_class_policy.append((sl,src,",".join(sorted(classes))))
    evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(target_senses),"generic_english_frames":[1,2] if kind=="vi" else [8],"verb_lexfile":lexfile,"argument_classes":list(classes),"curated_context":"unique directional complete documented sense coverage, same frame and lexical file, unique finite morphology; runtime explicit subject restrictions; UNREVIEWED"})
+   if corroborated:
+    evidence[-1]["direct_corroboration"]=direct_record
+    direct_corroborated[sl+"/"+kind]+=1
    cv_counts[sl+"/"+kind]+=1
+ morph_stats["direct_corroborated_wordnet_selection"]={"available_directional_records":len(direct_index),"resolved_multiple_targets":dict(direct_corroborated)}
  morph_stats["directional_sense_cover_verbs"]={"eligible":{l:len(v) for l,v in cv_cells.items()},"directional_maps":dict(cv_counts),"withheld":dict(cv_withheld)}
  # Direct bilingual lexical entries: separate directionally attested
  # source evidence, not a WordNet pivot. Never add competing duplicates
