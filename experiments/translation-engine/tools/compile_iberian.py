@@ -35,7 +35,7 @@ def wn(path,lang):
  for line in path.open(encoding="utf-8"):
   if line.startswith("#"):continue
   row=line.rstrip("\n").split("\t")
-  if len(row)!=3 or row[1]!=lang+":lemma":continue
+  if len(row)!=3 or row[1] not in (lang+":lemma","lemma"):continue
   syn=row[0];pos=syn[-1]
   if pos=="s":pos="a"
   data[(norm(row[2].replace("_"," ")).casefold(),pos)].add(syn)
@@ -163,6 +163,21 @@ def main():
    if not objects:rejected.append({"source_language":sl,"source_id":src,"reason":"no_mapped_arguments"});continue
   adjusted.append((sl,src,tl,tgt,sp,tp,objects))
  kept=adjusted
+ # Multiword finite construction derived from attested finite forms of
+ # volver/voltar and the separately validated read mapping. Original
+ # authored structural rule, not a source-attested idiom dictionary.
+ for sl,tl,prefix,tprefix,suffix in (("es","pt-BR","es_","pt_","a leer"),("pt-BR","es","pt_","es_","a ler")):
+  old=next((r for r in kept if r[0]==sl and r[1]==prefix+"read"),None)
+  ret=next((r for r in kept if r[0]==sl and r[1]==prefix+"return"),None)
+  if not old or not ret:continue
+  for row in sorted(formset):
+   if row[0]==sl and row[1]==prefix+"return" and row[2]=="vi":
+    add(sl,prefix+"reread","vt",row[3],row[4],row[5],row[6],row[7]+" "+suffix,"authored_multiword_from_UniMorph")
+  kept.append((sl,prefix+"reread",tl,tprefix+"reread","vt","vt",old[6]))
+  evidence.append({"source_language":sl,"source_id":prefix+"reread","target_id":tprefix+"reread","curated_context":"explicit volver/voltar a + read infinitive construction; derived from attested finite return forms","shared_synsets":[]})
+ # Fail closed if one direction lacks its generated target forms.
+ avail={(r[0],r[1],r[2]) for r in formset}
+ kept=[r for r in kept if (r[0],r[1],r[4]) in avail and (r[2],r[3],r[5]) in avail]
  # Data content remains deterministic, sorted, no timestamps.
  def write(name,data): (a.out/name).write_text(data,encoding="utf-8",newline="\n")
  write("forms.tsv","".join("\t".join(r)+"\n" for r in sorted(formset)))

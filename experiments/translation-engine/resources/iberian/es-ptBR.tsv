@@ -122,3 +122,4 @@ es_cold	pt_cold	frío	frio	adj	adj	-	adjective both
 es_expensive	pt_expensive	caro	caro	adj	adj	-	adjective identity
 es_cheap	pt_cheap	barato	barato	adj	adj	-	adjective identity
 es_interesting	pt_interesting	interesante	interessante	adj	adj	-	adjective identity
+es_work_noun	pt_work_noun	trabajo	trabalho	noun	noun	-	work as noun; homograph of first person verb

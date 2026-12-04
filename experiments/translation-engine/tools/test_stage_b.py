@@ -1,0 +1,55 @@
+"""Authored development regressions fixed before first real-pack frozen run."""
+import argparse,json,subprocess
+from pathlib import Path
+p=argparse.ArgumentParser();p.add_argument("--cli",type=Path,required=True);p.add_argument("--pack",type=Path,required=True);p.add_argument("--out",type=Path,required=True);a=p.parse_args()
+cases=[
+("es","pt-BR","Yo leo el libro.","Eu leio o livro."),
+("pt-BR","es","Eu leio o livro.","Yo leo el libro."),
+("es","pt-BR","Ella compra la leche.","Ela compra o leite."),
+("pt-BR","es","Ela compra o leite.","Ella compra la leche."),
+("es","pt-BR","Yo leí el libro.","Eu li o livro."),
+("pt-BR","es","Eu li o livro.","Yo leí el libro."),
+("es","pt-BR","Ella escribirá una carta.","Ela escreverá uma carta."),
+("pt-BR","es","Ela escreverá uma carta.","Ella escribirá una carta."),
+("es","pt-BR","Nosotros no dormimos ayer.","Nós não dormimos ontem."),
+("pt-BR","es","Nós não dormimos ontem.","Nosotros no dormimos ayer."),
+("es","pt-BR","Yo vuelvo a leer el libro.","Eu volto a ler o livro."),
+("pt-BR","es","Eu volto a ler o livro.","Yo vuelvo a leer el libro."),
+("es","pt-BR","Yo trabajo.","Eu trabalho."),
+("pt-BR","es","Eu trabalho.","Yo trabajo."),
+("es","pt-BR","El trabajo es interesante.","O trabalho é interessante."),
+("pt-BR","es","O trabalho é interessante.","El trabajo es interesante."),
+("es","pt-BR","Ella me ve.","Ela me vê."),
+("pt-BR","es","Ela me vê.","Ella me ve."),
+("es","pt-BR","Yo necesito la llave.","Eu preciso da chave."),
+("pt-BR","es","Eu preciso da chave.","Yo necesito la llave."),
+("es","pt-BR","Yo leo el libro porque ella trabaja.","Eu leio o livro porque ela trabalha."),
+("pt-BR","es","Eu leio o livro porque ela trabalha.","Yo leo el libro porque ella trabaja."),
+("es","pt-BR","¿Tú lees el libro?","Você lê o livro?"),
+("pt-BR","es","Você lê o livro?","¿Tú lees el libro?"),
+("es","pt-BR","Yo compra el libro.",None),
+("es","pt-BR","Yo leo el leche.",None),
+("pt-BR","es","Eu leio a leite.",None),
+("es","pt-BR","Yo leo el coche.",None),
+("pt-BR","es","Eu leio o carro.",None),
+("es","pt-BR","Yo leo el gato.",None),
+("es","pt-BR","Nosotros compramos el libro.",None), # PRS/PFV ambiguity
+("pt-BR","es","Nós compramos o livro.",None),
+("es","pt-BR","Yo leo el libro. Ella duerme.",None),
+("es","pt-BR","Yo leo 5 libros.",None),
+("pt-BR","es","Eu preciso de o livro.",None)
+]
+results=[]
+for sl,tl,src,expect in cases:
+ cmd=[str(a.cli.resolve()),str(a.pack.resolve()),sl,tl,src]
+ r=subprocess.run(cmd,capture_output=True,check=False,timeout=10)
+ again=subprocess.run(cmd,capture_output=True,check=False,timeout=10)
+ assert r.stdout==again.stdout and r.returncode==again.returncode
+ d=json.loads(r.stdout)
+ ok=(d["status"]==0 and d["text"]==expect) if expect is not None else d["status"]==1 and not d["text"]
+ results.append({"source":sl,"target":tl,"input":src,"expected":expect,"actual":d,"pass":ok})
+ print(("PASS" if ok else "FAIL"),sl,src,"=>",d["text"] or d["reason"])
+a.out.mkdir(parents=True,exist_ok=True)
+(a.out/"development-results.json").write_text(json.dumps(results,ensure_ascii=False,indent=2)+"\n")
+print("STAGE_B_DEVELOPMENT",sum(x["pass"] for x in results),len(results))
+raise SystemExit(0 if all(x["pass"] for x in results) else 1)

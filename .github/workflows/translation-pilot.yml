@@ -125,3 +125,53 @@ jobs:
           name: stage-a-ios-arm64
           path: evidence/
           retention-days: 14
+
+  stage-b-resource-and-evaluation:
+    if: github.ref == 'refs/heads/pilot/iberian-deterministic'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-grammar-v4-independent-evaluation
+          run-id: 47303376564
+          github-token: ${{ github.token }}
+          path: frozen
+      - name: Verify source blobs and compile identical research packs twice
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/pack evidence/stage-b
+          python3 experiments/translation-engine/tools/compile_iberian.py --download --cache "$RUNNER_TEMP/linguistic-source" --out evidence/pack | tee evidence/compiler.log
+          python3 experiments/translation-engine/tools/compile_iberian.py --cache "$RUNNER_TEMP/linguistic-source" --out "$RUNNER_TEMP/second-pack"
+          diff -r evidence/pack "$RUNNER_TEMP/second-pack"
+          (cd evidence/pack && sha256sum -c SHA256SUMS) | tee evidence/checksums.log
+          du -sh evidence/pack | tee evidence/size.log
+      - name: Build and run Stage A regression
+        run: |
+          set -euo pipefail
+          cmake -S experiments/translation-engine -B build-pilot -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-pilot --parallel 3 2>&1 | tee evidence/build.log
+          ctest --test-dir build-pilot -V 2>&1 | tee evidence/stage-a.log
+      - name: Run authored Stage B regressions
+        id: dev
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python3 experiments/translation-engine/tools/test_stage_b.py --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/stage-b/development.log
+      - name: Evaluate full frozen historical corpus
+        run: |
+          set -euo pipefail
+          python3 experiments/translation-engine/tools/evaluate_stage_b.py --historical frozen/human_review.csv --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/stage-b/evaluation.log
+      - name: Preserve failed development assertions as a failed job
+        if: steps.dev.outcome == 'failure'
+        run: exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-b-iberian-research-evidence
+          path: evidence/
+          retention-days: 14
