@@ -31,6 +31,8 @@ struct Result {
     std::vector<Token> tokens;
     std::vector<std::string> stages;
     std::vector<std::string> alternatives;
+    std::vector<std::size_t> unknown_tokens;
+    std::size_t parse_count=0;
     std::string representation_json="null";
     std::string json() const;
 };

@@ -41,3 +41,80 @@ jobs:
           name: stage-a-${{ matrix.os }}
           path: evidence/
           retention-days: 14
+
+  frozen-baseline:
+    if: github.ref == 'refs/heads/pilot/iberian-deterministic'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-grammar-v4-independent-evaluation
+          run-id: 47303376564
+          github-token: ${{ github.token }}
+          path: frozen
+      - name: Evaluate all 4024 frozen Iberian rows twice
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/frozen
+          cmake -S experiments/translation-engine -B build-pilot -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-pilot --parallel 3
+          python3 experiments/translation-engine/tools/evaluate_frozen.py --historical frozen/human_review.csv --cli build-pilot/lexora_translate --pack experiments/translation-engine/fixtures/smoke --out evidence/frozen | tee evidence/frozen/evaluation.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-a-frozen-baseline
+          path: evidence/frozen/
+          retention-days: 14
+
+  android-arm64-cross:
+    if: github.ref == 'refs/heads/pilot/iberian-deterministic'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile C ABI static library for Android API 24 arm64
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          NDK="$ANDROID_HOME/ndk/26.3.11579264"
+          if [ ! -d "$NDK" ]; then sdkmanager 'ndk;26.3.11579264'; fi
+          cmake -S experiments/translation-engine -B build-arm64 -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DLEXORA_PILOT_TOOLS=OFF -DCMAKE_BUILD_TYPE=Release 2>&1 | tee evidence/configure.log
+          cmake --build build-arm64 --parallel 3 2>&1 | tee evidence/build.log
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" --defined-only build-arm64/liblexora_linguistic.a > evidence/symbols.txt
+          grep ' T lexora_linguistic_translate$' evidence/symbols.txt
+          ls -l build-arm64/liblexora_linguistic.a > evidence/size.txt
+          cp build-arm64/liblexora_linguistic.a evidence/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-a-android-arm64
+          path: evidence/
+          retention-days: 14
+
+  ios-arm64-cross:
+    if: github.ref == 'refs/heads/pilot/iberian-deterministic'
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile unsigned C ABI static library for iOS arm64
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          cmake -S experiments/translation-engine -B build-arm64 -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY -DLEXORA_PILOT_TOOLS=OFF -DCMAKE_BUILD_TYPE=Release 2>&1 | tee evidence/configure.log
+          cmake --build build-arm64 --parallel 3 2>&1 | tee evidence/build.log
+          xcrun nm -gU build-arm64/liblexora_linguistic.a > evidence/symbols.txt
+          grep ' T _lexora_linguistic_translate$' evidence/symbols.txt
+          xcrun lipo -info build-arm64/liblexora_linguistic.a | tee evidence/architecture.txt
+          cp build-arm64/liblexora_linguistic.a evidence/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-a-ios-arm64
+          path: evidence/
+          retention-days: 14

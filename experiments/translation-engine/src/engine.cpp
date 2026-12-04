@@ -38,6 +38,7 @@ std::string array(const std::vector<std::string>& a){std::string s="[";for(const
 Language language(std::string_view x){if(x=="es")return Language::Spanish;if(x=="pt-BR")return Language::BrazilianPortuguese;invalid("unsupported_language");}
 std::vector<Token> tokenize(std::string_view input){
  if(input.empty()||input.size()>max_input)invalid("input_length");
+ for(std::size_t i=0;i<input.size();)next(input,i);
  std::vector<Token> out;
  for(std::size_t i=0;i<input.size();){
   auto begin=i;int c=next(input,i);
@@ -161,7 +162,10 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
   std::set<std::size_t> recognized;
   for(std::size_t i=begin;i<end;++i)for(auto p:{Pos::Pronoun,Pos::Determiner,Pos::Noun,Pos::VerbTransitive,Pos::VerbIntransitive,Pos::Adjective,Pos::Negation})
    for(auto m:impl_->analyze(sl,ts,i,end,p,budget))for(auto j=i;j<m.end;++j)recognized.insert(j);
-  if(recognized.size()!=end-begin)abstain("unknown_lexical_form");
+  if(recognized.size()!=end-begin){
+   for(std::size_t i=begin;i<end;++i)if(!recognized.count(i))r.unknown_tokens.push_back(i);
+   abstain("unknown_lexical_form");
+  }
   r.stages.push_back("lexical_lattice_including_multiword_forms");
   std::map<std::string,std::pair<Clause,Pos>> parses;
   for(auto sm:impl_->analyze(sl,ts,begin,end,Pos::Pronoun,budget)){
@@ -184,6 +188,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     }
    }
   }
+  r.parse_count=parses.size();
   if(parses.empty())abstain("unsupported_clause_or_agreement");
   if(parses.size()!=1){for(auto& kv:parses){if(r.alternatives.size()==8)break;r.alternatives.push_back(kv.first);}abstain("unresolved_source_ambiguity");}
   r.stages.push_back("contextual_constraints_subject_verb_and_nominal_agreement");
@@ -217,7 +222,8 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
  return r;
 }
 std::string Result::json() const{
- std::string s="{\"abi\":1,\"status\":"+std::to_string(static_cast<int>(status))+",\"resource_id\":"+quote(resource_id)+",\"quality\":\"UNREVIEWED\",\"reason\":"+quote(reason)+",\"text\":"+quote(text)+",\"stages\":"+array(stages)+",\"representation\":"+representation_json+",\"alternatives\":"+array(alternatives)+",\"tokens\":[";
+ std::string s="{\"abi\":1,\"status\":"+std::to_string(static_cast<int>(status))+",\"resource_id\":"+quote(resource_id)+",\"quality\":\"UNREVIEWED\",\"reason\":"+quote(reason)+",\"text\":"+quote(text)+",\"stages\":"+array(stages)+",\"representation\":"+representation_json+",\"parse_count\":"+std::to_string(parse_count)+",\"alternatives\":"+array(alternatives)+",\"unknown_token_indices\":[";
+ bool unknown_first=true;for(auto i:unknown_tokens){if(!unknown_first)s+=",";unknown_first=false;s+=std::to_string(i);}s+="],\"tokens\":[";
  bool first=true;for(auto& t:tokens){if(!first)s+=",";first=false;s+="{\"surface\":"+quote(t.surface)+",\"key\":"+quote(t.key)+",\"begin\":"+std::to_string(t.begin)+",\"end\":"+std::to_string(t.end)+"}";}return s+"]}";
 }
 }
