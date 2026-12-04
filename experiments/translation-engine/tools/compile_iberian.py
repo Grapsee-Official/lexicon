@@ -90,6 +90,13 @@ def unimorph(path,requested,lang):
   if lemma not in requested:continue
   # Nonfinite gerund, not a finite present or a past participle.
   if lang=="es" and "V.CVB" in fs and "PRS" in fs and not fs&{"PST","FUT"}:
+   # UniMorph's converb feature class also contains surface-attached
+   # clitics (e.g. leyéndolo); these carry object information that this
+   # bare-gerund grammar does not represent. All standard Spanish bare
+   # gerunds end in -ndo, including irregular yendo and durmiendo.
+   if not surface.endswith("ndo"):
+    stats["attached_clitic_gerunds_withheld"]+=1
+    continue
    result[lemma,"-","-","gerund"].add(surface);stats["attested_gerund_rows"]+=1
    continue
   if not {"V","IND"}<=fs or fs&{"SBJV","COND","IMP","NFIN","V.PTCP","V.CVB","PRF","FORM"}:continue

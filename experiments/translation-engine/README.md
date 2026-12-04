@@ -46,3 +46,5 @@ Pinned Princeton WordNet 3.0 generic English frames 1 and 2 provide a strict fil
 
 ### Progressive aspect
 Finite estar plus an attested lexical gerund is a separate typed construction, not a simple present paraphrase. Spanish gerund cells use UniMorph present converb annotations; Brazilian gerunds use the PortiLexicon-UD Ger annotation. Target generation preserves both finite auxiliary tense/person and nonfinite gerund. Infinitives cannot satisfy the progressive slot and gerunds cannot satisfy other modal or standalone finite slots. Present prospective ir can coexist with tomorrow without converting it to a simple future. These constructions remain limited to the supported argument frames and independently unreviewed lexical mappings.
+
+UniMorph Spanish converb rows include attached clitics. The compiler admits only bare -ndo gerunds and counts withheld attached forms; it does not delete a clitic and silently translate a changed meaning. The failed pre-correction regression run 47318285296 remains evidence of the ambiguity.
