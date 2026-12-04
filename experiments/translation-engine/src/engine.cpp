@@ -442,7 +442,7 @@ struct Engine::Impl {
        // English generic intransitive frames are evidence for candidate
        // transfer only. Restrict automatically aligned verbs to explicit
        // personal pronouns; avoid unknown noun animacy and inferred subjects.
-       if(concept(v.form->sense).rfind("framev_",0)==0&&
+       if((concept(v.form->sense).rfind("framev_",0)==0||concept(v.form->sense).rfind("framet_",0)==0)&&
           (subject.c.nominal_subject||subject.c.implicit_subject))continue;
        if(concept(v.form->sense)=="like"&&(l==Language::Spanish||sf.person!=Person::First||subject.c.nominal_subject))continue;
        Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;c.negative=n.first;c.clitic=cl.first;c.modality=v.modality;
@@ -581,6 +581,12 @@ struct Engine::Impl {
         if(candidates.empty())reject("missing_object_phrase");
         for(auto& np:candidates){
          if(!allows_object(l,c.predicate,*m,np.np.noun)){reject("object_argument_constraint");continue;}
+         if(concept(c.predicate).rfind("framet_",0)==0){
+          // A shared English frame is not sufficient to infer personal-a
+          // or a missing object, and neither pronoun nor noun-class gates
+          // are allowed to override a conflicting parse.
+          if(marked||human_object(l,np.np.noun)||np.np.determiner.empty()){reject("automatic_transitive_object_unresolved");continue;}
+         }
          bool human=p==Pos::VerbTransitive&&personal_a(l,c.predicate,np.np.noun);
          if(l==Language::Spanish&&human!=marked){reject("personal_a_constraint");continue;}
          if(marked&&obj.first=="to"&&np.np.determiner=="def"&&np.np.source_features.gender==Gender::Masculine&&np.np.source_features.number==Number::Singular){reject("personal_a_contraction");continue;}
