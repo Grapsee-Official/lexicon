@@ -103,7 +103,7 @@ def wordnet_noun_classes(path):
   if int(lexfile) in names:result[offset+"-n"]=names[int(lexfile)]
  return result
 
-def unimorph(path,requested,lang):
+def unimorph(path,requested,lang,imperatives=None):
  result=collections.defaultdict(set);nom=collections.defaultdict(set);stats=collections.Counter()
  for line in path.open(encoding="utf-8"):
   row=line.rstrip("\r\n").split("\t")
@@ -112,6 +112,7 @@ def unimorph(path,requested,lang):
   lemma=lemma.casefold();surface=surface.casefold()
   fs=set(tags.split(";"));stats["rows"]+=1
   if not surface or any(not (c.isalpha() or unicodedata.category(c).startswith("M")) for c in surface):continue
+  if imperatives is not None and {"V","IMP"}<=fs:imperatives.add(surface)
   # Keep real nominal morphology for the conservative synset-alignment
   # pass. Distinguish noun and adjective homographs.
   if ("N" in fs or "ADJ" in fs) and ("SG" in fs or "PL" in fs):
@@ -176,7 +177,7 @@ def portilex(path,pos):
   result[lemma,pos,g,n].add(surface);stats["selected_rows"]+=1
  return result,stats
 
-def portilex_finite(paths,requested):
+def portilex_finite(paths,requested,imperatives=None):
  result=collections.defaultdict(set);stats=collections.Counter()
  for path in paths:
   for line in path.open(encoding="utf-8"):
@@ -185,6 +186,7 @@ def portilex_finite(paths,requested):
    surface,lemma,features=row
    stats["rows"]+=1
    lemma=norm(lemma).casefold();surface=norm(surface).casefold()
+   if imperatives is not None and surface.isalpha() and "Mood=Imp" in features.split("|"):imperatives.add(surface)
    if lemma not in requested:continue
    if not surface.isalpha():stats["nonlexical_surface"]+=1;continue
    try:fs=dict(x.split("=",1) for x in features.split("|"))
@@ -227,12 +229,13 @@ def main():
   auto_transitive_lemmas[l]={lemma:next(iter(synsets)) for (lemma,pos),synsets in wn_data[l].items()
     if pos=="v" and len(synsets)==1 and next(iter(synsets)) in transitive_frames and lemma.isalpha() and lemma.endswith(("ar","er","ir")) and lemma not in excluded}
  verb_forms={};nom_forms={};morph_stats={}
+ imperatives={l:set() for l in ("es","pt-BR")}
  for l,key in (("es","spa"),("pt-BR","por")):
   requested={lemma.casefold() for (lang,i),(lemma,pos) in specs.items() if lang==l}
   requested.update(("ir","querer","poder"))
   requested.update(auto_verb_lemmas[l])
   requested.update(auto_transitive_lemmas[l])
-  verb_forms[l],nom_forms[l],morph_stats[l]=unimorph(a.cache/key,requested,l)
+  verb_forms[l],nom_forms[l],morph_stats[l]=unimorph(a.cache/key,requested,l,imperatives[l])
  pt_nom,pt_nom_stats=portilex(a.cache/"portilex-nouns","noun")
  pt_adj,pt_adj_stats=portilex(a.cache/"portilex-adjectives","adj")
  pt_nom.update(pt_adj)
@@ -247,8 +250,8 @@ def main():
  # Example discovered in an audit: concatenated "estamosestámos".
  requested_pt={lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="pt-BR" and pos.startswith("v")}|{"ir","querer","poder"}|set(auto_verb_lemmas["pt-BR"])|set(auto_transitive_lemmas["pt-BR"])
 
- pt_general,pt_finite_stats=portilex_finite((a.cache/"portilex-verbs",),requested_pt)
- pt_aux,pt_aux_stats=portilex_finite((a.cache/"portilex-aux",),requested_pt)
+ pt_general,pt_finite_stats=portilex_finite((a.cache/"portilex-verbs",),requested_pt,imperatives["pt-BR"])
+ pt_aux,pt_aux_stats=portilex_finite((a.cache/"portilex-aux",),requested_pt,imperatives["pt-BR"])
  original=verb_forms["pt-BR"];pt_finite={};pt_conflicts=[]
  for cell in sorted(set(original)|set(pt_general)|set(pt_aux)):
   old=original.get(cell,set());general=pt_general.get(cell,set());aux=pt_aux.get(cell,set())
@@ -278,7 +281,7 @@ def main():
  morph_stats["pt_BR_PortiLexicon_aux"]=pt_aux_stats
  # Historical source supplements missing *cells* only, never overrides a
  # currently attested form. No generated paradigm is masqueraded as data.
- historical,historical_nom,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"}|{"ir","querer","poder"}|set(auto_verb_lemmas["es"])|set(auto_transitive_lemmas["es"]),"es")
+ historical,historical_nom,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"}|{"ir","querer","poder"}|set(auto_verb_lemmas["es"])|set(auto_transitive_lemmas["es"]),"es",imperatives["es"])
  historical_cells=set()
  for cell,values in sorted(historical.items()):
   if cell not in verb_forms["es"]:
@@ -700,6 +703,12 @@ def main():
  def write(name,data): (a.out/name).write_text(data,encoding="utf-8",newline="\n")
  write("nominal-modifiers.tsv","possessive_de\t1\n")
  write("nominal-coordination.tsv","explicit_binary_and\t1\n")
+ # Audit excluded imperative homographs, including lemmas not loaded
+ # into the translation inventory. Only active finite surfaces are
+ # retained, so this is not an extra dictionary or translation model.
+ imp_rows={(r[0],r[7]) for r in formset if r[2].startswith("v") and r[6] not in ("infinitive","gerund") and r[7] in imperatives[r[0]]}
+ write("imperative-ambiguity.tsv","".join("\t".join(r)+"\n" for r in sorted(imp_rows)))
+ morph_stats["active_imperative_homographs"]={l:sum(r[0]==l for r in imp_rows) for l in ("es","pt-BR")}
  # Every mood-selecting matrix frame needs an independently supplied
  # directional entry, not an inference from the target spelling.
  sub_frames={"want_clause","prefer_clause","request_clause","doubt_clause"}

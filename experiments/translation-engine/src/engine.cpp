@@ -122,9 +122,9 @@ struct Engine::Impl {
  bool research=false;
  std::map<std::pair<Language,std::string>,Transfer> transfers;
  std::map<std::pair<Language,std::string>,std::string> copular,noun_classes;
- std::set<std::pair<Language,std::string>> subjunctive_matrix;
+ std::set<std::pair<Language,std::string>> subjunctive_matrix,imperative_homographs;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -205,6 +205,13 @@ struct Engine::Impl {
     });
     if(count!=1)throw std::runtime_error("missing_nominal_modifier_contract");
     nominal_modifier_support=true;
+   }
+   if(std::filesystem::exists(root/"imperative-ambiguity.tsv")){
+    read_rows(root/"imperative-ambiguity.tsv",[&](const auto& r){
+     if(r.size()!=2||r[1].empty()||!imperative_homographs.emplace(language(r[0]),u::casefold(r[1])).second)throw std::runtime_error("invalid_imperative_ambiguity_resource");
+    });
+    if(imperative_homographs.empty())throw std::runtime_error("missing_imperative_ambiguity_evidence");
+    implicit_third_support=true;
    }
    if(std::filesystem::exists(root/"nominal-coordination.tsv")){
     std::size_t count=0;read_rows(root/"nominal-coordination.tsv",[&](const auto& r){
@@ -484,6 +491,9 @@ struct Engine::Impl {
      Clause c;c.subject=n==Number::Singular?"i":"we";c.subject_features.person=Person::First;c.subject_features.number=n;c.implicit_subject=true;c.temporal=st.first;subjects.push_back({c,st.second});
     }
     if(l==Language::Spanish){Clause c;c.subject="you";c.subject_features.person=Person::Second;c.subject_features.number=Number::Singular;c.implicit_subject=true;c.temporal=st.first;subjects.push_back({c,st.second});}
+    if(implicit_third_support&&!complement_head&&!subjunctive)for(auto n:{Number::Singular,Number::Plural}){
+     Clause c;c.subject="implicit3";c.subject_features.person=Person::Third;c.subject_features.number=n;c.implicit_subject=true;c.temporal=st.first;subjects.push_back({c,st.second});
+    }
    }
    if(extended){
     std::vector<SubjectMatch> medial;
@@ -511,6 +521,20 @@ struct Engine::Impl {
        auto vf=v.finite_features;
        if((vf.tense==Tense::SubjunctivePresent)!=subjunctive){reject("complement_mood_constraint");continue;}
        if(vf.person!=sf.person||vf.number!=sf.number){reject("subject_verb_agreement");continue;}
+       if(implicit_third_support&&subject.c.implicit_subject){
+        // First/third singular imperfect and conditional are syncretic
+        // in both languages even if a resource lacks one of the cells.
+        if(sf.number==Number::Singular&&(sf.person==Person::First||sf.person==Person::Third)&&
+           (vf.tense==Tense::Imperfect||vf.tense==Tense::Conditional)){reject("implicit_subject_person_ambiguity");continue;}
+        if(subject.c.subject=="implicit3"){
+         if(!v.modality.empty()||vf.tense==Tense::SubjunctivePresent){reject("implicit_subject_modal_scope");continue;}
+         // Present singular indicative can also be an imperative. A
+         // question or explicit standard-written negation supplies mood
+         // evidence, otherwise abstain rather than invent a referent.
+         if(vf.tense==Tense::Present&&sf.number==Number::Singular&&!question&&!n.first){reject("implicit_subject_mood_ambiguity");continue;}
+         if(!question&&!n.first&&imperative_homographs.count({l,ts[cl.second].key})){reject("implicit_subject_mood_ambiguity");continue;}
+        }
+       }
        auto m=mapping(l,v.form->sense);if(!m||m->source_pos!=p){reject("missing_directional_predicate");continue;}
        if(complement_head){
         // Declarative indicative complement: do not guess mood under
@@ -778,7 +802,12 @@ struct Engine::Impl {
    return words;
   }
   if(c.nominal_subject){words=realize_np(sl,tl,c.subject_np,false,&sf);sf.person=Person::Third;}
-  else{
+  else if(c.subject=="implicit3"){
+   if(!c.implicit_subject||sf.person!=Person::Third)abstain("implicit_subject_integrity");
+   // Preserve an unexpressed third-person referent rather than
+   // choosing él/ella/usted or ele/ela/você. Both written languages
+   // permit context-dependent third-person omission.
+  }else{
    Features req;req.number=sf.number;req.gender=sf.gender;
    auto& pron=one(tl,c.subject,Pos::Pronoun,req);sf=pron.features;
    // Explicit pronoun insertion for first-person Spanish pro-drop is
@@ -1024,7 +1053,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      auto& c=clauses[i].first;
      // For simple Spanish content questions with explicit third-person
      // subjects, use wh + finite predicate + subject + complement.
-     if(tl==Language::Spanish&&!c.nominal_subject&&!c.experiencer_construction&&
+     if(tl==Language::Spanish&&!c.nominal_subject&&!c.experiencer_construction&&!c.implicit_subject&&
         c.subject_features.person==Person::Third&&c.subject!="you"&&c.subject!="you_pl"&&c.modality.empty()){
       std::size_t verb_end=1+(c.negative?1:0)+(c.clitic.empty()?0:1)+1;
       if(w.size()<verb_end)abstain("question_generation_integrity");
