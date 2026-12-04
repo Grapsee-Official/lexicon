@@ -109,6 +109,9 @@ std::string extended_json(const Clause& c,Pos p){
  return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
+bool frequency(const std::string& id){
+ return id=="always"||id=="never"||id=="sometimes"||id=="often"||id=="rarely";
+}
 struct Transfer {std::string target;Pos source_pos,target_pos;std::set<std::string> objects;};
 struct NPMatch {NounPhrase np;std::size_t end;};
 struct SubjectMatch {Clause c;std::size_t end;};
@@ -278,6 +281,10 @@ struct Engine::Impl {
   std::map<std::string,std::pair<Clause,Pos>> parses;
   auto add=[&](Clause c,Pos pos,std::size_t stop){
    auto store=[&](Clause x){
+    // Scope is a linguistic constraint, not a word-order preference.
+    // Keep simple, unnegated finite propositions and standalone nunca;
+    // competing negation, modal, question and experiencer scopes abstain.
+    if(frequency(x.temporal)&&(x.negative||!x.modality.empty()||question||x.experiencer_construction||complement_head)){reject("frequency_scope_unresolved");return;}
     if(x.temporal=="yesterday"&&x.verb_features.tense!=Tense::Past&&x.verb_features.tense!=Tense::Imperfect){reject("temporal_tense_conflict");return;}
     if(x.temporal=="tomorrow"&&x.verb_features.tense!=Tense::Future&&
        !(x.modality=="prospective"&&x.verb_features.tense==Tense::Present)){reject("temporal_tense_conflict");return;}
@@ -288,7 +295,11 @@ struct Engine::Impl {
    if(stop==end)store(c);
    else{
     reject("nonterminal_constituent");
-    if(c.temporal.empty())for(auto adv:analyze(l,ts,stop,end,Pos::Adverb,budget))if(adv.end==end){c.temporal=adv.form->sense;store(c);}
+    if(c.temporal.empty())for(auto adv:analyze(l,ts,stop,end,Pos::Adverb,budget))if(adv.end==end){
+     // Postverbal nunca without negative concord is not admitted.
+     if(adv.form->sense=="never"){reject("postverbal_negative_frequency");continue;}
+     c.temporal=adv.form->sense;store(c);
+    }
    }
   };
   std::vector<std::pair<std::string,std::size_t>> starts{{"",begin}};
@@ -333,6 +344,14 @@ struct Engine::Impl {
      Clause c;c.subject=n==Number::Singular?"i":"we";c.subject_features.person=Person::First;c.subject_features.number=n;c.implicit_subject=true;c.temporal=st.first;subjects.push_back({c,st.second});
     }
     if(l==Language::Spanish){Clause c;c.subject="you";c.subject_features.person=Person::Second;c.subject_features.number=Number::Singular;c.implicit_subject=true;c.temporal=st.first;subjects.push_back({c,st.second});}
+   }
+   if(extended){
+    std::vector<SubjectMatch> medial;
+    for(const auto& subject:subjects)if(subject.c.temporal.empty())
+     for(auto adv:analyze(l,ts,subject.end,end,Pos::Adverb,budget))if(frequency(adv.form->sense)){
+      auto x=subject;x.c.temporal=adv.form->sense;x.end=adv.end;medial.push_back(std::move(x));
+     }
+    subjects.insert(subjects.end(),medial.begin(),medial.end());
    }
    for(auto& subject:subjects){
     auto sf=subject.c.subject_features;
@@ -552,6 +571,7 @@ struct Engine::Impl {
    // a grammatical realization, not a gender or register inference.
    if(!(tl==Language::Spanish&&!c.interrogative.empty()&&c.subject=="you"))words.push_back(pron.surface);
   }
+  if(frequency(c.temporal))words.push_back(one(tl,c.temporal,Pos::Adverb,{}).surface);
   if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
   if(!c.clitic.empty())words.push_back(one(tl,c.clitic,Pos::Clitic,{}).surface);
   auto& vm=require_mapping(sl,c.predicate,p);Features vf=c.verb_features;vf.person=sf.person;vf.number=sf.number;
@@ -570,7 +590,7 @@ struct Engine::Impl {
    af.number=sf.number;words.push_back(one(tl,m.target,m.target_pos,af).surface);
   }
   if(c.has_location){auto loc=realize_np(sl,tl,c.location,false,nullptr,true);words.insert(words.end(),loc.begin(),loc.end());}
-  if(!c.temporal.empty()){
+  if(!c.temporal.empty()&&!frequency(c.temporal)){
    auto t=one(tl,c.temporal,Pos::Adverb,{}).surface;
    if(c.fronted_temporal&&!c.question){words.insert(words.begin(),",");words.insert(words.begin(),t);}
    else words.push_back(t);
@@ -633,7 +653,14 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    // One basic finite subordinate clause, or two coordinated finite
    // clauses. Both sides must independently resolve without guessing.
    std::vector<std::pair<std::size_t,std::string>> joins;
-   for(std::size_t i=begin+1;i+1<end;++i)for(auto c:impl_->analyze(sl,ts,i,end,Pos::Conjunction,budget))if(c.end==i+1)joins.emplace_back(i,c.form->sense);
+   std::size_t join_begin=begin+1;
+   // A multiword interrogative is one constituent. Its internal que
+   // cannot also introduce a finite complement.
+   if(impl_->complement_support&&punct=="?"){
+    auto leading=impl_->analyze(sl,ts,begin,end,Pos::Interrogative,budget);
+    if(leading.size()==1)join_begin=std::max(join_begin,leading.front().end);
+   }
+   for(std::size_t i=join_begin;i+1<end;++i)for(auto c:impl_->analyze(sl,ts,i,end,Pos::Conjunction,budget))if(c.end==i+1)joins.emplace_back(i,c.form->sense);
    std::vector<std::pair<Clause,Pos>> clauses;std::string connector;bool connector_comma=false;
    auto parse_one=[&](std::size_t a,std::size_t b,bool complement_head=false){
     std::string interrogative;

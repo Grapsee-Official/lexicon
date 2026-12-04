@@ -366,6 +366,10 @@ def main():
   for key,surface in (("where","dónde"),("when","cuándo"),("why","por qué")) if l=="es" else (("where","onde"),("when","quando"),("why","por que")):
    grammar(l,key,"wh","-","-","-",surface)
   for i,v in zip(("yesterday","today","tomorrow","now"),adv):grammar(l,i,"adv","-","-","-",v)
+  # Explicit frequency semantics. Single canonical surface per language;
+  # no probabilistic lexical choice or synonym ranking.
+  frequencies=(("always","siempre"),("never","nunca"),("sometimes","a veces"),("often","a menudo"),("rarely","raramente")) if l=="es" else (("always","sempre"),("never","nunca"),("sometimes","às vezes"),("often","frequentemente"),("rarely","raramente"))
+  for ident,surface in frequencies:grammar(l,ident,"adv","-","-","-",surface)
   for i,v in zip(("me","us"),cl):grammar(l,i,"clitic","-","-","-",v)
   for i,v in zip(("de","in","to","to_m","de_m"),preps):grammar(l,i,"prep","-","-","-",v)
   for i,v in zip(("because","and"),conj):grammar(l,i,"conj","-","-","-",v)

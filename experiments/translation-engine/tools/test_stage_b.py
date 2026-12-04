@@ -192,6 +192,27 @@ cases=[
 ("pt-BR","es","Ela afirma que eu não durmo.","Ella afirma que yo no duermo."),
 ("es","pt-BR","Yo imagino que ella lee la carta.","Eu imagino que ela lê a carta."),
 ("pt-BR","es","Eu imagino que ela lê a carta.","Yo imagino que ella lee la carta."),
+# Frequency adverbs compose with existing tense, agreement and argument frames.
+("es","pt-BR","Ella siempre lee la carta.","Ela sempre lê a carta."),
+("pt-BR","es","Ela sempre lê a carta.","Ella siempre lee la carta."),
+("es","pt-BR","Nunca compro leche.","Eu nunca compro leite."),
+("pt-BR","es","Nunca compro leite.","Yo nunca compro leche."),
+("es","pt-BR","Ella a veces trabaja.","Ela às vezes trabalha."),
+("pt-BR","es","Ela às vezes trabalha.","Ella a veces trabaja."),
+("es","pt-BR","Yo a menudo abro la ventana.","Eu frequentemente abro a janela."),
+("pt-BR","es","Eu frequentemente abro a janela.","Yo a menudo abro la ventana."),
+("es","pt-BR","Los amigos raramente duermen.","Os amigos raramente dormem."),
+("pt-BR","es","Os amigos raramente dormem.","Los amigos raramente duermen."),
+("es","pt-BR","Ella leía la carta siempre.","Ela sempre lia a carta."),
+("pt-BR","es","Ela lia a carta sempre.","Ella siempre leía la carta."),
+("es","pt-BR","Yo no siempre leo el libro.",None),
+("pt-BR","es","Eu não sempre leio o livro.",None),
+("es","pt-BR","Yo leo el libro nunca.",None),
+("pt-BR","es","Eu leio o livro nunca.",None),
+("es","pt-BR","Ella siempre leen la carta.",None),
+("pt-BR","es","Ela sempre leem a carta.",None),
+("es","pt-BR","Yo siempre puedo leer el libro.",None),
+("es","pt-BR","Yo leo el libro siempre nunca.",None),
 ]
 results=[]
 for sl,tl,src,expect in cases:
