@@ -468,7 +468,17 @@ struct Engine::Impl {
   return parses;
  }
  std::vector<std::string> realize_np(Language sl,Language tl,const NounPhrase& np,bool prep,Features* features_out=nullptr,bool location=false,bool personal=false) const{
-  auto& nounmap=require_mapping(sl,np.noun,Pos::Noun);Features nf;nf.number=np.source_features.number;
+  auto& nounmap=require_mapping(sl,np.noun,Pos::Noun);
+  // WordNet's unique observed synset is not proof of a monosemous
+  // human-role term in real usage. Cross-language gender, occupation,
+  // register and historical senses can differ. Require explicitly
+  // curated directional human terms; withhold the entire auto-person
+  // class, not a sentence-specific exception. Old pack replay is intact.
+  if(extended&&concept(np.noun).rfind("wn_",0)==0&&human_object(sl,np.noun))
+   abstain("unqualified_human_role_mapping");
+  if(extended&&concept(nounmap.target).rfind("wn_",0)==0&&human_object(tl,nounmap.target))
+   abstain("unqualified_human_role_mapping");
+  Features nf;nf.number=np.source_features.number;
   auto& noun=one(tl,nounmap.target,nounmap.target_pos,nf);
   Features af;af.number=noun.features.number;af.gender=noun.features.gender;
   if(features_out)*features_out=af;

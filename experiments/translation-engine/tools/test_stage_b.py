@@ -152,6 +152,15 @@ cases=[
 ("pt-BR","es","Eu não comprarei o ônibus.","Yo no compraré el autobús."),
 ("es","pt-BR","Yo leo el autobús.",None),
 ("pt-BR","es","Eu leio o ônibus.",None),
+# Class-level lexical-risk regressions from the compiled WordNet inventory,
+# not frozen reference sentences. Automatic human-role mappings require
+# explicit directional curation, even if a single synset is shared.
+("es","pt-BR","Yo soy un almirante.",None),
+("pt-BR","es","Eu sou um almirante.",None),
+("es","pt-BR","Ella ve al artillero.",None),
+("pt-BR","es","Ela vê o artilheiro.",None),
+("es","pt-BR","Yo soy una persona.","Eu sou uma pessoa."),
+("pt-BR","es","Eu sou uma pessoa.","Yo soy una persona."),
 ]
 results=[]
 for sl,tl,src,expect in cases:
