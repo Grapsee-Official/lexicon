@@ -157,7 +157,7 @@ es_wait_obj	pt_wait_obj	esperar	esperar	vt	vt	train,answer,letter,message	wait f
 es_love	pt_love	amar	amar	vt	vt	person,friend,mother,father,child,city,country,music	love
 es_hate	pt_hate	odiar	odiar	vt	vt	person,friend,music,noise	hate
 es_call	pt_call	llamar	chamar	vt	vt	person,friend,mother,father,child,teacher	call person
-es_help	pt_help	ayudar	ajudar	vt	vt	person,friend,mother,father,child,teacher	help person
+es_assist	pt_assist	ayudar	ajudar	vt	vt	person,friend,mother,father,child,teacher	help person
 es_know_person	pt_know_person	conocer	conhecer	vt	vt	person,friend,mother,father,child,teacher,city,country	be acquainted with person or place
 es_know_answer	pt_know_answer	saber	saber	vt	vt	answer,name,address	know information
 es_name	pt_name	nombre	nome	noun	noun	-	nominal sense candidate; shared WordNet evidence required

@@ -220,7 +220,7 @@ struct Engine::Impl {
   return human.count(concept(noun))||(n!=noun_classes.end()&&n->second=="person");
  }
  bool personal_a(Language l,const std::string& verb,const std::string& noun) const{
-  static const std::set<std::string> frames={"see","hear","find","search","visit","love","hate","call","help","know_person"};
+  static const std::set<std::string> frames={"see","hear","find","search","visit","love","hate","call","assist","know_person"};
   return extended&&frames.count(concept(verb))&&human_object(l,noun);
  }
  const Transfer& require_mapping(Language l,const std::string& sense,Pos p) const {
@@ -352,7 +352,7 @@ struct Engine::Impl {
        if(concept(c.predicate)=="like"){if(!cl.first.empty())continue;c.experiencer_construction=true;}
        if(!cl.first.empty()){
         // Reflexive ambiguity is not silently resolved.
-        static const std::set<std::string> clitic_frames={"see","hear","find","visit","help","love","hate","know_person"};
+        static const std::set<std::string> clitic_frames={"see","hear","find","visit","assist","love","hate","know_person"};
         if(p==Pos::VerbTransitive&&sf.person!=Person::First&&
            (concept(c.predicate)=="see"||(extended&&clitic_frames.count(concept(c.predicate)))))add(c,p,v.end);
         else reject("unsupported_or_reflexive_clitic");
