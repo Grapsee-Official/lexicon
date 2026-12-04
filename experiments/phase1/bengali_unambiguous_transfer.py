@@ -66,6 +66,61 @@ def select_unique(stream):
   out.append("^"+next(iter(readings))+"$");n+=1;i=j+1
  if not n:raise Abstain("no_lexical_units")
  return "".join(out)
+
+def validate_transfer_stream(stream):
+ # Validate reserved transfer syntax before another native processor sees it.
+ # This is a deliberately conservative gate, NOT a complete Apertium parser
+ # or a linguistic disambiguator. Fail closed on unresolved alternatives,
+ # unknown lexemes and broken angle-tag / chunk / lexical-unit boundaries.
+ stack=[];i=0
+ while i<len(stream):
+  ch=stream[i]
+  if ch=="\\":
+   if i+1>=len(stream):raise Abstain("transfer_malformed_escape")
+   i+=2;continue
+  if ch=="[":
+   if stack:raise Abstain("transfer_unexpected_blank")
+   j=i+1
+   while j<len(stream):
+    if stream[j]=="\\":j+=2;continue
+    if stream[j]=="]":break
+    j+=1
+   if j>=len(stream):raise Abstain("transfer_malformed_blank")
+   i=j+1;continue
+  if ch=="^":
+   if stack and (stack[-1]["tag"] or not stack[-1]["chunk"]):
+    raise Abstain("transfer_malformed_unit")
+   stack.append({"tag":False,"chunk":False,"start":i+1})
+  elif ch=="$":
+   if not stack or stack[-1]["tag"] or stack[-1]["chunk"]:
+    raise Abstain("transfer_malformed_unit")
+   stack.pop()
+  elif stack:
+   state=stack[-1]
+   if ch=="<":
+    if state["tag"]:raise Abstain("transfer_malformed_tag")
+    state["tag"]=True
+   elif ch==">":
+    if not state["tag"]:raise Abstain("transfer_malformed_tag")
+    state["tag"]=False
+   elif ch=="{":
+    if state["tag"] or state["chunk"]:raise Abstain("transfer_malformed_chunk")
+    state["chunk"]=True
+   elif ch=="}":
+    if state["tag"] or not state["chunk"]:raise Abstain("transfer_malformed_chunk")
+    state["chunk"]=False
+   elif ch=="/":
+    raise Abstain("transfer_unresolved_alternative")
+   elif i==state["start"] and ch in "*@#":
+    raise Abstain("transfer_unresolved_lexeme")
+  elif ch in "{}<>]":
+   raise Abstain("transfer_unbalanced_boundary")
+  elif ch.isalpha():
+   raise Abstain("transfer_unanalysed_text")
+  i+=1
+ if stack:raise Abstain("transfer_malformed_unit")
+ return stream
+
 def self_test():
  assert select_unique("^books/book<n><pl>$ ^./.<sent>$")=="^book<n><pl>$ ^.<sent>$"
  assert select_unique("^book/book<n><sg>/book<n><sg>$")=="^book<n><sg>$"
@@ -85,7 +140,7 @@ def translate(src,tgt,text,root,upstream):
   for stage,tool in (("t1x","apertium-transfer"),("t2x","apertium-interchunk"),("t3x","apertium-postchunk")):
    args=[tool,upstream/f"apertium-bn-en.{direction}.{stage}",root/f"{direction}.{stage}.bin"]
    if stage=="t1x":args.append(root/f"{direction}.autobil.bin")
-   stream=invoke(args,stream)
+   stream=validate_transfer_stream(invoke(args,stream))
   generated=invoke(["lt-proc","-g",root/f"{direction}.autogen.bin"],stream)
   if any(c in generated for c in "*#@"):raise Abstain("transfer_or_generation_marker")
   out=invoke(["apertium-retxt"],generated).strip()
