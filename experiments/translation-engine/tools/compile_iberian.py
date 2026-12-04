@@ -732,7 +732,11 @@ def main():
    if lemma in curated or not lemma.isalpha():continue
    senses=frozenset(wn_data[l].get((lemma,"n"),set()))
    files={lexfiles.get(s) for s in senses}
-   if not senses or len(files)!=1 or not files<=allowed_lexfiles:continue
+   if not senses or not files<=allowed_lexfiles:continue
+   # Multi-domain nouns can be equivalent as whole lexical items. Keep
+   # every documented reading; do not project them onto a single class.
+   # Require exact sense-set identity for the multi-domain extension.
+   file_signature=tuple(sorted(files)) if len(files)>1 else next(iter(files))
    genders={g for g,n in cells}
    if len(genders)!=1:continue
    gender=next(iter(genders));sing=cells.get((gender,"sg"),set());plur=cells.get((gender,"pl"),set())
@@ -742,12 +746,13 @@ def main():
    if len(senses)==1:
     key=("es_" if l=="es" else "pt_")+"wn_"+next(iter(senses))[:-2]+"_"+digest(lemma.encode())[:12]
    else:key=poly_id(l,lemma,tuple(sorted(senses)))
-   covered_cells[l][lemma]=(key,senses,gender,next(iter(plur)),next(iter(files)))
+   covered_cells[l][lemma]=(key,senses,gender,next(iter(plur)),file_signature)
    for syn in senses:covered_index[l][syn].add(lemma)
  def covering_targets(source,index,cells,lexfile):
   if not source:return []
   matches=set.intersection(*(set(index.get(syn,set())) for syn in sorted(source)))
-  return sorted(t for t in matches if cells[t][4]==lexfile and source<=cells[t][1])
+  return sorted(t for t in matches if cells[t][4]==lexfile and
+    (source==cells[t][1] if isinstance(lexfile,tuple) else source<=cells[t][1]))
  # Corpus-independent selector assertions: exact and wider targets,
  # ambiguity and partial-overlap rejection.
  fixture_cells={"exact":("x",frozenset({"a"}),"m","xs",6),"wide":("y",frozenset({"a","b"}),"m","ys",6),"partial":("z",frozenset({"b","c"}),"m","zs",6)}
@@ -756,6 +761,10 @@ def main():
  assert covering_targets(frozenset({"a"}),fixture_index,fixture_cells,6)==["exact","wide"]
  assert not covering_targets(frozenset({"a","c"}),fixture_index,fixture_cells,6)
  assert not covering_targets(frozenset({"a","b"}),fixture_index,fixture_cells,13)
+ multi_cells={"exact":("x",frozenset({"a","b"}),"m","xs",(6,10)),"wide":("y",frozenset({"a","b","c"}),"m","ys",(6,10))}
+ multi_index={"a":{"exact","wide"},"b":{"exact","wide"},"c":{"wide"}}
+ assert covering_targets(frozenset({"a","b"}),multi_index,multi_cells,(6,10))==["exact"]
+ assert not covering_targets(frozenset({"a"}),multi_index,multi_cells,(6,10))
  existing={(r[0],r[1]) for r in kept};cover_counts=collections.Counter();cover_rejected=collections.Counter();direct_corroborated=collections.Counter()
  for sl,tl in (("es","pt-BR"),("pt-BR","es")):
   for lemma,(src,senses,gender,plural,lexfile) in sorted(covered_cells[sl].items()):
@@ -771,7 +780,7 @@ def main():
     origin="UniMorph_directional_sense_cover_noun" if lang=="es" else "PortiLexicon_directional_sense_cover_noun"
     add(lang,ident,"noun","-","sg",g,"-",lex,noun_origin(lang,lex,g,"sg",origin));add(lang,ident,"noun","-","pl",g,"-",pl,noun_origin(lang,lex,g,"pl",origin))
    kept.append((sl,src,tl,tgt,"noun","noun","-"));existing.add((sl,src))
-   evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(target_senses),"lexfile":lexfile,"curated_context":"directional target covering every documented source sense in same lexical file; UNREVIEWED"})
+   evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(target_senses),"lexfile":lexfile,"curated_context":"directional target covering every documented source sense; exact equality required for multi-domain nouns; UNREVIEWED"})
    if corroborated:
     evidence[-1]["direct_corroboration"]=direct_record
     direct_corroborated[sl+"/noun"]+=1
@@ -780,7 +789,7 @@ def main():
  # Automatic adjective transfer: require one shared synset, unique target
  # lemma and every gender/number cell explicitly attested. Exclude
  # curated lemmas in both directions. No copular class is inferred.
- adj_by_syn={};adj_cells={};adj_headword_cells=set()
+ adj_by_syn={};adj_cells={};adj_headword_cells=set();adj_poly_cells={};adj_poly_index={}
  for l,source_forms in (("es",nom_forms["es"]),("pt-BR",pt_nom)):
   curated={lemma.casefold() for (lang,_),(lemma,pos) in specs.items() if lang==l and pos=="adj"}
   by_lemma=collections.defaultdict(dict)
@@ -790,10 +799,11 @@ def main():
    for (lemma,pos,g,n),surfaces in historical_nom.items():
     if pos=="adj" and (g,n) not in by_lemma[lemma]:by_lemma[lemma][g,n]=surfaces
   adj_by_syn[l]=collections.defaultdict(list);adj_cells[l]={}
+  adj_poly_cells[l]={};adj_poly_index[l]=collections.defaultdict(set)
   for lemma,cells in sorted(by_lemma.items()):
    if lemma in curated or not lemma.isalpha():continue
    synsets=wn_data[l].get((lemma,"a"),set())
-   if l=="es" and len(synsets)==1 and ("m","sg") not in cells:
+   if l=="es" and synsets and ("m","sg") not in cells:
     # Spanish UniMorph often omits the uninflected dictionary headword.
     # Accept identity ONLY with all other cells uniquely attested and
     # shared lexical evidence; no guessed endings for missing inflections.
@@ -809,7 +819,10 @@ def main():
      # other gender-invariant classes need a separate attestation.
      if lemma.endswith("e") and cells[("m","pl")]=={lemma+"s"}:
       for g in ("m","f"):cells[g,"sg"]={lemma};adj_headword_cells.add((lemma,g,"sg"))
-   if len(synsets)!=1 or any(len(cells.get((g,n),set()))!=1 for g in ("m","f") for n in ("sg","pl")) or cells["m","sg"]!={lemma}:continue
+   if not synsets or any(len(cells.get((g,n),set()))!=1 for g in ("m","f") for n in ("sg","pl")) or cells["m","sg"]!={lemma}:continue
+   if len(synsets)>1:
+    senses=frozenset(synsets);adj_poly_cells[l][lemma]=(senses,cells);adj_poly_index[l][senses].add(lemma)
+    continue
    syn=next(iter(synsets));adj_cells[l][lemma]=(syn,cells);adj_by_syn[l][syn].append(lemma)
  aa_counts=collections.Counter()
  def adj_id(l,lemma,syn):
@@ -833,6 +846,30 @@ def main():
     direct_corroborated[sl+"/adj"]+=1
    aa_counts[sl]+=1
  morph_stats["auto_adjective_alignment"]={"eligible":{l:len(v) for l,v in adj_cells.items()},"directional_maps":dict(aa_counts),"explicit_headword_identity_cells":len(adj_headword_cells)}
+ # Preserve whole adjective ambiguity when all documented senses agree.
+ # Exact multi-sense set equality is stricter than sharing one synset.
+ # Attributive agreement only: no invented copular or scalar semantics.
+ adj_poly_counts=collections.Counter();adj_poly_rejected=collections.Counter()
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for lemma,(senses,cells) in sorted(adj_poly_cells[sl].items()):
+   targets=sorted(adj_poly_index[tl].get(senses,set()))
+   direct_record=direct_index.get((sl,lemma,"a"))
+   target,corroborated=corroborated_target(targets,direct_record)
+   if target is None:
+    adj_poly_rejected[sl+("/missing_exact_set" if not targets else "/ambiguous_target")]+=1;continue
+   def ident(lang,lex):
+    return ("es_" if lang=="es" else "pt_")+"wna_set_"+digest((lex+"|"+"|".join(sorted(senses))).encode())[:20]
+   src,tgt=ident(sl,lemma),ident(tl,target)
+   for lang,identifier,lex in ((sl,src,lemma),(tl,tgt,target)):
+    for (g,n),surfaces in sorted(adj_poly_cells[lang][lex][1].items()):
+     for surface in sorted(surfaces):
+      origin="PortiLexicon_poly_adjective" if lang=="pt-BR" else "UniMorph_citation_headword_adjective" if (lex,g,n) in adj_headword_cells else "UniMorph_poly_adjective" if surface in nom_forms[lang].get((lex,"adj",g,n),set()) else "UniMorph_historical_poly_adjective"
+      add(lang,identifier,"adj","-",n,g,"-",surface,origin)
+   kept.append((sl,src,tl,tgt,"adj","adj","-"))
+   row={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(senses),"curated_context":"exact complete multi-sense adjective equivalence, attested agreement, attributive only; UNREVIEWED"}
+   if corroborated:row["direct_corroboration"]=direct_record
+   evidence.append(row);adj_poly_counts[sl]+=1
+ morph_stats["exact_multisense_adjectives"]={"eligible":{l:len(v) for l,v in adj_poly_cells.items()},"maps":dict(adj_poly_counts),"withheld":dict(adj_poly_rejected)}
  # Extend the executable verb inventory using real WordNet frame evidence.
  # Require independent complete present paradigms on both sides and a
  # single eligible target lemma per direction. No transitive frame is
