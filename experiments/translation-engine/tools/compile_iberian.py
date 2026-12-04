@@ -1,0 +1,185 @@
+"""Compile pinned, attributable *data* into an isolated experimental pack.
+
+No model/tagger/remote runtime. Input acquisition is explicit build-time only.
+Curated directional choices are not independently reviewed. Shared WordNet
+synsets are lexical evidence, not proof of correct contextual sense choice.
+"""
+import argparse,collections,hashlib,json,shutil,unicodedata,urllib.request
+from pathlib import Path
+HERE=Path(__file__).resolve().parents[1]/"resources/iberian"
+def norm(s):return unicodedata.normalize("NFC",s)
+def rows(p,n):
+ for i,line in enumerate(p.read_text(encoding="utf-8").splitlines(),1):
+  if not line or line.startswith("#"):continue
+  a=line.split("\t")
+  if len(a)!=n or any(not x for x in a):raise ValueError(f"{p}:{i}: bad row")
+  yield a
+def digest(b):return hashlib.sha256(b).hexdigest()
+def verify_blob(b,sha):
+ assert hashlib.sha1(f"blob {len(b)}\0".encode()+b).hexdigest()==sha,"source blob mismatch"
+def acquire(cache,allow_download):
+ cache.mkdir(parents=True,exist_ok=True)
+ sources=json.loads((HERE/"sources.json").read_text());audit=[]
+ for s in sources:
+  p=cache/s["id"];url=f'https://raw.githubusercontent.com/{s["repository"]}/{s["revision"]}/{s["path"]}'
+  if not p.exists():
+   if not allow_download:raise FileNotFoundError(p)
+   with urllib.request.urlopen(url,timeout=120) as r: data=r.read(100_000_001)
+   if len(data)>100_000_000:raise ValueError("source too large")
+   verify_blob(data,s["git_blob_sha1"]);p.write_bytes(data)
+  b=p.read_bytes();verify_blob(b,s["git_blob_sha1"])
+  audit.append({**s,"url":url,"sha256":digest(b),"bytes":len(b)})
+ return audit
+def wn(path,lang):
+ data=collections.defaultdict(set)
+ for line in path.open(encoding="utf-8"):
+  if line.startswith("#"):continue
+  row=line.rstrip("\n").split("\t")
+  if len(row)!=3 or row[1]!=lang+":lemma":continue
+  syn=row[0];pos=syn[-1]
+  if pos=="s":pos="a"
+  data[(norm(row[2].replace("_"," ")).casefold(),pos)].add(syn)
+ return data
+def unimorph(path,requested,lang):
+ result=collections.defaultdict(set);nom=collections.defaultdict(set);stats=collections.Counter()
+ for line in path.open(encoding="utf-8"):
+  row=line.rstrip("\r\n").split("\t")
+  if len(row)!=3:stats["non_three_field_rows"]+=1;continue
+  lemma,surface,tags=map(norm,row)
+  lemma=lemma.casefold();surface=surface.casefold()
+  fs=set(tags.split(";"));stats["rows"]+=1
+  if not surface or any(not (c.isalpha() or unicodedata.category(c).startswith("M")) for c in surface):continue
+  if lemma not in requested:continue
+  if ("N" in fs or "ADJ" in fs) and ("SG" in fs or "PL" in fs):
+   if {"MASC","FEM"} & fs:
+    for g in ({"MASC","FEM"} & fs):
+     for n in ({"SG","PL"} & fs):
+      nom[lemma,"m" if g=="MASC" else "f",n.lower()].add(surface)
+  if not {"V","IND"}<=fs or fs&{"SBJV","COND","IMP","NFIN","V.PTCP","V.CVB","PRF","FORM"}:continue
+  person=fs&{"1","2","3"};number=fs&{"SG","PL"}
+  if len(person)!=1 or len(number)!=1:continue
+  if "PRS" in fs and not fs&{"PST","FUT"}:tense="present"
+  elif "PST" in fs and "PFV" in fs and "IPFV" not in fs:tense="past"
+  elif "PST" in fs and "IPFV" in fs and "PFV" not in fs:tense="imperfect"
+  elif "FUT" in fs and "PST" not in fs:tense="future"
+  else:continue
+  # No European second-person plural generation. Spanish 2sg forms
+  # are admitted only when the feature cell is unique. No choice by frequency.
+  p=next(iter(person));n=next(iter(number)).lower()
+  if p=="2" and n=="pl":continue
+  if lang=="pt-BR" and p=="2":continue # standard Brazilian você/vocês use 3rd-person verbs
+  if lang=="pt-BR" and p=="1" and n=="pl" and tense=="past" and surface.endswith("ámos"):
+   surface=surface[:-4]+"amos";stats["pt_br_past_variant_normalized"]+=1
+  result[lemma,p,n,tense].add(surface)
+  stats["selected_verb_rows"]+=1
+ return result,nom,stats
+def main():
+ p=argparse.ArgumentParser();p.add_argument("--cache",type=Path,required=True);p.add_argument("--out",type=Path,required=True);p.add_argument("--download",action="store_true");a=p.parse_args()
+ audit=acquire(a.cache,a.download);a.out.mkdir(parents=True,exist_ok=True)
+ specs={};maps=[];seen=set()
+ for sl,tl,name in (("es","pt-BR","es-ptBR"),("pt-BR","es","ptBR-es")):
+  for src,tgt,lemma,translation,sp,tp,objects,note in rows(HERE/(name+".tsv"),8):
+   if (sl,src) in seen:raise ValueError("duplicate directional mapping")
+   seen.add((sl,src))
+   for l,i,lem,pos in ((sl,src,lemma,sp),(tl,tgt,translation,tp)):
+    v=(norm(lem),pos)
+    if (l,i) in specs and specs[l,i]!=v:raise ValueError("conflicting sense")
+    specs[l,i]=v
+   maps.append((sl,src,tl,tgt,lemma,translation,sp,tp,objects,note))
+ wn_data={"es":wn(a.cache/"wn-es","spa"),"pt-BR":wn(a.cache/"wn-pt","por")}
+ verb_forms={};nom_forms={};morph_stats={}
+ for l,key in (("es","spa"),("pt-BR","por")):
+  requested={lemma.casefold() for (lang,i),(lemma,pos) in specs.items() if lang==l}
+  verb_forms[l],nom_forms[l],morph_stats[l]=unimorph(a.cache/key,requested,l)
+ formset=set();provenance=collections.Counter();evidence=[]
+ def add(l,i,pos,p,n,g,t,surface,origin):
+  row=(l,i,pos,p,n,g,t,norm(surface))
+  if row not in formset:formset.add(row);provenance[origin]+=1
+ # Keep the two directional source files independent; do not infer reverse
+ # mappings. A candidate with no shared synset is withheld, not invented.
+ accepted=[];rejected=[]
+ for sl,src,tl,tgt,lemma,translation,sp,tp,objects,note in maps:
+  pos="v" if sp.startswith("v") else "n" if sp=="noun" else "a"
+  syn=sorted(wn_data[sl].get((lemma.casefold(),pos),set())&wn_data[tl].get((translation.casefold(),pos),set()))
+  row={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":translation,"shared_synsets":syn,"curated_context":note}
+  if not syn:rejected.append({**row,"reason":"no_shared_wordnet_synset"});continue
+  accepted.append((sl,src,tl,tgt,sp,tp,objects));evidence.append(row)
+ active={(l,i) for sl,src,tl,tgt,*_ in accepted for l,i in ((sl,src),(tl,tgt))}
+ nominals={r[0]:r for r in rows(HERE/"nominals.tsv",7)}
+ adjectives={r[0]:r for r in rows(HERE/"adjectives.tsv",10)}
+ for (l,i),(lemma,pos) in sorted(specs.items()):
+  if (l,i) not in active:continue
+  concept=i.split("_",1)[1]
+  if pos.startswith("v"):
+   for (lem,p,n,t),surfaces in sorted(verb_forms[l].items()):
+    if lem!=lemma.casefold():continue
+    # Multiple source readings survive as separate forms. Multiple target
+    # surfaces will abstain rather than select a statistical preference.
+    for surface in sorted(surfaces):add(l,i,pos,p,n,"-",t,surface,"UniMorph")
+  elif pos=="noun":
+   r=nominals[concept];base,g,plural=r[1:4] if l=="es" else r[4:7]
+   for n,surface in (("sg",base),("pl",plural)):
+    attested=surface in nom_forms[l].get((lemma.casefold(),g,n),set())
+    # Explicit original authored nominal paradigm, not falsely labeled as imported.
+    add(l,i,pos,"-",n,g,"-",surface,"UniMorph" if attested else "authored_nominal_form")
+  elif pos=="adj":
+   r=adjectives[concept];surfaces=r[1:5] if l=="es" else r[5:9]
+   for j,surface in enumerate(surfaces):
+    n="sg" if j<2 else "pl";g="m" if j%2==0 else "f"
+    attested=surface in nom_forms[l].get((lemma.casefold(),g,n),set())
+    add(l,i,pos,"-",n,g,"-",surface,"UniMorph" if attested else "authored_adjective_form")
+ # Closed-class grammatical vocabulary is original, explicit and small.
+ closed=[]
+ def grammar(l,id,pos,p,n,g,surface):
+  add(l,id,pos,p,n,g,"-",surface,"authored_closed_class")
+ for l,pron,det,indef,neg,adv,cl,preps,conj in (
+ ("es",[("i","1","sg","-","yo"),("you","2","sg","-","tú"),("he","3","sg","m","él"),("she","3","sg","f","ella"),("we","1","pl","-","nosotros"),("they_m","3","pl","m","ellos"),("they_f","3","pl","f","ellas"),("you_pl","3","pl","-","ustedes")],["el","la","los","las"],["un","una","unos","unas"],"no",["ayer","hoy","mañana","ahora"],["me","nos"],["de","en","a","al","del"],["porque","y"]),
+ ("pt-BR",[("i","1","sg","-","eu"),("you","3","sg","-","você"),("he","3","sg","m","ele"),("she","3","sg","f","ela"),("we","1","pl","-","nós"),("they_m","3","pl","m","eles"),("they_f","3","pl","f","elas"),("you_pl","3","pl","-","vocês")],["o","a","os","as"],["um","uma","uns","umas"],"não",["ontem","hoje","amanhã","agora"],["me","nos"],["de","em","a","ao","do"],["porque","e"])):
+  for i,p,n,g,surface in pron:grammar(l,i,"pron",p,n,g,surface)
+  for j in range(4):
+   n="sg" if j<2 else "pl";g="m" if j%2==0 else "f"
+   grammar(l,"def","det","-",n,g,det[j]);grammar(l,"indef","det","-",n,g,indef[j])
+  grammar(l,"not","neg","-","-","-",neg)
+  for i,v in zip(("yesterday","today","tomorrow","now"),adv):grammar(l,i,"adv","-","-","-",v)
+  for i,v in zip(("me","us"),cl):grammar(l,i,"clitic","-","-","-",v)
+  for i,v in zip(("de","in","to","to_m","de_m"),preps):grammar(l,i,"prep","-","-","-",v)
+  for i,v in zip(("because","and"),conj):grammar(l,i,"conj","-","-","-",v)
+  # Contraction tokens are a distinct preposition+definite article category.
+  if l=="pt-BR":
+   for i,v in (("de_f","da"),("de_mp","dos"),("de_fp","das"),("in_m","no"),("in_f","na"),("in_mp","nos"),("in_fp","nas"),("to_f","à"),("to_mp","aos"),("to_fp","às")):grammar(l,i,"prep","-","-","-",v)
+ # Validate every accepted directional mapping against actual nonempty forms.
+ available={(r[0],r[1],r[2]) for r in formset}
+ kept=[]
+ for sl,src,tl,tgt,sp,tp,objects in accepted:
+  if (sl,src,sp) in available and (tl,tgt,tp) in available:kept.append((sl,src,tl,tgt,sp,tp,objects))
+  else:rejected.append({"source_language":sl,"source_id":src,"target_id":tgt,"reason":"missing_paradigm"})
+ # Filter frames to source nouns with mappings, but do not change the evaluation corpus.
+ ids={(l,i) for l,i,*_ in kept}
+ adjusted=[]
+ for sl,src,tl,tgt,sp,tp,objects in kept:
+  prefix="es_" if sl=="es" else "pt_"
+  if objects!="-":
+   objects=",".join(sorted(x for x in objects.split(",") if (sl,prefix+x) in ids))
+   if not objects:rejected.append({"source_language":sl,"source_id":src,"reason":"no_mapped_arguments"});continue
+  adjusted.append((sl,src,tl,tgt,sp,tp,objects))
+ kept=adjusted
+ # Data content remains deterministic, sorted, no timestamps.
+ def write(name,data): (a.out/name).write_text(data,encoding="utf-8",newline="\n")
+ write("forms.tsv","".join("\t".join(r)+"\n" for r in sorted(formset)))
+ for l,name in (("es","es-ptBR"),("pt-BR","ptBR-es")):
+  write(name+".tsv","".join("\t".join(r)+"\n" for r in sorted(kept) if r[0]==l))
+ # Copular argument constraints use explicit authored adjective classes.
+ write("copular.tsv","".join("\t".join((l,("es_" if l=="es" else "pt_")+k,r[-1]))+"\n" for l in ("es","pt-BR") for k,r in sorted(adjectives.items()) if (l,("es_" if l=="es" else "pt_")+k) in active))
+ write("provenance.json",json.dumps({"sources":audit,"curated_files":{p.name:digest(p.read_bytes()) for p in sorted(HERE.glob("*.tsv"))},"sense_evidence":evidence,"withheld":rejected,"forms_by_origin":dict(provenance),"forms_by_language":dict(collections.Counter(r[0] for r in formset)),"morphology_source_counts":morph_stats,"mappings_by_direction":dict(collections.Counter(r[0] for r in kept)),"quality":"UNREVIEWED","distribution":"Separately attributed research data under CC BY-SA 3.0; source licenses retained; production clearance not granted."},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ for s in audit:
+  if "license" in s["id"] or "citation" in s["id"]:shutil.copyfile(a.cache/s["id"],a.out/(s["id"]+".txt"))
+ write("ATTRIBUTION.txt","UniMorph Spanish: English Wiktionary contributors; UniMorph Portuguese: source described by upstream as Wikipedia. UniMorph data CC BY-SA 3.0.\nMCR 3.0 Spanish WordNet CC BY 3.0; OpenWN-PT CC BY-SA 3.0; Princeton WordNet 3.0 attribution/license obligations remain applicable to concept IDs. See copied upstream notices, citation files, provenance.json and https://wordnet.princeton.edu/license-and-commercial-use ; https://creativecommons.org/licenses/by-sa/3.0/ ; https://creativecommons.org/licenses/by/3.0/ .\nCompiled modifications: filtered morphology, curated context/lexical mappings and BR feature policy. No upstream executable or probabilistic model imported. Not cleared for production distribution.\n")
+ assert len(kept)>=20 and sum(provenance.values())>500, (len(kept),provenance)
+ files={p.name:digest(p.read_bytes()) for p in sorted(a.out.iterdir()) if p.is_file() and p.name not in {"manifest.tsv","SHA256SUMS"}}
+ content_id=digest(json.dumps(files,sort_keys=True).encode())[:20]
+ manifest={"format":"2","resource_id":"iberian-research-"+content_id,"scope":"research-linguistic-data","languages":"es,pt-BR","algorithm":"explicit-unweighted-forms-v2","provenance":"provenance.json","license":"CC-BY-SA-3.0; see ATTRIBUTION.txt","forms_count":str(len(formset)),"es_mapping_count":str(sum(r[0]=="es" for r in kept)),"pt_mapping_count":str(sum(r[0]=="pt-BR" for r in kept))}
+ write("manifest.tsv","".join(k+"\t"+v+"\n" for k,v in sorted(manifest.items())))
+ files["manifest.tsv"]=digest((a.out/"manifest.tsv").read_bytes())
+ write("SHA256SUMS","".join(v+"  "+k+"\n" for k,v in sorted(files.items())))
+ print("COMPILED",json.dumps({"resource_id":manifest["resource_id"],"forms":len(formset),"forms_by_origin":dict(provenance),"mappings":dict(collections.Counter(r[0] for r in kept)),"withheld":len(rejected),"morphology":morph_stats},ensure_ascii=False,sort_keys=True))
+if __name__=="__main__":main()

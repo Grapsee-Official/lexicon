@@ -1,0 +1,82 @@
+[
+  {
+    "id": "spa",
+    "repository": "unimorph/spa",
+    "revision": "b9655efb0e5ce0f99809badaa7f4e93017ab8430",
+    "path": "spa",
+    "git_blob_sha1": "715b9b2e8120a824ef5653a9d7fbf872fc02924d",
+    "license": "CC-BY-SA-3.0"
+  },
+  {
+    "id": "por",
+    "repository": "unimorph/por",
+    "revision": "fc2778e08e2da476d9d2f27f15f218b1cbb25ad5",
+    "path": "por",
+    "git_blob_sha1": "890acf7511f66b1d34032590e7016a547a7baa48",
+    "license": "CC-BY-SA-3.0"
+  },
+  {
+    "id": "wn-es",
+    "repository": "omwn/omw-data",
+    "revision": "406bf83b3c507a3d1f26e88252d5d66893fd36bf",
+    "path": "wns/mcr/wn-data-spa.tab",
+    "git_blob_sha1": "86c9e367d64a794300b414e55c78b54dbb07eb27",
+    "license": "CC-BY-3.0"
+  },
+  {
+    "id": "wn-pt",
+    "repository": "omwn/omw-data",
+    "revision": "406bf83b3c507a3d1f26e88252d5d66893fd36bf",
+    "path": "wns/por/wn-data-por.tab",
+    "git_blob_sha1": "281b3d313a0476ca7593c7ef803fa627b8b5c2f8",
+    "license": "CC-BY-SA-3.0"
+  },
+  {
+    "id": "spa-license",
+    "repository": "unimorph/spa",
+    "revision": "b9655efb0e5ce0f99809badaa7f4e93017ab8430",
+    "path": "README.md",
+    "git_blob_sha1": "8873c464c789389a602231fde5632d04cbaa8c1a",
+    "license": "CC-BY-SA-3.0"
+  },
+  {
+    "id": "por-license",
+    "repository": "unimorph/por",
+    "revision": "fc2778e08e2da476d9d2f27f15f218b1cbb25ad5",
+    "path": "README.md",
+    "git_blob_sha1": "7f19ba4115564aa83f4d7041cea42f6dc1ce6d8f",
+    "license": "CC-BY-SA-3.0"
+  },
+  {
+    "id": "wn-es-license",
+    "repository": "omwn/omw-data",
+    "revision": "406bf83b3c507a3d1f26e88252d5d66893fd36bf",
+    "path": "wns/mcr/LICENSE",
+    "git_blob_sha1": "bee06f5b0102f3648b374210fbb9dad8315e230f",
+    "license": "CC-BY-3.0"
+  },
+  {
+    "id": "wn-pt-license",
+    "repository": "omwn/omw-data",
+    "revision": "406bf83b3c507a3d1f26e88252d5d66893fd36bf",
+    "path": "wns/por/LICENSE",
+    "git_blob_sha1": "c3cc00642bf5a872ea1aecd4a71d358617260e56",
+    "license": "CC-BY-SA-3.0"
+  },
+  {
+    "id": "wn-es-citation",
+    "repository": "omwn/omw-data",
+    "revision": "406bf83b3c507a3d1f26e88252d5d66893fd36bf",
+    "path": "wns/mcr/citation.bib",
+    "git_blob_sha1": "8ce130b4e38fb93f879d44cebdcd0938529592ed",
+    "license": "CC-BY-3.0"
+  },
+  {
+    "id": "wn-pt-citation",
+    "repository": "omwn/omw-data",
+    "revision": "406bf83b3c507a3d1f26e88252d5d66893fd36bf",
+    "path": "wns/por/citation.bib",
+    "git_blob_sha1": "7dfba377f7f42701d441eebb418ffdd992b00c28",
+    "license": "CC-BY-SA-3.0"
+  }
+]
