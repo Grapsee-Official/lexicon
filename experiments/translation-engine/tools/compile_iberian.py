@@ -332,13 +332,13 @@ def main():
  if a.direct_lexicon:
   raw=a.direct_lexicon.read_bytes()
   if len(raw)>32_000_000:raise ValueError("direct lexicon size")
-  direct=json.loads(raw)
-  assert direct["schema"]==1 and len(direct["sources"])==2
-  direct_pairs=direct["pairs"];assert len(direct_pairs)<=50000
+  direct_document=json.loads(raw)
+  assert direct_document["schema"]==1 and len(direct_document["sources"])==2
+  direct_pairs=direct_document["pairs"];assert len(direct_pairs)<=50000
   for l in ("es","pt-BR"):
    keys=[(x[l],x["pos"]) for x in direct_pairs]
    assert len(keys)==len(set(keys)) and all(k[0].isalpha() and k[1] in ("n","a","v") for k in keys)
-  directional=direct.get("directional",[])
+  directional=direct_document.get("directional",[])
   assert len(directional)<=50000
   for record in directional:
    sl,tl=record["source_language"],record["target_language"]
@@ -349,7 +349,7 @@ def main():
    key=(sl,lemma,pos)
    assert key not in direct_index
    direct_index[key]=record
-  relations=direct.get("relations",[])
+  relations=direct_document.get("relations",[])
   assert len(relations)<=100000
   for record in relations:
    sl,tl=record["source_language"],record["target_language"]
@@ -359,7 +359,7 @@ def main():
    key=(sl,lemma,pos)
    assert key not in relation_index
    relation_index[key]=record
-  audit.append({"id":"dbnary-direct-derived","sha256":digest(raw),"bytes":len(raw),"sources":direct["sources"],"method":direct["method"]})
+  audit.append({"id":"dbnary-direct-derived","sha256":digest(raw),"bytes":len(raw),"sources":direct_document["sources"],"method":direct_document["method"]})
  def corroboration(sl,lemma,pos):
   return direct_index.get((sl,lemma,pos)) or relation_index.get((sl,lemma,pos))
  direct_verb_targets={l:{x[l]:x["pt-BR" if l=="es" else "es"] for x in direct_pairs if x["pos"]=="v"} for l in ("es","pt-BR")}
@@ -1606,7 +1606,7 @@ def main():
  sub_frames={"want_clause","prefer_clause","request_clause","doubt_clause"}
  mood_rows=[(sl,src,tgt,"subj_present") for sl,src,tl,tgt,sp,tp,_ in kept if sp=="vcl" and src.split("_",1)[1] in sub_frames]
  write("complement-moods.tsv","".join("\t".join(r)+"\n" for r in sorted(mood_rows)))
- if a.direct_lexicon:write("dbnary-direct-evidence.json",json.dumps({"records":direct_evidence,"sources":direct["sources"],"stats":direct["stats"]},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ if a.direct_lexicon:write("dbnary-direct-evidence.json",json.dumps({"records":direct_evidence,"sources":direct_document["sources"],"stats":direct_document["stats"]},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("ud-valency-evidence.json",json.dumps(ud_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("forms.tsv","".join("\t".join(r)+"\n" for r in sorted(formset)))
  write("form-provenance.tsv","".join("\t".join((*r,form_origins[r]))+"\n" for r in sorted(formset)))
