@@ -71,6 +71,20 @@ def wordnet_intransitive_frames(path):
     # Purely impersonal or nonhuman predicates are left for future work.
     if any(num==2 for num,word in frames):selected[a[0]+"-v"]=sorted({num for num,word in frames})
  return selected,notice
+def wordnet_noun_classes(path):
+ # Princeton WordNet 3.0 lexicographer file numbers (noun.*).
+ # Broad semantic classes constrain, rather than invent, a lexical mapping.
+ names={5:"animal",6:"artifact",8:"body",13:"food",15:"location",17:"object",18:"person",20:"plant"}
+ with zipfile.ZipFile(path) as z:
+  data=z.read("wordnet/data.noun").decode("ascii")
+ result={}
+ for line in data.splitlines():
+  if not line or not line[0].isdigit():continue
+  offset,lexfile,pos,*_=line.split("|",1)[0].split()
+  assert pos=="n"
+  if int(lexfile) in names:result[offset+"-n"]=names[int(lexfile)]
+ return result
+
 def unimorph(path,requested,lang):
  result=collections.defaultdict(set);nom=collections.defaultdict(set);stats=collections.Counter()
  for line in path.open(encoding="utf-8"):
@@ -176,6 +190,7 @@ def main():
    maps.append((sl,src,tl,tgt,lemma,translation,sp,tp,objects,note))
  wn_data={"es":wn(a.cache/"wn-es","spa"),"pt-BR":wn(a.cache/"wn-pt","por")}
  verb_frames,wordnet_license=wordnet_intransitive_frames(a.cache/"princeton-wn30")
+ noun_classes=wordnet_noun_classes(a.cache/"princeton-wn30")
  auto_verb_lemmas={}
  for l in ("es","pt-BR"):
   excluded={lemma.casefold() for (lang,_),(lemma,pos) in specs.items() if lang==l and pos.startswith("v")}|{"ir","querer","poder"}
@@ -484,6 +499,23 @@ def main():
     evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":[syn],"generic_english_frames":verb_frames[syn],"curated_context":"conservative intransitive frame alignment; only overt personal-pronoun subjects; cross-language valency and quality UNREVIEWED"})
     av_counts[sl]+=1
  morph_stats["auto_intransitive_alignment"]={"eligible_english_synsets":len(verb_frames),"eligible_source_lemmas":{l:len(v) for l,v in auto_verb_lemmas.items()},"directional_maps":dict(av_counts)}
+ # Admit a semantic class only for a unique shared noun synset. A
+ # missing class or conflicting transfer never permits an arbitrary object.
+ class_rows=set()
+ noun_map_keys={(r[0],r[1]) for r in kept if r[4]=="noun"}
+ for ev in evidence:
+  l=ev["source_language"];src=ev["source_id"];syn=ev.get("shared_synsets",[])
+  if len(syn)==1 and syn[0] in noun_classes and (l,src) in noun_map_keys:
+   class_rows.add((l,src,noun_classes[syn[0]]))
+ valid_classes={"artifact","food","plant","animal","object","person","location","body"}
+ class_policy=[];mapped={(r[0],r[1]):r for r in kept}
+ for l,src,classes in rows(HERE/"argument-classes.tsv",3):
+  vals=classes.split(",")
+  assert vals and len(vals)==len(set(vals)) and set(vals)<=valid_classes
+  if (l,src) not in mapped:continue
+  assert mapped[l,src][4] in ("vt","vp")
+  class_policy.append((l,src,",".join(sorted(vals))))
+ assert len({r[:2] for r in class_policy})==len(class_policy)
  # Verify every mapping again after expansion, uniqueness and shape.
  seen_maps=set();available={(r[0],r[1],r[2]) for r in formset}
  for sl,src,tl,tgt,sp,tp,objects in kept:
@@ -494,12 +526,14 @@ def main():
  def write(name,data): (a.out/name).write_text(data,encoding="utf-8",newline="\n")
  write("forms.tsv","".join("\t".join(r)+"\n" for r in sorted(formset)))
  write("form-provenance.tsv","".join("\t".join((*r,form_origins[r]))+"\n" for r in sorted(formset)))
+ write("noun-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_rows)))
+ write("argument-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_policy)))
  (a.out/"princeton-wordnet-LICENSE.txt").write_bytes(wordnet_license)
  for l,name in (("es","es-ptBR"),("pt-BR","ptBR-es")):
   write(name+".tsv","".join("\t".join(r)+"\n" for r in sorted(kept) if r[0]==l))
  # Copular argument constraints use explicit authored adjective classes.
  write("copular.tsv","".join("\t".join((l,("es_" if l=="es" else "pt_")+k,r[-1]))+"\n" for l in ("es","pt-BR") for k,r in sorted(adjectives.items()) if (l,("es_" if l=="es" else "pt_")+k,"adj") in available))
- write("provenance.json",json.dumps({"sources":audit,"curated_files":{p.name:digest(p.read_bytes()) for p in sorted(HERE.glob("*.tsv"))},"sense_evidence":evidence,"withheld":rejected,"forms_by_origin":dict(provenance),"forms_by_language":dict(collections.Counter(r[0] for r in formset)),"morphology_source_counts":morph_stats,"portuguese_finite_source_differences":pt_conflicts,"mappings_by_direction":dict(collections.Counter(r[0] for r in kept)),"quality":"UNREVIEWED","distribution":"Separately attributed experimental data; CC BY-SA 3.0 applies to UniMorph/OpenWN derivatives, MIT and CC BY notices retained for PortiLexicon-UD. Production clearance and upstream UNITEX-PB provenance review not granted."},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("provenance.json",json.dumps({"sources":audit,"curated_files":{p.name:digest(p.read_bytes()) for p in sorted(HERE.glob("*.tsv"))},"sense_evidence":evidence,"withheld":rejected,"forms_by_origin":dict(provenance),"forms_by_language":dict(collections.Counter(r[0] for r in formset)),"morphology_source_counts":morph_stats,"portuguese_finite_source_differences":pt_conflicts,"semantic_noun_classes":len(class_rows),"directional_class_frames":len(class_policy),"mappings_by_direction":dict(collections.Counter(r[0] for r in kept)),"quality":"UNREVIEWED","distribution":"Separately attributed experimental data; CC BY-SA 3.0 applies to UniMorph/OpenWN derivatives, MIT and CC BY notices retained for PortiLexicon-UD. Production clearance and upstream UNITEX-PB provenance review not granted."},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  for s in audit:
   if "license" in s["id"] or "citation" in s["id"]:shutil.copyfile(a.cache/s["id"],a.out/(s["id"]+".txt"))
  write("ATTRIBUTION.txt","UniMorph Spanish: English Wiktionary contributors; UniMorph Portuguese: source described by upstream as Wikipedia. UniMorph data CC BY-SA 3.0.\nMCR 3.0 Spanish WordNet CC BY 3.0; OpenWN-PT CC BY-SA 3.0; Princeton WordNet 3.0 attribution/license obligations remain applicable to concept IDs. See copied upstream notices, citation files, provenance.json and https://wordnet.princeton.edu/license-and-commercial-use ; https://creativecommons.org/licenses/by-sa/3.0/ ; https://creativecommons.org/licenses/by/3.0/ .\nPortiLexicon-UD: Lopes, Duran, Fernandes and Pardo (LREC 2022), https://aclanthology.org/2022.lrec-1.715/ ; repository MIT notice and authors\x27 resource page https://sites.google.com/icmc.usp.br/poetisa/resources-and-tools (CC BY for data); based partly on UNITEX-PB, upstream production redistribution review remains outstanding. No upstream scripts or taggers executed.\nCompiled modifications: filtered morphology, Brazilian finite cells from pinned PortiLexicon-UD VERB/AUX with all UniMorph discrepancies audited, missing-cell supplement from pinned historical UniMorph Spanish, explicit regular tuteo policy, original regular finite -ir paradigm supplement for escribir, curated context/lexical mappings and BR feature policy. No upstream executable or probabilistic model imported. Not cleared for production distribution.\n")

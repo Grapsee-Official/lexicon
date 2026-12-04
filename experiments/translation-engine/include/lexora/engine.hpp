@@ -2,6 +2,7 @@
 #include "lexora/linguistic.h"
 #include <cstddef>
 #include <memory>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,6 +32,8 @@ struct Clause {
     bool has_location=false; NounPhrase location;
     bool experiencer_construction=false;
     std::string modality, interrogative;
+    bool has_nominal_complement=false, personal_object=false, fronted_temporal=false;
+    NounPhrase nominal_complement;
 };
 struct Result {
     lexora_linguistic_status status=LEXORA_LINGUISTIC_ABSTAIN;
@@ -40,6 +43,7 @@ struct Result {
     std::vector<std::string> alternatives;
     std::vector<std::size_t> unknown_tokens;
     std::size_t parse_count=0;
+    std::map<std::string,std::size_t> rejected_branches;
     std::size_t lexical_tokens=0, recognized_tokens=0, ambiguous_tokens=0;
     std::size_t morphology_tokens=0, resolved_ambiguous_tokens=0;
     std::string representation_json="null";
