@@ -259,3 +259,7 @@ pt_cinema	es_cinema	cinema	cine	noun	noun	-	reverse place sense; shared WordNet 
 pt_comb	es_comb	pentear	peinar	vt	vt	hair	reverse: groom hair or reflexively groom oneself
 pt_dress	es_dress	vestir	vestir	vt	vt	shirt	reverse: put clothing on; explicit self-binding separately checked
 pt_dry	es_dry	secar	secar	vt	vt	shirt,hand,hair	reverse: dry a concrete object or oneself
+pt_want_clause	es_want_clause	querer	querer	vcl	vcl	-	reverse: volitional desire for a proposition; present subjunctive
+pt_prefer_clause	es_prefer_clause	preferir	preferir	vcl	vcl	-	reverse: preference for proposition; present subjunctive
+pt_request_clause	es_request_clause	pedir	pedir	vcl	vcl	-	reverse: request proposition; present subjunctive
+pt_doubt_clause	es_doubt_clause	duvidar	dudar	vcl	vcl	-	reverse: doubt proposition; present subjunctive

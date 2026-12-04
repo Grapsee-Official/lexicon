@@ -259,3 +259,7 @@ es_cinema	pt_cinema	cine	cinema	noun	noun	-	explicit place sense; shared WordNet
 es_comb	pt_comb	peinar	pentear	vt	vt	hair	groom hair or reflexively groom oneself
 es_dress	pt_dress	vestir	vestir	vt	vt	shirt	put clothing on; explicit self-binding separately checked
 es_dry	pt_dry	secar	secar	vt	vt	shirt,hand,hair	dry a concrete object or oneself
+es_want_clause	pt_want_clause	querer	querer	vcl	vcl	-	volitional desire for a proposition; present subjunctive
+es_prefer_clause	pt_prefer_clause	preferir	preferir	vcl	vcl	-	preference for proposition; present subjunctive
+es_request_clause	pt_request_clause	pedir	pedir	vcl	vcl	-	request proposition; present subjunctive
+es_doubt_clause	pt_doubt_clause	dudar	duvidar	vcl	vcl	-	doubt proposition; present subjunctive

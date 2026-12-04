@@ -136,10 +136,13 @@ def unimorph(path,requested,lang):
     continue
    result[lemma,"-","-","gerund"].add(surface);stats["attested_gerund_rows"]+=1
    continue
-  if not {"V","IND"}<=fs or fs&{"SBJV","COND","IMP","NFIN","V.PTCP","V.CVB","PRF","FORM"}:continue
+  if "V" not in fs or fs&{"IMP","NFIN","V.PTCP","V.CVB","PRF","FORM"}:continue
   person=fs&{"1","2","3"};number=fs&{"SG","PL"}
   if len(person)!=1 or len(number)!=1:continue
-  if "PRS" in fs and not fs&{"PST","FUT"}:tense="present"
+  if "COND" in fs and not fs&{"IND","SBJV"}:tense="conditional"
+  elif {"SBJV","PRS"}<=fs and not fs&{"IND","PST","FUT"}:tense="subj_present"
+  elif "IND" not in fs or fs&{"SBJV","COND"}:continue
+  elif "PRS" in fs and not fs&{"PST","FUT"}:tense="present"
   elif "PST" in fs and "PFV" in fs and "IPFV" not in fs:tense="past"
   elif "PST" in fs and "IPFV" in fs and "PFV" not in fs:tense="imperfect"
   elif "FUT" in fs and "PST" not in fs:tense="future"
@@ -191,9 +194,10 @@ def portilex_finite(paths,requested):
    if fs.get("VerbForm")=="Ger" and not ({"Person","Number","Gender","Mood"}&set(fs)):
     result[lemma,"-","-","gerund"].add(surface);stats["attested_gerund_rows"]+=1
     continue
-   if fs.get("Mood")!="Ind" or fs.get("VerbForm")!="Fin":continue
+   if fs.get("VerbForm")!="Fin":continue
    p=fs.get("Person");n={"Sing":"sg","Plur":"pl"}.get(fs.get("Number"))
-   t={"Pres":"present","Past":"past","Imp":"imperfect","Fut":"future"}.get(fs.get("Tense"))
+   mood=fs.get("Mood")
+   t="conditional" if mood=="Cnd" else "subj_present" if mood=="Sub" and fs.get("Tense")=="Pres" else {"Pres":"present","Past":"past","Imp":"imperfect","Fut":"future"}.get(fs.get("Tense")) if mood=="Ind" else None
    if p not in ("1","3") or not n or not t:continue
    result[lemma,p,n,t].add(surface);stats["selected_rows"]+=1
  return result,stats
@@ -288,9 +292,9 @@ def main():
  tuteo_count=0
  for cell,values in verb_forms["es"].items():
   lemma,person,number,tense=cell
-  if person!="2" or number!="sg" or tense!="present" or len(values)!=2:continue
+  if person!="2" or number!="sg" or tense not in ("present","subj_present") or len(values)!=2:continue
   if not lemma.endswith(("ar","er","ir")):continue
-  standard=lemma[:-2]+("as" if lemma.endswith("ar") else "es")
+  standard=lemma[:-2]+(("as" if lemma.endswith("ar") else "es") if tense=="present" else ("es" if lemma.endswith("ar") else "as"))
   voseo=standard[:-2]+("ás" if standard.endswith("as") else "és")
   if values=={standard,voseo}:verb_forms["es"][cell]={standard};tuteo_count+=1
  morph_stats["es"]["explicit_regular_tuteo_cells"]=tuteo_count
@@ -305,12 +309,14 @@ def main():
    "present":("o","es","e","imos","en"),
    "past":("í","iste","ió","imos","ieron"),
    "imperfect":("ía","ías","ía","íamos","ían"),
-   "future":("é","ás","á","emos","án")}
+   "future":("é","ás","á","emos","án"),
+   "conditional":("ía","ías","ía","íamos","ían"),
+   "subj_present":("a","as","a","amos","an")}
   for tense,suffixes in endings.items():
    for (person,number),ending in zip((("1","sg"),("2","sg"),("3","sg"),("1","pl"),("3","pl")),suffixes):
     cell=(lemma,person,number,tense)
     if cell not in verb_forms["es"]:
-     verb_forms["es"][cell]={(lemma if tense=="future" else stem)+ending};derived_cells.add(cell)
+     verb_forms["es"][cell]={(lemma if tense in ("future","conditional") else stem)+ending};derived_cells.add(cell)
  morph_stats["es"]["authored_regular_finite_cells"]=len(derived_cells)
  # Original explicit grammatical rules, not imported UniMorph rows.
  # querer: present stem alternation, strong preterite and irregular future.
@@ -693,6 +699,11 @@ def main():
  # Data content remains deterministic, sorted, no timestamps.
  def write(name,data): (a.out/name).write_text(data,encoding="utf-8",newline="\n")
  write("nominal-modifiers.tsv","possessive_de\t1\n")
+ # Every mood-selecting matrix frame needs an independently supplied
+ # directional entry, not an inference from the target spelling.
+ sub_frames={"want_clause","prefer_clause","request_clause","doubt_clause"}
+ mood_rows=[(sl,src,tgt,"subj_present") for sl,src,tl,tgt,sp,tp,_ in kept if sp=="vcl" and src.split("_",1)[1] in sub_frames]
+ write("complement-moods.tsv","".join("\t".join(r)+"\n" for r in sorted(mood_rows)))
  write("forms.tsv","".join("\t".join(r)+"\n" for r in sorted(formset)))
  write("form-provenance.tsv","".join("\t".join((*r,form_origins[r]))+"\n" for r in sorted(formset)))
  write("noun-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_rows)))
