@@ -243,7 +243,24 @@ def corroborated_target(targets,direct):
   return direct["target_lemma"],True
  return None,False
 
+def contextual_plan(groups,target_index):
+ # Each documented source interpretation must survive. A partial plan
+ # would falsely remove competing readings from the runtime lattice.
+ plan={}
+ if len(groups)<2:return None
+ for semantic_class,senses in sorted(groups.items()):
+  targets=target_index.get((semantic_class,frozenset(senses)),set())
+  if len(targets)!=1:return None
+  plan[semantic_class]=next(iter(targets))
+ return plan if len(set(plan.values()))==len(plan) else None
+
 def main():
+ example={"artifact":{"a"},"food":{"b","c"}}
+ example_index={("artifact",frozenset({"a"})):{"object_a"},("food",frozenset({"b","c"})):{"food_b"}}
+ assert contextual_plan(example,example_index)=={"artifact":"object_a","food":"food_b"}
+ assert contextual_plan(example,{("artifact",frozenset({"a"})):{"object_a"}}) is None
+ assert contextual_plan(example,{**example_index,("food",frozenset({"b","c"})):{"food_b","food_c"}}) is None
+ assert contextual_plan(example,{**example_index,("food",frozenset({"b","c"})):{"object_a"}}) is None
  assert corroborated_target(["a","b"],{"target_lemma":"b"})==("b",True)
  assert corroborated_target(["a","b"],{"target_lemma":"c"})==(None,False)
  assert corroborated_target(["a","b"],None)==(None,False)
@@ -1006,6 +1023,70 @@ def main():
     row={"source_language":sl,"source_id":ids[sl],"target_id":ids[tl],"source_lemma":record[sl],"target_lemma":record[tl],"shared_synsets":sorted(senses[sl]&senses[tl]),"direct_entry":record[sl+"_entry"] if sl=="es" else record["pt_entry"],"corroboration":record["pt_entry"] if sl=="es" else record["es_entry"],"source_senses":record.get("es_senses" if sl=="es" else "pt_senses",[]),"target_senses":record.get("pt_senses" if sl=="es" else "es_senses",[]),"quality":"UNREVIEWED"}
     evidence.append(row);direct_evidence.append(row);direct_counts[sl+"/"+pos]+=1
   morph_stats["direct_bilingual_nominal_alignment"]={"maps":dict(direct_counts),"withheld":dict(direct_rejected),"source_pairs":len(direct_pairs)}
+ # Context-dependent nominal transfer. Unlike whole-lemma alignment,
+ # this admits several typed lexical readings for one source surface.
+ # Every documented source synset must belong to a known nonhuman class
+ # and have a complete, unique, same-sense-set destination within that
+ # class. Do not admit a partial lattice or synthesize a reverse mapping.
+ contextual_classes={"artifact","food","plant","object","location"}
+ context_cells={};context_index={}
+ for lang,source_forms in (("es",nom_forms["es"]),("pt-BR",pt_nom)):
+  curated={lemma.casefold() for (l,_),(lemma,pos) in specs.items() if l==lang and pos=="noun"}
+  by_lemma=collections.defaultdict(dict)
+  for (lemma,pos,g,n),surfaces in source_forms.items():
+   if pos=="noun":by_lemma[lemma][g,n]=surfaces
+  context_cells[lang]={};context_index[lang]=collections.defaultdict(set)
+  for lemma,cells in sorted(by_lemma.items()):
+   if lemma in curated or not lemma.isalpha():continue
+   senses=wn_data[lang].get((lemma,"n"),set())
+   if not senses or any(noun_classes.get(syn) not in contextual_classes for syn in senses):continue
+   genders={g for g,n in cells}
+   if len(genders)!=1:continue
+   gender=next(iter(genders))
+   if cells.get((gender,"sg"))!={lemma} or len(cells.get((gender,"pl"),set()))!=1:continue
+   groups=collections.defaultdict(set)
+   for syn in senses:groups[noun_classes[syn]].add(syn)
+   context_cells[lang][lemma]=(groups,gender,next(iter(cells[gender,"pl"])))
+   if len(groups)==1:
+    semantic_class,ss=next(iter(groups.items()))
+    context_index[lang][semantic_class,frozenset(ss)].add(lemma)
+ active={(r[0],r[1]):r for r in kept}
+ known_ids=collections.defaultdict(set)
+ for ev in evidence:
+  row=active.get((ev["source_language"],ev["source_id"]))
+  if not row or row[4]!="noun" or "source_lemma" not in ev:continue
+  known_ids[row[0],ev["source_lemma"]].add(row[1])
+  known_ids[row[2],ev["target_lemma"]].add(row[3])
+ context_counts=collections.Counter();context_withheld=collections.Counter()
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for lemma,(groups,gender,plural) in sorted(context_cells[sl].items()):
+   if len(groups)<2:continue
+   if known_ids[sl,lemma]:
+    context_withheld[sl+"/existing_identity"]+=1;continue
+   plan=contextual_plan(groups,context_index[tl])
+   if plan is None:
+    context_withheld[sl+"/incomplete_or_ambiguous_target_coverage"]+=1;continue
+   if any(len(known_ids[tl,target])>1 for target in plan.values()):
+    context_withheld[sl+"/competing_target_identity"]+=1;continue
+   for semantic_class,target in sorted(plan.items()):
+    senses=groups[semantic_class]
+    src=("es_" if sl=="es" else "pt_")+"wnctx_"+digest((lemma+"|"+semantic_class+"|"+"|".join(sorted(senses))).encode())[:20]
+    target_ids=known_ids[tl,target]
+    if target_ids:tgt=next(iter(target_ids))
+    elif len(senses)==1:
+     tgt=("es_" if tl=="es" else "pt_")+"wn_"+next(iter(senses))[:-2]+"_"+digest(target.encode())[:12]
+    else:tgt=poly_id(tl,target,tuple(sorted(senses)))
+    _,tg,tp=context_cells[tl][target]
+    for lang,ident,lex,g,pl in ((sl,src,lemma,gender,plural),(tl,tgt,target,tg,tp)):
+     origin="UniMorph_contextual_noun" if lang=="es" else "PortiLexicon_contextual_noun"
+     add(lang,ident,"noun","-","sg",g,"-",lex,noun_origin(lang,lex,g,"sg",origin))
+     add(lang,ident,"noun","-","pl",g,"-",pl,noun_origin(lang,lex,g,"pl",origin))
+    kept.append((sl,src,tl,tgt,"noun","noun","-"))
+    known_ids[sl,lemma].add(src);known_ids[tl,target].add(tgt)
+    evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"complete_source_synsets":sorted(set().union(*groups.values())),"context_class":semantic_class,"curated_context":"complete class-partitioned source lattice; exact independently documented target sense set per class; UNREVIEWED"})
+    context_counts[sl+"/readings"]+=1
+   context_counts[sl+"/lemmas"]+=1
+ morph_stats["contextual_nominal_lattice"]={"eligible":{l:len(v) for l,v in context_cells.items()},"admitted":dict(context_counts),"withheld":dict(context_withheld)}
  # Language-specific valency expansion. In contrast to the English
  # frame gates, a verb may have multiple grammatical frames in the
  # dictionary. Only exact direct-object pairs attested independently
@@ -1087,7 +1168,7 @@ def main():
   l=ev["source_language"];src=ev["source_id"];syn=ev.get("shared_synsets",[])
   if len(syn)==1 and syn[0] in noun_classes and (l,src) in noun_map_keys:
    class_rows.add((l,src,noun_classes[syn[0]]))
-  elif "_wnp_" in src and len(syn)>1 and (l,src) in noun_map_keys:
+  elif ("_wnp_" in src or "_wnctx_" in src) and len(syn)>1 and (l,src) in noun_map_keys:
    classes={noun_classes.get(x) for x in syn}
    # Abstract sense-cover nouns have no physical argument class.
    # Preserve that missing class rather than widening a frame.

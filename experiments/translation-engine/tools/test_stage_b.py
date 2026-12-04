@@ -517,9 +517,38 @@ cases=[
 ("pt-BR","es","Ela vê-me-nos.",None),
 ("pt-BR","es","Nós vemos-nos.",None),
 ("pt-BR","es","Ela compra-me.",None),
-("es","pt-BR","Ella trabaja en la oficina.","Ela trabalha no escritório."),
-("pt-BR","es","Ela trabalha no escritório.","Ella trabaja en la oficina."),
+("es","pt-BR","Ella trabaja en el aeropuerto.","Ela trabalha no aeroporto."),
+("pt-BR","es","Ela trabalha no aeroporto.","Ella trabaja en el aeropuerto."),
 ]
+# Exercise the real, newly compiled contextual lattice independently
+# of the frozen corpus. An existential pivot supplies no class evidence,
+# so multiple class readings must survive and produce an abstention.
+provenance=a.pack/"provenance.json"
+context_cases=set()
+if provenance.exists():
+ data=json.loads(provenance.read_text(encoding="utf-8"))
+ groups={}
+ for record in data.get("sense_evidence",[]):
+  if "context_class" in record:
+   key=(record["source_language"],record["source_lemma"])
+   groups.setdefault(key,[]).append(record)
+ noun_forms={}
+ for line in (a.pack/"forms.tsv").read_text(encoding="utf-8").splitlines():
+  l,s,p,person,n,g,tense,surface=line.split("\t")
+  if p=="noun" and n=="sg":noun_forms[l,s]=(surface,g)
+ counts={}
+ for (sl,lemma),records in sorted(groups.items()):
+  assert len(records)>=2
+  assert len({r["context_class"] for r in records})==len(records)
+  assert set().union(*(set(r["shared_synsets"]) for r in records))==set(records[0]["complete_source_synsets"])
+  if counts.get(sl,0)>=5:continue
+  surface,g=noun_forms[sl,records[0]["source_id"]]
+  tl="pt-BR" if sl=="es" else "es"
+  article=("una" if g=="f" else "un") if sl=="es" else ("uma" if g=="f" else "um")
+  src=("Hay" if sl=="es" else "Há")+" "+article+" "+surface+"."
+  cases.append((sl,tl,src,None));context_cases.add((sl,src))
+  counts[sl]=counts.get(sl,0)+1
+ print("CONTEXTUAL_LATTICE_REGRESSION_GROUPS",len(groups),counts)
 results=[]
 for sl,tl,src,expect in cases:
  cmd=[str(a.cli.resolve()),str(a.pack.resolve()),sl,tl,src]
@@ -528,6 +557,7 @@ for sl,tl,src,expect in cases:
  assert r.stdout==again.stdout and r.returncode==again.returncode
  d=json.loads(r.stdout)
  ok=(d["status"]==0 and d["text"]==expect) if expect is not None else d["status"]==1 and not d["text"]
+ if (sl,src) in context_cases:ok=ok and d["reason"]=="unresolved_source_ambiguity"
  results.append({"source":sl,"target":tl,"input":src,"expected":expect,"actual":d,"pass":ok})
  print(("PASS" if ok else "FAIL"),sl,src,"=>",d["text"] or d["reason"])
 a.out.mkdir(parents=True,exist_ok=True)
