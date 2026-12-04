@@ -294,7 +294,23 @@ def contextual_plan(groups,target_index):
   plan[semantic_class]=next(iter(targets))
  return plan if len(set(plan.values()))==len(plan) else None
 
+def nominal_cell_compatibility(source,target,pos):
+ # A missing cell is not a lexical contradiction. Only an independently
+ # attested target feature cell can generate an output; other inputs
+ # retain explicit runtime abstention. No invented plural or adjective.
+ if pos=="noun":
+  sg={g for (g,n),v in source.items() if v}
+  tg={g for (g,n),v in target.items() if v}
+  if len(sg)!=1 or len(tg)!=1:return set()
+  return {n for (g,n),v in source.items() if v and len(target.get((next(iter(tg)),n),set()))==1}
+ return {cell for cell,v in source.items() if v and len(target.get(cell,set()))==1}
+
 def main():
+ assert nominal_cell_compatibility({("f","sg"):{"x"}},{("m","sg"):{"y"}},"noun")=={"sg"}
+ assert not nominal_cell_compatibility({("f","pl"):{"xs"}},{("m","sg"):{"y"}},"noun")
+ assert not nominal_cell_compatibility({("f","sg"):{"x"},("m","sg"):{"x"}},{("m","sg"):{"y"}},"noun")
+ assert not nominal_cell_compatibility({("m","sg"):{"x"}},{("m","sg"):{"y","z"}},"adj")
+ assert nominal_cell_compatibility({("m","sg"):{"x"},("f","sg"):{"xf"}},{("m","sg"):{"y"}},"adj")=={("m","sg")}
  example={"artifact":{"a"},"food":{"b","c"}}
  example_index={("artifact",frozenset({"a"})):{"object_a"},("food",frozenset({"b","c"})):{"food_b"}}
  assert contextual_plan(example,example_index)=={"artifact":"object_a","food":"food_b"}
@@ -1239,6 +1255,96 @@ def main():
     context_counts[sl+"/readings"]+=1
    context_counts[sl+"/lemmas"]+=1
  morph_stats["contextual_nominal_lattice"]={"eligible":{l:len(v) for l,v in context_cells.items()},"admitted":dict(context_counts),"withheld":dict(context_withheld)}
+ # Feature-cell nominal transfer: the whole-paradigm requirement used
+ # by earlier passes excluded mass nouns, plural-only items and valid
+ # singular/adjective cells merely because an unrelated inflection was
+ # missing. Preserve attested cells only; the existing typed generator
+ # must abstain if the requested target gender/number has no unique form.
+ # No previously admitted lexical identity or form is overwritten.
+ nominal_cells={};nominal_senses={};nominal_index={}
+ safe_noun_files=set(range(3,29))-{5,8,14,18}
+ for lang,source_forms in (("es",nom_forms["es"]),("pt-BR",pt_nom)):
+  cells=collections.defaultdict(lambda:collections.defaultdict(set))
+  for (lemma,pos,g,n),surfaces in source_forms.items():
+   if lemma.isalpha() and pos in ("noun","adj"):
+    cells[lemma,pos][g,n].update(surfaces)
+  if lang=="es":
+   for (lemma,pos,g,n),surfaces in historical_nom.items():
+    if lemma.isalpha() and pos in ("noun","adj") and not cells[lemma,pos].get((g,n)):
+     cells[lemma,pos][g,n].update(surfaces)
+   for lemma,g,n in adj_headword_cells:
+    cells[lemma,"adj"][g,n].add(lemma)
+  nominal_cells[lang]={};nominal_senses[lang]={};nominal_index[lang]=collections.defaultdict(set)
+  for (lemma,pos),paradigm in sorted(cells.items()):
+   short="n" if pos=="noun" else "a"
+   senses=frozenset(wn_data[lang].get((lemma,short),set()))
+   # A noun must have a stable grammatical gender and only nonanimate
+   # documented senses. Unknown semantic gender does not justify transfer.
+   if pos=="noun":
+    if not senses or not {lexfiles.get(x) for x in senses}<=safe_noun_files:continue
+    if len({g for (g,n),v in paradigm.items() if v})!=1:continue
+   if not senses:continue
+   if not paradigm or not any(paradigm.values()):continue
+   # Preserve plural-only entries. If a singular/citation cell is
+   # available, require the dictionary headword to be one attested form.
+   citation={surface for (g,n),v in paradigm.items() if n=="sg" and (pos=="noun" or g=="m") for surface in v}
+   if citation and lemma not in citation:continue
+   nominal_cells[lang][lemma,pos]=dict(paradigm);nominal_senses[lang][lemma,pos]=senses
+   nominal_index[lang][pos,senses].add(lemma)
+ active={(r[0],r[1]):r for r in kept}
+ known_nom=collections.defaultdict(set)
+ curated_nom={(l,lemma.casefold(),pos) for (l,_),(lemma,pos) in specs.items() if pos in ("noun","adj")}
+ for ev in evidence:
+  row=active.get((ev["source_language"],ev["source_id"]))
+  if not row or row[4] not in ("noun","adj") or "source_lemma" not in ev:continue
+  known_nom[row[0],ev["source_lemma"],row[4]].add(row[1])
+  known_nom[row[2],ev["target_lemma"],row[5]].add(row[3])
+ runtime_cells=collections.defaultdict(lambda:collections.defaultdict(set))
+ for lang,ident,pos,person,n,g,tense,surface in formset:
+  if pos in ("noun","adj"):runtime_cells[lang,ident,pos][g,n].add(surface)
+ partial_counts=collections.Counter();partial_rejected=collections.Counter()
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for (lemma,pos),source in sorted(nominal_cells[sl].items()):
+   sk=(sl,lemma,pos)
+   source_ids=known_nom[sk]
+   if sk in curated_nom or len(source_ids)>1 or any((sl,ident) in active or "_wnctx_" in ident for ident in source_ids):
+    continue
+   senses=nominal_senses[sl][lemma,pos]
+   direct=direct_index.get((sl,lemma,"n" if pos=="noun" else "a"))
+   targets=sorted(nominal_index[tl].get((pos,senses),set()))
+   target,corroborated=corroborated_target(targets,direct)
+   if target is None:
+    partial_rejected[sl+("/no_exact_set" if not targets else "/ambiguous_target")]+=1;continue
+   tk=(tl,target,pos);target_ids=known_nom[tk]
+   if tk in curated_nom or len(target_ids)>1 or any("_wnctx_" in ident for ident in target_ids):
+    partial_rejected[sl+"/existing_target_ambiguity"]+=1;continue
+   def new_id(lang,lex):
+    return ("es_" if lang=="es" else "pt_")+"wncell_"+digest((pos+"|"+lex+"|"+"|".join(sorted(senses))).encode())[:20]
+   src=next(iter(source_ids)) if source_ids else new_id(sl,lemma)
+   tgt=next(iter(target_ids)) if target_ids else new_id(tl,target)
+   sc=runtime_cells[sl,src,pos] if source_ids else source
+   tc=runtime_cells[tl,tgt,pos] if target_ids else nominal_cells[tl][target,pos]
+   shared=nominal_cell_compatibility(sc,tc,pos)
+   if not shared:
+    partial_rejected[sl+"/no_shared_generation_cell"]+=1;continue
+   for lang,identifier,lex,paradigm,exists in ((sl,src,lemma,sc,bool(source_ids)),(tl,tgt,target,tc,bool(target_ids))):
+    if exists:continue
+    for (g,n),surfaces in sorted(paradigm.items()):
+     for surface in sorted(surfaces):
+      if lang=="pt-BR":origin="PortiLexicon_attested_nominal_cell"
+      elif (lex,g,n) in adj_headword_cells and pos=="adj":origin="UniMorph_citation_headword_adjective"
+      elif pos=="noun":origin=noun_origin(lang,lex,g,n,"UniMorph_attested_nominal_cell")
+      elif surface in nom_forms[lang].get((lex,pos,g,n),set()):origin="UniMorph_attested_nominal_cell"
+      else:origin="UniMorph_historical_attested_nominal_cell"
+      add(lang,identifier,pos,"-",n,g,"-",surface,origin)
+      runtime_cells[lang,identifier,pos][g,n].add(surface)
+   row=(sl,src,tl,tgt,pos,pos,"-")
+   kept.append(row);active[sl,src]=row
+   known_nom[sk].add(src);known_nom[tk].add(tgt)
+   record={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(senses),"attested_source_cells":[list(k) for k in sorted(sc)],"attested_target_cells":[list(k) for k in sorted(tc)],"shared_generation_cells":sorted(shared),"curated_context":"exact complete documented senses, independently attested feature cells, missing cells abstain; UNREVIEWED"}
+   if corroborated:record["direct_corroboration"]=direct
+   evidence.append(record);partial_counts[sl+"/"+pos]+=1
+ morph_stats["nominal_feature_cell_alignment"]={"eligible":{l:len(v) for l,v in nominal_cells.items()},"maps":dict(partial_counts),"withheld":dict(partial_rejected)}
  # Language-specific valency expansion. In contrast to the English
  # frame gates, a verb may have multiple grammatical frames in the
  # dictionary. Only exact direct-object pairs attested independently
@@ -1371,7 +1477,7 @@ def main():
   l=ev["source_language"];src=ev["source_id"];syn=ev.get("shared_synsets",[])
   if len(syn)==1 and syn[0] in noun_classes and (l,src) in noun_map_keys:
    class_rows.add((l,src,noun_classes[syn[0]]))
-  elif ("_wnp_" in src or "_wnctx_" in src) and len(syn)>1 and (l,src) in noun_map_keys:
+  elif ("_wnp_" in src or "_wnctx_" in src or "_wncell_" in src) and len(syn)>1 and (l,src) in noun_map_keys:
    classes={noun_classes.get(x) for x in syn}
    # Abstract sense-cover nouns have no physical argument class.
    # Preserve that missing class rather than widening a frame.
