@@ -923,7 +923,12 @@ def main():
     genders={g for (g,n),v in cells.items() if v}
     if len(genders)!=1:return None
     g=next(iter(genders));keys=[(g,"sg"),(g,"pl")]
-   else:keys=list(cells)
+   else:
+    keys=list(cells)
+    # Reuse the already validated Spanish adjective citation-cell
+    # derivation, never invent a new inflected surface for direct pairs.
+    if l=="es" and lemma in adj_cells[l]:
+     cells={k:set(v) for k,v in adj_cells[l][lemma][1].items()}
    if any(len(cells[k])!=1 for k in keys):return None
    if pos=="noun" and cells[keys[0]]!={lemma}:return None
    if pos=="adj" and cells["m","sg"]!={lemma}:return None
@@ -940,16 +945,24 @@ def main():
    if not all(cells.values()):direct_rejected["incomplete_paradigm"]+=1;continue
    if pos=="noun":
     classes={noun_classes.get(x) for ss in senses.values() for x in ss}
-    if classes&{"person","animal","body"} or set(cells["es"])!=set(cells["pt-BR"]):
+    # Grammatical gender need not agree across languages. Permit
+    # differing genders only when BOTH documented sense inventories
+    # identify exclusively nonhuman physical nouns. Unknown or animate
+    # interpretations cannot justify gender-changing transfer.
+    nonhuman={"artifact","food","plant","object","location"}
+    gender_change=set(cells["es"])!=set(cells["pt-BR"])
+    if classes&{"person","animal","body"} or (gender_change and (not all(senses.values()) or not classes or not classes<=nonhuman)):
      direct_rejected["human_or_gender_constraint"]+=1;continue
    ids={l:("es_" if l=="es" else "pt_")+"dbn_"+digest((record["pos"]+"|"+record[l]).encode())[:20] for l in ("es","pt-BR")}
    for l in ids:
     for (g,n),surface in sorted(cells[l].items()):
      origin="PortiLexicon_direct_bilingual" if l=="pt-BR" else "UniMorph_direct_bilingual" if surface in nom_forms[l].get((record[l],pos,g,n),set()) else "UniMorph_historical_direct_bilingual"
+     if l=="es" and pos=="adj" and (record[l],g,n) in adj_headword_cells:origin="UniMorph_citation_headword_adjective"
+     if pos=="noun":origin=noun_origin(l,record[l],g,n,origin)
      add(l,ids[l],pos,"-",n,g,"-",surface,origin)
    for sl,tl in (("es","pt-BR"),("pt-BR","es")):
     kept.append((sl,ids[sl],tl,ids[tl],pos,pos,"-"))
-    row={"source_language":sl,"source_id":ids[sl],"target_id":ids[tl],"source_lemma":record[sl],"target_lemma":record[tl],"shared_synsets":sorted(senses[sl]&senses[tl]),"direct_entry":record[sl+"_entry"] if sl=="es" else record["pt_entry"],"corroboration":record["pt_entry"] if sl=="es" else record["es_entry"],"quality":"UNREVIEWED"}
+    row={"source_language":sl,"source_id":ids[sl],"target_id":ids[tl],"source_lemma":record[sl],"target_lemma":record[tl],"shared_synsets":sorted(senses[sl]&senses[tl]),"direct_entry":record[sl+"_entry"] if sl=="es" else record["pt_entry"],"corroboration":record["pt_entry"] if sl=="es" else record["es_entry"],"source_senses":record.get("es_senses" if sl=="es" else "pt_senses",[]),"target_senses":record.get("pt_senses" if sl=="es" else "es_senses",[]),"quality":"UNREVIEWED"}
     evidence.append(row);direct_evidence.append(row);direct_counts[sl+"/"+pos]+=1
   morph_stats["direct_bilingual_nominal_alignment"]={"maps":dict(direct_counts),"withheld":dict(direct_rejected),"source_pairs":len(direct_pairs)}
  # Language-specific valency expansion. In contrast to the English

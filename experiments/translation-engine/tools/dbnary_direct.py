@@ -1,4 +1,4 @@
-"""Extract direct, reciprocal, single-sense lexical pairs from fixed DBnary dumps.
+"""Extract reciprocal, explicitly sense-covered lexical pairs from fixed DBnary dumps.
 
 No enhancement graphs, pivot translations, ranking or sentence text are used.
 rdflib is a build-time RDF parser only. The resulting file is data, not code.
@@ -42,6 +42,22 @@ def core_graph(path,lang):
   graph.parse(data=data,format="turtle")
  return graph,members[0].name
 
+def covered_target(senses,entry_words,sense_words):
+ """A single target must cover every explicitly recorded source sense.
+ Entry-level links alone cannot establish coverage for polysemous entries.
+ Competing translations (including multiword forms) always veto selection.
+ """
+ if not senses:return None
+ if len(senses)==1:
+  words=set(entry_words)|set(sense_words.get(next(iter(senses)),set()))
+  return next(iter(words)) if len(words)==1 else None
+ words=set(entry_words)
+ for sense in senses:
+  observed=sense_words.get(sense,set())
+  if len(observed)!=1:return None
+  words.update(observed)
+ return next(iter(words)) if len(words)==1 else None
+
 def lexical_entries(graph,lang):
  from rdflib import Namespace,URIRef,Literal
  from rdflib.namespace import RDF
@@ -65,7 +81,11 @@ def lexical_entries(graph,lang):
     if not lemma.isalpha():continue
     key=(lemma,pos)
     entries[key].add(entry);by_entry[entry]=key
+ sense_owners=collections.defaultdict(set)
+ for entry in by_entry:
+  for sense in graph.objects(entry,o.sense):sense_owners[sense].add(entry)
  translations=collections.defaultdict(set)
+ sense_translations=collections.defaultdict(set)
  target_ids={URIRef(f"http://lexvo.org/id/iso639-3/{target}"),URIRef(f"https://lexvo.org/id/iso639-3/{target}")}
  resources=set()
  for ident in target_ids:resources.update(graph.subjects(d.targetLanguage,ident))
@@ -77,19 +97,58 @@ def lexical_entries(graph,lang):
   # Retain even non-single-token values as ambiguity evidence.
   for entry in graph.objects(tr,d.isTranslationOf):
    if entry in by_entry:translations[entry].update(words)
- result={}
+   elif entry in sense_owners:sense_translations[entry].update(words)
+ result={};counts=collections.Counter()
  for key,ids in entries.items():
-  if len(ids)!=1:continue
+  if len(ids)!=1:counts["multiple_entries"]+=1;continue
   entry=next(iter(ids))
-  if len(set(graph.objects(entry,o.sense)))!=1:continue
-  words=translations.get(entry,set())
-  if len(words)!=1:continue
-  target_word=next(iter(words))
-  if not target_word.isalpha():continue
-  result[key]=(target_word,str(entry))
- return result,{"entry_keys":len(entries),"entries_with_target":len(translations),"single_entry_single_sense_unique_direct":len(result)}
+  senses=set(graph.objects(entry,o.sense))
+  if any(len(sense_owners[sense])!=1 for sense in senses):
+   counts["shared_sense_node"]+=1;continue
+  target_word=covered_target(senses,translations.get(entry,set()),sense_translations)
+  if target_word is None:
+   counts["missing_or_conflicting_sense_coverage"]+=1;continue
+  if not target_word.isalpha():counts["non_single_word_target"]+=1;continue
+  result[key]=(target_word,str(entry),sorted(str(sense) for sense in senses))
+  counts["single_sense" if len(senses)==1 else "all_senses_agree"]+=1
+ return result,{"entry_keys":len(entries),"entries_with_target":len(translations),"senses_with_target":len(sense_translations),"single_entry_single_sense_unique_direct":counts["single_sense"],"complete_multi_sense_unique_direct":counts["all_senses_agree"],"selection":dict(counts)}
+
+def selftest():
+ from rdflib import Graph,Namespace,URIRef,Literal
+ from rdflib.namespace import RDF
+ d=Namespace("http://kaiko.getalp.org/dbnary#")
+ o=Namespace("http://www.w3.org/ns/lemon/ontolex#")
+ li=Namespace("http://www.lexinfo.net/ontology/2.0/lexinfo#")
+ ex=Namespace("https://example.invalid/fixture/")
+ g=Graph()
+ def entry(name,word):
+  e=ex[name];form=ex[name+"form"]
+  g.add((e,li.partOfSpeech,li.noun));g.add((e,o.canonicalForm,form))
+  g.add((form,o.writtenRep,Literal(word,lang="es")))
+  return e
+ def sense(e,name):
+  s=ex[name];g.add((e,o.sense,s));return s
+ def translation(node,name,word):
+  t=ex[name];g.add((t,RDF.type,d.Translation));g.add((t,d.targetLanguageCode,Literal("por")))
+  g.add((t,d.isTranslationOf,node));g.add((t,d.writtenForm,Literal(word,lang="pt")))
+ e=entry("e","nube");s=sense(e,"s")
+ translation(s,"t","nuvem")
+ assert lexical_entries(g,"es")[0][("nube","n")][0]=="nuvem"
+ s2=sense(e,"s2")
+ assert ("nube","n") not in lexical_entries(g,"es")[0]
+ translation(s2,"t2","nuvem")
+ assert lexical_entries(g,"es")[0][("nube","n")][2]==sorted([str(s),str(s2)])
+ translation(s2,"t3","neblina")
+ assert ("nube","n") not in lexical_entries(g,"es")[0]
+ assert covered_target({"a"},{"x"},{"a":{"x"}})=="x"
+ assert covered_target({"a"},{"x"},{"a":{"y"}}) is None
+ assert covered_target({"a","b"},{"x"},{}) is None
+ assert covered_target({"a","b"},{"x"},{"a":{"x"},"b":{"x","y"}}) is None
+ assert covered_target({"a","b"},{"x"},{"a":{"x"},"b":{"x"}})=="x"
+ print("DBNARY_SENSE_REGRESSION PASS")
 
 def main():
+ selftest()
  p=argparse.ArgumentParser()
  p.add_argument("--cache",type=Path,required=True);p.add_argument("--out",type=Path,required=True);p.add_argument("--download",action="store_true")
  args=p.parse_args();args.cache.mkdir(parents=True,exist_ok=True)
@@ -101,12 +160,12 @@ def main():
   lex[lang],stats[lang]=lexical_entries(graph,lang)
   del graph
  pairs=[]
- for (es,pos),(pt,es_entry) in sorted(lex["es"].items()):
+ for (es,pos),(pt,es_entry,es_senses) in sorted(lex["es"].items()):
   reverse=lex["pt-BR"].get((pt,pos))
   if reverse and reverse[0]==es:
-   pairs.append({"es":es,"pt-BR":pt,"pos":pos,"es_entry":es_entry,"pt_entry":reverse[1]})
+   pairs.append({"es":es,"pt-BR":pt,"pos":pos,"es_entry":es_entry,"pt_entry":reverse[1],"es_senses":es_senses,"pt_senses":reverse[2]})
  if not lex["es"] or not lex["pt-BR"]:raise RuntimeError(f"no direct entries extracted: {stats}")
- out={"schema":1,"sources":sources,"stats":stats,"pairs":pairs,"method":"core direct translation, independent reciprocal single-entry single-sense unique target; no enhancement graph or inference"}
+ out={"schema":1,"sources":sources,"stats":stats,"pairs":pairs,"method":"core direct translation, independent reciprocal single-entry complete explicitly linked sense coverage and unique target; no enhancement graph or inference"}
  args.out.parent.mkdir(parents=True,exist_ok=True)
  args.out.write_text(json.dumps(out,ensure_ascii=False,sort_keys=True,indent=2)+"\n",encoding="utf-8")
  print("DBNARY_DIRECT",json.dumps({"stats":stats,"reciprocal_pairs":len(pairs),"by_pos":dict(collections.Counter(p["pos"] for p in pairs))},sort_keys=True))
