@@ -416,6 +416,11 @@ struct Engine::Impl {
   if(subject.subject=="you")return clitic==(l==Language::Spanish?"refl_2":"refl_3");
   return (subject.subject=="he"||subject.subject=="she")&&clitic=="refl_3";
  }
+ bool nonreflexive_clitic(const std::string& clitic,const Clause& c,Pos p) const{
+  static const std::set<std::string> frames={"see","hear","find","visit","assist","love","hate","know_person"};
+  return (clitic=="me"||clitic=="us")&&p==Pos::VerbTransitive&&c.subject_features.person!=Person::First&&
+    (concept(c.predicate)=="see"||(extended&&frames.count(concept(c.predicate))));
+ }
  bool path_place_allowed(const std::string& sense) const{
   static const std::set<std::string> places={"house","room","city","school","hospital","country","park","university","restaurant","hotel","library","garden","store","kitchen","bathroom","station","airport","beach","museum","office","market","bank","church","village","island","farm","factory","theater","cinema"};
   return places.count(concept(sense));
@@ -638,15 +643,19 @@ struct Engine::Impl {
        }
        if(reflexive_support&&l==Language::BrazilianPortuguese&&p==Pos::VerbTransitive&&cl.first.empty()&&!n.first&&c.modality.empty()&&!frequency(c.temporal)&&v.end<end&&ts[v.end].surface=="-"){
         for(auto attached:analyze(l,ts,v.end+1,end,Pos::Clitic,budget)){
-         if(attached.end!=v.end+2||!bound_reflexive(l,c,attached.form->sense,c.predicate))continue;
-         Clause x=c;x.clitic=attached.form->sense;x.reflexive_object=true;add(x,p,attached.end);
+         if(attached.end!=v.end+2)continue;
+         auto clitic=attached.form->sense;
+         bool bound=bound_reflexive(l,c,clitic,c.predicate);
+         // Nonreflexive first-person objects are already independently
+         // licensed in the proclitic grammar. Attachment changes only
+         // surface position, not grammatical role or predicate valency.
+         if(!bound&&(c.implicit_subject||!nonreflexive_clitic(clitic,c,p)))continue;
+         Clause x=c;x.clitic=clitic;x.reflexive_object=bound;add(x,p,attached.end);
         }
        }
        if(!cl.first.empty()){
         // Reflexive ambiguity is not silently resolved.
-        static const std::set<std::string> clitic_frames={"see","hear","find","visit","assist","love","hate","know_person"};
-        if((cl.first=="me"||cl.first=="us")&&p==Pos::VerbTransitive&&sf.person!=Person::First&&
-           (concept(c.predicate)=="see"||(extended&&clitic_frames.count(concept(c.predicate)))))add(c,p,v.end);
+        if(nonreflexive_clitic(cl.first,c,p))add(c,p,v.end);
         else reject("unsupported_or_reflexive_clitic");
         continue;
        }
@@ -685,7 +694,9 @@ struct Engine::Impl {
            for(auto a:analyze(l,ts,nm.end,end,Pos::Adjective,budget))if(mapping(l,a.form->sense)&&agrees(a.form->features.gender,f.gender)&&agrees(a.form->features.number,f.number)){np.adjective=a.form->sense;nps.push_back({np,a.end});}
           }
          }
-         for(auto& np:nps)if(place_nouns.count(concept(np.np.noun))){c.has_location=true;c.location=np.np;add(c,p,np.end);}
+         for(auto& np:nps)if(place_nouns.count(concept(np.np.noun))||(path_support&&path_place_allowed(np.np.noun))){
+          Clause loc=c;loc.has_location=true;loc.location=np.np;add(loc,p,np.end);
+         }
         }
         continue;
        }
@@ -809,6 +820,10 @@ struct Engine::Impl {
    abstain("unqualified_human_role_mapping");
   Features nf;nf.number=np.source_features.number;
   auto& noun=one(tl,nounmap.target,nounmap.target_pos,nf);
+  // Identical target noun surfaces can still require different articles
+  // or adjective agreement. Do not use the first such gender reading.
+  for(auto* candidate:realize(tl,nounmap.target,nounmap.target_pos,nf))
+   if(candidate->features.gender!=noun.features.gender)abstain("ambiguous_target_nominal_gender");
   Features af;af.number=noun.features.number;af.gender=noun.features.gender;
   if(features_out)*features_out=af;
   std::vector<std::string> out;
@@ -1023,7 +1038,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     // normalized into separate words. Preserve source byte offsets.
     if(i==begin||i+1==end||ts[i-1].end!=ts[i].begin||ts[i].end!=ts[i+1].begin)abstain("unsupported_clitic_attachment");
     auto cs=impl_->analyze(sl,ts,i+1,end,Pos::Clitic,budget);
-    if(std::none_of(cs.begin(),cs.end(),[&](const auto& x){return x.end==i+2&&(x.form->sense=="me"||x.form->sense=="refl_3");}))abstain("unsupported_clitic_attachment");
+    if(std::none_of(cs.begin(),cs.end(),[&](const auto& x){return x.end==i+2&&(x.form->sense=="me"||x.form->sense=="us"||x.form->sense=="refl_3");}))abstain("unsupported_clitic_attachment");
     ++hyphen_count;continue;
    }
    if(impl_->cardinal_support&&cardinal_token(ts[i].surface)){++cardinal_count;continue;}

@@ -510,6 +510,15 @@ cases=[
 ("pt-BR","es","Se ela se lava, eu leio.","Si ella se lava, yo leo."),
 ("pt-BR","es","Eu leio se ela se lava.","Yo leo si ella se lava."),
 ("pt-BR","es","Ela se lava se eu leem.",None),
+("pt-BR","es","Ela vê-me.","Ella me ve."),
+("pt-BR","es","Ela ouve-nos.","Ella nos oye."),
+("pt-BR","es","Ela não vê-me.",None),
+("pt-BR","es","Ela vê - me.",None),
+("pt-BR","es","Ela vê-me-nos.",None),
+("pt-BR","es","Nós vemos-nos.",None),
+("pt-BR","es","Ela compra-me.",None),
+("es","pt-BR","Ella trabaja en la oficina.","Ela trabalha no escritório."),
+("pt-BR","es","Ela trabalha no escritório.","Ella trabaja en la oficina."),
 ]
 results=[]
 for sl,tl,src,expect in cases:
