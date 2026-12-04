@@ -1,0 +1,43 @@
+name: Lexora isolated translation pilot
+on:
+  push:
+    branches: [pilot/iberian-deterministic]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stage-a:
+    if: github.ref == 'refs/heads/pilot/iberian-deterministic'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and exercise native Stage A runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          { git rev-parse HEAD; uname -a; cmake --version; c++ --version; } > evidence/environment.txt
+          cmake -S experiments/translation-engine -B build-pilot -DCMAKE_BUILD_TYPE=Release 2>&1 | tee evidence/configure.log
+          cmake --build build-pilot --parallel 3 2>&1 | tee evidence/build.log
+          ctest --test-dir build-pilot -V 2>&1 | tee evidence/tests.log
+          pack=experiments/translation-engine/fixtures/smoke
+          build-pilot/lexora_translate "$pack" es pt-BR 'Yo leo el libro nuevo.' | tee evidence/es-pt.json
+          build-pilot/lexora_translate "$pack" pt-BR es 'Eu leio o livro novo.' | tee evidence/pt-es.json
+          set +e
+          build-pilot/lexora_translate "$pack" es pt-BR 'Yo compro el banco.' > evidence/ambiguous.json
+          status=$?
+          set -e
+          test "$status" -eq 3
+          python3 -c 'import json; assert json.load(open("evidence/ambiguous.json"))["reason"]=="unresolved_source_ambiguity"'
+          ls -l build-pilot/liblexora_linguistic.a build-pilot/lexora_translate > evidence/binary-sizes.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-a-${{ matrix.os }}
+          path: evidence/
+          retention-days: 14
