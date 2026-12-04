@@ -106,7 +106,7 @@ struct VerbMatch { const Form* form; std::size_t end; Features finite_features; 
 std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 bool frequency(const std::string& id){
@@ -122,7 +122,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,Transfer> transfers;
  std::map<std::pair<Language,std::string>,std::string> copular,noun_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
- bool extended=false, complement_support=false;
+ bool extended=false, complement_support=false, path_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -142,6 +142,7 @@ struct Engine::Impl {
    if(!std::all_of(r[1].begin(),r[1].end(),[](unsigned char c){return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_';}))throw std::runtime_error("invalid_sense_id");
    auto l=language(r[0]);auto pos=parse_pos(r[2]);
    if(pos==Pos::VerbComplement)complement_support=true;
+   if(pos==Pos::Preposition&&r[1]=="destination")path_support=true;
    auto f=features(r);
    if((is_verb(pos)||pos==Pos::Auxiliary)&&
       (f.tense==Tense::None||((f.tense==Tense::Infinitive||f.tense==Tense::Gerund)?
@@ -261,6 +262,39 @@ struct Engine::Impl {
    }
   }
   if(out.empty())reject("no_admitted_nominal_phrase");
+  return out;
+ }
+ // Only geographically interpretable nouns from the explicit pilot
+ // inventory. A generic WordNet location class is not sufficient for
+ // a source/destination sense (e.g. direction, region, imaginary place).
+ bool path_place_allowed(const std::string& sense) const{
+  static const std::set<std::string> places={"house","room","city","school","hospital","country","park","university","restaurant","hotel","library","garden","store","kitchen","bathroom","station","airport","beach","museum","office","market","bank","church","village","island","farm","factory","theater","cinema"};
+  return places.count(concept(sense));
+ }
+ std::vector<NPMatch> path_nominal(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,const std::string& prep,std::map<std::string,std::size_t>* diagnostics) const{
+  std::vector<NPMatch> out;
+  bool fused=prep=="to_m"||prep=="to_f"||prep=="to_mp"||prep=="to_fp"||prep=="de_m"||prep=="de_f"||prep=="de_mp"||prep=="de_fp";
+  if(fused){
+   bool pl=prep=="to_mp"||prep=="to_fp"||prep=="de_mp"||prep=="de_fp";
+   bool fem=prep=="to_f"||prep=="to_fp"||prep=="de_f"||prep=="de_fp";
+   for(auto nm:analyze(l,ts,i,end,Pos::Noun,budget)){
+    auto f=nm.form->features;
+    if(f.number!=(pl?Number::Plural:Number::Singular)||f.gender!=(fem?Gender::Feminine:Gender::Masculine)||!mapping(l,nm.form->sense)||!path_place_allowed(nm.form->sense))continue;
+    NounPhrase np{nm.form->sense,"def","",f};out.push_back({np,nm.end});
+    for(auto a:analyze(l,ts,nm.end,end,Pos::Adjective,budget))if(mapping(l,a.form->sense)&&agrees(a.form->features.gender,f.gender)&&agrees(a.form->features.number,f.number)){np.adjective=a.form->sense;out.push_back({np,a.end});}
+   }
+  }else{
+   for(auto np:nominal(l,ts,i,end,budget,false,diagnostics)){
+    if(!path_place_allowed(np.np.noun))continue;
+    auto f=np.np.source_features;
+    if(np.np.determiner=="def"&&((l==Language::BrazilianPortuguese&&prep!="destination")||(l==Language::Spanish&&f.gender==Gender::Masculine&&f.number==Number::Singular)))continue;
+    out.push_back(np);
+   }
+   // Bare casa is a conventional home destination/source, not a
+   // general license for bare singular count nouns.
+   for(auto n:analyze(l,ts,i,end,Pos::Noun,budget))if(concept(n.form->sense)=="house"&&n.form->features.number==Number::Singular&&mapping(l,n.form->sense))
+    out.push_back({NounPhrase{n.form->sense,"","",n.form->features},n.end});
+  }
   return out;
  }
  std::vector<VerbMatch> finite_verbs(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,Pos p,std::size_t& budget) const{
@@ -407,7 +441,24 @@ struct Engine::Impl {
         continue;
        }
        if(p==Pos::VerbIntransitive){
-        add(c,p,v.end);
+        auto verb=concept(c.predicate);
+        if(verb!="go_path")add(c,p,v.end);
+        if(path_support){
+         const std::set<std::string> destination_verbs={"go_path","arrive","return","travel"};
+         const std::set<std::string> origin_verbs={"leave","return","arrive"};
+         for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget)){
+          auto k=pr.form->sense;
+          bool destination=(k=="to"||k=="to_m"||(l==Language::BrazilianPortuguese&&(k=="to_f"||k=="to_mp"||k=="to_fp"||k=="destination")));
+          bool origin=(k=="de"||k=="de_m"||(l==Language::BrazilianPortuguese&&(k=="de_f"||k=="de_mp"||k=="de_fp")));
+          if(destination&&(!destination_verbs.count(verb)||(verb=="arrive"&&k=="destination")))continue;
+          if(origin&&!origin_verbs.count(verb))continue;
+          if(!destination&&!origin)continue;
+          for(auto np:path_nominal(l,ts,pr.end,end,budget,k,diagnostics)){
+           Clause path=c;path.path_role=destination?"destination":"origin";path.path_place=np.np;
+           add(path,p,np.end);
+          }
+         }
+        }
         const std::set<std::string> locative_verbs={"live","work","sleep","study","walk","run","swim","sing","dance"};
         const std::set<std::string> place_nouns={"house","room","city","school","hospital","country","park","university","restaurant","hotel","library","garden","store"};
         if(locative_verbs.count(concept(c.predicate)))for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget)){
@@ -509,7 +560,7 @@ struct Engine::Impl {
   }
   return parses;
  }
- std::vector<std::string> realize_np(Language sl,Language tl,const NounPhrase& np,bool prep,Features* features_out=nullptr,bool location=false,bool personal=false) const{
+ std::vector<std::string> realize_np(Language sl,Language tl,const NounPhrase& np,bool prep,Features* features_out=nullptr,bool location=false,bool personal=false,const std::string& path_role="",bool arrival=false) const{
   auto& nounmap=require_mapping(sl,np.noun,Pos::Noun);
   // WordNet's unique observed synset is not proof of a monosemous
   // human-role term in real usage. Cross-language gender, occupation,
@@ -539,9 +590,20 @@ struct Engine::Impl {
     out.push_back(one(tl,k,Pos::Preposition,{}).surface);
    }else out.push_back(one(tl,"in",Pos::Preposition,{}).surface);
   }
+  bool path_contraction=false;
+  if(!path_role.empty()){
+   std::string k=path_role=="origin"?"de":tl==Language::Spanish||arrival?"to":"destination";
+   if(np.determiner=="def"){
+    if(tl==Language::Spanish&&af.gender==Gender::Masculine&&af.number==Number::Singular){k+="_m";path_contraction=true;}
+    else if(tl==Language::BrazilianPortuguese&&k!="destination"){
+     k+=af.number==Number::Plural?(af.gender==Gender::Feminine?"_fp":"_mp"):(af.gender==Gender::Feminine?"_f":"_m");path_contraction=true;
+    }
+   }
+   out.push_back(one(tl,k,Pos::Preposition,{}).surface);
+  }
   bool personal_contraction=personal&&tl==Language::Spanish&&np.determiner=="def"&&af.gender==Gender::Masculine&&af.number==Number::Singular;
   if(personal&&tl==Language::Spanish)out.push_back(one(tl,personal_contraction?"to_m":"to",Pos::Preposition,{}).surface);
-  if(!np.determiner.empty()&&!personal_contraction&&!(prep&&np.determiner=="def")&&!(location&&tl==Language::BrazilianPortuguese&&np.determiner=="def"))out.push_back(one(tl,np.determiner,Pos::Determiner,af).surface);
+  if(!np.determiner.empty()&&!path_contraction&&!personal_contraction&&!(prep&&np.determiner=="def")&&!(location&&tl==Language::BrazilianPortuguese&&np.determiner=="def"))out.push_back(one(tl,np.determiner,Pos::Determiner,af).surface);
   out.push_back(noun.surface);
   if(!np.adjective.empty()){auto& m=require_mapping(sl,np.adjective,Pos::Adjective);out.push_back(one(tl,m.target,m.target_pos,af).surface);}
   return out;
@@ -590,6 +652,10 @@ struct Engine::Impl {
    af.number=sf.number;words.push_back(one(tl,m.target,m.target_pos,af).surface);
   }
   if(c.has_location){auto loc=realize_np(sl,tl,c.location,false,nullptr,true);words.insert(words.end(),loc.begin(),loc.end());}
+  if(!c.path_role.empty()){
+   auto path=realize_np(sl,tl,c.path_place,false,nullptr,false,false,c.path_role,concept(c.predicate)=="arrive");
+   words.insert(words.end(),path.begin(),path.end());
+  }
   if(!c.temporal.empty()&&!frequency(c.temporal)){
    auto t=one(tl,c.temporal,Pos::Adverb,{}).surface;
    if(c.fronted_temporal&&!c.question){words.insert(words.begin(),",");words.insert(words.begin(),t);}

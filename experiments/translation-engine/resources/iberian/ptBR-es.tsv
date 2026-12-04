@@ -223,3 +223,36 @@ pt_know_clause	es_know_clause	saber	saber	vcl	vcl	-	affirmative knowledge of pro
 pt_say_clause	es_say_clause	dizer	decir	vcl	vcl	-	affirmative reported proposition; independently specified indicative finite complement
 pt_assert_clause	es_assert_clause	afirmar	afirmar	vcl	vcl	-	affirmative assertion; independently specified indicative finite complement
 pt_imagine_clause	es_imagine_clause	imaginar	imaginar	vcl	vcl	-	affirmative imagination of proposition; independently specified indicative finite complement
+pt_go_path	es_go_path	ir	ir	vi	vi	-	reverse: directed locomotion, requires an overt path in runtime
+pt_paint	es_paint	pintar	pintar	vt	vt	door,window,house,room,table,chair,paper	reverse: apply paint to physical object
+pt_repair	es_repair	consertar	reparar	vt	vt	car,bicycle,computer,phone,clock,door,window	reverse: restore functioning physical object, not notice
+pt_build	es_build	construir	construir	vt	vt	house,bridge,school,hospital,road	reverse: physical construction
+pt_destroy	es_destroy	destruir	destruir	vt	vt	house,bridge,document,car,box	reverse: physical destruction
+pt_carry	es_carry	levar	llevar	vt	vt	book,box,bag,suitcase,letter,document	reverse: carry away physical theme, not bring or wear
+pt_keep	es_keep	guardar	guardar	vt	vt	book,key,document,letter,photo,money	reverse: keep or store physical theme
+pt_show	es_show	mostrar	mostrar	vt	vt	book,letter,document,photo,film,house,car	reverse: show visible theme, no inferred recipient
+pt_sign	es_sign	assinar	firmar	vt	vt	letter,document	reverse: sign written document, not subscribe
+pt_explain	es_explain	explicar	explicar	vt	vt	lesson,question,answer,word,plan,text	reverse: explain content
+pt_repeat	es_repeat	repetir	repetir	vt	vt	word,question,answer,lesson	reverse: repeat utterance or lesson
+pt_translate	es_translate	traduzir	traducir	vt	vt	word,letter,document,text,book,message	reverse: linguistic translation
+pt_die	es_die	morrer	morir	vi	vi	-	reverse: intransitive death
+pt_grow	es_grow	crescer	crecer	vi	vi	-	reverse: intransitive growth
+pt_fall	es_fall	cair	caer	vi	vi	-	reverse: intransitive fall
+pt_fly	es_fly	voar	volar	vi	vi	-	reverse: intransitive flight
+pt_cough	es_cough	tossir	toser	vi	vi	-	reverse: cough
+pt_rest	es_rest	descansar	descansar	vi	vi	-	reverse: rest
+pt_understand_clause	es_understand_clause	entender	entender	vcl	vcl	-	reverse: affirmative propositional comprehension
+pt_discover_clause	es_discover_clause	descobrir	descubrir	vcl	vcl	-	reverse: affirmative discovery of a proposition
+pt_remember_clause	es_remember_clause	recordar	recordar	vcl	vcl	-	reverse: affirmative memory of a proposition
+pt_forget_clause	es_forget_clause	esquecer	olvidar	vcl	vcl	-	reverse: affirmative forget a proposition
+pt_observe_clause	es_observe_clause	observar	observar	vcl	vcl	-	reverse: affirmative observation of a proposition
+pt_airport	es_airport	aeroporto	aeropuerto	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_beach	es_beach	praia	playa	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_museum	es_museum	museu	museo	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_market	es_market	mercado	mercado	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_church	es_church	igreja	iglesia	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_village	es_village	aldeia	aldea	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_island	es_island	ilha	isla	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_factory	es_factory	fábrica	fábrica	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_theater	es_theater	teatro	teatro	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_cinema	es_cinema	cinema	cine	noun	noun	-	reverse place sense; shared WordNet evidence required

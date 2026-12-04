@@ -223,3 +223,36 @@ es_know_clause	pt_know_clause	saber	saber	vcl	vcl	-	affirmative knowledge of pro
 es_say_clause	pt_say_clause	decir	dizer	vcl	vcl	-	affirmative reported proposition; indicative finite complement
 es_assert_clause	pt_assert_clause	afirmar	afirmar	vcl	vcl	-	affirmative assertion; indicative finite complement
 es_imagine_clause	pt_imagine_clause	imaginar	imaginar	vcl	vcl	-	affirmative imagination of proposition; indicative finite complement
+es_go_path	pt_go_path	ir	ir	vi	vi	-	directed locomotion, requires an overt path in runtime
+es_paint	pt_paint	pintar	pintar	vt	vt	door,window,house,room,table,chair,paper	apply paint to physical object
+es_repair	pt_repair	reparar	consertar	vt	vt	car,bicycle,computer,phone,clock,door,window	restore functioning physical object, not notice
+es_build	pt_build	construir	construir	vt	vt	house,bridge,school,hospital,road	physical construction
+es_destroy	pt_destroy	destruir	destruir	vt	vt	house,bridge,document,car,box	physical destruction
+es_carry	pt_carry	llevar	levar	vt	vt	book,box,bag,suitcase,letter,document	carry away physical theme, not bring or wear
+es_keep	pt_keep	guardar	guardar	vt	vt	book,key,document,letter,photo,money	keep or store physical theme
+es_show	pt_show	mostrar	mostrar	vt	vt	book,letter,document,photo,film,house,car	show visible theme, no inferred recipient
+es_sign	pt_sign	firmar	assinar	vt	vt	letter,document	sign written document, not subscribe
+es_explain	pt_explain	explicar	explicar	vt	vt	lesson,question,answer,word,plan,text	explain content
+es_repeat	pt_repeat	repetir	repetir	vt	vt	word,question,answer,lesson	repeat utterance or lesson
+es_translate	pt_translate	traducir	traduzir	vt	vt	word,letter,document,text,book,message	linguistic translation
+es_die	pt_die	morir	morrer	vi	vi	-	intransitive death
+es_grow	pt_grow	crecer	crescer	vi	vi	-	intransitive growth
+es_fall	pt_fall	caer	cair	vi	vi	-	intransitive fall
+es_fly	pt_fly	volar	voar	vi	vi	-	intransitive flight
+es_cough	pt_cough	toser	tossir	vi	vi	-	cough
+es_rest	pt_rest	descansar	descansar	vi	vi	-	rest
+es_understand_clause	pt_understand_clause	entender	entender	vcl	vcl	-	affirmative propositional comprehension
+es_discover_clause	pt_discover_clause	descubrir	descobrir	vcl	vcl	-	affirmative discovery of a proposition
+es_remember_clause	pt_remember_clause	recordar	recordar	vcl	vcl	-	affirmative memory of a proposition
+es_forget_clause	pt_forget_clause	olvidar	esquecer	vcl	vcl	-	affirmative forget a proposition
+es_observe_clause	pt_observe_clause	observar	observar	vcl	vcl	-	affirmative observation of a proposition
+es_airport	pt_airport	aeropuerto	aeroporto	noun	noun	-	explicit place sense; shared WordNet evidence required
+es_beach	pt_beach	playa	praia	noun	noun	-	explicit place sense; shared WordNet evidence required
+es_museum	pt_museum	museo	museu	noun	noun	-	explicit place sense; shared WordNet evidence required
+es_market	pt_market	mercado	mercado	noun	noun	-	explicit place sense; shared WordNet evidence required
+es_church	pt_church	iglesia	igreja	noun	noun	-	explicit place sense; shared WordNet evidence required
+es_village	pt_village	aldea	aldeia	noun	noun	-	explicit place sense; shared WordNet evidence required
+es_island	pt_island	isla	ilha	noun	noun	-	explicit place sense; shared WordNet evidence required
+es_factory	pt_factory	fábrica	fábrica	noun	noun	-	explicit place sense; shared WordNet evidence required
+es_theater	pt_theater	teatro	teatro	noun	noun	-	explicit place sense; shared WordNet evidence required
+es_cinema	pt_cinema	cine	cinema	noun	noun	-	explicit place sense; shared WordNet evidence required
