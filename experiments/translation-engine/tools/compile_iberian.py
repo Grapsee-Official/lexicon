@@ -71,7 +71,7 @@ def wordnet_intransitive_frames(path):
     # Purely impersonal or nonhuman predicates are left for future work.
     if any(num==2 for num,word in frames):selected[a[0]+"-v"]=sorted({num for num,word in frames})
  return selected,notice
-def wordnet_generic_subject_frames(path):
+def wordnet_generic_subject_frames(path,frame=2):
  # Positive English sense-level intransitive evidence, even if the
  # same sense also licenses an object. It is not proof of Iberian valency:
  # both languages must independently attest a complete intransitive use.
@@ -82,7 +82,7 @@ def wordnet_generic_subject_frames(path):
    a=line.split("|",1)[0].split()
    i=4+2*int(a[3],16);i+=1+4*int(a[i]);count=int(a[i]);i+=1
    frames=[(int(a[i+3*j+1]),int(a[i+3*j+2],16)) for j in range(count)]
-   if (2,0) in frames:selected.add(a[0]+"-v")
+   if (frame,0) in frames:selected.add(a[0]+"-v")
  return selected
 
 def wordnet_physical_transitive_frames(path):
@@ -106,7 +106,7 @@ def wordnet_physical_transitive_frames(path):
 def wordnet_noun_classes(path):
  # Princeton WordNet 3.0 lexicographer file numbers (noun.*).
  # Broad semantic classes constrain, rather than invent, a lexical mapping.
- names={5:"animal",6:"artifact",8:"body",13:"food",15:"location",17:"object",18:"person",20:"plant"}
+ names={4:"act",5:"animal",6:"artifact",7:"attribute",8:"body",9:"cognition",10:"communication",11:"event",12:"feeling",13:"food",15:"location",16:"motive",17:"object",18:"person",19:"phenomenon",20:"plant",22:"process",23:"quantity",24:"relation",25:"shape",26:"state",27:"substance",28:"time"}
  with zipfile.ZipFile(path) as z:
   data=z.read("wordnet/data.noun").decode("ascii")
  result={}
@@ -382,6 +382,7 @@ def main():
  wn_data={"es":wn(a.cache/"wn-es","spa"),"pt-BR":wn(a.cache/"wn-pt","por")}
  verb_frames,wordnet_license=wordnet_intransitive_frames(a.cache/"princeton-wn30")
  possible_iv=wordnet_generic_subject_frames(a.cache/"princeton-wn30")
+ possible_vt=wordnet_generic_subject_frames(a.cache/"princeton-wn30",8)
  noun_classes=wordnet_noun_classes(a.cache/"princeton-wn30")
  transitive_frames=wordnet_physical_transitive_frames(a.cache/"princeton-wn30")
  # A documented multi-sense verb may be usable without choosing a
@@ -1500,6 +1501,58 @@ def main():
    if corroborated:record["direct_corroboration"]=corroboration(sl,lemma,"v")
    ud_evidence.append(record);evidence.append(record);iv_counts[sl]+=1
  morph_stats["ud_intransitive_alignment"]={"observed_verbs":{l:len(v) for l,v in ud_intransitives.items()},"eligible_paradigms":{l:len(v) for l,v in iv_cells.items()},"directional_maps":dict(iv_counts),"withheld":dict(iv_rejected)}
+ # Productive direct-object classes are licensed by positive independent
+ # Iberian annotations, not guessed from English verb lexical domains.
+ # Require two distinct unambiguous object lemmas per class in each
+ # language, exact complete verb sense inventories and the generic
+ # direct-object frame on EVERY documented verb sense. This is a
+ # productivity witness, not a frequency threshold or learned model.
+ productive_classes={"act","artifact","attribute","cognition","communication","event","feeling","food","location","motive","object","phenomenon","plant","process","quantity","relation","shape","state","substance","time"}
+ def observed_classes(lang,lemma):
+  result=collections.defaultdict(set)
+  for noun in ud_objects[lang].get(lemma,set()):
+   senses=wn_data[lang].get((noun,"n"),set())
+   classes={noun_classes.get(syn) for syn in senses}
+   if len(classes)==1 and classes<=productive_classes:
+    result[next(iter(classes))].add(noun)
+  return {k:v for k,v in result.items() if len(v)>=2}
+ active_verbs={l:set(reserved[l]) for l in reserved}
+ for record in ud_evidence:
+  sl=record["source_language"];tl="pt-BR" if sl=="es" else "es"
+  active_verbs[sl].add(record["source_lemma"]);active_verbs[tl].add(record["target_lemma"])
+ class_cells={};class_index={}
+ for l in ("es","pt-BR"):
+  class_cells[l]={};class_index[l]=collections.defaultdict(set)
+  for lemma,(senses,files,forms) in sorted(ud_cells[l].items()):
+   if lemma in active_verbs[l] or not senses or not senses<=possible_vt:continue
+   classes=observed_classes(l,lemma)
+   if not classes:continue
+   class_cells[l][lemma]=(senses,forms,classes)
+   class_index[l][senses].add(lemma)
+ class_counts=collections.Counter();class_rejected=collections.Counter()
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for lemma,(senses,forms,classes) in sorted(class_cells[sl].items()):
+   targets=sorted(t for t in class_index[tl].get(senses,set()) if classes.keys()&class_cells[tl][t][2].keys())
+   direct=corroboration(sl,lemma,"v")
+   target,corroborated=corroborated_target(targets,direct)
+   if target is None:
+    class_rejected[sl+("/no_common_class" if not targets else "/multiple_targets")]+=1;continue
+   other=class_cells[tl][target][2];common=sorted(classes.keys()&other.keys())
+   def class_id(lang,lex):
+    return ("es_" if lang=="es" else "pt_")+"framet_udclass_"+digest(lex.encode())[:20]
+   src,tgt=class_id(sl,lemma),class_id(tl,target)
+   for lang,ident,lex in ((sl,src,lemma),(tl,tgt,target)):
+    for (p,n,t),values in sorted(class_cells[lang][lex][1].items()):
+     for surface in sorted(values):
+      origin="PortiLexicon-UD_productive_object_verb" if lang=="pt-BR" else "UniMorph_historical_productive_object_verb" if (lex,p,n,t) in historical_cells else "UniMorph_productive_object_verb"
+      add(lang,ident,"vt",p,n,"-",t,surface,origin)
+    add(lang,ident,"vt","-","-","-","infinitive",lex,"WordNet_attested_infinitive_lemma")
+   kept.append((sl,src,tl,tgt,"vt","vt","__class_only__"))
+   auto_class_policy.append((sl,src,",".join(common)))
+   record={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(senses),"argument_classes":common,"class_witnesses":{k:{"source":{n:sorted(ud_object_sources[sl,lemma,n]) for n in sorted(classes[k])},"target":{n:sorted(ud_object_sources[tl,target,n]) for n in sorted(other[k])}} for k in common},"evidence":"positive productive direct-object class evidence in independent UD training corpora; all documented senses share generic WordNet frame 8","quality":"UNREVIEWED"}
+   if corroborated:record["direct_corroboration"]=direct
+   evidence.append(record);ud_evidence.append(record);class_counts[sl]+=1
+ morph_stats["productive_ud_object_class_alignment"]={"eligible_paradigms":{l:len(v) for l,v in class_cells.items()},"directional_maps":dict(class_counts),"withheld":dict(class_rejected)}
  # Admit a semantic class only for a unique shared noun synset. A
  # missing class or conflicting transfer never permits an arbitrary object.
  class_rows=set()
@@ -1514,7 +1567,7 @@ def main():
    # Preserve that missing class rather than widening a frame.
    if len(classes)==1 and None not in classes and "person" not in classes:
     class_rows.add((l,src,next(iter(classes))))
- valid_classes={"artifact","food","plant","animal","object","person","location","body"}
+ valid_classes={"artifact","food","plant","animal","object","person","location","body","act","attribute","cognition","communication","event","feeling","motive","phenomenon","process","quantity","relation","shape","state","substance","time"}
  class_policy=list(auto_class_policy);mapped={(r[0],r[1]):r for r in kept}
  for l,src,classes in rows(HERE/"argument-classes.tsv",3):
   vals=classes.split(",")

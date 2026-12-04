@@ -202,7 +202,7 @@ struct Engine::Impl {
    if(nc!=ac)throw std::runtime_error("incomplete_argument_class_resources");
    extended=nc&&ac;
    if(extended){
-    const std::set<std::string> valid={"artifact","food","plant","animal","object","person","location","body"};
+    const std::set<std::string> valid={"artifact","food","plant","animal","object","person","location","body","act","attribute","cognition","communication","event","feeling","motive","phenomenon","process","quantity","relation","shape","state","substance","time"};
     read_rows(root/"noun-classes.tsv",[&](const auto& r){
      if(r.size()!=3||!valid.count(r[2])||!has(language(r[0]),r[1],Pos::Noun)||!transfers.count({language(r[0]),r[1]})||
         !noun_classes.emplace(std::make_pair(language(r[0]),r[1]),r[2]).second)throw std::runtime_error("invalid_noun_class");
