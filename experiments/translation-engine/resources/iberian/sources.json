@@ -86,5 +86,37 @@
     "path": "spa",
     "git_blob_sha1": "418bf66adeb7eb2b75e5f802495c17e69e8e96b0",
     "license": "CC-BY-SA-3.0 (current UniMorph project data license; historical snapshot has no separate notice; research use only)"
+  },
+  {
+    "id": "portilex-nouns",
+    "repository": "LuceleneL/PortiLexicon-UD",
+    "revision": "315e063da1f89c89e2097c6e72428ebefb9ab1d1",
+    "path": "NOUN.tsv",
+    "git_blob_sha1": "d91409cba53177ed90b400acb8c129ce4ca808df",
+    "license": "MIT (repository); authors' POeTiSA resource page states CC BY for lexicon data; upstream UNITEX-PB provenance retained; research use, production review pending"
+  },
+  {
+    "id": "portilex-adjectives",
+    "repository": "LuceleneL/PortiLexicon-UD",
+    "revision": "315e063da1f89c89e2097c6e72428ebefb9ab1d1",
+    "path": "ADJ.tsv",
+    "git_blob_sha1": "869f95f0e7bdd129a481657dfc7a9439e0006072",
+    "license": "MIT (repository); authors' POeTiSA resource page states CC BY for lexicon data; upstream UNITEX-PB provenance retained; research use, production review pending"
+  },
+  {
+    "id": "portilex-license",
+    "repository": "LuceleneL/PortiLexicon-UD",
+    "revision": "315e063da1f89c89e2097c6e72428ebefb9ab1d1",
+    "path": "LICENSE",
+    "git_blob_sha1": "769e891e62740e0054c587278af57d53a802123b",
+    "license": "MIT (repository); authors' POeTiSA resource page states CC BY for lexicon data; upstream UNITEX-PB provenance retained; research use, production review pending"
+  },
+  {
+    "id": "portilex-citation",
+    "repository": "LuceleneL/PortiLexicon-UD",
+    "revision": "315e063da1f89c89e2097c6e72428ebefb9ab1d1",
+    "path": "README.md",
+    "git_blob_sha1": "fa1bbdeb21c0fcec0fac811beb934463a9092f89",
+    "license": "MIT (repository); authors' POeTiSA resource page states CC BY for lexicon data; upstream UNITEX-PB provenance retained; research use, production review pending"
   }
 ]

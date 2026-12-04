@@ -4,7 +4,7 @@ CPU wall latency includes IPC/JSON and diagnostic processing, excludes pack
 loading (separately measured). The historical PT corpus is not locale-certified.
 No human quality inference from output, token or reference counts.
 """
-import argparse,csv,hashlib,json,math,subprocess,time,unicodedata
+import argparse,csv,hashlib,json,math,subprocess,time,unicodedata,resource
 from collections import Counter,defaultdict
 from pathlib import Path
 p=argparse.ArgumentParser()
@@ -26,9 +26,11 @@ with (a.out/"native-results.csv").open("w",encoding="utf-8-sig",newline="") as f
   assert all("\n" not in r["source_text"] and "\r" not in r["source_text"] for r in rs)
   cmd=[str(a.cli.resolve()),str(a.pack.resolve()),lang(sl),lang(tl),"--batch"]
   stats=Counter(total=len(rs));times=[]
+  load_start=time.perf_counter_ns()
   with subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,encoding="utf-8",bufsize=1) as proc:
    # One warmup outside measured cases, not an evaluation exclusion.
    proc.stdin.write(" \n");proc.stdin.flush();warm=json.loads(proc.stdout.readline());assert warm["status"]==2
+   process_initialization_ms=(time.perf_counter_ns()-load_start)/1e6
    for r in rs:
     outputs=[]
     for repeat in range(2):
@@ -49,7 +51,7 @@ with (a.out/"native-results.csv").open("w",encoding="utf-8-sig",newline="") as f
     review.append({"review_id":f"{dataset}-{sl}-{tl}-{r['row']}","source_language":lang(sl),"target_language":lang(tl),"source":r["source_text"],"reference":r["reference"],"candidate":out,"reviewer_id":"","adequacy_1_to_5":"","meaning_1_to_5":"","grammar_1_to_5":"","naturalness_1_to_5":"","appropriate_abstention":"","major_error":"","critical_error":"","notes":""})
    proc.stdin.close();assert proc.wait(timeout=10)==0
   stats["coverage"]=stats["candidate"]/stats["total"]
-  report[dataset+"/"+sl+"-"+tl]={**stats,"latency_ms":{"p50":pct(times,.5),"p95":pct(times,.95),"p99":pct(times,.99),"max":max(times)}}
+  report[dataset+"/"+sl+"-"+tl]={**stats,"process_initialization_ms":process_initialization_ms,"latency_ms":{"p50":pct(times,.5),"p95":pct(times,.95),"p99":pct(times,.99),"max":max(times)}}
 # Reviewers get all emitted cases plus up to 50 abstentions per direction/dataset
 # for qualitative diagnostics, never as a replacement for the locked evaluation.
 import random
@@ -63,6 +65,6 @@ rng.shuffle(selected)
 for name in ("reviewer-A.csv","reviewer-B.csv"):
  with (a.out/name).open("w",encoding="utf-8-sig",newline="") as f:
   w=csv.DictWriter(f,fieldnames=list(selected[0]));w.writeheader();w.writerows(selected)
-result={"results":report,"total":len(rows),"review_rows":len(selected),"human_review":"PENDING","human_acceptable":None,"critical_semantic_errors":None,"locked_acceptance_corpus":"PENDING independent evaluator","note":"Recognition is runtime lexical-form coverage (multiword where parseable); morphological analysis means at least one feature-bearing reading, not correctness; resolved ambiguity is contextual single parse, not gold-annotated accuracy. Latency is warm host CLI roundtrip, not physical mobile. No corpus exclusions or tuning."}
+result={"results":report,"total":len(rows),"review_rows":len(selected),"host_child_peak_rss_kib":resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,"pack_bytes":sum(x.stat().st_size for x in a.pack.iterdir() if x.is_file()),"human_review":"PENDING","human_acceptable":None,"critical_semantic_errors":None,"locked_acceptance_corpus":"PENDING independent evaluator","note":"Recognition is runtime lexical-form coverage (multiword where parseable); morphological analysis means at least one feature-bearing reading, not correctness; resolved ambiguity is contextual single parse, not gold-annotated accuracy. Latency is warm host CLI roundtrip, not physical mobile. No corpus exclusions or tuning."}
 (a.out/"report.json").write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n")
 print("STAGE_B_FROZEN",json.dumps(result,ensure_ascii=False))

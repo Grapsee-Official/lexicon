@@ -49,12 +49,14 @@ def unimorph(path,requested,lang):
   lemma=lemma.casefold();surface=surface.casefold()
   fs=set(tags.split(";"));stats["rows"]+=1
   if not surface or any(not (c.isalpha() or unicodedata.category(c).startswith("M")) for c in surface):continue
-  if lemma not in requested:continue
+  # Keep real nominal morphology for the conservative synset-alignment
+  # pass. Distinguish noun and adjective homographs.
   if ("N" in fs or "ADJ" in fs) and ("SG" in fs or "PL" in fs):
    if {"MASC","FEM"} & fs:
     for g in ({"MASC","FEM"} & fs):
      for n in ({"SG","PL"} & fs):
-      nom[lemma,"m" if g=="MASC" else "f",n.lower()].add(surface)
+      nom[lemma,"noun" if "N" in fs else "adj","m" if g=="MASC" else "f",n.lower()].add(surface)
+  if lemma not in requested:continue
   if not {"V","IND"}<=fs or fs&{"SBJV","COND","IMP","NFIN","V.PTCP","V.CVB","PRF","FORM"}:continue
   person=fs&{"1","2","3"};number=fs&{"SG","PL"}
   if len(person)!=1 or len(number)!=1:continue
@@ -73,6 +75,25 @@ def unimorph(path,requested,lang):
   result[lemma,p,n,tense].add(surface)
   stats["selected_verb_rows"]+=1
  return result,nom,stats
+def portilex(path,pos):
+ result=collections.defaultdict(set);stats=collections.Counter()
+ for line in path.open(encoding="utf-8"):
+  row=line.rstrip("\r\n").split("\t")
+  if len(row)!=3:stats["malformed"]+=1;continue
+  surface,lemma,features=row
+  stats["rows"]+=1
+  try:fs=dict(x.split("=",1) for x in features.split("|"))
+  except ValueError:stats["unparsed_features"]+=1;continue
+  # No participial derivation, abbreviations, proper-name guessing or
+  # unannotated common gender in this nominal subset.
+  if set(fs)!={"Gender","Number"}:continue
+  g={"Masc":"m","Fem":"f"}.get(fs["Gender"]);n={"Sing":"sg","Plur":"pl"}.get(fs["Number"])
+  if not g or not n:continue
+  surface=norm(surface).casefold();lemma=norm(lemma).casefold()
+  if not surface or not lemma or not all(c.isalpha() for c in surface+lemma):continue
+  result[lemma,pos,g,n].add(surface);stats["selected_rows"]+=1
+ return result,stats
+
 def main():
  p=argparse.ArgumentParser();p.add_argument("--cache",type=Path,required=True);p.add_argument("--out",type=Path,required=True);p.add_argument("--download",action="store_true");a=p.parse_args()
  audit=acquire(a.cache,a.download);a.out.mkdir(parents=True,exist_ok=True)
@@ -91,6 +112,11 @@ def main():
  for l,key in (("es","spa"),("pt-BR","por")):
   requested={lemma.casefold() for (lang,i),(lemma,pos) in specs.items() if lang==l}
   verb_forms[l],nom_forms[l],morph_stats[l]=unimorph(a.cache/key,requested,l)
+ pt_nom,pt_nom_stats=portilex(a.cache/"portilex-nouns","noun")
+ pt_adj,pt_adj_stats=portilex(a.cache/"portilex-adjectives","adj")
+ pt_nom.update(pt_adj)
+ morph_stats["pt_BR_PortiLexicon_nouns"]=pt_nom_stats
+ morph_stats["pt_BR_PortiLexicon_adjectives"]=pt_adj_stats
  # Historical source supplements missing *cells* only, never overrides a
  # currently attested form. No generated paradigm is masqueraded as data.
  historical,_,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"},"es")
@@ -159,15 +185,17 @@ def main():
   elif pos=="noun":
    r=nominals[concept];base,g,plural=r[1:4] if l=="es" else r[4:7]
    for n,surface in (("sg",base),("pl",plural)):
-    attested=surface in nom_forms[l].get((lemma.casefold(),g,n),set())
+    attested=surface in nom_forms[l].get((lemma.casefold(),pos,g,n),set())
+    brazil=l=="pt-BR" and surface in pt_nom.get((lemma.casefold(),pos,g,n),set())
     # Explicit original authored nominal paradigm, not falsely labeled as imported.
-    add(l,i,pos,"-",n,g,"-",surface,"UniMorph" if attested else "authored_nominal_form")
+    add(l,i,pos,"-",n,g,"-",surface,"PortiLexicon-UD" if brazil else "UniMorph" if attested else "authored_nominal_form")
   elif pos=="adj":
    r=adjectives[concept];surfaces=r[1:5] if l=="es" else r[5:9]
    for j,surface in enumerate(surfaces):
     n="sg" if j<2 else "pl";g="m" if j%2==0 else "f"
-    attested=surface in nom_forms[l].get((lemma.casefold(),g,n),set())
-    add(l,i,pos,"-",n,g,"-",surface,"UniMorph" if attested else "authored_adjective_form")
+    attested=surface in nom_forms[l].get((lemma.casefold(),pos,g,n),set())
+    brazil=l=="pt-BR" and surface in pt_nom.get((lemma.casefold(),pos,g,n),set())
+    add(l,i,pos,"-",n,g,"-",surface,"PortiLexicon-UD" if brazil else "UniMorph" if attested else "authored_adjective_form")
  # Closed-class grammatical vocabulary is original, explicit and small.
  closed=[]
  def grammar(l,id,pos,p,n,g,surface):
@@ -218,6 +246,50 @@ def main():
  # Fail closed if one direction lacks its generated target forms.
  avail={(r[0],r[1],r[2]) for r in formset}
  kept=[r for r in kept if (r[0],r[1],r[4]) in avail and (r[2],r[3],r[5]) in avail]
+ # Automatic *noun* transfer candidates: a lemma must have one documented
+ # WordNet noun synset, exactly one gender, one attested singular and plural,
+ # and exactly one eligible target lemma. Do not prefer target by frequency.
+ # Curated lemmas are excluded on both sides; no transitive frame is widened.
+ # These are research candidates, not human-verified sense equivalences.
+ auto_candidates={}
+ auto_by_syn={}
+ for l,source_forms in (("es",nom_forms["es"]),("pt-BR",pt_nom)):
+  curated={lemma.casefold() for (lang,_),(lemma,pos) in specs.items() if lang==l and pos=="noun"}
+  by_lemma=collections.defaultdict(dict)
+  for (lemma,pos,g,n),surfaces in source_forms.items():
+   if pos=="noun":by_lemma[lemma][g,n]=surfaces
+  auto_candidates[l]={};auto_by_syn[l]=collections.defaultdict(list)
+  for lemma,cells in sorted(by_lemma.items()):
+   if lemma in curated or not lemma.isalpha():continue
+   synsets=wn_data[l].get((lemma,"n"),set())
+   if len(synsets)!=1:continue
+   genders={g for g,n in cells}
+   if len(genders)!=1:continue
+   g=next(iter(genders));sing=cells.get((g,"sg"),set());plur=cells.get((g,"pl"),set())
+   if sing!={lemma} or len(plur)!=1:continue
+   syn=next(iter(synsets));key=("es_" if l=="es" else "pt_")+"wn_"+syn[:-2]+"_"+digest(lemma.encode())[:12]
+   auto_candidates[l][lemma]=(key,syn,g,lemma,next(iter(plur)))
+   auto_by_syn[l][syn].append(lemma)
+ auto_counts=collections.Counter()
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for lemma,(src,syn,sg,ss,sp) in sorted(auto_candidates[sl].items()):
+   targets=auto_by_syn[tl].get(syn,[])
+   if len(targets)!=1:continue
+   tgt,_,tg,ts,tp=auto_candidates[tl][targets[0]]
+   add(sl,src,"noun","-","sg",sg,"-",ss,"UniMorph_auto_noun" if sl=="es" else "PortiLexicon_auto_noun")
+   add(sl,src,"noun","-","pl",sg,"-",sp,"UniMorph_auto_noun" if sl=="es" else "PortiLexicon_auto_noun")
+   add(tl,tgt,"noun","-","sg",tg,"-",ts,"UniMorph_auto_noun" if tl=="es" else "PortiLexicon_auto_noun")
+   add(tl,tgt,"noun","-","pl",tg,"-",tp,"UniMorph_auto_noun" if tl=="es" else "PortiLexicon_auto_noun")
+   kept.append((sl,src,tl,tgt,"noun","noun","-"))
+   evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":targets[0],"shared_synsets":[syn],"curated_context":"automatic conservative monosemous noun alignment, complete attested gender/number cells; UNREVIEWED"})
+   auto_counts[sl]+=1
+ morph_stats["auto_monosemous_noun_alignment"]={"eligible_es":len(auto_candidates["es"]),"eligible_pt":len(auto_candidates["pt-BR"]),"directional_maps":dict(auto_counts)}
+ # Verify every mapping again after expansion, uniqueness and shape.
+ seen_maps=set();available={(r[0],r[1],r[2]) for r in formset}
+ for sl,src,tl,tgt,sp,tp,objects in kept:
+  assert (sl,src) not in seen_maps and (sl,src,sp) in available and (tl,tgt,tp) in available
+  seen_maps.add((sl,src))
+ assert len(formset)<100000, "runtime form budget"
  # Data content remains deterministic, sorted, no timestamps.
  def write(name,data): (a.out/name).write_text(data,encoding="utf-8",newline="\n")
  write("forms.tsv","".join("\t".join(r)+"\n" for r in sorted(formset)))
@@ -225,14 +297,14 @@ def main():
   write(name+".tsv","".join("\t".join(r)+"\n" for r in sorted(kept) if r[0]==l))
  # Copular argument constraints use explicit authored adjective classes.
  write("copular.tsv","".join("\t".join((l,("es_" if l=="es" else "pt_")+k,r[-1]))+"\n" for l in ("es","pt-BR") for k,r in sorted(adjectives.items()) if (l,("es_" if l=="es" else "pt_")+k,"adj") in available))
- write("provenance.json",json.dumps({"sources":audit,"curated_files":{p.name:digest(p.read_bytes()) for p in sorted(HERE.glob("*.tsv"))},"sense_evidence":evidence,"withheld":rejected,"forms_by_origin":dict(provenance),"forms_by_language":dict(collections.Counter(r[0] for r in formset)),"morphology_source_counts":morph_stats,"mappings_by_direction":dict(collections.Counter(r[0] for r in kept)),"quality":"UNREVIEWED","distribution":"Separately attributed research data under CC BY-SA 3.0; source licenses retained; production clearance not granted."},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("provenance.json",json.dumps({"sources":audit,"curated_files":{p.name:digest(p.read_bytes()) for p in sorted(HERE.glob("*.tsv"))},"sense_evidence":evidence,"withheld":rejected,"forms_by_origin":dict(provenance),"forms_by_language":dict(collections.Counter(r[0] for r in formset)),"morphology_source_counts":morph_stats,"mappings_by_direction":dict(collections.Counter(r[0] for r in kept)),"quality":"UNREVIEWED","distribution":"Separately attributed experimental data; CC BY-SA 3.0 applies to UniMorph/OpenWN derivatives, MIT and CC BY notices retained for PortiLexicon-UD. Production clearance and upstream UNITEX-PB provenance review not granted."},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  for s in audit:
   if "license" in s["id"] or "citation" in s["id"]:shutil.copyfile(a.cache/s["id"],a.out/(s["id"]+".txt"))
- write("ATTRIBUTION.txt","UniMorph Spanish: English Wiktionary contributors; UniMorph Portuguese: source described by upstream as Wikipedia. UniMorph data CC BY-SA 3.0.\nMCR 3.0 Spanish WordNet CC BY 3.0; OpenWN-PT CC BY-SA 3.0; Princeton WordNet 3.0 attribution/license obligations remain applicable to concept IDs. See copied upstream notices, citation files, provenance.json and https://wordnet.princeton.edu/license-and-commercial-use ; https://creativecommons.org/licenses/by-sa/3.0/ ; https://creativecommons.org/licenses/by/3.0/ .\nCompiled modifications: filtered morphology, missing-cell supplement from pinned historical UniMorph Spanish, explicit regular tuteo policy, original regular finite -ir paradigm supplement for escribir, curated context/lexical mappings and BR feature policy. No upstream executable or probabilistic model imported. Not cleared for production distribution.\n")
+ write("ATTRIBUTION.txt","UniMorph Spanish: English Wiktionary contributors; UniMorph Portuguese: source described by upstream as Wikipedia. UniMorph data CC BY-SA 3.0.\nMCR 3.0 Spanish WordNet CC BY 3.0; OpenWN-PT CC BY-SA 3.0; Princeton WordNet 3.0 attribution/license obligations remain applicable to concept IDs. See copied upstream notices, citation files, provenance.json and https://wordnet.princeton.edu/license-and-commercial-use ; https://creativecommons.org/licenses/by-sa/3.0/ ; https://creativecommons.org/licenses/by/3.0/ .\nPortiLexicon-UD: Lopes, Duran, Fernandes and Pardo (LREC 2022), https://aclanthology.org/2022.lrec-1.715/ ; repository MIT notice and authors\x27 resource page https://sites.google.com/icmc.usp.br/poetisa/resources-and-tools (CC BY for data); based partly on UNITEX-PB, upstream production redistribution review remains outstanding. No upstream scripts or taggers executed.\nCompiled modifications: filtered morphology, missing-cell supplement from pinned historical UniMorph Spanish, explicit regular tuteo policy, original regular finite -ir paradigm supplement for escribir, curated context/lexical mappings and BR feature policy. No upstream executable or probabilistic model imported. Not cleared for production distribution.\n")
  assert len(kept)>=20 and sum(provenance.values())>500, (len(kept),provenance)
  files={p.name:digest(p.read_bytes()) for p in sorted(a.out.iterdir()) if p.is_file() and p.name not in {"manifest.tsv","SHA256SUMS"}}
  content_id=digest(json.dumps(files,sort_keys=True).encode())[:20]
- manifest={"format":"2","resource_id":"iberian-research-"+content_id,"scope":"research-linguistic-data","languages":"es,pt-BR","algorithm":"explicit-unweighted-forms-v2","provenance":"provenance.json","license":"CC-BY-SA-3.0; see ATTRIBUTION.txt","forms_count":str(len(formset)),"es_mapping_count":str(sum(r[0]=="es" for r in kept)),"pt_mapping_count":str(sum(r[0]=="pt-BR" for r in kept))}
+ manifest={"format":"2","resource_id":"iberian-research-"+content_id,"scope":"research-linguistic-data","languages":"es,pt-BR","algorithm":"explicit-unweighted-forms-v2","provenance":"provenance.json","license":"CC-BY-SA-3.0; additional source terms in ATTRIBUTION.txt","forms_count":str(len(formset)),"es_mapping_count":str(sum(r[0]=="es" for r in kept)),"pt_mapping_count":str(sum(r[0]=="pt-BR" for r in kept))}
  write("manifest.tsv","".join(k+"\t"+v+"\n" for k,v in sorted(manifest.items())))
  files["manifest.tsv"]=digest((a.out/"manifest.tsv").read_bytes())
  write("SHA256SUMS","".join(v+"  "+k+"\n" for k,v in sorted(files.items())))
