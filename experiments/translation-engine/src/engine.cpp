@@ -81,7 +81,7 @@ Features features(const std::vector<std::string>& r){
  enum_field<Gender>(r[5],{{"-",Gender::None},{"m",Gender::Masculine},{"f",Gender::Feminine}}),
  enum_field<Tense>(r[6],{{"-",Tense::None},{"present",Tense::Present},{"past",Tense::Past},{"future",Tense::Future},{"imperfect",Tense::Imperfect},{"infinitive",Tense::Infinitive}})};
 }
-Pos parse_pos(const std::string& s){return enum_field<Pos>(s,{{"pron",Pos::Pronoun},{"det",Pos::Determiner},{"noun",Pos::Noun},{"vt",Pos::VerbTransitive},{"vi",Pos::VerbIntransitive},{"adj",Pos::Adjective},{"neg",Pos::Negation},{"vc",Pos::VerbCopular},{"vp",Pos::VerbPrepositional},{"adv",Pos::Adverb},{"clitic",Pos::Clitic},{"prep",Pos::Preposition},{"conj",Pos::Conjunction},{"aux",Pos::Auxiliary}});}
+Pos parse_pos(const std::string& s){return enum_field<Pos>(s,{{"pron",Pos::Pronoun},{"det",Pos::Determiner},{"noun",Pos::Noun},{"vt",Pos::VerbTransitive},{"vi",Pos::VerbIntransitive},{"adj",Pos::Adjective},{"neg",Pos::Negation},{"vc",Pos::VerbCopular},{"vp",Pos::VerbPrepositional},{"adv",Pos::Adverb},{"clitic",Pos::Clitic},{"prep",Pos::Preposition},{"conj",Pos::Conjunction},{"aux",Pos::Auxiliary},{"wh",Pos::Interrogative}});}
 bool is_verb(Pos p){return p==Pos::VerbTransitive||p==Pos::VerbIntransitive||p==Pos::VerbCopular||p==Pos::VerbPrepositional;}
 bool agrees(Gender a,Gender b){return a==Gender::None||b==Gender::None||a==b;}
 bool agrees(Number a,Number b){return a==Number::None||b==Number::None||a==b;}
@@ -106,7 +106,7 @@ struct VerbMatch { const Form* form; std::size_t end; Features finite_features; 
 std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 struct Transfer {std::string target;Pos source_pos,target_pos;std::set<std::string> objects;};
@@ -432,7 +432,7 @@ struct Engine::Impl {
    auto& pron=one(tl,c.subject,Pos::Pronoun,req);sf=pron.features;
    // Explicit pronoun insertion for first-person Spanish pro-drop is
    // a grammatical realization, not a gender or register inference.
-   words.push_back(pron.surface);
+   if(!(tl==Language::Spanish&&!c.interrogative.empty()&&c.subject=="you"))words.push_back(pron.surface);
   }
   if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
   if(!c.clitic.empty())words.push_back(one(tl,c.clitic,Pos::Clitic,{}).surface);
@@ -473,7 +473,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    // synthesize adjacency across punctuation for diagnostic MWE coverage.
    std::size_t count_budget=0;
    for(std::size_t i=0;i<lexical.size();++i){
-    std::size_t hits=0;for(auto p:{Pos::Pronoun,Pos::Determiner,Pos::Noun,Pos::VerbTransitive,Pos::VerbIntransitive,Pos::Adjective,Pos::Negation,Pos::VerbCopular,Pos::VerbPrepositional,Pos::Adverb,Pos::Clitic,Pos::Preposition,Pos::Conjunction,Pos::Auxiliary})hits+=impl_->analyze(sl,lexical,i,i+1,p,count_budget).size();
+    std::size_t hits=0;for(auto p:{Pos::Pronoun,Pos::Determiner,Pos::Noun,Pos::VerbTransitive,Pos::VerbIntransitive,Pos::Adjective,Pos::Negation,Pos::VerbCopular,Pos::VerbPrepositional,Pos::Adverb,Pos::Clitic,Pos::Preposition,Pos::Conjunction,Pos::Auxiliary,Pos::Interrogative})hits+=impl_->analyze(sl,lexical,i,i+1,p,count_budget).size();
     if(hits){++r.recognized_tokens;++r.morphology_tokens;}if(hits>1)++r.ambiguous_tokens;
    }
   }
@@ -488,7 +488,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
   r.lexical_tokens=end-begin;
   for(std::size_t i=begin;i<end;++i){
    std::size_t readings=0;
-   for(auto p:{Pos::Pronoun,Pos::Determiner,Pos::Noun,Pos::VerbTransitive,Pos::VerbIntransitive,Pos::Adjective,Pos::Negation,Pos::VerbCopular,Pos::VerbPrepositional,Pos::Adverb,Pos::Clitic,Pos::Preposition,Pos::Conjunction,Pos::Auxiliary})
+   for(auto p:{Pos::Pronoun,Pos::Determiner,Pos::Noun,Pos::VerbTransitive,Pos::VerbIntransitive,Pos::Adjective,Pos::Negation,Pos::VerbCopular,Pos::VerbPrepositional,Pos::Adverb,Pos::Clitic,Pos::Preposition,Pos::Conjunction,Pos::Auxiliary,Pos::Interrogative})
     for(auto m:impl_->analyze(sl,ts,i,end,p,budget)){++readings;for(auto j=i;j<m.end;++j)recognized.insert(j);}
    if(readings>1)++r.ambiguous_tokens;
   }
@@ -505,7 +505,43 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    for(std::size_t i=begin+1;i+1<end;++i)for(auto c:impl_->analyze(sl,ts,i,end,Pos::Conjunction,budget))if(c.end==i+1)joins.emplace_back(i,c.form->sense);
    std::vector<std::pair<Clause,Pos>> clauses;std::string connector;
    auto parse_one=[&](std::size_t a,std::size_t b){
+    std::string interrogative;
+    if(punct=="?"){
+     auto wh=impl_->analyze(sl,ts,a,b,Pos::Interrogative,budget);
+     if(wh.size()>1)abstain("unresolved_interrogative");
+     if(wh.size()==1){interrogative=wh.front().form->sense;a=wh.front().end;}
+    }
     auto parses=impl_->parse_research(sl,ts,a,b,budget,punct=="?");
+    // Spanish interrogative inversion with an overt third-person pronoun:
+    // normalize subject position for the typed clause parser. Preserve
+    // original token offsets and require exactly one complete analysis.
+    if(sl==Language::Spanish&&!interrogative.empty()&&parses.empty()){
+     for(std::size_t i=a+1;i<b;++i){
+      for(auto p:impl_->analyze(sl,ts,i,b,Pos::Pronoun,budget)){
+       if(p.end!=i+1||p.form->features.person!=Person::Third)continue;
+       std::vector<Token> reordered;
+       reordered.push_back(ts[i]);
+       reordered.insert(reordered.end(),ts.begin()+a,ts.begin()+i);
+       reordered.insert(reordered.end(),ts.begin()+i+1,ts.begin()+b);
+       auto candidates=impl_->parse_research(sl,reordered,0,reordered.size(),budget,true);
+       for(auto& kv:candidates)if(!kv.second.first.implicit_subject&&kv.second.first.subject==p.form->sense)
+        parses.emplace(kv.first,kv.second);
+      }
+     }
+    }
+    if(!interrogative.empty()){
+     for(auto it=parses.begin();it!=parses.end();){
+      auto& c=it->second.first;
+      // A locative/temporal gap cannot also be filled by an overt adjunct.
+      // Why questions retain the complete proposition and ask for cause.
+      bool allowed=interrogative=="why"||
+        (interrogative=="when"&&c.temporal.empty())||
+        (interrogative=="where"&&!c.has_location&&it->second.second==Pos::VerbIntransitive&&
+          std::set<std::string>{"live","work","sleep","study","walk","run","swim","sing","dance"}.count(concept(c.predicate)));
+      if(!allowed)it=parses.erase(it);
+      else{c.interrogative=interrogative;++it;}
+     }
+    }
     r.parse_count+=parses.size();
     if(parses.empty())abstain("unsupported_clause_or_argument_frame");
     if(parses.size()!=1){for(auto& kv:parses){if(r.alternatives.size()==8)break;r.alternatives.push_back(kv.first);}abstain("unresolved_source_ambiguity");}
@@ -522,6 +558,18 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    std::vector<std::string> words;
    for(std::size_t i=0;i<clauses.size();++i){
     auto w=impl_->generate_research(sl,tl,clauses[i].first,clauses[i].second);
+    if(!clauses[i].first.interrogative.empty()){
+     auto& c=clauses[i].first;
+     // For simple Spanish content questions with explicit third-person
+     // subjects, use wh + finite predicate + subject + complement.
+     if(tl==Language::Spanish&&!c.nominal_subject&&!c.experiencer_construction&&
+        c.subject_features.person==Person::Third&&c.subject!="you"&&c.subject!="you_pl"&&c.modality.empty()){
+      std::size_t verb_end=1+(c.negative?1:0)+(c.clitic.empty()?0:1)+1;
+      if(w.size()<verb_end)abstain("question_generation_integrity");
+      std::rotate(w.begin(),w.begin()+1,w.begin()+verb_end);
+     }
+     w.insert(w.begin(),impl_->one(tl,c.interrogative,Pos::Interrogative,{}).surface);
+    }
     if(i){auto conjunction=impl_->one(tl,connector,Pos::Conjunction,{}).surface;
      // Before initial i/hi sound Spanish y changes to e; Portuguese e
      // is unchanged. Restrict to unambiguous written initial i.

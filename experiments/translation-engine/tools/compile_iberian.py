@@ -286,6 +286,9 @@ def main():
    n="sg" if j<2 else "pl";g="m" if j%2==0 else "f"
    grammar(l,"def","det","-",n,g,det[j]);grammar(l,"indef","det","-",n,g,indef[j])
   grammar(l,"not","neg","-","-","-",neg)
+  # Content-question adverbs: distinct from ordinary adverbial modifiers.
+  for key,surface in (("where","dónde"),("when","cuándo"),("why","por qué")) if l=="es" else (("where","onde"),("when","quando"),("why","por que")):
+   grammar(l,key,"wh","-","-","-",surface)
   for i,v in zip(("yesterday","today","tomorrow","now"),adv):grammar(l,i,"adv","-","-","-",v)
   for i,v in zip(("me","us"),cl):grammar(l,i,"clitic","-","-","-",v)
   for i,v in zip(("de","in","to","to_m","de_m"),preps):grammar(l,i,"prep","-","-","-",v)
