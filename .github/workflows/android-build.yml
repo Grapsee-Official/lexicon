@@ -26,6 +26,7 @@ jobs:
             obj="native/cpp/build-ios-sim/$(basename "${src%.cpp}").o"
             xcrun --sdk iphonesimulator clang++ -target "${ARCH}-apple-ios16.0-simulator" -isysroot "$SDK" -std=c++17 -O2 -fPIC ${def} -I native/cpp/include -c "$src" -o "$obj"
           done
+          xcrun --sdk iphonesimulator clang -target "${ARCH}-apple-ios16.0-simulator" -isysroot "$SDK" -std=c99 -O2 -fPIC -DUTF8PROC_STATIC -c native/cpp/third_party/utf8proc/utf8proc.c -o native/cpp/build-ios-sim/utf8proc.o
           xcrun --sdk iphonesimulator libtool -static -o native/ios/Lexicon/Engine/lib/liblexicon-engine.a native/cpp/build-ios-sim/*.o
           cp -r native/cpp/include/lexicon native/ios/Lexicon/Engine/lib/
       - name: Compile native SwiftUI Release (unsigned simulator validation)

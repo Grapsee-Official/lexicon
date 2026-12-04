@@ -48,6 +48,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -95,6 +97,7 @@ import com.lexicon.ui.theme.Terracotta
 fun WordDetailSheet(viewModel: LexiconViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val word = state.selectedWord ?: return
+    val shareContext = LocalContext.current
     val isDark = state.isDark
     val saved = state.savedWordIds.contains(word.id)
 
@@ -122,9 +125,17 @@ fun WordDetailSheet(viewModel: LexiconViewModel) {
                 word = word,
                 isSaved = saved,
                 isDark = isDark,
-                onPronounce = { /* pronunciation playback hook */ },
+                onPronounce = { viewModel.pronounce(word.word, word.language) },
                 onToggleSave = { viewModel.toggleSave(word.id) },
-                onShare = { /* share intent hook */ },
+                onShare = {
+                    val text = listOf(word.word, word.language, word.partOfSpeechLabel,
+                        word.definitions.joinToString("\n")).filter { it.isNotBlank() }.joinToString("\n")
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, text)
+                    }
+                    shareContext.startActivity(Intent.createChooser(intent, "Share word"))
+                },
             )
 
             Spacer(Modifier.height(20.dp))
@@ -252,7 +263,7 @@ private fun WordDetailHeader(
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.9f),
                     ),
-                ) { append(word.partOfSpeech.label()) }
+                ) { append(word.partOfSpeechLabel) }
             }
             Text(text = annotation)
         }

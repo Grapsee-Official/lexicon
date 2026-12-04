@@ -1,5 +1,8 @@
 package com.lexicon.ui.screens
 
+import com.lexicon.data.ChildPage
+import com.lexicon.data.ChildKind
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,7 +41,7 @@ fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
     val fg = if (dark) DarkForeground else DeepForest
     val muted = if (dark) DarkMutedForeground else WarmGrey
     val highlight = if (dark) DarkAccent else BrandGreen
-    var draft by remember { mutableStateOf("") }
+    val draft = state.browse.dictionaryDraft
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -49,17 +52,18 @@ fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
             CountrysideHeroHeader(
                 title = "Dictionary", subtitle = "Look up any word, anytime.",
                 illustrationBase = "ill_hero_cottage", isDark = dark,
-                onHistoryClick = { viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY) },
+                onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
+                onBack = if (state.routeHistory.isNotEmpty()) ({ viewModel.navigateBack() }) else null,
                 onLogoToggleTheme = { viewModel.toggleTheme() }, heroHeight = 148.dp,
                 bottomContent = {
                     CountrysideSearchPill(
-                        value = draft, onValueChange = { draft = it },
+                        value = draft, onValueChange = { value -> viewModel.updateBrowse { it.copy(dictionaryDraft = value) } },
                         placeholder = "Search for a word...", isDark = dark,
                         showFilter = true,
                         onFilterClick = { viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY) },
                         onSubmit = {
                             if (draft.isBlank()) viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY)
-                            else viewModel.submitSearch(draft)
+                            else viewModel.lookupCategoryTerm(draft)
                         }, modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 },
@@ -89,7 +93,7 @@ fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
                         Box(
                             Modifier.clip(RoundedCornerShape(28.dp)).background(card)
                                 .border(1.dp, border, RoundedCornerShape(28.dp))
-                                .clickable(role = Role.Button) { viewModel.submitSearch(word) }
+                                .clickable(role = Role.Button) { viewModel.lookupCategoryTerm(word) }
                                 .padding(horizontal = 13.dp, vertical = 9.dp),
                         ) {
                             Text(word, color = fg,
@@ -111,7 +115,7 @@ fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
                 BotanicalSectionTitle(
                     title = "Recently Searched", isDark = dark,
                     actionLabel = "View all",
-                    onAction = { viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY) },
+                    onAction = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 Column(
@@ -127,7 +131,7 @@ fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
                                 .background(card).border(1.dp, border, RoundedCornerShape(17.dp))
-                                .clickable(role = Role.Button) { viewModel.submitSearch(word) }
+                                .clickable(role = Role.Button) { viewModel.lookupCategoryTerm(word) }
                                 .heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -1,0 +1,227 @@
+name: Lexora isolated translation pilot
+on:
+  push:
+    branches: [pilot/iberian-deterministic]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stage-a:
+    if: github.ref == 'refs/heads/pilot/iberian-deterministic'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and exercise native Stage A runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          { git rev-parse HEAD; uname -a; cmake --version; c++ --version; } > evidence/environment.txt
+          cmake -S experiments/translation-engine -B build-pilot -DCMAKE_BUILD_TYPE=Release 2>&1 | tee evidence/configure.log
+          cmake --build build-pilot --parallel 3 2>&1 | tee evidence/build.log
+          ctest --test-dir build-pilot -V 2>&1 | tee evidence/tests.log
+          pack=experiments/translation-engine/fixtures/smoke
+          build-pilot/lexora_translate "$pack" es pt-BR 'Yo leo el libro nuevo.' | tee evidence/es-pt.json
+          build-pilot/lexora_translate "$pack" pt-BR es 'Eu leio o livro novo.' | tee evidence/pt-es.json
+          set +e
+          build-pilot/lexora_translate "$pack" es pt-BR 'Yo compro el banco.' > evidence/ambiguous.json
+          status=$?
+          set -e
+          test "$status" -eq 3
+          python3 -c 'import json; assert json.load(open("evidence/ambiguous.json"))["reason"]=="unresolved_source_ambiguity"'
+          ls -l build-pilot/liblexora_linguistic.a build-pilot/lexora_translate > evidence/binary-sizes.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-a-${{ matrix.os }}
+          path: evidence/
+          retention-days: 14
+
+  frozen-baseline:
+    if: github.ref == 'refs/heads/pilot/iberian-deterministic'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-grammar-v4-independent-evaluation
+          run-id: 47303376564
+          github-token: ${{ github.token }}
+          path: frozen
+      - name: Evaluate all 4024 frozen Iberian rows twice
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/frozen
+          cmake -S experiments/translation-engine -B build-pilot -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-pilot --parallel 3
+          python3 experiments/translation-engine/tools/evaluate_frozen.py --historical frozen/human_review.csv --cli build-pilot/lexora_translate --pack experiments/translation-engine/fixtures/smoke --out evidence/frozen | tee evidence/frozen/evaluation.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-a-frozen-baseline
+          path: evidence/frozen/
+          retention-days: 14
+
+  android-arm64-cross:
+    if: github.ref == 'refs/heads/pilot/iberian-deterministic'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 ndk;26.3.11579264'
+      - name: Compile C ABI static library for Android API 24 arm64
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          NDK="$ANDROID_HOME/ndk/26.3.11579264"
+          test -f "$NDK/build/cmake/android.toolchain.cmake"
+          cmake -S experiments/translation-engine -B build-arm64 -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DLEXORA_PILOT_TOOLS=OFF -DCMAKE_BUILD_TYPE=Release 2>&1 | tee evidence/configure.log
+          cmake --build build-arm64 --parallel 3 2>&1 | tee evidence/build.log
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" --defined-only build-arm64/liblexora_linguistic.a > evidence/symbols.txt
+          grep ' T lexora_linguistic_translate$' evidence/symbols.txt
+          ls -l build-arm64/liblexora_linguistic.a > evidence/size.txt
+          cp build-arm64/liblexora_linguistic.a evidence/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-a-android-arm64
+          path: evidence/
+          retention-days: 14
+
+  ios-arm64-cross:
+    if: github.ref == 'refs/heads/pilot/iberian-deterministic'
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile unsigned C ABI static library for iOS arm64
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          cmake -S experiments/translation-engine -B build-arm64 -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY -DLEXORA_PILOT_TOOLS=OFF -DCMAKE_BUILD_TYPE=Release 2>&1 | tee evidence/configure.log
+          cmake --build build-arm64 --parallel 3 2>&1 | tee evidence/build.log
+          xcrun nm -gU build-arm64/liblexora_linguistic.a > evidence/symbols.txt
+          grep ' T _lexora_linguistic_translate$' evidence/symbols.txt
+          xcrun lipo -info build-arm64/liblexora_linguistic.a | tee evidence/architecture.txt
+          cp build-arm64/liblexora_linguistic.a evidence/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-a-ios-arm64
+          path: evidence/
+          retention-days: 14
+
+  stage-b-resource-and-evaluation:
+    if: github.ref == 'refs/heads/pilot/iberian-deterministic'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-grammar-v4-independent-evaluation
+          run-id: 47303376564
+          github-token: ${{ github.token }}
+          path: frozen
+      - name: Verify source blobs and compile identical research packs twice
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/pack evidence/stage-b
+          python3 experiments/translation-engine/tools/compile_iberian.py --download --cache "$RUNNER_TEMP/linguistic-source" --out evidence/pack | tee evidence/compiler.log
+          python3 experiments/translation-engine/tools/compile_iberian.py --cache "$RUNNER_TEMP/linguistic-source" --out "$RUNNER_TEMP/second-pack"
+          diff -r evidence/pack "$RUNNER_TEMP/second-pack"
+          (cd evidence/pack && sha256sum -c SHA256SUMS) | tee evidence/checksums.log
+          du -sh evidence/pack | tee evidence/size.log
+      - name: Build and run Stage A regression
+        run: |
+          set -euo pipefail
+          cmake -S experiments/translation-engine -B build-pilot -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-pilot --parallel 3 2>&1 | tee evidence/build.log
+          ctest --test-dir build-pilot -V 2>&1 | tee evidence/stage-a.log
+      - name: Run authored Stage B regressions
+        id: dev
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python3 experiments/translation-engine/tools/test_stage_b.py --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/stage-b/development.log
+      - name: Evaluate full frozen historical corpus
+        run: |
+          set -euo pipefail
+          python3 experiments/translation-engine/tools/evaluate_stage_b.py --historical frozen/human_review.csv --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/stage-b/evaluation.log
+      - name: Preserve failed development assertions as a failed job
+        if: steps.dev.outcome == 'failure'
+        run: exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-b-iberian-research-evidence
+          path: evidence/
+          retention-days: 14
+
+  stage-b-macos-pack:
+    if: github.ref == 'refs/heads/pilot/iberian-deterministic'
+    needs: stage-b-resource-and-evaluation
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage-b-iberian-research-evidence
+          path: linux-evidence
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-grammar-v4-independent-evaluation
+          run-id: 47303376564
+          github-token: ${{ github.token }}
+          path: frozen
+      - name: Exercise identical research resource pack and compare diagnostics
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/stage-b
+          (cd linux-evidence/pack && shasum -a 256 -c SHA256SUMS)
+          cmake -S experiments/translation-engine -B build-pilot -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-pilot --parallel 3
+          ctest --test-dir build-pilot -V | tee evidence/stage-a.log
+          python3 experiments/translation-engine/tools/test_stage_b.py --cli build-pilot/lexora_translate --pack linux-evidence/pack --out evidence/stage-b | tee evidence/development.log
+          python3 experiments/translation-engine/tools/evaluate_stage_b.py --historical frozen/human_review.csv --cli build-pilot/lexora_translate --pack linux-evidence/pack --out evidence/stage-b | tee evidence/evaluation.log
+          python3 - <<'PY'
+          import csv
+          from pathlib import Path
+          def read(p):
+              with Path(p).open(encoding='utf-8-sig',newline='') as f:
+                  rows=list(csv.DictReader(f))
+              for r in rows:r.pop('latency_ms')
+              return rows
+          a=read('linux-evidence/stage-b/native-results.csv')
+          b=read('evidence/stage-b/native-results.csv')
+          assert len(a)==len(b)==4024 and a==b
+          print('CROSS_HOST_DIAGNOSTICS 4024/4024 identical')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-b-macos-pack-evidence
+          path: evidence/
+          retention-days: 14

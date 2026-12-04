@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
@@ -37,7 +36,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,7 +84,6 @@ fun LexiconHeader(
     val taglineSize = reference?.value?.let { (it * 11f / 591f).coerceIn(8f, 11f) } ?: 8f
     val symbolSize = reference?.let { (it * (25f / 591f)).coerceIn(15.dp, 25.dp) } ?: 21.dp
     val gap = reference?.let { (it * (8f / 591f)).coerceIn(4.dp, 9.dp) } ?: 8.dp
-    var showDailyLetter by remember { mutableStateOf(false) }
 
     val iconTint = if (homeNight) Color(0xFFD0AD75) else if (isDark) DarkAccent.copy(alpha = 0.88f) else DeepForest.copy(alpha = 0.72f)
     val wordmarkColor = if (isDark) DarkForeground else BrandGreen
@@ -123,7 +120,7 @@ fun LexiconHeader(
         Spacer(Modifier.width(4.dp))
 
         Image(
-            painter = painterResource(markRes),
+            painter = rememberCountrysidePainter(markRes, crestWidth),
             contentDescription = null,
             modifier = Modifier
                 .size(width = crestWidth, height = crestHeight)
@@ -161,7 +158,7 @@ fun LexiconHeader(
                 .clip(CircleShape)
                 .iconButton(AccessibilityAudit.Descriptions.Bell)
                 .enforceTouchTarget()
-                .clickable(role = Role.Button) { showDailyLetter = true },
+                .clickable(role = Role.Button) { viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY, word = LexiconData.featuredWord()) },
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -196,7 +193,7 @@ fun LexiconHeader(
                 .clickable(role = Role.Button) { viewModel.setActiveTab(TabKey.MORE) },
         ) {
             Image(
-                painter = painterResource(avatarRes),
+                painter = rememberCountrysidePainter(avatarRes, avatarSize),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -204,37 +201,4 @@ fun LexiconHeader(
         }
     }
 
-    if (showDailyLetter) {
-        val word = LexiconData.featuredWord()
-        AlertDialog(
-            onDismissRequest = { showDailyLetter = false },
-            title = {
-                Text("A letter from Lexora", color = if (isDark) DarkForeground else DeepForest)
-            },
-            text = {
-                Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Your word for today",
-                        color = if (isDark) DarkAccent else BrandGreen,
-                    )
-                    Text(word.word, color = if (isDark) DarkForeground else DeepForest,
-                        style = LexiconTextStyles.BrandWordmark)
-                    Text(word.definitions.firstOrNull().orEmpty(),
-                        color = if (isDark) DarkForeground else DeepForest)
-                    Text("A quiet little discovery from the countryside library.",
-                        color = if (isDark) DarkForeground.copy(alpha = 0.7f) else DeepForest.copy(alpha = 0.7f))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDailyLetter = false
-                    viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY, word = word)
-                }) { Text("Explore the word") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDailyLetter = false }) { Text("Close") }
-            },
-            containerColor = if (isDark) DarkCard else CardSurface,
-        )
-    }
 }

@@ -1,10 +1,13 @@
 name: iOS Native Release Compile
 on:
   workflow_dispatch:
+  push:
+    branches: ['phase1/controlled-validation']
 permissions:
   contents: read
 jobs:
   build:
+    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]') && !contains(github.event.head_commit.message, '[bn-transfer-only]')"
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
@@ -21,6 +24,7 @@ jobs:
             obj="native/cpp/build-ios-sim/$(basename "${src%.cpp}").o"
             xcrun --sdk iphonesimulator clang++ -target "${ARCH}-apple-ios16.0-simulator" -isysroot "$SDK" -std=c++17 -O2 -fPIC ${def} -I native/cpp/include -c "$src" -o "$obj"
           done
+          xcrun --sdk iphonesimulator clang -target "${ARCH}-apple-ios16.0-simulator" -isysroot "$SDK" -std=c99 -O2 -fPIC -DUTF8PROC_STATIC -c native/cpp/third_party/utf8proc/utf8proc.c -o native/cpp/build-ios-sim/utf8proc.o
           xcrun --sdk iphonesimulator libtool -static -o native/ios/Lexicon/Engine/lib/liblexicon-engine.a native/cpp/build-ios-sim/*.o
           cp -r native/cpp/include/lexicon native/ios/Lexicon/Engine/lib/
       - name: Compile native SwiftUI Release (unsigned simulator validation)
@@ -28,3 +32,698 @@ jobs:
         run: |
           ARCH="$(uname -m)"
           xcodebuild -project Lexicon.xcodeproj -scheme Lexicon -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -configuration Release -derivedDataPath "${RUNNER_TEMP}/DerivedData" ARCHS="$ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" OTHER_LDFLAGS='$(inherited) -llexicon-engine -lsqlite3 -lc++ -L$(SRCROOT)/Lexicon/Engine/lib' HEADER_SEARCH_PATHS='$(inherited) $(SRCROOT)/Lexicon $(SRCROOT)/Lexicon/Engine $(SRCROOT)/Lexicon/Engine/lib $(SRCROOT)/../cpp/include' build
+
+  android-phase1:
+    permissions:
+      contents: read
+      actions: read
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]') && !contains(github.event.head_commit.message, '[bn-transfer-only]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0 ndk;26.3.11579264 cmake;3.22.1'
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-etl-key-contract
+          run-id: 47200186302
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/real-catalog
+      - name: Prepare real catalogue instrumentation assets
+        run: python3 experiments/phase1/prepare_mobile_catalog.py --catalog "$RUNNER_TEMP/real-catalog/catalog" --out native/android/app/src/androidTest/assets/phase1_catalog
+      - name: Build and run existing unit tests
+        working-directory: native/android
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest --no-daemon --stacktrace
+      - name: Allow emulator acceleration
+        run: |
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
+      - name: Run controlled intent and existing navigation instrumentation suites
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          target: google_apis
+          emulator-options: -no-snapshot -no-window -gpu swangle -feature -Vulkan -noaudio -no-boot-anim -memory 2048 -cores 2
+          disable-animations: true
+          script: bash experiments/phase1/android_emulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-android-tests
+          path: |
+            native/android/app/build/test-results/
+            native/android/app/build/outputs/androidTest-results/
+            native/android/app/build/reports/tests/
+            phase1-evidence/android/
+          retention-days: 7
+
+  corpus-phase1:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[no-corpus]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]') && !contains(github.event.head_commit.message, '[bn-transfer-only]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r native/etl/scripts/requirements.txt
+      - name: Existing ETL contract regressions
+        run: python -m unittest discover -s native/etl/scripts -p 'test_*.py' -v
+      - name: Actual source reservoir sample and ETL
+        run: |
+          mkdir -p phase1-evidence/corpus
+          { uname -a; lscpu; free -m; df -h; python --version; } > phase1-evidence/corpus/environment.txt
+          python experiments/phase1/corpus_probe.py --out phase1-evidence/corpus --raw "${RUNNER_TEMP}/enwiktionary.jsonl.gz"
+      - name: Compare actual native catalog with existing C++ loader
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libsqlite3-dev cmake g++
+          cmake -S native/cpp -B "$RUNNER_TEMP/phase1-corpus-cpp" -DBUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/phase1-corpus-cpp" --parallel 3
+          g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/catalog_contract_probe.cpp "$RUNNER_TEMP/phase1-corpus-cpp/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/catalog-probe"
+          set -o pipefail
+          "$RUNNER_TEMP/catalog-probe" phase1-evidence/corpus/native_catalog | tee phase1-evidence/corpus/cpp-catalog-contract.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-real-corpus-evidence
+          path: phase1-evidence/corpus/
+          retention-days: 7
+  cpp-phase1:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]') && !contains(github.event.head_commit.message, '[bn-transfer-only]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record CI environment
+        run: |
+          mkdir -p phase1-evidence/cpp
+          { uname -a; lscpu; free -m; df -h; g++ --version; } > phase1-evidence/cpp/environment.txt
+      - name: Run existing C++ benchmarks and tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y cmake g++ libsqlite3-dev libgtest-dev
+          cmake -S native/cpp -B native/cpp/build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON -DTARGET_ANDROID=OFF -DTARGET_IOS=OFF
+          cmake --build native/cpp/build --parallel 3
+          set -o pipefail
+          LEXICON_PERF_LEVEL=1 LEXICON_PERF_LOG="$PWD/phase1-evidence/cpp/perf.jsonl" ctest --test-dir native/cpp/build -V --output-on-failure | tee phase1-evidence/cpp/ctest.log
+      - name: Unicode 15.1 normalization conformance
+        if: always()
+        run: |
+          curl -fsSL --retry 3 https://www.unicode.org/Public/15.1.0/ucd/NormalizationTest.txt -o phase1-evidence/cpp/NormalizationTest.txt
+          cc -std=c99 -O2 -DUTF8PROC_STATIC -c native/cpp/third_party/utf8proc/utf8proc.c -o "${RUNNER_TEMP}/utf8proc.o"
+          g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/unicode_probe.cpp native/cpp/src/unicode.cpp "${RUNNER_TEMP}/utf8proc.o" -o "${RUNNER_TEMP}/unicode-probe"
+          set -o pipefail
+          "${RUNNER_TEMP}/unicode-probe" phase1-evidence/cpp/NormalizationTest.txt | tee phase1-evidence/cpp/normalization.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-cpp-benchmark-and-unicode
+          path: phase1-evidence/cpp/
+          retention-days: 7
+
+  translation-phase1:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]') && !contains(github.event.head_commit.message, '[bn-transfer-only]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Reproducible four-direction rule translation
+        run: python experiments/phase1/rule_translation.py --out phase1-evidence/translation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-rule-translation-and-human-review
+          path: phase1-evidence/translation/
+          retention-days: 7
+
+  extensions-phase1:
+    permissions:
+      contents: read
+      actions: read
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && !contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[corpus-only]') && !contains(github.event.head_commit.message, '[contract-only]') && !contains(github.event.head_commit.message, '[holdout-only]') && !contains(github.event.head_commit.message, '[grammar-only]') && !contains(github.event.head_commit.message, '[keys-only]') && !contains(github.event.head_commit.message, '[iberian-only]') && !contains(github.event.head_commit.message, '[deep-audit-only]') && !contains(github.event.head_commit.message, '[bn-transfer-only]')
+    runs-on: macos-15-intel
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Capture macOS runner details
+        run: |
+          mkdir -p phase1-evidence/ios-extensions
+          { sw_vers; uname -a; xcodebuild -version; sysctl -n hw.memsize; xcrun simctl list devices available; } > phase1-evidence/ios-extensions/environment.txt
+      - name: Build C++ engine for iOS simulator
+        run: |
+          SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          ARCH="$(uname -m)"
+          mkdir -p native/cpp/build-ios-sim native/ios/Lexicon/Engine/lib
+          for src in native/cpp/src/*.cpp; do
+            def=""
+            if [ "$(basename "$src")" = "hash_table.cpp" ]; then def="-DLEXICON_UNICODE_EXTERNAL"; fi
+            obj="native/cpp/build-ios-sim/$(basename "${src%.cpp}").o"
+            xcrun --sdk iphonesimulator clang++ -target "${ARCH}-apple-ios16.0-simulator" -isysroot "$SDK" -std=c++17 -O2 -fPIC ${def} -I native/cpp/include -c "$src" -o "$obj"
+          done
+          xcrun --sdk iphonesimulator clang -target "${ARCH}-apple-ios16.0-simulator" -isysroot "$SDK" -std=c99 -O2 -fPIC -DUTF8PROC_STATIC -c native/cpp/third_party/utf8proc/utf8proc.c -o native/cpp/build-ios-sim/utf8proc.o
+          xcrun --sdk iphonesimulator libtool -static -o native/ios/Lexicon/Engine/lib/liblexicon-engine.a native/cpp/build-ios-sim/*.o
+          cp -r native/cpp/include/lexicon native/ios/Lexicon/Engine/lib/
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-etl-key-contract
+          run-id: 47200186302
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/real-catalog
+      - name: Prepare real catalogue XCTest resources
+        run: python3 experiments/phase1/prepare_mobile_catalog.py --catalog "$RUNNER_TEMP/real-catalog/catalog" --out experiments/phase1/ios/phase1_catalog
+      - name: Generate isolated extension project
+        working-directory: experiments/phase1/ios
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate --spec project.yml
+      - name: Compile unsigned Action Share and Keyboard extensions
+        working-directory: experiments/phase1/ios
+        run: |
+          set -o pipefail
+          xcodebuild -project LexoraPhase1.xcodeproj -scheme Phase1Host -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -configuration Debug -derivedDataPath "${RUNNER_TEMP}/Phase1Extensions" ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tee "$GITHUB_WORKSPACE/phase1-evidence/ios-extensions/build.log"
+          find "${RUNNER_TEMP}/Phase1Extensions/Build/Products" -name '*.appex' -print | tee "$GITHUB_WORKSPACE/phase1-evidence/ios-extensions/extension-bundles.txt"
+          for ext in Phase1Action Phase1Share Phase1Keyboard; do test -d "${RUNNER_TEMP}/Phase1Extensions/Build/Products/Debug-iphonesimulator/Phase1Host.app/PlugIns/$ext.appex"; done
+      - name: Execute shared C ABI simulator tests
+        working-directory: experiments/phase1/ios
+        run: |
+          SIM=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for devices in json.load(sys.stdin)["devices"].values() for d in devices if d["name"].startswith("iPhone")))')
+          set -o pipefail
+          xcodebuild -project LexoraPhase1.xcodeproj -scheme Phase1Host -sdk iphonesimulator -destination "id=$SIM" -configuration Debug -derivedDataPath "${RUNNER_TEMP}/Phase1Extensions" ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -resultBundlePath "$GITHUB_WORKSPACE/phase1-evidence/ios-extensions/tests.xcresult" test | tee "$GITHUB_WORKSPACE/phase1-evidence/ios-extensions/test.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-ios-extension-evidence
+          path: phase1-evidence/ios-extensions/
+          retention-days: 7
+
+  catalog-contract-reference:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && contains(github.event.head_commit.message, '[contract-only]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-real-corpus-evidence
+          run-id: 47151670405
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/first-corpus
+      - name: Stage and validate real partial catalog
+        run: |
+          python -m pip install -r native/etl/scripts/requirements.txt
+          mkdir -p phase1-evidence/contract
+          PYTHONPATH=native/etl/scripts python - <<'PY'
+          import os, json
+          from pathlib import Path
+          from stage_native_packs import build_catalog
+          from package_native_catalog import validate_catalog
+          catalog=Path('phase1-evidence/contract/catalog')
+          report=build_catalog(Path(os.environ['RUNNER_TEMP'])/'first-corpus'/'packs',catalog,allow_partial=True)
+          validate_catalog(catalog,allow_development=True)
+          try:
+              validate_catalog(catalog)
+          except ValueError as exc:
+              print('Production rejection:',exc)
+          else:
+              raise RuntimeError('Partial catalog accepted for production')
+          print(json.dumps(report,ensure_ascii=False))
+          PY
+      - name: Check actual C++ loader and ICU conformance reference
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libsqlite3-dev cmake g++ libicu-dev
+          cmake -S native/cpp -B "$RUNNER_TEMP/phase1-corpus-cpp" -DBUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/phase1-corpus-cpp" --parallel 3
+          g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/catalog_contract_probe.cpp "$RUNNER_TEMP/phase1-corpus-cpp/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/catalog-probe"
+          set -o pipefail
+          "$RUNNER_TEMP/catalog-probe" phase1-evidence/contract/catalog | tee phase1-evidence/contract/cpp-catalog-contract.json
+          g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/catalog_integration.cpp "$RUNNER_TEMP/phase1-corpus-cpp/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/catalog-integration"
+          { uname -a; lscpu; free -m; g++ --version; } > phase1-evidence/contract/environment.txt
+          /usr/bin/time -v "$RUNNER_TEMP/catalog-integration" phase1-evidence/contract/catalog 2>&1 | tee phase1-evidence/contract/catalog-integration.log
+          curl -fsSL --retry 3 https://www.unicode.org/Public/15.0.0/ucd/NormalizationTest.txt -o "$RUNNER_TEMP/NormalizationTest.txt"
+          g++ -std=c++17 -O2 experiments/phase1/icu_reference_probe.cpp $(pkg-config --cflags --libs icu-uc) -o "$RUNNER_TEMP/icu-probe"
+          "$RUNNER_TEMP/icu-probe" "$RUNNER_TEMP/NormalizationTest.txt" | tee phase1-evidence/contract/icu-reference.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-catalog-contract-and-icu-reference
+          path: phase1-evidence/contract/
+          retention-days: 7
+
+  translation-independent-reference:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && contains(github.event.head_commit.message, '[holdout-only]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Independent public human reference evaluation
+        run: |
+          mkdir -p phase1-evidence/independent-reference
+          curl -fL --retry 2 --max-time 300 https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz -o "$RUNNER_TEMP/flores200.tar.gz"
+          python experiments/phase1/independent_translation_probe.py --archive "$RUNNER_TEMP/flores200.tar.gz" --out phase1-evidence/independent-reference
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-independent-reference-and-review
+          path: phase1-evidence/independent-reference/
+          retention-days: 7
+
+  translation-expanded-grammar:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && (contains(github.event.head_commit.message, '[grammar-only]') || contains(github.event.head_commit.message, '[full-validation]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Obtain independent reference corpora and offline rule comparator
+        run: |
+          mkdir -p phase1-evidence/grammar
+          curl -fL --retry 2 --max-time 300 https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz -o "$RUNNER_TEMP/flores200.tar.gz"
+          sudo apt-get update -qq
+          if sudo apt-get install -y apertium apertium-es-pt; then
+            dpkg-query -W apertium apertium-es-pt > phase1-evidence/grammar/apertium-versions.txt
+          else
+            echo "Apertium comparator unavailable" | tee phase1-evidence/grammar/apertium-versions.txt
+          fi
+          for pair in bn-en es-pt; do
+            if curl -fL --retry 1 --max-time 120 "https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/$pair.txt.zip" -o "$RUNNER_TEMP/$pair.zip"; then
+              sha256sum "$RUNNER_TEMP/$pair.zip" >> phase1-evidence/grammar/tatoeba-checksums.txt
+            else
+              rm -f "$RUNNER_TEMP/$pair.zip"
+              echo "Tatoeba $pair unavailable" >> phase1-evidence/grammar/tatoeba-checksums.txt
+            fi
+          done
+      - name: Evaluate v1 and v2 on fixed and independent data
+        run: |
+          args=()
+          if command -v apertium >/dev/null; then args+=(--apertium); fi
+          if test -s "$RUNNER_TEMP/bn-en.zip"; then args+=(--tatoeba-bn-en "$RUNNER_TEMP/bn-en.zip"); fi
+          if test -s "$RUNNER_TEMP/es-pt.zip"; then args+=(--tatoeba-es-pt "$RUNNER_TEMP/es-pt.zip"); fi
+          python experiments/phase1/translation_metrics.py
+          python experiments/phase1/translation_v4_eval.py --flores "$RUNNER_TEMP/flores200.tar.gz" --out phase1-evidence/grammar "${args[@]}"
+          python experiments/phase1/prepare_blind_review.py --results phase1-evidence/grammar/human_review.csv --out phase1-evidence/grammar/blinded
+          bash -n experiments/phase1/physical_android_preflight.sh
+          python -m py_compile experiments/phase1/score_blind_review.py
+          python experiments/phase1/test_review_contract.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-grammar-v4-independent-evaluation
+          path: phase1-evidence/grammar/
+          retention-days: 7
+
+  phase1-cache-quality:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && (contains(github.event.head_commit.message, '[cache-quality]') || contains(github.event.head_commit.message, '[full-validation]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: c2aefae803970acdef349b26d1cde6203375005e
+          path: phase1-baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-catalog-contract-and-icu-reference
+          run-id: 47161458332
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/real-catalog
+      - name: Compare identical real-catalogue workloads
+        run: |
+          set -o pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y libsqlite3-dev cmake g++ libgtest-dev
+          mkdir -p phase1-evidence/cache-quality
+          { uname -a; lscpu; free -m; g++ --version; } > phase1-evidence/cache-quality/environment.txt
+          for variant in baseline candidate; do
+            src=native/cpp
+            if [ "$variant" = baseline ]; then src=phase1-baseline/native/cpp; fi
+            cmake -S "$src" -B "$RUNNER_TEMP/$variant" -DBUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
+            cmake --build "$RUNNER_TEMP/$variant" --parallel 3
+            g++ -std=c++17 -O2 -I "$src/include" experiments/phase1/catalog_cache_bench.cpp "$RUNNER_TEMP/$variant/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/bench-$variant"
+          done
+          for variant in baseline candidate candidate baseline; do
+            /usr/bin/time -v "$RUNNER_TEMP/bench-$variant" "$RUNNER_TEMP/real-catalog/catalog" 2>&1 | tee -a "phase1-evidence/cache-quality/$variant.log"
+          done
+          g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/catalog_integration.cpp "$RUNNER_TEMP/candidate/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/integration"
+          "$RUNNER_TEMP/integration" "$RUNNER_TEMP/real-catalog/catalog" | tee phase1-evidence/cache-quality/integration.log
+      - name: Audit five-language structural quality
+        if: always()
+        run: python3 experiments/phase1/catalog_quality_audit.py --catalog "$RUNNER_TEMP/real-catalog/catalog" --out phase1-evidence/cache-quality/quality
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-cache-quality-evidence
+          path: phase1-evidence/cache-quality/
+          retention-days: 7
+
+  phase1-etl-key-contract:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && (contains(github.event.head_commit.message, '[keys-only]') || contains(github.event.head_commit.message, '[full-validation]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-real-corpus-evidence
+          run-id: 47151670405
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/source-sample
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-etl-key-contract
+          run-id: 47196052237
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/baseline
+      - name: Run original ETL tests and rebuild frozen sample
+        run: |
+          set -o pipefail
+          mkdir -p phase1-evidence/key-contract
+          python -m pip install -r native/etl/scripts/requirements.txt
+          python -m unittest discover -s native/etl/scripts -p 'test_*.py' -v 2>&1 | tee phase1-evidence/key-contract/etl-tests.log
+          python experiments/phase1/rebuild_key_contract.py --sample-root "$RUNNER_TEMP/source-sample" --baseline "$RUNNER_TEMP/baseline/catalog" --out phase1-evidence/key-contract
+      - name: Verify all ETL keys using production C++ implementation
+        run: |
+          set -o pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y libsqlite3-dev cmake g++
+          cmake -S native/cpp -B "$RUNNER_TEMP/keys-cpp" -DBUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/keys-cpp" --parallel 3
+          g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/key_contract_probe.cpp "$RUNNER_TEMP/keys-cpp/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/key-probe"
+          "$RUNNER_TEMP/key-probe" phase1-evidence/key-contract/catalog/lexicon.sqlite | tee phase1-evidence/key-contract/cpp-keys.log
+          g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/catalog_integration.cpp "$RUNNER_TEMP/keys-cpp/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/integration"
+          "$RUNNER_TEMP/integration" phase1-evidence/key-contract/catalog | tee phase1-evidence/key-contract/integration.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-etl-key-contract
+          path: phase1-evidence/key-contract/
+          retention-days: 7
+
+  phase1-iberian-candidate:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && (contains(github.event.head_commit.message, '[iberian-only]') || contains(github.event.head_commit.message, '[full-validation]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install isolated offline rule engine and capture licensing metadata
+        run: |
+          set -o pipefail
+          mkdir -p phase1-evidence/iberian
+          sudo apt-get update -qq
+          sudo apt-get install -y apertium apertium-es-pt
+          dpkg-query -W apertium apertium-es-pt lttoolbox > phase1-evidence/iberian/versions.txt
+          apertium -l > phase1-evidence/iberian/modes.txt
+          cp /usr/share/doc/apertium/copyright phase1-evidence/iberian/apertium-copyright.txt
+          cp /usr/share/doc/apertium-es-pt/copyright phase1-evidence/iberian/apertium-es-pt-copyright.txt
+          apt-cache search apertium | grep -Ei 'bengali|bangla|apertium-bn|apertium-ben' > phase1-evidence/iberian/bengali-package-search.txt || true
+          python experiments/phase1/apertium_candidate.py | tee phase1-evidence/iberian/self-test.log
+      - name: Evaluate independent frozen corpora
+        run: |
+          curl -fL --retry 2 --max-time 300 https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz -o "$RUNNER_TEMP/flores200.tar.gz"
+          curl -fL --retry 2 --max-time 180 https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/es-pt.txt.zip -o "$RUNNER_TEMP/es-pt.zip"
+          echo 'b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6  '"$RUNNER_TEMP/flores200.tar.gz" | sha256sum -c -
+          echo '950667536f2cb54f9e2e916eb9e7526f33af14bdecea4f269a9147a35128c3b2  '"$RUNNER_TEMP/es-pt.zip" | sha256sum -c -
+          python experiments/phase1/translation_metrics.py
+          python experiments/phase1/apertium_candidate_eval.py --flores "$RUNNER_TEMP/flores200.tar.gz" --short "$RUNNER_TEMP/es-pt.zip" --out phase1-evidence/iberian
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-offline-iberian-candidate
+          path: phase1-evidence/iberian/
+          retention-days: 7
+
+  phase1-stress:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && contains(github.event.head_commit.message, '[stress]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-etl-key-contract
+          run-id: 47200186302
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/real-catalog
+      - name: Official Unicode case folding and sanitized actual-catalogue stress
+        run: |
+          set -o pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y libsqlite3-dev cmake g++
+          mkdir -p phase1-evidence/stress
+          { uname -a; lscpu; free -m; g++ --version; } > phase1-evidence/stress/environment.txt
+          dbdir="$RUNNER_TEMP/real-catalog/catalog"
+          python3 experiments/phase1/prepare_invalid_catalogs.py --catalog "$dbdir" --out "$RUNNER_TEMP/invalid-catalogs"
+          sha256sum "$dbdir/lexicon.sqlite" > phase1-evidence/stress/before.sha256
+          chmod 444 "$dbdir/lexicon.sqlite"
+          chmod 555 "$dbdir"
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          cmake -S native/cpp -B "$RUNNER_TEMP/sanitized" -DBUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="$flags" -DCMAKE_C_FLAGS="$flags"
+          cmake --build "$RUNNER_TEMP/sanitized" --parallel 3
+          g++ -std=c++17 -O1 $flags -I native/cpp/include experiments/phase1/catalog_stress.cpp "$RUNNER_TEMP/sanitized/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/catalog-stress"
+          g++ -std=c++17 -O1 $flags -I native/cpp/include experiments/phase1/casefold_conformance.cpp "$RUNNER_TEMP/sanitized/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/casefold"
+          curl -fsSL --retry 3 https://www.unicode.org/Public/15.1.0/ucd/CaseFolding.txt -o phase1-evidence/stress/CaseFolding.txt
+          export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1
+          export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
+          "$RUNNER_TEMP/casefold" phase1-evidence/stress/CaseFolding.txt 2>&1 | tee phase1-evidence/stress/casefold.log
+          "$RUNNER_TEMP/catalog-stress" "$dbdir" "$RUNNER_TEMP/invalid-catalogs/"* 2>&1 | tee phase1-evidence/stress/catalog-stress.log
+          sha256sum -c phase1-evidence/stress/before.sha256 | tee phase1-evidence/stress/read-only-hash.log
+          test ! -e "$dbdir/lexicon.sqlite-wal" && test ! -e "$dbdir/lexicon.sqlite-journal"
+          chmod 755 "$dbdir"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-stress-evidence
+          path: phase1-evidence/stress/
+          retention-days: 7
+
+  phase1-deep-corpus-audit:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && (contains(github.event.head_commit.message, '[deep-audit-only]') || contains(github.event.head_commit.message, '[full-validation]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-real-corpus-evidence
+          run-id: 47151670405
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/frozen-source
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-etl-key-contract
+          run-id: 47200186302
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/real-catalog
+      - name: Audit real corpus and collision identities
+        run: |
+          set -o pipefail
+          mkdir -p phase1-evidence/deep-audit
+          python -m pip install -r native/etl/scripts/requirements.txt
+          python -m unittest discover -s native/etl/scripts -p 'test_*.py' -v 2>&1 | tee phase1-evidence/deep-audit/etl-regression.log
+          python experiments/phase1/audit_arabic_and_accents.py --source "$RUNNER_TEMP/frozen-source" --catalog "$RUNNER_TEMP/real-catalog/catalog" --out phase1-evidence/deep-audit
+          sudo apt-get update -qq
+          sudo apt-get install -y libsqlite3-dev cmake g++
+          cmake -S native/cpp -B "$RUNNER_TEMP/audit-cpp" -DBUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/audit-cpp" --parallel 3
+          g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/accent_identity_probe.cpp "$RUNNER_TEMP/audit-cpp/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/accent-probe"
+          "$RUNNER_TEMP/accent-probe" "$RUNNER_TEMP/real-catalog/catalog" | tee phase1-evidence/deep-audit/accent-identity.log
+          g++ -std=c++17 -O2 -I native/cpp/include experiments/phase1/catalog_integration.cpp "$RUNNER_TEMP/audit-cpp/liblexicon-engine.a" -lsqlite3 -pthread -o "$RUNNER_TEMP/integration"
+          "$RUNNER_TEMP/integration" "$RUNNER_TEMP/real-catalog/catalog" | tee phase1-evidence/deep-audit/integration.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-deep-corpus-audit
+          path: phase1-evidence/deep-audit/
+          retention-days: 14
+
+  phase1-ios-tail-attribution:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && (contains(github.event.head_commit.message, '[deep-audit-only]') || contains(github.event.head_commit.message, '[full-validation]'))
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 92049b55cc964a1c70a44cd748e34c5ff6cc0eb1
+          path: phase1-baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-etl-key-contract
+          run-id: 47200186302
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/real-catalog
+      - name: Compare paired simulator engine revisions using identical test and database
+        run: |
+          set -euo pipefail
+          mkdir -p phase1-evidence/ios-tail native/ios/Lexicon/Engine/lib
+          { sw_vers; uname -a; xcodebuild -version; sysctl -n hw.memsize; xcrun simctl list devices available; } > phase1-evidence/ios-tail/environment.txt
+          SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          ARCH="$(uname -m)"
+          for variant in baseline candidate; do
+            src=native/cpp
+            if [ "$variant" = baseline ]; then src=phase1-baseline/native/cpp; fi
+            objdir="$RUNNER_TEMP/objects-$variant"
+            mkdir -p "$objdir"
+            for file in "$src"/src/*.cpp; do
+              def=""
+              if [ "$(basename "$file")" = hash_table.cpp ]; then def="-DLEXICON_UNICODE_EXTERNAL"; fi
+              xcrun --sdk iphonesimulator clang++ -target "$ARCH-apple-ios16.0-simulator" -isysroot "$SDK" -std=c++17 -O2 -fPIC $def -I "$src/include" -c "$file" -o "$objdir/$(basename "${file%.cpp}").o"
+            done
+            xcrun --sdk iphonesimulator clang -target "$ARCH-apple-ios16.0-simulator" -isysroot "$SDK" -std=c99 -O2 -fPIC -DUTF8PROC_STATIC -c "$src/third_party/utf8proc/utf8proc.c" -o "$objdir/utf8proc.o"
+            xcrun --sdk iphonesimulator libtool -static -o "$RUNNER_TEMP/$variant.a" "$objdir"/*.o
+          done
+          python3 experiments/phase1/prepare_mobile_catalog.py --catalog "$RUNNER_TEMP/real-catalog/catalog" --out experiments/phase1/ios/phase1_catalog
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cd experiments/phase1/ios
+          xcodegen generate --spec project.yml
+          SIM=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$SIM" || true
+          xcrun simctl bootstatus "$SIM" -b
+          for variant in baseline candidate; do
+            cp "$RUNNER_TEMP/$variant.a" ../../../native/ios/Lexicon/Engine/lib/liblexicon-engine.a
+            xcodebuild -project LexoraPhase1.xcodeproj -scheme Phase1Host -sdk iphonesimulator -destination "id=$SIM" -configuration Debug -derivedDataPath "$RUNNER_TEMP/tail-$variant" ARCHS="$ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -parallel-testing-enabled NO -only-testing:Phase1EngineTests/EngineTests/testLookupLatencyAttribution test | tee "$GITHUB_WORKSPACE/phase1-evidence/ios-tail/$variant.log"
+          done
+          cd "$GITHUB_WORKSPACE"
+          python3 experiments/phase1/summarize_ios_latency.py --out phase1-evidence/ios-tail/summary.json phase1-evidence/ios-tail/baseline.log phase1-evidence/ios-tail/candidate.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-ios-tail-attribution
+          path: phase1-evidence/ios-tail/
+          retention-days: 14
+
+  phase1-bengali-morphology:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && (contains(github.event.head_commit.message, '[grammar-only]') || contains(github.event.head_commit.message, '[full-validation]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: apertium/apertium-bn-en
+          ref: f61cc8e19daf538a74736880308a7957604878dc
+          path: bengali-upstream
+          persist-credentials: false
+      - name: Build only pinned finite-state analyzers
+        run: |
+          set -o pipefail
+          mkdir -p phase1-evidence/bengali-fst
+          sudo apt-get update -qq
+          sudo apt-get install -y lttoolbox lttoolbox-dev apertium
+          dpkg-query -W lttoolbox lttoolbox-dev apertium > phase1-evidence/bengali-fst/tool-versions.txt
+          git -C bengali-upstream rev-parse HEAD > phase1-evidence/bengali-fst/upstream.txt
+          cp bengali-upstream/COPYING phase1-evidence/bengali-fst/upstream-COPYING.txt
+          cp bengali-upstream/modes.xml phase1-evidence/bengali-fst/upstream-modes.xml
+          for lang in bn en; do
+            lt-comp lr "bengali-upstream/apertium-bn-en.$lang.dix" "$RUNNER_TEMP/$lang.automorf.bin" 2>&1 | tee "phase1-evidence/bengali-fst/$lang-build.log"
+          done
+      - name: Independent morphology coverage
+        run: |
+          curl -fL --retry 2 --max-time 300 https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz -o "$RUNNER_TEMP/flores200.tar.gz"
+          curl -fL --retry 2 --max-time 180 https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/bn-en.txt.zip -o "$RUNNER_TEMP/bn-en.zip"
+          python experiments/phase1/bengali_fst_probe.py --fst "$RUNNER_TEMP" --flores "$RUNNER_TEMP/flores200.tar.gz" --short "$RUNNER_TEMP/bn-en.zip" --out phase1-evidence/bengali-fst
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-bengali-morphology-reference
+          path: phase1-evidence/bengali-fst/
+          retention-days: 14
+
+  phase1-bengali-unambiguous-transfer:
+    if: github.ref == 'refs/heads/phase1/controlled-validation' && (contains(github.event.head_commit.message, '[bn-transfer-only]') || contains(github.event.head_commit.message, '[full-validation]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: apertium/apertium-bn-en
+          ref: f61cc8e19daf538a74736880308a7957604878dc
+          path: bengali-upstream
+          persist-credentials: false
+      - name: Compile deterministic morphology and structural transfer only
+        run: |
+          set -euo pipefail
+          mkdir -p phase1-evidence/bengali-transfer "$RUNNER_TEMP/bn-fst"
+          sudo apt-get update -qq
+          sudo apt-get install -y lttoolbox lttoolbox-dev apertium apertium-dev
+          dpkg-query -W lttoolbox lttoolbox-dev apertium apertium-dev > phase1-evidence/bengali-transfer/tool-versions.txt
+          cp bengali-upstream/COPYING phase1-evidence/bengali-transfer/upstream-COPYING.txt
+          for direction in bn-en en-bn; do
+            src="${direction%-*}"; tgt="${direction#*-}"
+            lt-comp lr "bengali-upstream/apertium-bn-en.$src.dix" "$RUNNER_TEMP/bn-fst/$direction.automorf.bin"
+            lt-comp rl "bengali-upstream/apertium-bn-en.$tgt.dix" "$RUNNER_TEMP/bn-fst/$direction.autogen.bin"
+            orientation=lr
+            if [ "$direction" = en-bn ]; then orientation=rl; fi
+            lt-comp "$orientation" bengali-upstream/apertium-bn-en.bn-en.dix "$RUNNER_TEMP/bn-fst/$direction.autobil.bin"
+            for stage in t1x t2x t3x; do
+              apertium-preprocess-transfer "bengali-upstream/apertium-bn-en.$direction.$stage" "$RUNNER_TEMP/bn-fst/$direction.$stage.bin"
+            done
+          done
+      - name: Evaluate independent corpus with explicit ambiguity abstention
+        run: |
+          set -o pipefail
+          curl -fL --retry 2 --max-time 300 https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz -o "$RUNNER_TEMP/flores200.tar.gz"
+          curl -fL --retry 2 --max-time 180 https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/bn-en.txt.zip -o "$RUNNER_TEMP/bn-en.zip"
+          echo 'b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6  '"$RUNNER_TEMP/flores200.tar.gz" | sha256sum -c -
+          echo 'b0381a89d194ef915aa8c02d41251dd4c6cf3f83a79bd1be6b56138aba11452f  '"$RUNNER_TEMP/bn-en.zip" | sha256sum -c -
+          python experiments/phase1/test_transfer_diagnostics.py
+          python experiments/phase1/bengali_unambiguous_transfer.py --fst "$RUNNER_TEMP/bn-fst" --upstream bengali-upstream --flores "$RUNNER_TEMP/flores200.tar.gz" --short "$RUNNER_TEMP/bn-en.zip" --out phase1-evidence/bengali-transfer | tee phase1-evidence/bengali-transfer/evaluation.log
+          python experiments/phase1/audit_bengali_transfer_stages.py --traces phase1-evidence/bengali-transfer/stage-traces.jsonl --fst "$RUNNER_TEMP/bn-fst" --upstream bengali-upstream --out phase1-evidence/bengali-transfer
+          python experiments/phase1/bengali_pretranslated_candidate.py --traces phase1-evidence/bengali-transfer/stage-traces.jsonl --bilingual phase1-evidence/bengali-transfer/bilingual-details.jsonl --outputs phase1-evidence/bengali-transfer/outputs.csv --fst "$RUNNER_TEMP/bn-fst" --upstream bengali-upstream --out phase1-evidence/bengali-transfer/pretranslated
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-bengali-unambiguous-transfer
+          path: phase1-evidence/bengali-transfer/
+          retention-days: 14

@@ -19,9 +19,18 @@ struct CollectionsHubScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    @State private var query: String = ""
-    @State private var filter: String = "All"
-    @State private var showAllRecent = false
+    private var query: String {
+        get { vm.browse.collectionQuery }
+        nonmutating set { vm.browse.collectionQuery = newValue }
+    }
+    private var filter: String {
+        get { vm.collectionFilter }
+        nonmutating set { vm.collectionFilter = newValue }
+    }
+    private var showAllRecent: Bool {
+        get { vm.browse.collectionShowAll }
+        nonmutating set { vm.browse.collectionShowAll = newValue }
+    }
     @State private var showCategoryPicker = false
     private var isDark: Bool { scheme == .dark }
 
@@ -34,19 +43,25 @@ struct CollectionsHubScreen: View {
                     title: "Collections",
                     subtitle: "Save, organize and revisit your favorite words.",
                     illustrationBase: "ill-hero-cottage",
-                    onHistoryClick: { vm.navigate(to: .searchDiscovery) },
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 140,
+                    onBack: vm.routeHistory.isEmpty ? nil : { vm.navigateBack() },
                     bottomContent: { AnyView(
                         CountrysideSearchPill(
-                            text: $query,
+                            text: Binding(get: { query }, set: { query = $0 }),
                             placeholder: "Search in your collections...",
                             showFilter: true,
-                            onFilterClick: { showCategoryPicker = true }
+                            onFilterClick: { showCategoryPicker.toggle() }
                         )
                         .padding(.horizontal, 16)
                     ) }
                 )
+                if showCategoryPicker {
+                    InlineLibraryFilter(title:"Collection filter",options:["All","Favorites","Bookmarks"],selected:filter,
+                        onChoose:{ option in filter = option; showCategoryPicker = false },onClose:{ showCategoryPicker = false })
+                        .padding(.horizontal,16)
+                }
 
                 CountrysideFilterPills(
                     items: [
@@ -73,10 +88,10 @@ struct CollectionsHubScreen: View {
                     )
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 260 : 165), spacing: 8)], spacing: 8) {
                         collectionQuadCard(title: "Favorites", count: "\(vm.favoriteWordIds.count) words", icon: "heart", art: "ill-col-favorites", p: p) {
-                            filter = "Favorites"
+                            vm.openChild(ChildPage(kind: .collection, key: "Favorites"))
                         }
                         collectionQuadCard(title: "Bookmarks", count: "\(vm.savedWordIds.count) words", icon: "bookmark", art: "ill-col-bookmarks", p: p) {
-                            filter = "Bookmarks"
+                            vm.openChild(ChildPage(kind: .collection, key: "Bookmarks"))
                         }
                         collectionQuadCard(title: "My Notes", count: "\(vm.notes.count) notes", icon: "doc.text", art: "ill-col-notes", p: p) {
                             vm.navigate(to: .myNotes)
@@ -93,7 +108,7 @@ struct CollectionsHubScreen: View {
                     BotanicalSectionTitle(
                         title: "Recently Added",
                         actionLabel: showAllRecent ? "Show less" : "View all",
-                        onAction: { showAllRecent.toggle() }
+                        onAction: { showAllRecent = !showAllRecent }
                     )
                     let ids = filter == "Favorites" ? vm.favoriteWordIds
                         : filter == "Bookmarks" ? vm.savedWordIds
@@ -104,12 +119,12 @@ struct CollectionsHubScreen: View {
                     let recents: [(String, String)] = ids.enumerated().map { index, id in
                         (id, thumbs[index % thumbs.count])
                     }.filter { pair in
-                        guard let entry = LexiconData.getWordById(pair.0) else { return false }
+                        guard let entry = vm.resolveWord(pair.0) else { return false }
                         return query.isEmpty || entry.word.localizedCaseInsensitiveContains(query)
                     }
                     VStack(spacing: 7) {
                         ForEach(showAllRecent || !query.isEmpty || filter != "All" ? recents : Array(recents.prefix(3)), id: \.0) { (id, thumb) in
-                            if let entry = LexiconData.getWordById(id),
+                            if let entry = vm.resolveWord(id),
                                query.isEmpty || entry.word.localizedCaseInsensitiveContains(query) {
                                 let fav = vm.isFavorite(entry.id)
                                 HStack(spacing: 10) {
@@ -162,13 +177,7 @@ struct CollectionsHubScreen: View {
             }
             .padding(.bottom, 16)
         }
-        .confirmationDialog("Collection filter", isPresented: $showCategoryPicker, titleVisibility: .visible) {
-            ForEach(["All", "Favorites", "Bookmarks"], id: \.self) { option in
-                Button(filter == option ? "✓ " + option : option) { filter = option }
-            }
-            Button("Cancel", role: .cancel) {}
-        }
-        .onAppear { filter = vm.collectionFilter }
+
     }
 
     private func collectionQuadCard(title: String, count: String, icon: String, art: String, p: LexiconPalette, action: @escaping () -> Void) -> some View {
@@ -247,13 +256,19 @@ struct MyNotesScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    @State private var query: String = ""
-    @State private var selectedCat: String = "All"
-    @State private var showAllNotes = false
+    private var query: String {
+        get { vm.browse.notesQuery }
+        nonmutating set { vm.browse.notesQuery = newValue }
+    }
+    private var selectedCat: String {
+        get { vm.browse.notesCategory }
+        nonmutating set { vm.browse.notesCategory = newValue }
+    }
+    private var showAllNotes: Bool {
+        get { vm.browse.notesShowAll }
+        nonmutating set { vm.browse.notesShowAll = newValue }
+    }
     @State private var showCategoryPicker = false
-    @State private var editingNote: NoteItem? = nil
-    @State private var editorTitle = ""
-    @State private var editorBody = ""
     private var isDark: Bool { scheme == .dark }
 
     private func noteScene(_ category: NoteCategory) -> String {
@@ -283,17 +298,23 @@ struct MyNotesScreen: View {
                     title: "Notes",
                     subtitle: "Capture thoughts, meanings and your language journey.",
                     illustrationBase: "ill-hero-notes",
-                    onHistoryClick: { vm.navigate(to: .searchDiscovery) },
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 142,
+                    onBack: vm.routeHistory.isEmpty ? nil : { vm.navigateBack() },
                     bottomContent: { AnyView(
                         CountrysideSearchPill(
-                            text: $query, placeholder: "Search your notes...", showFilter: true,
-                            onFilterClick: { showCategoryPicker = true }
+                            text: Binding(get: { query }, set: { query = $0 }), placeholder: "Search your notes...", showFilter: true,
+                            onFilterClick: { showCategoryPicker.toggle() }
                         )
                             .padding(.horizontal, 16)
                     ) }
                 )
+                if showCategoryPicker {
+                    InlineLibraryFilter(title:"Note category",options:["All","Personal","Word Notes","Study","Ideas"],selected:selectedCat,
+                        onChoose:{ option in selectedCat = option; showCategoryPicker = false },onClose:{ showCategoryPicker = false })
+                        .padding(.horizontal,16)
+                }
 
                 CountrysideFilterPills(
                     items: [
@@ -311,8 +332,8 @@ struct MyNotesScreen: View {
                     BotanicalSectionTitle(
                         title: "My Notes",
                         sprigAfterTitle: true,
-                        actionLabel: showAllNotes ? "Show less" : "View all",
-                        onAction: { selectedCat = "All"; query = ""; showAllNotes.toggle() }
+                        actionLabel: query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && selectedCat == "All" ? (showAllNotes ? "Show less" : "View all") : nil,
+                        onAction: { showAllNotes = !showAllNotes }
                     )
                     CountrysideEditorialGrid(accessibleMinCardWidth: 260) {
                         if filtered.isEmpty {
@@ -321,7 +342,7 @@ struct MyNotesScreen: View {
                                 .foregroundStyle(p.mutedForeground)
                                 .padding(12)
                         }
-                        ForEach(showAllNotes ? filtered : Array(filtered.prefix(4))) { note in
+                        ForEach(showAllNotes || !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || selectedCat != "All" ? filtered : Array(filtered.prefix(4))) { note in
                             GeometryReader { card in
                                 ZStack(alignment: .bottomTrailing) {
                                 CountrysidePainting(name: countrysideImageName(note.illustration ?? "ill-note-flowers", isDark: isDark, scene: noteScene(note.category)),
@@ -341,9 +362,8 @@ struct MyNotesScreen: View {
                                         Spacer()
                                         Menu {
                                             Button("Edit note") {
-                                                editorTitle = note.title
-                                                editorBody = note.body
-                                                editingNote = note
+                                                vm.openChild(ChildPage(kind: .note, key: note.id))
+                                                vm.openChild(ChildPage(kind: .noteEditor, key: note.id))
                                             }
                                             Button(note.bookmarked ? "Remove bookmark" : "Bookmark note") {
                                                 vm.toggleNoteBookmark(note.id)
@@ -397,11 +417,8 @@ struct MyNotesScreen: View {
                             .background(isDark ? p.card : Color(hex: "FFF8EA").opacity(0.17))
                             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(p.border, lineWidth: 1))
-                            .onTapGesture {
-                                editorTitle = note.title
-                                editorBody = note.body
-                                editingNote = note
-                            }
+                            .onTapGesture { vm.openChild(ChildPage(kind: .note, key: note.id)) }
+                            .accessibilityAction(named: Text("Read note")) { vm.openChild(ChildPage(kind: .note, key: note.id)) }
                         }
                     }
                     .padding(.horizontal, 16)
@@ -428,12 +445,7 @@ struct MyNotesScreen: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: dynamicTypeSize.isAccessibilitySize ? 2 : 4), spacing: 7) {
                         ForEach(starters, id: \.0) { s in
                             Button {
-                                editorTitle = "New \(s.0)"
-                                editorBody = ""
-                                editingNote = NoteItem(
-                                    id: "__new_note__", category: s.2,
-                                    title: editorTitle, body: "", dateLabel: ""
-                                )
+                                vm.openChild(ChildPage(kind: .newNote, key: s.2.rawValue))
                             } label: {
                                 VStack(spacing: 4) {
                                     Image(systemName: s.1)
@@ -464,47 +476,8 @@ struct MyNotesScreen: View {
             }
             .padding(.bottom, 16)
         }
-        .confirmationDialog("Note category", isPresented: $showCategoryPicker, titleVisibility: .visible) {
-            ForEach(["All", "Personal", "Word Notes", "Study", "Ideas"], id: \.self) { option in
-                Button(selectedCat == option ? "✓ " + option : option) { selectedCat = option }
-            }
-            Button("Cancel", role: .cancel) {}
-        }
-        .sheet(item: $editingNote) { note in
-            NavigationStack {
-                Form {
-                    TextField("Title", text: $editorTitle)
-                    TextEditor(text: $editorBody)
-                        .frame(minHeight: 180)
-                    if note.id != "__new_note__" {
-                        Button("Delete Note", role: .destructive) {
-                            vm.deleteNote(note.id)
-                            editingNote = nil
-                        }
-                    }
-                }
-                .font(.lexiconLong(15))
-                .scrollContentBackground(.hidden)
-                .background(lexiconPalette(scheme).card)
-                .navigationTitle(note.id == "__new_note__" ? "Create note" : "Edit note")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { editingNote = nil }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") {
-                            if note.id == "__new_note__" {
-                                vm.addNote(category: note.category, title: editorTitle, body: editorBody)
-                            } else {
-                                vm.updateNote(note.id, title: editorTitle, body: editorBody)
-                            }
-                            editingNote = nil
-                        }.disabled(editorTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
-            }
-            .presentationDragIndicator(.visible)
-        }
+
+
     }
 }
 
@@ -515,18 +488,20 @@ struct StudyListsScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    @State private var query: String = ""
-    @State private var practicingList: StudyListItem? = nil
-    @State private var answerRevealed = false
-    @State private var showCreateList = false
+    private var query: String {
+        get { vm.browse.studyQuery }
+        nonmutating set { vm.browse.studyQuery = newValue }
+    }
     @State private var showStudyFilter = false
-    @State private var showAllLists = false
-    @State private var readingList: StudyListItem? = nil
+    private var showAllLists: Bool {
+        get { vm.browse.studyShowAll }
+        nonmutating set { vm.browse.studyShowAll = newValue }
+    }
     @State private var pageWidth: CGFloat = 390
-    @State private var studyFilter = "All lists"
-    @State private var newListTitle = ""
-    @State private var newListWords = ""
-    @State private var listError = false
+    private var studyFilter: String {
+        get { vm.browse.studyFilter }
+        nonmutating set { vm.browse.studyFilter = newValue }
+    }
     private var isDark: Bool { scheme == .dark }
 
     var body: some View {
@@ -550,19 +525,25 @@ struct StudyListsScreen: View {
                     title: "Study List",
                     subtitle: "Learn, practice and grow one word at a time.",
                     illustrationBase: "ill-hero-cottage",
-                    onHistoryClick: { vm.navigate(to: .searchDiscovery) },
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 140,
+                    onBack: vm.routeHistory.isEmpty ? nil : { vm.navigateBack() },
                     bottomContent: { AnyView(
                         CountrysideSearchPill(
-                            text: $query,
+                            text: Binding(get: { query }, set: { query = $0 }),
                             placeholder: "Search your study lists...",
                             showFilter: true,
-                            onFilterClick: { showStudyFilter = true }
+                            onFilterClick: { showStudyFilter.toggle() }
                         )
                         .padding(.horizontal, 16)
                     ) }
                 )
+                if showStudyFilter {
+                    InlineLibraryFilter(title:"Study lists",options:["All lists","In progress","Completed"],selected:studyFilter,
+                        onChoose:{ option in studyFilter = option; showStudyFilter = false },onClose:{ showStudyFilter = false })
+                        .padding(.horizontal,16)
+                }
 
                 // 4 Stat Cards
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: dynamicTypeSize >= .xxLarge || pageWidth < 302 ? 2 : 4), spacing: 7) {
@@ -583,10 +564,12 @@ struct StudyListsScreen: View {
                         }
                         Spacer()
                         Button {
-                            practicingList = vm.studyLists.first(where: {
+                            if let list = vm.studyLists.first(where: {
                                 !$0.wordIds.isEmpty && $0.completedWords < $0.wordIds.count
-                            })
-                            answerRevealed = false
+                            }) {
+                                vm.openChild(ChildPage(kind: .studyList, key: list.id))
+                                vm.openChild(ChildPage(kind: .practice, key: list.id))
+                            }
                         } label: {
                             HStack(spacing: 4) {
                                 Text("View details").font(.lexiconBody(11))
@@ -651,8 +634,8 @@ struct StudyListsScreen: View {
                 VStack(spacing: 8) {
                     BotanicalSectionTitle(
                         title: "Your Study Lists",
-                        actionLabel: showAllLists ? "Show less" : "View all",
-                        onAction: { query = ""; studyFilter = "All lists"; showAllLists.toggle() }
+                        actionLabel: query.isEmpty && studyFilter == "All lists" ? (showAllLists ? "Show less" : "View all") : nil,
+                        onAction: { showAllLists = !showAllLists }
                     )
                     VStack(spacing: 7) {
                         if visibleLists.isEmpty {
@@ -671,7 +654,7 @@ struct StudyListsScreen: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
 
                                 Button {
-                                    readingList = sl
+                                    vm.openChild(ChildPage(kind: .studyList, key: sl.id))
                                 } label: {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(sl.title)
@@ -689,7 +672,7 @@ struct StudyListsScreen: View {
 
                                 if !narrow { studyProgress(sl.percentComplete, p: p).frame(width: min(112, max(52, (pageWidth - 32) * 0.23))) }
 
-                                Button { practicingList = sl; answerRevealed = false } label: {
+                                Button { vm.openChild(ChildPage(kind: .studyList, key: sl.id)); vm.openChild(ChildPage(kind: .practice, key: sl.id)) } label: {
                                     Image(systemName: "play.fill")
                                         .font(.system(size: 10))
                                         .foregroundStyle(isDark ? LexiconColors.backgroundDark : .white)
@@ -703,9 +686,12 @@ struct StudyListsScreen: View {
                                 .accessibilityLabel("Practice \(sl.title)")
 
                                 Menu {
-                                    Button("Reset progress") { vm.resetStudyList(sl.id) }
+                                    Button("Manage progress") { vm.openChild(ChildPage(kind: .studyList, key: sl.id)) }
                                     if sl.id.hasPrefix("sl_custom_") {
-                                        Button("Delete list", role: .destructive) { vm.deleteStudyList(sl.id) }
+                                        Button("Edit or delete list") {
+                                            vm.openChild(ChildPage(kind: .studyList, key: sl.id))
+                                            vm.openChild(ChildPage(kind: .editStudyList, key: sl.id))
+                                        }
                                     }
                                 } label: {
                                     Image(systemName: "ellipsis")
@@ -731,7 +717,7 @@ struct StudyListsScreen: View {
                     illustrationBase: "ill-banner-bridge"
                 )
                 .padding(.horizontal, 16)
-                Button { listError = false; showCreateList = true } label: {
+                Button { vm.openChild(ChildPage(kind: .newStudyList)) } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "plus").foregroundStyle(p.highlight)
                         Text("New study list").font(.lexiconDisplay(16)).foregroundStyle(p.foreground)
@@ -749,106 +735,15 @@ struct StudyListsScreen: View {
                     .onChange(of: geo.size.width) { pageWidth = $0 }
             }
         }
-        .sheet(item: $readingList) { list in
-            readingListSheet(list)
-                .presentationDragIndicator(.visible)
-        }
-        .confirmationDialog("Study lists", isPresented: $showStudyFilter, titleVisibility: .visible) {
-            ForEach(["All lists", "In progress", "Completed"], id: \.self) { option in
-                Button(studyFilter == option ? "✓ " + option : option) { studyFilter = option }
+        .task {
+            while !Task.isCancelled {
+                vm.refreshStudyDay()
+                do { try await Task.sleep(nanoseconds: 30_000_000_000) }
+                catch { break }
             }
-            Button("Cancel", role: .cancel) {}
-        }
-        .sheet(item: $practicingList) { list in
-            reviewSheet(list)
-                .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $showCreateList) {
-            NavigationStack {
-                Form {
-                    Section {
-                        TextField("List name", text: $newListTitle)
-                        TextField("Words, separated by commas", text: $newListWords, axis: .vertical)
-                            .lineLimit(2...4)
-                        Text("Leave words blank to use bookmarks. Only known offline words are added.")
-                            .font(.lexiconBody(12))
-                            .foregroundStyle(lexiconPalette(scheme).mutedForeground)
-                        if listError {
-                            Text("No matching words found. Try Serendipity or Wanderlust.")
-                                .font(.lexiconBody(12)).foregroundStyle(.red)
-                        }
-                    } header: { Text("Your vocabulary notebook") }
-                }
-                .navigationTitle("New study list")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { showCreateList = false }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Create") {
-                            if vm.createStudyList(title: newListTitle, words: newListWords) {
-                                showCreateList = false
-                                newListTitle = ""
-                                newListWords = ""
-                                query = ""
-                                studyFilter = "All lists"
-                                showAllLists = true
-                            } else {
-                                listError = true
-                            }
-                        }
-                        .disabled(newListTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
-            }
-            .presentationDragIndicator(.visible)
         }
 
-    }
 
-    private func readingListSheet(_ list: StudyListItem) -> some View {
-        let p = lexiconPalette(scheme)
-        let current = vm.studyLists.first(where: { $0.id == list.id }) ?? list
-        return NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Image(countrysideImageName(current.thumbnail, isDark: isDark, scene: studyScene(current.thumbnail)))
-                        .resizable().scaledToFit().frame(height: 122)
-                        .frame(maxWidth: .infinity).accessibilityHidden(true)
-                    Text(current.title).font(.lexiconDisplay(27)).foregroundStyle(p.foreground)
-                    Text("\(current.completedWords) of \(current.totalWords) words studied")
-                        .font(.lexiconLong(14)).foregroundStyle(p.mutedForeground)
-                    studyProgress(current.percentComplete, p: p)
-                    ForEach(Array(current.wordIds.enumerated()), id: \.offset) { index, id in
-                        if let entry = LexiconData.getWordById(id) {
-                            Button {
-                                readingList = nil
-                                vm.openWord(entry)
-                            } label: {
-                                HStack(spacing: 10) {
-                                    Image(systemName: index < current.completedWords ? "checkmark.circle" : "book")
-                                        .foregroundStyle(p.highlight)
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(entry.word).font(.lexiconDisplay(16)).foregroundStyle(p.foreground)
-                                        Text(entry.phonetic).font(.lexiconLong(12)).foregroundStyle(p.mutedForeground)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "chevron.right").foregroundStyle(p.primary)
-                                }.padding(12).background(p.card, in: RoundedRectangle(cornerRadius: 12))
-                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
-                            }.buttonStyle(.plain)
-                        }
-                    }
-                }.padding(18)
-            }.background(p.card)
-                .navigationTitle("Study notebook")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { readingList = nil }
-                    }
-                }
-        }
     }
 
     private func studyScene(_ name: String) -> String? {
@@ -869,64 +764,6 @@ struct StudyListsScreen: View {
                     .frame(width: geo.size.width * CGFloat(min(100, max(0, percent))) / 100)
             }
         }.frame(height: 5).accessibilityHidden(true)
-    }
-
-    private func reviewSheet(_ list: StudyListItem) -> some View {
-        let p = lexiconPalette(scheme)
-        let current = vm.studyLists.first(where: { $0.id == list.id }) ?? list
-        let nextId = current.wordIds.dropFirst(current.completedWords).first
-        let entry = nextId.flatMap { LexiconData.getWordById($0) }
-        return NavigationStack {
-            VStack(alignment: .leading, spacing: 18) {
-                if let entry {
-                    Text(entry.word)
-                        .font(.lexiconDisplay(30))
-                        .foregroundStyle(p.foreground)
-                    Text(entry.phonetic)
-                        .font(.lexiconBody(16))
-                        .foregroundStyle(p.mutedForeground)
-                    if answerRevealed {
-                        Text(entry.definitions.first ?? "")
-                            .font(.lexiconLong(18))
-                            .foregroundStyle(p.foreground)
-                        if let example = entry.examples.first {
-                            Text(example)
-                                .font(.lexiconLong(15).italic())
-                                .foregroundStyle(p.mutedForeground)
-                        }
-                    } else {
-                        Text("Recall the meaning, then reveal the answer.")
-                            .font(.lexiconBody(16))
-                            .foregroundStyle(p.mutedForeground)
-                    }
-                } else {
-                    Text("All available words reviewed. Beautiful work!")
-                        .font(.lexiconDisplay(20))
-                        .foregroundStyle(p.foreground)
-                }
-                Spacer()
-                Button(entry == nil ? "Done" : answerRevealed ? "Mark learned" : "Reveal meaning") {
-                    guard entry != nil else { practicingList = nil; return }
-                    if !answerRevealed {
-                        answerRevealed = true
-                    } else {
-                        vm.advanceStudyList(current.id)
-                        answerRevealed = false
-                        if current.completedWords + 1 >= current.wordIds.count { practicingList = nil }
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(p.primary)
-            }
-            .padding(24)
-                .navigationTitle(current.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { practicingList = nil; answerRevealed = false }
-                }
-            }
-        }
     }
 
     private func statTile(_ icon: String, _ num: String, _ label: String, p: LexiconPalette) -> some View {
@@ -958,17 +795,19 @@ struct QuickTemplatesScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    @State private var query: String = ""
-    @State private var filter: String = "All"
-    @State private var showAllTemplates = false
+    private var query: String {
+        get { vm.browse.templateQuery }
+        nonmutating set { vm.browse.templateQuery = newValue }
+    }
+    private var filter: String {
+        get { vm.browse.templateFilter }
+        nonmutating set { vm.browse.templateFilter = newValue }
+    }
+    private var showAllTemplates: Bool {
+        get { vm.browse.templateShowAll }
+        nonmutating set { vm.browse.templateShowAll = newValue }
+    }
     @State private var showCategoryPicker = false
-    @State private var showCreateTemplate = false
-    @State private var templateForNote: VocabTemplate? = nil
-    @State private var templateNoteTitle = ""
-    @State private var templateNoteBody = ""
-    @State private var newTemplateTitle = ""
-    @State private var newTemplateDescription = ""
-    @State private var newTemplateCategory: TemplateCategory = .learning
     private var isDark: Bool { scheme == .dark }
 
     private func templateScene(_ name: String) -> String? {
@@ -994,17 +833,23 @@ struct QuickTemplatesScreen: View {
                     title: "Quick Templates",
                     subtitle: "Start with a template, or create your own.",
                     illustrationBase: "ill-hero-cottage",
-                    onHistoryClick: { vm.navigate(to: .searchDiscovery) },
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 140,
+                    onBack: vm.routeHistory.isEmpty ? nil : { vm.navigateBack() },
                     bottomContent: { AnyView(
                         CountrysideSearchPill(
-                            text: $query, placeholder: "Search templates...", showFilter: true,
-                            onFilterClick: { showCategoryPicker = true }
+                            text: Binding(get: { query }, set: { query = $0 }), placeholder: "Search templates...", showFilter: true,
+                            onFilterClick: { showCategoryPicker.toggle() }
                         )
                             .padding(.horizontal, 16)
                     ) }
                 )
+                if showCategoryPicker {
+                    InlineLibraryFilter(title:"Template category",options:["All","Learning","Writing","Exam","Daily Life"],selected:filter,
+                        onChoose:{ option in filter = option; showCategoryPicker = false },onClose:{ showCategoryPicker = false })
+                        .padding(.horizontal,16)
+                }
 
                 CountrysideFilterPills(
                     items: [
@@ -1021,8 +866,8 @@ struct QuickTemplatesScreen: View {
                 VStack(spacing: 8) {
                     BotanicalSectionTitle(
                         title: "Popular Templates",
-                        actionLabel: showAllTemplates ? "Show less" : "View all",
-                        onAction: { filter = "All"; query = ""; showAllTemplates.toggle() }
+                        actionLabel: query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && filter == "All" ? (showAllTemplates ? "Show less" : "View all") : nil,
+                        onAction: { showAllTemplates = !showAllTemplates }
                     )
                     CountrysideEditorialGrid(accessibleMinCardWidth: 270) {
                         if filtered.isEmpty {
@@ -1031,7 +876,7 @@ struct QuickTemplatesScreen: View {
                                 .foregroundStyle(p.mutedForeground)
                                 .padding(12)
                         }
-                        ForEach(showAllTemplates ? filtered : Array(filtered.prefix(4))) { tpl in
+                        ForEach(showAllTemplates || !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || filter != "All" ? filtered : Array(filtered.prefix(4))) { tpl in
                             VStack(spacing: 0) {
                                 ZStack(alignment: .topTrailing) {
                                     // Full watercolor aspect, never a fixed-height
@@ -1057,10 +902,7 @@ struct QuickTemplatesScreen: View {
 
                                 Rectangle().fill(p.border).frame(height: 1)
                                 Button {
-                                    templateNoteTitle = tpl.title
-                                    templateNoteBody = tpl.sampleWords.isEmpty
-                                        ? tpl.subtitle : tpl.sampleWords.joined(separator: ", ")
-                                    templateForNote = tpl
+                                    vm.openChild(ChildPage(kind: .template, key: tpl.id))
                                 } label: {
                                     HStack {
                                         VStack(alignment: .leading, spacing: 2) {
@@ -1100,10 +942,10 @@ struct QuickTemplatesScreen: View {
                     BotanicalSectionTitle(
                         title: "Create Your Own",
                         actionLabel: "View all",
-                        onAction: { showCreateTemplate = true }
+                        onAction: { vm.openChild(ChildPage(kind: .newTemplate)) }
                     )
                     Button {
-                        showCreateTemplate = true
+                        vm.openChild(ChildPage(kind: .newTemplate))
                     } label: {
                         ZStack(alignment: .trailing) {
                             Image(countrysideImageName("ill-note-flowers", isDark: isDark, scene: "template-create"))
@@ -1146,81 +988,8 @@ struct QuickTemplatesScreen: View {
             }
             .padding(.bottom, 16)
         }
-        .confirmationDialog("Template category", isPresented: $showCategoryPicker, titleVisibility: .visible) {
-            ForEach(["All", "Learning", "Writing", "Exam", "Daily Life"], id: \.self) { option in
-                Button(filter == option ? "✓ " + option : option) { filter = option }
-            }
-            Button("Cancel", role: .cancel) {}
-        }
-        .sheet(isPresented: $showCreateTemplate) {
-            NavigationStack {
-                Form {
-                    TextField("Template name", text: $newTemplateTitle)
-                    TextField("Description", text: $newTemplateDescription, axis: .vertical)
-                    Picker("Category", selection: $newTemplateCategory) {
-                        ForEach(TemplateCategory.allCases, id: \.self) { cat in
-                            Text(cat.rawValue).tag(cat)
-                        }
-                    }
-                }
-                .font(.lexiconLong(15))
-                .scrollContentBackground(.hidden)
-                .background(lexiconPalette(scheme).card)
-                .navigationTitle("New template")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { showCreateTemplate = false }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Create") {
-                            vm.createCustomTemplate(title: newTemplateTitle, subtitle: newTemplateDescription, category: newTemplateCategory)
-                            newTemplateTitle = ""
-                            newTemplateDescription = ""
-                            filter = "All"
-                            query = ""
-                            showCreateTemplate = false
-                        }
-                        .disabled(newTemplateTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
-            }
-            .presentationDragIndicator(.visible)
-        }
-        .sheet(item: $templateForNote) { tpl in
-            NavigationStack {
-                Form {
-                    Text(tpl.subtitle)
-                        .foregroundStyle(lexiconPalette(scheme).mutedForeground)
-                    TextField("Note title", text: $templateNoteTitle)
-                    TextEditor(text: $templateNoteBody)
-                        .frame(minHeight: 180)
-                }
-                .font(.lexiconLong(15))
-                .scrollContentBackground(.hidden)
-                .background(lexiconPalette(scheme).card)
-                .navigationTitle("Write from template")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { templateForNote = nil }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save note") {
-                            let category: NoteCategory
-                            switch tpl.category {
-                            case .learning, .exam: category = .study
-                            case .writing: category = .wordNote
-                            case .dailyLife: category = .personal
-                            }
-                            vm.addNote(category: category, title: templateNoteTitle, body: templateNoteBody)
-                            templateForNote = nil
-                            vm.navigate(to: .myNotes)
-                        }
-                        .disabled(templateNoteTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
-            }
-            .presentationDragIndicator(.visible)
-        }
+
+
     }
 }
 
@@ -1230,12 +999,14 @@ struct SearchDiscoveryScreen: View {
     @EnvironmentObject private var theme: LexiconThemeState
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var selectedSearchFilter:String?
+    @State private var optionQuery=""
 
-    @State private var draft: String = ""
+    private var isDark: Bool { scheme == .dark }
 
     var body: some View {
         let p = lexiconPalette(scheme)
-        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = vm.discoveryDraft.trimmingCharacters(in: .whitespacesAndNewlines)
 
         ScrollView {
             VStack(spacing: 11) {
@@ -1243,12 +1014,13 @@ struct SearchDiscoveryScreen: View {
                     title: "Search",
                     subtitle: "Find any word, explore its meaning, and discover more.",
                     illustrationBase: "ill-hero-cottage",
-                    onHistoryClick: { vm.navigate(to: .dictionaryHome) },
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 140,
+                    onBack: vm.routeHistory.isEmpty ? nil : { vm.navigateBack() },
                     bottomContent: { AnyView(
                         CountrysideSearchPill(
-                            text: $draft,
+                            text: $vm.discoveryDraft,
                             placeholder: "Search for a word...",
                             onSubmit: { if !trimmed.isEmpty { vm.submitSearch(trimmed) } },
                             showMicOnly: true
@@ -1329,7 +1101,7 @@ struct SearchDiscoveryScreen: View {
                             }
                             ForEach(Array(idioms.enumerated()), id: \.element.id) { idx, ip in
                                 if idx > 0 { Rectangle().fill(p.border).frame(height: 1) }
-                                Button { vm.submitSearch(ip.phrase) } label: {
+                                Button { vm.openChild(ChildPage(kind: .idiom, key: ip.id)) } label: {
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text("\(ip.phrase) (\(ip.kind))").font(.lexiconDisplay(14)).foregroundStyle(p.foreground)
                                         Text(ip.meaning).font(.lexiconBody(11)).foregroundStyle(p.mutedForeground)
@@ -1406,6 +1178,18 @@ struct SearchDiscoveryScreen: View {
                         filterTile("chart.bar", "Difficulty", vm.filterDifficulty, key: "difficulty", p: p)
                         filterTile("star", "Sort By", vm.filterSort, key: "sort", p: p)
                     }.padding(.horizontal, 16)
+                    if let key=selectedSearchFilter {
+                        let info:[String:(String,String)]=["language":("Language",vm.filterLanguage),"pos":("Part of Speech",vm.filterPos),"difficulty":("Difficulty",vm.filterDifficulty),"sort":("Sort By",vm.filterSort)]
+                        if let (title,value)=info[key]{
+                            let options=vm.searchFilterOptions(key)
+                            if options.count>12{
+                                TextField("Find "+title.lowercased(),text:$optionQuery).textFieldStyle(.roundedBorder).padding(.horizontal,16)
+                            }
+                            InlineLibraryFilter(title:title,options:options.filter{optionQuery.isEmpty || $0.localizedCaseInsensitiveContains(optionQuery)},selected:value,onChoose:{option in
+                                vm.selectSearchFilter(key,value:option);selectedSearchFilter=nil
+                            },onClose:{selectedSearchFilter=nil}).padding(.horizontal,16)
+                        }
+                    }
                 }
 
                 CountrysideQuoteBanner(
@@ -1420,18 +1204,9 @@ struct SearchDiscoveryScreen: View {
     }
 
     private func filterTile(_ icon: String, _ title: String, _ value: String, key: String, p: LexiconPalette) -> some View {
-        Menu {
-            ForEach(vm.searchFilterOptions(key), id: \.self) { option in
-                Button {
-                    vm.selectSearchFilter(key, value: option)
-                } label: {
-                    if option == value {
-                        Label(option, systemImage: "checkmark")
-                    } else {
-                        Text(option)
-                    }
-                }
-            }
+        Button {
+            selectedSearchFilter=selectedSearchFilter==key ? nil : key
+            optionQuery=""
         } label: {
             VStack(spacing: 3) {
                 Image(systemName: icon)
@@ -1453,5 +1228,35 @@ struct SearchDiscoveryScreen: View {
             .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(p.border, lineWidth: 1))
         }
         .buttonStyle(.plain)
+    }
+}
+
+
+private struct InlineLibraryFilter: View {
+    @Environment(\.colorScheme) private var scheme
+    let title:String
+    let options:[String]
+    let selected:String
+    let onChoose:(String)->Void
+    let onClose:()->Void
+    var body:some View {
+        let p=lexiconPalette(scheme)
+        VStack(alignment:.leading,spacing:6) {
+            Text(title).font(.lexiconDisplay(20)).accessibilityAddTraits(.isHeader)
+            if options.isEmpty { Text("No matching options.").font(.lexiconLong(15)) }
+            ForEach(options,id:\.self){ option in
+                Button{onChoose(option)} label:{
+                    HStack(spacing:10){
+                        Image(systemName:selected==option ? "largecircle.fill.circle" : "circle").accessibilityHidden(true)
+                        Text(option).font(.lexiconBody(15))
+                        Spacer(minLength:0)
+                    }.frame(minHeight:44).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                .accessibilityAddTraits(selected==option ? .isSelected : [])
+            }
+            Button("Close filters",action:onClose).buttonStyle(.bordered)
+        }.padding(12).frame(maxWidth:.infinity,alignment:.leading).foregroundStyle(p.foreground)
+            .background(p.card,in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
     }
 }

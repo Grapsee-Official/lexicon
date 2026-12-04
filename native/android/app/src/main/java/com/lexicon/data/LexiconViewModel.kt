@@ -2,7 +2,16 @@ package com.lexicon.data
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.lexicon.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
 import com.lexicon.engine.EngineWordEntry
 import com.lexicon.engine.LexiconEngine
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,19 +33,33 @@ data class ReadingContext(
     val categoryId: String,
     val collectionFilter: String,
     val expanded: Boolean,
+    val scope: String,
+    val language: String,
+    val partOfSpeech: String,
+    val difficulty: String,
+    val sort: String,
+    val childPage: ChildPage?,
+    val tab: TabKey,
+    val draft: String,
+    val browse: BrowseState,
+    val pageId: String,
 )
 
 data class LexiconUiState(
     val activeTab: TabKey = TabKey.HOME,
     val route: ScreenRoute = ScreenRoute.HOME,
+    val pageId: String = java.util.UUID.randomUUID().toString(),
     val routeHistory: List<ScreenRoute> = emptyList(),
     val readingHistory: List<ReadingContext> = emptyList(),
+    val childPage: ChildPage? = null,
+    val browse: BrowseState = BrowseState(),
     val selectedWord: WordEntry? = null,
     val detailWord: WordEntry = LexiconData.serendipityEntry,
     val detailExpanded36: Boolean = false,
     val searchOpen: Boolean = false,
     val menuOpen: Boolean = false,
     val searchQuery: String = "serendipity",
+    val discoveryDraft: String = "",
     val collectionFilter: String = "All",
     val selectedCategoryId: String = "vocabulary",
     val searchScopeTab: String = "All",
@@ -46,10 +69,14 @@ data class LexiconUiState(
     val filterSort: String = "Relevance",
     val savedWordIds: List<String> = listOf("serendipity", "ethereal", "tranquility"),
     val favoriteWordIds: List<String> = listOf("serendipity", "solitude", "wanderlust", "eloquence"),
-    val recentSearches: List<String> = listOf("serendipity", "tranquility", "eloquence", "nostalgia", "wanderlust"),
+    val recentSearches: List<String> = emptyList(),
+    val recentSearchDates: Map<String,Long> = emptyMap(),
+    val recordsSearchHistory: Boolean = true,
+    val recordsViewedHistory: Boolean = true,
     val popularSearches: List<String> = listOf("serendipity", "eloquence", "nostalgia", "tranquility", "wanderlust"),
     val bookmarkedArticleIds: Set<String> = emptySet(),
-    val recentlyViewedIds: List<String> = listOf("ephemeral", "wanderlust", "serendipity", "limerence", "ethereal"),
+    val recentlyViewedIds: List<String> = emptyList(),
+    val recentlyViewedDates: Map<String,Long> = emptyMap(),
     val notes: List<NoteItem> = LexiconData.defaultNotes,
     val studyLists: List<StudyListItem> = LexiconData.defaultStudyLists,
     val templates: List<VocabTemplate> = LexiconData.defaultTemplates,
@@ -58,9 +85,21 @@ data class LexiconUiState(
     val dayStreak: Int = 0,
     val wordBuilderOpen: Boolean = false,
     val isOfflinePackReady: Boolean = true,
+    val catalogInfo: CatalogInfo? = null,
+    val catalogLoading: Boolean = false,
+    val importedCatalogPresent: Boolean = false,
+    val catalogAcquisitionStatus: String = "",
+    val conversation: ConversationSession = ConversationSession(),
+    val scanDrafts: List<ScanDraft> = emptyList(),
+    val manuscripts: List<TranslationManuscript> = emptyList(),
+    val keptManuscriptIds: Set<String> = emptySet(),
+    val dirtyManuscriptIds: Set<String> = emptySet(),
+    val manuscriptStorageWarning: Boolean = false,
     val isLoading: Boolean = false,
     val errorBanner: String? = null,
     val isDark: Boolean = false,
+    val followsSystemTheme: Boolean = false,
+    val quietArtwork: Boolean = false,
 )
 
 class LexiconViewModel : ViewModel() {
@@ -68,11 +107,69 @@ class LexiconViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(LexiconUiState())
     val uiState: StateFlow<LexiconUiState> = _uiState.asStateFlow()
 
+    fun importManuscript(document: TranslationManuscript): Boolean {
+        if (_uiState.value.manuscripts.any { it.id == document.id }) return true
+        if (_uiState.value.manuscripts.size >= 8) return false
+        _uiState.update { state -> state.copy(manuscripts = state.manuscripts + document) }
+        return true
+    }
+    private var manuscriptShelf: ManuscriptShelf? = null
+
+    fun restoreManuscriptCopy(document:TranslationManuscript):Boolean {
+        if (_uiState.value.manuscripts.size >= 8 || _uiState.value.manuscripts.any { it.id == document.id }) return false
+        if (manuscriptShelf?.save(document) != true) return false
+        _uiState.update { it.copy(manuscripts = it.manuscripts + document, keptManuscriptIds = it.keptManuscriptIds + document.id) }
+        return true
+    }
+
+    fun editManuscript(id: String, update: (TranslationManuscript) -> TranslationManuscript) {
+        _uiState.update { state ->
+            val previous = state.manuscripts.firstOrNull { it.id == id } ?: return@update state
+            val edited = update(previous)
+            if (edited == previous) state else state.copy(
+                manuscripts = state.manuscripts.map { if (it.id == id) edited else it },
+                dirtyManuscriptIds = state.dirtyManuscriptIds + id)
+        }
+    }
+    fun keepManuscript(id: String): Boolean {
+        val item = _uiState.value.manuscripts.firstOrNull { it.id == id } ?: return false
+        if (manuscriptShelf?.save(item) != true) return false
+        _uiState.update { state -> state.copy(keptManuscriptIds = state.keptManuscriptIds + id,
+            dirtyManuscriptIds = state.dirtyManuscriptIds - id) }
+        return true
+    }
+    fun removeManuscript(id: String): Boolean {
+        if (id in _uiState.value.keptManuscriptIds && manuscriptShelf?.remove(id) != true) return false
+        _uiState.update { state -> state.copy(manuscripts = state.manuscripts.filterNot { it.id == id },
+            keptManuscriptIds = state.keptManuscriptIds - id, dirtyManuscriptIds = state.dirtyManuscriptIds - id) }
+        return true
+    }
+    fun clearManuscriptShelf(): Boolean {
+        if (manuscriptShelf?.clear() != true) return false
+        _uiState.update { it.copy(manuscripts = emptyList(), keptManuscriptIds = emptySet(),
+            dirtyManuscriptIds = emptySet(), manuscriptStorageWarning = false) }
+        return true
+    }
+
+    fun openScanReview(draft: ScanDraft) {
+        _uiState.update { state -> state.copy(scanDrafts = (state.scanDrafts.filterNot { it.id == draft.id } + draft).takeLast(8)) }
+        openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = draft.id, index = 2))
+    }
+
+    fun editConversation(update: (ConversationSession) -> ConversationSession) {
+        _uiState.update { it.copy(conversation = update(it.conversation)) }
+    }
+
     private var prefs: LexiconPrefs? = null
+    private var catalog: OfflineCatalog? = null
     private var speechContext: Context? = null
     private var nativeSpeech: TextToSpeech? = null
     private var speechReady = false
-    private var pendingWord: String? = null
+    private data class SpeechRequest(val word:String,val tag:String,val slow:Boolean,val repetitions:Int,val voiceId:String?)
+    private var pendingSpeech: SpeechRequest? = null
+    private val _speechVoiceLabels = MutableStateFlow<List<Pair<String,String>>>(emptyList())
+    val speechVoiceLabels = _speechVoiceLabels.asStateFlow()
+    private var voiceLanguage: String? = null
     val engine: LexiconEngine = LexiconEngine()
 
     init {
@@ -86,11 +183,18 @@ class LexiconViewModel : ViewModel() {
             val store = prefs!!
             val (saved, recent, isDark) = store.load()
             val progress = store.loadStudyProgress()
+            val shelf = ManuscriptShelf(context.applicationContext)
+            manuscriptShelf = shelf
+            val retained = shelf.load()
             _uiState.update { s ->
                 s.copy(
                     savedWordIds = if (store.hasSavedIds) saved else s.savedWordIds,
                     recentSearches = if (store.hasRecentSearches) recent else s.recentSearches,
                     recentlyViewedIds = store.loadViewedIds() ?: s.recentlyViewedIds,
+                    recentSearchDates = store.loadSearchDates().filterKeys { it in recent },
+                    recordsSearchHistory = store.recordsSearchHistory(),
+                    recordsViewedHistory = store.recordsViewedHistory(),
+                    recentlyViewedDates = store.loadViewedDates().filterKeys { it in store.loadViewedIds().orEmpty() },
                     favoriteWordIds = store.loadFavoriteIds() ?: s.favoriteWordIds,
                     bookmarkedArticleIds = store.loadArticleBookmarks(),
                     notes = store.loadNotes() ?: s.notes,
@@ -100,11 +204,18 @@ class LexiconViewModel : ViewModel() {
                         })
                     },
                     templates = store.loadTemplates() ?: s.templates,
+                    manuscripts = retained.items,
+                    keptManuscriptIds = retained.items.map { it.id }.toSet(),
+                    manuscriptStorageWarning = retained.hasUnreadable,
                     todayStudiedWords = store.loadTodayStudied(),
+                    todayGoalWords = context.getSharedPreferences("learning",Context.MODE_PRIVATE).getInt("dailyGoal",10).coerceIn(1,50),
                     dayStreak = store.loadDayStreak(),
                     isDark = isDark,
+                    followsSystemTheme = context.getSharedPreferences("appearance", Context.MODE_PRIVATE).getBoolean("system", false),
+                    quietArtwork = context.getSharedPreferences("appearance",Context.MODE_PRIVATE).getBoolean("quietArtwork",false),
                 )
             }
+            loadBundledCatalog(context.applicationContext)
             val externalDb = File(context.filesDir, "lexicon")
             if (File(externalDb, "lexicon.ht").exists()) {
                 runCatching { engine.loadDatabase(externalDb.absolutePath) }
@@ -112,9 +223,87 @@ class LexiconViewModel : ViewModel() {
         }
     }
 
+    fun recheckBundledCatalog(context: Context) {
+        if (!_uiState.value.catalogLoading) loadBundledCatalog(context.applicationContext)
+    }
+
+    private fun loadBundledCatalog(context: Context) {
+        _uiState.update { it.copy(catalogLoading = true) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val opened = OfflineCatalog.openPreferred(context, allowDevelopment = BuildConfig.DEBUG)
+            val localPresent = OfflineCatalog.hasImported(context)
+            var published = false
+            try {
+                if (!isActive) return@launch
+                withContext(Dispatchers.Main) {
+                    catalog?.close()
+                    catalog = opened
+                    published = true
+                    _uiState.update { it.copy(catalogInfo = opened?.info, catalogLoading = false, importedCatalogPresent = localPresent,
+                        catalogAcquisitionStatus = if(localPresent && opened?.info?.imported != true) "The imported catalogue could not be verified. Bundled or starter resources are active; the imported files are retained." else "") }
+                }
+            } finally {
+                if (!published) opened?.close()
+            }
+        }
+    }
+
+    fun installLocalCatalog(context: Context, folder: android.net.Uri) {
+        if (_uiState.value.catalogLoading) return
+        val app = context.applicationContext
+        _uiState.update { it.copy(catalogLoading = true,catalogAcquisitionStatus = "Copying and verifying the selected catalogue…") }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { OfflineCatalog.installLocal(app,folder,BuildConfig.DEBUG) } }
+            val opened = result.getOrNull()
+            if (opened != null) {
+                catalog?.close()
+                catalog = opened
+                _uiState.update { it.copy(catalogInfo = opened.info, importedCatalogPresent = true,catalogAcquisitionStatus = "Local catalogue installed. Cleaning former copies…") }
+                try { withContext(Dispatchers.IO) { OfflineCatalog.pruneImported(app) } }
+                finally { _uiState.update { it.copy(catalogLoading = false,catalogAcquisitionStatus = "Local catalogue installed.") } }
+            } else {
+                _uiState.update { it.copy(catalogLoading = false,catalogAcquisitionStatus = "Installation failed. Check the staged files, coverage, checksum and free storage. Your existing dictionary is unchanged.") }
+            }
+        }
+    }
+    fun restoreBundledCatalog(context: Context) {
+        if (_uiState.value.catalogLoading) return
+        val app = context.applicationContext
+        _uiState.update { it.copy(catalogLoading = true,catalogAcquisitionStatus = "Restoring bundled resources…") }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching {
+                val bundled = OfflineCatalog.openBundled(app,BuildConfig.DEBUG)
+                try { OfflineCatalog.forgetImported(app);bundled } catch (error: Throwable) { bundled?.close();throw error }
+            } }
+            if (result.isSuccess) {
+                catalog?.close()
+                catalog = result.getOrNull()
+                _uiState.update { it.copy(catalogInfo = catalog?.info,importedCatalogPresent = false,catalogAcquisitionStatus = "Removing former copies…") }
+                try { withContext(Dispatchers.IO) { OfflineCatalog.pruneImported(app) } }
+                finally { _uiState.update { it.copy(catalogLoading = false,
+                    catalogAcquisitionStatus = if (catalog != null) "Bundled catalogue restored." else "Imported catalogue removed. Starter resources remain.") } }
+            } else _uiState.update { it.copy(catalogLoading = false,catalogAcquisitionStatus = "Unable to restore bundled resources.") }
+        }
+    }
+
     private fun LexiconUiState.readingContext() = ReadingContext(
-        detailWord, searchQuery, selectedCategoryId, collectionFilter, detailExpanded36
+        detailWord, searchQuery, selectedCategoryId, collectionFilter, detailExpanded36,
+        searchScopeTab, filterLanguage, filterPos, filterDifficulty, filterSort,
+        childPage, activeTab, discoveryDraft, browse, pageId
     )
+
+    /** Child pages retain the parent route, tab, query and selected word. */
+    fun openChild(page: ChildPage, word: WordEntry? = null) {
+        _uiState.update { s ->
+            if (s.childPage == page && (word == null || word.id == s.detailWord.id)) s else s.copy(
+                childPage = page, detailWord = word ?: s.detailWord,
+                pageId = java.util.UUID.randomUUID().toString(),
+                routeHistory = s.routeHistory + s.route,
+                readingHistory = s.readingHistory + s.readingContext(),
+                searchOpen = false, selectedWord = null,
+            )
+        }
+    }
 
     fun navigate(to: ScreenRoute, word: WordEntry? = null, expand36: Boolean = false,
                  categoryId: String? = null, collection: String? = null) {
@@ -136,23 +325,34 @@ class LexiconViewModel : ViewModel() {
                 ScreenRoute.MORE -> TabKey.MORE
             }
             val resolvedWord = word ?: if (to == ScreenRoute.WORD_OF_THE_DAY) LexiconData.featuredWord() else s.detailWord
-            val nextViewed = if (word != null) {
-                (listOf(word.id) + s.recentlyViewedIds.filter { it != word.id }).take(8)
+            val viewedWord = if (!s.recordsViewedHistory) null else word ?: if (to == ScreenRoute.WORD_OF_THE_DAY) resolvedWord else null
+            val nextViewed = if (viewedWord != null) {
+                (listOf(viewedWord.id) + s.recentlyViewedIds.filter { it != viewedWord.id }).take(8)
             } else s.recentlyViewedIds
+            val nextViewedDates = if (viewedWord != null)
+                (s.recentlyViewedDates + (viewedWord.id to System.currentTimeMillis())).filterKeys { it in nextViewed }
+                else s.recentlyViewedDates
             s.copy(
                 activeTab = nextTab,
                 route = to,
-                routeHistory = (s.routeHistory + s.route).takeLast(12),
-                readingHistory = (s.readingHistory + s.readingContext()).takeLast(12),
+                pageId = java.util.UUID.randomUUID().toString(),
+                childPage = null,
+                routeHistory = (s.routeHistory + s.route),
+                readingHistory = (s.readingHistory + s.readingContext()),
                 selectedCategoryId = categoryId ?: s.selectedCategoryId,
                 collectionFilter = collection ?: s.collectionFilter,
                 detailWord = resolvedWord,
                 detailExpanded36 = expand36,
                 recentlyViewedIds = nextViewed,
+                recentlyViewedDates = nextViewedDates,
                 searchOpen = false,
+                selectedWord = null,
             )
         }
-        if (word != null) prefs?.saveViewedIds(_uiState.value.recentlyViewedIds)
+        if (word != null || to == ScreenRoute.WORD_OF_THE_DAY) {
+            val current = _uiState.value
+            prefs?.saveViewedIds(current.recentlyViewedIds,current.recentlyViewedDates)
+        }
     }
 
     fun navigateBack() {
@@ -171,23 +371,48 @@ class LexiconViewModel : ViewModel() {
             }
             s.copy(
                 route = prev,
-                activeTab = previousTab,
+                pageId = reading?.pageId ?: java.util.UUID.randomUUID().toString(),
+                activeTab = reading?.tab ?: previousTab,
+                childPage = reading?.childPage,
+                discoveryDraft = reading?.draft ?: s.discoveryDraft,
+                browse = reading?.browse ?: s.browse,
                 routeHistory = s.routeHistory.dropLast(1),
                 readingHistory = s.readingHistory.dropLast(1),
                 detailWord = reading?.word ?: s.detailWord,
                 searchQuery = reading?.query ?: s.searchQuery,
                 selectedCategoryId = reading?.categoryId ?: s.selectedCategoryId,
                 collectionFilter = reading?.collectionFilter ?: s.collectionFilter,
+                searchScopeTab = reading?.scope ?: s.searchScopeTab,
+                filterLanguage = reading?.language ?: s.filterLanguage,
+                filterPos = reading?.partOfSpeech ?: s.filterPos,
+                filterDifficulty = reading?.difficulty ?: s.filterDifficulty,
+                filterSort = reading?.sort ?: s.filterSort,
                 searchOpen = false,
+                selectedWord = null,
                 detailExpanded36 = reading?.expanded ?: (prev == ScreenRoute.EXPANDED_EXPLORATION),
             )
         }
     }
 
+    fun setQuietArtwork(quiet:Boolean) {
+        speechContext?.getSharedPreferences("appearance",Context.MODE_PRIVATE)?.edit()?.putBoolean("quietArtwork",quiet)?.apply()
+        _uiState.update { it.copy(quietArtwork=quiet) }
+    }
+
+    fun followSystemTheme(dark: Boolean) {
+        speechContext?.getSharedPreferences("appearance", Context.MODE_PRIVATE)?.edit()?.putBoolean("system", true)?.apply()
+        _uiState.update { it.copy(isDark = dark, followsSystemTheme = true) }
+    }
+
+    fun updateSystemTheme(dark: Boolean) {
+        _uiState.update { if (it.followsSystemTheme && it.isDark != dark) it.copy(isDark = dark) else it }
+    }
+
     fun setDarkMode(dark: Boolean) {
+        speechContext?.getSharedPreferences("appearance", Context.MODE_PRIVATE)?.edit()?.putBoolean("system", false)?.apply()
         _uiState.update { s ->
             prefs?.saveIsDark(dark)
-            s.copy(isDark = dark)
+            s.copy(isDark = dark, followsSystemTheme = false)
         }
     }
 
@@ -203,6 +428,8 @@ class LexiconViewModel : ViewModel() {
             it.copy(
                 activeTab = tab,
                 route = targetRoute,
+                pageId = if (it.activeTab == tab && it.route == targetRoute && it.childPage == null && it.routeHistory.isEmpty()) it.pageId else java.util.UUID.randomUUID().toString(),
+                childPage = null,
                 routeHistory = emptyList(),
                 readingHistory = emptyList(),
                 searchOpen = false,
@@ -215,41 +442,156 @@ class LexiconViewModel : ViewModel() {
         navigate(ScreenRoute.CATEGORY_DETAIL, categoryId = id)
     }
 
-    fun lookupCategoryTerm(term: String) {
-        _uiState.update { it.copy(searchScopeTab = "All", filterLanguage = "All Languages",
-            filterPos = "All Types", filterDifficulty = "Any Level", filterSort = "Relevance") }
-        submitSearch(term)
+    fun resolveWord(id: String): WordEntry? = LexiconData.dictionary.firstOrNull { it.id == id }
+        ?: catalog?.byId(id)
+        ?: runCatching { engine.getWordById(id)?.let(::mapEngineEntry) }.getOrNull()?.takeIf { it.id == id }
+
+    fun translationEntries(word: String, sourceName: String? = null): List<WordEntry> {
+        val clean = word.trim()
+        if (clean.isEmpty()) return emptyList()
+        val bundled = LexiconData.dictionary.filter {
+            it.word.equals(clean, ignoreCase = true) &&
+                (sourceName == null || studioLanguageName(it.language).equals(sourceName, true))
+        }
+        // The catalog's normalized exact index handles full Unicode case-folding.
+        val installed = catalog?.exact(clean, sourceName).orEmpty()
+        return (installed + bundled).distinctBy { it.id }
+    }
+
+    fun translationsFor(word: WordEntry): List<WordTranslation> {
+        val reader = catalog ?: return LexiconData.translationsFor(word)
+        // A matching spelling and part of speech do not establish matching senses.
+        // Keep curated translations with their original entry; never merge homonyms.
+        if (reader.byId(word.id) != null) return reader.translations(word.id)
+        return LexiconData.translationsFor(word)
+    }
+
+    fun catalogWords(code: String, offset: Int, limit: Int = 100): List<WordEntry> =
+        catalog?.browse(code, offset, limit).orEmpty()
+
+    fun searchCatalogLanguage(code:String,query:String,scope:String,limit:Int): List<WordEntry> {
+        val reader = catalog ?: return emptyList()
+        val language = reader.info.languages.firstOrNull { it.code == code } ?: return emptyList()
+        if (query.isBlank() || scope !in setOf("Words","Meanings","Examples")) return emptyList()
+        return reader.search(query,scope,language.name,limit.coerceIn(1,1000),languageCode = code)
+    }
+
+    fun wordSources(word: WordEntry): List<String> = catalog?.sources(word.id).orEmpty()
+
+    fun lookupCategoryTerm(term: String) = submitSearch(term, dictionaryLookup = true)
+
+    /** A selected word must never resolve silently to an unrelated fuzzy match. */
+    fun lookupSelectedText(text: String) {
+        val term = text.trim()
+        if (term.isEmpty()) return
+        val catalogMatches = catalog?.exact(term).orEmpty()
+        if (catalogMatches.size > 1) { lookupCategoryTerm(term); return }
+        val exact = catalogMatches.firstOrNull() ?: LexiconData.dictionary.firstOrNull { it.word.equals(term, ignoreCase = true) }
+            ?: runCatching { engine.lookup(term)?.let(::mapEngineEntry) }.getOrNull()
+                ?.takeIf { it.word.equals(term, ignoreCase = true) }
+        if (exact != null) {
+            addRecentSearch(term)
+            openWord(exact)
+        } else {
+            lookupCategoryTerm(term)
+        }
     }
 
     fun openCollectionFilter(filter: String) {
         navigate(ScreenRoute.COLLECTIONS, collection = if (filter in setOf("All", "Favorites", "Bookmarks")) filter else "All")
     }
 
-    /** Speak an English dictionary word using the device's native voice. */
-    fun pronounce(word: String) {
+    private fun pronunciationTag(language:String):String? {
+        val base = language.substringBefore(" (").trim()
+        return if (base.equals("English", true)) "en-GB" else
+            LexiconData.thirtySixLanguages.firstOrNull { it.first.equals(base, true) }?.second?.let {
+                when (it) { "no" -> "nb-NO"; "zh" -> "zh-CN"; else -> it }
+            }
+    }
+
+    private fun installedVoices(speech:TextToSpeech,tag:String):List<android.speech.tts.Voice> {
+        val requested = Locale.forLanguageTag(tag)
+        val accepted = if (requested.language == "nb") setOf("nb","no","nn") else setOf(requested.language)
+        return runCatching {
+            speech.voices.orEmpty().filter {
+                !it.isNetworkConnectionRequired && "notInstalled" !in it.features.orEmpty() &&
+                    it.locale.language in accepted
+            }.sortedWith(compareByDescending<android.speech.tts.Voice> {
+                it.locale.toLanguageTag().equals(tag,true)
+            }.thenByDescending { it.locale.language == requested.language }
+                .thenByDescending { it.quality }.thenBy { it.name })
+        }.getOrDefault(emptyList())
+    }
+
+    fun loadPronunciationVoices(language:String) {
+        voiceLanguage = pronunciationTag(language)
+        _speechVoiceLabels.value = emptyList()
+        if (speechReady) publishPronunciationVoices() else prepareSpeech()
+    }
+
+    private fun publishPronunciationVoices() {
+        val tag = voiceLanguage ?: return
+        val speech = nativeSpeech ?: return
+        _speechVoiceLabels.value = installedVoices(speech,tag).map {
+            it.name to (it.locale.getDisplayName(Locale.getDefault()) + " · " + it.name)
+        }
+    }
+
+    /** Pronounce only the actual entry's language using a locally available voice. */
+    fun pronounce(word:String,language:String = "English") = pronounce(word,language,slow = false)
+
+    fun pronounce(word:String,language:String,slow:Boolean,repetitions:Int = 1,voiceId:String? = null) {
         val clean = word.trim()
         if (clean.isEmpty()) return
+        val tag = pronunciationTag(language) ?: run { speechUnavailable(); return }
+        val request = SpeechRequest(clean,tag,slow,repetitions.coerceIn(1,3),voiceId)
         val existing = nativeSpeech
-        if (existing != null && speechReady) {
-            existing.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "lexicon-dictionary-word")
-            return
-        }
-        pendingWord = clean
-        if (existing == null) {
-            val ctx = speechContext ?: return
-            nativeSpeech = TextToSpeech(ctx) { status ->
+        if (existing != null && speechReady) { speakOffline(existing,request); return }
+        pendingSpeech = request
+        prepareSpeech()
+    }
+
+    private fun prepareSpeech() {
+        if (nativeSpeech != null) return
+        val ctx = speechContext ?: return
+        nativeSpeech = TextToSpeech(ctx) { status ->
+            Handler(Looper.getMainLooper()).post {
+                val speech = nativeSpeech ?: return@post
                 speechReady = status == TextToSpeech.SUCCESS
+                val request = pendingSpeech
+                pendingSpeech = null
                 if (speechReady) {
-                    nativeSpeech?.language = Locale.UK
-                    pendingWord?.let { term ->
-                        nativeSpeech?.speak(
-                            term, TextToSpeech.QUEUE_FLUSH, null, "lexicon-dictionary-word"
-                        )
-                    }
+                    publishPronunciationVoices()
+                    if (request != null) speakOffline(speech,request)
+                } else {
+                    speech.shutdown()
+                    nativeSpeech = null
+                    _speechVoiceLabels.value = emptyList()
+                    if (request != null) speechUnavailable()
                 }
-                pendingWord = null
             }
         }
+    }
+
+    private fun speakOffline(speech:TextToSpeech,request:SpeechRequest) {
+        val voices = installedVoices(speech,request.tag)
+        val voice = if (request.voiceId == null) voices.firstOrNull() else voices.firstOrNull { it.name == request.voiceId }
+        if (voice == null || speech.setVoice(voice) != TextToSpeech.SUCCESS ||
+            speech.setSpeechRate(if (request.slow) 0.72f else 1f) != TextToSpeech.SUCCESS) {
+            speechUnavailable(); return
+        }
+        repeat(request.repetitions) { index ->
+            if (speech.speak(request.word,if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
+                    null,"lexicon-dictionary-word-" + index) != TextToSpeech.SUCCESS) {
+                speech.stop(); speechUnavailable(); return
+            }
+        }
+    }
+
+    fun stopPronunciation() { pendingSpeech = null; nativeSpeech?.stop() }
+
+    private fun speechUnavailable() {
+        speechContext?.let { Toast.makeText(it, "No installed pronunciation voice for this language.", Toast.LENGTH_SHORT).show() }
     }
 
     fun toggleArticleBookmark(id: String) {
@@ -281,13 +623,28 @@ class LexiconViewModel : ViewModel() {
         _uiState.update { it.copy(searchOpen = false) }
     }
 
+    fun updateBrowse(change: (BrowseState) -> BrowseState) {
+        _uiState.update { it.copy(browse = change(it.browse)) }
+    }
+
+    fun setCollectionFilter(filter: String) {
+        _uiState.update { it.copy(collectionFilter = filter) }
+    }
+
+    fun setDiscoveryDraft(q: String) {
+        _uiState.update { it.copy(discoveryDraft = q) }
+    }
+
     fun setSearchQuery(q: String) {
         _uiState.update { it.copy(searchQuery = q) }
     }
 
-    fun submitSearch(query: String) {
+    fun submitSearch(query: String, dictionaryLookup: Boolean = false) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return
+        val previous = _uiState.value
+        if (dictionaryLookup) _uiState.update { it.copy(searchScopeTab = "All", filterLanguage = "All Languages",
+            filterPos = "All Types", filterDifficulty = "Any Level", filterSort = "Relevance") }
         addRecentSearch(trimmed)
         val topMatch = searchWords(trimmed, limit = 1).firstOrNull()
         _uiState.update { current ->
@@ -296,8 +653,12 @@ class LexiconViewModel : ViewModel() {
                 detailWord = topMatch ?: current.detailWord,
                 selectedWord = null,
                 route = ScreenRoute.SEARCH_RESULTS,
-                routeHistory = (current.routeHistory + current.route).takeLast(12),
-                readingHistory = (current.readingHistory + current.readingContext()).takeLast(12),
+                pageId = if (!dictionaryLookup && previous.childPage == null && previous.route == ScreenRoute.SEARCH_RESULTS && previous.searchQuery == trimmed) previous.pageId else java.util.UUID.randomUUID().toString(),
+                childPage = null,
+                routeHistory = if (!dictionaryLookup && previous.childPage == null && previous.route == ScreenRoute.SEARCH_RESULTS && previous.searchQuery == trimmed)
+                    previous.routeHistory else (previous.routeHistory + previous.route),
+                readingHistory = if (!dictionaryLookup && previous.childPage == null && previous.route == ScreenRoute.SEARCH_RESULTS && previous.searchQuery == trimmed)
+                    previous.readingHistory else (previous.readingHistory + previous.readingContext()),
                 detailExpanded36 = false,
                 searchOpen = false,
                 activeTab = TabKey.DICTIONARY,
@@ -310,10 +671,10 @@ class LexiconViewModel : ViewModel() {
     }
 
     fun searchFilterOptions(which: String): List<String> = when (which) {
-        "language" -> listOf("All Languages") + LexiconData.dictionary
-            .map { it.language.substringBefore(" (") }.distinct().sorted()
-        "pos" -> listOf("All Types") + LexiconData.dictionary
-            .map { it.partOfSpeech.label() }.distinct().sorted()
+        "language" -> listOf("All Languages") + (LexiconData.dictionary
+            .map { it.language.substringBefore(" (") } + _uiState.value.catalogInfo?.languages.orEmpty().map { it.name }).distinct().sorted()
+        "pos" -> listOf("All Types") + (if (catalog == null) LexiconData.dictionary.map { it.partOfSpeech.label() }
+            else PartOfSpeech.entries.map { it.label() }).distinct().sorted()
         "difficulty" -> listOf("Any Level") + LexiconData.dictionary
             .map { it.level }.distinct().sorted()
         "sort" -> listOf("Relevance", "Alphabetical")
@@ -337,13 +698,11 @@ class LexiconViewModel : ViewModel() {
         _uiState.update { s ->
             when (which) {
                 "language" -> {
-                    val opts = listOf("All Languages") + LexiconData.dictionary
-                        .map { it.language.substringBefore(" (") }.distinct().sorted()
+                    val opts = searchFilterOptions("language")
                     s.copy(filterLanguage = opts[(opts.indexOf(s.filterLanguage) + 1) % opts.size])
                 }
                 "pos" -> {
-                    val opts = listOf("All Types") + LexiconData.dictionary
-                        .map { it.partOfSpeech.label() }.distinct().sorted()
+                    val opts = searchFilterOptions("pos")
                     s.copy(filterPos = opts[(opts.indexOf(s.filterPos) + 1) % opts.size])
                 }
                 "difficulty" -> {
@@ -370,6 +729,54 @@ class LexiconViewModel : ViewModel() {
         _uiState.update { it.copy(wordBuilderOpen = open) }
     }
 
+    fun portableVocabulary(): PortableVocabulary {
+        val state = _uiState.value
+        return PortableVocabulary(
+            state.savedWordIds.distinct(), state.favoriteWordIds.distinct(),
+            state.studyLists.filter { it.id.startsWith("sl_custom_") }
+                .map { PortableStudyList(it.title, it.wordIds) },
+            state.templates.filter { it.id.startsWith("tpl_") }
+                .map { PortableTemplate(it.title, it.subtitle, it.category, it.starred, it.sampleWords) },
+        )
+    }
+
+    /** Merge only missing content, preserving local records, progress and stable word references. */
+    fun restorePortableVocabulary(backup: PortableVocabulary): VocabularyRestoreResult {
+        val current = _uiState.value
+        val saved = backup.savedWordIds.distinct().filterNot { it in current.savedWordIds }
+        val favorites = backup.favoriteWordIds.distinct().filterNot { it in current.favoriteWordIds }
+        val listKeys = current.studyLists.map { PortableStudyList(it.title, it.wordIds) }.toMutableSet()
+        val newLists = backup.studyLists.filter { listKeys.add(it) }.map { list ->
+            StudyListItem("sl_custom_" + java.util.UUID.randomUUID(), list.title, list.wordIds.size, 0,
+                "ill_thumb_books", list.wordIds)
+        }
+        val templateKeys = current.templates.map {
+            PortableTemplate(it.title, it.subtitle, it.category, it.starred, it.sampleWords)
+        }.toMutableSet()
+        val newTemplates = backup.templates.filter { templateKeys.add(it) }.map { template ->
+            VocabTemplate("tpl_" + java.util.UUID.randomUUID(), template.title, template.subtitle,
+                template.category, when (template.category) {
+                    TemplateCategory.LEARNING -> "ill_tpl_daily"
+                    TemplateCategory.EXAM -> "ill_tpl_exam"
+                    TemplateCategory.DAILY_LIFE -> "ill_tpl_travel"
+                    TemplateCategory.WRITING -> "ill_tpl_write"
+                }, template.starred, template.sampleWords)
+        }
+        if (saved.isNotEmpty() || favorites.isNotEmpty() || newLists.isNotEmpty() || newTemplates.isNotEmpty()) {
+            _uiState.update { state ->
+                state.copy(savedWordIds = state.savedWordIds + saved,
+                    favoriteWordIds = state.favoriteWordIds + favorites,
+                    studyLists = state.studyLists + newLists, templates = newTemplates + state.templates)
+            }
+            val updated = _uiState.value
+            prefs?.saveSavedIds(updated.savedWordIds)
+            prefs?.saveFavoriteIds(updated.favoriteWordIds)
+            prefs?.saveStudyLists(updated.studyLists)
+            prefs?.saveTemplates(updated.templates)
+        }
+        return VocabularyRestoreResult(saved.size, favorites.size, newLists.size, newTemplates.size)
+    }
+
     fun toggleSave(id: String) {
         _uiState.update { s ->
             val next = if (s.savedWordIds.contains(id)) s.savedWordIds - id else listOf(id) + s.savedWordIds
@@ -389,12 +796,12 @@ class LexiconViewModel : ViewModel() {
     fun isSaved(id: String): Boolean = _uiState.value.savedWordIds.contains(id)
     fun isFavorite(id: String): Boolean = _uiState.value.favoriteWordIds.contains(id)
 
-    fun addNote(category: NoteCategory, title: String, body: String) {
+    fun addNote(category: NoteCategory, title: String, body: String, linkedWordIds: List<String> = emptyList()): NoteItem {
         val cleanTitle = title.trim().ifEmpty { "Untitled Note" }
-        val cleanBody = body.trim().ifEmpty { "Captured during countryside study." }
+        val cleanBody = body.trim()
         val today = SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date())
         val item = NoteItem(
-            id = "note_${System.currentTimeMillis()}",
+            id = "note_${java.util.UUID.randomUUID()}",
             category = category,
             title = cleanTitle,
             body = cleanBody,
@@ -406,9 +813,47 @@ class LexiconViewModel : ViewModel() {
                 NoteCategory.PERSONAL -> "ill_col_notes"
                 NoteCategory.IDEA -> "ill_note_lantern"
             },
+            linkedWordIds = linkedWordIds.filter { it.isNotBlank() }.distinct(),
         )
         _uiState.update { it.copy(notes = listOf(item) + it.notes) }
         prefs?.saveNotes(_uiState.value.notes)
+        return item
+    }
+
+    /** Restore without replacing existing notes; persist the batch once. */
+    fun restorePortableNotes(records: List<PortableNoteRecord>, legacy: Boolean): Int {
+        val current = _uiState.value.notes
+        val existing = current.map(PortableNoteRecord::from).toMutableSet()
+        val contentKeys = current.map { Triple(it.category, it.title.trim(), it.body.trim()) }.toMutableSet()
+        val today = SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date())
+        val additions = records.mapNotNull { raw ->
+            val record = raw.normalized()
+            if (record.title.isBlank()) return@mapNotNull null
+            if (legacy) {
+                if (!contentKeys.add(Triple(record.category, record.title, record.body.trim()))) return@mapNotNull null
+            } else if (!existing.add(record)) return@mapNotNull null
+            NoteItem(
+                id = "note_${java.util.UUID.randomUUID()}",
+                category = record.category,
+                title = record.title,
+                body = record.body,
+                dateLabel = today,
+                bookmarked = record.bookmarked,
+                illustration = when (record.category) {
+                    NoteCategory.WORD_NOTE -> "ill_note_flowers"
+                    NoteCategory.STUDY -> "ill_col_bookmarks"
+                    NoteCategory.PERSONAL -> "ill_col_notes"
+                    NoteCategory.IDEA -> "ill_note_lantern"
+                },
+                linkedWordIds = record.linkedWordIds,
+                attachments = record.attachments,
+            )
+        }
+        if (additions.isNotEmpty()) {
+            _uiState.update { it.copy(notes = additions + it.notes) }
+            prefs?.saveNotes(_uiState.value.notes)
+        }
+        return additions.size
     }
 
     fun toggleNoteBookmark(noteId: String) {
@@ -427,23 +872,86 @@ class LexiconViewModel : ViewModel() {
         prefs?.saveNotes(_uiState.value.notes)
     }
 
+    fun updateNotebook(noteId:String,title:String,body:String,linkedWordIds:List<String>) {
+        _uiState.update { state ->
+            state.copy(notes = state.notes.map { note ->
+                if (note.id == noteId) {
+                    val nextTitle = title.trim().ifBlank { note.title }
+                    val links = linkedWordIds.distinct()
+                    if (note.title == nextTitle && note.body == body && note.linkedWordIds == links) note
+                    else note.copy(title = nextTitle,body = body,linkedWordIds = links,updatedAt = System.currentTimeMillis())
+                } else note
+            })
+        }
+        prefs?.saveNotes(_uiState.value.notes)
+    }
+
+    fun addNoteAttachment(noteId: String, name: String, text: String, description: String): Boolean {
+        val note = _uiState.value.notes.firstOrNull { it.id == noteId } ?: return false
+        val attachment = NoteAttachment(java.util.UUID.randomUUID().toString(),name,text,description)
+        if (!attachment.valid() || note.attachments.size >= 5 ||
+            note.attachments.any { it.name == name && it.text == text && it.sourceDescription == description }) return false
+        _uiState.update { state -> state.copy(notes = state.notes.map {
+            if (it.id == noteId) it.copy(attachments = it.attachments + attachment, updatedAt = System.currentTimeMillis()) else it
+        }) }
+        prefs?.saveNotes(_uiState.value.notes)
+        return true
+    }
+
+    fun removeNoteAttachment(noteId: String, attachmentId: String): Boolean {
+        val note = _uiState.value.notes.firstOrNull { it.id == noteId } ?: return false
+        if (note.attachments.none { it.id == attachmentId }) return false
+        _uiState.update { state -> state.copy(notes = state.notes.map {
+            if (it.id == noteId) it.copy(attachments = it.attachments.filterNot { a -> a.id == attachmentId },
+                updatedAt = System.currentTimeMillis()) else it
+        }) }
+        prefs?.saveNotes(_uiState.value.notes)
+        return true
+    }
+
     fun deleteNote(noteId: String) {
         _uiState.update { s -> s.copy(notes = s.notes.filterNot { it.id == noteId }) }
         prefs?.saveNotes(_uiState.value.notes)
     }
 
-    /** Only actual offline dictionary entries can form a practice list. */
-    fun createStudyList(title: String, words: String): Boolean {
+    /** Keep a chosen word's exact identity; refuse ambiguous or unresolved typed words. */
+    fun createStudyList(title: String, words: String, initialWordId: String? = null): Boolean = createStudyListRecord(title, words, initialWordId) != null
+
+    fun createStudyListRecord(title: String, words: String, initialWordId: String? = null): StudyListItem? {
         val name = title.trim()
-        if (name.isBlank()) return false
-        val tokens = if (words.isBlank()) _uiState.value.savedWordIds
-            else words.split(',', ';', '\n').map { it.trim() }
-        val ids = tokens.mapNotNull { token ->
-            LexiconData.dictionary.firstOrNull {
-                it.id.equals(token, ignoreCase = true) || it.word.equals(token, ignoreCase = true)
-            }?.id
-        }.distinct()
-        if (ids.isEmpty()) return false
+        if (name.isBlank()) return null
+        val ids = linkedSetOf<String>()
+        if (initialWordId != null) {
+            if (resolveWord(initialWordId) == null) return null
+            ids.add(initialWordId)
+        }
+        if (words.isBlank() && initialWordId == null) {
+            for (id in _uiState.value.savedWordIds) {
+                if (resolveWord(id) == null) return null
+                ids.add(id)
+            }
+        } else {
+            for (token in words.split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }) {
+                val matches = catalog?.exact(token).orEmpty()
+                if (matches.size > 1) return null
+                val curated = LexiconData.dictionary.filter { it.word.equals(token, ignoreCase = true) }
+                if (matches.isEmpty() && curated.size > 1) return null
+                val entry = matches.singleOrNull()
+                    ?: curated.singleOrNull()
+                    ?: runCatching { engine.lookup(token)?.let(::mapEngineEntry) }.getOrNull()
+                        ?.takeIf { it.word.equals(token, ignoreCase = true) }
+                    ?: return null
+                ids.add(entry.id)
+            }
+        }
+        return createStudyListFromIds(name,ids.toList())
+    }
+
+    fun createStudyListFromIds(title:String, wordIds:List<String>): StudyListItem? {
+        val name = title.trim()
+        val ids = wordIds.distinct()
+        if (name.isBlank() || name.length > 160 || ids.isEmpty() || ids.size > 5000 ||
+            ids.any { resolveWord(it) == null } || _uiState.value.studyLists.size >= 200) return null
         val list = StudyListItem(
             id = "sl_custom_" + java.util.UUID.randomUUID().toString(),
             title = name, totalWords = ids.size, completedWords = 0,
@@ -451,7 +959,28 @@ class LexiconViewModel : ViewModel() {
         )
         _uiState.update { it.copy(studyLists = it.studyLists + list) }
         prefs?.saveStudyLists(_uiState.value.studyLists)
+        return list
+    }
+
+    fun addWordToStudyList(listId: String, wordId: String): Boolean {
+        if (resolveWord(wordId) == null) return false
+        val current = _uiState.value.studyLists.firstOrNull { it.id == listId } ?: return false
+        if (wordId in current.wordIds) return false
+        _uiState.update { s -> s.copy(studyLists = s.studyLists.map { if (it.id == listId) it.appendingWord(wordId) else it }) }
+        prefs?.saveStudyLists(_uiState.value.studyLists)
         return true
+    }
+
+    fun renameStudyList(id: String, title: String) {
+        val name = title.trim()
+        if (name.isEmpty()) return
+        _uiState.update { s -> s.copy(studyLists = s.studyLists.map { if (it.id == id) it.copy(title = name) else it }) }
+        prefs?.saveStudyLists(_uiState.value.studyLists)
+    }
+
+    fun removeWordFromStudyList(listId: String, wordId: String) {
+        _uiState.update { s -> s.copy(studyLists = s.studyLists.map { if (it.id == listId) it.removingWord(wordId) else it }) }
+        prefs?.saveStudyLists(_uiState.value.studyLists)
     }
 
     fun resetStudyList(id: String) {
@@ -469,8 +998,22 @@ class LexiconViewModel : ViewModel() {
         prefs?.saveStudyLists(_uiState.value.studyLists)
     }
 
-    /** Only records a successfully revealed vocabulary card, never a navigation tap. */
+    /** Refresh local-calendar progress even when the process survives midnight. */
+    fun setDailyStudyGoal(value:Int) {
+        val goal = value.coerceIn(1,50)
+        speechContext?.getSharedPreferences("learning",Context.MODE_PRIVATE)?.edit()?.putInt("dailyGoal",goal)?.apply()
+        _uiState.update { it.copy(todayGoalWords = goal) }
+    }
+
+    fun refreshStudyDay() {
+        val store = prefs ?: return
+        val count = store.loadTodayStudied()
+        val streak = store.loadDayStreak()
+        _uiState.update { it.copy(todayStudiedWords = count, dayStreak = streak) }
+    }
+
     fun advanceStudyList(listId: String) {
+        refreshStudyDay()
         val current = _uiState.value.studyLists.firstOrNull { it.id == listId } ?: return
         if (current.completedWords >= current.wordIds.size || current.wordIds.isEmpty()) return
         val streak = prefs?.recordStudyAndGetStreak() ?: _uiState.value.dayStreak.coerceAtLeast(1)
@@ -479,7 +1022,7 @@ class LexiconViewModel : ViewModel() {
                 studyLists = s.studyLists.map { sl ->
                     if (sl.id == listId) sl.copy(completedWords = (sl.completedWords + 1).coerceAtMost(sl.wordIds.size)) else sl
                 },
-                todayStudiedWords = (s.todayStudiedWords + 1).coerceAtMost(s.todayGoalWords),
+                todayStudiedWords = (s.todayStudiedWords.coerceIn(0, 999999) + 1),
                 dayStreak = streak,
             )
         }
@@ -488,9 +1031,9 @@ class LexiconViewModel : ViewModel() {
         prefs?.saveTodayStudied(_uiState.value.todayStudiedWords)
     }
 
-    fun createCustomTemplate(title: String, subtitle: String, category: TemplateCategory) {
+    fun createCustomTemplate(title: String, subtitle: String, category: TemplateCategory): VocabTemplate {
         val tpl = VocabTemplate(
-            id = "tpl_${System.currentTimeMillis()}",
+            id = "tpl_${java.util.UUID.randomUUID()}",
             title = title.trim().ifEmpty { "Countryside Journal" },
             subtitle = subtitle.trim().ifEmpty { "Custom literary word study." },
             category = category,
@@ -498,6 +1041,24 @@ class LexiconViewModel : ViewModel() {
             starred = true,
         )
         _uiState.update { it.copy(templates = listOf(tpl) + it.templates) }
+        prefs?.saveTemplates(_uiState.value.templates)
+        return tpl
+    }
+
+    fun updateCustomTemplate(id: String, title: String, subtitle: String, category: TemplateCategory, sampleText: String) {
+        if (!id.startsWith("tpl_") || title.isBlank()) return
+        val seen = mutableSetOf<String>()
+        val words = sampleText.split(',', ';', '\n').map { it.trim() }
+            .filter { it.isNotEmpty() && seen.add(it.lowercase(Locale.ROOT)) }
+        _uiState.update { s -> s.copy(templates = s.templates.map {
+            if (it.id == id) it.copy(title = title.trim(), subtitle = subtitle.trim(), category = category, sampleWords = words) else it
+        }) }
+        prefs?.saveTemplates(_uiState.value.templates)
+    }
+
+    fun deleteCustomTemplate(id: String) {
+        if (!id.startsWith("tpl_")) return
+        _uiState.update { s -> s.copy(templates = s.templates.filterNot { it.id == id }) }
         prefs?.saveTemplates(_uiState.value.templates)
     }
 
@@ -510,21 +1071,42 @@ class LexiconViewModel : ViewModel() {
 
     fun addRecentSearch(query: String) {
         val trimmed = query.trim()
-        if (trimmed.isEmpty()) return
+        if (trimmed.isEmpty() || !_uiState.value.recordsSearchHistory) return
         _uiState.update { s ->
             val next = (listOf(trimmed) + s.recentSearches.filter {
                 !it.equals(trimmed, ignoreCase = true)
             }).take(8)
-            prefs?.saveRecentSearches(next)
-            s.copy(recentSearches = next)
+            val dates = (s.recentSearchDates + (trimmed to System.currentTimeMillis())).filterKeys { it in next }
+            s.copy(recentSearches = next,recentSearchDates = dates)
         }
+        val current = _uiState.value
+        prefs?.saveRecentSearches(current.recentSearches,current.recentSearchDates)
+    }
+
+    fun forgetSearch(term:String) {
+        _uiState.update { s -> s.copy(recentSearches = s.recentSearches.filterNot { it == term },recentSearchDates = s.recentSearchDates - term) }
+        val current = _uiState.value
+        prefs?.saveRecentSearches(current.recentSearches,current.recentSearchDates)
+    }
+    fun forgetViewedWord(id:String) {
+        _uiState.update { s -> s.copy(recentlyViewedIds = s.recentlyViewedIds.filterNot { it == id },recentlyViewedDates = s.recentlyViewedDates - id) }
+        val current = _uiState.value
+        prefs?.saveViewedIds(current.recentlyViewedIds,current.recentlyViewedDates)
+    }
+
+    fun setHistoryRecording(searches:Boolean,viewed:Boolean) {
+        _uiState.update { it.copy(recordsSearchHistory = searches,recordsViewedHistory = viewed) }
+        prefs?.saveHistoryPreferences(searches,viewed)
+    }
+
+    fun clearViewedHistory() {
+        _uiState.update { it.copy(recentlyViewedIds = emptyList(),recentlyViewedDates = emptyMap()) }
+        prefs?.saveViewedIds(emptyList(),emptyMap())
     }
 
     fun clearRecentSearches() {
-        _uiState.update { s ->
-            prefs?.saveRecentSearches(emptyList())
-            s.copy(recentSearches = emptyList())
-        }
+        _uiState.update { it.copy(recentSearches = emptyList(),recentSearchDates = emptyMap()) }
+        prefs?.saveRecentSearches(emptyList(),emptyMap())
     }
 
     fun clearPopularSearches() {
@@ -538,18 +1120,17 @@ class LexiconViewModel : ViewModel() {
     }
 
     fun toggleTheme() {
-        _uiState.update { s ->
-            val next = !s.isDark
-            prefs?.saveIsDark(next)
-            s.copy(isDark = next)
-        }
+        setDarkMode(!_uiState.value.isDark)
     }
 
     fun searchWords(query: String, limit: Int = 12): List<WordEntry> {
         val q = query.trim()
-        if (q.isEmpty()) return emptyList()
+        if (q.isEmpty() || limit <= 0) return emptyList()
 
         val s = _uiState.value
+        val catalogResults = if (s.filterDifficulty == "Any Level")
+            catalog?.search(q, s.searchScopeTab, s.filterLanguage, limit, s.filterPos).orEmpty()
+        else emptyList()
         val out = LinkedHashMap<String, WordEntry>()
 
         runCatching {
@@ -563,7 +1144,7 @@ class LexiconViewModel : ViewModel() {
             }
         }
 
-        LexiconData.searchWords(q, limit = limit).forEach { w ->
+        LexiconData.searchWords(q, limit = LexiconData.dictionary.size).forEach { w ->
             out.putIfAbsent(w.id, w)
         }
         if (s.searchScopeTab == "Examples") {
@@ -589,8 +1170,12 @@ class LexiconViewModel : ViewModel() {
         if (s.filterDifficulty != "Any Level") {
             list = list.filter { it.level.equals(s.filterDifficulty, ignoreCase = true) }
         }
+        fun identity(entry: WordEntry) = Triple(entry.word.lowercase(Locale.ROOT),
+            entry.language.substringBefore(" (").trim().lowercase(Locale.ROOT), entry.partOfSpeechLabel.lowercase(Locale.ROOT))
+        val catalogIdentities = catalogResults.map(::identity).toSet()
+        list = (catalogResults + list.filter { identity(it) !in catalogIdentities }).distinctBy { it.id }
         if (s.filterSort == "Alphabetical") {
-            list = list.sortedBy { it.word.lowercase() }
+            list = list.sortedBy { it.word.lowercase(Locale.ROOT) }
         }
         return list.take(limit)
     }
@@ -599,7 +1184,7 @@ class LexiconViewModel : ViewModel() {
         LexiconData.getWordById(e.id)?.let { return it }
         val pos = PartOfSpeech.entries.firstOrNull {
             it.label().equals(e.partOfSpeech, ignoreCase = true)
-        } ?: PartOfSpeech.NOUN
+        } ?: PartOfSpeech.OTHER
         return WordEntry(
             id = e.id,
             word = e.word,
@@ -611,6 +1196,7 @@ class LexiconViewModel : ViewModel() {
             antonyms = e.antonyms,
             examples = e.examples,
             language = e.language,
+            originPeriod = "", frequency = "", level = "", sourcePartOfSpeech = e.partOfSpeech,
         )
     }
 
@@ -618,6 +1204,10 @@ class LexiconViewModel : ViewModel() {
         nativeSpeech?.stop()
         nativeSpeech?.shutdown()
         nativeSpeech = null
+        pendingSpeech = null
+        speechReady = false
+        catalog?.close()
+        catalog = null
         runCatching { engine.close() }
         super.onCleared()
     }

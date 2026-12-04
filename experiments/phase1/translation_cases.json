@@ -1,0 +1,273 @@
+[
+  {
+    "id": "es-pt-1",
+    "source": "es",
+    "target": "pt",
+    "input": "Yo como pan.",
+    "expected": "Eu como pão.",
+    "category": "present",
+    "expected_status": "structural"
+  },
+  {
+    "id": "es-pt-2",
+    "source": "es",
+    "target": "pt",
+    "input": "Ella no lee el libro.",
+    "expected": "Ela não lê o livro.",
+    "category": "negation and agreement",
+    "expected_status": "structural"
+  },
+  {
+    "id": "es-pt-3",
+    "source": "es",
+    "target": "pt",
+    "input": "Nosotros vemos la flor.",
+    "expected": "Nós vemos a flor.",
+    "category": "compositional holdout",
+    "expected_status": "structural"
+  },
+  {
+    "id": "es-pt-4",
+    "source": "es",
+    "target": "pt",
+    "input": "Ellos compraron una casa.",
+    "expected": "Eles compraram uma casa.",
+    "category": "past and gender",
+    "expected_status": "structural"
+  },
+  {
+    "id": "es-pt-5",
+    "source": "es",
+    "target": "pt",
+    "input": "Yo leeré la carta.",
+    "expected": "Eu lerei a carta.",
+    "category": "future",
+    "expected_status": "structural"
+  },
+  {
+    "id": "es-pt-6",
+    "source": "es",
+    "target": "pt",
+    "input": "Tengo hambre.",
+    "expected": "Estou com fome.",
+    "category": "idiom",
+    "expected_status": "phrase_rule"
+  },
+  {
+    "id": "es-pt-7",
+    "source": "es",
+    "target": "pt",
+    "input": "Nosotros compramos una casa.",
+    "category": "tense ambiguity",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "es-pt-8",
+    "source": "es",
+    "target": "pt",
+    "input": "El banco está cerca del río.",
+    "category": "unresolved ambiguity and adjunct",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "pt-es-9",
+    "source": "pt",
+    "target": "es",
+    "input": "Eu não compro pão.",
+    "expected": "Yo no compro pan.",
+    "category": "negation",
+    "expected_status": "structural"
+  },
+  {
+    "id": "pt-es-10",
+    "source": "pt",
+    "target": "es",
+    "input": "Ela lê uma carta.",
+    "expected": "Ella lee una carta.",
+    "category": "present",
+    "expected_status": "structural"
+  },
+  {
+    "id": "pt-es-11",
+    "source": "pt",
+    "target": "es",
+    "input": "Eles viram a flor.",
+    "expected": "Ellos vieron la flor.",
+    "category": "past",
+    "expected_status": "structural"
+  },
+  {
+    "id": "pt-es-12",
+    "source": "pt",
+    "target": "es",
+    "input": "Nós veremos a casa.",
+    "expected": "Nosotros veremos la casa.",
+    "category": "future holdout",
+    "expected_status": "structural"
+  },
+  {
+    "id": "pt-es-13",
+    "source": "pt",
+    "target": "es",
+    "input": "Estou com fome.",
+    "expected": "Tengo hambre.",
+    "category": "idiom",
+    "expected_status": "phrase_rule"
+  },
+  {
+    "id": "pt-es-14",
+    "source": "pt",
+    "target": "es",
+    "input": "Nós comemos arroz.",
+    "category": "ambiguous tense",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "pt-es-15",
+    "source": "pt",
+    "target": "es",
+    "input": "Você pode ler o livro?",
+    "category": "unsupported question",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "en-bn-16",
+    "source": "en",
+    "target": "bn",
+    "input": "I eat rice.",
+    "expected": "আমি ভাত খাই।",
+    "category": "SVO to SOV",
+    "expected_status": "structural"
+  },
+  {
+    "id": "en-bn-17",
+    "source": "en",
+    "target": "bn",
+    "input": "She reads a letter.",
+    "expected": "সে একটি চিঠি পড়ে।",
+    "category": "agreement and determiner",
+    "expected_status": "structural"
+  },
+  {
+    "id": "en-bn-18",
+    "source": "en",
+    "target": "bn",
+    "input": "They do not buy food.",
+    "expected": "তারা খাবার কেনে না।",
+    "category": "negation transfer",
+    "expected_status": "structural"
+  },
+  {
+    "id": "en-bn-19",
+    "source": "en",
+    "target": "bn",
+    "input": "We bought the book.",
+    "expected": "আমরা বইটি কিনলাম।",
+    "category": "past",
+    "expected_status": "structural"
+  },
+  {
+    "id": "en-bn-20",
+    "source": "en",
+    "target": "bn",
+    "input": "They will see the house.",
+    "expected": "তারা বাড়িটি দেখবে।",
+    "category": "future holdout",
+    "expected_status": "structural"
+  },
+  {
+    "id": "en-bn-21",
+    "source": "en",
+    "target": "bn",
+    "input": "It is raining cats and dogs.",
+    "expected": "মুষলধারে বৃষ্টি হচ্ছে।",
+    "category": "idiom",
+    "expected_status": "phrase_rule"
+  },
+  {
+    "id": "en-bn-22",
+    "source": "en",
+    "target": "bn",
+    "input": "I read the book.",
+    "category": "tense ambiguity",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "en-bn-23",
+    "source": "en",
+    "target": "bn",
+    "input": "She gave me a book.",
+    "category": "ditransitive",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "bn-en-24",
+    "source": "bn",
+    "target": "en",
+    "input": "আমি ভাত খাই।",
+    "expected": "I eat rice.",
+    "category": "SOV to SVO",
+    "expected_status": "structural"
+  },
+  {
+    "id": "bn-en-25",
+    "source": "bn",
+    "target": "en",
+    "input": "আমি বইটি কিনলাম।",
+    "expected": "I bought the book.",
+    "category": "past",
+    "expected_status": "structural"
+  },
+  {
+    "id": "bn-en-26",
+    "source": "bn",
+    "target": "en",
+    "input": "তারা খাবার কেনে না।",
+    "expected": "They do not buy food.",
+    "category": "negation",
+    "expected_status": "structural"
+  },
+  {
+    "id": "bn-en-27",
+    "source": "bn",
+    "target": "en",
+    "input": "আমরা চিঠিটি পড়ব।",
+    "expected": "We will read the letter.",
+    "category": "future",
+    "expected_status": "structural"
+  },
+  {
+    "id": "bn-en-28",
+    "source": "bn",
+    "target": "en",
+    "input": "তারা একটি ফুল দেখে।",
+    "expected": "They see a flower.",
+    "category": "determiner holdout",
+    "expected_status": "structural"
+  },
+  {
+    "id": "bn-en-29",
+    "source": "bn",
+    "target": "en",
+    "input": "মুষলধারে বৃষ্টি হচ্ছে।",
+    "expected": "It is raining cats and dogs.",
+    "category": "idiom",
+    "expected_status": "phrase_rule"
+  },
+  {
+    "id": "bn-en-30",
+    "source": "bn",
+    "target": "en",
+    "input": "সে বইটি পড়ে।",
+    "category": "gender ambiguity: no invented pronoun",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "bn-en-31",
+    "source": "bn",
+    "target": "en",
+    "input": "তুমি কোথায় যাচ্ছ?",
+    "category": "unsupported interrogative",
+    "expected_status": "unsupported"
+  }
+]

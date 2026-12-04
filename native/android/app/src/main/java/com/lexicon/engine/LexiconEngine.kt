@@ -28,6 +28,7 @@ class LexiconEngine : MemoryPressureListener {
     private external fun nativeCreate(): Long
     private external fun nativeLoad(handle: Long, dbDir: String): Boolean
     private external fun nativeLookup(handle: Long, word: String): Long
+    private external fun nativeGetWordById(handle: Long, id: String): Long
     private external fun nativeFuzzySearch(handle: Long, query: String, maxDist: Int, limit: Int): Long
     private external fun nativeFreeEntry(entryPtr: Long)
     private external fun nativeFreeResults(resultsPtr: Long)
@@ -87,7 +88,12 @@ class LexiconEngine : MemoryPressureListener {
     fun prefixSearch(prefix: String, limit: Int = 50): List<String> =
         fuzzySearch(prefix, 0, limit).map { it.entry.word }
 
-    fun getWordById(id: String): EngineWordEntry? = lookup(id)
+    fun getWordById(id: String): EngineWordEntry? {
+        if (handle == 0L || id.isBlank()) return null
+        val entry = nativeGetWordById(handle, id)
+        if (entry == 0L) return null
+        return try { convertEntry(entry) } finally { nativeFreeEntry(entry) }
+    }
 
     fun enableDawg(enabled: Boolean) {
         if (handle != 0L) nativeEnableDawg(handle, enabled)

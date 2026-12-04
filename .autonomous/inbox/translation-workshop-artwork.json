@@ -1,0 +1,7 @@
+{
+  "memory": "Added matching native day/night motifs across conversation, voice, scan, document, reader notes, history, selection, share inbox and handoff.",
+  "decisions": "Keep the existing native route hierarchy and the dictionary source of truth. Lock draft clipboard actions while speech capture owns the field.",
+  "research": "User-supplied Lexora 67-page blueprint.",
+  "errors": "Native toolchains unavailable in this workspace. This is source evidence only.",
+  "next": "Continue the remaining page families and address visual and behavioral gaps on device."
+}

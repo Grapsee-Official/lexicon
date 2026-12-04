@@ -14,6 +14,7 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
 
         // ── Native build (liblexicon-engine.so) ───────────────────────────
@@ -100,8 +101,22 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.material)
 
+    // Bundled script-specific OCR: no image upload or model download at runtime.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
+    implementation("com.google.mlkit:text-recognition-japanese:16.0.1")
+    implementation("com.google.mlkit:text-recognition-korean:16.0.1")
+    // Bundled language identification; no model download or network permission.
+    implementation("com.google.mlkit:language-id:17.0.6")
+
     debugImplementation(libs.androidx.ui.tooling)
 
     // Native dictionary contract regressions run under testReleaseUnitTest.
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.ext:junit:1.1.5")
+    androidTestImplementation("androidx.test:runner:1.5.2")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

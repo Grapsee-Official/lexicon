@@ -440,18 +440,18 @@ enum LexiconData {
     static let idiomsAndPhrases: [IdiomPhrase] = [
         IdiomPhrase(id: "ip1", phrase: "A breath of fresh air", meaning: "Someone or something refreshingly new and peaceful.", example: "The village bookshop was a breath of fresh air.", kind: "Idiom"),
         IdiomPhrase(id: "ip2", phrase: "Turn over a new leaf", meaning: "Begin anew with fresh resolve, like opening a clean page.", example: "With autumn arriving, he turned over a new leaf in his studies.", kind: "Idiom"),
-        IdiomPhrase(id: "ip3", phrase: "Through thick and thin", meaning: "Originally 'through thicket and thin wood' along English forest paths.", example: "Old friends walk beside us through thick and thin.", kind: "Phrase"),
+        IdiomPhrase(id: "ip3", phrase: "Through thick and thin", meaning: "Remaining loyal or persevering in both easy and difficult circumstances.", example: "Old friends walk beside us through thick and thin.", kind: "Phrase"),
         IdiomPhrase(id: "ip4", phrase: "Halcyon days", meaning: "A period of calm, golden tranquility remembered fondly.", example: "Those meadow summers remain our halcyon days.", kind: "Phrase"),
     ]
 
     static let morphemeRoots: [MorphemeRoot] = [
-        MorphemeRoot(root: "sol-", meaning: "alone, single", origin: "Latin solus", derivatives: ["Solitude", "Solitary", "Soliloquy", "Console"]),
+        MorphemeRoot(root: "sol-", meaning: "alone, single", origin: "Latin solus", derivatives: ["Solitude", "Solitary", "Soliloquy"]),
         MorphemeRoot(root: "loqu- / loc-", meaning: "to speak", origin: "Latin loqui", derivatives: ["Eloquence", "Loquacious", "Colloquial", "Elocution"]),
         MorphemeRoot(root: "luc- / lum-", meaning: "light, shine", origin: "Latin lux / lumen", derivatives: ["Luminous", "Lucid", "Elucidate", "Translucent"]),
-        MorphemeRoot(root: "phil-", meaning: "love, affinity", origin: "Greek philos", derivatives: ["Bibliophile", "Philology", "Philosophy", "Euphemism"]),
+        MorphemeRoot(root: "phil-", meaning: "love, affinity", origin: "Greek philos", derivatives: ["Bibliophile", "Philology", "Philosophy"]),
     ]
 
-    private static let thirtySixLanguages: [(String, String)] = [
+    static let thirtySixLanguages: [(String, String)] = [
         ("French", "fr"), ("German", "de"), ("Spanish", "es"), ("Italian", "it"),
         ("Portuguese", "pt"), ("Dutch", "nl"), ("Swedish", "sv"), ("Norwegian", "no"),
         ("Danish", "da"), ("Finnish", "fi"), ("Icelandic", "is"), ("Irish", "ga"),

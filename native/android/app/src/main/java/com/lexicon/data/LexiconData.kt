@@ -469,15 +469,15 @@ object LexiconData {
     val idiomsAndPhrases: List<IdiomPhrase> = listOf(
         IdiomPhrase("ip1", "A breath of fresh air", "Someone or something refreshingly new and peaceful.", "The village bookshop was a breath of fresh air.", "Idiom"),
         IdiomPhrase("ip2", "Turn over a new leaf", "Begin anew with fresh resolve, like opening a clean page.", "With autumn arriving, he turned over a new leaf in his studies.", "Idiom"),
-        IdiomPhrase("ip3", "Through thick and thin", "Originally 'through thicket and thin wood' along English forest paths.", "Old friends walk beside us through thick and thin.", "Phrase"),
+        IdiomPhrase("ip3", "Through thick and thin", "Remaining loyal or persevering in both easy and difficult circumstances.", "Old friends walk beside us through thick and thin.", "Phrase"),
         IdiomPhrase("ip4", "Halcyon days", "A period of calm, golden tranquility remembered fondly.", "Those meadow summers remain our halcyon days.", "Phrase"),
     )
 
     val morphemeRoots: List<MorphemeRoot> = listOf(
-        MorphemeRoot("sol-", "alone, single", "Latin solus", listOf("Solitude", "Solitary", "Soliloquy", "Console")),
+        MorphemeRoot("sol-", "alone, single", "Latin solus", listOf("Solitude", "Solitary", "Soliloquy")),
         MorphemeRoot("loqu- / loc-", "to speak", "Latin loqui", listOf("Eloquence", "Loquacious", "Colloquial", "Elocution")),
         MorphemeRoot("luc- / lum-", "light, shine", "Latin lux / lumen", listOf("Luminous", "Lucid", "Elucidate", "Translucent")),
-        MorphemeRoot("phil-", "love, affinity", "Greek philos", listOf("Bibliophile", "Philology", "Philosophy", "Euphemism")),
+        MorphemeRoot("phil-", "love, affinity", "Greek philos", listOf("Bibliophile", "Philology", "Philosophy")),
     )
 
     /** The same UTC day and word sequence are used in Android and iOS. */
@@ -488,7 +488,7 @@ object LexiconData {
     }
 
     // 36 Languages Translation Generator for Page 10 (Expanded Word Exploration)
-    private val thirtySixLanguages: List<Pair<String, String>> = listOf(
+    internal val thirtySixLanguages: List<Pair<String, String>> = listOf(
         "French" to "fr", "German" to "de", "Spanish" to "es", "Italian" to "it",
         "Portuguese" to "pt", "Dutch" to "nl", "Swedish" to "sv", "Norwegian" to "no",
         "Danish" to "da", "Finnish" to "fi", "Icelandic" to "is", "Irish" to "ga",

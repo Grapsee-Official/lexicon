@@ -1,0 +1,91 @@
+# language	sense_id	pos	person	number	gender	tense	surface
+es	i	pron	1	sg	-	-	yo
+es	she	pron	3	sg	f	-	ella
+es	we	pron	1	pl	-	-	nosotros
+es	they	pron	3	pl	m	-	ellos
+es	not	neg	-	-	-	-	no
+es	def	det	-	sg	m	-	el
+es	new	adj	-	sg	m	-	nuevo
+es	def	det	-	sg	f	-	la
+es	new	adj	-	sg	f	-	nueva
+es	def	det	-	pl	m	-	los
+es	new	adj	-	pl	m	-	nuevos
+es	def	det	-	pl	f	-	las
+es	new	adj	-	pl	f	-	nuevas
+es	book	noun	-	sg	m	-	libro
+es	book	noun	-	pl	m	-	libros
+es	key	noun	-	sg	f	-	llave
+es	key	noun	-	pl	f	-	llaves
+es	milk	noun	-	sg	f	-	leche
+es	milk	noun	-	pl	f	-	leches
+es	train	noun	-	sg	m	-	tren
+es	train	noun	-	pl	m	-	trenes
+es	coffee	noun	-	sg	m	-	café
+es	coffee	noun	-	pl	m	-	cafés
+es	read	vt	1	sg	-	present	leo
+es	read	vt	3	sg	-	present	lee
+es	read	vt	1	pl	-	present	leemos
+es	read	vt	3	pl	-	present	leen
+es	buy	vt	1	sg	-	present	compro
+es	buy	vt	3	sg	-	present	compra
+es	buy	vt	1	pl	-	present	compramos
+es	buy	vt	3	pl	-	present	compran
+es	sleep	vi	1	sg	-	present	duermo
+es	sleep	vi	3	sg	-	present	duerme
+es	sleep	vi	1	pl	-	present	dormimos
+es	sleep	vi	3	pl	-	present	duermen
+es	reread	vt	1	sg	-	present	vuelvo a leer
+es	reread	vt	3	sg	-	present	vuelve a leer
+es	reread	vt	1	pl	-	present	volvemos a leer
+es	reread	vt	3	pl	-	present	vuelven a leer
+es	open	vt	1	sg	-	present	abro
+es	open	vt	3	sg	-	present	abre
+es	open	vt	1	pl	-	present	abrimos
+es	open	vt	3	pl	-	present	abren
+es	bank_finance	noun	-	sg	m	-	banco
+es	bench	noun	-	sg	m	-	banco
+pt-BR	i	pron	1	sg	-	-	eu
+pt-BR	she	pron	3	sg	f	-	ela
+pt-BR	we	pron	1	pl	-	-	nós
+pt-BR	they	pron	3	pl	m	-	eles
+pt-BR	not	neg	-	-	-	-	não
+pt-BR	def	det	-	sg	m	-	o
+pt-BR	new	adj	-	sg	m	-	novo
+pt-BR	def	det	-	sg	f	-	a
+pt-BR	new	adj	-	sg	f	-	nova
+pt-BR	def	det	-	pl	m	-	os
+pt-BR	new	adj	-	pl	m	-	novos
+pt-BR	def	det	-	pl	f	-	as
+pt-BR	new	adj	-	pl	f	-	novas
+pt-BR	book	noun	-	sg	m	-	livro
+pt-BR	book	noun	-	pl	m	-	livros
+pt-BR	key	noun	-	sg	f	-	chave
+pt-BR	key	noun	-	pl	f	-	chaves
+pt-BR	milk	noun	-	sg	m	-	leite
+pt-BR	milk	noun	-	pl	m	-	leites
+pt-BR	train	noun	-	sg	m	-	trem
+pt-BR	train	noun	-	pl	m	-	trens
+pt-BR	coffee	noun	-	sg	m	-	café
+pt-BR	coffee	noun	-	pl	m	-	cafés
+pt-BR	read	vt	1	sg	-	present	leio
+pt-BR	read	vt	3	sg	-	present	lê
+pt-BR	read	vt	1	pl	-	present	lemos
+pt-BR	read	vt	3	pl	-	present	leem
+pt-BR	buy	vt	1	sg	-	present	compro
+pt-BR	buy	vt	3	sg	-	present	compra
+pt-BR	buy	vt	1	pl	-	present	compramos
+pt-BR	buy	vt	3	pl	-	present	compram
+pt-BR	sleep	vi	1	sg	-	present	durmo
+pt-BR	sleep	vi	3	sg	-	present	dorme
+pt-BR	sleep	vi	1	pl	-	present	dormimos
+pt-BR	sleep	vi	3	pl	-	present	dormem
+pt-BR	reread	vt	1	sg	-	present	volto a ler
+pt-BR	reread	vt	3	sg	-	present	volta a ler
+pt-BR	reread	vt	1	pl	-	present	voltamos a ler
+pt-BR	reread	vt	3	pl	-	present	voltam a ler
+pt-BR	open	vt	1	sg	-	present	abro
+pt-BR	open	vt	3	sg	-	present	abre
+pt-BR	open	vt	1	pl	-	present	abrimos
+pt-BR	open	vt	3	pl	-	present	abrem
+pt-BR	bank_finance	noun	-	sg	m	-	banco
+pt-BR	bench	noun	-	sg	m	-	banco

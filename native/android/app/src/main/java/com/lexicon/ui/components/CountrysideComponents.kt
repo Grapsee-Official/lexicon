@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -101,9 +102,10 @@ fun CountrysidePainting(
     modifier: Modifier = Modifier,
     fadeLeft: Float = .12f,
     fadeBottom: Float = .08f,
+    alignment: Alignment = Alignment.BottomEnd,
 ) {
     if (fadeLeft <= 0f && fadeBottom <= 0f) {
-        Image(painter, null, modifier, contentScale = ContentScale.Fit, alignment = Alignment.BottomEnd)
+        Image(painter, null, modifier, contentScale = ContentScale.Fit, alignment = alignment)
         return
     }
     Image(painter, null, modifier.graphicsLayer {
@@ -155,12 +157,13 @@ fun resolveCountrysideDrawable(baseName: String, isDark: Boolean, scene: String?
         val reference = ctx.resources.getIdentifier("ref_${appearance}_" + scene.replace('-', '_'), "drawable", ctx.packageName)
         if (reference != 0) return reference
     }
-    val target = if (isDark) "${baseName}_dark" else baseName
+    val normalizedBase = baseName.replace('-', '_')
+    val target = if (isDark) "${normalizedBase}_dark" else normalizedBase
     return ctx.resources.getIdentifier(target, "drawable", ctx.packageName)
         .takeIf { it != 0 }
-        ?: ctx.resources.getIdentifier(baseName, "drawable", ctx.packageName)
+        ?: ctx.resources.getIdentifier(normalizedBase, "drawable", ctx.packageName)
             .takeIf { it != 0 }
-        ?: R.drawable.hero_light
+        ?: if (isDark) R.drawable.hero_dark else R.drawable.hero_light
 }
 
 /** Approved art already contains organic alpha edges; never mask them again. */
@@ -183,12 +186,17 @@ fun CountrysideHeroHeader(
     onLogoToggleTheme: () -> Unit = {},
     heroHeight: Dp = 146.dp,
     onBack: (() -> Unit)? = null,
+    showHistory: Boolean = true,
+    forceStacked: Boolean = false,
+    preserveComposition: Boolean = false,
+    frontispiece: Int? = null,
     bottomContent: (@Composable () -> Unit)? = null,
 ) {
+    val quietArtwork = com.lexicon.ui.theme.LocalQuietArtwork.current
     val titleColor = if (isDark) DarkForeground else Color(0xFF31462F)
     val subColor = if (isDark) DarkForeground.copy(alpha = .88f) else Color(0xFF31462F)
     val sprigColor = if (isDark) DarkAccent else OldWoodGold
-    val scene = when (title) {
+    val scene = if (onBack != null && preserveComposition) null else when (title) {
         "Notes" -> "notes-hero"
         "Study List" -> "study-hero"
         "Quick Templates" -> "templates-hero"
@@ -207,8 +215,19 @@ fun CountrysideHeroHeader(
         // All boards share the same 832-wide editorial grid, but retain
         // their own title, subtitle and painting.
         val inset = w * (42f / 832f)
-        val stacked = fontScale >= 1.25f || w.value / fontScale.coerceAtLeast(1f) < 280f
-        val height = (w * (if (onBack != null) 255f / 832f else 285f / 832f)).coerceIn(110.dp, 275.dp)
+        val stacked = quietArtwork || forceStacked || fontScale >= 1.25f || w.value / fontScale.coerceAtLeast(1f) < 280f
+        val sourcePainter = if (frontispiece == null) rememberCountrysidePainter(resId, if (preserveComposition) w else w * .76f) else null
+        val intrinsic = sourcePainter?.intrinsicSize ?: Size.Unspecified
+        val originalHeight = (w * (if (onBack != null) 255f / 832f else 285f / 832f)).coerceIn(110.dp, 275.dp)
+        // A standalone illustration has its own measured composition. It is
+        // never forced into the small shared masthead's landscape viewport.
+        val fullHeight = if (frontispiece != null) (w * (280f / 640f)).coerceIn(120.dp,360.dp) else if (preserveComposition) {
+            val ratio = if (intrinsic != Size.Unspecified && intrinsic.width.isFinite() &&
+                intrinsic.height.isFinite() && intrinsic.width > 0f && intrinsic.height > 0f)
+                intrinsic.height / intrinsic.width else .52f
+            (w * ratio).coerceIn(120.dp, 420.dp)
+        } else originalHeight
+        val height = if (quietArtwork) (fullHeight * .55f).coerceIn(66.dp,180.dp) else fullHeight
         val overlap = if (bottomContent != null) (w * .085f).coerceIn(24.dp, 42.dp) else 0.dp
         val titleSize = (w.value * (if (title == "Quick Templates") 43f / 832f else 48f / 832f)).coerceIn(18f, 37f)
         val subtitleSize = (w.value * (23f / 832f)).coerceIn(11f, 18f)
@@ -218,7 +237,7 @@ fun CountrysideHeroHeader(
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     if (onBack != null) {
-                        Box(Modifier.size(44.dp).clickable(role = Role.Button) { onBack() }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(44.dp).testTag("reading-back").clickable(role = Role.Button) { onBack() }, contentAlignment = Alignment.Center) {
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = titleColor)
                         }
                     } else {
@@ -243,15 +262,17 @@ fun CountrysideHeroHeader(
             }
         }
         val painting: @Composable (Modifier) -> Unit = { position ->
-            CountrysidePainting(rememberCountrysidePainter(resId, w * .76f), position,
-                fadeLeft = if (approved) 0f else .14f,
-                fadeBottom = if (approved) 0f else .12f)
+            if (frontispiece != null) HeritageFrontispiece(frontispiece,isDark,position)
+            else if (sourcePainter != null) CountrysidePainting(sourcePainter, position,
+                fadeLeft = if (approved || preserveComposition) 0f else .14f,
+                fadeBottom = if (approved || preserveComposition) 0f else .12f,
+                alignment = if (preserveComposition) Alignment.Center else Alignment.BottomEnd)
         }
         if (stacked) {
             Column(Modifier.fillMaxWidth()) {
                 Box(Modifier.fillMaxWidth()) {
-                    copy(Modifier.fillMaxWidth().padding(start = inset, end = inset + (if (title == "Search") 0.dp else 44.dp), top = 12.dp))
-                    if (title != "Search") history(Modifier.align(Alignment.TopEnd).padding(end = inset))
+                    copy(Modifier.fillMaxWidth().padding(start = inset, end = inset + (if (!showHistory || title == "Search") 0.dp else 44.dp), top = 12.dp))
+                    if (showHistory && title != "Search") history(Modifier.align(Alignment.TopEnd).padding(end = inset))
                 }
                 painting(Modifier.fillMaxWidth().height(height))
                 bottomContent?.invoke()
@@ -263,7 +284,7 @@ fun CountrysideHeroHeader(
                     Box(Modifier.fillMaxWidth().heightIn(min = height)) {
                         copy(Modifier.align(Alignment.CenterStart).fillMaxWidth(if (title == "Quick Templates") .60f else .50f)
                             .padding(start = inset, end = 2.dp, top = 12.dp, bottom = height * .06f))
-                        if (title != "Search") history(Modifier.align(Alignment.TopEnd).padding(end = inset, top = 4.dp))
+                        if (showHistory && title != "Search") history(Modifier.align(Alignment.TopEnd).padding(end = inset, top = 4.dp))
                     }
                     bottomContent?.invoke()
                 }
@@ -288,9 +309,9 @@ fun CountrysideSearchPill(
     showMicOnly: Boolean = false,
     onFilterClick: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onCaptureRequest: (String) -> Unit = {},
 ) {
     val focusRequester = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
     val bg = if (isDark) DarkCard.copy(alpha = 0.96f) else SearchPillLight
     val border = if (isDark) DarkChipBorder else OldWoodGold.copy(alpha = 0.22f)
     val iconTint = if (isDark) DarkAccent else DeepForest.copy(alpha = 0.65f)
@@ -368,17 +389,16 @@ fun CountrysideSearchPill(
         }
 
         if (showCameraMic) {
-            Icon(Icons.Outlined.CameraAlt, contentDescription = "Scan word", tint = iconTint, modifier = Modifier.size(17.dp))
-            Icon(Icons.Outlined.Mic, contentDescription = "Voice search", tint = iconTint, modifier = Modifier.size(17.dp))
+            Icon(Icons.Outlined.CameraAlt, contentDescription = "Scan word", tint = iconTint,
+                modifier = Modifier.size(17.dp).clickable(role = Role.Button) { onCaptureRequest("camera") })
+            Icon(Icons.Outlined.Mic, contentDescription = "On-device voice search", tint = iconTint,
+                modifier = Modifier.size(17.dp).clickable(role = Role.Button) { onCaptureRequest("voice") })
         } else if (showMicOnly) {
             Icon(
                 Icons.Outlined.Mic,
-                contentDescription = "Open keyboard for voice dictation",
+                contentDescription = "On-device voice search",
                 tint = iconTint,
-                modifier = Modifier.size(26.dp).clickable(role = Role.Button) {
-                    focusRequester.requestFocus()
-                    keyboard?.show()
-                },
+                modifier = Modifier.size(26.dp).clickable(role = Role.Button) { onCaptureRequest("voice") },
             )
         }
 
@@ -741,3 +761,5 @@ fun CottageWindowGlow(modifier: Modifier = Modifier) {
         }
     }
 }
+
+// Android device-audit build: native library and artwork, including the search acquisition import fix.

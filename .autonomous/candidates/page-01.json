@@ -1,0 +1,12 @@
+{
+  "id": "page-01",
+  "files": {
+    "native/android/app/src/main/java/com/lexicon/ui/screens/TranslationTools.kt": "bb74a3f6fe0680f405feb6c9fbecf89d66af32e0d331c1b9febda2467c51fa24",
+    "native/ios/Lexicon/TranslationTools.swift": "0860fba5c27a3c29507f1a6ed5ef0cd707eb174c54b258db34200418c681bc1b"
+  },
+  "evidence": [
+    "Theme-aware native correspondence artwork.",
+    "Searchable source and destination pickers.",
+    "Paste and Clear stack when horizontal space is limited. Android picker results yield to constrained dialog height. Native runtime verification pending."
+  ]
+}

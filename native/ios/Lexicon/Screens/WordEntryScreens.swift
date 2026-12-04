@@ -30,7 +30,7 @@ struct WordDetailProfileScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 9) {
                 CountrysideHeroHeader(title: "Dictionary", subtitle: "", illustrationBase: "ill-hero-cottage",
-                    onHistoryClick: { vm.navigate(to: .searchDiscovery) }, onBack: { vm.navigateBack() })
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) }, onBack: { vm.navigateBack() })
                 VStack(alignment: .leading, spacing: 7) {
                     let artHeight = min(260, max(130, (pageWidth - 36) * 0.47))
                     ZStack(alignment: .trailing) {
@@ -45,7 +45,7 @@ struct WordDetailProfileScreen: View {
                             HStack(spacing: 7) {
                                 Text(word.phonetic).font(.lexiconLong(15)).foregroundStyle(ink)
                                     .fixedSize(horizontal: false, vertical: true)
-                                Button { vm.pronounce(word.word) } label: {
+                                Button { vm.pronounce(word.word, language: word.language) } label: {
                                     Image(systemName: "speaker.wave.2").foregroundStyle(p.primary)
                                         .frame(width: 44, height: 44).background(p.card, in: Circle())
                                 }.buttonStyle(.plain).accessibilityLabel("Pronounce word")
@@ -54,7 +54,7 @@ struct WordDetailProfileScreen: View {
                                         .foregroundStyle(p.primary).frame(width: 44, height: 44)
                                 }.buttonStyle(.plain).accessibilityLabel("Bookmark word")
                             }
-                            Text(word.partOfSpeech.displayValue).font(.lexiconLong(13).italic())
+                            Text(word.partOfSpeechLabel).font(.lexiconLong(13).italic())
                                 .foregroundStyle(scheme == .dark ? LexiconColors.highlightDark : .white)
                                 .padding(.horizontal, 14).padding(.vertical, 5)
                                 .background(scheme == .dark ? p.card : LexiconColors.primary, in: Capsule())
@@ -75,14 +75,17 @@ struct WordDetailProfileScreen: View {
                 }.padding(.horizontal, 18)
                 let sections = [("Synonyms", word.synonyms.joined(separator: ", ")),
                     ("Antonyms", word.antonyms.joined(separator: ", ")), ("Etymology", word.etymology),
-                    ("Meanings", word.definitions.dropFirst().joined(separator: "\n"))]
+                    ("Meanings", word.definitions.joined(separator: "\n"))]
                 ForEach(sections.indices, id: \.self) { i in
                     if !sections[i].1.isEmpty {
-                        readingCard(sections[i].0, sections[i].1, p: p, ink: ink, rule: rule)
+                        Button { vm.openChild(ChildPage(kind: .wordSection, key: sections[i].0), word: word) } label: {
+                            readingCard(sections[i].0, sections[i].1, p: p, ink: ink, rule: rule)
+                        }.buttonStyle(.plain)
                     }
                 }
                 if !word.examples.isEmpty {
-                    BotanicalSectionTitle(title: "Usage Examples", actionLabel: nil)
+                    BotanicalSectionTitle(title: "Usage Examples", actionLabel: "Read all",
+                        onAction: { vm.openChild(ChildPage(kind: .wordSection, key: "Usage Examples"), word: word) })
                     ZStack(alignment: .bottomTrailing) {
 
                         VStack(spacing: 6) {
@@ -119,7 +122,7 @@ struct WordDetailProfileScreen: View {
                     .padding(.horizontal, 18)
                 Button { vm.openWordExpanded(word) } label: {
                     HStack {
-                        Text("Explore translations across 36 languages").font(.lexiconBody(12))
+                        Text("Explore available translations").font(.lexiconBody(12))
                         Spacer()
                         Image(systemName: "arrow.right")
                     }.foregroundStyle(ink).padding(12)
@@ -151,7 +154,7 @@ private struct IllustratedDailyWordScreen: View {
     private var isDark: Bool { scheme == .dark }
     @State private var pageWidth: CGFloat = 390
     private var enlarged: Bool { dynamicTypeSize >= .xxLarge || pageWidth < 300 }
-    private var artHeight: CGFloat { min(320, max(150, pageWidth * 440 / 832)) }
+    private var artHeight: CGFloat { min(290, max(150, pageWidth * 0.47)) }
 
     var body: some View {
         let p = lexiconPalette(scheme)
@@ -207,7 +210,7 @@ private struct IllustratedDailyWordScreen: View {
                                 .font(.lexiconDisplay(min(44, max(24, pageWidth * 62 / 832))))
                                 .fixedSize(horizontal: false, vertical: true)
                                 .foregroundStyle(p.foreground)
-                            Button { vm.pronounce(word.word) } label: {
+                            Button { vm.pronounce(word.word, language: word.language) } label: {
                                 Image(systemName: "speaker.wave.2")
                                     .font(.system(size: 17))
                                     .foregroundStyle(p.mutedForeground)
@@ -221,7 +224,7 @@ private struct IllustratedDailyWordScreen: View {
                             .font(.lexiconLong(13.5).italic())
                             .foregroundStyle(p.mutedForeground)
 
-                        Text(word.partOfSpeech.displayValue)
+                        Text(word.partOfSpeechLabel)
                             .font(.lexiconLong(11.5).italic())
                             .foregroundStyle(p.foreground)
                             .padding(.horizontal, 12)
@@ -246,9 +249,9 @@ private struct IllustratedDailyWordScreen: View {
                 // 4 Metadata Cards
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: enlarged ? 2 : 4), spacing: 7) {
                     metaTile("book", "Language", word.language.components(separatedBy: " ").first ?? "English", p: p)
-                    metaTile("globe", "Origin", word.originPeriod, p: p)
-                    metaTile("star", "Frequency", word.frequency, p: p)
-                    metaTile("leaf", "Level", word.level, p: p)
+                    metaTile("globe", "Origin", word.originPeriod.isEmpty ? "Not recorded" : word.originPeriod, p: p)
+                    metaTile("star", "Frequency", word.frequency.isEmpty ? "Not recorded" : word.frequency, p: p)
+                    metaTile("leaf", "Level", word.level.isEmpty ? "Not recorded" : word.level, p: p)
                 }
                 .padding(.horizontal, 16)
 
@@ -256,9 +259,9 @@ private struct IllustratedDailyWordScreen: View {
                 VStack(alignment: .leading, spacing: 9) {
                     HStack(spacing: 6) {
                         BotanicalSprig(color: p.highlight).frame(width: 14, height: 14)
-                        Text("Meanings")
-                            .font(.lexiconDisplay(16))
-                            .foregroundStyle(p.foreground)
+                        Button { vm.openChild(ChildPage(kind: .wordSection, key: "Meanings"), word: word) } label: {
+                            Text("Meanings").font(.lexiconDisplay(16)).foregroundStyle(p.foreground)
+                        }.buttonStyle(.plain)
                     }
                     ForEach(Array((word.definitions.count > 1 ? Array(word.definitions.dropFirst()) : word.definitions).enumerated()), id: \.offset) { idx, def in
                         HStack(alignment: .top, spacing: 9) {
@@ -327,6 +330,17 @@ private struct IllustratedDailyWordScreen: View {
                     .padding(.horizontal, 16)
                 }
 
+                Button { vm.openChild(ChildPage(kind: .wordActions), word: word) } label: {
+                    HStack(spacing: 8) {
+                        BotanicalSprig(color: p.highlight).frame(width: 18, height: 18)
+                        Text("Keep this word").font(.lexiconDisplay(15))
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(p.primary)
+                    }.foregroundStyle(p.foreground).padding(12).frame(minHeight: 48)
+                        .background(p.card, in: RoundedRectangle(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(p.border, lineWidth: 1))
+                }.buttonStyle(.plain).padding(.horizontal, 16)
+
                 // Progressive Expansion to Page 10 (36 Languages)
                 Button {
                     vm.openWordExpanded(word)
@@ -334,7 +348,7 @@ private struct IllustratedDailyWordScreen: View {
                     HStack {
                         Image(systemName: "globe")
                             .foregroundStyle(p.primary)
-                        Text("Explore Translations Across 36 Languages")
+                        Text("Explore available translations")
                             .font(.lexiconBody(12, weight: .medium))
                             .foregroundStyle(p.foreground)
                         Spacer()
@@ -363,26 +377,27 @@ private struct IllustratedDailyWordScreen: View {
     // for Swift's type checker. Reserve space for the complete watercolor
     // below the etymology copy rather than cutting the painting or text.
     private func etymologyUsageCards(word: WordEntry, p: LexiconPalette) -> some View {
-        let layout = enlarged || pageWidth < 324 ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        let stacked = enlarged || pageWidth < 324
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
         return layout {
             let origin = word.etymology.isEmpty ? "Origin information is not available." : word.etymology
-            let shortOrigin = origin.count <= 160
+            let useSideArtwork = origin.count <= 160 && !stacked
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 5) {
                     BotanicalSprig(color: p.highlight).frame(width: 17, height: 17)
-                    Text("Etymology").font(.lexiconDisplay(15))
+                    Button { vm.openChild(ChildPage(kind: .wordSection, key: "Etymology"), word: word) } label: { Text("Etymology").font(.lexiconDisplay(15)) }.buttonStyle(.plain)
                 }
                 Text(origin)
                     .font(.lexiconLong(12)).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: shortOrigin && !enlarged ? (pageWidth - 48) * 0.35 : .infinity, alignment: .leading)
-                    .padding(.bottom, shortOrigin && !enlarged ? 0 : 48)
+                    .frame(maxWidth: useSideArtwork ? (pageWidth - 52) * 0.27 : .infinity, alignment: .leading)
+                    .padding(.bottom, useSideArtwork ? 0 : 76)
             }
             .padding(11).frame(maxWidth: .infinity, minHeight: 126, alignment: .topLeading)
             .foregroundStyle(p.foreground)
             .background(alignment: .bottomTrailing) {
                 CountrysidePainting(name: countrysideImageName("ill-books-daisies", isDark: isDark, scene: "study-books"),
                     fadeLeft: 0.15, fadeBottom: 0)
-                    .frame(width: min(88, pageWidth * 0.22), height: 76)
+                    .frame(width: min(88, (pageWidth - 52) * 0.17), height: 76)
             }
             .background(isDark ? p.card.opacity(0.45) : Color.clear)
             .clipShape(RoundedRectangle(cornerRadius: 15))
@@ -390,7 +405,7 @@ private struct IllustratedDailyWordScreen: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 5) {
                     BotanicalSprig(color: p.highlight).frame(width: 15, height: 15)
-                    Text("Usage Examples").font(.lexiconDisplay(15))
+                    Button { vm.openChild(ChildPage(kind: .wordSection, key: "Usage Examples"), word: word) } label: { Text("Usage Examples").font(.lexiconDisplay(15)) }.buttonStyle(.plain)
                 }
                 ForEach(Array(word.examples.enumerated()), id: \.offset) { index, example in
                     if index > 0 { Rectangle().fill(p.border).frame(height: 1) }
@@ -433,19 +448,19 @@ private struct IllustratedDailyWordScreen: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
                 BotanicalSprig(color: p.highlight).frame(width: 14, height: 14)
-                Text(title).font(.lexiconDisplay(15)).foregroundStyle(p.foreground)
+                Button { vm.openChild(ChildPage(kind: .wordSection, key: title), word: vm.detailWord) } label: { Text(title).font(.lexiconDisplay(15)).foregroundStyle(p.foreground) }.buttonStyle(.plain)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(items, id: \.self) { item in
-                        Text(item)
+                        Button { vm.lookupSelectedText(item) } label: { Text(item)
                             .font(.lexiconBody(11))
                             .foregroundStyle(p.foreground)
                             .padding(.horizontal, 11)
                             .padding(.vertical, 4.5)
                             .background(p.background.opacity(0.7))
                             .clipShape(Capsule())
-                            .overlay(Capsule().stroke(p.border, lineWidth: 1))
+                            .overlay(Capsule().stroke(p.border, lineWidth: 1)) }.buttonStyle(.plain)
                     }
                 }
             }
@@ -475,9 +490,10 @@ struct SearchResultsScreen: View {
                     title: "Dictionary\nSearch",
                     subtitle: "Look up any word and explore its full meaning.",
                     illustrationBase: "ill-hero-cottage",
-                    onHistoryClick: { vm.navigate(to: .searchDiscovery) },
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
-                    heroHeight: 146
+                    heroHeight: 146,
+                    onBack: vm.routeHistory.isEmpty ? nil : { vm.navigateBack() }
                 )
 
                 CountrysideSearchPill(
@@ -504,11 +520,11 @@ struct SearchResultsScreen: View {
                                 .foregroundStyle(p.mutedForeground)
                         }
                         ForEach(idioms, id: \.id) { phrase in
-                            VStack(alignment: .leading, spacing: 4) {
+                            Button { vm.openChild(ChildPage(kind: .idiom, key: phrase.id)) } label: { VStack(alignment: .leading, spacing: 4) {
                                 Text(phrase.phrase).font(.lexiconDisplay(16)).foregroundStyle(p.foreground)
                                 Text(phrase.meaning).font(.lexiconBody(13)).foregroundStyle(p.mutedForeground)
                                 Text(phrase.example).font(.lexiconLong(13).italic()).foregroundStyle(p.mutedForeground)
-                            }
+                            }.frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(.plain)
                         }
                     }
                     .padding(16)
@@ -530,8 +546,9 @@ struct SearchResultsScreen: View {
                             }
                             .buttonStyle(.plain)
                             .layoutPriority(1)
-                            Text(w.partOfSpeech.displayValue)
+                            Text(w.partOfSpeechLabel)
                                 .font(.lexiconLong(11.5).italic())
+                                .fixedSize(horizontal: true, vertical: false)
                                 .foregroundStyle(p.foreground)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 4)
@@ -543,7 +560,7 @@ struct SearchResultsScreen: View {
                             Text(w.phonetic)
                                 .font(.lexiconBody(12.5))
                                 .foregroundStyle(p.mutedForeground)
-                            Button { vm.pronounce(w.word) } label: {
+                            Button { vm.pronounce(w.word, language: w.language) } label: {
                                 Image(systemName: "speaker.wave.2")
                                     .font(.system(size: 16))
                                     .foregroundStyle(p.mutedForeground)
@@ -579,13 +596,13 @@ struct SearchResultsScreen: View {
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
 
-                        resultRow(title: "Synonyms", value: w.synonyms.joined(separator: ", "), p: p) { vm.openWord(w) }
-                        resultRow(title: "Antonyms", value: w.antonyms.isEmpty ? "—" : w.antonyms.joined(separator: ", "), p: p) { vm.openWord(w) }
-                        resultRow(title: "Etymology", value: w.etymology, p: p) { vm.openWord(w) }
+                        resultRow(title: "Synonyms", value: w.synonyms.joined(separator: ", "), p: p) { vm.openChild(ChildPage(kind: .wordSection, key: "Synonyms"), word: w) }
+                        resultRow(title: "Antonyms", value: w.antonyms.isEmpty ? "—" : w.antonyms.joined(separator: ", "), p: p) { vm.openChild(ChildPage(kind: .wordSection, key: "Antonyms"), word: w) }
+                        resultRow(title: "Etymology", value: w.etymology, p: p) { vm.openChild(ChildPage(kind: .wordSection, key: "Etymology"), word: w) }
 
                         if !w.relatedWords.isEmpty {
                             VStack(alignment: .leading, spacing: 6) {
-                                Button { vm.openWordExpanded(w) } label: {
+                                Button { vm.openChild(ChildPage(kind: .wordSection, key: "Related Words"), word: w) } label: {
                                     HStack {
                                         BotanicalSprig(color: p.highlight).frame(width: 15, height: 15)
                                         Text("Related Words").font(.lexiconDisplay(14.5)).foregroundStyle(p.foreground)
@@ -597,7 +614,7 @@ struct SearchResultsScreen: View {
 
                                 ResultWordWrap(spacing: 6) {
                                     ForEach(w.relatedWords, id: \.self) { rw in
-                                        Button { vm.submitSearch(rw) } label: {
+                                        Button { vm.lookupCategoryTerm(rw) } label: {
                                             Text(rw).font(.lexiconBody(10.5))
                                                 .foregroundStyle(p.foreground)
                                                 .padding(.horizontal, 11).padding(.vertical, 6)
@@ -773,7 +790,7 @@ struct ExpandedExplorationScreen: View {
     private var translationsDirectory: some View {
         let p = lexiconPalette(scheme)
         let word = vm.detailWord
-        let translations = LexiconData.translationsFor(word)
+        let translations = vm.translationsFor(word)
         let expanded = showAll36
 
         return ScrollView {
@@ -782,7 +799,7 @@ struct ExpandedExplorationScreen: View {
                     title: "Dictionary",
                     subtitle: "Look up any word, anytime.",
                     illustrationBase: "ill-hero-cottage",
-                    onHistoryClick: { vm.navigate(to: .searchDiscovery) },
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
                     heroHeight: 140
                 )
@@ -790,7 +807,7 @@ struct ExpandedExplorationScreen: View {
                 CountrysideSearchPill(
                     text: $query,
                     placeholder: "Search for a word...",
-                    onSubmit: { if !query.isEmpty { vm.submitSearch(query) } },
+                    onSubmit: { if !query.isEmpty { vm.lookupCategoryTerm(query) } },
                     showFilter: true,
                     onFilterClick: { showAll36.toggle() }
                 )
@@ -811,7 +828,7 @@ struct ExpandedExplorationScreen: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 7) {
                                 ForEach(vm.popularSearches, id: \.self) { term in
-                                    Button { vm.submitSearch(term) } label: {
+                                    Button { vm.lookupCategoryTerm(term) } label: {
                                         Text(term)
                                             .font(.lexiconBody(11.5))
                                             .foregroundStyle(p.foreground)
@@ -840,14 +857,13 @@ struct ExpandedExplorationScreen: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Button {
                         showAll36.toggle()
-                        vm.detailExpanded36 = showAll36
-                    } label: {
+                     } label: {
                         HStack {
                             Image(systemName: "globe")
                                 .font(.system(size: 16))
                                 .foregroundStyle(p.primary)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text("\(word.word) · \(translations.count) available languages")
+                                Text("\(word.word) · \(Set(translations.map(\.code)).count) available languages")
                                     .font(.lexiconDisplay(15))
                                     .foregroundStyle(p.foreground)
                                 Text("\(word.phonetic) · \(expanded ? "Hide translations" : "View available translations")")
@@ -871,6 +887,7 @@ struct ExpandedExplorationScreen: View {
                     // Adaptive columns preserve the complete word on narrow iPhones.
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 7)], spacing: 7) {
                         ForEach(slice) { tr in
+                            Button { vm.openChild(ChildPage(kind: .translation, key: tr.id), word: word) } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(tr.language) (\(tr.code.uppercased()))")
                                     .font(.lexiconBody(9))
@@ -878,7 +895,10 @@ struct ExpandedExplorationScreen: View {
                                 Text(tr.translated)
                                     .font(.lexiconDisplay(12))
                                     .foregroundStyle(p.foreground)
-                                    .lineLimit(1)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                if let sense = tr.sense, !sense.isEmpty {
+                                    Text(sense).font(.lexiconBody(10)).foregroundStyle(p.mutedForeground)
+                                }
                             }
                             .padding(.horizontal, 9)
                             .padding(.vertical, 6)
@@ -886,6 +906,7 @@ struct ExpandedExplorationScreen: View {
                             .background(p.background.opacity(0.65))
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(p.border, lineWidth: 1))
+                            }.buttonStyle(.plain).frame(minHeight: 44)
                         }
                     }
                 }
@@ -898,13 +919,13 @@ struct ExpandedExplorationScreen: View {
                 // Recently Searched
                 VStack(spacing: 7) {
                     BotanicalSectionTitle(
-                        title: "Recently Searched",
+                        title: "Recently viewed",
                         actionLabel: "View all",
-                        onAction: { vm.navigate(to: .searchDiscovery) }
+                        onAction: { vm.openChild(ChildPage(kind: .history)) }
                     )
                     VStack(spacing: 7) {
-                        ForEach(["serendipity", "nostalgia", "eloquence"], id: \.self) { id in
-                            if let entry = LexiconData.getWordById(id) {
+                        ForEach(vm.recentlyViewedIds, id: \.self) { id in
+                            if let entry = vm.resolveWord(id) {
                                 Button { vm.openWord(entry) } label: {
                                     HStack(spacing: 12) {
                                         Image(systemName: "clock.arrow.circlepath")
@@ -914,7 +935,7 @@ struct ExpandedExplorationScreen: View {
                                             Text(entry.word.lowercased())
                                                 .font(.lexiconDisplay(15))
                                                 .foregroundStyle(p.foreground)
-                                            Text("\(entry.partOfSpeech.displayValue)  •  \(entry.phonetic)")
+                                            Text("\(entry.partOfSpeechLabel)  •  \(entry.phonetic)")
                                                 .font(.lexiconBody(10.5).italic())
                                                 .foregroundStyle(p.mutedForeground)
                                         }

@@ -1,0 +1,2 @@
+# Verification evidence
+Local Python syntax compilation succeeded. Controller fixture checks passed in subsets: continuation and false completion, discovery and deduplication, time budget, interruption checkpoint, manual stop/resume, verified completion, missing executable. No real Codex session or native device acceptance was performed. The external reviewer must confirm functional, nested navigation, daylight, moonlight, accessibility and offline-truthfulness criteria against current deliverable hashes.

@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -129,7 +128,7 @@ fun ArticleCard(
             }
             if (vector != 0) {
                 Image(
-                    painter = painterResource(vector), contentDescription = null,
+                    painter = rememberCountrysidePainter(vector, width * imageFraction), contentDescription = null,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.align(Alignment.CenterStart)
                         .fillMaxHeight().fillMaxWidth(imageFraction).padding(3.dp)

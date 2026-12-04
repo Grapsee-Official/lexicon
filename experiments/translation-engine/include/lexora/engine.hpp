@@ -1,0 +1,60 @@
+#pragma once
+#include "lexora/linguistic.h"
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+namespace lexora::linguistic {
+enum class Language { Spanish, BrazilianPortuguese };
+enum class Pos { Pronoun, Determiner, Noun, VerbTransitive, VerbIntransitive, Adjective, Negation, VerbCopular, VerbPrepositional, Adverb, Clitic, Preposition, Conjunction, Auxiliary, Interrogative };
+enum class Number { None, Singular, Plural };
+enum class Gender { None, Masculine, Feminine };
+enum class Tense { None, Present, Past, Future, Imperfect, Infinitive, Gerund };
+enum class Person { None, First, Second, Third };
+struct Features {
+    Person person=Person::None; Number number=Number::None;
+    Gender gender=Gender::None; Tense tense=Tense::None;
+};
+struct Token { std::string surface, key; std::size_t begin=0,end=0; };
+struct Form { Language language; std::string sense; Pos pos; Features features; std::string surface; std::vector<std::string> keys; };
+struct NounPhrase { std::string noun, determiner, adjective; Features source_features; };
+struct Clause {
+    std::string subject, predicate;
+    Features subject_features, verb_features;
+    bool negative=false; bool question=false;
+    bool has_object=false; NounPhrase object;
+    bool nominal_subject=false; NounPhrase subject_np;
+    std::string temporal, clitic, complement_adjective;
+    Features complement_features;
+    bool implicit_subject=false;
+    bool has_location=false; NounPhrase location;
+    bool experiencer_construction=false;
+    std::string modality, interrogative;
+};
+struct Result {
+    lexora_linguistic_status status=LEXORA_LINGUISTIC_ABSTAIN;
+    std::string text, reason, resource_id;
+    std::vector<Token> tokens;
+    std::vector<std::string> stages;
+    std::vector<std::string> alternatives;
+    std::vector<std::size_t> unknown_tokens;
+    std::size_t parse_count=0;
+    std::size_t lexical_tokens=0, recognized_tokens=0, ambiguous_tokens=0;
+    std::size_t morphology_tokens=0, resolved_ambiguous_tokens=0;
+    std::string representation_json="null";
+    std::string json() const;
+};
+class Engine {
+public:
+    explicit Engine(const std::string& directory);
+    ~Engine();
+    Engine(Engine&&) noexcept;
+    Engine& operator=(Engine&&) noexcept;
+    Engine(const Engine&)=delete; Engine& operator=(const Engine&)=delete;
+    Result translate(std::string_view source, std::string_view target, std::string_view input) const;
+private:
+    struct Impl;
+    std::unique_ptr<const Impl> impl_;
+};
+}

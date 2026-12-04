@@ -66,6 +66,7 @@ jobs:
         with:
           packages: 'platforms;android-34 build-tools;34.0.0 ndk;26.3.11579264 cmake;3.22.1'
       - name: Compile and test internal debug app (never published)
+        id: build_android
         working-directory: native/android
         run: |
           chmod +x gradlew
@@ -81,17 +82,41 @@ jobs:
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" -m pip install --disable-pip-version-check "Pillow==11.3.0"
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/test_capture_quality.py
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_template_paper_alpha.py
-      - name: Capture actual Android emulator screens
+      - name: Capture light Android emulator screens
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
           profile: pixel_6
           target: google_apis
-          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 4096 -cores 2
+          emulator-options: -no-snapshot -no-window -gpu swangle -feature -Vulkan -noaudio -no-boot-anim -memory 4096 -cores 2
           disable-animations: true
           disable-linux-hw-accel: false
-          script: bash scripts/capture_android_screens.sh && bash scripts/capture_android_adaptive.sh
+          script: bash scripts/capture_android_screens.sh light
+      - name: Capture dark Android emulator screens
+        if: ${{ !cancelled() && steps.build_android.outcome == 'success' }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          target: google_apis
+          emulator-options: -no-snapshot -no-window -gpu swangle -feature -Vulkan -noaudio -no-boot-anim -memory 4096 -cores 2
+          disable-animations: true
+          disable-linux-hw-accel: false
+          script: bash scripts/capture_android_screens.sh dark
+      - name: Capture adaptive Android emulator screens
+        if: ${{ !cancelled() && steps.build_android.outcome == 'success' }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          target: google_apis
+          emulator-options: -no-snapshot -no-window -gpu swangle -feature -Vulkan -noaudio -no-boot-anim -memory 4096 -cores 2
+          disable-animations: true
+          disable-linux-hw-accel: false
+          script: bash scripts/capture_android_adaptive.sh
       - name: Collect emulator diagnostics
         if: always()
         run: |
@@ -108,7 +133,7 @@ jobs:
           retention-days: 7
       - name: Reject blank or missing Android visual evidence
         run: |
-          "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py qa-captures/android --expected-count 30
+          "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py qa-captures/android --expected-count 46
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_home_bookplate_geometry.py qa-captures/android/light-home.png
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_screen_diversity.py qa-captures/android
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py qa-captures/android-adaptive/compact --expected-count 26
@@ -123,7 +148,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lexicon-android-30-screen-evidence
+          name: lexicon-android-46-screen-evidence
           path: qa-captures/android/*.png
           if-no-files-found: warn
           retention-days: 7
@@ -171,6 +196,7 @@ jobs:
             obj="native/cpp/build-ios-sim/$(basename "${src%.cpp}").o"
             xcrun --sdk iphonesimulator clang++ -target "${ARCH}-apple-ios16.0-simulator" -isysroot "$SDK" -std=c++17 -O2 -fPIC ${def} -I native/cpp/include -c "$src" -o "$obj"
           done
+          xcrun --sdk iphonesimulator clang -target "${ARCH}-apple-ios16.0-simulator" -isysroot "$SDK" -std=c99 -O2 -fPIC -DUTF8PROC_STATIC -c native/cpp/third_party/utf8proc/utf8proc.c -o native/cpp/build-ios-sim/utf8proc.o
           xcrun --sdk iphonesimulator libtool -static -o native/ios/Lexicon/Engine/lib/liblexicon-engine.a native/cpp/build-ios-sim/*.o
           cp -r native/cpp/include/lexicon native/ios/Lexicon/Engine/lib/
       - name: Compile actual native iOS simulator app
@@ -184,7 +210,7 @@ jobs:
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" -m pip install --disable-pip-version-check "Pillow==11.3.0"
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/test_capture_quality.py
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_template_paper_alpha.py
-      - name: Boot a simulator and capture 30 actual SwiftUI screens
+      - name: Boot a simulator and capture 46 actual SwiftUI screens
         run: |
           set -eu
           APP="${RUNNER_TEMP}/DerivedData/Build/Products/Debug-iphonesimulator/Lexicon.app"
@@ -200,7 +226,7 @@ jobs:
           # A booted simulator can still fail to foreground a newly launched
           # process: the screenshot is pure white, with only system chrome.
           # If two fresh app launches do not paint, reset that simulator once.
-          # Never accept a blank frame or bypass the 30-screen quality gate.
+          # Never accept a blank frame or bypass the 46-screen quality gate.
           recover_white_simulator() {
             echo "::warning::iOS $mode/$screen has no visible app frame; rebooting the simulator before a final capture attempt"
             xcrun simctl terminate "$DEVICE" com.lexicon.app >/dev/null 2>&1 || true
@@ -214,7 +240,7 @@ jobs:
           # snapshot-sync task disguising a navigation regression as a PNG.
           serial=0
           for mode in light dark; do
-            for screen in home dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration more translations library library_article; do
+            for screen in home dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration more translations library library_article translation_studio conversation voice_interpreter camera_translator scan_review document_translation selected_text draft_editor; do
               serial=$((serial+1))
               valid=0
               for launch_attempt in 1 2 3; do
@@ -225,18 +251,25 @@ jobs:
                 sleep 3
                 for attempt in 1 2 3 4; do
                   sleep 2
-                  xcrun simctl io "$DEVICE" screenshot "qa-captures/ios/$mode-$screen.png"
-                  if "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py "qa-captures/ios/$mode-$screen.png"; then
-                    valid=1
-                    break
+                  capture="qa-captures/ios/$mode-$screen.png"
+                  xcrun simctl io "$DEVICE" screenshot "$capture"
+                  if ! "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py "$capture"; then
+                    echo "::warning::iOS $mode/$screen invalid frame on launch $launch_attempt, capture $attempt"
+                    continue
                   fi
-                  echo "::warning::iOS $mode/$screen blank on launch $launch_attempt, capture $attempt"
+                  if [ "$mode/$screen" = light/home ] &&
+                     ! "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_home_bookplate_geometry.py "$capture"; then
+                    echo "::warning::iOS light Home is not ready on launch $launch_attempt, capture $attempt"
+                    continue
+                  fi
+                  valid=1
+                  break
                 done
                 if [ "$valid" = 1 ]; then break; fi
-                echo "::warning::Relaunching the iOS screen after persistent blank frames"
+                echo "::warning::Relaunching the iOS screen after invalid frames"
               done
               if [ "$valid" != 1 ]; then
-                echo "::error::iOS $mode/$screen remained blank after 2 fresh launches"
+                echo "::error::iOS $mode/$screen failed capture validation after 3 launches"
                 xcrun simctl spawn "$DEVICE" log show --last 20s \
                   --style compact --predicate 'process == "Lexicon"' \
                   | tail -90 || true
@@ -245,8 +278,8 @@ jobs:
               echo "CAPTURE $serial: native iOS $mode/$screen"
             done
           done
-          test "$(find qa-captures/ios -type f -name '*.png' | wc -l)" -eq 30
-          "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py qa-captures/ios --expected-count 30
+          test "$(find qa-captures/ios -type f -name '*.png' | wc -l)" -eq 46
+          "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py qa-captures/ios --expected-count 46
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_home_bookplate_geometry.py qa-captures/ios/light-home.png
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_screen_diversity.py qa-captures/ios
           find qa-captures/ios -type f -name '*.png' | sort
@@ -278,7 +311,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lexicon-ios-30-screen-evidence
+          name: lexicon-ios-46-screen-evidence
           path: qa-captures/ios/*.png
           if-no-files-found: warn
           retention-days: 7

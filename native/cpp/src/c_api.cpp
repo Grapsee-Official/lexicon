@@ -101,14 +101,24 @@ LexiconWordEntry* lexicon_engine_lookup(LexiconEngineHandle* handle, const char*
     return entry;
 }
 
+LexiconWordEntry* lexicon_engine_get_word_by_id(LexiconEngineHandle* handle, const char* id) {
+    if (!handle || !id || !*id) return nullptr;
+    auto result = handle->engine.get_word_by_id(id);
+    if (!result || result->id != id) return nullptr;
+    auto* entry = static_cast<LexiconWordEntry*>(std::malloc(sizeof(LexiconWordEntry)));
+    if (!entry) return nullptr;
+    populate_entry(entry, *result);
+    return entry;
+}
+
 LexiconSearchResults* lexicon_engine_fuzzy_search(
     LexiconEngineHandle* handle,
     const char* query,
     int max_distance,
     uint32_t limit
 ) {
-    if (!handle || !query) return nullptr;
-    auto results = handle->engine.fuzzy_search(query, max_distance, limit ? limit : 20);
+    if (!handle || !query || !limit || max_distance < 0) return nullptr;
+    auto results = handle->engine.fuzzy_search(query, max_distance, limit);
     if (results.empty()) return nullptr;
 
     LexiconSearchResults* out = static_cast<LexiconSearchResults*>(std::malloc(sizeof(LexiconSearchResults)));

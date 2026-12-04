@@ -1,0 +1,7 @@
+format	1
+resource_id	lexora-stage-a-smoke-1
+scope	development-fixture
+languages	es,pt-BR
+provenance	Original hand-authored engineering fixtures; not a production linguistic corpus
+license	Project test fixture; no third-party linguistic data imported
+algorithm	explicit-unweighted-forms-v1

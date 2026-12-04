@@ -7,6 +7,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
@@ -54,9 +56,13 @@ private val LexiconDarkColors = darkColorScheme(
     scrim = Color.Black,
 )
 
+// Optional calm presentation keeps the same day/night palette and removes secondary decoration.
+val LocalQuietArtwork = staticCompositionLocalOf { false }
+
 @Composable
 fun LexiconTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    quietArtwork: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = if (darkTheme) LexiconDarkColors else LexiconLightColors
@@ -80,6 +86,6 @@ fun LexiconTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = LexiconTypography,
-        content = content,
+        content = { CompositionLocalProvider(LocalQuietArtwork provides quietArtwork,content=content) },
     )
 }

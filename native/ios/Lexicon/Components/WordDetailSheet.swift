@@ -90,7 +90,7 @@ struct WordDetailSheet: View {
                         Text("·")
                             .font(.lexiconBody(13))
                             .foregroundStyle(palette.foreground.opacity(0.4))
-                        Text(word.partOfSpeech.displayValue)
+                        Text(word.partOfSpeechLabel)
                             .font(.lexiconBody(13))
                             .foregroundStyle(palette.foreground.opacity(0.6))
                     }
@@ -107,6 +107,7 @@ struct WordDetailSheet: View {
                         label: LexiconAccessibilityLabels.volume
                     ) {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        vm.pronounce(word.word, language: word.language)
                     }
 
                     let saved = vm.isSaved(word.id)
@@ -121,12 +122,20 @@ struct WordDetailSheet: View {
                         vm.toggleSave(word.id)
                     }
 
-                    circleButton(
-                        icon: "square.and.arrow.up",
-                        label: LexiconAccessibilityLabels.share
-                    ) {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    ShareLink(item: [word.word, word.language, word.partOfSpeechLabel,
+                                     word.definitions.joined(separator: "\n")]
+                        .filter { !$0.isEmpty }.joined(separator: "\n")) {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 16, weight: .regular))
+                            .foregroundStyle(palette.foreground.opacity(0.8))
+                            .frame(width: 40, height: 40)
+                            .background(palette.card)
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(palette.border, lineWidth: 1))
+                            .lexiconMinTouchTarget()
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(LexiconAccessibilityLabels.share))
                 }
             }
         }
@@ -168,7 +177,7 @@ struct WordDetailSheet: View {
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label))
         .accessibilityAddTraits(.isButton)
-        .accessibilityValue(Text(saved ? "Saved" : "Not saved"))
+        .accessibilityValue(Text(icon.hasPrefix("bookmark") ? (saved ? "Saved" : "Not saved") : ""))
     }
 
     // MARK: - Definitions (numbered list, Lora 15pt)

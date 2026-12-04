@@ -1,0 +1,199 @@
+[
+  {
+    "id": "v2-1",
+    "source": "es",
+    "target": "pt",
+    "input": "Yo trabajo.",
+    "expected": "Eu trabalho.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-2",
+    "source": "es",
+    "target": "pt",
+    "input": "Yo no corro.",
+    "expected": "Eu não corro.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-3",
+    "source": "es",
+    "target": "pt",
+    "input": "Ella está cansada.",
+    "expected": "Ela está cansada.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-4",
+    "source": "es",
+    "target": "pt",
+    "input": "Nosotros dormimos ayer.",
+    "expected": "Nós dormimos ontem.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-5",
+    "source": "pt",
+    "target": "es",
+    "input": "Eles trabalham.",
+    "expected": "Ellos trabajan.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-6",
+    "source": "pt",
+    "target": "es",
+    "input": "Ela está triste.",
+    "expected": "Ella está triste.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-7",
+    "source": "pt",
+    "target": "es",
+    "input": "Nós correremos amanhã.",
+    "expected": "Nosotros correremos mañana.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-8",
+    "source": "pt",
+    "target": "es",
+    "input": "Eu não durmo.",
+    "expected": "Yo no duermo.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-9",
+    "source": "en",
+    "target": "bn",
+    "input": "I sleep.",
+    "expected": "আমি ঘুমাই।",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-10",
+    "source": "en",
+    "target": "bn",
+    "input": "Do they work?",
+    "expected": "তারা কি কাজ করে?",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-11",
+    "source": "en",
+    "target": "bn",
+    "input": "I am happy.",
+    "expected": "আমি খুশি।",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-12",
+    "source": "en",
+    "target": "bn",
+    "input": "We went yesterday.",
+    "expected": "আমরা গতকাল গেলাম।",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-13",
+    "source": "en",
+    "target": "bn",
+    "input": "I will come tomorrow.",
+    "expected": "আমি আগামীকাল আসব।",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-14",
+    "source": "bn",
+    "target": "en",
+    "input": "আমি ক্লান্ত।",
+    "expected": "I am tired.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-15",
+    "source": "bn",
+    "target": "en",
+    "input": "আমরা কাজ করি।",
+    "expected": "We work.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-16",
+    "source": "bn",
+    "target": "en",
+    "input": "তারা কি সাঁতার কাটে?",
+    "expected": "Do they swim?",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-17",
+    "source": "bn",
+    "target": "en",
+    "input": "আমি গতকাল এলাম।",
+    "expected": "I came yesterday.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-18",
+    "source": "bn",
+    "target": "en",
+    "input": "আমি আগামীকাল যাব।",
+    "expected": "I will go tomorrow.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-19",
+    "source": "es",
+    "target": "pt",
+    "input": "¿Ella vendrá mañana?",
+    "expected": "Ela virá amanhã?",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-20",
+    "source": "pt",
+    "target": "es",
+    "input": "Eles estão felizes.",
+    "expected": "Ellos están felices.",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-21",
+    "source": "en",
+    "target": "bn",
+    "input": "I do not run.",
+    "expected": "আমি দৌড়াই না।",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-22",
+    "source": "bn",
+    "target": "en",
+    "input": "আমি কি এখানে?",
+    "expected": "Am I here?",
+    "expected_status": "structural"
+  },
+  {
+    "id": "v2-ambiguous",
+    "source": "bn",
+    "target": "en",
+    "input": "সে ঘুমায়।",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "v2-tense",
+    "source": "es",
+    "target": "pt",
+    "input": "Nosotros dormimos.",
+    "expected_status": "unsupported"
+  },
+  {
+    "id": "v2-unknown",
+    "source": "en",
+    "target": "bn",
+    "input": "The meeting was postponed due to rain.",
+    "expected_status": "unsupported"
+  }
+]

@@ -12,6 +12,20 @@ import org.junit.Test
  */
 class NativeDictionaryContractTest {
     @Test
+    fun appendingAStudyWordKeepsProgressAndRejectsDuplicates() {
+        val original = StudyListItem("list", "Words", 2, 2, "art", listOf("a", "b"))
+        val added = original.appendingWord("c")
+        assertEquals(listOf("a", "b", "c"), added.wordIds)
+        assertEquals(3, added.totalWords)
+        assertEquals(2, added.completedWords)
+        assertEquals(66, added.percentComplete)
+        assertEquals(added, added.appendingWord("c"))
+        assertEquals(added, added.appendingWord("  "))
+        assertEquals(2, original.copy(completedWords = 99).appendingWord("c").completedWords)
+        assertEquals(0, original.copy(completedWords = -2).appendingWord("c").completedWords)
+    }
+
+    @Test
     fun allStudyListsCountOnlyWordsThatExist() {
         assertFalse(LexiconData.defaultStudyLists.isEmpty())
         LexiconData.defaultStudyLists.forEach { list ->

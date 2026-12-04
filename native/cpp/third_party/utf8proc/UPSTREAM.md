@@ -1,0 +1,1 @@
+Vendored unmodified utf8proc v2.9.0 (Unicode 15.1.0), https://github.com/JuliaStrings/utf8proc/tree/v2.9.0 . See LICENSE.md. Linked statically in C++/Android/iOS; no runtime download. Upgrade deliberately with normalization and case-fold conformance tests.

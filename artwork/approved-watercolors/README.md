@@ -3,8 +3,9 @@
 Each new illustration is an independent transparent light-mode painting. No UI
 labels, buttons, panel colors or screenshots are embedded in the artwork.
 Install the reviewed artwork pack by extracting it at the repository root.
-Android will prefer `paint_light_<scene>.webp` in drawable-nodpi when present;
-the current editable SVG and VectorDrawable sources remain intact as fallback.
+Android prefers `paint_light_<scene>.webp` in `drawable-nodpi`. iOS prefers
+`paint-light-<scene>.imageset` in `Assets.xcassets`, with hyphens in the scene
+name. Both use the editable reference artwork when no master is bundled.
 Dark mode continues to use its independently authored vectors.
 
 | Resource stem | Reference placement |

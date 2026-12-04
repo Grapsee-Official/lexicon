@@ -4,8 +4,16 @@
 set -euo pipefail
 PYTHON="${RUNNER_TEMP}/lexicon-qa-venv/bin/python"
 test -x "$PYTHON"
+timeout 120 adb install -r native/android/app/build/outputs/apk/debug/app-debug.apk
+adb shell settings put system accelerometer_rotation 0
+
+# Preserve crash and ANR evidence before an emulator disconnects.
+mkdir -p qa-captures/android-diagnostics
+adb logcat -b main -b system -b crash -v threadtime > "qa-captures/android-diagnostics/adaptive-live.log" 2>&1 &
+logcat_pid=$!
 
 restore_screen() {
+  kill "$logcat_pid" 2>/dev/null || true
   adb shell wm size 1080x2400 || true
   adb shell wm density 420 || true
   adb shell settings put system font_scale 1.0 || true
@@ -30,7 +38,12 @@ for layout in compact tablet; do
   outdir="qa-captures/android-adaptive/$layout"
   mkdir -p "$outdir"
   for theme in light dark; do
-    for screen in home dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration more library_article; do
+    if [ "$theme" = dark ]; then
+      screens=(dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration more library_article home)
+    else
+      screens=(home dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration more library_article)
+    fi
+    for screen in "${screens[@]}"; do
       output="$outdir/$theme-$screen.png"
       valid=0
       for attempt in 1 2 3; do

@@ -1,0 +1,17 @@
+# concept	es_ms	es_fs	es_mp	es_fp	pt_ms	pt_fs	pt_mp	pt_fp	copular_class
+new	nuevo	nueva	nuevos	nuevas	novo	nova	novos	novas	both
+small	pequeño	pequeña	pequeños	pequeñas	pequeno	pequena	pequenos	pequenas	identity
+large	grande	grande	grandes	grandes	grande	grande	grandes	grandes	identity
+red	rojo	roja	rojos	rojas	vermelho	vermelha	vermelhos	vermelhas	both
+white	blanco	blanca	blancos	blancas	branco	branca	brancos	brancas	both
+blue	azul	azul	azules	azules	azul	azul	azuis	azuis	both
+green	verde	verde	verdes	verdes	verde	verde	verdes	verdes	both
+beautiful	bonito	bonita	bonitos	bonitas	bonito	bonita	bonitos	bonitas	identity
+happy	feliz	feliz	felices	felices	feliz	feliz	felizes	felizes	both
+sad	triste	triste	tristes	tristes	triste	triste	tristes	tristes	both
+tired	cansado	cansada	cansados	cansadas	cansado	cansada	cansados	cansadas	state
+sick	enfermo	enferma	enfermos	enfermas	doente	doente	doentes	doentes	state
+cold	frío	fría	fríos	frías	frio	fria	frios	frias	both
+expensive	caro	cara	caros	caras	caro	cara	caros	caras	identity
+cheap	barato	barata	baratos	baratas	barato	barata	baratos	baratas	identity
+interesting	interesante	interesante	interesantes	interesantes	interessante	interessante	interessantes	interessantes	identity

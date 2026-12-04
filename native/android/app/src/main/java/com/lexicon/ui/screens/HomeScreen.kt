@@ -105,6 +105,39 @@ fun HomeScreen(viewModel: LexiconViewModel) {
     var mastheadHeightPx by remember { mutableStateOf(0) }
     var heroHeightPx by remember { mutableStateOf(0) }
 
+    val context = LocalContext.current
+    // Match the canonical Wanderlust reference during explicit debug captures;
+    // ordinary users retain the correctly rotating daily-word feature.
+    val isCapture = BuildConfig.DEBUG &&
+        ((context as? android.app.Activity)?.intent?.hasExtra("lexicon_screen") == true)
+    val libraryFixture = if (isCapture) (context as? android.app.Activity)
+        ?.intent?.getStringExtra("lexicon_screen") else null
+    var libraryOpen by remember(libraryFixture) {
+        mutableStateOf(libraryFixture == "library" || libraryFixture == "library_article")
+    }
+    var articleToRead by remember(libraryFixture) {
+        mutableStateOf<Article?>(
+            if (libraryFixture == "library_article") LexiconData.articles.firstOrNull() else null
+        )
+    }
+
+    if (libraryOpen) {
+        LibraryReaderScreen(
+            selectedArticle = articleToRead,
+            articles = LexiconData.articles,
+            bookmarkedArticleIds = state.bookmarkedArticleIds,
+            isDark = state.isDark,
+            onSelect = { articleToRead = it },
+            onBack = { articleToRead = null },
+            onToggleBookmark = { viewModel.toggleArticleBookmark(it) },
+            onDismiss = {
+                libraryOpen = false
+                articleToRead = null
+            },
+        )
+        return
+    }
+
     Box(
         modifier = Modifier.fillMaxSize().then(background),
         contentAlignment = Alignment.TopCenter,
@@ -153,6 +186,8 @@ fun HomeScreen(viewModel: LexiconViewModel) {
                 pageWidth = referenceWidth,
                 onMastheadMeasured = { mastheadHeightPx = it },
                 onHeroMeasured = { heroHeightPx = it },
+                isCapture = isCapture,
+                onOpenLibrary = { articleToRead = it; libraryOpen = true },
             )
             // Real reserved space for navigation, including the raised search seal.
             BottomNav(viewModel = viewModel, referencePageWidth = referenceWidth, modifier = Modifier
@@ -172,24 +207,11 @@ private fun HomeFeed(
     pageWidth: Dp,
     onMastheadMeasured: (Int) -> Unit,
     onHeroMeasured: (Int) -> Unit,
+    isCapture: Boolean,
+    onOpenLibrary: (Article?) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    // Match the canonical Wanderlust reference during explicit debug captures;
-    // ordinary users retain the correctly rotating daily-word feature.
-    val isCapture = BuildConfig.DEBUG &&
-        ((context as? android.app.Activity)?.intent?.hasExtra("lexicon_screen") == true)
     val homeWord = if (isCapture) LexiconData.wordOfTheDay else LexiconData.featuredWord()
-    val libraryFixture = if (isCapture) (context as? android.app.Activity)
-        ?.intent?.getStringExtra("lexicon_screen") else null
-    var libraryOpen by remember(libraryFixture) {
-        mutableStateOf(libraryFixture == "library" || libraryFixture == "library_article")
-    }
-    var articleToRead by remember(libraryFixture) {
-        mutableStateOf<Article?>(
-            if (libraryFixture == "library_article") LexiconData.articles.firstOrNull() else null
-        )
-    }
     val ink = if (state.isDark) DarkForeground else DeepForest
     val secondaryInk = if (state.isDark) DarkMutedForeground else WarmGrey
     // Every editorial section shares the reference's 30/591 page inset.
@@ -278,7 +300,7 @@ private fun HomeFeed(
                     title = "From the Library",
                     actionLabel = "View all articles",
                     divider = true,
-                    onAction = { articleToRead = null; libraryOpen = true },
+                    onAction = { onOpenLibrary(null) },
                     modifier = Modifier.padding(horizontal = pageInset),
                     homeEditorial = true,
                 )
@@ -292,7 +314,7 @@ private fun HomeFeed(
                         horizontalArrangement = Arrangement.spacedBy(if (editorial) maxWidth * (13f / 591f) else 8.dp)) {
                         items(LexiconData.articles, key = { it.id }) { article ->
                             ArticleCard(article = article, viewModel = viewModel,
-                                onOpen = { articleToRead = article; libraryOpen = true },
+                                onOpen = { onOpenLibrary(article) },
                                 shelfWidth = if (editorial) (if (article.id == "a1") firstWidth else followingWidth) else null,
                                 shelfHeight = if (editorial) cardHeight else null)
                         }
@@ -302,24 +324,7 @@ private fun HomeFeed(
         }
     }
 
-    // A native illustrated reading sheet replaces the generic Material dialog.
-    // Bookmarks persist through the shared view model, and scrollable prose
-    // remains accessible on compact phones, large text, and tablets.
-    if (libraryOpen) {
-        LibraryReaderSheet(
-            selectedArticle = articleToRead,
-            articles = LexiconData.articles,
-            bookmarkedArticleIds = state.bookmarkedArticleIds,
-            isDark = state.isDark,
-            onSelect = { articleToRead = it },
-            onBack = { articleToRead = null },
-            onToggleBookmark = { viewModel.toggleArticleBookmark(it) },
-            onDismiss = {
-                libraryOpen = false
-                articleToRead = null
-            },
-        )
-    }
+
 
 }
 

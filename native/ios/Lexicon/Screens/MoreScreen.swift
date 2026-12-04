@@ -16,18 +16,43 @@
 //
 
 import SwiftUI
+import UserNotifications
 
 struct MoreScreen: View {
     @EnvironmentObject private var vm: LexiconViewModel
     @EnvironmentObject private var theme: LexiconThemeState
     @Environment(\.colorScheme) private var scheme
-    @State private var infoKey: String? = nil
+    @AppStorage("lexora.profile.name") private var profileName = ""
+    @AppStorage("lexora.profile.interests") private var interests = ""
+    private var shortcuts:[SettingsRowSpec] {
+        let chosen = Set(interests.split(separator:"|").map(String.init))
+        let all:[(String,SettingsRowSpec)] = [("Reading",SettingsRowSpec(icon:"books.vertical",label:"Reading Library",value:"Books",action:{ vm.openChild(ChildPage(kind:.readingLibrary,index:0)) })),
+            ("Writing",SettingsRowSpec(icon:"pencil.and.outline",label:"Writing Studio",value:"Drafts",action:{ vm.openChild(ChildPage(kind:.writingStudio,index:0)) })),
+            ("Translation",SettingsRowSpec(icon:"character.bubble",label:"Translation Studio",value:"Local words",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:0)) })),
+            ("Communication",SettingsRowSpec(icon:"bubble.left.and.bubble.right",label:"Conversation Translator",value:"",action:{ vm.openChild(ChildPage(kind:.conversation,index:0)) })),
+            ("Study",SettingsRowSpec(icon:"list.bullet",label:"Personal study plan",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:3)) }))]
+        return all.filter { chosen.contains($0.0) }.map { $0.1 }
+    }
+    @State private var reminderScheduled = false
+    @State private var reminderAllowed = false
+    private let reminderID = "lexora.daily-word"
 
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
+                HeritageFrontispiece(scene:58).frame(height:148)
                 profileHeader
+                SettingsGroup(title:"Explore the whole library",rows:[SettingsRowSpec(icon:"books.vertical",label:"Complete Library Directory",value:"67 rooms",action:{vm.openChild(ChildPage(kind:.settings,index:17))})])
 
+                SettingsGroup(title: "Your Lexora", rows: [
+                    SettingsRowSpec(icon: "gearshape", label: "Settings", value: "",
+                                    action: { vm.openChild(ChildPage(kind: .settings)) }),
+                    SettingsRowSpec(icon: "leaf", label: "Welcome & setup", value: "",
+                                    action: { vm.openChild(ChildPage(kind: .onboarding)) }),
+                    SettingsRowSpec(icon: "person.crop.circle", label: "Profile", value: "On device",
+                                    action: { vm.openChild(ChildPage(kind: .onboarding, index: 5)) }),
+                ])
+                if !shortcuts.isEmpty { SettingsGroup(title:"Your favourite corners",rows:shortcuts) }
                 SettingsGroup(title: "Appearance", rows: [
                     SettingsRowSpec(
                         icon: isDark ? "moon" : "sun.max",
@@ -42,49 +67,62 @@ struct MoreScreen: View {
                         icon: "eye",
                         label: "Text size",
                         value: "Device",
-                        action: { infoKey = "text" }
+                        action: { vm.openChild(ChildPage(kind: .settings, index: 7)) }
                     ),
                     SettingsRowSpec(
                         icon: "bell",
                         label: "Notifications",
-                        value: "Not scheduled",
-                        action: { infoKey = "notifications" }
+                        value: !reminderScheduled ? "Not scheduled" : (reminderAllowed ? "Daily · 9 AM" : "Blocked"),
+                        action: { vm.openChild(ChildPage(kind: .settings, index: 6)) }
                     ),
                 ])
 
-                SettingsGroup(title: "Dictionary", rows: [
-                    SettingsRowSpec(
-                        icon: "globe",
-                        label: "Language pairs",
-                        value: "\(LexiconData.translationsFor(LexiconData.serendipityEntry).count) samples",
-                        action: { vm.navigate(to: .expandedExploration, word: LexiconData.serendipityEntry, expand36: true) }
-                    ),
-                    SettingsRowSpec(
-                        icon: "externaldrive",
-                        label: "Storage",
-                        value: "On device",
-                        action: { infoKey = "storage" }
-                    ),
-                    SettingsRowSpec(
-                        icon: "arrow.down.circle",
-                        label: "Download language packs",
-                        value: "Unavailable",
-                        action: { infoKey = "packs" }
-                    ),
+                SettingsGroup(title:"The reading room",rows:[
+                    SettingsRowSpec(icon:"books.vertical",label:"Reading Library",value:"Books",action:{ vm.openChild(ChildPage(kind:.readingLibrary,index:0)) }),
+                    SettingsRowSpec(icon:"textformat.size",label:"Reading preferences",value:"Typography",action:{ vm.openChild(ChildPage(kind:.readingLibrary,index:7)) })
                 ])
 
+                SettingsGroup(title:"The writing desk",rows:[
+                    SettingsRowSpec(icon:"pencil.and.outline",label:"Writing Studio",value:"Drafts",action:{ vm.openChild(ChildPage(kind:.writingStudio,index:0)) })
+                ])
+
+                SettingsGroup(title:"The correspondence room",rows:[
+                    SettingsRowSpec(icon:"character.bubble",label:"Translation Studio",value:"Local words",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:0)) }),
+                    SettingsRowSpec(icon:"bubble.left.and.bubble.right",label:"Conversation Translator",value:"",action:{ vm.openChild(ChildPage(kind:.conversation,index:0)) }),
+                    SettingsRowSpec(icon:"mic",label:"Voice interpreter",value:"",action:{ vm.openChild(ChildPage(kind:.conversation,index:1)) }),
+                    SettingsRowSpec(icon:"text.viewfinder",label:"Selected Text Companion",value:"",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:5)) }),
+                    SettingsRowSpec(icon:"camera",label:"Camera & scan",value:"",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:1)) })
+                ])
+
+                SettingsGroup(title:"The language atlas",rows:[
+                    SettingsRowSpec(icon:"globe",label:"Language Explorer",value:"",action:{ vm.openChild(ChildPage(kind:.languages,index:0)) }),
+                    SettingsRowSpec(icon:"arrow.left.arrow.right",label:"Preferred pairs",value:"",action:{ vm.openChild(ChildPage(kind:.languages,index:1)) }),
+                    SettingsRowSpec(icon:"quote.bubble",label:"Phrases & idioms",value:"",action:{ vm.openChild(ChildPage(kind:.idiom,index:0)) }),
+                    SettingsRowSpec(icon:"arrow.down.circle",label:"Offline library",value:"",action:{ vm.openChild(ChildPage(kind:.languages,index:2)) })
+                ])
+
+                SettingsGroup(title:"The scholar's study",rows:[
+                    SettingsRowSpec(icon:"calendar",label:"Learning goals",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:1)) }),
+                    SettingsRowSpec(icon:"chart.bar",label:"Learning progress",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:2)) }),
+                    SettingsRowSpec(icon:"list.bullet",label:"Personal study plan",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:3)) })
+                ])
+
+                SettingsGroup(title:"Your personal shelves",rows:[
+                    SettingsRowSpec(icon:"books.vertical",label:"Personal collections",value:"",action:{ vm.openChild(ChildPage(kind:.collection,index:1)) }),
+                    SettingsRowSpec(icon:"clock",label:"Activity journal",value:"",action:{ vm.openChild(ChildPage(kind:.history,index:1)) })
+                ])
                 SettingsGroup(title: "Privacy & Data", rows: [
                     SettingsRowSpec(
                         icon: "doc.text",
                         label: "Clear recent searches",
                         value: vm.recentSearches.count > 0 ? "\(vm.recentSearches.count) items" : "Empty",
-                        action: { infoKey = "recent" }
+                        action: { vm.openChild(ChildPage(kind:.settings,index:4)) }
                     ),
                     SettingsRowSpec(
                         icon: "externaldrive",
                         label: "Clear cache",
                         value: "Temporary files",
-                        action: { infoKey = "cache" }
+                        action: { vm.openChild(ChildPage(kind:.settings,index:19)) }
                     ),
                 ])
 
@@ -92,20 +130,20 @@ struct MoreScreen: View {
                     SettingsRowSpec(
                         icon: "info.circle",
                         label: "About Lexora",
-                        value: "v1.0.0",
-                        action: { infoKey = "about" }
+                        value: "",
+                        action: { vm.openChild(ChildPage(kind:.settings,index:8)) }
                     ),
                     SettingsRowSpec(
                         icon: "doc.text",
                         label: "Privacy & storage",
                         value: "",
-                        action: { infoKey = "privacy" }
+                        action: { vm.openChild(ChildPage(kind: .settings, index: 4)) }
                     ),
                     SettingsRowSpec(
                         icon: "chevron.left.slash.chevron.right",
                         label: "Open source licences",
                         value: "",
-                        action: { infoKey = "licenses" }
+                        action: { vm.openChild(ChildPage(kind:.settings,index:20)) }
                     ),
                 ])
 
@@ -116,67 +154,21 @@ struct MoreScreen: View {
             .padding(.bottom, 160) // reveal content above floating bottom nav
         }
         .background(lexiconPalette(scheme).background)
-        .alert(infoTitle, isPresented: Binding(
-            get: { infoKey != nil },
-            set: { if !$0 { infoKey = nil } }
-        )) {
-            if infoKey == "recent" || infoKey == "cache" {
-                Button("Cancel", role: .cancel) { infoKey = nil }
-                Button(infoKey == "recent" ? "Clear history" : "Clear cache", role: .destructive) {
-                    if infoKey == "recent" {
-                        vm.clearRecentSearches()
-                    } else {
-                        clearTemporaryCache()
-                    }
-                    infoKey = nil
-                }
-            } else {
-                Button("Done", role: .cancel) { infoKey = nil }
-            }
-        } message: {
-            Text(infoMessage)
+        .task { await refreshReminder() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            Task { await refreshReminder() }
         }
     }
 
-    private var infoTitle: String {
-        switch infoKey {
-        case "text": return "Comfortable reading"
-        case "notifications": return "Daily-word reminders"
-        case "storage": return "Your offline library"
-        case "packs": return "Language packs"
-        case "recent": return "Clear search history?"
-        case "cache": return "Clear temporary cache?"
-        case "about": return "About Lexora"
-        case "privacy": return "Privacy & local storage"
-        default: return "Open-source libraries"
-        }
+    @MainActor
+    private func refreshReminder() async {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        reminderAllowed = [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus)
+        reminderScheduled = await center.pendingNotificationRequests().contains { $0.identifier == reminderID }
     }
 
-    private var infoMessage: String {
-        switch infoKey {
-        case "text": return "Lexora follows Dynamic Type. To change reading size, open iOS Settings → Accessibility → Display & Text Size."
-        case "notifications": return "Daily notifications are not currently scheduled. Your Word of the Day remains available offline."
-        case "storage": return "Saved words, notes, study lists and templates are stored on this device. The bundled dictionary works offline."
-        case "packs": return "The English dictionary is bundled. Additional downloadable language packs are not yet supported. The translation view shows only curated available translations."
-        case "recent": return "Remove recent searches on this device? Saved words and notes will be kept."
-        case "cache": return "Remove temporary files? Saved words, notes and study progress will remain."
-        case "about": return "Lexora · Words. Wisdom. Worlds. A quiet offline-first language companion inspired by the English countryside."
-        case "privacy": return "Word collections, notes, settings and study progress are kept in local app storage. Search history and temporary files can be cleared separately."
-        default: return "Lexora uses SwiftUI, SQLite and a shared C++17 dictionary engine. See the license notices of each external dependency before redistribution."
-        }
-    }
 
-    private func clearTemporaryCache() {
-        let manager = FileManager.default
-        guard let cache = manager.urls(for: .cachesDirectory, in: .userDomainMask).first,
-              let children = try? manager.contentsOfDirectory(at: cache, includingPropertiesForKeys: nil)
-        else { return }
-        for file in children { try? manager.removeItem(at: file) }
-    }
-
-    // MARK: - Theme resolution
-
-    /// Mirror of the web `(resolvedTheme ?? theme) === "dark"` check.
     private var isDark: Bool {
         switch theme.theme {
         case "dark":  return true
@@ -207,10 +199,10 @@ struct MoreScreen: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("Curious Soul")
+                Text(profileName.isEmpty ? "Curious Soul" : profileName)
                     .font(.lexiconDisplay(18, weight: .semibold))
                     .foregroundStyle(lexiconPalette(scheme).foreground)
-                Text("Lexora Companion · since 2026")
+                Text("Your private literary companion")
                     .font(.lexiconBody(12))
                     .foregroundStyle(lexiconPalette(scheme).mutedForeground)
                 HStack(spacing: 16) {

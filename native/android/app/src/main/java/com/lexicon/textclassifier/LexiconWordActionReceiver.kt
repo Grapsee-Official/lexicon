@@ -53,6 +53,7 @@ class LexiconWordActionReceiver : BroadcastReceiver() {
         // mandatory because we're starting an Activity from a non-Activity
         // context (a BroadcastReceiver has no Activity task to anchor to).
         val launch = Intent(context, MainActivity::class.java).apply {
+            action = ACTION_LOOKUP_WORD
             putExtra(EXTRA_WORD, word)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }

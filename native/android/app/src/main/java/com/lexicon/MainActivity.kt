@@ -1,6 +1,11 @@
 package com.lexicon
 
 import android.content.Intent
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
+import android.net.Uri
+import android.content.pm.PackageManager
+import android.os.Process
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,6 +16,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lexicon.data.ChildKind
+import com.lexicon.data.ChildPage
 import com.lexicon.data.LexiconData
 import com.lexicon.data.LexiconViewModel
 import com.lexicon.data.ScreenRoute
@@ -24,16 +31,76 @@ import com.lexicon.ui.theme.WarmCream
 class MainActivity : ComponentActivity() {
 
     private val viewModel: LexiconViewModel by viewModels()
+    private var originalProcessText: String? = null
+    private var originalProcessCaller: android.content.ComponentName? = null
+    private var originalProcessWritable = false
+
+    fun hasOriginalTextCaller(): Boolean = originalProcessCaller != null &&
+        callingActivity == originalProcessCaller && intent.action == Intent.ACTION_PROCESS_TEXT && !isFinishing
+
+    fun originalSelectionForReplacement(original: String): String? {
+        val selection = originalProcessText ?: return null
+        if (!hasOriginalTextCaller() || !originalProcessWritable || original.isBlank()) return null
+        // The lookup form trims boundary whitespace. Preserve the caller's exact
+        // selection and allow only the identical trimmed content, not an edited
+        // passage, fuzzy match, or another caller's selection.
+        return selection.takeIf { it.trim() == original.trim() }
+    }
+
+    fun canReplaceOriginalSelection(original: String): Boolean =
+        originalSelectionForReplacement(original) != null
+
+    fun replacementForOriginalSelection(original: String, replacement: String): String? {
+        val selection = originalSelectionForReplacement(original) ?: return null
+        if (replacement.isBlank()) return null
+        val first = selection.indexOfFirst { !it.isWhitespace() }
+        val last = selection.indexOfLast { !it.isWhitespace() }
+        if (first < 0) return null
+        return selection.substring(0, first) + replacement.trim() + selection.substring(last + 1)
+    }
+
+    fun replaceOriginalSelection(original: String, replacement: String): Boolean {
+        val reviewed = replacementForOriginalSelection(original, replacement) ?: return false
+        originalProcessWritable = false
+        setResult(RESULT_OK, Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, reviewed))
+        finish()
+        return true
+    }
+
+    fun returnToTextCaller(): Boolean {
+        if (!hasOriginalTextCaller()) return false
+        originalProcessWritable = false
+        setResult(RESULT_CANCELED)
+        finish()
+        return true
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val profile = getSharedPreferences("personal_profile",MODE_PRIVATE)
+        val firstOrdinaryLaunch = savedInstanceState == null && intent.action == Intent.ACTION_MAIN &&
+            !profile.contains("setupSeen") && !profile.contains("name") && !profile.contains("language") &&
+            getSharedPreferences("lexicon_prefs",MODE_PRIVATE).all.isEmpty() &&
+            (!BuildConfig.DEBUG || intent.extras == null)
         viewModel.attachPrefs(applicationContext)
+        if (intent.action == Intent.ACTION_PROCESS_TEXT && callingActivity != null) {
+            originalProcessCaller = callingActivity
+            originalProcessText = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+            originalProcessWritable = originalProcessText?.length?.let { it in 1..512 } == true &&
+                !intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+        }
         handleIncomingIntent(intent)
+        if (firstOrdinaryLaunch && viewModel.uiState.value.route == ScreenRoute.HOME && viewModel.uiState.value.childPage == null) {
+            profile.edit().putBoolean("setupSeen",true).apply()
+            viewModel.openChild(ChildPage(ChildKind.ONBOARDING))
+        }
 
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
-            LexiconTheme(darkTheme = state.isDark) {
+            val systemDark = isSystemInDarkTheme()
+            LaunchedEffect(systemDark, state.followsSystemTheme) { viewModel.updateSystemTheme(systemDark) }
+            LexiconTheme(darkTheme = if (state.followsSystemTheme) systemDark else state.isDark,quietArtwork=state.quietArtwork) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = if (state.isDark) DarkBackground else WarmCream,
@@ -46,6 +113,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // A singleTop delivery is not a new activity-for-result contract.
+        // Never reuse the old caller for a later, unrelated selection.
+        originalProcessCaller = null
+        originalProcessText = null
+        originalProcessWritable = false
         setIntent(intent)
         handleIncomingIntent(intent)
     }
@@ -54,7 +126,7 @@ class MainActivity : ComponentActivity() {
         if (incoming == null) return
 
         val args = incoming.extras
-        if (args != null) {
+        if (BuildConfig.DEBUG && args != null) {
             args.getString("lexora_theme")?.lowercase()?.let { mode ->
                 when (mode) {
                     "dark" -> viewModel.setDarkMode(true)
@@ -86,23 +158,70 @@ class MainActivity : ComponentActivity() {
                     }
                     "10", "expanded", "expanded_exploration" -> viewModel.navigate(ScreenRoute.EXPANDED_EXPLORATION, word = LexiconData.serendipityEntry, expand36 = false)
                     "10_expanded", "translations" -> viewModel.navigate(ScreenRoute.EXPANDED_EXPLORATION, word = LexiconData.serendipityEntry, expand36 = true)
+                    "translation_studio" -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = "serendipity", index = 0))
+                    "conversation" -> viewModel.openChild(ChildPage(ChildKind.CONVERSATION, key = "", index = 0))
+                    "voice_interpreter" -> viewModel.openChild(ChildPage(ChildKind.CONVERSATION, key = "", index = 1))
+                    "camera_translator" -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = "", index = 1))
+                    "scan_review" -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = "serendipity", index = 2))
+                    "document_translation" -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = "", index = 3))
+                    "selected_text" -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = "serendipity", index = 5))
+                    "draft_editor" -> viewModel.openChild(ChildPage(ChildKind.DRAFT_EDITOR, key = "", index = 0))
                     "home", "library", "library_article" -> viewModel.setActiveTab(TabKey.HOME)
                     "more" -> viewModel.setActiveTab(TabKey.MORE)
                 }
             }
-            val rawWord = (
-                args.getString(LexiconWordActionReceiver.EXTRA_WORD)
-                    ?: args.getString("lexora_word")
-                    ?: incoming.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
-                )?.trim()
-            if (!rawWord.isNullOrEmpty()) {
-                val match = viewModel.searchWords(rawWord, limit = 1).firstOrNull()
-                if (match != null) {
-                    viewModel.openWord(match)
-                } else {
-                    viewModel.openSearch()
+        }
+        if (incoming.action == DailyWordReminder.ACTION_OPEN) {
+            viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY)
+            return
+        }
+        if (incoming.action == StudyReminder.ACTION_OPEN) {
+            viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, index = 3))
+            return
+        }
+        val sending = incoming.action == Intent.ACTION_SEND
+        if (sending) {
+            @Suppress("DEPRECATION")
+            val stream = runCatching { incoming.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) }.getOrNull()
+                ?: incoming.clipData?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.uri
+            if (stream != null) {
+                val mime = incoming.type.orEmpty().lowercase()
+                val kind = when {
+                    mime in com.lexicon.data.readingDocumentMimeTypes -> "document"
+                    mime.startsWith("image/") -> "image"
+                    else -> "unsupported"
                 }
+                // Only a read grant from the sending app is accepted; never read file://
+                // or our own private scan provider through an externally supplied URI.
+                val authorized = stream.scheme == "content" &&
+                    !stream.authority.isNullOrBlank() && stream.authority != packageName + ".scanfiles" &&
+                    incoming.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0 &&
+                    checkUriPermission(stream, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION) == PackageManager.PERMISSION_GRANTED
+                viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,
+                    key = if (authorized && kind != "unsupported") stream.toString() else "",
+                    index = 6, shareKind = if (authorized) kind else "unavailable"))
+                return
             }
+            if (incoming.type.orEmpty().startsWith("image/") || incoming.type in com.lexicon.data.readingDocumentMimeTypes.filterNot { it.startsWith("text/") }) {
+                viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 6, shareKind = "unavailable"))
+                return
+            }
+        }
+        val shared = sending && incoming.type in setOf("text/plain","text/markdown")
+        val rawWord = when {
+            shared -> incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+            incoming.action == Intent.ACTION_PROCESS_TEXT ->
+                incoming.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+            incoming.action == LexiconWordActionReceiver.ACTION_LOOKUP_WORD ->
+                incoming.getStringExtra(LexiconWordActionReceiver.EXTRA_WORD)
+            BuildConfig.DEBUG -> args?.getString("lexora_word")
+            else -> null
+        }?.trim()
+        if (!rawWord.isNullOrEmpty()) {
+            val prefix = rawWord.take(4096)
+            val bounded = if (prefix.lastOrNull()?.isHighSurrogate() == true) prefix.dropLast(1) else prefix
+            viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, bounded, index = if (shared) 6 else 5,
+                inputTruncated = bounded.length < rawWord.length))
         }
     }
 }

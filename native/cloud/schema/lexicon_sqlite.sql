@@ -76,3 +76,32 @@ CREATE TABLE IF NOT EXISTS sync_log (
 -- Integrity check function (call on cold start)
 -- Per spec: "SQLite integrity_check run on app cold start"
 -- Run: PRAGMA integrity_check;
+
+
+-- Schema v2: real, sense-labelled translations and traceable source pages.
+-- Separate tables preserve compatibility with the v1 words table.
+CREATE TABLE IF NOT EXISTS translations (
+    word_id TEXT NOT NULL REFERENCES words(id) ON DELETE CASCADE,
+    target_language TEXT NOT NULL,
+    source_language TEXT NOT NULL,
+    translated TEXT NOT NULL CHECK(length(trim(translated)) > 0),
+    transliteration TEXT NOT NULL DEFAULT '',
+    sense TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY(word_id,target_language,source_language,translated,transliteration,sense)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS idx_translations_target ON translations(target_language,translated);
+
+CREATE TABLE IF NOT EXISTS word_sources (
+    word_id TEXT NOT NULL REFERENCES words(id) ON DELETE CASCADE,
+    source_language TEXT NOT NULL,
+    page_title TEXT NOT NULL,
+    page_url TEXT NOT NULL,
+    PRIMARY KEY(word_id,source_language,page_title)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS word_lookup (
+    id TEXT PRIMARY KEY REFERENCES words(id) ON DELETE CASCADE,
+    folded TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_word_lookup_folded ON word_lookup(folded);
+CREATE INDEX IF NOT EXISTS idx_words_nfc ON words(word_nfc);

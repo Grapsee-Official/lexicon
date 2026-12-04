@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -37,8 +34,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -217,14 +212,9 @@ fun HomeNightScene(
 ) {
     val configuration = LocalConfiguration.current
     val largeText = stackedLayout ?: referenceHeroStacks(configuration.screenWidthDp.toFloat(), configuration.fontScale)
-    // The actual reference composition, not a regraded standalone PNG.
-    var sceneWidthPx by remember { mutableIntStateOf(0) }
-    val maxAccessibleWidth = with(LocalDensity.current) { 210.dp.toPx() * 381f / 361f }
-    val requestedWidth = (if (largeText) minOf(sceneWidthPx * 0.645f, maxAccessibleWidth)
-        else sceneWidthPx * (381f / 591f)).roundToInt()
-    val painting = rememberReferenceVector(R.drawable.ref_home_hero, requestedWidth, 381, 361)
-    Canvas(modifier.onSizeChanged { sceneWidthPx = it.width }
-        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+    // Pre-render the reference paths so opening Home does not parse the full vector.
+    val painting = painterResource(R.drawable.home_night_reference)
+    Canvas(modifier) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
         val header = headerInset.toPx().coerceIn(0f, size.height)
         val content = (size.height - header).coerceAtLeast(1f)
@@ -238,22 +228,6 @@ fun HomeNightScene(
         clipRect {
             translate(left = size.width - width, top = y) {
                 with(painting) { draw(size = Size(width, height)) }
-                // Feather only the extraction boundary; preserve painted detail.
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        0f to Color.Transparent, (12f / 381f) to Color.Black, 1f to Color.Black,
-                        startX = 0f, endX = width,
-                    ),
-                    size = Size(width, height), blendMode = BlendMode.DstIn,
-                )
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to Color.Transparent, (12f / 361f) to Color.Black,
-                        (353f / 361f) to Color.Black, 1f to Color.Transparent,
-                        startY = 0f, endY = height,
-                    ),
-                    size = Size(width, height), blendMode = BlendMode.DstIn,
-                )
             }
         }
     }
@@ -356,6 +330,15 @@ internal fun rememberReferenceVector(
 @Composable
 internal fun rememberCountrysidePainter(resId: Int, width: Dp? = null): Painter {
     val viewport = when (resId) {
+        R.drawable.ref_home_avatar -> 49 to 50
+        R.drawable.ref_home_crest -> 62 to 57
+        R.drawable.ref_home_geography -> 104 to 85
+        R.drawable.ref_home_library_lost -> 66 to 112
+        R.drawable.ref_home_library_nature -> 66 to 112
+        R.drawable.ref_home_library_origin -> 75 to 112
+        R.drawable.ref_home_literature -> 105 to 85
+        R.drawable.ref_home_science -> 106 to 85
+        R.drawable.ref_home_vocabulary -> 104 to 85
         R.drawable.ref_light_notes_flowers, R.drawable.ref_dark_notes_flowers -> 115 to 130
         R.drawable.ref_light_notes_books, R.drawable.ref_dark_notes_books -> 142 to 130
         R.drawable.ref_light_notes_quill, R.drawable.ref_dark_notes_quill -> 117 to 130

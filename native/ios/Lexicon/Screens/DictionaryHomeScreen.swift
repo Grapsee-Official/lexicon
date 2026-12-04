@@ -6,7 +6,7 @@ struct DictionaryHomeScreen: View {
     @EnvironmentObject private var theme: LexiconThemeState
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var draft = ""
+    private var draft: String { vm.browse.dictionaryDraft }
     private var isDark: Bool { scheme == .dark }
 
     var body: some View {
@@ -16,15 +16,16 @@ struct DictionaryHomeScreen: View {
                 CountrysideHeroHeader(
                     title: "Dictionary", subtitle: "Look up any word, anytime.",
                     illustrationBase: "ill-hero-cottage",
-                    onHistoryClick: { vm.navigate(to: .searchDiscovery) },
+                    onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() }, heroHeight: 148,
+                    onBack: vm.routeHistory.isEmpty ? nil : { vm.navigateBack() },
                     bottomContent: { AnyView(
                         CountrysideSearchPill(
-                            text: $draft, placeholder: "Search for a word...",
+                            text: $vm.browse.dictionaryDraft, placeholder: "Search for a word...",
                             onSubmit: {
                                 if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                                     vm.navigate(to: .searchDiscovery)
-                                } else { vm.submitSearch(draft) }
+                                } else { vm.lookupCategoryTerm(draft) }
                             },
                             showFilter: true,
                             onFilterClick: { vm.navigate(to: .searchDiscovery) }
@@ -50,7 +51,7 @@ struct DictionaryHomeScreen: View {
                                     .font(.lexiconBody(12)).foregroundStyle(p.mutedForeground)
                             }
                             ForEach(vm.popularSearches, id: \.self) { word in
-                                Button { vm.submitSearch(word) } label: {
+                                Button { vm.lookupCategoryTerm(word) } label: {
                                     Text(word).font(.lexiconDisplay(12.5))
                                         .foregroundStyle(p.foreground)
                                         .padding(.horizontal, 13).padding(.vertical, 9)
@@ -73,7 +74,7 @@ struct DictionaryHomeScreen: View {
                 VStack(spacing: 8) {
                     BotanicalSectionTitle(
                         title: "Recently Searched", actionLabel: "View all",
-                        onAction: { vm.navigate(to: .searchDiscovery) }
+                        onAction: { vm.openChild(ChildPage(kind: .history)) }
                     )
                     VStack(spacing: 4) {
                         if vm.recentSearches.isEmpty {
@@ -83,7 +84,7 @@ struct DictionaryHomeScreen: View {
                         }
                         ForEach(Array(vm.recentSearches.prefix(3).enumerated()), id: \.offset) { _, word in
                             let entry = LexiconData.getWordById(word)
-                            Button { vm.submitSearch(word) } label: {
+                            Button { vm.lookupCategoryTerm(word) } label: {
                                 HStack(spacing: 12) {
                                     Image(systemName: "clock.arrow.circlepath")
                                         .foregroundStyle(p.highlight)

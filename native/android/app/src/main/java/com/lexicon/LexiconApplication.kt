@@ -11,12 +11,12 @@ class LexiconApplication : Application() {
         super.onCreate()
 
         runCatching {
-            CrashReporter.get(this).apply {
-                install()
-                uploadPendingCrashLogs()
-            }
+            // Offline by default: keep diagnostics local, never upload on launch.
+            CrashReporter.get(this).install()
             OOMMonitor.get(this).register()
         }
+
+        runCatching { DailyWordReminder.restore(this) }
 
         @Suppress("DEPRECATION")
         val versionName = try {

@@ -103,7 +103,10 @@ public class LexiconEngine {
 
     /// Get word by ID.
     func getWordById(id: String) -> WordEntry? {
-        return lookup(word: id)
+        guard let handle, !id.isEmpty,
+              let entry = lexicon_engine_get_word_by_id(handle, id) else { return nil }
+        defer { lexicon_engine_free_entry(entry) }
+        return toAppEntry(convertEntry(entry))
     }
 
     // MARK: - Engine controls
@@ -196,7 +199,7 @@ public class LexiconEngine {
         // case the ABI ever yields mixed case, and fall back to `.noun` so we
         // always produce a valid app model entry — the app's `WordEntry`
         // requires a non-optional `PartOfSpeech`.
-        let partOfSpeech = PartOfSpeech(rawValue: engineEntry.partOfSpeech.lowercased()) ?? .noun
+        let partOfSpeech = PartOfSpeech(rawValue: engineEntry.partOfSpeech.lowercased()) ?? .other
 
         return WordEntry(
             id: engineEntry.id,
@@ -208,7 +211,9 @@ public class LexiconEngine {
             synonyms: engineEntry.synonyms,
             antonyms: engineEntry.antonyms,
             examples: engineEntry.examples,
-            language: engineEntry.language
+            language: engineEntry.language,
+            originPeriod: "", frequency: "", level: "",
+            sourcePartOfSpeech: engineEntry.partOfSpeech
             // `illustration` is not surfaced by the C ABI; the app's
             // `WordEntry` defaults it to `nil` via its memberwise initializer.
         )

@@ -90,23 +90,36 @@
     <!-- Disable phone auto-detection in text (mirrors web `formatDetection`). -->
     <key>CFBundleURLTypes</key>
     <array/>
+    <!-- Receive supported files through Open In; no cross-app text-selection extension is claimed. -->
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key><string>Reading manuscript or book</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key><array><string>public.plain-text</string><string>com.adobe.pdf</string><string>org.idpf.epub-container</string><string>org.openxmlformats.wordprocessingml.document</string></array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>Image for local OCR</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key><array><string>public.image</string></array>
+        </dict>
+    </array>
+    <key>LSSupportsOpeningDocumentsInPlace</key>
+    <true/>
 
     <!-- App does not use exempt encryption — keeps App Store review simple. -->
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
 
-    <!--
-      ITSAppUsesNonExemptEncryption = false + the NS... usage descriptions
-      below are reserved for Phase 3 features (camera search, microphone voice
-      search, photo library). They are commented out for now.
-    -->
-    <!--
     <key>NSCameraUsageDescription</key>
-    <string>Lexicon uses the camera to scan and look up words.</string>
+    <string>Lexora reads printed words on your device when you choose to scan a page.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Lexicon uses the microphone for voice search.</string>
+    <string>Lexora listens only when you choose voice search.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Lexora recognises spoken words on this device without sending them to a server.</string>
     <key>NSPhotoLibraryUsageDescription</key>
-    <string>Lexicon can save word illustrations to your photo library.</string>
-    -->
+    <string>Choose a photograph to read its printed words locally.</string>
 </dict>
 </plist>

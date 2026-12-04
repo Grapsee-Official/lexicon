@@ -1,0 +1,114 @@
+name: LexoraPhase1
+options:
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+    SWIFT_OBJC_BRIDGING_HEADER: "$(SRCROOT)/Shared/Bridge.h"
+    HEADER_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../../../native/cpp/include"
+    LIBRARY_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../../../native/ios/Lexicon/Engine/lib"
+    OTHER_LDFLAGS: "$(inherited) -llexicon-engine -lsqlite3 -lc++"
+targets:
+  Phase1Host:
+    type: application
+    platform: iOS
+    sources: [Host]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lexicon.phase1
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        SWIFT_OBJC_BRIDGING_HEADER: ""
+        OTHER_LDFLAGS: "$(inherited)"
+    dependencies:
+      - target: Phase1Action
+        embed: true
+      - target: Phase1Share
+        embed: true
+      - target: Phase1Keyboard
+        embed: true
+  Phase1Action:
+    type: app-extension
+    platform: iOS
+    sources: [TextExtension, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lexicon.phase1.action
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: ActionInfo.plist
+      properties:
+        CFBundleDisplayName: Lexora Phase 1 Action
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ui-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).TextViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+  Phase1Share:
+    type: app-extension
+    platform: iOS
+    sources: [TextExtension, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lexicon.phase1.share
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: ShareInfo.plist
+      properties:
+        CFBundleDisplayName: Lexora Phase 1 Share
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).TextViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+  Phase1Keyboard:
+    type: app-extension
+    platform: iOS
+    sources: [Keyboard, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lexicon.phase1.keyboard
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: KeyboardInfo.plist
+      properties:
+        CFBundleDisplayName: Lexora Phase 1 Keyboard
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: true
+            PrefersRightToLeft: false
+            PrimaryLanguage: en-US
+            RequestsOpenAccess: false
+  Phase1EngineTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+      - Shared
+      - path: phase1_catalog
+        type: folder
+        buildPhase: resources
+        optional: true
+    dependencies:
+      - target: Phase1Host
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.lexicon.phase1.enginetests
+schemes:
+  Phase1Host:
+    build:
+      targets:
+        Phase1Host: all
+        Phase1EngineTests: [test]
+    test:
+      targets: [Phase1EngineTests]
+      environmentVariables:
+        LEXORA_REQUIRE_CATALOG: "1"

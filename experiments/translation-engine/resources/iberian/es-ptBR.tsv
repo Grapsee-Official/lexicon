@@ -1,0 +1,135 @@
+# source_id	target_id	source_lemma	target_lemma	source_pos	target_pos	allowed_object_concepts	note
+es_read	pt_read	leer	ler	vt	vt	book,newspaper,letter,message,document,story,text,magazine	same act of reading
+es_write	pt_write	escribir	escrever	vt	vt	book,letter,message,document,story,text	writing text
+es_buy	pt_buy	comprar	comprar	vt	vt	book,key,milk,coffee,bread,water,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,medicine,meat,rice,cheese,shoe,newspaper,magazine	purchase
+es_sell	pt_sell	vender	vender	vt	vt	book,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,meat,rice,cheese,shoe	sell goods
+es_open	pt_open	abrir	abrir	vt	vt	door,window,book,box,letter,store	physical opening
+es_close	pt_close	cerrar	fechar	vt	vt	door,window,book,box,store	physical closing
+es_eat	pt_eat	comer	comer	vt	vt	bread,food,fruit,apple,meat,rice,cheese	ingestion
+es_drink	pt_drink	beber	beber	vt	vt	water,milk,coffee,tea,juice,wine	drink liquid
+es_sleep	pt_sleep	dormir	dormir	vi	vi	-	sleep
+es_work	pt_work	trabajar	trabalhar	vi	vi	-	work intransitive
+es_live	pt_live	vivir	viver	vi	vi	-	live intransitive
+es_run	pt_run	correr	correr	vi	vi	-	physical locomotion
+es_walk	pt_walk	caminar	caminhar	vi	vi	-	walk
+es_swim	pt_swim	nadar	nadar	vi	vi	-	swim
+es_sing	pt_sing	cantar	cantar	vi	vi	-	sing intransitive
+es_dance	pt_dance	bailar	dançar	vi	vi	-	dance
+es_arrive	pt_arrive	llegar	chegar	vi	vi	-	arrive
+es_leave	pt_leave	salir	sair	vi	vi	-	depart
+es_return	pt_return	volver	voltar	vi	vi	-	return
+es_travel	pt_travel	viajar	viajar	vi	vi	-	travel
+es_laugh	pt_laugh	reír	rir	vi	vi	-	laugh
+es_cry	pt_cry	llorar	chorar	vi	vi	-	cry
+es_smile	pt_smile	sonreír	sorrir	vi	vi	-	smile
+es_study	pt_study	estudiar	estudar	vi	vi	-	study intransitive
+es_see	pt_see	ver	ver	vt	vt	book,car,house,door,window,flower,person,friend,child,dog,cat,train,film,city,teacher,tree	visual perception
+es_hear	pt_hear	oír	ouvir	vt	vt	music,voice,noise,song	auditory perception
+es_listen	pt_listen	escuchar	escutar	vt	vt	music,voice,noise,song	intentional listening
+es_find	pt_find	encontrar	encontrar	vt	vt	book,key,phone,document,friend,person,dog,cat,house,car,letter,shoe	find concrete entity
+es_lose	pt_lose	perder	perder	vt	vt	book,key,phone,document,letter,shoe,money	lose possession
+es_bring	pt_bring	traer	trazer	vt	vt	book,key,phone,document,bag,box,letter,food,water,coffee,bread	bring physical thing
+es_wash	pt_wash	lavar	lavar	vt	vt	car,shirt,shoe,apple,fruit,hand	wash physical thing
+es_clean	pt_clean	limpiar	limpar	vt	vt	house,room,table,window,door,car	clean physical thing
+es_cook	pt_cook	cocinar	cozinhar	vt	vt	food,meat,rice	cook food
+es_prepare	pt_prepare	preparar	preparar	vt	vt	food,coffee,tea,document	prepare
+es_need	pt_need	necesitar	precisar	vt	vp	book,key,water,food,money,help,medicine,phone,computer	ES direct object; BR precisar de
+es_understand	pt_understand	entender	entender	vt	vt	text,message,letter,story,question,answer,word	understand content
+es_learn	pt_learn	aprender	aprender	vt	vt	word,language,lesson	learn
+es_teach	pt_teach	enseñar	ensinar	vt	vt	language,lesson	teach subject matter
+es_pay	pt_pay	pagar	pagar	vt	vt	bill	pay bill
+es_use	pt_use	usar	usar	vt	vt	phone,computer,key,word,language,chair,table	use object
+es_have	pt_have	tener	ter	vt	vt	book,key,car,house,phone,computer,bag,box,dog,cat,child,friend,money,question	possession
+es_be_identity	pt_be_identity	ser	ser	vc	vc	-	copular property; no existential sense
+es_be_state	pt_be_state	estar	estar	vc	vc	-	copular state; no existential sense
+es_start	pt_start	empezar	começar	vi	vi	-	begin intransitive
+es_finish	pt_finish	terminar	terminar	vi	vi	-	finish intransitive
+es_book	pt_book	libro	livro	noun	noun	-	nominal sense candidate
+es_key	pt_key	llave	chave	noun	noun	-	nominal sense candidate
+es_milk	pt_milk	leche	leite	noun	noun	-	nominal sense candidate
+es_train	pt_train	tren	trem	noun	noun	-	nominal sense candidate
+es_coffee	pt_coffee	café	café	noun	noun	-	nominal sense candidate
+es_newspaper	pt_newspaper	periódico	jornal	noun	noun	-	nominal sense candidate
+es_letter	pt_letter	carta	carta	noun	noun	-	nominal sense candidate
+es_message	pt_message	mensaje	mensagem	noun	noun	-	nominal sense candidate
+es_document	pt_document	documento	documento	noun	noun	-	nominal sense candidate
+es_story	pt_story	historia	história	noun	noun	-	nominal sense candidate
+es_text	pt_text	texto	texto	noun	noun	-	nominal sense candidate
+es_magazine	pt_magazine	revista	revista	noun	noun	-	nominal sense candidate
+es_bread	pt_bread	pan	pão	noun	noun	-	nominal sense candidate
+es_water	pt_water	agua	água	noun	noun	-	nominal sense candidate
+es_car	pt_car	coche	carro	noun	noun	-	nominal sense candidate
+es_house	pt_house	casa	casa	noun	noun	-	nominal sense candidate
+es_food	pt_food	comida	comida	noun	noun	-	nominal sense candidate
+es_fruit	pt_fruit	fruta	fruta	noun	noun	-	nominal sense candidate
+es_apple	pt_apple	manzana	maçã	noun	noun	-	nominal sense candidate
+es_shirt	pt_shirt	camisa	camisa	noun	noun	-	nominal sense candidate
+es_phone	pt_phone	teléfono	telefone	noun	noun	-	nominal sense candidate
+es_flower	pt_flower	flor	flor	noun	noun	-	nominal sense candidate
+es_table	pt_table	mesa	mesa	noun	noun	-	nominal sense candidate
+es_chair	pt_chair	silla	cadeira	noun	noun	-	nominal sense candidate
+es_computer	pt_computer	ordenador	computador	noun	noun	-	nominal sense candidate
+es_medicine	pt_medicine	medicamento	medicamento	noun	noun	-	nominal sense candidate
+es_meat	pt_meat	carne	carne	noun	noun	-	nominal sense candidate
+es_rice	pt_rice	arroz	arroz	noun	noun	-	nominal sense candidate
+es_cheese	pt_cheese	queso	queijo	noun	noun	-	nominal sense candidate
+es_shoe	pt_shoe	zapato	sapato	noun	noun	-	nominal sense candidate
+es_door	pt_door	puerta	porta	noun	noun	-	nominal sense candidate
+es_window	pt_window	ventana	janela	noun	noun	-	nominal sense candidate
+es_box	pt_box	caja	caixa	noun	noun	-	nominal sense candidate
+es_store	pt_store	tienda	loja	noun	noun	-	nominal sense candidate
+es_tea	pt_tea	té	chá	noun	noun	-	nominal sense candidate
+es_juice	pt_juice	jugo	suco	noun	noun	-	nominal sense candidate
+es_wine	pt_wine	vino	vinho	noun	noun	-	nominal sense candidate
+es_person	pt_person	persona	pessoa	noun	noun	-	nominal sense candidate
+es_friend	pt_friend	amigo	amigo	noun	noun	-	nominal sense candidate
+es_child	pt_child	niño	menino	noun	noun	-	nominal sense candidate
+es_dog	pt_dog	perro	cachorro	noun	noun	-	nominal sense candidate
+es_cat	pt_cat	gato	gato	noun	noun	-	nominal sense candidate
+es_film	pt_film	película	filme	noun	noun	-	nominal sense candidate
+es_city	pt_city	ciudad	cidade	noun	noun	-	nominal sense candidate
+es_teacher	pt_teacher	profesor	professor	noun	noun	-	nominal sense candidate
+es_tree	pt_tree	árbol	árvore	noun	noun	-	nominal sense candidate
+es_music	pt_music	música	música	noun	noun	-	nominal sense candidate
+es_voice	pt_voice	voz	voz	noun	noun	-	nominal sense candidate
+es_noise	pt_noise	ruido	barulho	noun	noun	-	nominal sense candidate
+es_song	pt_song	canción	canção	noun	noun	-	nominal sense candidate
+es_money	pt_money	dinero	dinheiro	noun	noun	-	nominal sense candidate
+es_bag	pt_bag	bolsa	bolsa	noun	noun	-	nominal sense candidate
+es_hand	pt_hand	mano	mão	noun	noun	-	nominal sense candidate
+es_room	pt_room	habitación	quarto	noun	noun	-	nominal sense candidate
+es_help	pt_help	ayuda	ajuda	noun	noun	-	nominal sense candidate
+es_question	pt_question	pregunta	pergunta	noun	noun	-	nominal sense candidate
+es_answer	pt_answer	respuesta	resposta	noun	noun	-	nominal sense candidate
+es_word	pt_word	palabra	palavra	noun	noun	-	nominal sense candidate
+es_language	pt_language	idioma	idioma	noun	noun	-	nominal sense candidate
+es_lesson	pt_lesson	lección	lição	noun	noun	-	nominal sense candidate
+es_plan	pt_plan	plan	plano	noun	noun	-	nominal sense candidate
+es_bill	pt_bill	factura	fatura	noun	noun	-	nominal sense candidate
+es_new	pt_new	nuevo	novo	adj	adj	-	adjective both
+es_small	pt_small	pequeño	pequeno	adj	adj	-	adjective identity
+es_large	pt_large	grande	grande	adj	adj	-	adjective identity
+es_red	pt_red	rojo	vermelho	adj	adj	-	adjective both
+es_white	pt_white	blanco	branco	adj	adj	-	adjective both
+es_blue	pt_blue	azul	azul	adj	adj	-	adjective both
+es_green	pt_green	verde	verde	adj	adj	-	adjective both
+es_beautiful	pt_beautiful	bonito	bonito	adj	adj	-	adjective identity
+es_happy	pt_happy	feliz	feliz	adj	adj	-	adjective both
+es_sad	pt_sad	triste	triste	adj	adj	-	adjective both
+es_tired	pt_tired	cansado	cansado	adj	adj	-	adjective state
+es_sick	pt_sick	enfermo	doente	adj	adj	-	adjective state
+es_cold	pt_cold	frío	frio	adj	adj	-	adjective both
+es_expensive	pt_expensive	caro	caro	adj	adj	-	adjective identity
+es_cheap	pt_cheap	barato	barato	adj	adj	-	adjective identity
+es_interesting	pt_interesting	interesante	interessante	adj	adj	-	adjective identity
+es_work_noun	pt_work_noun	trabajo	trabalho	noun	noun	-	work as noun; homograph of first person verb
+es_school	pt_school	escuela	escola	noun	noun	-	physical place; lexical evidence required
+es_hospital	pt_hospital	hospital	hospital	noun	noun	-	physical place; lexical evidence required
+es_country	pt_country	país	país	noun	noun	-	physical place; lexical evidence required
+es_park	pt_park	parque	parque	noun	noun	-	physical place; lexical evidence required
+es_university	pt_university	universidad	universidade	noun	noun	-	physical place; lexical evidence required
+es_restaurant	pt_restaurant	restaurante	restaurante	noun	noun	-	physical place; lexical evidence required
+es_hotel	pt_hotel	hotel	hotel	noun	noun	-	physical place; lexical evidence required
+es_library	pt_library	biblioteca	biblioteca	noun	noun	-	physical place; lexical evidence required
+es_garden	pt_garden	jardín	jardim	noun	noun	-	physical place; lexical evidence required
+es_like	pt_like	gustar	gostar	vt	vp	book,music,film,coffee,tea,bread,food,fruit,city,house,car,flower,language,story,word,song	first-person experiencer, overt theme; gustar grammatical subject is theme

@@ -72,9 +72,7 @@ fun FloatingSearchBar(
     val textColor = if (isDark) DarkMutedForeground else OldWoodGold.copy(alpha = 0.85f)
 
     Box(
-        modifier = modifier
-            .iconButton(AccessibilityAudit.Descriptions.Search)
-            .clickable(role = Role.Button) { viewModel.openSearch() },
+        modifier = modifier,
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -104,7 +102,8 @@ fun FloatingSearchBar(
                 imageVector = Icons.Outlined.Search,
                 contentDescription = null,
                 tint = iconColor,
-                modifier = Modifier.size(iconSize),
+                modifier = Modifier.size(iconSize)
+                    .clickable(role = Role.Button) { viewModel.openSearch() },
             )
 
             Text(
@@ -116,21 +115,22 @@ fun FloatingSearchBar(
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
-                    .clearAndSetSemantics { },
+                    .iconButton(AccessibilityAudit.Descriptions.Search)
+                    .clickable(role = Role.Button) { viewModel.openSearch() },
             )
 
             Icon(
                 imageVector = Icons.Outlined.CameraAlt,
-                contentDescription = null,
+                contentDescription = "Scan a word",
                 tint = iconColor,
-                modifier = Modifier.size(iconSize),
+                modifier = Modifier.size(iconSize).clickable(role = Role.Button) { viewModel.openSearchAcquisition("camera") },
             )
 
             Icon(
                 imageVector = Icons.Outlined.Mic,
-                contentDescription = null,
+                contentDescription = "On-device voice search",
                 tint = iconColor,
-                modifier = Modifier.size(iconSize),
+                modifier = Modifier.size(iconSize).clickable(role = Role.Button) { viewModel.openSearchAcquisition("voice") },
             )
         }
     }

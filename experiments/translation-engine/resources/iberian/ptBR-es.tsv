@@ -1,0 +1,135 @@
+# source_id	target_id	source_lemma	target_lemma	source_pos	target_pos	allowed_object_concepts	note
+pt_read	es_read	ler	leer	vt	vt	book,newspaper,letter,message,document,story,text,magazine	reverse: same act of reading
+pt_write	es_write	escrever	escribir	vt	vt	book,letter,message,document,story,text	reverse: writing text
+pt_buy	es_buy	comprar	comprar	vt	vt	book,key,milk,coffee,bread,water,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,medicine,meat,rice,cheese,shoe,newspaper,magazine	reverse: purchase
+pt_sell	es_sell	vender	vender	vt	vt	book,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,meat,rice,cheese,shoe	reverse: sell goods
+pt_open	es_open	abrir	abrir	vt	vt	door,window,book,box,letter,store	reverse: physical opening
+pt_close	es_close	fechar	cerrar	vt	vt	door,window,book,box,store	reverse: physical closing
+pt_eat	es_eat	comer	comer	vt	vt	bread,food,fruit,apple,meat,rice,cheese	reverse: ingestion
+pt_drink	es_drink	beber	beber	vt	vt	water,milk,coffee,tea,juice,wine	reverse: drink liquid
+pt_sleep	es_sleep	dormir	dormir	vi	vi	-	reverse: sleep
+pt_work	es_work	trabalhar	trabajar	vi	vi	-	reverse: work intransitive
+pt_live	es_live	viver	vivir	vi	vi	-	reverse: live intransitive
+pt_run	es_run	correr	correr	vi	vi	-	reverse: physical locomotion
+pt_walk	es_walk	caminhar	caminar	vi	vi	-	reverse: walk
+pt_swim	es_swim	nadar	nadar	vi	vi	-	reverse: swim
+pt_sing	es_sing	cantar	cantar	vi	vi	-	reverse: sing intransitive
+pt_dance	es_dance	dançar	bailar	vi	vi	-	reverse: dance
+pt_arrive	es_arrive	chegar	llegar	vi	vi	-	reverse: arrive
+pt_leave	es_leave	sair	salir	vi	vi	-	reverse: depart
+pt_return	es_return	voltar	volver	vi	vi	-	reverse: return
+pt_travel	es_travel	viajar	viajar	vi	vi	-	reverse: travel
+pt_laugh	es_laugh	rir	reír	vi	vi	-	reverse: laugh
+pt_cry	es_cry	chorar	llorar	vi	vi	-	reverse: cry
+pt_smile	es_smile	sorrir	sonreír	vi	vi	-	reverse: smile
+pt_study	es_study	estudar	estudiar	vi	vi	-	reverse: study intransitive
+pt_see	es_see	ver	ver	vt	vt	book,car,house,door,window,flower,person,friend,child,dog,cat,train,film,city,teacher,tree	reverse: visual perception
+pt_hear	es_hear	ouvir	oír	vt	vt	music,voice,noise,song	reverse: auditory perception
+pt_listen	es_listen	escutar	escuchar	vt	vt	music,voice,noise,song	reverse: intentional listening
+pt_find	es_find	encontrar	encontrar	vt	vt	book,key,phone,document,friend,person,dog,cat,house,car,letter,shoe	reverse: find concrete entity
+pt_lose	es_lose	perder	perder	vt	vt	book,key,phone,document,letter,shoe,money	reverse: lose possession
+pt_bring	es_bring	trazer	traer	vt	vt	book,key,phone,document,bag,box,letter,food,water,coffee,bread	reverse: bring physical thing
+pt_wash	es_wash	lavar	lavar	vt	vt	car,shirt,shoe,apple,fruit,hand	reverse: wash physical thing
+pt_clean	es_clean	limpar	limpiar	vt	vt	house,room,table,window,door,car	reverse: clean physical thing
+pt_cook	es_cook	cozinhar	cocinar	vt	vt	food,meat,rice	reverse: cook food
+pt_prepare	es_prepare	preparar	preparar	vt	vt	food,coffee,tea,document	reverse: prepare
+pt_need	es_need	precisar	necesitar	vp	vt	book,key,water,food,money,help,medicine,phone,computer	reverse: ES direct object; BR precisar de
+pt_understand	es_understand	entender	entender	vt	vt	text,message,letter,story,question,answer,word	reverse: understand content
+pt_learn	es_learn	aprender	aprender	vt	vt	word,language,lesson	reverse: learn
+pt_teach	es_teach	ensinar	enseñar	vt	vt	language,lesson	reverse: teach subject matter
+pt_pay	es_pay	pagar	pagar	vt	vt	bill	reverse: pay bill
+pt_use	es_use	usar	usar	vt	vt	phone,computer,key,word,language,chair,table	reverse: use object
+pt_have	es_have	ter	tener	vt	vt	book,key,car,house,phone,computer,bag,box,dog,cat,child,friend,money,question	reverse: possession
+pt_be_identity	es_be_identity	ser	ser	vc	vc	-	reverse: copular property; no existential sense
+pt_be_state	es_be_state	estar	estar	vc	vc	-	reverse: copular state; no existential sense
+pt_start	es_start	começar	empezar	vi	vi	-	reverse: begin intransitive
+pt_finish	es_finish	terminar	terminar	vi	vi	-	reverse: finish intransitive
+pt_book	es_book	livro	libro	noun	noun	-	reverse nominal sense candidate
+pt_key	es_key	chave	llave	noun	noun	-	reverse nominal sense candidate
+pt_milk	es_milk	leite	leche	noun	noun	-	reverse nominal sense candidate
+pt_train	es_train	trem	tren	noun	noun	-	reverse nominal sense candidate
+pt_coffee	es_coffee	café	café	noun	noun	-	reverse nominal sense candidate
+pt_newspaper	es_newspaper	jornal	periódico	noun	noun	-	reverse nominal sense candidate
+pt_letter	es_letter	carta	carta	noun	noun	-	reverse nominal sense candidate
+pt_message	es_message	mensagem	mensaje	noun	noun	-	reverse nominal sense candidate
+pt_document	es_document	documento	documento	noun	noun	-	reverse nominal sense candidate
+pt_story	es_story	história	historia	noun	noun	-	reverse nominal sense candidate
+pt_text	es_text	texto	texto	noun	noun	-	reverse nominal sense candidate
+pt_magazine	es_magazine	revista	revista	noun	noun	-	reverse nominal sense candidate
+pt_bread	es_bread	pão	pan	noun	noun	-	reverse nominal sense candidate
+pt_water	es_water	água	agua	noun	noun	-	reverse nominal sense candidate
+pt_car	es_car	carro	coche	noun	noun	-	reverse nominal sense candidate
+pt_house	es_house	casa	casa	noun	noun	-	reverse nominal sense candidate
+pt_food	es_food	comida	comida	noun	noun	-	reverse nominal sense candidate
+pt_fruit	es_fruit	fruta	fruta	noun	noun	-	reverse nominal sense candidate
+pt_apple	es_apple	maçã	manzana	noun	noun	-	reverse nominal sense candidate
+pt_shirt	es_shirt	camisa	camisa	noun	noun	-	reverse nominal sense candidate
+pt_phone	es_phone	telefone	teléfono	noun	noun	-	reverse nominal sense candidate
+pt_flower	es_flower	flor	flor	noun	noun	-	reverse nominal sense candidate
+pt_table	es_table	mesa	mesa	noun	noun	-	reverse nominal sense candidate
+pt_chair	es_chair	cadeira	silla	noun	noun	-	reverse nominal sense candidate
+pt_computer	es_computer	computador	ordenador	noun	noun	-	reverse nominal sense candidate
+pt_medicine	es_medicine	medicamento	medicamento	noun	noun	-	reverse nominal sense candidate
+pt_meat	es_meat	carne	carne	noun	noun	-	reverse nominal sense candidate
+pt_rice	es_rice	arroz	arroz	noun	noun	-	reverse nominal sense candidate
+pt_cheese	es_cheese	queijo	queso	noun	noun	-	reverse nominal sense candidate
+pt_shoe	es_shoe	sapato	zapato	noun	noun	-	reverse nominal sense candidate
+pt_door	es_door	porta	puerta	noun	noun	-	reverse nominal sense candidate
+pt_window	es_window	janela	ventana	noun	noun	-	reverse nominal sense candidate
+pt_box	es_box	caixa	caja	noun	noun	-	reverse nominal sense candidate
+pt_store	es_store	loja	tienda	noun	noun	-	reverse nominal sense candidate
+pt_tea	es_tea	chá	té	noun	noun	-	reverse nominal sense candidate
+pt_juice	es_juice	suco	jugo	noun	noun	-	reverse nominal sense candidate
+pt_wine	es_wine	vinho	vino	noun	noun	-	reverse nominal sense candidate
+pt_person	es_person	pessoa	persona	noun	noun	-	reverse nominal sense candidate
+pt_friend	es_friend	amigo	amigo	noun	noun	-	reverse nominal sense candidate
+pt_child	es_child	menino	niño	noun	noun	-	reverse nominal sense candidate
+pt_dog	es_dog	cachorro	perro	noun	noun	-	reverse nominal sense candidate
+pt_cat	es_cat	gato	gato	noun	noun	-	reverse nominal sense candidate
+pt_film	es_film	filme	película	noun	noun	-	reverse nominal sense candidate
+pt_city	es_city	cidade	ciudad	noun	noun	-	reverse nominal sense candidate
+pt_teacher	es_teacher	professor	profesor	noun	noun	-	reverse nominal sense candidate
+pt_tree	es_tree	árvore	árbol	noun	noun	-	reverse nominal sense candidate
+pt_music	es_music	música	música	noun	noun	-	reverse nominal sense candidate
+pt_voice	es_voice	voz	voz	noun	noun	-	reverse nominal sense candidate
+pt_noise	es_noise	barulho	ruido	noun	noun	-	reverse nominal sense candidate
+pt_song	es_song	canção	canción	noun	noun	-	reverse nominal sense candidate
+pt_money	es_money	dinheiro	dinero	noun	noun	-	reverse nominal sense candidate
+pt_bag	es_bag	bolsa	bolsa	noun	noun	-	reverse nominal sense candidate
+pt_hand	es_hand	mão	mano	noun	noun	-	reverse nominal sense candidate
+pt_room	es_room	quarto	habitación	noun	noun	-	reverse nominal sense candidate
+pt_help	es_help	ajuda	ayuda	noun	noun	-	reverse nominal sense candidate
+pt_question	es_question	pergunta	pregunta	noun	noun	-	reverse nominal sense candidate
+pt_answer	es_answer	resposta	respuesta	noun	noun	-	reverse nominal sense candidate
+pt_word	es_word	palavra	palabra	noun	noun	-	reverse nominal sense candidate
+pt_language	es_language	idioma	idioma	noun	noun	-	reverse nominal sense candidate
+pt_lesson	es_lesson	lição	lección	noun	noun	-	reverse nominal sense candidate
+pt_plan	es_plan	plano	plan	noun	noun	-	reverse nominal sense candidate
+pt_bill	es_bill	fatura	factura	noun	noun	-	reverse nominal sense candidate
+pt_new	es_new	novo	nuevo	adj	adj	-	reverse adjective both
+pt_small	es_small	pequeno	pequeño	adj	adj	-	reverse adjective identity
+pt_large	es_large	grande	grande	adj	adj	-	reverse adjective identity
+pt_red	es_red	vermelho	rojo	adj	adj	-	reverse adjective both
+pt_white	es_white	branco	blanco	adj	adj	-	reverse adjective both
+pt_blue	es_blue	azul	azul	adj	adj	-	reverse adjective both
+pt_green	es_green	verde	verde	adj	adj	-	reverse adjective both
+pt_beautiful	es_beautiful	bonito	bonito	adj	adj	-	reverse adjective identity
+pt_happy	es_happy	feliz	feliz	adj	adj	-	reverse adjective both
+pt_sad	es_sad	triste	triste	adj	adj	-	reverse adjective both
+pt_tired	es_tired	cansado	cansado	adj	adj	-	reverse adjective state
+pt_sick	es_sick	doente	enfermo	adj	adj	-	reverse adjective state
+pt_cold	es_cold	frio	frío	adj	adj	-	reverse adjective both
+pt_expensive	es_expensive	caro	caro	adj	adj	-	reverse adjective identity
+pt_cheap	es_cheap	barato	barato	adj	adj	-	reverse adjective identity
+pt_interesting	es_interesting	interessante	interesante	adj	adj	-	reverse adjective identity
+pt_work_noun	es_work_noun	trabalho	trabajo	noun	noun	-	reverse work as noun; homograph of first person verb
+pt_school	es_school	escola	escuela	noun	noun	-	physical place; lexical evidence required
+pt_hospital	es_hospital	hospital	hospital	noun	noun	-	physical place; lexical evidence required
+pt_country	es_country	país	país	noun	noun	-	physical place; lexical evidence required
+pt_park	es_park	parque	parque	noun	noun	-	physical place; lexical evidence required
+pt_university	es_university	universidade	universidad	noun	noun	-	physical place; lexical evidence required
+pt_restaurant	es_restaurant	restaurante	restaurante	noun	noun	-	physical place; lexical evidence required
+pt_hotel	es_hotel	hotel	hotel	noun	noun	-	physical place; lexical evidence required
+pt_library	es_library	biblioteca	biblioteca	noun	noun	-	physical place; lexical evidence required
+pt_garden	es_garden	jardim	jardín	noun	noun	-	physical place; lexical evidence required
+pt_like	es_like	gostar	gustar	vp	vt	book,music,film,coffee,tea,bread,food,fruit,city,house,car,flower,language,story,word,song	first-person subject and de-complement; reverse experiencer reordering

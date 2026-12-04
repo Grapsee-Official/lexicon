@@ -29,7 +29,8 @@ file(GLOB LEXICON_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
 file(GLOB LEXICON_HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/include/lexicon/*.hpp ${CMAKE_CURRENT_SOURCE_DIR}/include/lexicon/*.h)
 
 # Main library target
-add_library(lexicon-engine ${LEXICON_SOURCES})
+add_library(lexicon-engine ${LEXICON_SOURCES} third_party/utf8proc/utf8proc.c)
+target_compile_definitions(lexicon-engine PRIVATE UTF8PROC_STATIC)
 target_include_directories(lexicon-engine PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )

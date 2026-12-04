@@ -1,0 +1,505 @@
+"""Compile pinned, attributable *data* into an isolated experimental pack.
+
+No model/tagger/remote runtime. Input acquisition is explicit build-time only.
+Curated directional choices are not independently reviewed. Shared WordNet
+synsets are lexical evidence, not proof of correct contextual sense choice.
+"""
+import argparse,collections,hashlib,json,shutil,unicodedata,urllib.request,zipfile
+from pathlib import Path
+HERE=Path(__file__).resolve().parents[1]/"resources/iberian"
+def norm(s):return unicodedata.normalize("NFC",s)
+def rows(p,n):
+ for i,line in enumerate(p.read_text(encoding="utf-8").splitlines(),1):
+  if not line or line.startswith("#"):continue
+  a=line.split("\t")
+  if len(a)!=n or any(not x for x in a):raise ValueError(f"{p}:{i}: bad row")
+  yield a
+def digest(b):return hashlib.sha256(b).hexdigest()
+def verify_blob(b,sha):
+ assert hashlib.sha1(f"blob {len(b)}\0".encode()+b).hexdigest()==sha,"source blob mismatch"
+def acquire(cache,allow_download):
+ cache.mkdir(parents=True,exist_ok=True)
+ sources=json.loads((HERE/"sources.json").read_text());audit=[]
+ for s in sources:
+  p=cache/s["id"];url=f'https://raw.githubusercontent.com/{s["repository"]}/{s["revision"]}/{s["path"]}'
+  if not p.exists():
+   if not allow_download:raise FileNotFoundError(p)
+   with urllib.request.urlopen(url,timeout=120) as r: data=r.read(100_000_001)
+   if len(data)>100_000_000:raise ValueError("source too large")
+   verify_blob(data,s["git_blob_sha1"]);p.write_bytes(data)
+  b=p.read_bytes();verify_blob(b,s["git_blob_sha1"])
+  audit.append({**s,"url":url,"sha256":digest(b),"bytes":len(b)})
+ return audit
+def wn(path,lang):
+ data=collections.defaultdict(set)
+ for line in path.open(encoding="utf-8"):
+  if line.startswith("#"):continue
+  row=line.rstrip("\n").split("\t")
+  if len(row)!=3 or row[1] not in (lang+":lemma","lemma"):continue
+  syn=row[0];pos=syn[-1]
+  if pos=="s":pos="a"
+  data[(norm(row[2].replace("_"," ")).casefold(),pos)].add(syn)
+ return data
+def wordnet_intransitive_frames(path):
+ """Read only the published verb frames and licence from the pinned ZIP.
+
+ WordNet frames describe English senses. They are a necessary filter,
+ NOT a certified Spanish or Brazilian valency dictionary. Only
+ generic frames 1 (Something verbs) and 2 (Somebody verbs) are admitted.
+ Any transitive, PP, infinitival or lexical-specific frame disqualifies
+ the sense. No executable archive member is loaded or extracted.
+ """
+ selected={}
+ with zipfile.ZipFile(path) as z:
+  data=z.read("wordnet/data.verb").decode("ascii")
+  notice=z.read("wordnet/LICENSE")
+  for line in data.splitlines():
+   if not line or not line[0].isdigit():continue
+   a=line.split("|",1)[0].split()
+   assert a[2]=="v"
+   n=int(a[3],16);i=4+2*n
+   pointers=int(a[i]);i+=1+4*pointers
+   count=int(a[i]);i+=1
+   assert len(a)==i+3*count
+   frames=[]
+   for j in range(count):
+    marker,num,word=a[i+3*j:i+3*j+3]
+    assert marker=="+"
+    frames.append((int(num),int(word,16)))
+   if frames and all(num in (1,2) and word==0 for num,word in frames):
+    # Require an animate generic subject frame for this first pilot.
+    # Purely impersonal or nonhuman predicates are left for future work.
+    if any(num==2 for num,word in frames):selected[a[0]+"-v"]=sorted({num for num,word in frames})
+ return selected,notice
+def unimorph(path,requested,lang):
+ result=collections.defaultdict(set);nom=collections.defaultdict(set);stats=collections.Counter()
+ for line in path.open(encoding="utf-8"):
+  row=line.rstrip("\r\n").split("\t")
+  if len(row)!=3:stats["non_three_field_rows"]+=1;continue
+  lemma,surface,tags=map(norm,row)
+  lemma=lemma.casefold();surface=surface.casefold()
+  fs=set(tags.split(";"));stats["rows"]+=1
+  if not surface or any(not (c.isalpha() or unicodedata.category(c).startswith("M")) for c in surface):continue
+  # Keep real nominal morphology for the conservative synset-alignment
+  # pass. Distinguish noun and adjective homographs.
+  if ("N" in fs or "ADJ" in fs) and ("SG" in fs or "PL" in fs):
+   if {"MASC","FEM"} & fs:
+    for g in ({"MASC","FEM"} & fs):
+     for n in ({"SG","PL"} & fs):
+      nom[lemma,"noun" if "N" in fs else "adj","m" if g=="MASC" else "f",n.lower()].add(surface)
+  if lemma not in requested:continue
+  # Nonfinite gerund, not a finite present or a past participle.
+  if lang=="es" and "V.CVB" in fs and "PRS" in fs and not fs&{"PST","FUT"}:
+   # UniMorph's converb feature class also contains surface-attached
+   # clitics (e.g. leyéndolo); these carry object information that this
+   # bare-gerund grammar does not represent. All standard Spanish bare
+   # gerunds end in -ndo, including irregular yendo and durmiendo.
+   if not surface.endswith("ndo"):
+    stats["attached_clitic_gerunds_withheld"]+=1
+    continue
+   result[lemma,"-","-","gerund"].add(surface);stats["attested_gerund_rows"]+=1
+   continue
+  if not {"V","IND"}<=fs or fs&{"SBJV","COND","IMP","NFIN","V.PTCP","V.CVB","PRF","FORM"}:continue
+  person=fs&{"1","2","3"};number=fs&{"SG","PL"}
+  if len(person)!=1 or len(number)!=1:continue
+  if "PRS" in fs and not fs&{"PST","FUT"}:tense="present"
+  elif "PST" in fs and "PFV" in fs and "IPFV" not in fs:tense="past"
+  elif "PST" in fs and "IPFV" in fs and "PFV" not in fs:tense="imperfect"
+  elif "FUT" in fs and "PST" not in fs:tense="future"
+  else:continue
+  # No European second-person plural generation. Spanish 2sg forms
+  # are admitted only when the feature cell is unique. No choice by frequency.
+  p=next(iter(person));n=next(iter(number)).lower()
+  if p=="2" and n=="pl":continue
+  if lang=="pt-BR" and p=="2":continue # standard Brazilian você/vocês use 3rd-person verbs
+  if lang=="pt-BR" and p=="1" and n=="pl" and tense=="past" and surface.endswith("ámos"):
+   surface=surface[:-4]+"amos";stats["pt_br_past_variant_normalized"]+=1
+  result[lemma,p,n,tense].add(surface)
+  stats["selected_verb_rows"]+=1
+ return result,nom,stats
+def portilex(path,pos):
+ result=collections.defaultdict(set);stats=collections.Counter()
+ for line in path.open(encoding="utf-8"):
+  row=line.rstrip("\r\n").split("\t")
+  if len(row)!=3:stats["malformed"]+=1;continue
+  surface,lemma,features=row
+  stats["rows"]+=1
+  try:fs=dict(x.split("=",1) for x in features.split("|"))
+  except ValueError:stats["unparsed_features"]+=1;continue
+  # No participial derivation, abbreviations, proper-name guessing or
+  # unannotated common gender in this nominal subset.
+  if set(fs)!={"Gender","Number"}:continue
+  g={"Masc":"m","Fem":"f"}.get(fs["Gender"]);n={"Sing":"sg","Plur":"pl"}.get(fs["Number"])
+  if not g or not n:continue
+  surface=norm(surface).casefold();lemma=norm(lemma).casefold()
+  if not surface or not lemma or not all(c.isalpha() for c in surface+lemma):continue
+  result[lemma,pos,g,n].add(surface);stats["selected_rows"]+=1
+ return result,stats
+
+def portilex_finite(paths,requested):
+ result=collections.defaultdict(set);stats=collections.Counter()
+ for path in paths:
+  for line in path.open(encoding="utf-8"):
+   row=line.rstrip("\r\n").split("\t")
+   if len(row)!=3:stats["malformed"]+=1;continue
+   surface,lemma,features=row
+   stats["rows"]+=1
+   lemma=norm(lemma).casefold();surface=norm(surface).casefold()
+   if lemma not in requested:continue
+   if not surface.isalpha():stats["nonlexical_surface"]+=1;continue
+   try:fs=dict(x.split("=",1) for x in features.split("|"))
+   except ValueError:stats["unparsed_features"]+=1;continue
+   # UD finite indicative only. Past (simple perfect) and Imp (imperfect)
+   # are explicitly distinct; no subjunctive, pluperfect or personal infinitive.
+   if fs.get("VerbForm")=="Ger" and not ({"Person","Number","Gender","Mood"}&set(fs)):
+    result[lemma,"-","-","gerund"].add(surface);stats["attested_gerund_rows"]+=1
+    continue
+   if fs.get("Mood")!="Ind" or fs.get("VerbForm")!="Fin":continue
+   p=fs.get("Person");n={"Sing":"sg","Plur":"pl"}.get(fs.get("Number"))
+   t={"Pres":"present","Past":"past","Imp":"imperfect","Fut":"future"}.get(fs.get("Tense"))
+   if p not in ("1","3") or not n or not t:continue
+   result[lemma,p,n,t].add(surface);stats["selected_rows"]+=1
+ return result,stats
+
+def main():
+ p=argparse.ArgumentParser();p.add_argument("--cache",type=Path,required=True);p.add_argument("--out",type=Path,required=True);p.add_argument("--download",action="store_true");a=p.parse_args()
+ audit=acquire(a.cache,a.download);a.out.mkdir(parents=True,exist_ok=True)
+ specs={};maps=[];seen=set()
+ for sl,tl,name in (("es","pt-BR","es-ptBR"),("pt-BR","es","ptBR-es")):
+  for src,tgt,lemma,translation,sp,tp,objects,note in rows(HERE/(name+".tsv"),8):
+   if (sl,src) in seen:raise ValueError("duplicate directional mapping")
+   seen.add((sl,src))
+   for l,i,lem,pos in ((sl,src,lemma,sp),(tl,tgt,translation,tp)):
+    v=(norm(lem),pos)
+    if (l,i) in specs and specs[l,i]!=v:raise ValueError("conflicting sense")
+    specs[l,i]=v
+   maps.append((sl,src,tl,tgt,lemma,translation,sp,tp,objects,note))
+ wn_data={"es":wn(a.cache/"wn-es","spa"),"pt-BR":wn(a.cache/"wn-pt","por")}
+ verb_frames,wordnet_license=wordnet_intransitive_frames(a.cache/"princeton-wn30")
+ auto_verb_lemmas={}
+ for l in ("es","pt-BR"):
+  excluded={lemma.casefold() for (lang,_),(lemma,pos) in specs.items() if lang==l and pos.startswith("v")}|{"ir","querer","poder"}
+  auto_verb_lemmas[l]={lemma:next(iter(synsets)) for (lemma,pos),synsets in wn_data[l].items()
+    if pos=="v" and len(synsets)==1 and next(iter(synsets)) in verb_frames and lemma.isalpha() and lemma.endswith(("ar","er","ir")) and lemma not in excluded}
+ verb_forms={};nom_forms={};morph_stats={}
+ for l,key in (("es","spa"),("pt-BR","por")):
+  requested={lemma.casefold() for (lang,i),(lemma,pos) in specs.items() if lang==l}
+  requested.update(("ir","querer","poder"))
+  requested.update(auto_verb_lemmas[l])
+  verb_forms[l],nom_forms[l],morph_stats[l]=unimorph(a.cache/key,requested,l)
+ pt_nom,pt_nom_stats=portilex(a.cache/"portilex-nouns","noun")
+ pt_adj,pt_adj_stats=portilex(a.cache/"portilex-adjectives","adj")
+ pt_nom.update(pt_adj)
+ morph_stats["pt_BR_PortiLexicon_nouns"]=pt_nom_stats
+
+ morph_stats["pt_BR_PortiLexicon_adjectives"]=pt_adj_stats
+ # Brazilian Portuguese source policy applies to all finite cells, not
+ # selected evaluation sentences. Validate imported UniMorph variants
+ # against separately published BR UD morphology. Where they disagree,
+ # use the BR-attested cell (retain all readings, generation abstains on
+ # multiple surfaces). Unattested UniMorph cells are withheld.
+ # Example discovered in an audit: concatenated "estamosestámos".
+ requested_pt={lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="pt-BR" and pos.startswith("v")}|{"ir","querer","poder"}|set(auto_verb_lemmas["pt-BR"])
+
+ pt_general,pt_finite_stats=portilex_finite((a.cache/"portilex-verbs",),requested_pt)
+ pt_aux,pt_aux_stats=portilex_finite((a.cache/"portilex-aux",),requested_pt)
+ original=verb_forms["pt-BR"];pt_finite={};pt_conflicts=[]
+ for cell in sorted(set(original)|set(pt_general)|set(pt_aux)):
+  old=original.get(cell,set());general=pt_general.get(cell,set());aux=pt_aux.get(cell,set())
+  # Dedicated AUX paradigm is the more specific source for auxiliary
+  # lemmas; preserve every attested reading within that cell. Otherwise
+  # prefer cross-source agreement when available, not arbitrary ordering.
+  br=aux or general
+  # Locale policy: written standard Brazilian Portuguese, not informal
+  # contractions of estar (tô, tá, tamos, tava, etc.). Apply to all
+  # attested cells, only when a full estar form is also attested.
+  standard_filter=False
+  if cell[0]=="estar":
+   full={surface for surface in br if surface.startswith("est")}
+   if full and br-full and all(surface.startswith("t") for surface in br-full):
+    br=full;standard_filter=True;pt_finite_stats["standard_estar_cells"]+=1
+  common=br&old
+  chosen=common or br
+  if chosen:pt_finite[cell]=chosen
+  if old==general==aux or (not aux and old==general):pt_finite_stats["agreeing_cells"]+=1
+  else:
+   reason="dedicated_aux_source" if aux else "cross_source_agreement" if common else "BR_attested_replaces_differing_cell" if old and br else "BR_attested_supplement" if br else "withhold_no_BR_attestation"
+   pt_conflicts.append({"cell":list(cell),"unimorph":sorted(old),"portilex_verb":sorted(general),"portilex_aux":sorted(aux),"chosen":sorted(chosen),"decision":reason,"standard_estar_filter":standard_filter})
+   pt_finite_stats[reason]+=1
+ assert pt_finite.get(("estar","1","pl","present"))=={"estamos"}, f"BR estar paradigm integrity: {pt_finite.get(('estar','1','pl','present'))!r}"
+ verb_forms["pt-BR"]=pt_finite
+ morph_stats["pt_BR_PortiLexicon_finite"]=pt_finite_stats
+ morph_stats["pt_BR_PortiLexicon_aux"]=pt_aux_stats
+ # Historical source supplements missing *cells* only, never overrides a
+ # currently attested form. No generated paradigm is masqueraded as data.
+ historical,_,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"}|{"ir","querer","poder"}|set(auto_verb_lemmas["es"]),"es")
+ historical_cells=set()
+ for cell,values in sorted(historical.items()):
+  if cell not in verb_forms["es"]:
+   verb_forms["es"][cell]=values;historical_cells.add(cell)
+ morph_stats["es_historical"]=historical_stats
+ morph_stats["es_historical"]["filled_missing_cells"]=len(historical_cells)
+ # Standard Spanish tuteo: when a cell contains a regular unaccented
+ # standard form plus exactly its final-vowel-stressed voseo counterpart,
+ # retain the standard form. Do not choose on frequency or remove an
+ # accent from a form with no attested counterpart.
+ tuteo_count=0
+ for cell,values in verb_forms["es"].items():
+  lemma,person,number,tense=cell
+  if person!="2" or number!="sg" or tense!="present" or len(values)!=2:continue
+  if not lemma.endswith(("ar","er","ir")):continue
+  standard=lemma[:-2]+("as" if lemma.endswith("ar") else "es")
+  voseo=standard[:-2]+("ás" if standard.endswith("as") else "és")
+  if values=={standard,voseo}:verb_forms["es"][cell]={standard};tuteo_count+=1
+ morph_stats["es"]["explicit_regular_tuteo_cells"]=tuteo_count
+ # Explicit, lexically attested regular finite -ir paradigm. Spanish
+ # escribir has an irregular participle, which is NOT in this grammar.
+ # Generate only absent finite cells, never overwrite source attestations.
+ # The lexical equivalence itself must still pass the WordNet gate.
+ derived_cells=set()
+ for lemma in ("escribir",):
+  stem=lemma[:-2]
+  endings={
+   "present":("o","es","e","imos","en"),
+   "past":("í","iste","ió","imos","ieron"),
+   "imperfect":("ía","ías","ía","íamos","ían"),
+   "future":("é","ás","á","emos","án")}
+  for tense,suffixes in endings.items():
+   for (person,number),ending in zip((("1","sg"),("2","sg"),("3","sg"),("1","pl"),("3","pl")),suffixes):
+    cell=(lemma,person,number,tense)
+    if cell not in verb_forms["es"]:
+     verb_forms["es"][cell]={(lemma if tense=="future" else stem)+ending};derived_cells.add(cell)
+ morph_stats["es"]["authored_regular_finite_cells"]=len(derived_cells)
+ # Original explicit grammatical rules, not imported UniMorph rows.
+ # querer: present stem alternation, strong preterite and irregular future.
+ # Standard tuteo; fill missing cells only, preserve source attestations.
+ # Reference: https://www.asale.org/ (Diccionario panhispánico de dudas,
+ # modelos de conjugación verbal); lexical auxiliary sense is authored.
+ derived_aux_cells=set()
+ persons=(("1","sg"),("2","sg"),("3","sg"),("1","pl"),("3","pl"))
+ for tense,stems,suffixes in (
+  ("present",("quier","quier","quier","quer","quier"),("o","es","e","emos","en")),
+  ("past",("quis",)*5,("e","iste","o","imos","ieron")),
+  ("imperfect",("quer",)*5,("ía","ías","ía","íamos","ían")),
+  ("future",("querr",)*5,("é","ás","á","emos","án"))):
+  for (person,number),stem,suffix in zip(persons,stems,suffixes):
+   cell=("querer",person,number,tense)
+   if cell not in verb_forms["es"]:
+    verb_forms["es"][cell]={stem+suffix};derived_aux_cells.add(cell)
+ morph_stats["es"]["authored_irregular_auxiliary_cells"]=len(derived_aux_cells)
+ formset=set();provenance=collections.Counter();evidence=[];form_origins={}
+ def add(l,i,pos,p,n,g,t,surface,origin):
+  row=(l,i,pos,p,n,g,t,norm(surface))
+  if row not in formset:formset.add(row);provenance[origin]+=1;form_origins[row]=origin
+ # Keep the two directional source files independent; do not infer reverse
+ # mappings. A candidate with no shared synset is withheld, not invented.
+ accepted=[];rejected=[]
+ for sl,src,tl,tgt,lemma,translation,sp,tp,objects,note in maps:
+  pos="v" if sp.startswith("v") else "n" if sp=="noun" else "a"
+  syn=sorted(wn_data[sl].get((lemma.casefold(),pos),set())&wn_data[tl].get((translation.casefold(),pos),set()))
+  row={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":translation,"shared_synsets":syn,"curated_context":note}
+  if not syn:rejected.append({**row,"reason":"no_shared_wordnet_synset"});continue
+  accepted.append((sl,src,tl,tgt,sp,tp,objects));evidence.append(row)
+ active={(l,i) for sl,src,tl,tgt,*_ in accepted for l,i in ((sl,src),(tl,tgt))}
+ nominals={r[0]:r for r in rows(HERE/"nominals.tsv",7)}
+ adjectives={r[0]:r for r in rows(HERE/"adjectives.tsv",10)}
+ for (l,i),(lemma,pos) in sorted(specs.items()):
+  if (l,i) not in active:continue
+  concept=i.split("_",1)[1]
+  if pos.startswith("v"):
+   for (lem,p,n,t),surfaces in sorted(verb_forms[l].items()):
+    if lem!=lemma.casefold():continue
+    # Multiple source readings survive as separate forms. Multiple target
+    # surfaces will abstain rather than select a statistical preference.
+    for surface in sorted(surfaces):add(l,i,pos,p,n,"-",t,surface,"PortiLexicon-UD_finite" if l=="pt-BR" else "authored_regular_finite_paradigm" if l=="es" and (lem,p,n,t) in derived_cells else "UniMorph_historical" if l=="es" and (lem,p,n,t) in historical_cells else "UniMorph")
+  elif pos=="noun":
+   r=nominals[concept];base,g,plural=r[1:4] if l=="es" else r[4:7]
+   for n,surface in (("sg",base),("pl",plural)):
+    attested=surface in nom_forms[l].get((lemma.casefold(),pos,g,n),set())
+    brazil=l=="pt-BR" and surface in pt_nom.get((lemma.casefold(),pos,g,n),set())
+    # Explicit original authored nominal paradigm, not falsely labeled as imported.
+    add(l,i,pos,"-",n,g,"-",surface,"PortiLexicon-UD" if brazil else "UniMorph" if attested else "authored_nominal_form")
+  elif pos=="adj":
+   r=adjectives[concept];surfaces=r[1:5] if l=="es" else r[5:9]
+   for j,surface in enumerate(surfaces):
+    n="sg" if j<2 else "pl";g="m" if j%2==0 else "f"
+    attested=surface in nom_forms[l].get((lemma.casefold(),pos,g,n),set())
+    brazil=l=="pt-BR" and surface in pt_nom.get((lemma.casefold(),pos,g,n),set())
+    add(l,i,pos,"-",n,g,"-",surface,"PortiLexicon-UD" if brazil else "UniMorph" if attested else "authored_adjective_form")
+ # Closed-class grammatical vocabulary is original, explicit and small.
+ closed=[]
+ def grammar(l,id,pos,p,n,g,surface):
+  add(l,id,pos,p,n,g,"-",surface,"authored_closed_class")
+ for l,pron,det,indef,neg,adv,cl,preps,conj in (
+ ("es",[("i","1","sg","-","yo"),("you","2","sg","-","tú"),("he","3","sg","m","él"),("she","3","sg","f","ella"),("we","1","pl","-","nosotros"),("they_m","3","pl","m","ellos"),("they_f","3","pl","f","ellas"),("you_pl","3","pl","-","ustedes")],["el","la","los","las"],["un","una","unos","unas"],"no",["ayer","hoy","mañana","ahora"],["me","nos"],["de","en","a","al","del"],["porque","y"]),
+ ("pt-BR",[("i","1","sg","-","eu"),("you","3","sg","-","você"),("he","3","sg","m","ele"),("she","3","sg","f","ela"),("we","1","pl","-","nós"),("they_m","3","pl","m","eles"),("they_f","3","pl","f","elas"),("you_pl","3","pl","-","vocês")],["o","a","os","as"],["um","uma","uns","umas"],"não",["ontem","hoje","amanhã","agora"],["me","nos"],["de","em","a","ao","do"],["porque","e"])):
+  for i,p,n,g,surface in pron:grammar(l,i,"pron",p,n,g,surface)
+  for j in range(4):
+   n="sg" if j<2 else "pl";g="m" if j%2==0 else "f"
+   grammar(l,"def","det","-",n,g,det[j]);grammar(l,"indef","det","-",n,g,indef[j])
+  grammar(l,"not","neg","-","-","-",neg)
+  # Content-question adverbs: distinct from ordinary adverbial modifiers.
+  for key,surface in (("where","dónde"),("when","cuándo"),("why","por qué")) if l=="es" else (("where","onde"),("when","quando"),("why","por que")):
+   grammar(l,key,"wh","-","-","-",surface)
+  for i,v in zip(("yesterday","today","tomorrow","now"),adv):grammar(l,i,"adv","-","-","-",v)
+  for i,v in zip(("me","us"),cl):grammar(l,i,"clitic","-","-","-",v)
+  for i,v in zip(("de","in","to","to_m","de_m"),preps):grammar(l,i,"prep","-","-","-",v)
+  for i,v in zip(("because","and"),conj):grammar(l,i,"conj","-","-","-",v)
+  # Contraction tokens are a distinct preposition+definite article category.
+  if l=="pt-BR":
+   for i,v in (("de_f","da"),("de_mp","dos"),("de_fp","das"),("in_m","no"),("in_f","na"),("in_mp","nos"),("in_fp","nas"),("to_f","à"),("to_mp","aos"),("to_fp","às")):grammar(l,i,"prep","-","-","-",v)
+ # Validate every accepted directional mapping against actual nonempty forms.
+ available={(r[0],r[1],r[2]) for r in formset}
+ kept=[]
+ for sl,src,tl,tgt,sp,tp,objects in accepted:
+  if (sl,src,sp) in available and (tl,tgt,tp) in available:kept.append((sl,src,tl,tgt,sp,tp,objects))
+  else:rejected.append({"source_language":sl,"source_id":src,"target_id":tgt,"reason":"missing_paradigm"})
+ # Filter frames to source nouns with mappings, but do not change the evaluation corpus.
+ ids={(l,i) for l,i,*_ in kept}
+ adjusted=[]
+ for sl,src,tl,tgt,sp,tp,objects in kept:
+  prefix="es_" if sl=="es" else "pt_"
+  if objects!="-":
+   objects=",".join(sorted(x for x in objects.split(",") if (sl,prefix+x) in ids))
+   if not objects:rejected.append({"source_language":sl,"source_id":src,"reason":"no_mapped_arguments"});continue
+  adjusted.append((sl,src,tl,tgt,sp,tp,objects))
+ kept=adjusted
+ # Multiword finite construction derived from attested finite forms of
+ # volver/voltar and the separately validated read mapping. Original
+ # authored structural rule, not a source-attested idiom dictionary.
+ for sl,tl,prefix,tprefix,suffix in (("es","pt-BR","es_","pt_","a leer"),("pt-BR","es","pt_","es_","a ler")):
+  old=next((r for r in kept if r[0]==sl and r[1]==prefix+"read"),None)
+  ret=next((r for r in kept if r[0]==sl and r[1]==prefix+"return"),None)
+  if not old or not ret:continue
+  for row in sorted(formset):
+   if row[0]==sl and row[1]==prefix+"return" and row[2]=="vi" and row[6] not in ("gerund","infinitive"):
+    add(sl,prefix+"reread","vt",row[3],row[4],row[5],row[6],row[7]+" "+suffix,"authored_multiword_from_UniMorph")
+  kept.append((sl,prefix+"reread",tl,tprefix+"reread","vt","vt",old[6]))
+  evidence.append({"source_language":sl,"source_id":prefix+"reread","target_id":tprefix+"reread","curated_context":"explicit volver/voltar a + read infinitive construction; derived from attested finite return forms","shared_synsets":[]})
+ # Fail closed if one direction lacks its generated target forms.
+ avail={(r[0],r[1],r[2]) for r in formset}
+ kept=[r for r in kept if (r[0],r[1],r[4]) in avail and (r[2],r[3],r[5]) in avail]
+ # Compositional modality: lexical infinitive is the attested WordNet
+ # lemma, not a guessed stem. In these languages the uninflected
+ # dictionary verb headword is the infinitive. No extra lexical sense
+ # is invented. Only mapped, finite-paradigm-bearing verbs are admitted.
+ # Auxiliaries use independently loaded, attested finite morphology.
+ modal_counts=collections.Counter()
+ for l in ("es","pt-BR"):
+  for sense,lemma in (("prospective","ir"),("desire","querer"),("ability","poder"),("progressive","estar")):
+   for (lem,p,n,t),surfaces in sorted(verb_forms[l].items()):
+    if lem!=lemma or t in ("gerund","infinitive"):continue
+    if sense=="progressive" and t not in ("present","imperfect","past","future"):continue
+    if sense=="prospective" and t not in ("present","imperfect"):continue
+    for surface in sorted(surfaces):
+     # Spanish ir a versus Brazilian Portuguese ir + infinitive.
+     if sense=="prospective" and l=="es":surface+=" a"
+     add(l,sense,"aux",p,n,"-",t,surface,"authored_irregular_auxiliary_paradigm" if l=="es" and (lem,p,n,t) in derived_aux_cells else "authored_auxiliary_construction_from_UniMorph_historical" if l=="es" and (lem,p,n,t) in historical_cells else "authored_auxiliary_construction_from_PortiLexicon" if l=="pt-BR" else "authored_auxiliary_construction_from_UniMorph")
+     modal_counts[l+"/"+sense]+=1
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  for l,i,pos in ((sl,src,sp),(tl,tgt,tp)):
+   if not pos.startswith("v") or (l,i) not in specs:continue
+   lemma=specs[l,i][0]
+   if not lemma.isalpha() or not lemma.endswith(("ar","er","ir")):continue
+   add(l,i,pos,"-","-","-","infinitive",lemma,"WordNet_attested_infinitive_lemma")
+ morph_stats["compositional_auxiliary_forms"]=dict(modal_counts)
+ # Automatic *noun* transfer candidates: a lemma must have one documented
+ # WordNet noun synset, exactly one gender, one attested singular and plural,
+ # and exactly one eligible target lemma. Do not prefer target by frequency.
+ # Curated lemmas are excluded on both sides; no transitive frame is widened.
+ # These are research candidates, not human-verified sense equivalences.
+ auto_candidates={}
+ auto_by_syn={}
+ for l,source_forms in (("es",nom_forms["es"]),("pt-BR",pt_nom)):
+  curated={lemma.casefold() for (lang,_),(lemma,pos) in specs.items() if lang==l and pos=="noun"}
+  by_lemma=collections.defaultdict(dict)
+  for (lemma,pos,g,n),surfaces in source_forms.items():
+   if pos=="noun":by_lemma[lemma][g,n]=surfaces
+  auto_candidates[l]={};auto_by_syn[l]=collections.defaultdict(list)
+  for lemma,cells in sorted(by_lemma.items()):
+   if lemma in curated or not lemma.isalpha():continue
+   synsets=wn_data[l].get((lemma,"n"),set())
+   if len(synsets)!=1:continue
+   genders={g for g,n in cells}
+   if len(genders)!=1:continue
+   g=next(iter(genders));sing=cells.get((g,"sg"),set());plur=cells.get((g,"pl"),set())
+   if sing!={lemma} or len(plur)!=1:continue
+   syn=next(iter(synsets));key=("es_" if l=="es" else "pt_")+"wn_"+syn[:-2]+"_"+digest(lemma.encode())[:12]
+   auto_candidates[l][lemma]=(key,syn,g,lemma,next(iter(plur)))
+   auto_by_syn[l][syn].append(lemma)
+ auto_counts=collections.Counter()
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for lemma,(src,syn,sg,ss,sp) in sorted(auto_candidates[sl].items()):
+   targets=auto_by_syn[tl].get(syn,[])
+   if len(targets)!=1:continue
+   tgt,_,tg,ts,tp=auto_candidates[tl][targets[0]]
+   add(sl,src,"noun","-","sg",sg,"-",ss,"UniMorph_auto_noun" if sl=="es" else "PortiLexicon_auto_noun")
+   add(sl,src,"noun","-","pl",sg,"-",sp,"UniMorph_auto_noun" if sl=="es" else "PortiLexicon_auto_noun")
+   add(tl,tgt,"noun","-","sg",tg,"-",ts,"UniMorph_auto_noun" if tl=="es" else "PortiLexicon_auto_noun")
+   add(tl,tgt,"noun","-","pl",tg,"-",tp,"UniMorph_auto_noun" if tl=="es" else "PortiLexicon_auto_noun")
+   kept.append((sl,src,tl,tgt,"noun","noun","-"))
+   evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":targets[0],"shared_synsets":[syn],"curated_context":"automatic conservative monosemous noun alignment, complete attested gender/number cells; UNREVIEWED"})
+   auto_counts[sl]+=1
+ morph_stats["auto_monosemous_noun_alignment"]={"eligible_es":len(auto_candidates["es"]),"eligible_pt":len(auto_candidates["pt-BR"]),"directional_maps":dict(auto_counts)}
+ # Extend the executable verb inventory using real WordNet frame evidence.
+ # Require independent complete present paradigms on both sides and a
+ # single eligible target lemma per direction. No transitive frame is
+ # inferred from a dictionary equivalence.
+ auto_verb_cells={};auto_verb_by_syn={}
+ for l in ("es","pt-BR"):
+  auto_verb_cells[l]=collections.defaultdict(dict)
+  auto_verb_by_syn[l]=collections.defaultdict(list)
+  for cell,values in verb_forms[l].items():
+   lemma,p,n,t=cell
+   if lemma in auto_verb_lemmas[l]:auto_verb_cells[l][lemma][p,n,t]=values
+  required={("1","sg","present"),("3","sg","present"),("1","pl","present"),("3","pl","present")}
+  if l=="es":required.add(("2","sg","present"))
+  for lemma,cells in sorted(auto_verb_cells[l].items()):
+   if all(len(cells.get(k,set()))==1 for k in required):
+    auto_verb_by_syn[l][auto_verb_lemmas[l][lemma]].append(lemma)
+ def verb_id(l,lemma,syn):
+  return ("es_" if l=="es" else "pt_")+"framev_"+syn[:-2]+"_"+digest(lemma.encode())[:12]
+ av_counts=collections.Counter()
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for syn,lemmas in sorted(auto_verb_by_syn[sl].items()):
+   targets=auto_verb_by_syn[tl].get(syn,[])
+   if len(targets)!=1:continue
+   for lemma in lemmas:
+    target=targets[0];src=verb_id(sl,lemma,syn);tgt=verb_id(tl,target,syn)
+    for lang,ident,lex in ((sl,src,lemma),(tl,tgt,target)):
+     for (p,n,t),values in sorted(auto_verb_cells[lang][lex].items()):
+      for surface in sorted(values):
+       add(lang,ident,"vi",p,n,"-",t,surface,"PortiLexicon-UD_frame_verb" if lang=="pt-BR" else "UniMorph_historical_frame_verb" if (lex,p,n,t) in historical_cells else "UniMorph_frame_verb")
+     add(lang,ident,"vi","-","-","-","infinitive",lex,"WordNet_attested_infinitive_lemma")
+    kept.append((sl,src,tl,tgt,"vi","vi","-"))
+    evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":[syn],"generic_english_frames":verb_frames[syn],"curated_context":"conservative intransitive frame alignment; only overt personal-pronoun subjects; cross-language valency and quality UNREVIEWED"})
+    av_counts[sl]+=1
+ morph_stats["auto_intransitive_alignment"]={"eligible_english_synsets":len(verb_frames),"eligible_source_lemmas":{l:len(v) for l,v in auto_verb_lemmas.items()},"directional_maps":dict(av_counts)}
+ # Verify every mapping again after expansion, uniqueness and shape.
+ seen_maps=set();available={(r[0],r[1],r[2]) for r in formset}
+ for sl,src,tl,tgt,sp,tp,objects in kept:
+  assert (sl,src) not in seen_maps and (sl,src,sp) in available and (tl,tgt,tp) in available
+  seen_maps.add((sl,src))
+ assert len(formset)<100000, "runtime form budget"
+ # Data content remains deterministic, sorted, no timestamps.
+ def write(name,data): (a.out/name).write_text(data,encoding="utf-8",newline="\n")
+ write("forms.tsv","".join("\t".join(r)+"\n" for r in sorted(formset)))
+ write("form-provenance.tsv","".join("\t".join((*r,form_origins[r]))+"\n" for r in sorted(formset)))
+ (a.out/"princeton-wordnet-LICENSE.txt").write_bytes(wordnet_license)
+ for l,name in (("es","es-ptBR"),("pt-BR","ptBR-es")):
+  write(name+".tsv","".join("\t".join(r)+"\n" for r in sorted(kept) if r[0]==l))
+ # Copular argument constraints use explicit authored adjective classes.
+ write("copular.tsv","".join("\t".join((l,("es_" if l=="es" else "pt_")+k,r[-1]))+"\n" for l in ("es","pt-BR") for k,r in sorted(adjectives.items()) if (l,("es_" if l=="es" else "pt_")+k,"adj") in available))
+ write("provenance.json",json.dumps({"sources":audit,"curated_files":{p.name:digest(p.read_bytes()) for p in sorted(HERE.glob("*.tsv"))},"sense_evidence":evidence,"withheld":rejected,"forms_by_origin":dict(provenance),"forms_by_language":dict(collections.Counter(r[0] for r in formset)),"morphology_source_counts":morph_stats,"portuguese_finite_source_differences":pt_conflicts,"mappings_by_direction":dict(collections.Counter(r[0] for r in kept)),"quality":"UNREVIEWED","distribution":"Separately attributed experimental data; CC BY-SA 3.0 applies to UniMorph/OpenWN derivatives, MIT and CC BY notices retained for PortiLexicon-UD. Production clearance and upstream UNITEX-PB provenance review not granted."},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ for s in audit:
+  if "license" in s["id"] or "citation" in s["id"]:shutil.copyfile(a.cache/s["id"],a.out/(s["id"]+".txt"))
+ write("ATTRIBUTION.txt","UniMorph Spanish: English Wiktionary contributors; UniMorph Portuguese: source described by upstream as Wikipedia. UniMorph data CC BY-SA 3.0.\nMCR 3.0 Spanish WordNet CC BY 3.0; OpenWN-PT CC BY-SA 3.0; Princeton WordNet 3.0 attribution/license obligations remain applicable to concept IDs. See copied upstream notices, citation files, provenance.json and https://wordnet.princeton.edu/license-and-commercial-use ; https://creativecommons.org/licenses/by-sa/3.0/ ; https://creativecommons.org/licenses/by/3.0/ .\nPortiLexicon-UD: Lopes, Duran, Fernandes and Pardo (LREC 2022), https://aclanthology.org/2022.lrec-1.715/ ; repository MIT notice and authors\x27 resource page https://sites.google.com/icmc.usp.br/poetisa/resources-and-tools (CC BY for data); based partly on UNITEX-PB, upstream production redistribution review remains outstanding. No upstream scripts or taggers executed.\nCompiled modifications: filtered morphology, Brazilian finite cells from pinned PortiLexicon-UD VERB/AUX with all UniMorph discrepancies audited, missing-cell supplement from pinned historical UniMorph Spanish, explicit regular tuteo policy, original regular finite -ir paradigm supplement for escribir, curated context/lexical mappings and BR feature policy. No upstream executable or probabilistic model imported. Not cleared for production distribution.\n")
+ assert len(kept)>=20 and sum(provenance.values())>500, (len(kept),provenance)
+ files={p.name:digest(p.read_bytes()) for p in sorted(a.out.iterdir()) if p.is_file() and p.name not in {"manifest.tsv","SHA256SUMS"}}
+ content_id=digest(json.dumps(files,sort_keys=True).encode())[:20]
+ manifest={"format":"2","resource_id":"iberian-research-"+content_id,"scope":"research-linguistic-data","languages":"es,pt-BR","algorithm":"explicit-unweighted-forms-v2","provenance":"provenance.json","license":"CC-BY-SA-3.0; additional source terms in ATTRIBUTION.txt","forms_count":str(len(formset)),"es_mapping_count":str(sum(r[0]=="es" for r in kept)),"pt_mapping_count":str(sum(r[0]=="pt-BR" for r in kept))}
+ write("manifest.tsv","".join(k+"\t"+v+"\n" for k,v in sorted(manifest.items())))
+ files["manifest.tsv"]=digest((a.out/"manifest.tsv").read_bytes())
+ write("SHA256SUMS","".join(v+"  "+k+"\n" for k,v in sorted(files.items())))
+ print("COMPILED",json.dumps({"resource_id":manifest["resource_id"],"forms":len(formset),"forms_by_origin":dict(provenance),"mappings":dict(collections.Counter(r[0] for r in kept)),"withheld":len(rejected),"morphology":morph_stats},ensure_ascii=False,sort_keys=True))
+if __name__=="__main__":main()
