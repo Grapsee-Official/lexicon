@@ -104,7 +104,7 @@ std::string clause_json(const Clause& c){
 std::string capitalize(std::string s){auto cps=u::utf8_to_utf32(s);if(!cps.empty())cps[0]=static_cast<char32_t>(utf8proc_toupper(static_cast<int>(cps[0])));return u::utf32_to_utf8(cps);}
 struct Match { const Form* form; std::size_t end; };
 struct VerbMatch { const Form* form; std::size_t end; Features finite_features; std::string modality; };
-std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+"}";}
+std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
  return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.reflexive_object?",\"reflexive_object\":true":"")+"}";
@@ -124,7 +124,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,std::string> copular,noun_classes;
  std::set<std::pair<Language,std::string>> subjunctive_matrix;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -205,6 +205,13 @@ struct Engine::Impl {
     });
     if(count!=1)throw std::runtime_error("missing_nominal_modifier_contract");
     nominal_modifier_support=true;
+   }
+   if(std::filesystem::exists(root/"nominal-coordination.tsv")){
+    std::size_t count=0;read_rows(root/"nominal-coordination.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="explicit_binary_and"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_nominal_coordination_resource");
+    });
+    if(count!=1)throw std::runtime_error("missing_nominal_coordination_contract");
+    nominal_coordination_support=true;
    }
    if(std::filesystem::exists(root/"complement-moods.tsv")){
     read_rows(root/"complement-moods.tsv",[&](const auto& r){
@@ -327,6 +334,23 @@ struct Engine::Impl {
   if(out.empty())reject("no_admitted_nominal_phrase");
   return out;
  }
+ // Binary nominal coordination composes two independently identified
+ // noun phrases. Require overt determiners to avoid grouping ambiguity.
+ // No shared article, omitted head, mixed conjunction or genitive scope.
+ std::vector<NPMatch> coordinated_nominal(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,std::map<std::string,std::size_t>* diagnostics) const{
+  std::vector<NPMatch> out;
+  if(!nominal_coordination_support)return out;
+  static const std::set<std::string> determiners={"def","indef","poss_i","poss_we","proximal","medial","distal"};
+  for(auto a:nominal(l,ts,i,end,budget,false,diagnostics,false)){
+   if(!determiners.count(a.np.determiner))continue;
+   for(auto c:analyze(l,ts,a.end,end,Pos::Conjunction,budget))if(c.form->sense=="and")
+    for(auto b:nominal(l,ts,c.end,end,budget,false,diagnostics,false)){
+     if(!determiners.count(b.np.determiner))continue;
+     auto n=a.np;n.coordinate=std::make_shared<const NounPhrase>(b.np);out.push_back({std::move(n),b.end});
+    }
+  }
+  return out;
+ }
  // Only geographically interpretable nouns from the explicit pilot
  // inventory. A generic WordNet location class is not sufficient for
  // a source/destination sense (e.g. direction, region, imaginary place).
@@ -442,8 +466,16 @@ struct Engine::Impl {
    for(auto p:analyze(l,ts,st.second,end,Pos::Pronoun,budget)){
     Clause c;c.subject=p.form->sense;c.subject_features=p.form->features;c.temporal=st.first;subjects.push_back({c,p.end});
    }
-   for(auto& np:nominal(l,ts,st.second,end,budget,false,diagnostics)){
-    Clause c;c.nominal_subject=true;c.subject_np=np.np;c.subject_features=np.np.source_features;c.subject_features.person=Person::Third;c.temporal=st.first;subjects.push_back({c,np.end});
+   auto nominal_subjects=nominal(l,ts,st.second,end,budget,false,diagnostics);
+   auto coordinated_subjects=coordinated_nominal(l,ts,st.second,end,budget,diagnostics);
+   nominal_subjects.insert(nominal_subjects.end(),coordinated_subjects.begin(),coordinated_subjects.end());
+   for(auto& np:nominal_subjects){
+    Clause c;c.nominal_subject=true;c.subject_np=np.np;c.subject_features=np.np.source_features;c.subject_features.person=Person::Third;c.temporal=st.first;
+    if(np.np.coordinate){
+     c.subject_features.number=Number::Plural;
+     c.subject_features.gender=c.subject_features.gender==Gender::Feminine&&np.np.coordinate->source_features.gender==Gender::Feminine?Gender::Feminine:Gender::Masculine;
+    }
+    subjects.push_back({c,np.end});
    }
    // Spanish pro-drop for first-person only; no invented third-person
    // gender or subject. Keep omission in output if target permits it.
@@ -638,6 +670,10 @@ struct Engine::Impl {
          // "de o" is not an admitted Brazilian surface; "de um" is.
          candidates.erase(std::remove_if(candidates.begin(),candidates.end(),[](const auto& np){return np.np.determiner=="def";}),candidates.end());
         }
+        if(p==Pos::VerbTransitive&&obj.first.empty()){
+         auto coordinated=coordinated_nominal(l,ts,obj.second,end,budget,diagnostics);
+         candidates.insert(candidates.end(),coordinated.begin(),coordinated.end());
+        }
         if(candidates.empty())reject("missing_object_phrase");
         for(auto& np:candidates){
          if(!allows_object(l,c.predicate,*m,np.np.noun)){reject("object_argument_constraint");continue;}
@@ -647,6 +683,7 @@ struct Engine::Impl {
           // are allowed to override a conflicting parse.
           if(marked||human_object(l,np.np.noun)||np.np.determiner.empty()){reject("automatic_transitive_object_unresolved");continue;}
          }
+         if(np.np.coordinate&&(!allows_object(l,c.predicate,*m,np.np.coordinate->noun)||human_object(l,np.np.noun)||human_object(l,np.np.coordinate->noun)||p!=Pos::VerbTransitive||marked)){reject("coordinated_object_argument_constraint");continue;}
          bool human=p==Pos::VerbTransitive&&personal_a(l,c.predicate,np.np.noun);
          if(l==Language::Spanish&&human!=marked){reject("personal_a_constraint");continue;}
          if(marked&&obj.first=="to"&&np.np.determiner=="def"&&np.np.source_features.gender==Gender::Masculine&&np.np.source_features.number==Number::Singular){reject("personal_a_contraction");continue;}
@@ -712,6 +749,14 @@ struct Engine::Impl {
   if(np.possessor){
    auto poss=realize_np(sl,tl,*np.possessor,false,nullptr,false,false,"origin");
    out.insert(out.end(),poss.begin(),poss.end());
+  }
+  if(np.coordinate){
+   if(prep||location||personal||!path_role.empty())abstain("unsupported_coordinated_prepositional_phrase");
+   Features rhs;auto other=realize_np(sl,tl,*np.coordinate,false,&rhs);
+   auto conj=one(tl,"and",Pos::Conjunction,{}).surface;
+   if(tl==Language::Spanish&&!other.empty()&&other[0].rfind("i",0)==0)conj="e";
+   out.push_back(conj);out.insert(out.end(),other.begin(),other.end());
+   if(features_out){features_out->number=Number::Plural;features_out->gender=af.gender==Gender::Feminine&&rhs.gender==Gender::Feminine?Gender::Feminine:Gender::Masculine;}
   }
   return out;
  }
@@ -894,7 +939,42 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     if(parses.size()!=1){for(auto& kv:parses){if(r.alternatives.size()==8)break;r.alternatives.push_back(kv.first);}abstain("unresolved_source_ambiguity");}
     clauses.push_back(parses.begin()->second);
    };
-   if(joins.empty())parse_one(begin,end);
+   // Resolve a conjunction's constituent level, not merely its position.
+   // Enumerate the complete unsplit nominal parse and every bounded
+   // partition into fully resolved clauses. Never prefer the first
+   // parse. For mixed connectors the previous strict grammar applies.
+   bool handled=false;
+   if(impl_->nominal_coordination_support&&punct!="?"&&!joins.empty()&&joins.size()<=3&&
+      std::all_of(joins.begin(),joins.end(),[](const auto& j){return j.second=="and";})){
+    struct CandidateChain{std::vector<std::pair<Clause,Pos>> clauses;std::vector<bool> commas;};
+    std::vector<CandidateChain> complete;
+    bool unresolved=false;
+    for(unsigned mask=0;mask<(1u<<joins.size());++mask){
+     CandidateChain candidate;auto a=begin;bool valid=true,ambiguous=false;
+     auto take=[&](std::size_t b){
+      auto p=impl_->parse_research(sl,ts,a,b,budget,false,&r.rejected_branches);
+      if(p.empty()){valid=false;return;}
+      if(p.size()!=1)ambiguous=true;
+      candidate.clauses.push_back(p.begin()->second);
+     };
+     for(std::size_t j=0;j<joins.size()&&valid;++j)if(mask&(1u<<j)){
+      auto b=joins[j].first;bool comma=b>a&&ts[b-1].surface==",";
+      take(comma?b-1:b);candidate.commas.push_back(comma);a=b+1;
+     }
+     if(valid)take(end);
+     if(!valid)continue;
+     if(candidate.clauses.size()>2&&std::any_of(candidate.clauses.begin(),candidate.clauses.end(),[](const auto& c){return c.first.implicit_subject;}))continue;
+     if(ambiguous){unresolved=true;continue;}
+     complete.push_back(std::move(candidate));
+    }
+    if(unresolved||complete.size()>1)abstain("unresolved_coordination_scope");
+    if(complete.size()==1){
+     clauses=std::move(complete[0].clauses);chain_commas=std::move(complete[0].commas);
+     r.parse_count+=clauses.size();connector=clauses.size()>1?"and":"";handled=true;
+    }
+   }
+   if(handled){}
+   else if(joins.empty())parse_one(begin,end);
    else if(joins.size()==1&&punct!="?"){
     connector=joins[0].second;auto boundary=joins[0].first;
     if(impl_->extended&&boundary>begin&&ts[boundary-1].surface==","){connector_comma=true;--boundary;}

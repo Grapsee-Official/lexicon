@@ -699,6 +699,7 @@ def main():
  # Data content remains deterministic, sorted, no timestamps.
  def write(name,data): (a.out/name).write_text(data,encoding="utf-8",newline="\n")
  write("nominal-modifiers.tsv","possessive_de\t1\n")
+ write("nominal-coordination.tsv","explicit_binary_and\t1\n")
  # Every mood-selecting matrix frame needs an independently supplied
  # directional entry, not an inference from the target spelling.
  sub_frames={"want_clause","prefer_clause","request_clause","doubt_clause"}

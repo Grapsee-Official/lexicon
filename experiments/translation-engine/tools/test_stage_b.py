@@ -371,6 +371,24 @@ cases=[
 ("es","pt-BR","Yo quiero que ella trabajen.",None),
 ("pt-BR","es","Eu quero que ela trabalhem.",None),
 ("es","pt-BR","Yo quiero que trabaje.",None),
+# Full noun phrase coordination; both noun phrases and all clauses must resolve.
+("es","pt-BR","El profesor y la profesora trabajan.","O professor e a professora trabalham."),
+("pt-BR","es","O professor e a professora trabalham.","El profesor y la profesora trabajan."),
+("es","pt-BR","La madre y la hermana no duermen.","A mãe e a irmã não dormem."),
+("pt-BR","es","A mãe e a irmã não dormem.","La madre y la hermana no duermen."),
+("es","pt-BR","Ella compra el libro y la carta.","Ela compra o livro e a carta."),
+("pt-BR","es","Ela compra o livro e a carta.","Ella compra el libro y la carta."),
+("es","pt-BR","Ella lee el libro y la carta.","Ela lê o livro e a carta."),
+("pt-BR","es","Ela lê o livro e a carta.","Ella lee el libro y la carta."),
+("es","pt-BR","Ella lee el libro y la carta y yo duermo.","Ela lê o livro e a carta e eu durmo."),
+("pt-BR","es","Ela lê o livro e a carta e eu durmo.","Ella lee el libro y la carta y yo duermo."),
+("es","pt-BR","El profesor y la profesora trabaja.",None),
+("pt-BR","es","O professor e a professora trabalha.",None),
+("es","pt-BR","Ella lee el libro y la ventana.",None),
+("pt-BR","es","Ela lê o livro e a janela.",None),
+("es","pt-BR","Ella lee el libro y carta.",None),
+("es","pt-BR","Ella lee el libro y la carta del profesor.",None),
+("es","pt-BR","Ella lee el libro y.",None),
 ]
 results=[]
 for sl,tl,src,expect in cases:
