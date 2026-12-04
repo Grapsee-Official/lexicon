@@ -9,9 +9,18 @@ from pathlib import Path
 from collections import Counter
 from translation_metrics import exact_scores
 class Abstain(Exception):pass
+class ToolFailure(Exception):
+ def __init__(self,args,text,returncode,stderr,stdout=""):
+  self.detail={"command":[str(x) for x in args],"stage":str(args[0]),"stage_input":text,
+               "returncode":returncode,"stderr":stderr,"partial_stdout":stdout}
+  super().__init__(f"{args[0]} exit {returncode}")
 def invoke(args,text):
- r=subprocess.run([str(x) for x in args],input=text,text=True,capture_output=True,timeout=30)
- if r.returncode:raise RuntimeError(f"{args[0]} exit {r.returncode}: {r.stderr[:500]}")
+ try:r=subprocess.run([str(x) for x in args],input=text,text=True,capture_output=True,timeout=30)
+ except subprocess.TimeoutExpired as e:
+  raise ToolFailure(args,text,"timeout",str(e)) from e
+ except OSError as e:
+  raise ToolFailure(args,text,"launch_error",str(e)) from e
+ if r.returncode:raise ToolFailure(args,text,r.returncode,r.stderr,r.stdout)
  return r.stdout
 def fields(unit):
  parts=[""];escaped=False
@@ -99,7 +108,7 @@ def read_corpora(flores,short):
 def main():
  p=argparse.ArgumentParser();p.add_argument("--fst",type=Path,required=True);p.add_argument("--upstream",type=Path,required=True);p.add_argument("--flores",type=Path,required=True);p.add_argument("--short",type=Path,required=True);p.add_argument("--out",type=Path,required=True);a=p.parse_args()
  self_test();a.out.mkdir(parents=True,exist_ok=True)
- report={}
+ report={};failures=Counter();reproducers=[]
  with (a.out/"outputs.csv").open("w",encoding="utf-8-sig",newline="") as file:
   w=csv.writer(file);w.writerow(["dataset","direction","row","source","reference","candidate","status","reviewer","adequacy","naturalness"])
   for name,pairs in read_corpora(a.flores,a.short).items():
@@ -107,11 +116,29 @@ def main():
    for src,tgt,ps in (("bn","en",pairs),("en","bn",[(r,l) for l,r in pairs])):
     counts=Counter()
     for i,(text,ref) in enumerate(ps,1):
-     output,status=translate(src,tgt,text,a.fst,a.upstream);counts[status]+=1
+     try:
+      output,status=translate(src,tgt,text,a.fst,a.upstream)
+     except ToolFailure as e:
+      # External engine failure is NOT a linguistic abstention. Withhold
+      # partial output, preserve its exact stage input, continue independent rows.
+      output,status="","engine_error:"+e.detail["stage"]
+      failures[status]+=1
+      key=(src,tgt,e.detail["stage"],str(e.detail["returncode"]))
+      # Keep the first three complete reproducers per direction/stage/exit.
+      if sum(r["key"]==list(key) for r in reproducers)<3:
+       record={"key":list(key),"dataset":name,"direction":src+"-"+tgt,
+               "row":i,"source":text,**e.detail}
+       reproducers.append(record)
+       (a.out/"engine-error-reproducers.json").write_text(json.dumps(reproducers,ensure_ascii=False,indent=2)+"\n")
+       print("TRANSFER_ENGINE_ERROR",json.dumps({k:v for k,v in record.items() if k not in ("stage_input","partial_stdout")},ensure_ascii=False),flush=True)
+     counts[status]+=1
      literal,boundary=exact_scores(output,ref);counts["literal_exact"]+=literal;counts["boundary_exact"]+=boundary
      w.writerow([name,src+"-"+tgt,i,text,ref,output,status,"","",""])
-    report[name][src+"-"+tgt]={"total":len(ps),"counts":dict(counts),"candidate_coverage":counts["candidate"]/len(ps)}
+    report[name][src+"-"+tgt]={"total":len(ps),"counts":dict(counts),"candidate_coverage":counts["candidate"]/len(ps),"engine_errors":sum(v for k,v in counts.items() if k.startswith("engine_error:"))}
     print("TRANSFER_RESULT",name,src,tgt,json.dumps(report[name][src+"-"+tgt]),flush=True)
- result={"upstream_commit":"f61cc8e19daf538a74736880308a7957604878dc","results":report,"human_review":"NOT RUN","note":"External rule transfer with strict unique morphological analysis. No trained tagger. Single reading does not establish correct lexical sense, grammatical adequacy or translation quality."}
+ result={"upstream_commit":"f61cc8e19daf538a74736880308a7957604878dc","results":report,"engine_error_counts":dict(failures),"engine_gate":"FAIL" if failures else "PASS (execution only)","human_review":"NOT RUN","note":"External rule transfer with strict unique morphological analysis. No trained tagger. Single reading does not establish correct lexical sense, grammatical adequacy or translation quality."}
  (a.out/"report.json").write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n")
-if __name__=="__main__":main()
+ # Preserve hard failure for crashes; complete evaluation is diagnostic, not acceptance.
+ assert sum(r["total"] for d in report.values() for r in d.values())==4024
+ return 1 if failures else 0
+if __name__=="__main__":raise SystemExit(main())

@@ -717,6 +717,7 @@ jobs:
           curl -fL --retry 2 --max-time 180 https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/bn-en.txt.zip -o "$RUNNER_TEMP/bn-en.zip"
           echo 'b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6  '"$RUNNER_TEMP/flores200.tar.gz" | sha256sum -c -
           echo 'b0381a89d194ef915aa8c02d41251dd4c6cf3f83a79bd1be6b56138aba11452f  '"$RUNNER_TEMP/bn-en.zip" | sha256sum -c -
+          python experiments/phase1/test_transfer_diagnostics.py
           python experiments/phase1/bengali_unambiguous_transfer.py --fst "$RUNNER_TEMP/bn-fst" --upstream bengali-upstream --flores "$RUNNER_TEMP/flores200.tar.gz" --short "$RUNNER_TEMP/bn-en.zip" --out phase1-evidence/bengali-transfer | tee phase1-evidence/bengali-transfer/evaluation.log
       - uses: actions/upload-artifact@v4
         if: always()
