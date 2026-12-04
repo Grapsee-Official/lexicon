@@ -158,13 +158,21 @@ def main():
   # lemmas; preserve every attested reading within that cell. Otherwise
   # prefer cross-source agreement when available, not arbitrary ordering.
   br=aux or general
+  # Locale policy: written standard Brazilian Portuguese, not informal
+  # contractions of estar (tô, tá, tamos, tava, etc.). Apply to all
+  # attested cells, only when a full estar form is also attested.
+  standard_filter=False
+  if cell[0]=="estar":
+   full={surface for surface in br if surface.startswith("est")}
+   if full and br-full and all(surface.startswith("t") for surface in br-full):
+    br=full;standard_filter=True;pt_finite_stats["standard_estar_cells"]+=1
   common=br&old
   chosen=common or br
   if chosen:pt_finite[cell]=chosen
   if old==general==aux or (not aux and old==general):pt_finite_stats["agreeing_cells"]+=1
   else:
    reason="dedicated_aux_source" if aux else "cross_source_agreement" if common else "BR_attested_replaces_differing_cell" if old and br else "BR_attested_supplement" if br else "withhold_no_BR_attestation"
-   pt_conflicts.append({"cell":list(cell),"unimorph":sorted(old),"portilex_verb":sorted(general),"portilex_aux":sorted(aux),"chosen":sorted(chosen),"decision":reason})
+   pt_conflicts.append({"cell":list(cell),"unimorph":sorted(old),"portilex_verb":sorted(general),"portilex_aux":sorted(aux),"chosen":sorted(chosen),"decision":reason,"standard_estar_filter":standard_filter})
    pt_finite_stats[reason]+=1
  assert pt_finite.get(("estar","1","pl","present"))=={"estamos"}, f"BR estar paradigm integrity: {pt_finite.get(('estar','1','pl','present'))!r}"
  verb_forms["pt-BR"]=pt_finite
