@@ -629,6 +629,7 @@ def main():
  assert len(formset)<100000, "runtime form budget"
  # Data content remains deterministic, sorted, no timestamps.
  def write(name,data): (a.out/name).write_text(data,encoding="utf-8",newline="\n")
+ write("nominal-modifiers.tsv","possessive_de\t1\n")
  write("forms.tsv","".join("\t".join(r)+"\n" for r in sorted(formset)))
  write("form-provenance.tsv","".join("\t".join((*r,form_origins[r]))+"\n" for r in sorted(formset)))
  write("noun-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_rows)))

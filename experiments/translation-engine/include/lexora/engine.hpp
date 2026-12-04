@@ -19,7 +19,7 @@ struct Features {
 };
 struct Token { std::string surface, key; std::size_t begin=0,end=0; };
 struct Form { Language language; std::string sense; Pos pos; Features features; std::string surface; std::vector<std::string> keys; };
-struct NounPhrase { std::string noun, determiner, adjective; Features source_features; };
+struct NounPhrase { std::string noun, determiner, adjective; Features source_features; std::shared_ptr<const NounPhrase> possessor; };
 struct Clause {
     std::string subject, predicate;
     Features subject_features, verb_features;
