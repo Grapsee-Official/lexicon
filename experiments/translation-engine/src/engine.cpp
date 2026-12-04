@@ -1057,7 +1057,20 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     auto leading=impl_->analyze(sl,ts,begin,end,Pos::Interrogative,budget);
     if(leading.size()==1)join_begin=std::max(join_begin,leading.front().end);
    }
-   for(std::size_t i=join_begin;i+1<end;++i)for(auto c:impl_->analyze(sl,ts,i,end,Pos::Conjunction,budget))if(c.end==i+1)joins.emplace_back(i,c.form->sense);
+   for(std::size_t i=join_begin;i+1<end;++i)for(auto c:impl_->analyze(sl,ts,i,end,Pos::Conjunction,budget))if(c.end==i+1){
+    if(impl_->clause_composition_support&&c.form->sense=="if_condition"&&sl==Language::BrazilianPortuguese){
+     // Portuguese se also marks reflexive and other clitic readings.
+     // A conditional boundary is admitted only with complete parses on
+     // BOTH sides; a clitic position is not a clause boundary. If the
+     // unsplit clause is also complete, reject the scope ambiguity.
+     auto b=i;if(b>begin&&ts[b-1].surface==",")--b;
+     auto left=impl_->parse_research(sl,ts,begin,b,budget,punct=="?",&r.rejected_branches);
+     auto right=impl_->parse_research(sl,ts,i+1,end,budget,punct=="?",&r.rejected_branches);
+     if(left.empty()||right.empty())continue;
+     if(!impl_->parse_research(sl,ts,begin,end,budget,punct=="?",&r.rejected_branches).empty())abstain("unresolved_clitic_or_condition");
+    }
+    joins.emplace_back(i,c.form->sense);
+   }
    std::vector<std::pair<Clause,Pos>> clauses;std::string connector;bool connector_comma=false;
    std::vector<bool> chain_commas;
    bool fronted_subordinate=false,nested_complement=false;

@@ -506,6 +506,10 @@ cases=[
 ("es","pt-BR","Yo pienso que ella quiere que él trabaja.",None),
 ("es","pt-BR","Yo pienso que ella piensa que él trabajan.",None),
 ("es","pt-BR","Yo pienso que pienso que él trabaja.",None),
+("pt-BR","es","Ela se lava se eu leio.","Ella se lava si yo leo."),
+("pt-BR","es","Se ela se lava, eu leio.","Si ella se lava, yo leo."),
+("pt-BR","es","Eu leio se ela se lava.","Yo leo si ella se lava."),
+("pt-BR","es","Ela se lava se eu leem.",None),
 ]
 results=[]
 for sl,tl,src,expect in cases:
