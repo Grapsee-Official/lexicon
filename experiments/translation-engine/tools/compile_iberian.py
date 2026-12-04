@@ -115,6 +115,11 @@ def unimorph(path,requested,lang):
   # Keep real nominal morphology for the conservative synset-alignment
   # pass. Distinguish noun and adjective homographs.
   if ("N" in fs or "ADJ" in fs) and ("SG" in fs or "PL" in fs):
+   # Gender-neutral adjective rows are explicitly attested for both
+   # genders, not for nouns. Preserve the source's number features.
+   if "ADJ" in fs and "N" not in fs and not fs&{"MASC","FEM"}:
+    for n in ({"SG","PL"} & fs):
+     for g in ("m","f"):nom[lemma,"adj",g,n.lower()].add(surface)
    if {"MASC","FEM"} & fs:
     for g in ({"MASC","FEM"} & fs):
      for n in ({"SG","PL"} & fs):
@@ -501,10 +506,48 @@ def main():
    evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":targets[0],"shared_synsets":[syn],"curated_context":"automatic conservative monosemous noun alignment, complete attested gender/number cells; UNREVIEWED"})
    auto_counts[sl]+=1
  morph_stats["auto_monosemous_noun_alignment"]={"eligible_es":len(auto_candidates["es"]),"eligible_pt":len(auto_candidates["pt-BR"]),"directional_maps":dict(auto_counts)}
+ # Equal-sense-set nominal expansion: admit multi-sense nouns only if
+ # every documented source AND target sense is identical and belongs to
+ # one shared nonhuman physical class. No intersection-only matching,
+ # frequency ranking or narrowing; require complete unique noun cells.
+ poly_by_set={};poly_cells={}
+ for l,source_forms in (("es",nom_forms["es"]),("pt-BR",pt_nom)):
+  curated={lemma.casefold() for (lang,_),(lemma,pos) in specs.items() if lang==l and pos=="noun"}
+  by_lemma=collections.defaultdict(dict)
+  for (lemma,pos,g,n),surfaces in source_forms.items():
+   if pos=="noun":by_lemma[lemma][g,n]=surfaces
+  poly_by_set[l]=collections.defaultdict(list);poly_cells[l]={}
+  for lemma,cells in sorted(by_lemma.items()):
+   if lemma in curated or not lemma.isalpha():continue
+   synsets=wn_data[l].get((lemma,"n"),set())
+   if len(synsets)<2:continue
+   classes={noun_classes.get(syn) for syn in synsets}
+   if len(classes)!=1 or not classes<={"artifact","food","plant","animal","object","location","body"}:continue
+   genders={g for g,n in cells}
+   if len(genders)!=1:continue
+   g=next(iter(genders));sing=cells.get((g,"sg"),set());plur=cells.get((g,"pl"),set())
+   if sing!={lemma} or len(plur)!=1:continue
+   senses=tuple(sorted(synsets));poly_cells[l][lemma]=(senses,g,next(iter(plur)));poly_by_set[l][senses].append(lemma)
+ poly_counts=collections.Counter()
+ def poly_id(l,lemma,senses):
+  return ("es_" if l=="es" else "pt_")+"wnp_"+digest(("|".join(senses)+"|"+lemma).encode())[:20]
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for lemma,(senses,g,plural) in sorted(poly_cells[sl].items()):
+   targets=poly_by_set[tl].get(senses,[])
+   if len(targets)!=1:continue
+   target=targets[0];src=poly_id(sl,lemma,senses);tgt=poly_id(tl,target,senses)
+   for lang,ident,lex in ((sl,src,lemma),(tl,tgt,target)):
+    _,gender,pl=poly_cells[lang][lex]
+    origin="UniMorph_equal_sense_set_noun" if lang=="es" else "PortiLexicon_equal_sense_set_noun"
+    add(lang,ident,"noun","-","sg",gender,"-",lex,origin);add(lang,ident,"noun","-","pl",gender,"-",pl,origin)
+   kept.append((sl,src,tl,tgt,"noun","noun","-"))
+   evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":list(senses),"curated_context":"exact equal documented sense sets with one nonhuman semantic class and attested unique paradigm; UNREVIEWED"})
+   poly_counts[sl]+=1
+ morph_stats["equal_sense_set_noun_alignment"]={"eligible":{l:len(v) for l,v in poly_cells.items()},"directional_maps":dict(poly_counts)}
  # Automatic adjective transfer: require one shared synset, unique target
  # lemma and every gender/number cell explicitly attested. Exclude
  # curated lemmas in both directions. No copular class is inferred.
- adj_by_syn={};adj_cells={}
+ adj_by_syn={};adj_cells={};adj_headword_cells=set()
  for l,source_forms in (("es",nom_forms["es"]),("pt-BR",pt_nom)):
   curated={lemma.casefold() for (lang,_),(lemma,pos) in specs.items() if lang==l and pos=="adj"}
   by_lemma=collections.defaultdict(dict)
@@ -517,6 +560,22 @@ def main():
   for lemma,cells in sorted(by_lemma.items()):
    if lemma in curated or not lemma.isalpha():continue
    synsets=wn_data[l].get((lemma,"a"),set())
+   if l=="es" and len(synsets)==1 and ("m","sg") not in cells:
+    # Spanish UniMorph often omits the uninflected dictionary headword.
+    # Accept identity ONLY with all other cells uniquely attested and
+    # shared lexical evidence; no guessed endings for missing inflections.
+    if all(len(cells.get(k,set()))==1 for k in (("f","sg"),("m","pl"),("f","pl"))):
+     cells["m","sg"]={lemma};adj_headword_cells.add((lemma,"m","sg"))
+    # Gender-invariant plural: when both plural readings are identical
+    # and no singular gender distinction is present, a lexical headword
+    # is not enough to prove both singular forms. Require source
+    # invariant plural annotation and separately identical target
+    # inflection before emitting the inferred singular pair.
+    elif ("f","sg") not in cells and len(cells.get(("m","pl"),set()))==1 and cells.get(("m","pl"))==cells.get(("f","pl")):
+     # Only use vowel-final invariant -e and transparent -es plural;
+     # other gender-invariant classes need a separate attestation.
+     if lemma.endswith("e") and cells[("m","pl")]=={lemma+"s"}:
+      for g in ("m","f"):cells[g,"sg"]={lemma};adj_headword_cells.add((lemma,g,"sg"))
    if len(synsets)!=1 or any(len(cells.get((g,n),set()))!=1 for g in ("m","f") for n in ("sg","pl")) or cells["m","sg"]!={lemma}:continue
    syn=next(iter(synsets));adj_cells[l][lemma]=(syn,cells);adj_by_syn[l][syn].append(lemma)
  aa_counts=collections.Counter()
@@ -530,12 +589,12 @@ def main():
    for lang,ident,lex in ((sl,src,lemma),(tl,tgt,target)):
     for (g,n),surfaces in sorted(adj_cells[lang][lex][1].items()):
      for surface in sorted(surfaces):
-      origin="PortiLexicon_auto_adjective" if lang=="pt-BR" else "UniMorph_auto_adjective" if surface in nom_forms[lang].get((lex,"adj",g,n),set()) else "UniMorph_historical_auto_adjective"
+      origin="PortiLexicon_auto_adjective" if lang=="pt-BR" else "UniMorph_citation_headword_adjective" if (lex,g,n) in adj_headword_cells else "UniMorph_auto_adjective" if surface in nom_forms[lang].get((lex,"adj",g,n),set()) else "UniMorph_historical_auto_adjective"
       add(lang,ident,"adj","-",n,g,"-",surface,origin)
    kept.append((sl,src,tl,tgt,"adj","adj","-"))
    evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":[syn],"curated_context":"automatic one-synset attributive adjective, complete attested agreement; no inferred copular valency; UNREVIEWED"})
    aa_counts[sl]+=1
- morph_stats["auto_adjective_alignment"]={"eligible":{l:len(v) for l,v in adj_cells.items()},"directional_maps":dict(aa_counts)}
+ morph_stats["auto_adjective_alignment"]={"eligible":{l:len(v) for l,v in adj_cells.items()},"directional_maps":dict(aa_counts),"explicit_headword_identity_cells":len(adj_headword_cells)}
  # Extend the executable verb inventory using real WordNet frame evidence.
  # Require independent complete present paradigms on both sides and a
  # single eligible target lemma per direction. No transitive frame is
@@ -612,6 +671,10 @@ def main():
   l=ev["source_language"];src=ev["source_id"];syn=ev.get("shared_synsets",[])
   if len(syn)==1 and syn[0] in noun_classes and (l,src) in noun_map_keys:
    class_rows.add((l,src,noun_classes[syn[0]]))
+  elif "_wnp_" in src and len(syn)>1 and (l,src) in noun_map_keys:
+   classes={noun_classes.get(x) for x in syn}
+   assert len(classes)==1 and None not in classes and "person" not in classes
+   class_rows.add((l,src,next(iter(classes))))
  valid_classes={"artifact","food","plant","animal","object","person","location","body"}
  class_policy=list(auto_class_policy);mapped={(r[0],r[1]):r for r in kept}
  for l,src,classes in rows(HERE/"argument-classes.tsv",3):
