@@ -256,3 +256,6 @@ pt_island	es_island	ilha	isla	noun	noun	-	reverse place sense; shared WordNet ev
 pt_factory	es_factory	fábrica	fábrica	noun	noun	-	reverse place sense; shared WordNet evidence required
 pt_theater	es_theater	teatro	teatro	noun	noun	-	reverse place sense; shared WordNet evidence required
 pt_cinema	es_cinema	cinema	cine	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_comb	es_comb	pentear	peinar	vt	vt	hair	reverse: groom hair or reflexively groom oneself
+pt_dress	es_dress	vestir	vestir	vt	vt	shirt	reverse: put clothing on; explicit self-binding separately checked
+pt_dry	es_dry	secar	secar	vt	vt	shirt,hand,hair	reverse: dry a concrete object or oneself

@@ -256,3 +256,6 @@ es_island	pt_island	isla	ilha	noun	noun	-	explicit place sense; shared WordNet e
 es_factory	pt_factory	fábrica	fábrica	noun	noun	-	explicit place sense; shared WordNet evidence required
 es_theater	pt_theater	teatro	teatro	noun	noun	-	explicit place sense; shared WordNet evidence required
 es_cinema	pt_cinema	cine	cinema	noun	noun	-	explicit place sense; shared WordNet evidence required
+es_comb	pt_comb	peinar	pentear	vt	vt	hair	groom hair or reflexively groom oneself
+es_dress	pt_dress	vestir	vestir	vt	vt	shirt	put clothing on; explicit self-binding separately checked
+es_dry	pt_dry	secar	secar	vt	vt	shirt,hand,hair	dry a concrete object or oneself

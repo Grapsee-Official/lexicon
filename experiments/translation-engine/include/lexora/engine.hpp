@@ -35,6 +35,7 @@ struct Clause {
     bool has_nominal_complement=false, personal_object=false, fronted_temporal=false;
     NounPhrase nominal_complement;
     std::string path_role; NounPhrase path_place;
+    bool reflexive_object=false;
 };
 struct Result {
     lexora_linguistic_status status=LEXORA_LINGUISTIC_ABSTAIN;
