@@ -88,6 +88,10 @@ def unimorph(path,requested,lang):
      for n in ({"SG","PL"} & fs):
       nom[lemma,"noun" if "N" in fs else "adj","m" if g=="MASC" else "f",n.lower()].add(surface)
   if lemma not in requested:continue
+  # Nonfinite gerund, not a finite present or a past participle.
+  if lang=="es" and "V.CVB" in fs and "PRS" in fs and not fs&{"PST","FUT"}:
+   result[lemma,"-","-","gerund"].add(surface);stats["attested_gerund_rows"]+=1
+   continue
   if not {"V","IND"}<=fs or fs&{"SBJV","COND","IMP","NFIN","V.PTCP","V.CVB","PRF","FORM"}:continue
   person=fs&{"1","2","3"};number=fs&{"SG","PL"}
   if len(person)!=1 or len(number)!=1:continue
@@ -140,6 +144,9 @@ def portilex_finite(paths,requested):
    except ValueError:stats["unparsed_features"]+=1;continue
    # UD finite indicative only. Past (simple perfect) and Imp (imperfect)
    # are explicitly distinct; no subjunctive, pluperfect or personal infinitive.
+   if fs.get("VerbForm")=="Ger" and not ({"Person","Number","Gender","Mood"}&set(fs)):
+    result[lemma,"-","-","gerund"].add(surface);stats["attested_gerund_rows"]+=1
+    continue
    if fs.get("Mood")!="Ind" or fs.get("VerbForm")!="Fin":continue
    p=fs.get("Person");n={"Sing":"sg","Plur":"pl"}.get(fs.get("Number"))
    t={"Pres":"present","Past":"past","Imp":"imperfect","Fut":"future"}.get(fs.get("Tense"))
@@ -358,7 +365,7 @@ def main():
   ret=next((r for r in kept if r[0]==sl and r[1]==prefix+"return"),None)
   if not old or not ret:continue
   for row in sorted(formset):
-   if row[0]==sl and row[1]==prefix+"return" and row[2]=="vi":
+   if row[0]==sl and row[1]==prefix+"return" and row[2]=="vi" and row[6] not in ("gerund","infinitive"):
     add(sl,prefix+"reread","vt",row[3],row[4],row[5],row[6],row[7]+" "+suffix,"authored_multiword_from_UniMorph")
   kept.append((sl,prefix+"reread",tl,tprefix+"reread","vt","vt",old[6]))
   evidence.append({"source_language":sl,"source_id":prefix+"reread","target_id":tprefix+"reread","curated_context":"explicit volver/voltar a + read infinitive construction; derived from attested finite return forms","shared_synsets":[]})
@@ -372,9 +379,10 @@ def main():
  # Auxiliaries use independently loaded, attested finite morphology.
  modal_counts=collections.Counter()
  for l in ("es","pt-BR"):
-  for sense,lemma in (("prospective","ir"),("desire","querer"),("ability","poder")):
+  for sense,lemma in (("prospective","ir"),("desire","querer"),("ability","poder"),("progressive","estar")):
    for (lem,p,n,t),surfaces in sorted(verb_forms[l].items()):
-    if lem!=lemma:continue
+    if lem!=lemma or t in ("gerund","infinitive"):continue
+    if sense=="progressive" and t not in ("present","imperfect","past","future"):continue
     if sense=="prospective" and t not in ("present","imperfect"):continue
     for surface in sorted(surfaces):
      # Spanish ir a versus Brazilian Portuguese ir + infinitive.

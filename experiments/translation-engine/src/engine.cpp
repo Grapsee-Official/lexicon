@@ -79,7 +79,7 @@ Features features(const std::vector<std::string>& r){
  return {enum_field<Person>(r[3],{{"-",Person::None},{"1",Person::First},{"2",Person::Second},{"3",Person::Third}}),
  enum_field<Number>(r[4],{{"-",Number::None},{"sg",Number::Singular},{"pl",Number::Plural}}),
  enum_field<Gender>(r[5],{{"-",Gender::None},{"m",Gender::Masculine},{"f",Gender::Feminine}}),
- enum_field<Tense>(r[6],{{"-",Tense::None},{"present",Tense::Present},{"past",Tense::Past},{"future",Tense::Future},{"imperfect",Tense::Imperfect},{"infinitive",Tense::Infinitive}})};
+ enum_field<Tense>(r[6],{{"-",Tense::None},{"present",Tense::Present},{"past",Tense::Past},{"future",Tense::Future},{"imperfect",Tense::Imperfect},{"infinitive",Tense::Infinitive},{"gerund",Tense::Gerund}})};
 }
 Pos parse_pos(const std::string& s){return enum_field<Pos>(s,{{"pron",Pos::Pronoun},{"det",Pos::Determiner},{"noun",Pos::Noun},{"vt",Pos::VerbTransitive},{"vi",Pos::VerbIntransitive},{"adj",Pos::Adjective},{"neg",Pos::Negation},{"vc",Pos::VerbCopular},{"vp",Pos::VerbPrepositional},{"adv",Pos::Adverb},{"clitic",Pos::Clitic},{"prep",Pos::Preposition},{"conj",Pos::Conjunction},{"aux",Pos::Auxiliary},{"wh",Pos::Interrogative}});}
 bool is_verb(Pos p){return p==Pos::VerbTransitive||p==Pos::VerbIntransitive||p==Pos::VerbCopular||p==Pos::VerbPrepositional;}
@@ -138,7 +138,7 @@ struct Engine::Impl {
    auto l=language(r[0]);auto pos=parse_pos(r[2]);
    auto f=features(r);
    if((is_verb(pos)||pos==Pos::Auxiliary)&&
-      (f.tense==Tense::None||(f.tense==Tense::Infinitive?
+      (f.tense==Tense::None||((f.tense==Tense::Infinitive||f.tense==Tense::Gerund)?
         (!research||pos==Pos::Auxiliary||f.person!=Person::None||f.number!=Number::None):
         (f.person==Person::None||f.number==Number::None))))throw std::runtime_error("verb_features_missing");
    if(pos==Pos::Pronoun&&(f.person==Person::None||f.number==Number::None))throw std::runtime_error("pronoun_features_missing");
@@ -221,11 +221,12 @@ struct Engine::Impl {
  }
  std::vector<VerbMatch> finite_verbs(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,Pos p,std::size_t& budget) const{
   std::vector<VerbMatch> out;
-  for(auto v:analyze(l,ts,i,end,p,budget))if(v.form->features.tense!=Tense::Infinitive)
+  for(auto v:analyze(l,ts,i,end,p,budget))if(v.form->features.tense!=Tense::Infinitive&&v.form->features.tense!=Tense::Gerund)
    out.push_back({v.form,v.end,v.form->features,""});
   for(auto a:analyze(l,ts,i,end,Pos::Auxiliary,budget)){
    for(auto v:analyze(l,ts,a.end,end,p,budget)){
-    if(v.form->features.tense!=Tense::Infinitive)continue;
+    const auto expected=a.form->sense=="progressive"?Tense::Gerund:Tense::Infinitive;
+    if(v.form->features.tense!=expected)continue;
     out.push_back({v.form,v.end,a.form->features,a.form->sense});
    }
   }
@@ -236,7 +237,8 @@ struct Engine::Impl {
   auto add=[&](Clause c,Pos pos,std::size_t stop){
    auto store=[&](Clause x){
     if(x.temporal=="yesterday"&&x.verb_features.tense!=Tense::Past&&x.verb_features.tense!=Tense::Imperfect)return;
-    if(x.temporal=="tomorrow"&&x.verb_features.tense!=Tense::Future)return;
+    if(x.temporal=="tomorrow"&&x.verb_features.tense!=Tense::Future&&
+       !(x.modality=="prospective"&&x.verb_features.tense==Tense::Present))return;
     if(x.temporal=="now"&&x.verb_features.tense!=Tense::Present)return;
     x.question=question;parses.emplace(extended_json(x,pos),std::make_pair(x,pos));
     if(parses.size()>128)abstain("parse_budget");
@@ -444,9 +446,9 @@ struct Engine::Impl {
   auto& vm=require_mapping(sl,c.predicate,p);Features vf=c.verb_features;vf.person=sf.person;vf.number=sf.number;
   if(!c.modality.empty()){
    auto& aux=one(tl,c.modality,Pos::Auxiliary,vf);
-   Features inf;inf.tense=Tense::Infinitive;
-   auto& main=one(tl,vm.target,vm.target_pos,inf);
-   if(aux.features.tense!=vf.tense||main.features.tense!=Tense::Infinitive)abstain("modality_generation_integrity");
+   Features nonfinite;nonfinite.tense=c.modality=="progressive"?Tense::Gerund:Tense::Infinitive;
+   auto& main=one(tl,vm.target,vm.target_pos,nonfinite);
+   if(aux.features.tense!=vf.tense||main.features.tense!=nonfinite.tense)abstain("modality_generation_integrity");
    words.push_back(aux.surface);words.push_back(main.surface);
   }else words.push_back(one(tl,vm.target,vm.target_pos,vf).surface);
   if(c.has_object){auto np=realize_np(sl,tl,c.object,vm.target_pos==Pos::VerbPrepositional);words.insert(words.end(),np.begin(),np.end());}
