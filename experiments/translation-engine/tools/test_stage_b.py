@@ -98,7 +98,7 @@ cases=[
 ("pt-BR","es","Nós compramos o livro.",None),
 ("es","pt-BR","Yo leo el libro. Ella duerme.",None),
 ("es","pt-BR","Yo leo 5 libros.",None),
-("pt-BR","es","Eu preciso de o livro.",None)
+("pt-BR","es","Eu preciso de o livro.",None),
 # New development grammar families; independently authored, not selected from frozen rows.
 ("es","pt-BR","Yo leo mi libro.","Eu leio meu livro."),
 ("pt-BR","es","Eu leio meu livro.","Yo leo mi libro."),
@@ -146,6 +146,12 @@ cases=[
 ("es","pt-BR","Ayer, yo leo el libro.",None),
 ("es","pt-BR","Yo leo el libro, ella duerme.",None),
 ("es","pt-BR","Yo soy los amigos.",None),
+("es","pt-BR","Ella compra el autobús.","Ela compra o ônibus."),
+("pt-BR","es","Ela compra o ônibus.","Ella compra el autobús."),
+("es","pt-BR","Yo no compraré el autobús.","Eu não comprarei o ônibus."),
+("pt-BR","es","Eu não comprarei o ônibus.","Yo no compraré el autobús."),
+("es","pt-BR","Yo leo el autobús.",None),
+("pt-BR","es","Eu leio o ônibus.",None),
 ]
 results=[]
 for sl,tl,src,expect in cases:
