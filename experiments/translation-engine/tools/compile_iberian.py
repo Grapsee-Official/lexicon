@@ -361,6 +361,10 @@ def main():
                   ("distal",("aquel","aquella","aquellos","aquellas") if l=="es" else ("aquele","aquela","aqueles","aquelas")))
   for ident,surfaces in possessives+demonstratives:
    for j,surface in enumerate(surfaces):grammar(l,ident,"det","-","sg" if j<2 else "pl","m" if j%2==0 else "f",surface)
+  quantifiers=(("many",("muchos","muchas")),("few",("pocos","pocas")),("several",("varios","varias")),("some",("algunos","algunas"))) if l=="es" else (("many",("muitos","muitas")),("few",("poucos","poucas")),("several",("vários","várias")),("some",("alguns","algumas")))
+  for ident,surfaces in quantifiers:
+   for g,surface in zip(("m","f"),surfaces):grammar(l,ident,"det","-","pl",g,surface)
+  for g in ("m","f"):grammar(l,"each","det","-","sg",g,"cada")
   grammar(l,"not","neg","-","-","-",neg)
   # Content-question adverbs: distinct from ordinary adverbial modifiers.
   for key,surface in (("where","dónde"),("when","cuándo"),("why","por qué")) if l=="es" else (("where","onde"),("when","quando"),("why","por que")):

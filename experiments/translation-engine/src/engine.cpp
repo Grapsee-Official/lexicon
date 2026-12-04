@@ -252,6 +252,10 @@ struct Engine::Impl {
   for(auto& d:starts)for(auto n:analyze(l,ts,d.second.second,end,Pos::Noun,budget)){
    auto f=n.form->features;
    if(!agrees(f.gender,d.second.first.gender)||!agrees(f.number,d.second.first.number)){reject("determiner_noun_agreement");continue;}
+   // Plural quantifiers and distributive cada require explicit noun
+   // agreement. These closed-class senses are not interchangeable.
+   if((d.first=="many"||d.first=="few"||d.first=="several"||d.first=="some")&&f.number!=Number::Plural){reject("quantifier_number");continue;}
+   if(d.first=="each"&&f.number!=Number::Singular){reject("quantifier_number");continue;}
    if(d.first.empty()&&f.number==Number::Singular&&!mass.count(concept(n.form->sense))){reject("unsupported_bare_singular");continue;}
    if(!mapping(l,n.form->sense)){reject("missing_directional_noun");continue;}
    NounPhrase np{n.form->sense,d.first,"",f};out.push_back({np,n.end});
@@ -273,10 +277,10 @@ struct Engine::Impl {
  }
  std::vector<NPMatch> path_nominal(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,const std::string& prep,std::map<std::string,std::size_t>* diagnostics) const{
   std::vector<NPMatch> out;
-  bool fused=prep=="to_m"||prep=="to_f"||prep=="to_mp"||prep=="to_fp"||prep=="de_m"||prep=="de_f"||prep=="de_mp"||prep=="de_fp";
+  bool fused=prep=="to_m"||prep=="to_f"||prep=="to_mp"||prep=="to_fp"||prep=="de_m"||prep=="de_f"||prep=="de_mp"||prep=="de_fp"||prep=="in_m"||prep=="in_f"||prep=="in_mp"||prep=="in_fp";
   if(fused){
-   bool pl=prep=="to_mp"||prep=="to_fp"||prep=="de_mp"||prep=="de_fp";
-   bool fem=prep=="to_f"||prep=="to_fp"||prep=="de_f"||prep=="de_fp";
+   bool pl=prep=="to_mp"||prep=="to_fp"||prep=="de_mp"||prep=="de_fp"||prep=="in_mp"||prep=="in_fp";
+   bool fem=prep=="to_f"||prep=="to_fp"||prep=="de_f"||prep=="de_fp"||prep=="in_f"||prep=="in_fp";
    for(auto nm:analyze(l,ts,i,end,Pos::Noun,budget)){
     auto f=nm.form->features;
     if(f.number!=(pl?Number::Plural:Number::Singular)||f.gender!=(fem?Gender::Feminine:Gender::Masculine)||!mapping(l,nm.form->sense)||!path_place_allowed(nm.form->sense))continue;
@@ -287,7 +291,7 @@ struct Engine::Impl {
    for(auto np:nominal(l,ts,i,end,budget,false,diagnostics)){
     if(!path_place_allowed(np.np.noun))continue;
     auto f=np.np.source_features;
-    if(np.np.determiner=="def"&&((l==Language::BrazilianPortuguese&&prep!="destination")||(l==Language::Spanish&&f.gender==Gender::Masculine&&f.number==Number::Singular)))continue;
+    if(np.np.determiner=="def"&&((l==Language::BrazilianPortuguese&&prep!="destination")||(l==Language::Spanish&&prep!="in"&&f.gender==Gender::Masculine&&f.number==Number::Singular)))continue;
     out.push_back(np);
    }
    // Bare casa is a conventional home destination/source, not a
@@ -480,6 +484,15 @@ struct Engine::Impl {
         continue;
        }
        if(p==Pos::VerbCopular){
+        // Stative location is a distinct complement, not an adjective or
+        // identity. Restrict to explicit places and the estar frame.
+        if(path_support&&concept(c.predicate)=="be_state")for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget)){
+         auto k=pr.form->sense;
+         if(k!="in"&&!(l==Language::BrazilianPortuguese&&(k=="in_m"||k=="in_f"||k=="in_mp"||k=="in_fp")))continue;
+         for(auto np:path_nominal(l,ts,pr.end,end,budget,k,diagnostics)){
+          Clause loc=c;loc.has_location=true;loc.location=np.np;add(loc,p,np.end);
+         }
+        }
         // Nominal classification/identity is distinct from adjectival
         // predication. No inference of an unexpressed subject or article.
         if(extended&&concept(c.predicate)=="be_identity"&&c.modality.empty())
@@ -760,7 +773,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
       // Why questions retain the complete proposition and ask for cause.
       bool allowed=interrogative=="why"||
         (interrogative=="when"&&c.temporal.empty())||
-        (interrogative=="where"&&!c.has_location&&it->second.second==Pos::VerbIntransitive&&
+        (interrogative=="where"&&!c.has_location&&c.path_role.empty()&&it->second.second==Pos::VerbIntransitive&&
           std::set<std::string>{"live","work","sleep","study","walk","run","swim","sing","dance"}.count(concept(c.predicate)));
       if(!allowed)it=parses.erase(it);
       else{c.interrogative=interrogative;++it;}
