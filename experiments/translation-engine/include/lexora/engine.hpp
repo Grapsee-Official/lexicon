@@ -28,6 +28,7 @@ struct Clause {
     std::string temporal, clitic, complement_adjective;
     Features complement_features;
     bool implicit_subject=false;
+    bool has_location=false; NounPhrase location;
 };
 struct Result {
     lexora_linguistic_status status=LEXORA_LINGUISTIC_ABSTAIN;

@@ -78,5 +78,13 @@
     "path": "wns/por/citation.bib",
     "git_blob_sha1": "7dfba377f7f42701d441eebb418ffdd992b00c28",
     "license": "CC-BY-SA-3.0"
+  },
+  {
+    "id": "spa-historical",
+    "repository": "unimorph/spa",
+    "revision": "d83276f04205c776fd75f208b0130c0f50523ebd",
+    "path": "spa",
+    "git_blob_sha1": "418bf66adeb7eb2b75e5f802495c17e69e8e96b0",
+    "license": "CC-BY-SA-3.0 (current UniMorph project data license; historical snapshot has no separate notice; research use only)"
   }
 ]

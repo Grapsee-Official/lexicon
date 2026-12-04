@@ -123,3 +123,12 @@ es_expensive	pt_expensive	caro	caro	adj	adj	-	adjective identity
 es_cheap	pt_cheap	barato	barato	adj	adj	-	adjective identity
 es_interesting	pt_interesting	interesante	interessante	adj	adj	-	adjective identity
 es_work_noun	pt_work_noun	trabajo	trabalho	noun	noun	-	work as noun; homograph of first person verb
+es_school	pt_school	escuela	escola	noun	noun	-	physical place; lexical evidence required
+es_hospital	pt_hospital	hospital	hospital	noun	noun	-	physical place; lexical evidence required
+es_country	pt_country	país	país	noun	noun	-	physical place; lexical evidence required
+es_park	pt_park	parque	parque	noun	noun	-	physical place; lexical evidence required
+es_university	pt_university	universidad	universidade	noun	noun	-	physical place; lexical evidence required
+es_restaurant	pt_restaurant	restaurante	restaurante	noun	noun	-	physical place; lexical evidence required
+es_hotel	pt_hotel	hotel	hotel	noun	noun	-	physical place; lexical evidence required
+es_library	pt_library	biblioteca	biblioteca	noun	noun	-	physical place; lexical evidence required
+es_garden	pt_garden	jardín	jardim	noun	noun	-	physical place; lexical evidence required
