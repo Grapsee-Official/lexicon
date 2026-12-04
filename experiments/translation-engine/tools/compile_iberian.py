@@ -553,6 +553,68 @@ def main():
    evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":list(senses),"curated_context":"exact equal documented sense sets with one nonhuman semantic class and attested unique paradigm; UNREVIEWED"})
    poly_counts[sl]+=1
  morph_stats["equal_sense_set_noun_alignment"]={"eligible":{l:len(v) for l,v in poly_cells.items()},"directional_maps":dict(poly_counts)}
+ # Directional sense-cover transfer for nouns. A target must cover every
+ # documented source sense (not merely intersect it), and all documented
+ # source and target senses must have the same Princeton lexical file.
+ # This preserves lexical ambiguity where the destination word supports
+ # it, without ranking senses, inventing equivalences, or inferring reverse
+ # transfer. Exclude people/groups and unknown lexical files. No new
+ # verb argument class is inferred for abstract lexical files.
+ with zipfile.ZipFile(a.cache/"princeton-wn30") as z:
+  lexfiles={parts[0]+"-n":int(parts[1]) for line in z.read("wordnet/data.noun").decode("ascii").splitlines()
+    if line and line[0].isdigit() for parts in [line.split("|",1)[0].split()]}
+ covered_cells={};covered_index={}
+ allowed_lexfiles=set(range(3,29))-{14,18}
+ for l,source_forms in (("es",nom_forms["es"]),("pt-BR",pt_nom)):
+  curated={lemma.casefold() for (lang,_),(lemma,pos) in specs.items() if lang==l and pos=="noun"}
+  by_lemma=collections.defaultdict(dict)
+  for (lemma,pos,g,n),surfaces in source_forms.items():
+   if pos=="noun":by_lemma[lemma][g,n]=surfaces
+  covered_cells[l]={};covered_index[l]=collections.defaultdict(set)
+  for lemma,cells in sorted(by_lemma.items()):
+   if lemma in curated or not lemma.isalpha():continue
+   senses=frozenset(wn_data[l].get((lemma,"n"),set()))
+   files={lexfiles.get(s) for s in senses}
+   if not senses or len(files)!=1 or not files<=allowed_lexfiles:continue
+   genders={g for g,n in cells}
+   if len(genders)!=1:continue
+   gender=next(iter(genders));sing=cells.get((gender,"sg"),set());plur=cells.get((gender,"pl"),set())
+   if sing!={lemma} or len(plur)!=1:continue
+   # Reuse previous noun IDs, so an existing target does not acquire a
+   # second lexical reading merely because another source maps to it.
+   if len(senses)==1:
+    key=("es_" if l=="es" else "pt_")+"wn_"+next(iter(senses))[:-2]+"_"+digest(lemma.encode())[:12]
+   else:key=poly_id(l,lemma,tuple(sorted(senses)))
+   covered_cells[l][lemma]=(key,senses,gender,next(iter(plur)),next(iter(files)))
+   for syn in senses:covered_index[l][syn].add(lemma)
+ def covering_targets(source,index,cells,lexfile):
+  if not source:return []
+  matches=set.intersection(*(set(index.get(syn,set())) for syn in sorted(source)))
+  return sorted(t for t in matches if cells[t][4]==lexfile and source<=cells[t][1])
+ # Corpus-independent selector assertions: exact and wider targets,
+ # ambiguity and partial-overlap rejection.
+ fixture_cells={"exact":("x",frozenset({"a"}),"m","xs",6),"wide":("y",frozenset({"a","b"}),"m","ys",6),"partial":("z",frozenset({"b","c"}),"m","zs",6)}
+ fixture_index={"a":{"exact","wide"},"b":{"wide","partial"},"c":{"partial"}}
+ assert covering_targets(frozenset({"a","b"}),fixture_index,fixture_cells,6)==["wide"]
+ assert covering_targets(frozenset({"a"}),fixture_index,fixture_cells,6)==["exact","wide"]
+ assert not covering_targets(frozenset({"a","c"}),fixture_index,fixture_cells,6)
+ assert not covering_targets(frozenset({"a","b"}),fixture_index,fixture_cells,13)
+ existing={(r[0],r[1]) for r in kept};cover_counts=collections.Counter();cover_rejected=collections.Counter()
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for lemma,(src,senses,gender,plural,lexfile) in sorted(covered_cells[sl].items()):
+   if (sl,src) in existing:continue
+   targets=covering_targets(senses,covered_index[tl],covered_cells[tl],lexfile)
+   if len(targets)!=1:
+    cover_rejected[sl+("/no_cover" if not targets else "/multiple_covers")]+=1
+    continue
+   target=targets[0];tgt,target_senses,tg,tp,_=covered_cells[tl][target]
+   for lang,ident,lex,g,pl in ((sl,src,lemma,gender,plural),(tl,tgt,target,tg,tp)):
+    origin="UniMorph_directional_sense_cover_noun" if lang=="es" else "PortiLexicon_directional_sense_cover_noun"
+    add(lang,ident,"noun","-","sg",g,"-",lex,origin);add(lang,ident,"noun","-","pl",g,"-",pl,origin)
+   kept.append((sl,src,tl,tgt,"noun","noun","-"));existing.add((sl,src))
+   evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(target_senses),"lexfile":lexfile,"curated_context":"unique directional target covering every documented source sense in same lexical file; UNREVIEWED"})
+   cover_counts[sl]+=1
+ morph_stats["directional_sense_cover_nouns"]={"eligible":{l:len(v) for l,v in covered_cells.items()},"directional_maps":dict(cover_counts),"withheld":dict(cover_rejected)}
  # Automatic adjective transfer: require one shared synset, unique target
  # lemma and every gender/number cell explicitly attested. Exclude
  # curated lemmas in both directions. No copular class is inferred.
@@ -682,8 +744,10 @@ def main():
    class_rows.add((l,src,noun_classes[syn[0]]))
   elif "_wnp_" in src and len(syn)>1 and (l,src) in noun_map_keys:
    classes={noun_classes.get(x) for x in syn}
-   assert len(classes)==1 and None not in classes and "person" not in classes
-   class_rows.add((l,src,next(iter(classes))))
+   # Abstract sense-cover nouns have no physical argument class.
+   # Preserve that missing class rather than widening a frame.
+   if len(classes)==1 and None not in classes and "person" not in classes:
+    class_rows.add((l,src,next(iter(classes))))
  valid_classes={"artifact","food","plant","animal","object","person","location","body"}
  class_policy=list(auto_class_policy);mapped={(r[0],r[1]):r for r in kept}
  for l,src,classes in rows(HERE/"argument-classes.tsv",3):
