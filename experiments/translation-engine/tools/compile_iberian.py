@@ -4,7 +4,7 @@ No model/tagger/remote runtime. Input acquisition is explicit build-time only.
 Curated directional choices are not independently reviewed. Shared WordNet
 synsets are lexical evidence, not proof of correct contextual sense choice.
 """
-import argparse,collections,hashlib,json,shutil,unicodedata,urllib.request
+import argparse,collections,hashlib,json,shutil,unicodedata,urllib.request,zipfile
 from pathlib import Path
 HERE=Path(__file__).resolve().parents[1]/"resources/iberian"
 def norm(s):return unicodedata.normalize("NFC",s)
@@ -40,6 +40,37 @@ def wn(path,lang):
   if pos=="s":pos="a"
   data[(norm(row[2].replace("_"," ")).casefold(),pos)].add(syn)
  return data
+def wordnet_intransitive_frames(path):
+ """Read only the published verb frames and licence from the pinned ZIP.
+
+ WordNet frames describe English senses. They are a necessary filter,
+ NOT a certified Spanish or Brazilian valency dictionary. Only
+ generic frames 1 (Something verbs) and 2 (Somebody verbs) are admitted.
+ Any transitive, PP, infinitival or lexical-specific frame disqualifies
+ the sense. No executable archive member is loaded or extracted.
+ """
+ selected={}
+ with zipfile.ZipFile(path) as z:
+  data=z.read("wordnet/data.verb").decode("ascii")
+  notice=z.read("wordnet/LICENSE")
+  for line in data.splitlines():
+   if not line or not line[0].isdigit():continue
+   a=line.split("|",1)[0].split()
+   assert a[2]=="v"
+   n=int(a[3],16);i=4+2*n
+   pointers=int(a[i]);i+=1+4*pointers
+   count=int(a[i]);i+=1
+   assert len(a)==i+3*count
+   frames=[]
+   for j in range(count):
+    marker,num,word=a[i+3*j:i+3*j+3]
+    assert marker=="+"
+    frames.append((int(num),int(word,16)))
+   if frames and all(num in (1,2) and word==0 for num,word in frames):
+    # Require an animate generic subject frame for this first pilot.
+    # Purely impersonal or nonhuman predicates are left for future work.
+    if any(num==2 for num,word in frames):selected[a[0]+"-v"]=sorted({num for num,word in frames})
+ return selected,notice
 def unimorph(path,requested,lang):
  result=collections.defaultdict(set);nom=collections.defaultdict(set);stats=collections.Counter()
  for line in path.open(encoding="utf-8"):
@@ -130,10 +161,17 @@ def main():
     specs[l,i]=v
    maps.append((sl,src,tl,tgt,lemma,translation,sp,tp,objects,note))
  wn_data={"es":wn(a.cache/"wn-es","spa"),"pt-BR":wn(a.cache/"wn-pt","por")}
+ verb_frames,wordnet_license=wordnet_intransitive_frames(a.cache/"princeton-wn30")
+ auto_verb_lemmas={}
+ for l in ("es","pt-BR"):
+  excluded={lemma.casefold() for (lang,_),(lemma,pos) in specs.items() if lang==l and pos.startswith("v")}|{"ir","querer","poder"}
+  auto_verb_lemmas[l]={lemma:next(iter(synsets)) for (lemma,pos),synsets in wn_data[l].items()
+    if pos=="v" and len(synsets)==1 and next(iter(synsets)) in verb_frames and lemma.isalpha() and lemma.endswith(("ar","er","ir")) and lemma not in excluded}
  verb_forms={};nom_forms={};morph_stats={}
  for l,key in (("es","spa"),("pt-BR","por")):
   requested={lemma.casefold() for (lang,i),(lemma,pos) in specs.items() if lang==l}
   requested.update(("ir","querer","poder"))
+  requested.update(auto_verb_lemmas[l])
   verb_forms[l],nom_forms[l],morph_stats[l]=unimorph(a.cache/key,requested,l)
  pt_nom,pt_nom_stats=portilex(a.cache/"portilex-nouns","noun")
  pt_adj,pt_adj_stats=portilex(a.cache/"portilex-adjectives","adj")
@@ -147,7 +185,7 @@ def main():
  # use the BR-attested cell (retain all readings, generation abstains on
  # multiple surfaces). Unattested UniMorph cells are withheld.
  # Example discovered in an audit: concatenated "estamosestámos".
- requested_pt={lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="pt-BR" and pos.startswith("v")}|{"ir","querer","poder"}
+ requested_pt={lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="pt-BR" and pos.startswith("v")}|{"ir","querer","poder"}|set(auto_verb_lemmas["pt-BR"])
 
  pt_general,pt_finite_stats=portilex_finite((a.cache/"portilex-verbs",),requested_pt)
  pt_aux,pt_aux_stats=portilex_finite((a.cache/"portilex-aux",),requested_pt)
@@ -180,7 +218,7 @@ def main():
  morph_stats["pt_BR_PortiLexicon_aux"]=pt_aux_stats
  # Historical source supplements missing *cells* only, never overrides a
  # currently attested form. No generated paradigm is masqueraded as data.
- historical,_,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"}|{"ir","querer","poder"},"es")
+ historical,_,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"}|{"ir","querer","poder"}|set(auto_verb_lemmas["es"]),"es")
  historical_cells=set()
  for cell,values in sorted(historical.items()):
   if cell not in verb_forms["es"]:
@@ -235,10 +273,10 @@ def main():
    if cell not in verb_forms["es"]:
     verb_forms["es"][cell]={stem+suffix};derived_aux_cells.add(cell)
  morph_stats["es"]["authored_irregular_auxiliary_cells"]=len(derived_aux_cells)
- formset=set();provenance=collections.Counter();evidence=[]
+ formset=set();provenance=collections.Counter();evidence=[];form_origins={}
  def add(l,i,pos,p,n,g,t,surface,origin):
   row=(l,i,pos,p,n,g,t,norm(surface))
-  if row not in formset:formset.add(row);provenance[origin]+=1
+  if row not in formset:formset.add(row);provenance[origin]+=1;form_origins[row]=origin
  # Keep the two directional source files independent; do not infer reverse
  # mappings. A candidate with no shared synset is withheld, not invented.
  accepted=[];rejected=[]
@@ -388,6 +426,40 @@ def main():
    evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":targets[0],"shared_synsets":[syn],"curated_context":"automatic conservative monosemous noun alignment, complete attested gender/number cells; UNREVIEWED"})
    auto_counts[sl]+=1
  morph_stats["auto_monosemous_noun_alignment"]={"eligible_es":len(auto_candidates["es"]),"eligible_pt":len(auto_candidates["pt-BR"]),"directional_maps":dict(auto_counts)}
+ # Extend the executable verb inventory using real WordNet frame evidence.
+ # Require independent complete present paradigms on both sides and a
+ # single eligible target lemma per direction. No transitive frame is
+ # inferred from a dictionary equivalence.
+ auto_verb_cells={};auto_verb_by_syn={}
+ for l in ("es","pt-BR"):
+  auto_verb_cells[l]=collections.defaultdict(dict)
+  auto_verb_by_syn[l]=collections.defaultdict(list)
+  for cell,values in verb_forms[l].items():
+   lemma,p,n,t=cell
+   if lemma in auto_verb_lemmas[l]:auto_verb_cells[l][lemma][p,n,t]=values
+  required={("1","sg","present"),("3","sg","present"),("1","pl","present"),("3","pl","present")}
+  if l=="es":required.add(("2","sg","present"))
+  for lemma,cells in sorted(auto_verb_cells[l].items()):
+   if all(len(cells.get(k,set()))==1 for k in required):
+    auto_verb_by_syn[l][auto_verb_lemmas[l][lemma]].append(lemma)
+ def verb_id(l,lemma,syn):
+  return ("es_" if l=="es" else "pt_")+"framev_"+syn[:-2]+"_"+digest(lemma.encode())[:12]
+ av_counts=collections.Counter()
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for syn,lemmas in sorted(auto_verb_by_syn[sl].items()):
+   targets=auto_verb_by_syn[tl].get(syn,[])
+   if len(targets)!=1:continue
+   for lemma in lemmas:
+    target=targets[0];src=verb_id(sl,lemma,syn);tgt=verb_id(tl,target,syn)
+    for lang,ident,lex in ((sl,src,lemma),(tl,tgt,target)):
+     for (p,n,t),values in sorted(auto_verb_cells[lang][lex].items()):
+      for surface in sorted(values):
+       add(lang,ident,"vi",p,n,"-",t,surface,"PortiLexicon-UD_frame_verb" if lang=="pt-BR" else "UniMorph_historical_frame_verb" if (lex,p,n,t) in historical_cells else "UniMorph_frame_verb")
+     add(lang,ident,"vi","-","-","-","infinitive",lex,"WordNet_attested_infinitive_lemma")
+    kept.append((sl,src,tl,tgt,"vi","vi","-"))
+    evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":[syn],"generic_english_frames":verb_frames[syn],"curated_context":"conservative intransitive frame alignment; only overt personal-pronoun subjects; cross-language valency and quality UNREVIEWED"})
+    av_counts[sl]+=1
+ morph_stats["auto_intransitive_alignment"]={"eligible_english_synsets":len(verb_frames),"eligible_source_lemmas":{l:len(v) for l,v in auto_verb_lemmas.items()},"directional_maps":dict(av_counts)}
  # Verify every mapping again after expansion, uniqueness and shape.
  seen_maps=set();available={(r[0],r[1],r[2]) for r in formset}
  for sl,src,tl,tgt,sp,tp,objects in kept:
@@ -397,6 +469,8 @@ def main():
  # Data content remains deterministic, sorted, no timestamps.
  def write(name,data): (a.out/name).write_text(data,encoding="utf-8",newline="\n")
  write("forms.tsv","".join("\t".join(r)+"\n" for r in sorted(formset)))
+ write("form-provenance.tsv","".join("\t".join((*r,form_origins[r]))+"\n" for r in sorted(formset)))
+ (a.out/"princeton-wordnet-LICENSE.txt").write_bytes(wordnet_license)
  for l,name in (("es","es-ptBR"),("pt-BR","ptBR-es")):
   write(name+".tsv","".join("\t".join(r)+"\n" for r in sorted(kept) if r[0]==l))
  # Copular argument constraints use explicit authored adjective classes.

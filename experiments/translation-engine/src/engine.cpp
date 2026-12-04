@@ -296,6 +296,11 @@ struct Engine::Impl {
       for(auto v:finite_verbs(l,ts,cl.second,end,p,budget)){
        auto vf=v.finite_features;if(vf.person!=sf.person||vf.number!=sf.number)continue;
        auto m=mapping(l,v.form->sense);if(!m||m->source_pos!=p)continue;
+       // English generic intransitive frames are evidence for candidate
+       // transfer only. Restrict automatically aligned verbs to explicit
+       // personal pronouns; avoid unknown noun animacy and inferred subjects.
+       if(concept(v.form->sense).rfind("framev_",0)==0&&
+          (subject.c.nominal_subject||subject.c.implicit_subject))continue;
        if(concept(v.form->sense)=="like"&&(l==Language::Spanish||sf.person!=Person::First||subject.c.nominal_subject))continue;
        Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;c.negative=n.first;c.clitic=cl.first;c.modality=v.modality;
        if(!c.modality.empty()&&(!c.clitic.empty()||concept(c.predicate)=="like"))continue;

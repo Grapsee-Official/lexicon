@@ -40,3 +40,6 @@ Written standard Brazilian Portuguese explicitly excludes informal shortened est
 
 ### Typed content questions
 Research packs include separate interrogative forms for where, when and why. The parser binds a location/time gap or causal question to the typed proposition; overt incompatible adjuncts abstain. Spanish pronoun inversion for supported simple third-person questions is normalized for analysis and restored on generation. Broader inversion, other question words, register and naturalness remain unreviewed.
+
+### Conservative intransitive verb expansion
+Pinned Princeton WordNet 3.0 generic English frames 1 and 2 provide a strict filter for additional intransitive lexical candidates. The compiler requires an animate frame, no lexical-specific or other frame, monosemous source and target lemmas, complete unique present cells in each language, and one eligible target per direction. Runtime admission is restricted to explicit personal-pronoun subjects. English frame evidence does not establish Iberian valency or independently reviewed adequacy. No transitive frames are inferred. The original licence and per-form provenance are packaged alongside the data.

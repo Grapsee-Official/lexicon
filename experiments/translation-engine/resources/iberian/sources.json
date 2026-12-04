@@ -134,5 +134,13 @@
     "path": "AUX.tsv",
     "git_blob_sha1": "3d83e647efa2b538caf83c8a01a148e6b902926e",
     "license": "MIT (repository); authors' POeTiSA resource page states CC BY for lexicon data; upstream UNITEX-PB provenance retained; research use, production review pending"
+  },
+  {
+    "id": "princeton-wn30",
+    "repository": "nltk/nltk_data",
+    "revision": "550b6625bcef1f2abff2ff770a5a0d272c9c6b2a",
+    "path": "packages/corpora/wordnet.zip",
+    "git_blob_sha1": "3c68cd207844f071a5206f7fbed23e5c607ec02f",
+    "license": "Princeton WordNet 3.0 License; copy original notice from archive"
   }
 ]
