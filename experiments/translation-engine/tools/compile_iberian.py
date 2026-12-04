@@ -337,6 +337,15 @@ def main():
   for j in range(4):
    n="sg" if j<2 else "pl";g="m" if j%2==0 else "f"
    grammar(l,"def","det","-",n,g,det[j]);grammar(l,"indef","det","-",n,g,indef[j])
+  # First-person possessor is explicit. Ambiguous su/seu is not admitted.
+  # Gender/number are those of the possessed noun, not the possessor.
+  possessives=(("poss_i",("mi","mi","mis","mis") if l=="es" else ("meu","minha","meus","minhas")),
+               ("poss_we",("nuestro","nuestra","nuestros","nuestras") if l=="es" else ("nosso","nossa","nossos","nossas")))
+  demonstratives=(("proximal",("este","esta","estos","estas") if l=="es" else ("este","esta","estes","estas")),
+                  ("medial",("ese","esa","esos","esas") if l=="es" else ("esse","essa","esses","essas")),
+                  ("distal",("aquel","aquella","aquellos","aquellas") if l=="es" else ("aquele","aquela","aqueles","aquelas")))
+  for ident,surfaces in possessives+demonstratives:
+   for j,surface in enumerate(surfaces):grammar(l,ident,"det","-","sg" if j<2 else "pl","m" if j%2==0 else "f",surface)
   grammar(l,"not","neg","-","-","-",neg)
   # Content-question adverbs: distinct from ordinary adverbial modifiers.
   for key,surface in (("where","dónde"),("when","cuándo"),("why","por qué")) if l=="es" else (("where","onde"),("when","quando"),("why","por que")):

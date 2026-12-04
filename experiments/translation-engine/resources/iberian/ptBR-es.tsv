@@ -133,3 +133,87 @@ pt_hotel	es_hotel	hotel	hotel	noun	noun	-	physical place; lexical evidence requi
 pt_library	es_library	biblioteca	biblioteca	noun	noun	-	physical place; lexical evidence required
 pt_garden	es_garden	jardim	jardín	noun	noun	-	physical place; lexical evidence required
 pt_like	es_like	gostar	gustar	vp	vt	book,music,film,coffee,tea,bread,food,fruit,city,house,car,flower,language,story,word,song	first-person subject and de-complement; reverse experiencer reordering
+pt_want	es_want	querer	querer	vt	vt	water,coffee,tea,food,bread,book,help,money,car,house,phone	desire for concrete item; reverse directional candidate
+pt_forget	es_forget	esquecer	olvidar	vt	vt	book,key,phone,document,bag,letter,word,name,address	forget item or information; reverse directional candidate
+pt_remember	es_remember	recordar	recordar	vt	vt	name,address,word,story,question,answer,lesson	remember information; reverse directional candidate
+pt_visit	es_visit	visitar	visitar	vt	vt	city,country,school,hospital,park,university,restaurant,hotel,library,garden,friend,person,mother,father	visit place or person; reverse directional candidate
+pt_choose	es_choose	escolher	elegir	vt	vt	book,car,house,shirt,phone,flower,chair,table,plan,word,language,food	select item; reverse directional candidate
+pt_cut	es_cut	cortar	cortar	vt	vt	bread,meat,fruit,apple,cheese,paper,hair	cut material; reverse directional candidate
+pt_break	es_break	quebrar	romper	vt	vt	door,window,chair,table,box,glass,plate,bottle,key	break object; reverse directional candidate
+pt_touch	es_touch	tocar	tocar	vt	vt	door,window,table,hand,flower,tree	physical contact; reverse directional candidate
+pt_search	es_search	procurar	buscar	vt	vt	book,key,phone,document,bag,letter,shoe,house,car,person,friend	seek concrete item/person; reverse directional candidate
+pt_start_obj	es_start_obj	começar	empezar	vt	vt	work_noun,lesson,story,book	begin task; reverse directional candidate
+pt_finish_obj	es_finish_obj	terminar	terminar	vt	vt	work_noun,lesson,story,book,document	complete task; reverse directional candidate
+pt_speak	es_speak	falar	hablar	vi	vi	-	speech intransitive; reverse directional candidate
+pt_think	es_think	pensar	pensar	vi	vi	-	think intransitive; reverse directional candidate
+pt_study_obj	es_study_obj	estudar	estudiar	vt	vt	language,lesson,text,document	study material; reverse directional candidate
+pt_read_activity	es_read_activity	ler	leer	vi	vi	-	read intransitive; reverse directional candidate
+pt_write_activity	es_write_activity	escrever	escribir	vi	vi	-	write intransitive; reverse directional candidate
+pt_eat_activity	es_eat_activity	comer	comer	vi	vi	-	eat intransitive; reverse directional candidate
+pt_sing_obj	es_sing_obj	cantar	cantar	vt	vt	song	sing song; reverse directional candidate
+pt_send	es_send	enviar	enviar	vt	vt	letter,message,document,book,box,photo	send item; reverse directional candidate
+pt_receive	es_receive	receber	recibir	vt	vt	letter,message,document,book,box,photo,money	receive item; reverse directional candidate
+pt_wait_obj	es_wait_obj	esperar	esperar	vt	vt	train,answer,letter,message	wait for train or communication; reverse directional candidate
+pt_love	es_love	amar	amar	vt	vt	person,friend,mother,father,child,city,country,music	love; reverse directional candidate
+pt_hate	es_hate	odiar	odiar	vt	vt	person,friend,music,noise	hate; reverse directional candidate
+pt_call	es_call	chamar	llamar	vt	vt	person,friend,mother,father,child,teacher	call person; reverse directional candidate
+pt_help	es_help	ajudar	ayudar	vt	vt	person,friend,mother,father,child,teacher	help person; reverse directional candidate
+pt_know_person	es_know_person	conhecer	conocer	vt	vt	person,friend,mother,father,child,teacher,city,country	be acquainted with person or place; reverse directional candidate
+pt_know_answer	es_know_answer	saber	saber	vt	vt	answer,name,address	know information; reverse directional candidate
+pt_name	es_name	nome	nombre	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_address	es_address	endereço	dirección	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_paper	es_paper	papel	papel	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_hair	es_hair	cabelo	pelo	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_glass	es_glass	copo	vaso	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_plate	es_plate	prato	plato	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_bottle	es_bottle	garrafa	botella	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_photo	es_photo	foto	foto	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_mother	es_mother	mãe	madre	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_father	es_father	pai	padre	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_sister	es_sister	irmã	hermana	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_brother	es_brother	irmão	hermano	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_family	es_family	família	familia	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_baby	es_baby	bebê	bebé	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_bicycle	es_bicycle	bicicleta	bicicleta	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_bus	es_bus	ônibus	autobús	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_airplane	es_airplane	avião	avión	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_road	es_road	estrada	carretera	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_street	es_street	rua	calle	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_bridge	es_bridge	ponte	puente	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_bed	es_bed	cama	cama	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_kitchen	es_kitchen	cozinha	cocina	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_bathroom	es_bathroom	banheiro	baño	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_clock	es_clock	relógio	reloj	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_suitcase	es_suitcase	mala	maleta	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_jacket	es_jacket	jaqueta	chaqueta	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_egg	es_egg	ovo	huevo	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_soup	es_soup	sopa	sopa	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_salt	es_salt	sal	sal	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_banana	es_banana	banana	plátano	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_orange	es_orange	laranja	naranja	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_potato	es_potato	batata	patata	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_tomato	es_tomato	tomate	tomate	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_doctor	es_doctor	médico	médico	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_doctor_f	es_doctor_f	médica	médica	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_teacher_f	es_teacher_f	professora	profesora	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_friend_f	es_friend_f	amiga	amiga	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_girl	es_girl	menina	niña	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_boy	es_boy	garoto	chico	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_man	es_man	homem	hombre	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_woman	es_woman	mulher	mujer	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_easy	es_easy	fácil	fácil	adj	adj	-	adjective identity
+pt_difficult	es_difficult	difícil	difícil	adj	adj	-	adjective identity
+pt_important	es_important	importante	importante	adj	adj	-	adjective identity
+pt_necessary	es_necessary	necessário	necesario	adj	adj	-	adjective identity
+pt_possible	es_possible	possível	posible	adj	adj	-	adjective identity
+pt_impossible	es_impossible	impossível	imposible	adj	adj	-	adjective identity
+pt_different	es_different	diferente	diferente	adj	adj	-	adjective identity
+pt_clean_adj	es_clean_adj	limpo	limpio	adj	adj	-	adjective state
+pt_dirty	es_dirty	sujo	sucio	adj	adj	-	adjective state
+pt_long	es_long	comprido	largo	adj	adj	-	adjective identity
+pt_short	es_short	curto	corto	adj	adj	-	adjective identity
+pt_young	es_young	jovem	joven	adj	adj	-	adjective identity
+pt_free	es_free	livre	libre	adj	adj	-	adjective both
+pt_full	es_full	cheio	lleno	adj	adj	-	adjective state
+pt_empty	es_empty	vazio	vacío	adj	adj	-	adjective state
+pt_busy	es_busy	ocupado	ocupado	adj	adj	-	adjective state
