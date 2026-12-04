@@ -643,6 +643,7 @@ def main():
   for i,v in zip(("me","us"),cl):grammar(l,i,"clitic","-","-","-",v)
   grammar(l,"refl_3","clitic","-","-","-","se")
   if l=="es":grammar(l,"refl_2","clitic","-","-","-","te")
+  grammar(l,"object_you","clitic","-","-","-","te")
   for i,v in zip(("de","in","to","to_m","de_m"),preps):grammar(l,i,"prep","-","-","-",v)
   for i,v in zip(("because","and"),conj):grammar(l,i,"conj","-","-","-",v)
   # Clause complementizer: matrix valency is a distinct vcl frame.

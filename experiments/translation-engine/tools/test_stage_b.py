@@ -322,6 +322,16 @@ cases=[
 ("es","pt-BR","Yo se lavo.",None),
 ("es","pt-BR","Ella me ve.","Ela me vê."),
 ("pt-BR","es","Ela me vê.","Ella me ve."),
+# Distinct second-person object, not reflexive or inferred subject binding.
+("es","pt-BR","Yo te veo.","Eu te vejo."),
+("pt-BR","es","Eu te vejo.","Yo te veo."),
+("es","pt-BR","Ella no te ve.","Ela não te vê."),
+("pt-BR","es","Ela não te vê.","Ella no te ve."),
+("pt-BR","es","Eu vejo-te.","Yo te veo."),
+("es","pt-BR","Tú te ves.",None),
+("pt-BR","es","Você te vê.",None),
+("es","pt-BR","Te ve.",None),
+("pt-BR","es","Te vê.",None),
 # One typed, bounded human possessive modifier and full clause-chain composition.
 ("es","pt-BR","Yo leo el libro del profesor.","Eu leio o livro do professor."),
 ("pt-BR","es","Eu leio o livro do professor.","Yo leo el libro del profesor."),

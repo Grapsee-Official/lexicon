@@ -425,8 +425,14 @@ struct Engine::Impl {
  }
  bool nonreflexive_clitic(const std::string& clitic,const Clause& c,Pos p) const{
   static const std::set<std::string> frames={"see","hear","find","visit","assist","love","hate","know_person"};
-  return (clitic=="me"||clitic=="us")&&p==Pos::VerbTransitive&&c.subject_features.person!=Person::First&&
-    (concept(c.predicate)=="see"||(extended&&frames.count(concept(c.predicate))));
+  if(p!=Pos::VerbTransitive||!(concept(c.predicate)=="see"||(extended&&frames.count(concept(c.predicate)))))return false;
+  if(clitic=="object_you"){
+   // A distinct addressee object needs an identified, non-addressee subject.
+   // Do not infer reflexive binding for third-person Portuguese inflections.
+   return extended&&!c.implicit_subject&&!c.shared_subject&&
+    (c.nominal_subject||c.subject=="i"||c.subject=="we"||c.subject=="he"||c.subject=="she"||c.subject=="they_m"||c.subject=="they_f");
+  }
+  return (clitic=="me"||clitic=="us")&&c.subject_features.person!=Person::First;
  }
  bool path_place_allowed(const std::string& sense) const{
   static const std::set<std::string> places={"house","room","city","school","hospital","country","park","university","restaurant","hotel","library","garden","store","kitchen","bathroom","station","airport","beach","museum","office","market","bank","church","village","island","farm","factory","theater","cinema"};
@@ -1073,7 +1079,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     // normalized into separate words. Preserve source byte offsets.
     if(i==begin||i+1==end||ts[i-1].end!=ts[i].begin||ts[i].end!=ts[i+1].begin)abstain("unsupported_clitic_attachment");
     auto cs=impl_->analyze(sl,ts,i+1,end,Pos::Clitic,budget);
-    if(std::none_of(cs.begin(),cs.end(),[&](const auto& x){return x.end==i+2&&(x.form->sense=="me"||x.form->sense=="us"||x.form->sense=="refl_3");}))abstain("unsupported_clitic_attachment");
+    if(std::none_of(cs.begin(),cs.end(),[&](const auto& x){return x.end==i+2&&(x.form->sense=="me"||x.form->sense=="us"||x.form->sense=="object_you"||x.form->sense=="refl_3");}))abstain("unsupported_clitic_attachment");
     ++hyphen_count;continue;
    }
    if(impl_->cardinal_support&&cardinal_token(ts[i].surface)){++cardinal_count;continue;}
