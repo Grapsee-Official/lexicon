@@ -141,7 +141,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,std::string> copular,noun_classes;
  std::set<std::pair<Language,std::string>> subjunctive_matrix,imperative_homographs;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -215,6 +215,13 @@ struct Engine::Impl {
      while(std::getline(in,x,',')){if(!valid.count(x)||!vals.insert(x).second)throw std::runtime_error("invalid_argument_class_value");}
      if(vals.empty()||!argument_classes.emplace(key,std::move(vals)).second)throw std::runtime_error("duplicate_class_frame");
     });
+   }
+   if(std::filesystem::exists(root/"clause-composition.tsv")){
+    std::size_t count=0;read_rows(root/"clause-composition.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="explicit_temporal_conditional_nested"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_clause_composition_resource");
+    });
+    if(count!=1)throw std::runtime_error("invalid_clause_composition_resource");
+    clause_composition_support=true;
    }
    if(std::filesystem::exists(root/"cardinal-phrases.tsv")){
     std::size_t count=0;read_rows(root/"cardinal-phrases.tsv",[&](const auto& r){
@@ -1053,6 +1060,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    for(std::size_t i=join_begin;i+1<end;++i)for(auto c:impl_->analyze(sl,ts,i,end,Pos::Conjunction,budget))if(c.end==i+1)joins.emplace_back(i,c.form->sense);
    std::vector<std::pair<Clause,Pos>> clauses;std::string connector;bool connector_comma=false;
    std::vector<bool> chain_commas;
+   bool fronted_subordinate=false,nested_complement=false;
    auto parse_one=[&](std::size_t a,std::size_t b,bool complement_head=false,bool subjunctive=false){
     std::string interrogative;
     if(punct=="?"){
@@ -1104,7 +1112,53 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    // partition into fully resolved clauses. Never prefer the first
    // parse. For mixed connectors the previous strict grammar applies.
    bool handled=false;
-   if(impl_->nominal_coordination_support&&punct!="?"&&!joins.empty()&&joins.size()<=3&&
+   auto temporal_link=[](const std::string& s){return s=="when_temporal"||s=="while_temporal"||s=="if_condition";};
+   auto check_subordinate=[&](const Clause& sub,const Clause& main,const std::string& link){
+    // Future and counterfactual subordinate morphology differs across
+    // these languages. Admit only explicit indicative real-world
+    // conditions or temporal relations; never guess subjunctive tense.
+    if(sub.implicit_subject||main.implicit_subject)abstain("subordinate_subject_unresolved");
+    auto t=sub.verb_features.tense;auto m=main.verb_features.tense;
+    if(link=="if_condition"){
+     if(t!=Tense::Present||(m!=Tense::Present&&m!=Tense::Future))abstain("unsupported_conditional_tense_scope");
+    }else{
+     if(t!=Tense::Present&&t!=Tense::Past&&t!=Tense::Imperfect)abstain("unsupported_temporal_subordinate_mood");
+     if((t==Tense::Present&&m!=Tense::Present)||(t!=Tense::Present&&m!=Tense::Past&&m!=Tense::Imperfect))abstain("unsupported_temporal_tense_scope");
+    }
+   };
+   if(impl_->clause_composition_support&&punct!="?"&&joins.empty()){
+    auto leads=impl_->analyze(sl,ts,begin,end,Pos::Conjunction,budget);
+    std::vector<std::pair<std::string,std::size_t>> links;
+    for(auto l:leads)if(temporal_link(l.form->sense)||l.form->sense=="because")links.emplace_back(l.form->sense,l.end);
+    if(links.size()>1)abstain("unresolved_fronted_subordinate");
+    if(links.size()==1){
+     std::vector<std::size_t> commas;for(auto i=links[0].second;i<end;++i)if(ts[i].surface==",")commas.push_back(i);
+     if(commas.size()!=1)abstain("unsupported_fronted_subordinate_boundary");
+     connector=links[0].first;parse_one(links[0].second,commas[0]);parse_one(commas[0]+1,end);
+     if(temporal_link(connector))check_subordinate(clauses[0].first,clauses[1].first,connector);
+     else if(clauses[0].first.implicit_subject||clauses[1].first.implicit_subject)abstain("subordinate_subject_unresolved");
+     fronted_subordinate=true;handled=true;
+    }
+   }
+   if(!handled&&impl_->clause_composition_support&&punct!="?"&&joins.size()>=2&&joins.size()<=3&&
+      std::all_of(joins.begin(),joins.end(),[](const auto& j){return j.second=="that";})){
+    // A chain of selected clausal arguments is right-nested, never a
+    // flat list of independent clauses. Every matrix must select an
+    // indicative complement, with explicit embedded subjects.
+    connector="that";auto a=begin;
+    for(const auto& j:joins){
+     if(j.first<=a||ts[j.first-1].surface==",")abstain("unsupported_complement_boundary");
+     parse_one(a,j.first,true);
+     auto& c=clauses.back().first;
+     if(clauses.back().second!=Pos::VerbComplement||impl_->subjunctive_matrix.count({sl,c.predicate}))abstain("unsupported_nested_complement_mood");
+     if(clauses.size()>1&&c.implicit_subject)abstain("embedded_subject_unresolved");
+     a=j.first+1;
+    }
+    parse_one(a,end);
+    if(clauses.back().first.implicit_subject)abstain("embedded_subject_unresolved");
+    nested_complement=true;handled=true;
+   }
+   if(!handled&&impl_->nominal_coordination_support&&punct!="?"&&!joins.empty()&&joins.size()<=3&&
       std::all_of(joins.begin(),joins.end(),[](const auto& j){return j.second=="and";})){
     struct CandidateChain{std::vector<std::pair<Clause,Pos>> clauses;std::vector<bool> commas;};
     std::vector<CandidateChain> complete;
@@ -1151,7 +1205,12 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      // Do not assume an omitted embedded subject is the matrix subject.
      // This bounded construction accepts overt embedded subjects only.
      if(clauses[1].first.implicit_subject)abstain("embedded_subject_unresolved");
-    }else{parse_one(begin,boundary);parse_one(joins[0].first+1,end);}
+    }else{parse_one(begin,boundary);parse_one(joins[0].first+1,end);
+     if(temporal_link(connector)){
+      if(!impl_->clause_composition_support)abstain("unsupported_clause_linkage");
+      check_subordinate(clauses[1].first,clauses[0].first,connector);
+     }
+    }
    }
    else if(impl_->nominal_modifier_support&&punct!="?"&&joins.size()>=2&&joins.size()<=3&&
        std::all_of(joins.begin(),joins.end(),[](const auto& j){return j.second=="and";})){
@@ -1172,7 +1231,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    r.stages.push_back("contextual_constraints_subject_verb_argument_and_nominal_agreement");
    if(clauses.size()==1)r.representation_json=extended_json(clauses[0].first,clauses[0].second);
    else {
-    r.representation_json="{\"connector\":"+quote(connector)+",\"clauses\":[";
+    r.representation_json="{\"connector\":"+quote(connector)+(fronted_subordinate?",\"scope\":\"fronted_subordinate\"":nested_complement?",\"scope\":\"right_nested_complements\"":"")+",\"clauses\":[";
     for(std::size_t i=0;i<clauses.size();++i){if(i)r.representation_json+=",";r.representation_json+=extended_json(clauses[i].first,clauses[i].second);}
     r.representation_json+="]}";
    }
@@ -1192,7 +1251,8 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      }
      w.insert(w.begin(),impl_->one(tl,c.interrogative,Pos::Interrogative,{}).surface);
     }
-    if(i){if(chain_commas.empty()?connector_comma:chain_commas[i-1])words.push_back(",");auto conjunction=impl_->one(tl,connector,Pos::Conjunction,{}).surface;
+    if(fronted_subordinate){if(i==0)words.push_back(impl_->one(tl,connector,Pos::Conjunction,{}).surface);else words.push_back(",");}
+    else if(i){if(chain_commas.empty()?connector_comma:chain_commas[i-1])words.push_back(",");auto conjunction=impl_->one(tl,connector,Pos::Conjunction,{}).surface;
      // Before initial i/hi sound Spanish y changes to e; Portuguese e
      // is unchanged. Restrict to unambiguous written initial i.
      if(tl==Language::Spanish&&connector=="and"&&!w.empty()&&w[0].rfind("i",0)==0)conjunction="e";

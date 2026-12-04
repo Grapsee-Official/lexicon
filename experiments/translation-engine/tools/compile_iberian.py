@@ -493,6 +493,7 @@ def main():
   # Clause complementizer: matrix valency is a distinct vcl frame.
   grammar(l,"that","conj","-","-","-","que")
   grammar(l,"but","conj","-","-","-","pero" if l=="es" else "mas")
+  for ident,surface in (("when_temporal","cuando" if l=="es" else "quando"),("while_temporal","mientras" if l=="es" else "enquanto"),("if_condition","si" if l=="es" else "se")):grammar(l,ident,"conj","-","-","-",surface)
   if l=="pt-BR":grammar(l,"destination","prep","-","-","-","para")
   # Contraction tokens are a distinct preposition+definite article category.
   if l=="pt-BR":
@@ -900,6 +901,7 @@ def main():
   sl=ev["source_language"];row=active_map.get((sl,ev["source_id"]))
   if not row:continue
   _,src,tl,tgt,sp,tp,_=row
+  if "source_lemma" not in ev or "target_lemma" not in ev:continue
   lemma=ev["source_lemma"];target=ev["target_lemma"]
   if sp.startswith("v"):
    reserved[sl].add(lemma.casefold());reserved[tl].add(target.casefold())
@@ -988,6 +990,7 @@ def main():
  def write(name,data): (a.out/name).write_text(data,encoding="utf-8",newline="\n")
  write("passage-segmentation.tsv","atomic_terminal_boundaries\t1\n")
  write("cardinal-phrases.tsv","ascii_integer_nominal\t1\n")
+ write("clause-composition.tsv","explicit_temporal_conditional_nested\t1\n")
  write("nominal-modifiers.tsv","possessive_de\t1\n")
  write("nominal-coordination.tsv","explicit_binary_and\t1\n")
  # Audit excluded imperative homographs, including lemmas not loaded
