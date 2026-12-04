@@ -31,6 +31,8 @@ cases=[
 ("pt-BR","es","Eu vivo na cidade.","Yo vivo en la ciudad."),
 ("es","pt-BR","Ella trabaja en el hospital.","Ela trabalha no hospital."),
 ("pt-BR","es","Ela trabalha no hospital.","Ella trabaja en el hospital."),
+("es","pt-BR","Nosotros estamos felices.","Nós estamos felizes."),
+("pt-BR","es","Nós estamos felizes.","Nosotros estamos felices."),
 ("es","pt-BR","Yo estoy feliz.","Eu estou feliz."),
 ("pt-BR","es","Eu estou feliz.","Yo estoy feliz."),
 ("es","pt-BR","Yo vivo en el libro.",None),

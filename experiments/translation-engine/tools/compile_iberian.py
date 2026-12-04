@@ -94,6 +94,28 @@ def portilex(path,pos):
   result[lemma,pos,g,n].add(surface);stats["selected_rows"]+=1
  return result,stats
 
+def portilex_finite(paths,requested):
+ result=collections.defaultdict(set);stats=collections.Counter()
+ for path in paths:
+  for line in path.open(encoding="utf-8"):
+   row=line.rstrip("\r\n").split("\t")
+   if len(row)!=3:stats["malformed"]+=1;continue
+   surface,lemma,features=row
+   stats["rows"]+=1
+   lemma=norm(lemma).casefold();surface=norm(surface).casefold()
+   if lemma not in requested:continue
+   if not surface.isalpha():stats["nonlexical_surface"]+=1;continue
+   try:fs=dict(x.split("=",1) for x in features.split("|"))
+   except ValueError:stats["unparsed_features"]+=1;continue
+   # UD finite indicative only. Past (simple perfect) and Imp (imperfect)
+   # are explicitly distinct; no subjunctive, pluperfect or personal infinitive.
+   if fs.get("Mood")!="Ind" or fs.get("VerbForm")!="Fin":continue
+   p=fs.get("Person");n={"Sing":"sg","Plur":"pl"}.get(fs.get("Number"))
+   t={"Pres":"present","Past":"past","Imp":"imperfect","Fut":"future"}.get(fs.get("Tense"))
+   if p not in ("1","3") or not n or not t:continue
+   result[lemma,p,n,t].add(surface);stats["selected_rows"]+=1
+ return result,stats
+
 def main():
  p=argparse.ArgumentParser();p.add_argument("--cache",type=Path,required=True);p.add_argument("--out",type=Path,required=True);p.add_argument("--download",action="store_true");a=p.parse_args()
  audit=acquire(a.cache,a.download);a.out.mkdir(parents=True,exist_ok=True)
@@ -117,7 +139,28 @@ def main():
  pt_adj,pt_adj_stats=portilex(a.cache/"portilex-adjectives","adj")
  pt_nom.update(pt_adj)
  morph_stats["pt_BR_PortiLexicon_nouns"]=pt_nom_stats
+
  morph_stats["pt_BR_PortiLexicon_adjectives"]=pt_adj_stats
+ # Brazilian Portuguese source policy applies to all finite cells, not
+ # selected evaluation sentences. Validate imported UniMorph variants
+ # against separately published BR UD morphology. Where they disagree,
+ # use the BR-attested cell (retain all readings, generation abstains on
+ # multiple surfaces). Unattested UniMorph cells are withheld.
+ # Example discovered in an audit: concatenated "estamosestámos".
+ requested_pt={lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="pt-BR" and pos.startswith("v")}|{"ir","querer","poder"}
+ pt_finite,pt_finite_stats=portilex_finite((a.cache/"portilex-verbs",a.cache/"portilex-aux"),requested_pt)
+ original=verb_forms["pt-BR"]
+ pt_conflicts=[]
+ for cell in sorted(set(original)|set(pt_finite)):
+  old=original.get(cell,set());br=pt_finite.get(cell,set())
+  if old==br:pt_finite_stats["agreeing_cells"]+=1
+  else:
+   reason="BR_attested_replaces_differing_cell" if old and br else "BR_attested_supplement" if br else "withhold_no_BR_attestation"
+   pt_conflicts.append({"cell":list(cell),"unimorph":sorted(old),"portilex":sorted(br),"decision":reason})
+   pt_finite_stats[reason]+=1
+ assert pt_finite.get(("estar","1","pl","present"))=={"estamos"}, "BR estar paradigm integrity"
+ verb_forms["pt-BR"]=pt_finite
+ morph_stats["pt_BR_PortiLexicon_finite"]=pt_finite_stats
  # Historical source supplements missing *cells* only, never overrides a
  # currently attested form. No generated paradigm is masqueraded as data.
  historical,_,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"}|{"ir","querer","poder"},"es")
@@ -199,7 +242,7 @@ def main():
     if lem!=lemma.casefold():continue
     # Multiple source readings survive as separate forms. Multiple target
     # surfaces will abstain rather than select a statistical preference.
-    for surface in sorted(surfaces):add(l,i,pos,p,n,"-",t,surface,"authored_regular_finite_paradigm" if l=="es" and (lem,p,n,t) in derived_cells else "UniMorph_historical" if l=="es" and (lem,p,n,t) in historical_cells else "UniMorph")
+    for surface in sorted(surfaces):add(l,i,pos,p,n,"-",t,surface,"PortiLexicon-UD_finite" if l=="pt-BR" else "authored_regular_finite_paradigm" if l=="es" and (lem,p,n,t) in derived_cells else "UniMorph_historical" if l=="es" and (lem,p,n,t) in historical_cells else "UniMorph")
   elif pos=="noun":
    r=nominals[concept];base,g,plural=r[1:4] if l=="es" else r[4:7]
    for n,surface in (("sg",base),("pl",plural)):
@@ -278,7 +321,7 @@ def main():
     for surface in sorted(surfaces):
      # Spanish ir a versus Brazilian Portuguese ir + infinitive.
      if sense=="prospective" and l=="es":surface+=" a"
-     add(l,sense,"aux",p,n,"-",t,surface,"authored_irregular_auxiliary_paradigm" if l=="es" and (lem,p,n,t) in derived_aux_cells else "authored_auxiliary_construction_from_UniMorph_historical" if l=="es" and (lem,p,n,t) in historical_cells else "authored_auxiliary_construction_from_UniMorph")
+     add(l,sense,"aux",p,n,"-",t,surface,"authored_irregular_auxiliary_paradigm" if l=="es" and (lem,p,n,t) in derived_aux_cells else "authored_auxiliary_construction_from_UniMorph_historical" if l=="es" and (lem,p,n,t) in historical_cells else "authored_auxiliary_construction_from_PortiLexicon" if l=="pt-BR" else "authored_auxiliary_construction_from_UniMorph")
      modal_counts[l+"/"+sense]+=1
  for sl,src,tl,tgt,sp,tp,_ in kept:
   for l,i,pos in ((sl,src,sp),(tl,tgt,tp)):
@@ -338,10 +381,10 @@ def main():
   write(name+".tsv","".join("\t".join(r)+"\n" for r in sorted(kept) if r[0]==l))
  # Copular argument constraints use explicit authored adjective classes.
  write("copular.tsv","".join("\t".join((l,("es_" if l=="es" else "pt_")+k,r[-1]))+"\n" for l in ("es","pt-BR") for k,r in sorted(adjectives.items()) if (l,("es_" if l=="es" else "pt_")+k,"adj") in available))
- write("provenance.json",json.dumps({"sources":audit,"curated_files":{p.name:digest(p.read_bytes()) for p in sorted(HERE.glob("*.tsv"))},"sense_evidence":evidence,"withheld":rejected,"forms_by_origin":dict(provenance),"forms_by_language":dict(collections.Counter(r[0] for r in formset)),"morphology_source_counts":morph_stats,"mappings_by_direction":dict(collections.Counter(r[0] for r in kept)),"quality":"UNREVIEWED","distribution":"Separately attributed experimental data; CC BY-SA 3.0 applies to UniMorph/OpenWN derivatives, MIT and CC BY notices retained for PortiLexicon-UD. Production clearance and upstream UNITEX-PB provenance review not granted."},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("provenance.json",json.dumps({"sources":audit,"curated_files":{p.name:digest(p.read_bytes()) for p in sorted(HERE.glob("*.tsv"))},"sense_evidence":evidence,"withheld":rejected,"forms_by_origin":dict(provenance),"forms_by_language":dict(collections.Counter(r[0] for r in formset)),"morphology_source_counts":morph_stats,"portuguese_finite_source_differences":pt_conflicts,"mappings_by_direction":dict(collections.Counter(r[0] for r in kept)),"quality":"UNREVIEWED","distribution":"Separately attributed experimental data; CC BY-SA 3.0 applies to UniMorph/OpenWN derivatives, MIT and CC BY notices retained for PortiLexicon-UD. Production clearance and upstream UNITEX-PB provenance review not granted."},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  for s in audit:
   if "license" in s["id"] or "citation" in s["id"]:shutil.copyfile(a.cache/s["id"],a.out/(s["id"]+".txt"))
- write("ATTRIBUTION.txt","UniMorph Spanish: English Wiktionary contributors; UniMorph Portuguese: source described by upstream as Wikipedia. UniMorph data CC BY-SA 3.0.\nMCR 3.0 Spanish WordNet CC BY 3.0; OpenWN-PT CC BY-SA 3.0; Princeton WordNet 3.0 attribution/license obligations remain applicable to concept IDs. See copied upstream notices, citation files, provenance.json and https://wordnet.princeton.edu/license-and-commercial-use ; https://creativecommons.org/licenses/by-sa/3.0/ ; https://creativecommons.org/licenses/by/3.0/ .\nPortiLexicon-UD: Lopes, Duran, Fernandes and Pardo (LREC 2022), https://aclanthology.org/2022.lrec-1.715/ ; repository MIT notice and authors\x27 resource page https://sites.google.com/icmc.usp.br/poetisa/resources-and-tools (CC BY for data); based partly on UNITEX-PB, upstream production redistribution review remains outstanding. No upstream scripts or taggers executed.\nCompiled modifications: filtered morphology, missing-cell supplement from pinned historical UniMorph Spanish, explicit regular tuteo policy, original regular finite -ir paradigm supplement for escribir, curated context/lexical mappings and BR feature policy. No upstream executable or probabilistic model imported. Not cleared for production distribution.\n")
+ write("ATTRIBUTION.txt","UniMorph Spanish: English Wiktionary contributors; UniMorph Portuguese: source described by upstream as Wikipedia. UniMorph data CC BY-SA 3.0.\nMCR 3.0 Spanish WordNet CC BY 3.0; OpenWN-PT CC BY-SA 3.0; Princeton WordNet 3.0 attribution/license obligations remain applicable to concept IDs. See copied upstream notices, citation files, provenance.json and https://wordnet.princeton.edu/license-and-commercial-use ; https://creativecommons.org/licenses/by-sa/3.0/ ; https://creativecommons.org/licenses/by/3.0/ .\nPortiLexicon-UD: Lopes, Duran, Fernandes and Pardo (LREC 2022), https://aclanthology.org/2022.lrec-1.715/ ; repository MIT notice and authors\x27 resource page https://sites.google.com/icmc.usp.br/poetisa/resources-and-tools (CC BY for data); based partly on UNITEX-PB, upstream production redistribution review remains outstanding. No upstream scripts or taggers executed.\nCompiled modifications: filtered morphology, Brazilian finite cells from pinned PortiLexicon-UD VERB/AUX with all UniMorph discrepancies audited, missing-cell supplement from pinned historical UniMorph Spanish, explicit regular tuteo policy, original regular finite -ir paradigm supplement for escribir, curated context/lexical mappings and BR feature policy. No upstream executable or probabilistic model imported. Not cleared for production distribution.\n")
  assert len(kept)>=20 and sum(provenance.values())>500, (len(kept),provenance)
  files={p.name:digest(p.read_bytes()) for p in sorted(a.out.iterdir()) if p.is_file() and p.name not in {"manifest.tsv","SHA256SUMS"}}
  content_id=digest(json.dumps(files,sort_keys=True).encode())[:20]

@@ -118,5 +118,21 @@
     "path": "README.md",
     "git_blob_sha1": "fa1bbdeb21c0fcec0fac811beb934463a9092f89",
     "license": "MIT (repository); authors' POeTiSA resource page states CC BY for lexicon data; upstream UNITEX-PB provenance retained; research use, production review pending"
+  },
+  {
+    "id": "portilex-verbs",
+    "repository": "LuceleneL/PortiLexicon-UD",
+    "revision": "315e063da1f89c89e2097c6e72428ebefb9ab1d1",
+    "path": "VERB.tsv",
+    "git_blob_sha1": "cc13a4feb6c7d868dc51a15dce70ddfbe53a67c0",
+    "license": "MIT (repository); authors' POeTiSA resource page states CC BY for lexicon data; upstream UNITEX-PB provenance retained; research use, production review pending"
+  },
+  {
+    "id": "portilex-aux",
+    "repository": "LuceleneL/PortiLexicon-UD",
+    "revision": "315e063da1f89c89e2097c6e72428ebefb9ab1d1",
+    "path": "AUX.tsv",
+    "git_blob_sha1": "3d83e647efa2b538caf83c8a01a148e6b902926e",
+    "license": "MIT (repository); authors' POeTiSA resource page states CC BY for lexicon data; upstream UNITEX-PB provenance retained; research use, production review pending"
   }
 ]
