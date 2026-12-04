@@ -963,7 +963,7 @@ def main():
  # source evidence, not a WordNet pivot. Never add competing duplicates
  # to already admitted paradigms or override their semantic identities.
  direct_evidence=[];direct_counts=collections.Counter();direct_rejected=collections.Counter()
- if direct_pairs:
+ if direct_pairs or direct_index:
   active={(r[0],r[1]):r for r in kept}
   reserved_nom={l:{(lemma.casefold(),pos) for (lang,i),(lemma,pos) in specs.items() if lang==l and pos in ("noun","adj")} for l in ("es","pt-BR")}
   for ev in evidence:
@@ -971,7 +971,8 @@ def main():
    if not row or row[4] not in ("noun","adj") or "source_lemma" not in ev:continue
    reserved_nom[row[0]].add((ev["source_lemma"].casefold(),row[4]))
    reserved_nom[row[2]].add((ev["target_lemma"].casefold(),row[5]))
-  def direct_cells(l,lemma,pos):
+  direct_citation_cells=set()
+  def direct_cells(l,lemma,pos,citation_attested=False):
    source=nom_forms["es"] if l=="es" else pt_nom
    cells={(g,n):set(source.get((lemma,pos,g,n),set())) for g in ("m","f") for n in ("sg","pl")}
    if l=="es":
@@ -981,12 +982,20 @@ def main():
     genders={g for (g,n),v in cells.items() if v}
     if len(genders)!=1:return None
     g=next(iter(genders));keys=[(g,"sg"),(g,"pl")]
+    if l=="es" and citation_attested and not cells[g,"sg"] and len(cells[g,"pl"])==1:
+     cells[g,"sg"]={lemma};direct_citation_cells.add((l,lemma,pos,g,"sg"))
    else:
     keys=list(cells)
     # Reuse the already validated Spanish adjective citation-cell
     # derivation, never invent a new inflected surface for direct pairs.
     if l=="es" and lemma in adj_cells[l]:
      cells={k:set(v) for k,v in adj_cells[l][lemma][1].items()}
+    elif l=="es" and citation_attested and not cells["m","sg"]:
+     if all(len(cells[k])==1 for k in (("f","sg"),("m","pl"),("f","pl"))):
+      cells["m","sg"]={lemma};direct_citation_cells.add((l,lemma,pos,"m","sg"))
+     elif not cells["f","sg"] and lemma.endswith("e") and cells["m","pl"]==cells["f","pl"]=={lemma+"s"}:
+      for g in ("m","f"):
+       cells[g,"sg"]={lemma};direct_citation_cells.add((l,lemma,pos,g,"sg"))
    if any(len(cells[k])!=1 for k in keys):return None
    if pos=="noun" and cells[keys[0]]!={lemma}:return None
    if pos=="adj" and cells["m","sg"]!={lemma}:return None
@@ -999,7 +1008,7 @@ def main():
    senses={l:wn_data[l].get((record[l],record["pos"]),set()) for l in ("es","pt-BR")}
    if senses["es"] and senses["pt-BR"] and senses["es"]!=senses["pt-BR"]:
     direct_rejected["competing_wordnet_senses"]+=1;continue
-   cells={l:direct_cells(l,record[l],pos) for l in ("es","pt-BR")}
+   cells={l:direct_cells(l,record[l],pos,True) for l in ("es","pt-BR")}
    if not all(cells.values()):direct_rejected["incomplete_paradigm"]+=1;continue
    if pos=="noun":
     classes={noun_classes.get(x) for ss in senses.values() for x in ss}
@@ -1017,12 +1026,69 @@ def main():
      origin="PortiLexicon_direct_bilingual" if l=="pt-BR" else "UniMorph_direct_bilingual" if surface in nom_forms[l].get((record[l],pos,g,n),set()) else "UniMorph_historical_direct_bilingual"
      if l=="es" and pos=="adj" and (record[l],g,n) in adj_headword_cells:origin="UniMorph_citation_headword_adjective"
      if pos=="noun":origin=noun_origin(l,record[l],g,n,origin)
+     if (l,record[l],pos,g,n) in direct_citation_cells:origin="DBnary_citation_headword_"+pos
      add(l,ids[l],pos,"-",n,g,"-",surface,origin)
    for sl,tl in (("es","pt-BR"),("pt-BR","es")):
     kept.append((sl,ids[sl],tl,ids[tl],pos,pos,"-"))
     row={"source_language":sl,"source_id":ids[sl],"target_id":ids[tl],"source_lemma":record[sl],"target_lemma":record[tl],"shared_synsets":sorted(senses[sl]&senses[tl]),"direct_entry":record[sl+"_entry"] if sl=="es" else record["pt_entry"],"corroboration":record["pt_entry"] if sl=="es" else record["es_entry"],"source_senses":record.get("es_senses" if sl=="es" else "pt_senses",[]),"target_senses":record.get("pt_senses" if sl=="es" else "es_senses",[]),"quality":"UNREVIEWED"}
     evidence.append(row);direct_evidence.append(row);direct_counts[sl+"/"+pos]+=1
-  morph_stats["direct_bilingual_nominal_alignment"]={"maps":dict(direct_counts),"withheld":dict(direct_rejected),"source_pairs":len(direct_pairs)}
+  # A directional dictionary relation is not automatically reversible.
+  # Reuse existing target identities; add a source mapping only when
+  # its explicit DBnary sense coverage and independent morphology are
+  # complete and no documented WordNet inventory contradicts it.
+  active={(r[0],r[1]):r for r in kept}
+  known_nom_ids=collections.defaultdict(set)
+  curated_nom={(l,lemma.casefold(),pos) for (l,_),(lemma,pos) in specs.items() if pos in ("noun","adj")}
+  for ev in evidence:
+   row=active.get((ev["source_language"],ev["source_id"]))
+   if not row or row[4] not in ("noun","adj") or "source_lemma" not in ev:continue
+   known_nom_ids[row[0],ev["source_lemma"],row[4]].add(row[1])
+   known_nom_ids[row[2],ev["target_lemma"],row[5]].add(row[3])
+  prior_forms=collections.defaultdict(set)
+  for lang,ident,pos,person,n,g,tense,surface in formset:
+   if pos in ("noun","adj"):prior_forms[lang,ident,pos].add((g,n,surface))
+  directional_counts=collections.Counter();directional_rejected=collections.Counter()
+  for (sl,lemma,short_pos),record in sorted(direct_index.items()):
+   if short_pos not in ("n","a"):continue
+   tl,target=record["target_language"],record["target_lemma"]
+   pos="noun" if short_pos=="n" else "adj"
+   sk,tk=(sl,lemma,pos),(tl,target,pos)
+   if sk in curated_nom or tk in curated_nom or known_nom_ids[sk]:
+    directional_rejected["existing_or_curated_source_identity"]+=1;continue
+   if len(known_nom_ids[tk])>1:
+    directional_rejected["competing_target_identity"]+=1;continue
+   ss=wn_data[sl].get((lemma,short_pos),set())
+   ts=wn_data[tl].get((target,short_pos),set())
+   if ss and ts and not ss<=ts:
+    directional_rejected["competing_wordnet_senses"]+=1;continue
+   if ss and not ts and len(ss)>1:
+    directional_rejected["uncorroborated_multiple_source_synsets"]+=1;continue
+   cells={sl:direct_cells(sl,lemma,pos,True),tl:direct_cells(tl,target,pos,bool(ts) or (tl,target,short_pos) in direct_index)}
+   if not all(cells.values()):
+    directional_rejected["incomplete_paradigm"]+=1;continue
+   if pos=="noun":
+    classes={noun_classes.get(x) for x in ss|ts}
+    nonhuman={"artifact","food","plant","object","location"}
+    if not classes or not classes<=nonhuman:
+     directional_rejected["unverified_nonhuman_nominal_class"]+=1;continue
+    if set(cells[sl])!=set(cells[tl]) and not (ss and ts):
+     directional_rejected["unverified_gender_change"]+=1;continue
+   def nominal_id(lang,lex):
+    return ("es_" if lang=="es" else "pt_")+"dbn_"+digest((short_pos+"|"+lex).encode())[:20]
+   src=nominal_id(sl,lemma);tgt=next(iter(known_nom_ids[tk])) if known_nom_ids[tk] else nominal_id(tl,target)
+   if known_nom_ids[tk] and prior_forms[tl,tgt,pos]!={(g,n,surface) for (g,n),surface in cells[tl].items()}:
+    directional_rejected["conflicting_target_paradigm"]+=1;continue
+   for lang,ident,lex in ((sl,src,lemma),(tl,tgt,target)):
+    for (g,n),surface in sorted(cells[lang].items()):
+     origin="PortiLexicon_direct_bilingual" if lang=="pt-BR" else "UniMorph_direct_bilingual" if surface in nom_forms[lang].get((lex,pos,g,n),set()) else "UniMorph_historical_direct_bilingual"
+     if lang=="es" and pos=="adj" and (lex,g,n) in adj_headword_cells:origin="UniMorph_citation_headword_adjective"
+     if pos=="noun":origin=noun_origin(lang,lex,g,n,origin)
+     if (lang,lex,pos,g,n) in direct_citation_cells:origin="DBnary_citation_headword_"+pos
+     add(lang,ident,pos,"-",n,g,"-",surface,origin)
+   kept.append((sl,src,tl,tgt,pos,pos,"-"))
+   row={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(ss&ts),"source_documented_synsets":sorted(ss),"target_documented_synsets":sorted(ts),"direct_corroboration":record,"curated_context":"explicit directional DBnary sense coverage with attested complete nominal morphology; no inferred reverse mapping; UNREVIEWED","quality":"UNREVIEWED"}
+   evidence.append(row);direct_evidence.append(row);directional_counts[sl+"/"+pos]+=1
+  morph_stats["direct_bilingual_nominal_alignment"]={"maps":dict(direct_counts),"withheld":dict(direct_rejected),"source_pairs":len(direct_pairs),"directional_maps":dict(directional_counts),"directional_withheld":dict(directional_rejected)}
  # Context-dependent nominal transfer. Unlike whole-lemma alignment,
  # this admits several typed lexical readings for one source surface.
  # Every documented source synset must belong to a known nonhuman class
