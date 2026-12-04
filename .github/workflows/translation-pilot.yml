@@ -141,6 +141,12 @@ jobs:
           run-id: 47303376564
           github-token: ${{ github.token }}
           path: frozen
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage-b-iberian-research-evidence
+          run-id: 47318648419
+          github-token: ${{ github.token }}
+          path: prior-stage-b
       - name: Verify source blobs and compile identical research packs twice
         run: |
           set -euo pipefail
@@ -166,6 +172,11 @@ jobs:
         run: |
           set -euo pipefail
           python3 experiments/translation-engine/tools/evaluate_stage_b.py --historical frozen/human_review.csv --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/stage-b/evaluation.log
+      - name: Diagnose all before and after frozen abstentions
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/diagnosis
+          python3 experiments/translation-engine/tools/diagnose_frozen.py --before prior-stage-b/stage-b/native-results.csv --after evidence/stage-b/native-results.csv --before-pack prior-stage-b/pack --after-pack evidence/pack --cache "$RUNNER_TEMP/linguistic-source" --out evidence/diagnosis | tee evidence/diagnosis/audit.log
       - name: Preserve failed development assertions as a failed job
         if: steps.dev.outcome == 'failure'
         run: exit 1
