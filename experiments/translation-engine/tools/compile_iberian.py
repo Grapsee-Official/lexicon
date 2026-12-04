@@ -148,19 +148,28 @@ def main():
  # multiple surfaces). Unattested UniMorph cells are withheld.
  # Example discovered in an audit: concatenated "estamosestámos".
  requested_pt={lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="pt-BR" and pos.startswith("v")}|{"ir","querer","poder"}
- pt_finite,pt_finite_stats=portilex_finite((a.cache/"portilex-verbs",a.cache/"portilex-aux"),requested_pt)
- original=verb_forms["pt-BR"]
- pt_conflicts=[]
- for cell in sorted(set(original)|set(pt_finite)):
-  old=original.get(cell,set());br=pt_finite.get(cell,set())
-  if old==br:pt_finite_stats["agreeing_cells"]+=1
+
+ pt_general,pt_finite_stats=portilex_finite((a.cache/"portilex-verbs",),requested_pt)
+ pt_aux,pt_aux_stats=portilex_finite((a.cache/"portilex-aux",),requested_pt)
+ original=verb_forms["pt-BR"];pt_finite={};pt_conflicts=[]
+ for cell in sorted(set(original)|set(pt_general)|set(pt_aux)):
+  old=original.get(cell,set());general=pt_general.get(cell,set());aux=pt_aux.get(cell,set())
+  # Dedicated AUX paradigm is the more specific source for auxiliary
+  # lemmas; preserve every attested reading within that cell. Otherwise
+  # prefer cross-source agreement when available, not arbitrary ordering.
+  br=aux or general
+  common=br&old
+  chosen=common or br
+  if chosen:pt_finite[cell]=chosen
+  if old==general==aux or (not aux and old==general):pt_finite_stats["agreeing_cells"]+=1
   else:
-   reason="BR_attested_replaces_differing_cell" if old and br else "BR_attested_supplement" if br else "withhold_no_BR_attestation"
-   pt_conflicts.append({"cell":list(cell),"unimorph":sorted(old),"portilex":sorted(br),"decision":reason})
+   reason="dedicated_aux_source" if aux else "cross_source_agreement" if common else "BR_attested_replaces_differing_cell" if old and br else "BR_attested_supplement" if br else "withhold_no_BR_attestation"
+   pt_conflicts.append({"cell":list(cell),"unimorph":sorted(old),"portilex_verb":sorted(general),"portilex_aux":sorted(aux),"chosen":sorted(chosen),"decision":reason})
    pt_finite_stats[reason]+=1
- assert pt_finite.get(("estar","1","pl","present"))=={"estamos"}, "BR estar paradigm integrity"
+ assert pt_finite.get(("estar","1","pl","present"))=={"estamos"}, f"BR estar paradigm integrity: {pt_finite.get(('estar','1','pl','present'))!r}"
  verb_forms["pt-BR"]=pt_finite
  morph_stats["pt_BR_PortiLexicon_finite"]=pt_finite_stats
+ morph_stats["pt_BR_PortiLexicon_aux"]=pt_aux_stats
  # Historical source supplements missing *cells* only, never overrides a
  # currently attested form. No generated paradigm is masqueraded as data.
  historical,_,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"}|{"ir","querer","poder"},"es")
