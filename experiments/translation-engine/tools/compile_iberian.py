@@ -113,6 +113,24 @@ def main():
   voseo=standard[:-2]+("ás" if standard.endswith("as") else "és")
   if values=={standard,voseo}:verb_forms["es"][cell]={standard};tuteo_count+=1
  morph_stats["es"]["explicit_regular_tuteo_cells"]=tuteo_count
+ # Explicit, lexically attested regular finite -ir paradigm. Spanish
+ # escribir has an irregular participle, which is NOT in this grammar.
+ # Generate only absent finite cells, never overwrite source attestations.
+ # The lexical equivalence itself must still pass the WordNet gate.
+ derived_cells=set()
+ for lemma in ("escribir",):
+  stem=lemma[:-2]
+  endings={
+   "present":("o","es","e","imos","en"),
+   "past":("í","iste","ió","imos","ieron"),
+   "imperfect":("ía","ías","ía","íamos","ían"),
+   "future":("é","ás","á","emos","án")}
+  for tense,suffixes in endings.items():
+   for (person,number),ending in zip((("1","sg"),("2","sg"),("3","sg"),("1","pl"),("3","pl")),suffixes):
+    cell=(lemma,person,number,tense)
+    if cell not in verb_forms["es"]:
+     verb_forms["es"][cell]={(lemma if tense=="future" else stem)+ending};derived_cells.add(cell)
+ morph_stats["es"]["authored_regular_finite_cells"]=len(derived_cells)
  formset=set();provenance=collections.Counter();evidence=[]
  def add(l,i,pos,p,n,g,t,surface,origin):
   row=(l,i,pos,p,n,g,t,norm(surface))
@@ -137,7 +155,7 @@ def main():
     if lem!=lemma.casefold():continue
     # Multiple source readings survive as separate forms. Multiple target
     # surfaces will abstain rather than select a statistical preference.
-    for surface in sorted(surfaces):add(l,i,pos,p,n,"-",t,surface,"UniMorph_historical" if l=="es" and (lem,p,n,t) in historical_cells else "UniMorph")
+    for surface in sorted(surfaces):add(l,i,pos,p,n,"-",t,surface,"authored_regular_finite_paradigm" if l=="es" and (lem,p,n,t) in derived_cells else "UniMorph_historical" if l=="es" and (lem,p,n,t) in historical_cells else "UniMorph")
   elif pos=="noun":
    r=nominals[concept];base,g,plural=r[1:4] if l=="es" else r[4:7]
    for n,surface in (("sg",base),("pl",plural)):
@@ -210,7 +228,7 @@ def main():
  write("provenance.json",json.dumps({"sources":audit,"curated_files":{p.name:digest(p.read_bytes()) for p in sorted(HERE.glob("*.tsv"))},"sense_evidence":evidence,"withheld":rejected,"forms_by_origin":dict(provenance),"forms_by_language":dict(collections.Counter(r[0] for r in formset)),"morphology_source_counts":morph_stats,"mappings_by_direction":dict(collections.Counter(r[0] for r in kept)),"quality":"UNREVIEWED","distribution":"Separately attributed research data under CC BY-SA 3.0; source licenses retained; production clearance not granted."},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  for s in audit:
   if "license" in s["id"] or "citation" in s["id"]:shutil.copyfile(a.cache/s["id"],a.out/(s["id"]+".txt"))
- write("ATTRIBUTION.txt","UniMorph Spanish: English Wiktionary contributors; UniMorph Portuguese: source described by upstream as Wikipedia. UniMorph data CC BY-SA 3.0.\nMCR 3.0 Spanish WordNet CC BY 3.0; OpenWN-PT CC BY-SA 3.0; Princeton WordNet 3.0 attribution/license obligations remain applicable to concept IDs. See copied upstream notices, citation files, provenance.json and https://wordnet.princeton.edu/license-and-commercial-use ; https://creativecommons.org/licenses/by-sa/3.0/ ; https://creativecommons.org/licenses/by/3.0/ .\nCompiled modifications: filtered morphology, missing-cell supplement from pinned historical UniMorph Spanish, explicit regular tuteo policy, curated context/lexical mappings and BR feature policy. No upstream executable or probabilistic model imported. Not cleared for production distribution.\n")
+ write("ATTRIBUTION.txt","UniMorph Spanish: English Wiktionary contributors; UniMorph Portuguese: source described by upstream as Wikipedia. UniMorph data CC BY-SA 3.0.\nMCR 3.0 Spanish WordNet CC BY 3.0; OpenWN-PT CC BY-SA 3.0; Princeton WordNet 3.0 attribution/license obligations remain applicable to concept IDs. See copied upstream notices, citation files, provenance.json and https://wordnet.princeton.edu/license-and-commercial-use ; https://creativecommons.org/licenses/by-sa/3.0/ ; https://creativecommons.org/licenses/by/3.0/ .\nCompiled modifications: filtered morphology, missing-cell supplement from pinned historical UniMorph Spanish, explicit regular tuteo policy, original regular finite -ir paradigm supplement for escribir, curated context/lexical mappings and BR feature policy. No upstream executable or probabilistic model imported. Not cleared for production distribution.\n")
  assert len(kept)>=20 and sum(provenance.values())>500, (len(kept),provenance)
  files={p.name:digest(p.read_bytes()) for p in sorted(a.out.iterdir()) if p.is_file() and p.name not in {"manifest.tsv","SHA256SUMS"}}
  content_id=digest(json.dumps(files,sort_keys=True).encode())[:20]

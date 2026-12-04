@@ -132,3 +132,4 @@ pt_restaurant	es_restaurant	restaurante	restaurante	noun	noun	-	physical place; 
 pt_hotel	es_hotel	hotel	hotel	noun	noun	-	physical place; lexical evidence required
 pt_library	es_library	biblioteca	biblioteca	noun	noun	-	physical place; lexical evidence required
 pt_garden	es_garden	jardim	jardín	noun	noun	-	physical place; lexical evidence required
+pt_like	es_like	gostar	gustar	vp	vt	book,music,film,coffee,tea,bread,food,fruit,city,house,car,flower,language,story,word,song	first-person subject and de-complement; reverse experiencer reordering

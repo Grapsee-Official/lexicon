@@ -105,7 +105,7 @@ struct Match { const Form* form; std::size_t end; };
 std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 struct Transfer {std::string target;Pos source_pos,target_pos;std::set<std::string> objects;};
@@ -231,6 +231,27 @@ struct Engine::Impl {
   std::vector<std::pair<std::string,std::size_t>> starts{{"",begin}};
   for(auto a:analyze(l,ts,begin,end,Pos::Adverb,budget))starts.emplace_back(a.form->sense,a.end);
   for(auto& st:starts){
+   // Spanish gustar: experiencer is a dative clitic, not the grammatical
+   // subject. The overt theme controls the finite verb. Preserve both
+   // roles in the shared representation; no person or gender guessing.
+   if(l==Language::Spanish){
+    std::vector<std::pair<bool,std::size_t>> ng{{false,st.second}};
+    for(auto n:analyze(l,ts,st.second,end,Pos::Negation,budget))ng.emplace_back(true,n.end);
+    for(auto n:ng)for(auto cl:analyze(l,ts,n.second,end,Pos::Clitic,budget)){
+     auto k=cl.form->sense;if(k!="me"&&k!="us")continue;
+     for(auto v:analyze(l,ts,cl.end,end,Pos::VerbTransitive,budget)){
+      if(concept(v.form->sense)!="like"||v.form->features.person!=Person::Third)continue;
+      auto m=mapping(l,v.form->sense);if(!m)continue;
+      for(auto np:nominal(l,ts,v.end,end,budget,false)){
+       if(v.form->features.number!=np.np.source_features.number||!m->objects.count(concept(np.np.noun)))continue;
+       Clause c;c.experiencer_construction=true;c.subject=k=="me"?"i":"we";
+       c.subject_features.person=Person::First;c.subject_features.number=k=="me"?Number::Singular:Number::Plural;
+       c.predicate=v.form->sense;c.verb_features=v.form->features;c.negative=n.first;c.temporal=st.first;
+       c.has_object=true;c.object=np.np;add(c,Pos::VerbTransitive,np.end);
+      }
+     }
+    }
+   }
    std::vector<SubjectMatch> subjects;
    for(auto p:analyze(l,ts,st.second,end,Pos::Pronoun,budget)){
     Clause c;c.subject=p.form->sense;c.subject_features=p.form->features;c.temporal=st.first;subjects.push_back({c,p.end});
@@ -258,7 +279,9 @@ struct Engine::Impl {
       for(auto v:analyze(l,ts,cl.second,end,p,budget)){
        auto vf=v.form->features;if(vf.person!=sf.person||vf.number!=sf.number)continue;
        auto m=mapping(l,v.form->sense);if(!m||m->source_pos!=p)continue;
+       if(concept(v.form->sense)=="like"&&(l==Language::Spanish||sf.person!=Person::First||subject.c.nominal_subject))continue;
        Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;c.negative=n.first;c.clitic=cl.first;
+       if(concept(c.predicate)=="like"){if(!cl.first.empty())continue;c.experiencer_construction=true;}
        if(!cl.first.empty()){
         // Reflexive ambiguity is not silently resolved.
         if(p==Pos::VerbTransitive&&concept(c.predicate)=="see"&&sf.person!=Person::First)add(c,p,v.end);
@@ -374,6 +397,16 @@ struct Engine::Impl {
  }
  std::vector<std::string> generate_research(Language sl,Language tl,const Clause& c,Pos p) const{
   std::vector<std::string> words;Features sf=c.subject_features;
+  if(c.experiencer_construction&&tl==Language::Spanish){
+   if(!c.has_object||c.subject_features.person!=Person::First)abstain("unsupported_experiencer");
+   if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
+   words.push_back(one(tl,sf.number==Number::Singular?"me":"us",Pos::Clitic,{}).surface);
+   auto& vm=require_mapping(sl,c.predicate,p);Features vf=c.verb_features;vf.person=Person::Third;vf.number=c.object.source_features.number;
+   words.push_back(one(tl,vm.target,vm.target_pos,vf).surface);
+   auto np=realize_np(sl,tl,c.object,false);words.insert(words.end(),np.begin(),np.end());
+   if(!c.temporal.empty())words.push_back(one(tl,c.temporal,Pos::Adverb,{}).surface);
+   return words;
+  }
   if(c.nominal_subject){words=realize_np(sl,tl,c.subject_np,false,&sf);sf.person=Person::Third;}
   else{
    Features req;req.number=sf.number;req.gender=sf.gender;

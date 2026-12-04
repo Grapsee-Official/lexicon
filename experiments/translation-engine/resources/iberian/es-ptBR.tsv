@@ -132,3 +132,4 @@ es_restaurant	pt_restaurant	restaurante	restaurante	noun	noun	-	physical place; 
 es_hotel	pt_hotel	hotel	hotel	noun	noun	-	physical place; lexical evidence required
 es_library	pt_library	biblioteca	biblioteca	noun	noun	-	physical place; lexical evidence required
 es_garden	pt_garden	jardín	jardim	noun	noun	-	physical place; lexical evidence required
+es_like	pt_like	gustar	gostar	vt	vp	book,music,film,coffee,tea,bread,food,fruit,city,house,car,flower,language,story,word,song	first-person experiencer, overt theme; gustar grammatical subject is theme

@@ -29,6 +29,7 @@ struct Clause {
     Features complement_features;
     bool implicit_subject=false;
     bool has_location=false; NounPhrase location;
+    bool experiencer_construction=false;
 };
 struct Result {
     lexora_linguistic_status status=LEXORA_LINGUISTIC_ABSTAIN;
