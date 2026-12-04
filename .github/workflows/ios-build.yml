@@ -720,6 +720,7 @@ jobs:
           python experiments/phase1/test_transfer_diagnostics.py
           python experiments/phase1/bengali_unambiguous_transfer.py --fst "$RUNNER_TEMP/bn-fst" --upstream bengali-upstream --flores "$RUNNER_TEMP/flores200.tar.gz" --short "$RUNNER_TEMP/bn-en.zip" --out phase1-evidence/bengali-transfer | tee phase1-evidence/bengali-transfer/evaluation.log
           python experiments/phase1/audit_bengali_transfer_stages.py --traces phase1-evidence/bengali-transfer/stage-traces.jsonl --fst "$RUNNER_TEMP/bn-fst" --upstream bengali-upstream --out phase1-evidence/bengali-transfer
+          python experiments/phase1/bengali_pretranslated_candidate.py --traces phase1-evidence/bengali-transfer/stage-traces.jsonl --bilingual phase1-evidence/bengali-transfer/bilingual-details.jsonl --outputs phase1-evidence/bengali-transfer/outputs.csv --fst "$RUNNER_TEMP/bn-fst" --upstream bengali-upstream --out phase1-evidence/bengali-transfer/pretranslated
       - uses: actions/upload-artifact@v4
         if: always()
         with:
