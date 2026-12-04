@@ -96,7 +96,7 @@ cases=[
 ("es","pt-BR","Yo leo el gato.",None),
 ("es","pt-BR","Nosotros compramos el libro.",None), # PRS/PFV ambiguity
 ("pt-BR","es","Nós compramos o livro.",None),
-("es","pt-BR","Yo leo el libro. Ella duerme.",None),
+("es","pt-BR","Yo leo el libro. Ella duerme.","Eu leio o livro. Ela dorme."),
 ("es","pt-BR","Yo leo 5 libros.",None),
 ("pt-BR","es","Eu preciso de o livro.",None),
 # New development grammar families; independently authored, not selected from frozen rows.
@@ -413,6 +413,17 @@ cases=[
 ("pt-BR","es","Compraria o livro.",None),
 ("es","pt-BR","Yo pienso que trabaja.",None),
 ("pt-BR","es","Eu penso que trabalha.",None),
+# All-or-nothing passage translation, independent of the frozen corpus.
+("pt-BR","es","Eu leio o livro. Ela dorme.","Yo leo el libro. Ella duerme."),
+("es","pt-BR","¿Tú lees el libro? Ella trabaja.","Você lê o livro? Ela trabalha."),
+("pt-BR","es","Você lê o livro? Ela trabalha.","¿Tú lees el libro? Ella trabaja."),
+("es","pt-BR","Yo leo el libro. Ella trabaja. Nosotros dormimos ayer.","Eu leio o livro. Ela trabalha. Nós dormimos ontem."),
+("es","pt-BR","Yo leo el libro. Ella lee la ventana.",None),
+("pt-BR","es","Eu leio o livro. Ela lê a janela.",None),
+("es","pt-BR","Yo leo el libro. ella duerme.",None),
+("es","pt-BR","Yo leo el libro.Ella duerme.",None),
+("es","pt-BR","Yo leo el libro... Ella duerme.",None),
+("es","pt-BR","Yo leo el libro. Ella duerme. Yo trabajo. Ella lee el libro. Yo duermo.",None),
 ]
 results=[]
 for sl,tl,src,expect in cases:

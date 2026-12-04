@@ -124,7 +124,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,std::string> copular,noun_classes;
  std::set<std::pair<Language,std::string>> subjunctive_matrix,imperative_homographs;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -198,6 +198,13 @@ struct Engine::Impl {
      while(std::getline(in,x,',')){if(!valid.count(x)||!vals.insert(x).second)throw std::runtime_error("invalid_argument_class_value");}
      if(vals.empty()||!argument_classes.emplace(key,std::move(vals)).second)throw std::runtime_error("duplicate_class_frame");
     });
+   }
+   if(std::filesystem::exists(root/"passage-segmentation.tsv")){
+    std::size_t count=0;read_rows(root/"passage-segmentation.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="atomic_terminal_boundaries"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_passage_segmentation_resource");
+    });
+    if(count!=1)throw std::runtime_error("missing_passage_segmentation_contract");
+    passage_support=true;
    }
    if(std::filesystem::exists(root/"nominal-modifiers.tsv")){
     std::size_t count=0;read_rows(root/"nominal-modifiers.tsv",[&](const auto& r){
@@ -873,6 +880,54 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
   }
   r.tokens=tokenize(input,impl_->extended,impl_->reflexive_support&&sl==Language::BrazilianPortuguese);r.ambiguous_tokens=0;r.stages.push_back("strict_utf8_nfc_casefold_original_byte_offsets");
   auto& ts=r.tokens;std::size_t begin=0,end=ts.size(),budget=0;std::string punct=".";
+  // Atomic multi-sentence composition. Preserve source byte offsets and
+  // punctuation, do not infer cross-sentence referents or translate
+  // fragments. Every component must independently produce a candidate.
+  if(impl_->passage_support){
+   std::vector<std::pair<std::size_t,std::size_t>> spans;
+   std::size_t first=0;
+   for(std::size_t i=0;i+1<ts.size();++i){
+    if(ts[i].surface!="."&&ts[i].surface!="?"&&ts[i].surface!="!")continue;
+    auto b=ts[i+1].begin;
+    if(b<=ts[i].end)abstain("multiple_sentences_or_internal_punctuation");
+    auto next_surface=u::utf8_to_utf32(ts[i+1].surface);
+    // Accept only an explicit capital or opening Spanish question/exclamation.
+    // Abbreviations and punctuation runs cannot silently become boundaries.
+    if(next_surface.empty()||!(utf8proc_category(static_cast<int>(next_surface.front()))==UTF8PROC_CATEGORY_LU||ts[i+1].surface=="¿"||ts[i+1].surface=="¡"))
+     abstain("multiple_sentences_or_internal_punctuation");
+    spans.emplace_back(ts[first].begin,ts[i].end);
+    first=i+1;
+   }
+   if(!spans.empty()){
+    spans.emplace_back(ts[first].begin,ts.back().end);
+    if(spans.size()>4)abstain("passage_sentence_budget");
+    Result combined;combined.resource_id=r.resource_id;
+    combined.tokens=r.tokens;
+    combined.representation_json="{\"sentences\":[";
+    for(auto span:spans){
+     auto part=translate(source,target,input.substr(span.first,span.second-span.first));
+     if(part.status!=LEXORA_LINGUISTIC_CANDIDATE){
+      ++r.rejected_branches["passage_component:"+part.reason];
+      abstain("multiple_sentences_or_internal_punctuation");
+     }
+     if(!combined.text.empty()){combined.text+=" ";combined.representation_json+=",";}
+     combined.text+=part.text;
+     combined.representation_json+=part.representation_json;
+     combined.lexical_tokens+=part.lexical_tokens;
+     combined.recognized_tokens+=part.recognized_tokens;
+     combined.morphology_tokens+=part.morphology_tokens;
+     combined.ambiguous_tokens+=part.ambiguous_tokens;
+     combined.resolved_ambiguous_tokens+=part.resolved_ambiguous_tokens;
+     combined.parse_count+=part.parse_count;
+     for(const auto& kv:part.rejected_branches)combined.rejected_branches[kv.first]+=kv.second;
+    }
+    combined.representation_json+="]}";
+    if(combined.text.size()>max_input)abstain("output_integrity");
+    combined.stages={"strict_utf8_nfc_casefold_original_byte_offsets","atomic_sentence_segmentation","independent_complete_sentence_transfer","reconstruction_and_structural_output_validation"};
+    combined.status=LEXORA_LINGUISTIC_CANDIDATE;combined.reason="research_pack_unreviewed_candidate";
+    return combined;
+   }
+  }
   bool opening=ts[0].surface=="¿"||ts[0].surface=="¡";if(opening){if(sl!=Language::Spanish)abstain("unexpected_opening_punctuation");begin++;}
   if(end>begin&&(ts[end-1].surface=="."||ts[end-1].surface=="?"||ts[end-1].surface=="!")){punct=ts[end-1].surface;--end;}
   if(opening&&((ts[0].surface=="¿"&&punct!="?")||(ts[0].surface=="¡"&&punct!="!")))abstain("unmatched_punctuation");

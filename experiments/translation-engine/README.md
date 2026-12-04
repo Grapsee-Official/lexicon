@@ -96,3 +96,7 @@ The resource compiler retains a separate active-surface imperative homograph ind
 ### Directional lexical sense coverage
 
 The compiler admits additional attested noun paradigms only when a unique target lemma covers every documented source synset and both sense sets belong to the same Princeton lexical file. This is a directional rule, not an inferred reverse mapping. Existing lexical IDs are reused; partial intersections, multiple covering targets, unknown categories and person/group terms are withheld. Abstract nouns do not acquire physical argument-frame permissions. Selector assertions use synthetic sense sets independent of frozen evaluation data. WordNet completeness and equivalence remain unverified by independent bilingual reviewers.
+
+### Atomic sentence segmentation
+
+For research packs with the explicit passage contract, up to four independent sentences under the existing total input/token limit can be translated together. A terminal boundary requires whitespace and a capitalized or Spanish opening-punctuation next sentence. All constituent sentences must independently translate, otherwise no output is returned. Abbreviation-like boundaries, punctuation runs and lowercase boundary continuations abstain. Cross-sentence coreference is not inferred. The earlier single-sentence-only negative fixture is intentionally now a supported positive, with malformed and partially unsupported passages retained as negatives. Legacy packs preserve their original behavior.

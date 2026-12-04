@@ -765,6 +765,7 @@ def main():
  assert len(formset)<100000, "runtime form budget"
  # Data content remains deterministic, sorted, no timestamps.
  def write(name,data): (a.out/name).write_text(data,encoding="utf-8",newline="\n")
+ write("passage-segmentation.tsv","atomic_terminal_boundaries\t1\n")
  write("nominal-modifiers.tsv","possessive_de\t1\n")
  write("nominal-coordination.tsv","explicit_binary_and\t1\n")
  # Audit excluded imperative homographs, including lemmas not loaded
