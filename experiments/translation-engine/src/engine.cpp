@@ -79,9 +79,10 @@ Features features(const std::vector<std::string>& r){
  return {enum_field<Person>(r[3],{{"-",Person::None},{"1",Person::First},{"2",Person::Second},{"3",Person::Third}}),
  enum_field<Number>(r[4],{{"-",Number::None},{"sg",Number::Singular},{"pl",Number::Plural}}),
  enum_field<Gender>(r[5],{{"-",Gender::None},{"m",Gender::Masculine},{"f",Gender::Feminine}}),
- enum_field<Tense>(r[6],{{"-",Tense::None},{"present",Tense::Present},{"past",Tense::Past},{"future",Tense::Future}})};
+ enum_field<Tense>(r[6],{{"-",Tense::None},{"present",Tense::Present},{"past",Tense::Past},{"future",Tense::Future},{"imperfect",Tense::Imperfect}})};
 }
-bool is_verb(Pos p){return p==Pos::VerbTransitive||p==Pos::VerbIntransitive;}
+Pos parse_pos(const std::string& s){return enum_field<Pos>(s,{{"pron",Pos::Pronoun},{"det",Pos::Determiner},{"noun",Pos::Noun},{"vt",Pos::VerbTransitive},{"vi",Pos::VerbIntransitive},{"adj",Pos::Adjective},{"neg",Pos::Negation},{"vc",Pos::VerbCopular},{"vp",Pos::VerbPrepositional},{"adv",Pos::Adverb},{"clitic",Pos::Clitic},{"prep",Pos::Preposition},{"conj",Pos::Conjunction}});}
+bool is_verb(Pos p){return p==Pos::VerbTransitive||p==Pos::VerbIntransitive||p==Pos::VerbCopular||p==Pos::VerbPrepositional;}
 bool agrees(Gender a,Gender b){return a==Gender::None||b==Gender::None||a==b;}
 bool agrees(Number a,Number b){return a==Number::None||b==Number::None||a==b;}
 bool matches(const Features& a,const Features& b){
@@ -101,23 +102,39 @@ std::string clause_json(const Clause& c){
 }
 std::string capitalize(std::string s){auto cps=u::utf8_to_utf32(s);if(!cps.empty())cps[0]=static_cast<char32_t>(utf8proc_toupper(static_cast<int>(cps[0])));return u::utf32_to_utf8(cps);}
 struct Match { const Form* form; std::size_t end; };
+std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+"}";}
+std::string extended_json(const Clause& c,Pos p){
+ auto j=clause_json(c);j.pop_back();
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+"}";
+}
+std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
+struct Transfer {std::string target;Pos source_pos,target_pos;std::set<std::string> objects;};
+struct NPMatch {NounPhrase np;std::size_t end;};
+struct SubjectMatch {Clause c;std::size_t end;};
 }
 struct Engine::Impl {
  std::string id;
+ bool research=false;
+ std::map<std::pair<Language,std::string>,Transfer> transfers;
+ std::map<std::pair<Language,std::string>,std::string> copular;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
   auto root=std::filesystem::path(dir);std::map<std::string,std::string> manifest;
   read_rows(root/"manifest.tsv",[&](const auto& r){if(r.size()!=2||r[0].empty()||r[1].empty()||!manifest.emplace(r[0],r[1]).second)throw std::runtime_error("invalid_manifest");});
-  const std::set<std::string> keys={"format","resource_id","scope","languages","provenance","license","algorithm"};
+  std::set<std::string> keys={"format","resource_id","scope","languages","provenance","license","algorithm"};
+  research=manifest["format"]=="2";
+  if(research)keys.insert({"forms_count","es_mapping_count","pt_mapping_count"});
   if(manifest.size()!=keys.size())throw std::runtime_error("manifest_fields");
   for(const auto& key:keys)if(!manifest.count(key))throw std::runtime_error("manifest_field_missing");
-  if(manifest["format"]!="1"||manifest["scope"]!="development-fixture"||manifest["languages"]!="es,pt-BR"||manifest["algorithm"]!="explicit-unweighted-forms-v1")throw std::runtime_error("unsupported_resource_contract");
+  if(manifest["languages"]!="es,pt-BR"||
+     (!research&&(manifest["format"]!="1"||manifest["scope"]!="development-fixture"||manifest["algorithm"]!="explicit-unweighted-forms-v1"))||
+     (research&&(manifest["scope"]!="research-linguistic-data"||manifest["algorithm"]!="explicit-unweighted-forms-v2"||manifest["provenance"]!="provenance.json")))throw std::runtime_error("unsupported_resource_contract");
   id=manifest["resource_id"];std::set<std::string> duplicates;std::set<Language> languages;
   read_rows(root/"forms.tsv",[&](const auto& r){
    if(r.size()!=8||r[1].empty()||r[1].size()>128||forms.size()>=max_forms)throw std::runtime_error("invalid_form_row");
    if(!std::all_of(r[1].begin(),r[1].end(),[](unsigned char c){return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_';}))throw std::runtime_error("invalid_sense_id");
-   auto l=language(r[0]);auto pos=enum_field<Pos>(r[2],{{"pron",Pos::Pronoun},{"det",Pos::Determiner},{"noun",Pos::Noun},{"vt",Pos::VerbTransitive},{"vi",Pos::VerbIntransitive},{"adj",Pos::Adjective},{"neg",Pos::Negation}});
+   auto l=language(r[0]);auto pos=parse_pos(r[2]);
    auto f=features(r);
    if(is_verb(pos)&&(f.person==Person::None||f.number==Number::None||f.tense==Tense::None))throw std::runtime_error("verb_features_missing");
    if(pos==Pos::Pronoun&&(f.person==Person::None||f.number==Number::None))throw std::runtime_error("pronoun_features_missing");
@@ -129,6 +146,29 @@ struct Engine::Impl {
    auto i=forms.size();forms.push_back({l,r[1],pos,f,r[7],words});analysis[{l,words.front()}].push_back(i);generation[{l,r[1]}].push_back(i);languages.insert(l);
   });
   if(languages.size()!=2||forms.empty())throw std::runtime_error("missing_language_forms");
+  if(research){
+   if(manifest["forms_count"]!=std::to_string(forms.size()))throw std::runtime_error("form_count_mismatch");
+   auto has=[&](Language l,const std::string& sense,Pos p){
+    auto it=generation.find({l,sense});if(it==generation.end())return false;
+    return std::any_of(it->second.begin(),it->second.end(),[&](auto i){return forms[i].pos==p;});
+   };
+   for(auto l:{Language::Spanish,Language::BrazilianPortuguese}){
+    std::size_t count=0;auto tl=l==Language::Spanish?Language::BrazilianPortuguese:Language::Spanish;
+    read_rows(root/(l==Language::Spanish?"es-ptBR.tsv":"ptBR-es.tsv"),[&](const auto& r){
+     if(r.size()!=7||language(r[0])!=l||language(r[2])!=tl)throw std::runtime_error("invalid_directional_row");
+     auto sp=parse_pos(r[4]),tp=parse_pos(r[5]);if(!has(l,r[1],sp)||!has(tl,r[3],tp))throw std::runtime_error("mapping_form_missing");
+     Transfer tr{r[3],sp,tp,{}};
+     if(r[6]!="-"){std::istringstream in(r[6]);std::string x;while(std::getline(in,x,',')){if(x.empty()||!tr.objects.insert(x).second)throw std::runtime_error("invalid_object_constraint");}}
+     if((sp==Pos::VerbTransitive||sp==Pos::VerbPrepositional)&&tr.objects.empty())throw std::runtime_error("missing_argument_frame");
+     if(!transfers.emplace(std::make_pair(l,r[1]),std::move(tr)).second)throw std::runtime_error("duplicate_transfer");
+     ++count;
+    });
+    if(!count||manifest[l==Language::Spanish?"es_mapping_count":"pt_mapping_count"]!=std::to_string(count))throw std::runtime_error("mapping_count_mismatch");
+   }
+   read_rows(root/"copular.tsv",[&](const auto& r){
+    if(r.size()!=3||(r[2]!="both"&&r[2]!="identity"&&r[2]!="state")||!has(language(r[0]),r[1],Pos::Adjective)||!copular.emplace(std::make_pair(language(r[0]),r[1]),r[2]).second)throw std::runtime_error("invalid_copular_constraint");
+   });
+  }
  }
  std::vector<Match> analyze(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,Pos pos,std::size_t& budget) const{
   std::vector<Match> v;if(i>=end)return v;
@@ -142,8 +182,176 @@ struct Engine::Impl {
  std::vector<const Form*> realize(Language l,const std::string& sense,Pos p,Features f) const{
   std::vector<const Form*> v;auto it=generation.find({l,sense});if(it!=generation.end())for(auto k:it->second){auto& x=forms[k];if(x.pos==p&&matches(x.features,f))v.push_back(&x);}return v;
  }
+ const Transfer* mapping(Language l,const std::string& sense) const {
+  auto it=transfers.find({l,sense});return it==transfers.end()?nullptr:&it->second;
+ }
+ const Transfer& require_mapping(Language l,const std::string& sense,Pos p) const {
+  auto m=mapping(l,sense);if(!m||m->source_pos!=p)abstain("missing_directional_mapping");return *m;
+ }
  const Form& one(Language l,const std::string& sense,Pos p,Features f) const{
-  auto v=realize(l,sense,p,f);if(v.empty())abstain("missing_target_form");if(v.size()!=1)abstain("ambiguous_target_form");return *v.front();
+  auto v=realize(l,sense,p,f);if(v.empty())abstain("missing_target_form");
+  // Several analyses with identical emitted surface do not introduce a
+  // lexical preference. Callers still supply person/number constraints.
+  for(auto* x:v)if(x->surface!=v.front()->surface)abstain("ambiguous_target_form");
+  return *v.front();
+ }
+
+ std::vector<NPMatch> nominal(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,bool bare) const{
+  std::vector<NPMatch> out;
+  std::vector<std::pair<std::string,std::pair<Features,std::size_t>>> starts;
+  if(bare)starts.push_back({"",{{},i}});
+  for(auto d:analyze(l,ts,i,end,Pos::Determiner,budget))starts.push_back({d.form->sense,{d.form->features,d.end}});
+  const std::set<std::string> mass={"milk","water","coffee","tea","juice","wine","bread","food","meat","rice","cheese","money","music","help"};
+  for(auto& d:starts)for(auto n:analyze(l,ts,d.second.second,end,Pos::Noun,budget)){
+   auto f=n.form->features;
+   if(!agrees(f.gender,d.second.first.gender)||!agrees(f.number,d.second.first.number))continue;
+   if(d.first.empty()&&f.number==Number::Singular&&!mass.count(concept(n.form->sense)))continue;
+   if(!mapping(l,n.form->sense))continue;
+   NounPhrase np{n.form->sense,d.first,"",f};out.push_back({np,n.end});
+   for(auto a:analyze(l,ts,n.end,end,Pos::Adjective,budget)){
+    if(!agrees(a.form->features.gender,f.gender)||!agrees(a.form->features.number,f.number)||!mapping(l,a.form->sense))continue;
+    np.adjective=a.form->sense;out.push_back({np,a.end});
+   }
+  }
+  return out;
+ }
+ std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question) const{
+  std::map<std::string,std::pair<Clause,Pos>> parses;
+  auto add=[&](Clause c,Pos pos,std::size_t stop){
+   auto store=[&](Clause x){
+    if(x.temporal=="yesterday"&&x.verb_features.tense!=Tense::Past&&x.verb_features.tense!=Tense::Imperfect)return;
+    if(x.temporal=="tomorrow"&&x.verb_features.tense!=Tense::Future)return;
+    if(x.temporal=="now"&&x.verb_features.tense!=Tense::Present)return;
+    x.question=question;parses.emplace(extended_json(x,pos),std::make_pair(x,pos));
+    if(parses.size()>128)abstain("parse_budget");
+   };
+   if(stop==end)store(c);
+   else if(c.temporal.empty())for(auto adv:analyze(l,ts,stop,end,Pos::Adverb,budget))if(adv.end==end){c.temporal=adv.form->sense;store(c);}
+  };
+  std::vector<std::pair<std::string,std::size_t>> starts{{"",begin}};
+  for(auto a:analyze(l,ts,begin,end,Pos::Adverb,budget))starts.emplace_back(a.form->sense,a.end);
+  for(auto& st:starts){
+   std::vector<SubjectMatch> subjects;
+   for(auto p:analyze(l,ts,st.second,end,Pos::Pronoun,budget)){
+    Clause c;c.subject=p.form->sense;c.subject_features=p.form->features;c.temporal=st.first;subjects.push_back({c,p.end});
+   }
+   for(auto& np:nominal(l,ts,st.second,end,budget,false)){
+    Clause c;c.nominal_subject=true;c.subject_np=np.np;c.subject_features=np.np.source_features;c.subject_features.person=Person::Third;c.temporal=st.first;subjects.push_back({c,np.end});
+   }
+   // Spanish pro-drop for first-person only; no invented third-person
+   // gender or subject. Keep omission in output if target permits it.
+   if(l==Language::Spanish){
+    for(auto n:{Number::Singular,Number::Plural}){
+     Clause c;c.subject=n==Number::Singular?"i":"we";c.subject_features.person=Person::First;c.subject_features.number=n;c.implicit_subject=true;c.temporal=st.first;subjects.push_back({c,st.second});
+    }
+   }
+   for(auto& subject:subjects){
+    auto sf=subject.c.subject_features;
+    std::vector<std::pair<bool,std::size_t>> neg{{false,subject.end}};
+    for(auto x:analyze(l,ts,subject.end,end,Pos::Negation,budget))neg.emplace_back(true,x.end);
+    for(auto& n:neg){
+     // A constrained first-person clitic is permitted only with the
+     // explicitly listed transitive perception verb; no antecedent guessing.
+     std::vector<std::pair<std::string,std::size_t>> cls{{"",n.second}};
+     for(auto x:analyze(l,ts,n.second,end,Pos::Clitic,budget))cls.emplace_back(x.form->sense,x.end);
+     for(auto& cl:cls)for(auto p:{Pos::VerbTransitive,Pos::VerbIntransitive,Pos::VerbCopular,Pos::VerbPrepositional})
+      for(auto v:analyze(l,ts,cl.second,end,p,budget)){
+       auto vf=v.form->features;if(vf.person!=sf.person||vf.number!=sf.number)continue;
+       auto m=mapping(l,v.form->sense);if(!m||m->source_pos!=p)continue;
+       Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;c.negative=n.first;c.clitic=cl.first;
+       if(!cl.first.empty()){
+        // Reflexive ambiguity is not silently resolved.
+        if(p==Pos::VerbTransitive&&concept(c.predicate)=="see"&&sf.person!=Person::First)add(c,p,v.end);
+        continue;
+       }
+       if(p==Pos::VerbIntransitive){add(c,p,v.end);continue;}
+       if(p==Pos::VerbCopular){
+        for(auto a:analyze(l,ts,v.end,end,Pos::Adjective,budget)){
+         auto af=a.form->features;auto it=copular.find({l,a.form->sense});
+         if(it==copular.end()||!mapping(l,a.form->sense)||!agrees(af.gender,sf.gender)||!agrees(af.number,sf.number))continue;
+         if((it->second=="state"&&concept(c.predicate)!="be_state")||(it->second=="identity"&&concept(c.predicate)!="be_identity"))continue;
+         c.complement_adjective=a.form->sense;c.complement_features=af;add(c,p,a.end);
+        }
+        continue;
+       }
+       // Brazilian precisar de uses an overt preposition or its definite
+       // contractions. Do not generalize this to unrelated prepositions.
+       std::vector<std::pair<std::string,std::size_t>> objects{{"",v.end}};
+       if(p==Pos::VerbPrepositional){
+        objects.clear();
+        for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget)){
+         auto k=pr.form->sense;
+         if(k=="de"||k=="de_m"||k=="de_f"||k=="de_mp"||k=="de_fp")objects.emplace_back(k,pr.end);
+        }
+       }
+       for(auto& obj:objects){
+        auto contraction=obj.first!=""&&obj.first!="de";
+        auto candidates=nominal(l,ts,obj.second,end,budget,true);
+        if(contraction){
+         // Bare morphology is required after a fused article. Build the
+         // explicit NP from the remaining noun and optional adjective.
+         candidates.clear();
+         for(auto nm:analyze(l,ts,obj.second,end,Pos::Noun,budget)){
+          auto f=nm.form->features;bool pl=obj.first=="de_mp"||obj.first=="de_fp",fem=obj.first=="de_f"||obj.first=="de_fp";
+          if(f.number!=(pl?Number::Plural:Number::Singular)||f.gender!=(fem?Gender::Feminine:Gender::Masculine)||!mapping(l,nm.form->sense))continue;
+          NounPhrase np{nm.form->sense,"def","",f};candidates.push_back({np,nm.end});
+          for(auto a:analyze(l,ts,nm.end,end,Pos::Adjective,budget))if(mapping(l,a.form->sense)&&agrees(a.form->features.gender,f.gender)&&agrees(a.form->features.number,f.number)){np.adjective=a.form->sense;candidates.push_back({np,a.end});}
+         }
+        }else if(p==Pos::VerbPrepositional){
+         // "de o" is not an admitted Brazilian surface; "de um" is.
+         candidates.erase(std::remove_if(candidates.begin(),candidates.end(),[](const auto& np){return np.np.determiner=="def";}),candidates.end());
+        }
+        for(auto& np:candidates){
+         if(!m->objects.count(concept(np.np.noun)))continue;
+         c.has_object=true;c.object=np.np;add(c,p,np.end);
+        }
+       }
+      }
+    }
+   }
+  }
+  return parses;
+ }
+ std::vector<std::string> realize_np(Language sl,Language tl,const NounPhrase& np,bool prep,Features* features_out=nullptr) const{
+  auto& nounmap=require_mapping(sl,np.noun,Pos::Noun);Features nf;nf.number=np.source_features.number;
+  auto& noun=one(tl,nounmap.target,nounmap.target_pos,nf);
+  Features af;af.number=noun.features.number;af.gender=noun.features.gender;
+  if(features_out)*features_out=af;
+  std::vector<std::string> out;
+  if(prep){
+   if(tl!=Language::BrazilianPortuguese)abstain("unsupported_target_preposition");
+   if(np.determiner=="def"){
+    auto k=af.number==Number::Plural?(af.gender==Gender::Feminine?"de_fp":"de_mp"):(af.gender==Gender::Feminine?"de_f":"de_m");
+    out.push_back(one(tl,k,Pos::Preposition,{}).surface);
+   }else out.push_back(one(tl,"de",Pos::Preposition,{}).surface);
+  }
+  if(!np.determiner.empty()&&!(prep&&np.determiner=="def"))out.push_back(one(tl,np.determiner,Pos::Determiner,af).surface);
+  out.push_back(noun.surface);
+  if(!np.adjective.empty()){auto& m=require_mapping(sl,np.adjective,Pos::Adjective);out.push_back(one(tl,m.target,m.target_pos,af).surface);}
+  return out;
+ }
+ std::vector<std::string> generate_research(Language sl,Language tl,const Clause& c,Pos p) const{
+  std::vector<std::string> words;Features sf=c.subject_features;
+  if(c.nominal_subject){words=realize_np(sl,tl,c.subject_np,false,&sf);sf.person=Person::Third;}
+  else{
+   Features req;req.number=sf.number;req.gender=sf.gender;
+   auto& pron=one(tl,c.subject,Pos::Pronoun,req);sf=pron.features;
+   // Explicit pronoun insertion for first-person Spanish pro-drop is
+   // a grammatical realization, not a gender or register inference.
+   words.push_back(pron.surface);
+  }
+  if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
+  if(!c.clitic.empty())words.push_back(one(tl,c.clitic,Pos::Clitic,{}).surface);
+  auto& vm=require_mapping(sl,c.predicate,p);Features vf=c.verb_features;vf.person=sf.person;vf.number=sf.number;
+  words.push_back(one(tl,vm.target,vm.target_pos,vf).surface);
+  if(c.has_object){auto np=realize_np(sl,tl,c.object,vm.target_pos==Pos::VerbPrepositional);words.insert(words.end(),np.begin(),np.end());}
+  if(!c.complement_adjective.empty()){
+   auto& m=require_mapping(sl,c.complement_adjective,Pos::Adjective);Features af=c.complement_features;
+   if(sf.gender!=Gender::None)af.gender=sf.gender;
+   af.number=sf.number;words.push_back(one(tl,m.target,m.target_pos,af).surface);
+  }
+  if(!c.temporal.empty())words.push_back(one(tl,c.temporal,Pos::Adverb,{}).surface);
+  return words;
  }
 };
 Engine::Engine(const std::string& d):impl_(std::make_unique<Impl>(d)){}
@@ -152,7 +360,23 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
  Result r;r.resource_id=impl_->id;
  try{
   auto sl=language(source),tl=language(target);if(sl==tl)invalid("same_language");
-  r.tokens=tokenize(input);r.stages.push_back("strict_utf8_nfc_casefold_original_byte_offsets");
+  if(input.size()<=max_input){
+   std::vector<Token> lexical;
+   for(std::size_t i=0;i<input.size();){
+    auto b=i;auto c=next(input,i);if(!letter(c))continue;
+    while(i<input.size()){auto j=i;auto d=next(input,j);if(!letter(d)&&!mark(d))break;i=j;}
+    auto raw=input.substr(b,i-b);lexical.push_back({u::normalize_nfc(raw),u::casefold(raw),b,i});
+   }
+   r.lexical_tokens=lexical.size();
+   // For unsupported punctuation count only single-word analyses. Never
+   // synthesize adjacency across punctuation for diagnostic MWE coverage.
+   std::size_t count_budget=0;
+   for(std::size_t i=0;i<lexical.size();++i){
+    std::size_t hits=0;for(auto p:{Pos::Pronoun,Pos::Determiner,Pos::Noun,Pos::VerbTransitive,Pos::VerbIntransitive,Pos::Adjective,Pos::Negation,Pos::VerbCopular,Pos::VerbPrepositional,Pos::Adverb,Pos::Clitic,Pos::Preposition,Pos::Conjunction})hits+=impl_->analyze(sl,lexical,i,i+1,p,count_budget).size();
+    if(hits){++r.recognized_tokens;++r.morphology_tokens;}if(hits>1)++r.ambiguous_tokens;
+   }
+  }
+  r.tokens=tokenize(input);r.ambiguous_tokens=0;r.stages.push_back("strict_utf8_nfc_casefold_original_byte_offsets");
   auto& ts=r.tokens;std::size_t begin=0,end=ts.size(),budget=0;std::string punct=".";
   bool opening=ts[0].surface=="¿"||ts[0].surface=="¡";if(opening){if(sl!=Language::Spanish)abstain("unexpected_opening_punctuation");begin++;}
   if(end>begin&&(ts[end-1].surface=="."||ts[end-1].surface=="?"||ts[end-1].surface=="!")){punct=ts[end-1].surface;--end;}
@@ -160,13 +384,58 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
   if(begin==end)invalid("empty_sentence");
   for(std::size_t i=begin;i<end;++i){if(!letter(static_cast<int>(u::utf8_to_utf32(ts[i].key).front())))abstain("multiple_sentences_or_internal_punctuation");}
   std::set<std::size_t> recognized;
-  for(std::size_t i=begin;i<end;++i)for(auto p:{Pos::Pronoun,Pos::Determiner,Pos::Noun,Pos::VerbTransitive,Pos::VerbIntransitive,Pos::Adjective,Pos::Negation})
-   for(auto m:impl_->analyze(sl,ts,i,end,p,budget))for(auto j=i;j<m.end;++j)recognized.insert(j);
+  r.lexical_tokens=end-begin;
+  for(std::size_t i=begin;i<end;++i){
+   std::size_t readings=0;
+   for(auto p:{Pos::Pronoun,Pos::Determiner,Pos::Noun,Pos::VerbTransitive,Pos::VerbIntransitive,Pos::Adjective,Pos::Negation,Pos::VerbCopular,Pos::VerbPrepositional,Pos::Adverb,Pos::Clitic,Pos::Preposition,Pos::Conjunction})
+    for(auto m:impl_->analyze(sl,ts,i,end,p,budget)){++readings;for(auto j=i;j<m.end;++j)recognized.insert(j);}
+   if(readings>1)++r.ambiguous_tokens;
+  }
+  r.recognized_tokens=recognized.size();r.morphology_tokens=recognized.size();
   if(recognized.size()!=end-begin){
    for(std::size_t i=begin;i<end;++i)if(!recognized.count(i))r.unknown_tokens.push_back(i);
    abstain("unknown_lexical_form");
   }
   r.stages.push_back("lexical_lattice_including_multiword_forms");
+  if(impl_->research){
+   // One basic finite subordinate clause, or two coordinated finite
+   // clauses. Both sides must independently resolve without guessing.
+   std::vector<std::pair<std::size_t,std::string>> joins;
+   for(std::size_t i=begin+1;i+1<end;++i)for(auto c:impl_->analyze(sl,ts,i,end,Pos::Conjunction,budget))if(c.end==i+1)joins.emplace_back(i,c.form->sense);
+   std::vector<std::pair<Clause,Pos>> clauses;std::string connector;
+   auto parse_one=[&](std::size_t a,std::size_t b){
+    auto parses=impl_->parse_research(sl,ts,a,b,budget,punct=="?");
+    r.parse_count+=parses.size();
+    if(parses.empty())abstain("unsupported_clause_or_argument_frame");
+    if(parses.size()!=1){for(auto& kv:parses){if(r.alternatives.size()==8)break;r.alternatives.push_back(kv.first);}abstain("unresolved_source_ambiguity");}
+    clauses.push_back(parses.begin()->second);
+   };
+   if(joins.empty())parse_one(begin,end);
+   else if(joins.size()==1&&punct!="?"){connector=joins[0].second;parse_one(begin,joins[0].first);parse_one(joins[0].first+1,end);}
+   else abstain("unsupported_clause_linkage");
+   r.resolved_ambiguous_tokens=r.ambiguous_tokens;
+   r.stages.push_back("contextual_constraints_subject_verb_argument_and_nominal_agreement");
+   if(clauses.size()==1)r.representation_json=extended_json(clauses[0].first,clauses[0].second);
+   else r.representation_json="{\"connector\":"+quote(connector)+",\"clauses\":["+extended_json(clauses[0].first,clauses[0].second)+","+extended_json(clauses[1].first,clauses[1].second)+"]}";
+   r.stages.push_back("typed_clause_representation");
+   std::vector<std::string> words;
+   for(std::size_t i=0;i<clauses.size();++i){
+    auto w=impl_->generate_research(sl,tl,clauses[i].first,clauses[i].second);
+    if(i){auto conjunction=impl_->one(tl,connector,Pos::Conjunction,{}).surface;
+     // Before initial i/hi sound Spanish y changes to e; Portuguese e
+     // is unchanged. Restrict to unambiguous written initial i.
+     if(tl==Language::Spanish&&connector=="and"&&!w.empty()&&w[0].rfind("i",0)==0)conjunction="e";
+     words.push_back(conjunction);
+    }
+    words.insert(words.end(),w.begin(),w.end());
+   }
+   r.stages.push_back("directional_lexical_transfer_and_target_morphology");
+   std::string output;for(auto& w:words){if(!output.empty())output+=' ';output+=w;}
+   output=capitalize(output);if(tl==Language::Spanish){if(punct=="?")output="¿"+output;else if(punct=="!")output="¡"+output;}output+=punct;
+   if(output.size()>max_input||tokenize(output).empty())abstain("output_integrity");
+   r.stages.push_back("reconstruction_and_structural_output_validation");
+   r.status=LEXORA_LINGUISTIC_CANDIDATE;r.reason="research_pack_unreviewed_candidate";r.text=std::move(output);return r;
+  }
   std::map<std::string,std::pair<Clause,Pos>> parses;
   for(auto sm:impl_->analyze(sl,ts,begin,end,Pos::Pronoun,budget)){
    auto sf=sm.form->features;
@@ -191,6 +460,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
   r.parse_count=parses.size();
   if(parses.empty())abstain("unsupported_clause_or_agreement");
   if(parses.size()!=1){for(auto& kv:parses){if(r.alternatives.size()==8)break;r.alternatives.push_back(kv.first);}abstain("unresolved_source_ambiguity");}
+  r.resolved_ambiguous_tokens=r.ambiguous_tokens;
   r.stages.push_back("contextual_constraints_subject_verb_and_nominal_agreement");
   auto [c,verbpos]=parses.begin()->second;r.representation_json=clause_json(c);
   r.stages.push_back("typed_clause_representation");
@@ -222,7 +492,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
  return r;
 }
 std::string Result::json() const{
- std::string s="{\"abi\":1,\"status\":"+std::to_string(static_cast<int>(status))+",\"resource_id\":"+quote(resource_id)+",\"quality\":\"UNREVIEWED\",\"reason\":"+quote(reason)+",\"text\":"+quote(text)+",\"stages\":"+array(stages)+",\"representation\":"+representation_json+",\"parse_count\":"+std::to_string(parse_count)+",\"alternatives\":"+array(alternatives)+",\"unknown_token_indices\":[";
+ std::string s="{\"abi\":1,\"status\":"+std::to_string(static_cast<int>(status))+",\"resource_id\":"+quote(resource_id)+",\"quality\":\"UNREVIEWED\",\"reason\":"+quote(reason)+",\"text\":"+quote(text)+",\"stages\":"+array(stages)+",\"representation\":"+representation_json+",\"parse_count\":"+std::to_string(parse_count)+",\"lexical_tokens\":"+std::to_string(lexical_tokens)+",\"recognized_tokens\":"+std::to_string(recognized_tokens)+",\"morphology_tokens\":"+std::to_string(morphology_tokens)+",\"ambiguous_tokens\":"+std::to_string(ambiguous_tokens)+",\"resolved_ambiguous_tokens\":"+std::to_string(resolved_ambiguous_tokens)+",\"alternatives\":"+array(alternatives)+",\"unknown_token_indices\":[";
  bool unknown_first=true;for(auto i:unknown_tokens){if(!unknown_first)s+=",";unknown_first=false;s+=std::to_string(i);}s+="],\"tokens\":[";
  bool first=true;for(auto& t:tokens){if(!first)s+=",";first=false;s+="{\"surface\":"+quote(t.surface)+",\"key\":"+quote(t.key)+",\"begin\":"+std::to_string(t.begin)+",\"end\":"+std::to_string(t.end)+"}";}return s+"]}";
 }

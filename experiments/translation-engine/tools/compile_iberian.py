@@ -169,7 +169,7 @@ def main():
  for l,name in (("es","es-ptBR"),("pt-BR","ptBR-es")):
   write(name+".tsv","".join("\t".join(r)+"\n" for r in sorted(kept) if r[0]==l))
  # Copular argument constraints use explicit authored adjective classes.
- write("copular.tsv","".join("\t".join((l,("es_" if l=="es" else "pt_")+k,r[-1]))+"\n" for l in ("es","pt-BR") for k,r in sorted(adjectives.items()) if (l,("es_" if l=="es" else "pt_")+k) in active))
+ write("copular.tsv","".join("\t".join((l,("es_" if l=="es" else "pt_")+k,r[-1]))+"\n" for l in ("es","pt-BR") for k,r in sorted(adjectives.items()) if (l,("es_" if l=="es" else "pt_")+k,"adj") in available))
  write("provenance.json",json.dumps({"sources":audit,"curated_files":{p.name:digest(p.read_bytes()) for p in sorted(HERE.glob("*.tsv"))},"sense_evidence":evidence,"withheld":rejected,"forms_by_origin":dict(provenance),"forms_by_language":dict(collections.Counter(r[0] for r in formset)),"morphology_source_counts":morph_stats,"mappings_by_direction":dict(collections.Counter(r[0] for r in kept)),"quality":"UNREVIEWED","distribution":"Separately attributed research data under CC BY-SA 3.0; source licenses retained; production clearance not granted."},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  for s in audit:
   if "license" in s["id"] or "citation" in s["id"]:shutil.copyfile(a.cache/s["id"],a.out/(s["id"]+".txt"))

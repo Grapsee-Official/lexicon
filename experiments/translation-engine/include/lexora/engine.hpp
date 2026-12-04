@@ -7,10 +7,10 @@
 #include <vector>
 namespace lexora::linguistic {
 enum class Language { Spanish, BrazilianPortuguese };
-enum class Pos { Pronoun, Determiner, Noun, VerbTransitive, VerbIntransitive, Adjective, Negation };
+enum class Pos { Pronoun, Determiner, Noun, VerbTransitive, VerbIntransitive, Adjective, Negation, VerbCopular, VerbPrepositional, Adverb, Clitic, Preposition, Conjunction };
 enum class Number { None, Singular, Plural };
 enum class Gender { None, Masculine, Feminine };
-enum class Tense { None, Present, Past, Future };
+enum class Tense { None, Present, Past, Future, Imperfect };
 enum class Person { None, First, Second, Third };
 struct Features {
     Person person=Person::None; Number number=Number::None;
@@ -24,6 +24,10 @@ struct Clause {
     Features subject_features, verb_features;
     bool negative=false; bool question=false;
     bool has_object=false; NounPhrase object;
+    bool nominal_subject=false; NounPhrase subject_np;
+    std::string temporal, clitic, complement_adjective;
+    Features complement_features;
+    bool implicit_subject=false;
 };
 struct Result {
     lexora_linguistic_status status=LEXORA_LINGUISTIC_ABSTAIN;
@@ -33,6 +37,8 @@ struct Result {
     std::vector<std::string> alternatives;
     std::vector<std::size_t> unknown_tokens;
     std::size_t parse_count=0;
+    std::size_t lexical_tokens=0, recognized_tokens=0, ambiguous_tokens=0;
+    std::size_t morphology_tokens=0, resolved_ambiguous_tokens=0;
     std::string representation_json="null";
     std::string json() const;
 };
