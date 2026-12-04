@@ -234,23 +234,27 @@ struct Engine::Impl {
   return *v.front();
  }
 
- std::vector<NPMatch> nominal(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,bool bare) const{
+ std::vector<NPMatch> nominal(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,bool bare,std::map<std::string,std::size_t>* diagnostics=nullptr) const{
+  auto reject=[&](const char* why){if(diagnostics)++(*diagnostics)[why];};
   std::vector<NPMatch> out;
   std::vector<std::pair<std::string,std::pair<Features,std::size_t>>> starts;
   if(bare)starts.push_back({"",{{},i}});
   for(auto d:analyze(l,ts,i,end,Pos::Determiner,budget))starts.push_back({d.form->sense,{d.form->features,d.end}});
   const std::set<std::string> mass={"milk","water","coffee","tea","juice","wine","bread","food","meat","rice","cheese","money","music","help"};
+  if(starts.empty())reject("no_determiner_at_np_slot");
   for(auto& d:starts)for(auto n:analyze(l,ts,d.second.second,end,Pos::Noun,budget)){
    auto f=n.form->features;
-   if(!agrees(f.gender,d.second.first.gender)||!agrees(f.number,d.second.first.number))continue;
-   if(d.first.empty()&&f.number==Number::Singular&&!mass.count(concept(n.form->sense)))continue;
-   if(!mapping(l,n.form->sense))continue;
+   if(!agrees(f.gender,d.second.first.gender)||!agrees(f.number,d.second.first.number)){reject("determiner_noun_agreement");continue;}
+   if(d.first.empty()&&f.number==Number::Singular&&!mass.count(concept(n.form->sense))){reject("unsupported_bare_singular");continue;}
+   if(!mapping(l,n.form->sense)){reject("missing_directional_noun");continue;}
    NounPhrase np{n.form->sense,d.first,"",f};out.push_back({np,n.end});
    for(auto a:analyze(l,ts,n.end,end,Pos::Adjective,budget)){
-    if(!agrees(a.form->features.gender,f.gender)||!agrees(a.form->features.number,f.number)||!mapping(l,a.form->sense))continue;
+    if(!agrees(a.form->features.gender,f.gender)||!agrees(a.form->features.number,f.number)){reject("noun_adjective_agreement");continue;}
+    if(!mapping(l,a.form->sense)){reject("missing_directional_adjective");continue;}
     np.adjective=a.form->sense;out.push_back({np,a.end});
    }
   }
+  if(out.empty())reject("no_admitted_nominal_phrase");
   return out;
  }
  std::vector<VerbMatch> finite_verbs(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,Pos p,std::size_t& budget) const{
@@ -273,8 +277,8 @@ struct Engine::Impl {
    auto store=[&](Clause x){
     if(x.temporal=="yesterday"&&x.verb_features.tense!=Tense::Past&&x.verb_features.tense!=Tense::Imperfect){reject("temporal_tense_conflict");return;}
     if(x.temporal=="tomorrow"&&x.verb_features.tense!=Tense::Future&&
-       !(x.modality=="prospective"&&x.verb_features.tense==Tense::Present))return;
-    if(x.temporal=="now"&&x.verb_features.tense!=Tense::Present)return;
+       !(x.modality=="prospective"&&x.verb_features.tense==Tense::Present)){reject("temporal_tense_conflict");return;}
+    if(x.temporal=="now"&&x.verb_features.tense!=Tense::Present){reject("temporal_tense_conflict");return;}
     x.question=question;parses.emplace(extended_json(x,pos),std::make_pair(x,pos));
     if(parses.size()>128)abstain("parse_budget");
    };
@@ -301,7 +305,7 @@ struct Engine::Impl {
      for(auto v:analyze(l,ts,cl.end,end,Pos::VerbTransitive,budget)){
       if(concept(v.form->sense)!="like"||v.form->features.person!=Person::Third)continue;
       auto m=mapping(l,v.form->sense);if(!m)continue;
-      for(auto np:nominal(l,ts,v.end,end,budget,false)){
+      for(auto np:nominal(l,ts,v.end,end,budget,false,diagnostics)){
        if(v.form->features.number!=np.np.source_features.number||!m->objects.count(concept(np.np.noun)))continue;
        Clause c;c.experiencer_construction=true;c.subject=k=="me"?"i":"we";
        c.subject_features.person=Person::First;c.subject_features.number=k=="me"?Number::Singular:Number::Plural;
@@ -316,7 +320,7 @@ struct Engine::Impl {
    for(auto p:analyze(l,ts,st.second,end,Pos::Pronoun,budget)){
     Clause c;c.subject=p.form->sense;c.subject_features=p.form->features;c.temporal=st.first;subjects.push_back({c,p.end});
    }
-   for(auto& np:nominal(l,ts,st.second,end,budget,false)){
+   for(auto& np:nominal(l,ts,st.second,end,budget,false,diagnostics)){
     Clause c;c.nominal_subject=true;c.subject_np=np.np;c.subject_features=np.np.source_features;c.subject_features.person=Person::Third;c.temporal=st.first;subjects.push_back({c,np.end});
    }
    // Spanish pro-drop for first-person only; no invented third-person
@@ -337,8 +341,10 @@ struct Engine::Impl {
      // explicitly listed transitive perception verb; no antecedent guessing.
      std::vector<std::pair<std::string,std::size_t>> cls{{"",n.second}};
      for(auto x:analyze(l,ts,n.second,end,Pos::Clitic,budget))cls.emplace_back(x.form->sense,x.end);
-     for(auto& cl:cls)for(auto p:{Pos::VerbTransitive,Pos::VerbIntransitive,Pos::VerbCopular,Pos::VerbPrepositional})
-      for(auto v:finite_verbs(l,ts,cl.second,end,p,budget)){
+     for(auto& cl:cls)for(auto p:{Pos::VerbTransitive,Pos::VerbIntransitive,Pos::VerbCopular,Pos::VerbPrepositional}){
+      auto finite=finite_verbs(l,ts,cl.second,end,p,budget);
+      if(finite.empty())reject("no_finite_predicate_for_slot_pos");
+      for(auto v:finite){
        auto vf=v.finite_features;if(vf.person!=sf.person||vf.number!=sf.number){reject("subject_verb_agreement");continue;}
        auto m=mapping(l,v.form->sense);if(!m||m->source_pos!=p){reject("missing_directional_predicate");continue;}
        // English generic intransitive frames are evidence for candidate
@@ -365,7 +371,7 @@ struct Engine::Impl {
         if(locative_verbs.count(concept(c.predicate)))for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget)){
          auto key=pr.form->sense;std::vector<NPMatch> nps;
          if(key=="in"){
-          nps=nominal(l,ts,pr.end,end,budget,false);
+          nps=nominal(l,ts,pr.end,end,budget,false,diagnostics);
           if(l==Language::BrazilianPortuguese)nps.erase(std::remove_if(nps.begin(),nps.end(),[](const auto& np){return np.np.determiner=="def";}),nps.end());
          }else if(l==Language::BrazilianPortuguese&&(key=="in_m"||key=="in_f"||key=="in_mp"||key=="in_fp")){
           bool pl=key=="in_mp"||key=="in_fp",fem=key=="in_f"||key=="in_fp";
@@ -384,7 +390,7 @@ struct Engine::Impl {
         // Nominal classification/identity is distinct from adjectival
         // predication. No inference of an unexpressed subject or article.
         if(extended&&concept(c.predicate)=="be_identity"&&c.modality.empty())
-         for(auto np:nominal(l,ts,v.end,end,budget,false)){
+         for(auto np:nominal(l,ts,v.end,end,budget,false,diagnostics)){
           if(np.np.source_features.number!=sf.number){reject("nominal_predicate_number");continue;}
           Clause x=c;x.has_nominal_complement=true;x.nominal_complement=np.np;add(x,p,np.end);
          }
@@ -427,7 +433,7 @@ struct Engine::Impl {
        for(auto& obj:objects){
         bool marked=obj.first=="to"||obj.first=="to_m";
         auto contraction=obj.first!=""&&obj.first!="de"&&obj.first!="to";
-        auto candidates=nominal(l,ts,obj.second,end,budget,true);
+        auto candidates=nominal(l,ts,obj.second,end,budget,true,diagnostics);
         if(contraction){
          // Bare morphology is required after a fused article. Build the
          // explicit NP from the remaining noun and optional adjective.
@@ -455,6 +461,7 @@ struct Engine::Impl {
         }
        }
       }
+     }
     }
    }
   }

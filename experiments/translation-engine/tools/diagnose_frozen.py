@@ -109,18 +109,22 @@ def inspect(row,index,source):
   elif att:kind="attested_lexical_item_without_loaded_compatible_mapping"
   else:kind="surface_absent_from_inspected_sources"
   flags[kind]+=1
+  for pos in {x[2] for x in att}:
+   flags["unknown_with_source_"+pos+"_reading"]+=1
   unknown.append({"surface":s,"start_codepoint":b,"end_codepoint":e,"category":kind,"attestations":[{"source":a,"lemma":m,"pos":p,"features":f} for a,m,p,f in att]})
  if not any(x[1] in ("vt","vi","vp","vc","aux") and x[-1] not in ("infinitive","gerund") for v in start_readings.values() for x in v):flags["no_loaded_finite_predicate_reading"]+=1
  d=json.loads(row["diagnostic"])
  return {"first_failure":row["reason"],"status":int(row["status"]),"runtime_parse_count":d["parse_count"],"runtime_unknown_token_indices":d["unknown_token_indices"],"runtime_stages":d["stages"],"runtime_rejected_branches":d.get("rejected_branches"),"overlapping_evidence":dict(flags),"unknown_words":unknown}
 def main():
  p=argparse.ArgumentParser()
- for k in ("before","after","before-pack","after-pack","cache","out"):p.add_argument("--"+k,type=Path,required=True)
+ for k in ("before","before-replay","after","before-pack","after-pack","cache","out"):p.add_argument("--"+k,type=Path,required=True)
  a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True)
  assert hashlib.sha256(a.before.read_bytes()).hexdigest()=="df2f91c6003d68e9378cf5da996fb071efab49c14386392ceaf91358adfed700","baseline CSV changed"
  assert hashlib.sha256((a.before_pack/"forms.tsv").read_bytes()).hexdigest()=="59b82fbac97c32ee38ae1a8c97396588b27ca24098a76db6e44ef49530e4d5a0","baseline forms changed"
- before=load_results(a.before);after=load_results(a.after)
- assert before.keys()==after.keys()
+ before=load_results(a.before);after=load_results(a.after);replay=load_results(a.before_replay)
+ assert before.keys()==after.keys()==replay.keys()
+ for k,b in before.items():
+  assert all(b[field]==replay[k][field] for field in ("source_text","reference","output","status","reason")),("baseline replay diverged",k)
  wanted=collections.defaultdict(set)
  for k,r in before.items():
   assert r["source_text"]==after[k]["source_text"] and r["reference"]==after[k]["reference"]
@@ -128,17 +132,18 @@ def main():
   wanted[lang].update(key(x[2]) for x in tokens(r["source_text"]) if x[3])
  acquire(a.cache,False);attest=source_attestations(a.cache,wanted)
  indices=[pack_index(a.before_pack),pack_index(a.after_pack)]
- summary=collections.defaultdict(lambda:{"before_first_failure":C(),"after_first_failure":C(),"before_overlapping_sentence_counts":C(),"after_overlapping_sentence_counts":C(),"after_rejected_branch_counts":C(),"transitions":C()})
+ summary=collections.defaultdict(lambda:{"before_first_failure":C(),"after_first_failure":C(),"before_overlapping_sentence_counts":C(),"after_overlapping_sentence_counts":C(),"before_rejected_branch_counts":C(),"after_rejected_branch_counts":C(),"transitions":C()})
  newly=[]
  with (a.out/"abstention-diagnosis.jsonl").open("w",encoding="utf-8") as out:
   for k,b in sorted(before.items()):
    x=after[k];g=summary[k[0]+"/"+k[1]+"-"+k[2]]
-   old,new=inspect(b,indices[0],attest),inspect(x,indices[1],attest)
+   old,new=inspect(replay[k],indices[0],attest),inspect(x,indices[1],attest)
    for name,v in (("before",old),("after",new)):
     if v["status"]!=0:
      g[name+"_first_failure"][v["first_failure"]]+=1
      g[name+"_overlapping_sentence_counts"].update(v["overlapping_evidence"].keys())
-   if new["status"]!=0 and new["runtime_rejected_branches"]:g["after_rejected_branch_counts"].update(new["runtime_rejected_branches"])
+   for label,v in (("before",old),("after",new)):
+    if v["status"]!=0 and v["runtime_rejected_branches"]:g[label+"_rejected_branch_counts"].update(v["runtime_rejected_branches"])
    g["transitions"][f'{old["status"]}->{new["status"]}']+=1
    # Exactly one record per prior or current noncandidate, not an
    # exclusion or a substitute for the original 4,024-result CSV.
@@ -147,7 +152,7 @@ def main():
    if old["status"]!=0 and new["status"]==0:
     newly.append({"id":f"{k[0]}-{k[1]}-{k[2]}-{k[3]}","source_language":k[1],"target_language":k[2],"source":b["source_text"],"candidate":x["output"],"reference":b["reference"],"meaning_1_to_5":"","grammar_1_to_5":"","naturalness_1_to_5":"","lexical_accuracy_1_to_5":"","omission":"","insertion":"","critical_semantic_error":"","reviewer_id":"","notes":""})
  assert sum(sum(v["before_first_failure"].values()) for v in summary.values())==3997
- result={"before_commit":"f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f","total_rows":4024,"baseline_abstentions":3997,"groups":summary,"newly_emitted":len(newly),"human_review":"PENDING","methodology":"First-failure counts are exclusive. Secondary token and source attestation flags overlap; absent surface is not proof of a nonexistent word. Prior parser had no per-branch counters, so baseline internal rejection reasons cannot be reconstructed as ground truth. After counters count rejected search branches, not unique sentences or gold-standard error labels. No references used for rule selection. Corpus comparison verifies exact source and reference equality for all rows."}
+ result={"before_commit":"f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f","total_rows":4024,"baseline_abstentions":3997,"baseline_replay_exact_status_output_reason_rows":4024,"groups":summary,"newly_emitted":len(newly),"human_review":"PENDING","methodology":"First-failure counts are exclusive. Secondary token and source attestation flags overlap; absent surface is not proof of a nonexistent word. Original historical diagnostics lacked per-branch counters. An instrumented replay with the unchanged baseline resource pack has identical output, status and terminal reason for all 4024 rows. Before/after counters count rejected candidate search branches, not unique sentences or gold-standard error labels. No references used for rule selection. Corpus comparison verifies exact source and reference equality for all rows."}
  (a.out/"diagnosis-summary.json").write_text(json.dumps(result,ensure_ascii=False,indent=2,sort_keys=True)+"\n")
  for name in ("new-candidate-reviewer-A.csv","new-candidate-reviewer-B.csv"):
   if newly:
