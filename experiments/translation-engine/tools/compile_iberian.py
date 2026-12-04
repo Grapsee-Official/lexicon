@@ -221,13 +221,35 @@ def main():
  verb_frames,wordnet_license=wordnet_intransitive_frames(a.cache/"princeton-wn30")
  noun_classes=wordnet_noun_classes(a.cache/"princeton-wn30")
  transitive_frames=wordnet_physical_transitive_frames(a.cache/"princeton-wn30")
- auto_verb_lemmas={};auto_transitive_lemmas={}
+ # A documented multi-sense verb may be usable without choosing a
+ # sense if its destination covers all readings and all share the same
+ # syntactic frame and lexicographer category. Keep independent
+ # intransitive and physical-transitive inventories.
+ with zipfile.ZipFile(a.cache/"princeton-wn30") as z:
+  verb_lexfiles={parts[0]+"-v":int(parts[1]) for line in z.read("wordnet/data.verb").decode("ascii").splitlines()
+    if line and line[0].isdigit() for parts in [line.split("|",1)[0].split()]}
+ def frame_signature(senses):
+  if not senses:return None
+  files={verb_lexfiles.get(s) for s in senses}
+  if None in files or len(files)!=1:return None
+  lex=next(iter(files))
+  if all(s in verb_frames for s in senses):return ("vi",lex,())
+  if all(s in transitive_frames for s in senses):
+   classes={transitive_frames[s][1] for s in senses}
+   if len(classes)==1:return ("vt",lex,next(iter(classes)))
+  return None
+ auto_verb_lemmas={};auto_transitive_lemmas={};covered_verbs={}
  for l in ("es","pt-BR"):
   excluded={lemma.casefold() for (lang,_),(lemma,pos) in specs.items() if lang==l and pos.startswith("v")}|{"ir","querer","poder"}
   auto_verb_lemmas[l]={lemma:next(iter(synsets)) for (lemma,pos),synsets in wn_data[l].items()
     if pos=="v" and len(synsets)==1 and next(iter(synsets)) in verb_frames and lemma.isalpha() and lemma.endswith(("ar","er","ir")) and lemma not in excluded}
   auto_transitive_lemmas[l]={lemma:next(iter(synsets)) for (lemma,pos),synsets in wn_data[l].items()
     if pos=="v" and len(synsets)==1 and next(iter(synsets)) in transitive_frames and lemma.isalpha() and lemma.endswith(("ar","er","ir")) and lemma not in excluded}
+  covered_verbs[l]={}
+  for (lemma,pos),senses in wn_data[l].items():
+   if pos!="v" or lemma in excluded or not lemma.isalpha() or not lemma.endswith(("ar","er","ir")):continue
+   sig=frame_signature(senses)
+   if sig:covered_verbs[l][lemma]=(frozenset(senses),sig)
  verb_forms={};nom_forms={};morph_stats={}
  imperatives={l:set() for l in ("es","pt-BR")}
  for l,key in (("es","spa"),("pt-BR","por")):
@@ -235,6 +257,7 @@ def main():
   requested.update(("ir","querer","poder"))
   requested.update(auto_verb_lemmas[l])
   requested.update(auto_transitive_lemmas[l])
+  requested.update(covered_verbs[l])
   verb_forms[l],nom_forms[l],morph_stats[l]=unimorph(a.cache/key,requested,l,imperatives[l])
  pt_nom,pt_nom_stats=portilex(a.cache/"portilex-nouns","noun")
  pt_adj,pt_adj_stats=portilex(a.cache/"portilex-adjectives","adj")
@@ -248,7 +271,7 @@ def main():
  # use the BR-attested cell (retain all readings, generation abstains on
  # multiple surfaces). Unattested UniMorph cells are withheld.
  # Example discovered in an audit: concatenated "estamosestámos".
- requested_pt={lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="pt-BR" and pos.startswith("v")}|{"ir","querer","poder"}|set(auto_verb_lemmas["pt-BR"])|set(auto_transitive_lemmas["pt-BR"])
+ requested_pt={lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="pt-BR" and pos.startswith("v")}|{"ir","querer","poder"}|set(auto_verb_lemmas["pt-BR"])|set(auto_transitive_lemmas["pt-BR"])|set(covered_verbs["pt-BR"])
 
  pt_general,pt_finite_stats=portilex_finite((a.cache/"portilex-verbs",),requested_pt,imperatives["pt-BR"])
  pt_aux,pt_aux_stats=portilex_finite((a.cache/"portilex-aux",),requested_pt,imperatives["pt-BR"])
@@ -281,7 +304,7 @@ def main():
  morph_stats["pt_BR_PortiLexicon_aux"]=pt_aux_stats
  # Historical source supplements missing *cells* only, never overrides a
  # currently attested form. No generated paradigm is masqueraded as data.
- historical,historical_nom,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"}|{"ir","querer","poder"}|set(auto_verb_lemmas["es"])|set(auto_transitive_lemmas["es"]),"es",imperatives["es"])
+ historical,historical_nom,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"}|{"ir","querer","poder"}|set(auto_verb_lemmas["es"])|set(auto_transitive_lemmas["es"])|set(covered_verbs["es"]),"es",imperatives["es"])
  historical_cells=set()
  for cell,values in sorted(historical.items()):
   if cell not in verb_forms["es"]:
@@ -770,6 +793,58 @@ def main():
     evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":[syn],"generic_english_frames":[8],"verb_lexfile":lexfile,"argument_classes":list(classes),"curated_context":"automatic restricted physical transitive frame; explicit pronoun subject, class-constrained nonhuman object; UNREVIEWED"})
     at_counts[sl]+=1
  morph_stats["auto_physical_transitive_alignment"]={"eligible_english_synsets":len(transitive_frames),"eligible_source_lemmas":{l:len(v) for l,v in auto_transitive_lemmas.items()},"directional_maps":dict(at_counts)}
+ # A second alignment pass for source verbs with more than one
+ # documented reading, or previously unmapped monosemous verbs.
+ # The target must preserve every source sense; a wider target is
+ # allowed only if ALL target senses also have the same frame.
+ # No candidate with an overlapping but incomplete sense set.
+ cv_cells={};cv_index={}
+ for l in ("es","pt-BR"):
+  cells=collections.defaultdict(dict)
+  for (lemma,p,n,t),values in verb_forms[l].items():
+   if lemma in covered_verbs[l]:cells[lemma][p,n,t]=values
+  required={("1","sg","present"),("3","sg","present"),("1","pl","present"),("3","pl","present")}
+  if l=="es":required.add(("2","sg","present"))
+  cv_cells[l]={};cv_index[l]=collections.defaultdict(set)
+  for lemma,forms in sorted(cells.items()):
+   if not all(len(forms.get(k,set()))==1 for k in required):continue
+   senses,sig=covered_verbs[l][lemma]
+   cv_cells[l][lemma]=(senses,sig,forms)
+   for syn in senses:cv_index[l][syn].add(lemma)
+ def cv_id(l,lemma,senses,kind):
+  if len(senses)==1:
+   syn=next(iter(senses))
+   return verb_id(l,lemma,syn) if kind=="vi" else at_id(l,lemma,syn)
+  return ("es_" if l=="es" else "pt_")+("framev_" if kind=="vi" else "framet_")+"set_"+digest(("|".join(sorted(senses))+"|"+lemma).encode())[:20]
+ def cv_targets(senses,sig,index,cells):
+  if not senses:return []
+  return sorted(t for t in set.intersection(*(set(index.get(s,set())) for s in sorted(senses)))
+   if cells[t][1]==sig and senses<=cells[t][0])
+ fixture={"full":(frozenset({"a","b"}),("vi",1,()),{}),"partial":(frozenset({"a"}),("vi",1,()),{}),"otherframe":(frozenset({"a","b"}),("vt",1,("food",)),{})}
+ fixture_idx={"a":{"full","partial","otherframe"},"b":{"full","otherframe"}}
+ assert cv_targets(frozenset({"a","b"}),("vi",1,()),fixture_idx,fixture)==["full"]
+ assert cv_targets(frozenset({"a"}),("vi",1,()),fixture_idx,fixture)==["full","partial"]
+ assert not cv_targets(frozenset({"b","c"}),("vi",1,()),fixture_idx,fixture)
+ cv_existing={(r[0],r[1]) for r in kept};cv_counts=collections.Counter();cv_withheld=collections.Counter()
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for lemma,(senses,sig,forms) in sorted(cv_cells[sl].items()):
+   kind,lexfile,classes=sig;src=cv_id(sl,lemma,senses,kind)
+   if (sl,src) in cv_existing:continue
+   targets=cv_targets(senses,sig,cv_index[tl],cv_cells[tl])
+   if len(targets)!=1:
+    cv_withheld[sl+("/no_cover" if not targets else "/multiple_covers")]+=1;continue
+   target=targets[0];target_senses,_,_=cv_cells[tl][target];tgt=cv_id(tl,target,target_senses,kind)
+   for lang,ident,lex in ((sl,src,lemma),(tl,tgt,target)):
+    for (p,n,t),values in sorted(cv_cells[lang][lex][2].items()):
+     for surface in sorted(values):
+      origin="PortiLexicon-UD_directional_frame_verb" if lang=="pt-BR" else "UniMorph_historical_directional_frame_verb" if (lex,p,n,t) in historical_cells else "UniMorph_directional_frame_verb"
+      add(lang,ident,kind,p,n,"-",t,surface,origin)
+    add(lang,ident,kind,"-","-","-","infinitive",lex,"WordNet_attested_infinitive_lemma")
+   kept.append((sl,src,tl,tgt,kind,kind,"__class_only__" if kind=="vt" else "-"));cv_existing.add((sl,src))
+   if kind=="vt":auto_class_policy.append((sl,src,",".join(sorted(classes))))
+   evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(target_senses),"generic_english_frames":[1,2] if kind=="vi" else [8],"verb_lexfile":lexfile,"argument_classes":list(classes),"curated_context":"unique directional complete documented sense coverage, same frame and lexical file, unique finite morphology; runtime explicit subject restrictions; UNREVIEWED"})
+   cv_counts[sl+"/"+kind]+=1
+ morph_stats["directional_sense_cover_verbs"]={"eligible":{l:len(v) for l,v in cv_cells.items()},"directional_maps":dict(cv_counts),"withheld":dict(cv_withheld)}
  # Admit a semantic class only for a unique shared noun synset. A
  # missing class or conflicting transfer never permits an arbitrary object.
  class_rows=set()
