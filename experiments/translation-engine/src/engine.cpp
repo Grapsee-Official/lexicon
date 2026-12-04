@@ -473,7 +473,7 @@ struct Engine::Impl {
   }
   return out;
  }
- std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question,std::map<std::string,std::size_t>* diagnostics=nullptr,bool complement_head=false,bool subjunctive=false,const Clause* inherited=nullptr) const{
+ std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question,std::map<std::string,std::size_t>* diagnostics=nullptr,bool complement_head=false,bool subjunctive=false,const Clause* inherited=nullptr,bool object_question=false) const{
   auto reject=[&](const char* why){if(diagnostics)++(*diagnostics)[why];};
   std::map<std::string,std::pair<Clause,Pos>> parses;
   auto add=[&](Clause c,Pos pos,std::size_t stop){
@@ -511,7 +511,7 @@ struct Engine::Impl {
    // subject. The finite auxiliary remains impersonal singular even
    // when the pivot is plural. Definites and possessor/coordinate
    // attachments are not inferred, nor is a missing pivot.
-   if(!inherited&&!complement_head&&!subjunctive&&!frequency(st.first)){
+   if(!object_question&&!inherited&&!complement_head&&!subjunctive&&!frequency(st.first)){
     std::vector<std::pair<bool,std::size_t>> neg{{false,st.second}};
     for(auto n:analyze(l,ts,st.second,end,Pos::Negation,budget))neg.emplace_back(true,n.end);
     for(auto n:neg)for(auto v:analyze(l,ts,n.second,end,Pos::Auxiliary,budget)){
@@ -529,7 +529,7 @@ struct Engine::Impl {
    // Spanish gustar: experiencer is a dative clitic, not the grammatical
    // subject. The overt theme controls the finite verb. Preserve both
    // roles in the shared representation; no person or gender guessing.
-   if(!inherited&&l==Language::Spanish&&!complement_head){
+   if(!object_question&&!inherited&&l==Language::Spanish&&!complement_head){
     std::vector<std::pair<bool,std::size_t>> ng{{false,st.second}};
     for(auto n:analyze(l,ts,st.second,end,Pos::Negation,budget))ng.emplace_back(true,n.end);
     for(auto n:ng)for(auto cl:analyze(l,ts,n.second,end,Pos::Clitic,budget)){
@@ -648,7 +648,15 @@ struct Engine::Impl {
        if(concept(v.form->sense)=="like"&&(l==Language::Spanish||sf.person!=Person::First||subject.c.nominal_subject))continue;
        Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;c.negative=n.first;c.clitic=cl.first;c.modality=v.modality;
        if(!c.modality.empty()&&(!c.clitic.empty()||concept(c.predicate)=="like"))continue;
-       if(concept(c.predicate)=="like"){if(inherited||!cl.first.empty())continue;c.experiencer_construction=true;}
+       if(concept(c.predicate)=="like"){if(inherited||object_question||!cl.first.empty())continue;c.experiencer_construction=true;}
+       // A typed interrogative object gap is not a missing argument.
+       // An unspecified third person might instead be the wh subject.
+       if(object_question){
+        if(!question||p!=Pos::VerbTransitive||m->target_pos!=Pos::VerbTransitive||
+           c.experiencer_construction||c.subject=="implicit3"||!cl.first.empty()||!c.modality.empty())continue;
+        if(m->objects.empty()&&argument_classes.find({l,c.predicate})==argument_classes.end())continue;
+        c.interrogative="what_object";add(c,p,v.end);continue;
+       }
        // The reflexive object is bound to the explicit singular subject.
        // Do not infer a third-person antecedent, reciprocal, middle or
        // impersonal reading, or drop another object argument.
@@ -1110,21 +1118,34 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      if(wh.size()>1)abstain("unresolved_interrogative");
      if(wh.size()==1){interrogative=wh.front().form->sense;a=wh.front().end;}
     }
-    auto parses=impl_->parse_research(sl,ts,a,b,budget,punct=="?",&r.rejected_branches,complement_head,subjunctive);
+    bool object_question=interrogative=="what_object";
+    auto parses=impl_->parse_research(sl,ts,a,b,budget,punct=="?",&r.rejected_branches,complement_head,subjunctive,nullptr,object_question);
     // Spanish interrogative inversion with an overt third-person pronoun:
     // normalize subject position for the typed clause parser. Preserve
     // original token offsets and require exactly one complete analysis.
-    if(sl==Language::Spanish&&!interrogative.empty()&&parses.empty()){
+    if(sl==Language::Spanish&&!interrogative.empty()&&(parses.empty()||object_question)){
      for(std::size_t i=a+1;i<b;++i){
       for(auto p:impl_->analyze(sl,ts,i,b,Pos::Pronoun,budget)){
-       if(p.end!=i+1||p.form->features.person!=Person::Third)continue;
+       if(p.end!=i+1||(!object_question&&p.form->features.person!=Person::Third))continue;
        std::vector<Token> reordered;
        reordered.push_back(ts[i]);
        reordered.insert(reordered.end(),ts.begin()+a,ts.begin()+i);
        reordered.insert(reordered.end(),ts.begin()+i+1,ts.begin()+b);
-       auto candidates=impl_->parse_research(sl,reordered,0,reordered.size(),budget,true,&r.rejected_branches);
+       auto candidates=impl_->parse_research(sl,reordered,0,reordered.size(),budget,true,&r.rejected_branches,false,false,nullptr,object_question);
        for(auto& kv:candidates)if(!kv.second.first.implicit_subject&&kv.second.first.subject==p.form->sense)
         parses.emplace(kv.first,kv.second);
+      }
+      if(object_question){
+       // Move only a complete, explicitly parsed nominal constituent.
+       for(const auto& np:impl_->nominal(sl,ts,i,b,budget,false,&r.rejected_branches)){
+        std::vector<Token> reordered;
+        reordered.insert(reordered.end(),ts.begin()+i,ts.begin()+np.end);
+        reordered.insert(reordered.end(),ts.begin()+a,ts.begin()+i);
+        reordered.insert(reordered.end(),ts.begin()+np.end,ts.begin()+b);
+        auto candidates=impl_->parse_research(sl,reordered,0,reordered.size(),budget,true,&r.rejected_branches,false,false,nullptr,true);
+        for(auto& kv:candidates)if(kv.second.first.nominal_subject&&np_json(kv.second.first.subject_np)==np_json(np.np))
+         parses.emplace(kv.first,kv.second);
+       }
       }
      }
     }
@@ -1133,7 +1154,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
       auto& c=it->second.first;
       // A locative/temporal gap cannot also be filled by an overt adjunct.
       // Why questions retain the complete proposition and ask for cause.
-      bool allowed=interrogative=="why"||
+      bool allowed=(object_question&&c.interrogative=="what_object"&&!c.has_object&&it->second.second==Pos::VerbTransitive)||interrogative=="why"||
         (interrogative=="when"&&c.temporal.empty())||
         (interrogative=="where"&&!c.has_location&&c.path_role.empty()&&it->second.second==Pos::VerbIntransitive&&
           std::set<std::string>{"live","work","sleep","study","walk","run","swim","sing","dance"}.count(concept(c.predicate)));
@@ -1296,11 +1317,13 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      auto& c=clauses[i].first;
      // For simple Spanish content questions with explicit third-person
      // subjects, use wh + finite predicate + subject + complement.
-     if(tl==Language::Spanish&&!c.nominal_subject&&!c.experiencer_construction&&!c.implicit_subject&&
-        c.subject_features.person==Person::Third&&c.subject!="you"&&c.subject!="you_pl"&&c.modality.empty()){
-      std::size_t verb_end=1+(c.negative?1:0)+(c.clitic.empty()?0:1)+1;
+     if(tl==Language::Spanish&&!c.experiencer_construction&&c.subject!="implicit3"&&
+        c.subject!="you"&&c.subject!="you_pl"&&c.modality.empty()&&
+        (c.interrogative=="what_object"||(!c.nominal_subject&&!c.implicit_subject&&c.subject_features.person==Person::Third))){
+      std::size_t subject_words=c.nominal_subject?impl_->realize_np(sl,tl,c.subject_np,false).size():1;
+      std::size_t verb_end=subject_words+(c.negative?1:0)+(c.clitic.empty()?0:1)+1;
       if(w.size()<verb_end)abstain("question_generation_integrity");
-      std::rotate(w.begin(),w.begin()+1,w.begin()+verb_end);
+      std::rotate(w.begin(),w.begin()+subject_words,w.begin()+verb_end);
      }
      w.insert(w.begin(),impl_->one(tl,c.interrogative,Pos::Interrogative,{}).surface);
     }

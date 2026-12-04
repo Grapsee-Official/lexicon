@@ -581,7 +581,7 @@ def main():
   for tense,surface in zip(("present","past","imperfect","future","conditional"),("hay","hubo","había","habrá","habría") if l=="es" else ("há","houve","havia","haverá","haveria")):
    add(l,"existential","aux","3","sg","-",tense,surface,"authored_impersonal_existential_paradigm")
   # Content-question adverbs: distinct from ordinary adverbial modifiers.
-  for key,surface in (("where","dónde"),("when","cuándo"),("why","por qué")) if l=="es" else (("where","onde"),("when","quando"),("why","por que")):
+  for key,surface in (("where","dónde"),("when","cuándo"),("why","por qué"),("what_object","qué")) if l=="es" else (("where","onde"),("when","quando"),("why","por que"),("what_object","o que")):
    grammar(l,key,"wh","-","-","-",surface)
   for i,v in zip(("yesterday","today","tomorrow","now"),adv):grammar(l,i,"adv","-","-","-",v)
   # Explicit frequency semantics. Single canonical surface per language;
