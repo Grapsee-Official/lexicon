@@ -82,7 +82,7 @@ def inspect(row,index,source):
    if not all(x[3] for x in seg) or tuple(key(x[2]) for x in seg)!=words:continue
    start_readings[i].append((sense,pos,p,n,g,t))
    recognized.update(range(i,i+len(words)))
-   if pos in ("noun","adj","vt","vi","vp","vc") and (l,sense,pos) not in mapped:
+   if pos in ("noun","adj","vt","vi","vp","vc","vcl") and (l,sense,pos) not in mapped:
     flags["unmapped_runtime_lexical_reading"]+=1
  for i,(b,e,s,word) in enumerate(ts):
   if not word:
@@ -112,7 +112,7 @@ def inspect(row,index,source):
   for pos in {x[2] for x in att}:
    flags["unknown_with_source_"+pos+"_reading"]+=1
   unknown.append({"surface":s,"start_codepoint":b,"end_codepoint":e,"category":kind,"attestations":[{"source":a,"lemma":m,"pos":p,"features":f} for a,m,p,f in att]})
- if not any(x[1] in ("vt","vi","vp","vc","aux") and x[-1] not in ("infinitive","gerund") for v in start_readings.values() for x in v):flags["no_loaded_finite_predicate_reading"]+=1
+ if not any(x[1] in ("vt","vi","vp","vc","vcl","aux") and x[-1] not in ("infinitive","gerund") for v in start_readings.values() for x in v):flags["no_loaded_finite_predicate_reading"]+=1
  d=json.loads(row["diagnostic"])
  return {"first_failure":row["reason"],"status":int(row["status"]),"runtime_parse_count":d["parse_count"],"runtime_unknown_token_indices":d["unknown_token_indices"],"runtime_stages":d["stages"],"runtime_rejected_branches":d.get("rejected_branches"),"overlapping_evidence":dict(flags),"unknown_words":unknown}
 def main():

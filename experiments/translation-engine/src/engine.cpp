@@ -81,8 +81,8 @@ Features features(const std::vector<std::string>& r){
  enum_field<Gender>(r[5],{{"-",Gender::None},{"m",Gender::Masculine},{"f",Gender::Feminine}}),
  enum_field<Tense>(r[6],{{"-",Tense::None},{"present",Tense::Present},{"past",Tense::Past},{"future",Tense::Future},{"imperfect",Tense::Imperfect},{"infinitive",Tense::Infinitive},{"gerund",Tense::Gerund}})};
 }
-Pos parse_pos(const std::string& s){return enum_field<Pos>(s,{{"pron",Pos::Pronoun},{"det",Pos::Determiner},{"noun",Pos::Noun},{"vt",Pos::VerbTransitive},{"vi",Pos::VerbIntransitive},{"adj",Pos::Adjective},{"neg",Pos::Negation},{"vc",Pos::VerbCopular},{"vp",Pos::VerbPrepositional},{"adv",Pos::Adverb},{"clitic",Pos::Clitic},{"prep",Pos::Preposition},{"conj",Pos::Conjunction},{"aux",Pos::Auxiliary},{"wh",Pos::Interrogative}});}
-bool is_verb(Pos p){return p==Pos::VerbTransitive||p==Pos::VerbIntransitive||p==Pos::VerbCopular||p==Pos::VerbPrepositional;}
+Pos parse_pos(const std::string& s){return enum_field<Pos>(s,{{"pron",Pos::Pronoun},{"det",Pos::Determiner},{"noun",Pos::Noun},{"vt",Pos::VerbTransitive},{"vi",Pos::VerbIntransitive},{"adj",Pos::Adjective},{"neg",Pos::Negation},{"vc",Pos::VerbCopular},{"vp",Pos::VerbPrepositional},{"adv",Pos::Adverb},{"clitic",Pos::Clitic},{"prep",Pos::Preposition},{"conj",Pos::Conjunction},{"aux",Pos::Auxiliary},{"wh",Pos::Interrogative},{"vcl",Pos::VerbComplement}});}
+bool is_verb(Pos p){return p==Pos::VerbTransitive||p==Pos::VerbIntransitive||p==Pos::VerbCopular||p==Pos::VerbPrepositional||p==Pos::VerbComplement;}
 bool agrees(Gender a,Gender b){return a==Gender::None||b==Gender::None||a==b;}
 bool agrees(Number a,Number b){return a==Number::None||b==Number::None||a==b;}
 bool matches(const Features& a,const Features& b){
@@ -119,7 +119,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,Transfer> transfers;
  std::map<std::pair<Language,std::string>,std::string> copular,noun_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
- bool extended=false;
+ bool extended=false, complement_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -138,6 +138,7 @@ struct Engine::Impl {
    if(r.size()!=8||r[1].empty()||r[1].size()>128||forms.size()>=max_forms)throw std::runtime_error("invalid_form_row");
    if(!std::all_of(r[1].begin(),r[1].end(),[](unsigned char c){return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_';}))throw std::runtime_error("invalid_sense_id");
    auto l=language(r[0]);auto pos=parse_pos(r[2]);
+   if(pos==Pos::VerbComplement)complement_support=true;
    auto f=features(r);
    if((is_verb(pos)||pos==Pos::Auxiliary)&&
       (f.tense==Tense::None||((f.tense==Tense::Infinitive||f.tense==Tense::Gerund)?
@@ -162,7 +163,9 @@ struct Engine::Impl {
     std::size_t count=0;auto tl=l==Language::Spanish?Language::BrazilianPortuguese:Language::Spanish;
     read_rows(root/(l==Language::Spanish?"es-ptBR.tsv":"ptBR-es.tsv"),[&](const auto& r){
      if(r.size()!=7||language(r[0])!=l||language(r[2])!=tl)throw std::runtime_error("invalid_directional_row");
-     auto sp=parse_pos(r[4]),tp=parse_pos(r[5]);if(!has(l,r[1],sp)||!has(tl,r[3],tp))throw std::runtime_error("mapping_form_missing");
+     auto sp=parse_pos(r[4]),tp=parse_pos(r[5]);
+     if((sp==Pos::VerbComplement)!=(tp==Pos::VerbComplement))throw std::runtime_error("invalid_clause_complement_mapping");
+     if(!has(l,r[1],sp)||!has(tl,r[3],tp))throw std::runtime_error("mapping_form_missing");
      Transfer tr{r[3],sp,tp,{}};
      if(r[6]!="-"){std::istringstream in(r[6]);std::string x;while(std::getline(in,x,',')){if(x.empty()||!tr.objects.insert(x).second)throw std::runtime_error("invalid_object_constraint");}}
      if((sp==Pos::VerbTransitive||sp==Pos::VerbPrepositional)&&tr.objects.empty())throw std::runtime_error("missing_argument_frame");
@@ -270,7 +273,7 @@ struct Engine::Impl {
   }
   return out;
  }
- std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question,std::map<std::string,std::size_t>* diagnostics=nullptr) const{
+ std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question,std::map<std::string,std::size_t>* diagnostics=nullptr,bool complement_head=false) const{
   auto reject=[&](const char* why){if(diagnostics)++(*diagnostics)[why];};
   std::map<std::string,std::pair<Clause,Pos>> parses;
   auto add=[&](Clause c,Pos pos,std::size_t stop){
@@ -341,12 +344,29 @@ struct Engine::Impl {
      // explicitly listed transitive perception verb; no antecedent guessing.
      std::vector<std::pair<std::string,std::size_t>> cls{{"",n.second}};
      for(auto x:analyze(l,ts,n.second,end,Pos::Clitic,budget))cls.emplace_back(x.form->sense,x.end);
-     for(auto& cl:cls)for(auto p:{Pos::VerbTransitive,Pos::VerbIntransitive,Pos::VerbCopular,Pos::VerbPrepositional}){
+     for(auto& cl:cls)for(auto p:{Pos::VerbTransitive,Pos::VerbIntransitive,Pos::VerbCopular,Pos::VerbPrepositional,Pos::VerbComplement}){
+      if((p==Pos::VerbComplement)!=complement_head)continue;
       auto finite=finite_verbs(l,ts,cl.second,end,p,budget);
       if(finite.empty())reject("no_finite_predicate_for_slot_pos");
       for(auto v:finite){
        auto vf=v.finite_features;if(vf.person!=sf.person||vf.number!=sf.number){reject("subject_verb_agreement");continue;}
        auto m=mapping(l,v.form->sense);if(!m||m->source_pos!=p){reject("missing_directional_predicate");continue;}
+       if(complement_head){
+        // Declarative indicative complement: do not guess mood under
+        // negation or modal/imperative predicates. The matrix subject
+        // must be overt or uniquely recoverable from finite morphology.
+        if(n.first||!cl.first.empty()||!v.modality.empty()||question){reject("unsupported_matrix_mood_or_clitic");continue;}
+        if(subject.c.implicit_subject){
+         bool other_person=false;
+         for(auto alt:analyze(l,ts,cl.second,end,p,budget))
+          if(alt.end==v.end&&alt.form->sense==v.form->sense&&alt.form->features.person!=sf.person&&
+             alt.form->features.tense!=Tense::Infinitive&&alt.form->features.tense!=Tense::Gerund)other_person=true;
+         if(other_person){reject("matrix_subject_unresolved");continue;}
+        }
+        Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;
+        c.fronted_temporal=extended&&st.second>begin&&ts[st.second-1].surface==",";
+        add(c,p,v.end);continue;
+       }
        // English generic intransitive frames are evidence for candidate
        // transfer only. Restrict automatically aligned verbs to explicit
        // personal pronouns; avoid unknown noun animacy and inferred subjects.
@@ -574,6 +594,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    std::size_t count_budget=0;
    for(std::size_t i=0;i<lexical.size();++i){
     std::size_t hits=0;for(auto p:{Pos::Pronoun,Pos::Determiner,Pos::Noun,Pos::VerbTransitive,Pos::VerbIntransitive,Pos::Adjective,Pos::Negation,Pos::VerbCopular,Pos::VerbPrepositional,Pos::Adverb,Pos::Clitic,Pos::Preposition,Pos::Conjunction,Pos::Auxiliary,Pos::Interrogative})hits+=impl_->analyze(sl,lexical,i,i+1,p,count_budget).size();
+    if(impl_->complement_support)hits+=impl_->analyze(sl,lexical,i,i+1,Pos::VerbComplement,count_budget).size();
     if(hits){++r.recognized_tokens;++r.morphology_tokens;}if(hits>1)++r.ambiguous_tokens;
    }
   }
@@ -596,6 +617,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    std::size_t readings=0;
    for(auto p:{Pos::Pronoun,Pos::Determiner,Pos::Noun,Pos::VerbTransitive,Pos::VerbIntransitive,Pos::Adjective,Pos::Negation,Pos::VerbCopular,Pos::VerbPrepositional,Pos::Adverb,Pos::Clitic,Pos::Preposition,Pos::Conjunction,Pos::Auxiliary,Pos::Interrogative})
     for(auto m:impl_->analyze(sl,ts,i,end,p,budget)){++readings;for(auto j=i;j<m.end;++j)recognized.insert(j);}
+   if(impl_->complement_support)for(auto m:impl_->analyze(sl,ts,i,end,Pos::VerbComplement,budget)){++readings;for(auto j=i;j<m.end;++j)recognized.insert(j);}
    if(readings>1)++r.ambiguous_tokens;
   }
   r.recognized_tokens=recognized.size();r.morphology_tokens=recognized.size();
@@ -610,14 +632,14 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    std::vector<std::pair<std::size_t,std::string>> joins;
    for(std::size_t i=begin+1;i+1<end;++i)for(auto c:impl_->analyze(sl,ts,i,end,Pos::Conjunction,budget))if(c.end==i+1)joins.emplace_back(i,c.form->sense);
    std::vector<std::pair<Clause,Pos>> clauses;std::string connector;bool connector_comma=false;
-   auto parse_one=[&](std::size_t a,std::size_t b){
+   auto parse_one=[&](std::size_t a,std::size_t b,bool complement_head=false){
     std::string interrogative;
     if(punct=="?"){
      auto wh=impl_->analyze(sl,ts,a,b,Pos::Interrogative,budget);
      if(wh.size()>1)abstain("unresolved_interrogative");
      if(wh.size()==1){interrogative=wh.front().form->sense;a=wh.front().end;}
     }
-    auto parses=impl_->parse_research(sl,ts,a,b,budget,punct=="?",&r.rejected_branches);
+    auto parses=impl_->parse_research(sl,ts,a,b,budget,punct=="?",&r.rejected_branches,complement_head);
     // Spanish interrogative inversion with an overt third-person pronoun:
     // normalize subject position for the typed clause parser. Preserve
     // original token offsets and require exactly one complete analysis.
@@ -660,7 +682,14 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    else if(joins.size()==1&&punct!="?"){
     connector=joins[0].second;auto boundary=joins[0].first;
     if(impl_->extended&&boundary>begin&&ts[boundary-1].surface==","){connector_comma=true;--boundary;}
-    parse_one(begin,boundary);parse_one(joins[0].first+1,end);
+    if(connector=="that"){
+     if(!impl_->complement_support||connector_comma)abstain("unsupported_complement_boundary");
+     parse_one(begin,boundary,true);
+     parse_one(joins[0].first+1,end);
+     // Do not assume an omitted embedded subject is the matrix subject.
+     // This bounded construction accepts overt embedded subjects only.
+     if(clauses[1].first.implicit_subject)abstain("embedded_subject_unresolved");
+    }else{parse_one(begin,boundary);parse_one(joins[0].first+1,end);}
    }
    else abstain("unsupported_clause_linkage");
    r.resolved_ambiguous_tokens=r.ambiguous_tokens;

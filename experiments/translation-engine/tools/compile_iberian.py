@@ -369,6 +369,8 @@ def main():
   for i,v in zip(("me","us"),cl):grammar(l,i,"clitic","-","-","-",v)
   for i,v in zip(("de","in","to","to_m","de_m"),preps):grammar(l,i,"prep","-","-","-",v)
   for i,v in zip(("because","and"),conj):grammar(l,i,"conj","-","-","-",v)
+  # Clause complementizer: matrix valency is a distinct vcl frame.
+  grammar(l,"that","conj","-","-","-","que")
   # Contraction tokens are a distinct preposition+definite article category.
   if l=="pt-BR":
    for i,v in (("de_f","da"),("de_mp","dos"),("de_fp","das"),("in_m","no"),("in_f","na"),("in_mp","nos"),("in_fp","nas"),("to_f","à"),("to_mp","aos"),("to_fp","às")):grammar(l,i,"prep","-","-","-",v)

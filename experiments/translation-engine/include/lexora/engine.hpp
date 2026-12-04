@@ -8,7 +8,7 @@
 #include <vector>
 namespace lexora::linguistic {
 enum class Language { Spanish, BrazilianPortuguese };
-enum class Pos { Pronoun, Determiner, Noun, VerbTransitive, VerbIntransitive, Adjective, Negation, VerbCopular, VerbPrepositional, Adverb, Clitic, Preposition, Conjunction, Auxiliary, Interrogative };
+enum class Pos { Pronoun, Determiner, Noun, VerbTransitive, VerbIntransitive, Adjective, Negation, VerbCopular, VerbPrepositional, Adverb, Clitic, Preposition, Conjunction, Auxiliary, Interrogative, VerbComplement };
 enum class Number { None, Singular, Plural };
 enum class Gender { None, Masculine, Feminine };
 enum class Tense { None, Present, Past, Future, Imperfect, Infinitive, Gerund };

@@ -217,3 +217,9 @@ pt_free	es_free	livre	libre	adj	adj	-	adjective both
 pt_full	es_full	cheio	lleno	adj	adj	-	adjective state
 pt_empty	es_empty	vazio	vacío	adj	adj	-	adjective state
 pt_busy	es_busy	ocupado	ocupado	adj	adj	-	adjective state
+pt_think_clause	es_think_clause	pensar	pensar	vcl	vcl	-	affirmative propositional belief; independently specified indicative finite complement
+pt_believe_clause	es_believe_clause	acreditar	creer	vcl	vcl	-	affirmative propositional belief; independently specified indicative finite complement
+pt_know_clause	es_know_clause	saber	saber	vcl	vcl	-	affirmative knowledge of proposition; independently specified indicative finite complement
+pt_say_clause	es_say_clause	dizer	decir	vcl	vcl	-	affirmative reported proposition; independently specified indicative finite complement
+pt_assert_clause	es_assert_clause	afirmar	afirmar	vcl	vcl	-	affirmative assertion; independently specified indicative finite complement
+pt_imagine_clause	es_imagine_clause	imaginar	imaginar	vcl	vcl	-	affirmative imagination of proposition; independently specified indicative finite complement
