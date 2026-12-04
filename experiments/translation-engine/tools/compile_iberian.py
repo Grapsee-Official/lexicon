@@ -158,6 +158,23 @@ def main():
     if cell not in verb_forms["es"]:
      verb_forms["es"][cell]={(lemma if tense=="future" else stem)+ending};derived_cells.add(cell)
  morph_stats["es"]["authored_regular_finite_cells"]=len(derived_cells)
+ # Original explicit grammatical rules, not imported UniMorph rows.
+ # querer: present stem alternation, strong preterite and irregular future.
+ # Standard tuteo; fill missing cells only, preserve source attestations.
+ # Reference: https://www.asale.org/ (Diccionario panhispánico de dudas,
+ # modelos de conjugación verbal); lexical auxiliary sense is authored.
+ derived_aux_cells=set()
+ persons=(("1","sg"),("2","sg"),("3","sg"),("1","pl"),("3","pl"))
+ for tense,stems,suffixes in (
+  ("present",("quier","quier","quier","quer","quier"),("o","es","e","emos","en")),
+  ("past",("quis",)*5,("e","iste","o","imos","ieron")),
+  ("imperfect",("quer",)*5,("ía","ías","ía","íamos","ían")),
+  ("future",("querr",)*5,("é","ás","á","emos","án"))):
+  for (person,number),stem,suffix in zip(persons,stems,suffixes):
+   cell=("querer",person,number,tense)
+   if cell not in verb_forms["es"]:
+    verb_forms["es"][cell]={stem+suffix};derived_aux_cells.add(cell)
+ morph_stats["es"]["authored_irregular_auxiliary_cells"]=len(derived_aux_cells)
  formset=set();provenance=collections.Counter();evidence=[]
  def add(l,i,pos,p,n,g,t,surface,origin):
   row=(l,i,pos,p,n,g,t,norm(surface))
@@ -261,7 +278,7 @@ def main():
     for surface in sorted(surfaces):
      # Spanish ir a versus Brazilian Portuguese ir + infinitive.
      if sense=="prospective" and l=="es":surface+=" a"
-     add(l,sense,"aux",p,n,"-",t,surface,"authored_auxiliary_construction_from_UniMorph")
+     add(l,sense,"aux",p,n,"-",t,surface,"authored_irregular_auxiliary_paradigm" if l=="es" and (lem,p,n,t) in derived_aux_cells else "authored_auxiliary_construction_from_UniMorph_historical" if l=="es" and (lem,p,n,t) in historical_cells else "authored_auxiliary_construction_from_UniMorph")
      modal_counts[l+"/"+sense]+=1
  for sl,src,tl,tgt,sp,tp,_ in kept:
   for l,i,pos in ((sl,src,sp),(tl,tgt,tp)):

@@ -420,11 +420,8 @@ struct Engine::Impl {
    if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
    words.push_back(one(tl,sf.number==Number::Singular?"me":"us",Pos::Clitic,{}).surface);
    auto& vm=require_mapping(sl,c.predicate,p);Features vf=c.verb_features;vf.person=Person::Third;vf.number=c.object.source_features.number;
-   if(!c.modality.empty()){
-   words.push_back(one(tl,c.modality,Pos::Auxiliary,vf).surface);
-   Features inf;inf.tense=Tense::Infinitive;
-   words.push_back(one(tl,vm.target,vm.target_pos,inf).surface);
-  }else words.push_back(one(tl,vm.target,vm.target_pos,vf).surface);
+   if(!c.modality.empty())abstain("unsupported_experiencer_modal");
+   words.push_back(one(tl,vm.target,vm.target_pos,vf).surface);
    auto np=realize_np(sl,tl,c.object,false);words.insert(words.end(),np.begin(),np.end());
    if(!c.temporal.empty())words.push_back(one(tl,c.temporal,Pos::Adverb,{}).surface);
    return words;
@@ -440,7 +437,13 @@ struct Engine::Impl {
   if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
   if(!c.clitic.empty())words.push_back(one(tl,c.clitic,Pos::Clitic,{}).surface);
   auto& vm=require_mapping(sl,c.predicate,p);Features vf=c.verb_features;vf.person=sf.person;vf.number=sf.number;
-  words.push_back(one(tl,vm.target,vm.target_pos,vf).surface);
+  if(!c.modality.empty()){
+   auto& aux=one(tl,c.modality,Pos::Auxiliary,vf);
+   Features inf;inf.tense=Tense::Infinitive;
+   auto& main=one(tl,vm.target,vm.target_pos,inf);
+   if(aux.features.tense!=vf.tense||main.features.tense!=Tense::Infinitive)abstain("modality_generation_integrity");
+   words.push_back(aux.surface);words.push_back(main.surface);
+  }else words.push_back(one(tl,vm.target,vm.target_pos,vf).surface);
   if(c.has_object){auto np=realize_np(sl,tl,c.object,vm.target_pos==Pos::VerbPrepositional);words.insert(words.end(),np.begin(),np.end());}
   if(!c.complement_adjective.empty()){
    auto& m=require_mapping(sl,c.complement_adjective,Pos::Adjective);Features af=c.complement_features;
