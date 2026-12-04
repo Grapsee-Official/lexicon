@@ -71,6 +71,20 @@ def wordnet_intransitive_frames(path):
     # Purely impersonal or nonhuman predicates are left for future work.
     if any(num==2 for num,word in frames):selected[a[0]+"-v"]=sorted({num for num,word in frames})
  return selected,notice
+def wordnet_generic_subject_frames(path):
+ # Positive English sense-level intransitive evidence, even if the
+ # same sense also licenses an object. It is not proof of Iberian valency:
+ # both languages must independently attest a complete intransitive use.
+ selected=set()
+ with zipfile.ZipFile(path) as z:
+  for line in z.read("wordnet/data.verb").decode("ascii").splitlines():
+   if not line or not line[0].isdigit():continue
+   a=line.split("|",1)[0].split()
+   i=4+2*int(a[3],16);i+=1+4*int(a[i]);count=int(a[i]);i+=1
+   frames=[(int(a[i+3*j+1]),int(a[i+3*j+2],16)) for j in range(count)]
+   if (2,0) in frames:selected.add(a[0]+"-v")
+ return selected
+
 def wordnet_physical_transitive_frames(path):
  # English generic WordNet frame 8: Somebody verbs something.
  # Lexicographer file 34 consumption, 35 contact, 36 creation,
@@ -123,6 +137,32 @@ def ud_object_annotations(lines):
    if any(d[7] in {"case","conj","acl","acl:relcl"} for d in children[int(obj[0])]):continue
    verb,noun=(norm(x).casefold() for x in (v[2],obj[2]))
    if verb.isalpha() and noun.isalpha():result[verb].add(noun)
+ for line in lines:
+  line=line.rstrip("\n\r")
+  if not line:
+   collect(sentence);sentence={};continue
+  if line.startswith("#"):continue
+  row=line.split("\t")
+  if len(row)==10 and row[0].isdigit():sentence[int(row[0])]=row
+ collect(sentence)
+ return result
+
+def ud_intransitive_annotations(lines):
+ # Positive, complete finite use with an overt nominal/pronominal
+ # subject. An omitted object of a known transitive sense is NOT by
+ # itself proof of intransitivity; the WordNet frame gate is separate.
+ result=set();sentence={}
+ def collect(nodes):
+  children=collections.defaultdict(list)
+  for row in nodes.values():
+   if row[6].isdigit():children[int(row[6])].append(row)
+  for i,v in nodes.items():
+   if v[3]!="VERB" or "VerbForm=Fin" not in v[5] or "Voice=Pass" in v[5]:continue
+   deps=children[i]
+   if len([d for d in deps if d[7]=="nsubj" and d[3] in {"NOUN","PRON","PROPN"}])!=1:continue
+   if any(d[7].split(":")[0] in {"obj","iobj","expl","obl","ccomp","xcomp","aux","cop","nmod","advcl","conj"} or d[7].startswith("nsubj:") for d in deps):continue
+   lemma=norm(v[2]).casefold()
+   if lemma.isalpha():result.add(lemma)
  for line in lines:
   line=line.rstrip("\n\r")
   if not line:
@@ -303,6 +343,7 @@ def main():
    maps.append((sl,src,tl,tgt,lemma,translation,sp,tp,objects,note))
  wn_data={"es":wn(a.cache/"wn-es","spa"),"pt-BR":wn(a.cache/"wn-pt","por")}
  verb_frames,wordnet_license=wordnet_intransitive_frames(a.cache/"princeton-wn30")
+ possible_iv=wordnet_generic_subject_frames(a.cache/"princeton-wn30")
  noun_classes=wordnet_noun_classes(a.cache/"princeton-wn30")
  transitive_frames=wordnet_physical_transitive_frames(a.cache/"princeton-wn30")
  # A documented multi-sense verb may be usable without choosing a
@@ -336,16 +377,23 @@ def main():
    if sig:covered_verbs[l][lemma]=(frozenset(senses),sig)
  # The UD data is existing annotation, not a runtime statistical tagger.
  # Only grammatical lemma-relation pairs enter the research derivative.
- ud_objects={}
+ ud_objects={};ud_intransitives={}
  for l,key in (("es","ud-es-train"),("pt-BR","ud-pt-train")):
   with (a.cache/key).open(encoding="utf-8") as source:ud_objects[l]=ud_object_annotations(source)
+  with (a.cache/key).open(encoding="utf-8") as source:ud_intransitives[l]=ud_intransitive_annotations(source)
  ud_candidates={l:{lemma for lemma in ud_objects[l] if lemma.endswith(("ar","er","ir")) and (wn_data[l].get((lemma,"v")) or lemma in direct_verb_targets[l])} for l in ("es","pt-BR")}
+ ud_iv_candidates={l:{lemma for lemma in ud_intransitives[l] if lemma.endswith(("ar","er","ir")) and wn_data[l].get((lemma,"v")) and wn_data[l][lemma,"v"]<=possible_iv} for l in ("es","pt-BR")}
  # Synthetic structural fixture: an ordinary direct object is recorded;
  # an indirect object or a reflexive/passive marker is not.
  sample=["1\tX\tx\tPRON\t_\t_\t2\tnsubj\t_\t_","2\tY\ty\tVERB\t_\t_\t0\troot\t_\t_","3\tZ\tz\tNOUN\t_\t_\t2\tobj\t_\t_"]
  assert ud_object_annotations(sample)=={"y":{"z"}}
  assert not ud_object_annotations([*sample,"4\tW\tw\tPRON\t_\t_\t2\texpl:pv\t_\t_"])
  assert not ud_object_annotations([*sample[:2],sample[2].replace("\tobj\t","\tiobj\t")])
+ iv_sample=[sample[0],sample[1].replace("\tVERB\t_\t_\t","\tVERB\t_\tVerbForm=Fin\t")]
+ assert ud_intransitive_annotations(iv_sample)=={"y"}
+ assert not ud_intransitive_annotations([*iv_sample,sample[2]])
+ assert not ud_intransitive_annotations([*iv_sample,sample[2].replace("\tobj\t","\tobl\t")])
+ assert not ud_intransitive_annotations([iv_sample[1]])
  verb_forms={};nom_forms={};morph_stats={}
  imperatives={l:set() for l in ("es","pt-BR")}
  for l,key in (("es","spa"),("pt-BR","por")):
@@ -355,6 +403,7 @@ def main():
   requested.update(auto_transitive_lemmas[l])
   requested.update(covered_verbs[l])
   requested.update(ud_candidates[l])
+  requested.update(ud_iv_candidates[l])
   verb_forms[l],nom_forms[l],morph_stats[l]=unimorph(a.cache/key,requested,l,imperatives[l])
  pt_nom,pt_nom_stats=portilex(a.cache/"portilex-nouns","noun")
  pt_adj,pt_adj_stats=portilex(a.cache/"portilex-adjectives","adj")
@@ -368,7 +417,7 @@ def main():
  # use the BR-attested cell (retain all readings, generation abstains on
  # multiple surfaces). Unattested UniMorph cells are withheld.
  # Example discovered in an audit: concatenated "estamosestámos".
- requested_pt={lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="pt-BR" and pos.startswith("v")}|{"ir","querer","poder"}|set(auto_verb_lemmas["pt-BR"])|set(auto_transitive_lemmas["pt-BR"])|set(covered_verbs["pt-BR"])|ud_candidates["pt-BR"]
+ requested_pt={lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="pt-BR" and pos.startswith("v")}|{"ir","querer","poder"}|set(auto_verb_lemmas["pt-BR"])|set(auto_transitive_lemmas["pt-BR"])|set(covered_verbs["pt-BR"])|ud_candidates["pt-BR"]|ud_iv_candidates["pt-BR"]
 
  pt_general,pt_finite_stats=portilex_finite((a.cache/"portilex-verbs",),requested_pt,imperatives["pt-BR"])
  pt_aux,pt_aux_stats=portilex_finite((a.cache/"portilex-aux",),requested_pt,imperatives["pt-BR"])
@@ -401,7 +450,7 @@ def main():
  morph_stats["pt_BR_PortiLexicon_aux"]=pt_aux_stats
  # Historical source supplements missing *cells* only, never overrides a
  # currently attested form. No generated paradigm is masqueraded as data.
- historical,historical_nom,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"}|{"ir","querer","poder"}|set(auto_verb_lemmas["es"])|set(auto_transitive_lemmas["es"])|set(covered_verbs["es"])|ud_candidates["es"],"es",imperatives["es"])
+ historical,historical_nom,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"}|{"ir","querer","poder"}|set(auto_verb_lemmas["es"])|set(auto_transitive_lemmas["es"])|set(covered_verbs["es"])|ud_candidates["es"]|ud_iv_candidates["es"],"es",imperatives["es"])
  historical_cells=set()
  for cell,values in sorted(historical.items()):
   if cell not in verb_forms["es"]:
@@ -1212,7 +1261,14 @@ def main():
   physical={"artifact","food","plant","object","location"}
   source_classes={noun_classes.get(x) for x in wn_data[sl].get((lemma,"n"),set())}
   target_classes={noun_classes.get(x) for x in wn_data[tl].get((target,"n"),set())}
-  if source_classes and target_classes and source_classes<=physical and target_classes<=physical:
+  source_senses=wn_data[sl].get((lemma,"n"),set())
+  target_senses=wn_data[tl].get((target,"n"),set())
+  # Abstract objects can be licensed by an exact observed lexical
+  # argument (not a generalized class). All senses must be preserved,
+  # and person/animal/group readings cannot bypass personal-a policy.
+  abstract_files={4,7,9,10,11,12,16,19,22,23,24,25,26,27,28}
+  exact_abstract=bool(source_senses) and source_senses==target_senses and {lexfiles.get(s) for s in source_senses}<=abstract_files
+  if (source_classes and target_classes and source_classes<=physical and target_classes<=physical) or exact_abstract:
    noun_links[sl][lemma].add((src,tgt,target))
  ud_cells={};ud_index={}
  for l in ("es","pt-BR"):
@@ -1231,23 +1287,26 @@ def main():
    for syn in senses:ud_index[l][syn].add(lemma)
  def ud_id(l,lemma):
   return ("es_" if l=="es" else "pt_")+"framet_ud_"+digest(lemma.encode())[:20]
- ud_counts=collections.Counter();ud_withheld=collections.Counter();ud_evidence=[]
+ ud_counts=collections.Counter();ud_withheld=collections.Counter();ud_evidence=[];ud_funnel=collections.Counter()
  for sl,tl in (("es","pt-BR"),("pt-BR","es")):
   for lemma,(senses,files,forms) in sorted(ud_cells[sl].items()):
    choices=[]
    targets=set.intersection(*(set(ud_index[tl].get(syn,set())) for syn in sorted(senses))) if senses else set()
    direct_target=direct_verb_targets[sl].get(lemma)
    if direct_target in ud_cells[tl]:targets.add(direct_target)
+   if targets:ud_funnel[sl+"/with_target_paradigm"]+=1
    for target in sorted(targets):
     ts,tf,_=ud_cells[tl][target]
     if target==direct_target:
      if senses and ts and not senses<=ts:continue
     elif files!=tf or not senses<=ts:continue
+    ud_funnel[sl+"/compatible_target_sense"]+=1
     pairs=set()
     for noun in ud_objects[sl][lemma]:
      links=noun_links[sl].get(noun,set())
      if len(links)!=1:continue
      src,tgt,other=next(iter(links))
+     ud_funnel[sl+"/mapped_source_object"]+=1
      if other in ud_objects[tl][target]:pairs.add((src,tgt,noun,other))
     if pairs:choices.append((target,pairs))
    if len(choices)!=1:
@@ -1262,7 +1321,48 @@ def main():
    kept.append((sl,src,tl,tgt,"vt","vt",",".join(sorted({p[0][3:] for p in pairs}))))
    record={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(ud_cells[tl][target][0]),"object_pairs":[list(p) for p in sorted(pairs)],"evidence":"independent UD GSD basic obj and explicit nsubj annotations; no source sentences reproduced","quality":"UNREVIEWED","direct_bilingual_corroboration":direct_verb_targets[sl].get(lemma)==target}
    ud_evidence.append(record);evidence.append(record);ud_counts[sl]+=1
- morph_stats["ud_direct_object_alignment"]={"observed_verbs":{l:len(v) for l,v in ud_objects.items()},"observed_pairs":{l:sum(map(len,v.values())) for l,v in ud_objects.items()},"eligible_paradigms":{l:len(v) for l,v in ud_cells.items()},"directional_maps":dict(ud_counts),"withheld":dict(ud_withheld)}
+ morph_stats["ud_direct_object_alignment"]={"observed_verbs":{l:len(v) for l,v in ud_objects.items()},"observed_pairs":{l:sum(map(len,v.values())) for l,v in ud_objects.items()},"eligible_paradigms":{l:len(v) for l,v in ud_cells.items()},"directional_maps":dict(ud_counts),"withheld":dict(ud_withheld),"alignment_funnel":dict(ud_funnel)}
+ # Independent intransitive transfer: all documented senses must have
+ # the positive generic subject frame and an exact target inventory.
+ # The actual Iberian uses come from separately annotated training data.
+ # Never override a previous transitive/intransitive lexical identity.
+ iv_reserved={l:set(reserved[l]) for l in reserved}
+ for ev in ud_evidence:
+  sl=ev["source_language"];tl="pt-BR" if sl=="es" else "es"
+  iv_reserved[sl].add(ev["source_lemma"]);iv_reserved[tl].add(ev["target_lemma"])
+ iv_cells={};iv_index={}
+ for l in ("es","pt-BR"):
+  cells=collections.defaultdict(dict)
+  for (lemma,p,n,t),values in verb_forms[l].items():
+   if lemma in ud_iv_candidates[l] and lemma not in iv_reserved[l]:cells[lemma][p,n,t]=values
+  required={("1","sg","present"),("3","sg","present"),("1","pl","present"),("3","pl","present")}
+  if l=="es":required.add(("2","sg","present"))
+  iv_cells[l]={};iv_index[l]=collections.defaultdict(set)
+  for lemma,forms in sorted(cells.items()):
+   if any(len(forms.get(k,set()))!=1 for k in required):continue
+   senses=frozenset(wn_data[l][lemma,"v"])
+   iv_cells[l][lemma]=(senses,forms);iv_index[l][senses].add(lemma)
+ iv_counts=collections.Counter();iv_rejected=collections.Counter()
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for lemma,(senses,forms) in sorted(iv_cells[sl].items()):
+   targets=sorted(iv_index[tl].get(senses,set()))
+   target,corroborated=corroborated_target(targets,direct_index.get((sl,lemma,"v")))
+   if target is None:
+    iv_rejected[sl+("/no_exact_cover" if not targets else "/multiple_targets")]+=1;continue
+   def iv_id(l,lex):
+    return ("es_" if l=="es" else "pt_")+"framev_ud_"+digest(lex.encode())[:20]
+   src,tgt=iv_id(sl,lemma),iv_id(tl,target)
+   for lang,ident,lex in ((sl,src,lemma),(tl,tgt,target)):
+    for (p,n,t),values in sorted(iv_cells[lang][lex][1].items()):
+     for surface in sorted(values):
+      origin="PortiLexicon-UD_attested_intransitive" if lang=="pt-BR" else "UniMorph_historical_attested_intransitive" if (lex,p,n,t) in historical_cells else "UniMorph_attested_intransitive"
+      add(lang,ident,"vi",p,n,"-",t,surface,origin)
+    add(lang,ident,"vi","-","-","-","infinitive",lex,"WordNet_attested_infinitive_lemma")
+   kept.append((sl,src,tl,tgt,"vi","vi","-"))
+   record={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(senses),"evidence":"positive complete finite intransitive UD construction in each language; generic subject frame 2 on every documented WordNet sense","quality":"UNREVIEWED"}
+   if corroborated:record["direct_corroboration"]=direct_index[sl,lemma,"v"]
+   ud_evidence.append(record);evidence.append(record);iv_counts[sl]+=1
+ morph_stats["ud_intransitive_alignment"]={"observed_verbs":{l:len(v) for l,v in ud_intransitives.items()},"eligible_paradigms":{l:len(v) for l,v in iv_cells.items()},"directional_maps":dict(iv_counts),"withheld":dict(iv_rejected)}
  # Admit a semantic class only for a unique shared noun synset. A
  # missing class or conflicting transfer never permits an arbitrary object.
  class_rows=set()
