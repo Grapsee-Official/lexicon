@@ -1194,6 +1194,7 @@ def main():
  write("passage-segmentation.tsv","atomic_terminal_boundaries\t1\n")
  write("cardinal-phrases.tsv","ascii_integer_nominal\t1\n")
  write("clause-composition.tsv","explicit_temporal_conditional_nested\t1\n")
+ write("shared-subject-coordination.tsv","contiguous_explicit_subject_and\t1\n")
  write("nominal-modifiers.tsv","possessive_de\t1\n")
  write("nominal-coordination.tsv","explicit_binary_and\t1\n")
  # Audit excluded imperative homographs, including lemmas not loaded

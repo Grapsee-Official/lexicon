@@ -37,6 +37,7 @@ struct Clause {
     std::string path_role; NounPhrase path_place;
     bool reflexive_object=false;
     bool existential=false;
+    bool shared_subject=false;
     std::string adjective_degree;
 };
 struct Result {

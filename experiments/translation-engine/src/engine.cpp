@@ -123,7 +123,7 @@ struct VerbMatch { const Form* form; std::size_t end; Features finite_features; 
 std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 bool degree(const std::string& id){return id=="degree_very"||id=="degree_too"||id=="degree_little";}
@@ -141,7 +141,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,std::string> copular,noun_classes;
  std::set<std::pair<Language,std::string>> subjunctive_matrix,imperative_homographs;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -222,6 +222,13 @@ struct Engine::Impl {
     });
     if(count!=1)throw std::runtime_error("invalid_clause_composition_resource");
     clause_composition_support=true;
+   }
+   if(std::filesystem::exists(root/"shared-subject-coordination.tsv")){
+    std::size_t count=0;read_rows(root/"shared-subject-coordination.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="contiguous_explicit_subject_and"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_shared_subject_contract");
+    });
+    if(count!=1)throw std::runtime_error("missing_shared_subject_contract");
+    shared_subject_support=true;
    }
    if(std::filesystem::exists(root/"cardinal-phrases.tsv")){
     std::size_t count=0;read_rows(root/"cardinal-phrases.tsv",[&](const auto& r){
@@ -466,7 +473,7 @@ struct Engine::Impl {
   }
   return out;
  }
- std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question,std::map<std::string,std::size_t>* diagnostics=nullptr,bool complement_head=false,bool subjunctive=false) const{
+ std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question,std::map<std::string,std::size_t>* diagnostics=nullptr,bool complement_head=false,bool subjunctive=false,const Clause* inherited=nullptr) const{
   auto reject=[&](const char* why){if(diagnostics)++(*diagnostics)[why];};
   std::map<std::string,std::pair<Clause,Pos>> parses;
   auto add=[&](Clause c,Pos pos,std::size_t stop){
@@ -499,11 +506,12 @@ struct Engine::Impl {
    else starts.emplace_back(a.form->sense,a.end);
   }
   for(auto& st:starts){
+   if(inherited&&!st.first.empty())continue;
    // Existential clauses have a pivot argument, not a grammatical
    // subject. The finite auxiliary remains impersonal singular even
    // when the pivot is plural. Definites and possessor/coordinate
    // attachments are not inferred, nor is a missing pivot.
-   if(!complement_head&&!subjunctive&&!frequency(st.first)){
+   if(!inherited&&!complement_head&&!subjunctive&&!frequency(st.first)){
     std::vector<std::pair<bool,std::size_t>> neg{{false,st.second}};
     for(auto n:analyze(l,ts,st.second,end,Pos::Negation,budget))neg.emplace_back(true,n.end);
     for(auto n:neg)for(auto v:analyze(l,ts,n.second,end,Pos::Auxiliary,budget)){
@@ -521,7 +529,7 @@ struct Engine::Impl {
    // Spanish gustar: experiencer is a dative clitic, not the grammatical
    // subject. The overt theme controls the finite verb. Preserve both
    // roles in the shared representation; no person or gender guessing.
-   if(l==Language::Spanish&&!complement_head){
+   if(!inherited&&l==Language::Spanish&&!complement_head){
     std::vector<std::pair<bool,std::size_t>> ng{{false,st.second}};
     for(auto n:analyze(l,ts,st.second,end,Pos::Negation,budget))ng.emplace_back(true,n.end);
     for(auto n:ng)for(auto cl:analyze(l,ts,n.second,end,Pos::Clitic,budget)){
@@ -541,6 +549,11 @@ struct Engine::Impl {
     }
    }
    std::vector<SubjectMatch> subjects;
+   if(inherited){
+    Clause c;c.subject=inherited->subject;c.subject_features=inherited->subject_features;
+    c.nominal_subject=inherited->nominal_subject;c.subject_np=inherited->subject_np;
+    c.shared_subject=true;subjects.push_back({std::move(c),st.second});
+   }else{
    for(auto p:analyze(l,ts,st.second,end,Pos::Pronoun,budget)){
     Clause c;c.subject=p.form->sense;c.subject_features=p.form->features;c.temporal=st.first;subjects.push_back({c,p.end});
    }
@@ -565,6 +578,7 @@ struct Engine::Impl {
     if(implicit_third_support&&!complement_head&&!subjunctive)for(auto n:{Number::Singular,Number::Plural}){
      Clause c;c.subject="implicit3";c.subject_features.person=Person::Third;c.subject_features.number=n;c.implicit_subject=true;c.temporal=st.first;subjects.push_back({c,st.second});
     }
+   }
    }
    if(extended){
     std::vector<SubjectMatch> medial;
@@ -634,7 +648,7 @@ struct Engine::Impl {
        if(concept(v.form->sense)=="like"&&(l==Language::Spanish||sf.person!=Person::First||subject.c.nominal_subject))continue;
        Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;c.negative=n.first;c.clitic=cl.first;c.modality=v.modality;
        if(!c.modality.empty()&&(!c.clitic.empty()||concept(c.predicate)=="like"))continue;
-       if(concept(c.predicate)=="like"){if(!cl.first.empty())continue;c.experiencer_construction=true;}
+       if(concept(c.predicate)=="like"){if(inherited||!cl.first.empty())continue;c.experiencer_construction=true;}
        // The reflexive object is bound to the explicit singular subject.
        // Do not infer a third-person antecedent, reciprocal, middle or
        // impersonal reading, or drop another object argument.
@@ -903,7 +917,7 @@ struct Engine::Impl {
    }
    return words;
   }
-  if(c.nominal_subject){words=realize_np(sl,tl,c.subject_np,false,&sf);sf.person=Person::Third;}
+  if(c.nominal_subject){words=realize_np(sl,tl,c.subject_np,false,&sf);sf.person=Person::Third;if(c.shared_subject)words.clear();}
   else if(c.subject=="implicit3"){
    if(!c.implicit_subject||sf.person!=Person::Third)abstain("implicit_subject_integrity");
    // Preserve an unexpressed third-person referent rather than
@@ -914,7 +928,7 @@ struct Engine::Impl {
    auto& pron=one(tl,c.subject,Pos::Pronoun,req);sf=pron.features;
    // Explicit pronoun insertion for first-person Spanish pro-drop is
    // a grammatical realization, not a gender or register inference.
-   if(!(tl==Language::Spanish&&!c.interrogative.empty()&&c.subject=="you"))words.push_back(pron.surface);
+   if(!c.shared_subject&&!(tl==Language::Spanish&&!c.interrogative.empty()&&c.subject=="you"))words.push_back(pron.surface);
   }
   if(frequency(c.temporal))words.push_back(one(tl,c.temporal,Pos::Adverb,{}).surface);
   if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
@@ -1195,6 +1209,17 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      CandidateChain candidate;auto a=begin;bool valid=true,ambiguous=false;
      auto take=[&](std::size_t b){
       auto p=impl_->parse_research(sl,ts,a,b,budget,false,&r.rejected_branches);
+      // A contiguous and-conjunct may share the explicit subject of the
+      // preceding complete proposition. Do not replace an already
+      // admitted independent clause, cross a comma, inherit an implicit
+      // referent or manufacture a subject for existential constructions.
+      if(p.empty()&&impl_->shared_subject_support&&!ambiguous&&!candidate.clauses.empty()&&
+         !candidate.commas.empty()&&!candidate.commas.back()){
+       const auto& previous=candidate.clauses.back().first;
+       if(!previous.implicit_subject&&!previous.existential&&!previous.experiencer_construction&&
+          (previous.nominal_subject||!previous.subject.empty()))
+        p=impl_->parse_research(sl,ts,a,b,budget,false,&r.rejected_branches,false,false,&previous);
+      }
       if(p.empty()){valid=false;return;}
       if(p.size()!=1)ambiguous=true;
       candidate.clauses.push_back(p.begin()->second);
