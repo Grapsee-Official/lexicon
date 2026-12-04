@@ -235,8 +235,20 @@ def portilex_finite(paths,requested,imperatives=None):
  return result,stats
 
 def main():
- p=argparse.ArgumentParser();p.add_argument("--cache",type=Path,required=True);p.add_argument("--out",type=Path,required=True);p.add_argument("--download",action="store_true");a=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument("--cache",type=Path,required=True);p.add_argument("--out",type=Path,required=True);p.add_argument("--download",action="store_true");p.add_argument("--direct-lexicon",type=Path);a=p.parse_args()
  audit=acquire(a.cache,a.download);a.out.mkdir(parents=True,exist_ok=True)
+ direct_pairs=[]
+ if a.direct_lexicon:
+  raw=a.direct_lexicon.read_bytes()
+  if len(raw)>8_000_000:raise ValueError("direct lexicon size")
+  direct=json.loads(raw)
+  assert direct["schema"]==1 and len(direct["sources"])==2
+  direct_pairs=direct["pairs"];assert len(direct_pairs)<=50000
+  for l in ("es","pt-BR"):
+   keys=[(x[l],x["pos"]) for x in direct_pairs]
+   assert len(keys)==len(set(keys)) and all(k[0].isalpha() and k[1] in ("n","a","v") for k in keys)
+  audit.append({"id":"dbnary-direct-derived","sha256":digest(raw),"bytes":len(raw),"sources":direct["sources"],"method":direct["method"]})
+ direct_verb_targets={l:{x[l]:x["pt-BR" if l=="es" else "es"] for x in direct_pairs if x["pos"]=="v"} for l in ("es","pt-BR")}
  specs={};maps=[];seen=set()
  for sl,tl,name in (("es","pt-BR","es-ptBR"),("pt-BR","es","ptBR-es")):
   for src,tgt,lemma,translation,sp,tp,objects,note in rows(HERE/(name+".tsv"),8):
@@ -285,7 +297,7 @@ def main():
  ud_objects={}
  for l,key in (("es","ud-es-train"),("pt-BR","ud-pt-train")):
   with (a.cache/key).open(encoding="utf-8") as source:ud_objects[l]=ud_object_annotations(source)
- ud_candidates={l:{lemma for lemma in ud_objects[l] if lemma.endswith(("ar","er","ir")) and wn_data[l].get((lemma,"v"))} for l in ("es","pt-BR")}
+ ud_candidates={l:{lemma for lemma in ud_objects[l] if lemma.endswith(("ar","er","ir")) and (wn_data[l].get((lemma,"v")) or lemma in direct_verb_targets[l])} for l in ("es","pt-BR")}
  # Synthetic structural fixture: an ordinary direct object is recorded;
  # an indirect object or a reflexive/passive marker is not.
  sample=["1\tX\tx\tPRON\t_\t_\t2\tnsubj\t_\t_","2\tY\ty\tVERB\t_\t_\t0\troot\t_\t_","3\tZ\tz\tNOUN\t_\t_\t2\tobj\t_\t_"]
@@ -889,6 +901,57 @@ def main():
    evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(target_senses),"generic_english_frames":[1,2] if kind=="vi" else [8],"verb_lexfile":lexfile,"argument_classes":list(classes),"curated_context":"unique directional complete documented sense coverage, same frame and lexical file, unique finite morphology; runtime explicit subject restrictions; UNREVIEWED"})
    cv_counts[sl+"/"+kind]+=1
  morph_stats["directional_sense_cover_verbs"]={"eligible":{l:len(v) for l,v in cv_cells.items()},"directional_maps":dict(cv_counts),"withheld":dict(cv_withheld)}
+ # Direct bilingual lexical entries: separate directionally attested
+ # source evidence, not a WordNet pivot. Never add competing duplicates
+ # to already admitted paradigms or override their semantic identities.
+ direct_evidence=[];direct_counts=collections.Counter();direct_rejected=collections.Counter()
+ if direct_pairs:
+  active={(r[0],r[1]):r for r in kept}
+  reserved_nom={l:{(lemma.casefold(),pos) for (lang,i),(lemma,pos) in specs.items() if lang==l and pos in ("noun","adj")} for l in ("es","pt-BR")}
+  for ev in evidence:
+   row=active.get((ev["source_language"],ev["source_id"]))
+   if not row or row[4] not in ("noun","adj") or "source_lemma" not in ev:continue
+   reserved_nom[row[0]].add((ev["source_lemma"].casefold(),row[4]))
+   reserved_nom[row[2]].add((ev["target_lemma"].casefold(),row[5]))
+  def direct_cells(l,lemma,pos):
+   source=nom_forms["es"] if l=="es" else pt_nom
+   cells={(g,n):set(source.get((lemma,pos,g,n),set())) for g in ("m","f") for n in ("sg","pl")}
+   if l=="es":
+    for k in cells:
+     if not cells[k]:cells[k]=set(historical_nom.get((lemma,pos,*k),set()))
+   if pos=="noun":
+    genders={g for (g,n),v in cells.items() if v}
+    if len(genders)!=1:return None
+    g=next(iter(genders));keys=[(g,"sg"),(g,"pl")]
+   else:keys=list(cells)
+   if any(len(cells[k])!=1 for k in keys):return None
+   if pos=="noun" and cells[keys[0]]!={lemma}:return None
+   if pos=="adj" and cells["m","sg"]!={lemma}:return None
+   return {k:next(iter(cells[k])) for k in keys}
+  for record in sorted(direct_pairs,key=lambda x:(x["pos"],x["es"],x["pt-BR"])):
+   if record["pos"] not in ("n","a"):continue
+   pos="noun" if record["pos"]=="n" else "adj"
+   if any((record[l],pos) in reserved_nom[l] for l in ("es","pt-BR")):
+    direct_rejected["existing_lexical_identity"]+=1;continue
+   senses={l:wn_data[l].get((record[l],record["pos"]),set()) for l in ("es","pt-BR")}
+   if senses["es"] and senses["pt-BR"] and senses["es"]!=senses["pt-BR"]:
+    direct_rejected["competing_wordnet_senses"]+=1;continue
+   cells={l:direct_cells(l,record[l],pos) for l in ("es","pt-BR")}
+   if not all(cells.values()):direct_rejected["incomplete_paradigm"]+=1;continue
+   if pos=="noun":
+    classes={noun_classes.get(x) for ss in senses.values() for x in ss}
+    if classes&{"person","animal","body"} or set(cells["es"])!=set(cells["pt-BR"]):
+     direct_rejected["human_or_gender_constraint"]+=1;continue
+   ids={l:("es_" if l=="es" else "pt_")+"dbn_"+digest((record["pos"]+"|"+record[l]).encode())[:20] for l in ("es","pt-BR")}
+   for l in ids:
+    for (g,n),surface in sorted(cells[l].items()):
+     origin="PortiLexicon_direct_bilingual" if l=="pt-BR" else "UniMorph_direct_bilingual" if surface in nom_forms[l].get((record[l],pos,g,n),set()) else "UniMorph_historical_direct_bilingual"
+     add(l,ids[l],pos,"-",n,g,"-",surface,origin)
+   for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+    kept.append((sl,ids[sl],tl,ids[tl],pos,pos,"-"))
+    row={"source_language":sl,"source_id":ids[sl],"target_id":ids[tl],"source_lemma":record[sl],"target_lemma":record[tl],"shared_synsets":sorted(senses[sl]&senses[tl]),"direct_entry":record[sl+"_entry"] if sl=="es" else record["pt_entry"],"corroboration":record["pt_entry"] if sl=="es" else record["es_entry"],"quality":"UNREVIEWED"}
+    evidence.append(row);direct_evidence.append(row);direct_counts[sl+"/"+pos]+=1
+  morph_stats["direct_bilingual_nominal_alignment"]={"maps":dict(direct_counts),"withheld":dict(direct_rejected),"source_pairs":len(direct_pairs)}
  # Language-specific valency expansion. In contrast to the English
  # frame gates, a verb may have multiple grammatical frames in the
  # dictionary. Only exact direct-object pairs attested independently
@@ -925,7 +988,7 @@ def main():
    if not all(len(forms.get(k,set()))==1 for k in required):continue
    senses=frozenset(wn_data[l][(lemma,"v")])
    files=frozenset(verb_lexfiles.get(x) for x in senses)
-   if not senses or None in files:continue
+   if (not senses or None in files) and lemma not in direct_verb_targets[l]:continue
    ud_cells[l][lemma]=(senses,files,forms)
    for syn in senses:ud_index[l][syn].add(lemma)
  def ud_id(l,lemma):
@@ -934,9 +997,14 @@ def main():
  for sl,tl in (("es","pt-BR"),("pt-BR","es")):
   for lemma,(senses,files,forms) in sorted(ud_cells[sl].items()):
    choices=[]
-   for target in sorted(set.intersection(*(set(ud_index[tl].get(syn,set())) for syn in sorted(senses)))):
+   targets=set.intersection(*(set(ud_index[tl].get(syn,set())) for syn in sorted(senses))) if senses else set()
+   direct_target=direct_verb_targets[sl].get(lemma)
+   if direct_target in ud_cells[tl]:targets.add(direct_target)
+   for target in sorted(targets):
     ts,tf,_=ud_cells[tl][target]
-    if files!=tf or not senses<=ts:continue
+    if target==direct_target:
+     if senses and ts and not senses<=ts:continue
+    elif files!=tf or not senses<=ts:continue
     pairs=set()
     for noun in ud_objects[sl][lemma]:
      links=noun_links[sl].get(noun,set())
@@ -954,7 +1022,7 @@ def main():
       add(lang,ident,"vt",p,n,"-",t,surface,origin)
     add(lang,ident,"vt","-","-","-","infinitive",lex,"WordNet_attested_infinitive_lemma")
    kept.append((sl,src,tl,tgt,"vt","vt",",".join(sorted({p[0][3:] for p in pairs}))))
-   record={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(ud_cells[tl][target][0]),"object_pairs":[list(p) for p in sorted(pairs)],"evidence":"independent UD GSD basic obj and explicit nsubj annotations; no source sentences reproduced","quality":"UNREVIEWED"}
+   record={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(ud_cells[tl][target][0]),"object_pairs":[list(p) for p in sorted(pairs)],"evidence":"independent UD GSD basic obj and explicit nsubj annotations; no source sentences reproduced","quality":"UNREVIEWED","direct_bilingual_corroboration":direct_verb_targets[sl].get(lemma)==target}
    ud_evidence.append(record);evidence.append(record);ud_counts[sl]+=1
  morph_stats["ud_direct_object_alignment"]={"observed_verbs":{l:len(v) for l,v in ud_objects.items()},"observed_pairs":{l:sum(map(len,v.values())) for l,v in ud_objects.items()},"eligible_paradigms":{l:len(v) for l,v in ud_cells.items()},"directional_maps":dict(ud_counts),"withheld":dict(ud_withheld)}
  # Admit a semantic class only for a unique shared noun synset. A
@@ -1004,6 +1072,7 @@ def main():
  sub_frames={"want_clause","prefer_clause","request_clause","doubt_clause"}
  mood_rows=[(sl,src,tgt,"subj_present") for sl,src,tl,tgt,sp,tp,_ in kept if sp=="vcl" and src.split("_",1)[1] in sub_frames]
  write("complement-moods.tsv","".join("\t".join(r)+"\n" for r in sorted(mood_rows)))
+ if a.direct_lexicon:write("dbnary-direct-evidence.json",json.dumps({"records":direct_evidence,"sources":direct["sources"],"stats":direct["stats"]},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("ud-valency-evidence.json",json.dumps(ud_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("forms.tsv","".join("\t".join(r)+"\n" for r in sorted(formset)))
  write("form-provenance.tsv","".join("\t".join((*r,form_origins[r]))+"\n" for r in sorted(formset)))
@@ -1018,6 +1087,8 @@ def main():
  for s in audit:
   if "license" in s["id"] or "citation" in s["id"]:shutil.copyfile(a.cache/s["id"],a.out/(s["id"]+".txt"))
  write("ATTRIBUTION.txt","UniMorph Spanish: English Wiktionary contributors; UniMorph Portuguese: source described by upstream as Wikipedia. UniMorph data CC BY-SA 3.0.\nMCR 3.0 Spanish WordNet CC BY 3.0; OpenWN-PT CC BY-SA 3.0; Princeton WordNet 3.0 attribution/license obligations remain applicable to concept IDs. See copied upstream notices, citation files, provenance.json and https://wordnet.princeton.edu/license-and-commercial-use ; https://creativecommons.org/licenses/by-sa/3.0/ ; https://creativecommons.org/licenses/by/3.0/ .\nPortiLexicon-UD: Lopes, Duran, Fernandes and Pardo (LREC 2022), https://aclanthology.org/2022.lrec-1.715/ ; repository MIT notice and authors\x27 resource page https://sites.google.com/icmc.usp.br/poetisa/resources-and-tools (CC BY for data); based partly on UNITEX-PB, upstream production redistribution review remains outstanding. No upstream scripts or taggers executed.\nCompiled modifications: filtered morphology, Brazilian finite cells from pinned PortiLexicon-UD VERB/AUX with all UniMorph discrepancies audited, missing-cell supplement from pinned historical UniMorph Spanish, explicit regular tuteo policy, original regular finite -ir paradigm supplement for escribir, curated context/lexical mappings and BR feature policy. No upstream executable or probabilistic model imported. Not cleared for production distribution.\nUD Spanish-GSD and Portuguese-GSD: Universal Dependencies contributors, pinned revisions and citation READMEs in provenance.json; annotations CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Extracted lemma-level positive grammatical relations, no underlying sentence texts or frequency weights. Upstream README identifies some automatically generated annotations; not independent linguistic gold. Combined research adaptation CC BY-SA 4.0; original notices retained.\n")
+ if a.direct_lexicon:
+  with (a.out/"ATTRIBUTION.txt").open("a",encoding="utf-8") as attribution:attribution.write("DBnary: Gilles Serasset, Wiktionary contributors, fixed 20250801 dataset, https://doi.org/10.5281/zenodo.17686806. Zenodo CC BY 4.0 metadata; upstream Wiktionary CC BY-SA attribution and share-alike retained. Only core direct lexical translations, no inferred enhancement data. Build-time RDF extraction; no runtime dependency.\n")
  assert len(kept)>=20 and sum(provenance.values())>500, (len(kept),provenance)
  files={p.name:digest(p.read_bytes()) for p in sorted(a.out.iterdir()) if p.is_file() and p.name not in {"manifest.tsv","SHA256SUMS"}}
  content_id=digest(json.dumps(files,sort_keys=True).encode())[:20]

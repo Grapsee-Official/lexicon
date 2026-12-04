@@ -251,3 +251,61 @@ jobs:
           name: stage-b-macos-pack-evidence
           path: evidence/
           retention-days: 14
+
+  direct-bilingual-resource:
+    if: github.ref == 'refs/heads/pilot/iberian-deterministic'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase1-grammar-v4-independent-evaluation
+          run-id: 47303376564
+          github-token: ${{ github.token }}
+          path: frozen
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage-b-iberian-research-evidence
+          run-id: 47361762947
+          github-token: ${{ github.token }}
+          path: incoming
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage-b-iberian-research-evidence
+          run-id: 47318648419
+          github-token: ${{ github.token }}
+          path: original
+      - name: Acquire and extract pinned direct lexical relations
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          python3 -m pip install --disable-pip-version-check rdflib==7.1.4 pyparsing==3.2.3
+          python3 experiments/translation-engine/tools/dbnary_direct.py --download --cache "$RUNNER_TEMP/dbnary" --out evidence/direct-lexicon.json | tee evidence/extraction.log
+          python3 experiments/translation-engine/tools/dbnary_direct.py --cache "$RUNNER_TEMP/dbnary" --out "$RUNNER_TEMP/repeat-direct.json"
+          cmp evidence/direct-lexicon.json "$RUNNER_TEMP/repeat-direct.json"
+      - name: Compile reproducible direct-bilingual research pack
+        run: |
+          set -euo pipefail
+          python3 experiments/translation-engine/tools/compile_iberian.py --download --cache "$RUNNER_TEMP/linguistic-source" --direct-lexicon evidence/direct-lexicon.json --out evidence/pack | tee evidence/compiler.log
+          python3 experiments/translation-engine/tools/compile_iberian.py --cache "$RUNNER_TEMP/linguistic-source" --direct-lexicon evidence/direct-lexicon.json --out "$RUNNER_TEMP/repeat-pack"
+          diff -r evidence/pack "$RUNNER_TEMP/repeat-pack"
+          (cd evidence/pack && sha256sum -c SHA256SUMS) | tee evidence/checksums.log
+      - name: Build and evaluate same native engine with direct lexical pack
+        run: |
+          set -euo pipefail
+          cmake -S experiments/translation-engine -B build-pilot -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-pilot --parallel 3
+          ctest --test-dir build-pilot -V
+          python3 experiments/translation-engine/tools/test_stage_b.py --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/development.log
+          python3 experiments/translation-engine/tools/evaluate_stage_b.py --historical frozen/human_review.csv --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/evaluation.log
+          python3 experiments/translation-engine/tools/compare_frozen.py --original original/stage-b/native-results.csv --incoming incoming/stage-b/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison | tee evidence/comparison.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-b-direct-bilingual-evidence
+          path: evidence/
+          retention-days: 14
