@@ -300,7 +300,7 @@ struct Engine::Impl {
    // Spanish gustar: experiencer is a dative clitic, not the grammatical
    // subject. The overt theme controls the finite verb. Preserve both
    // roles in the shared representation; no person or gender guessing.
-   if(l==Language::Spanish){
+   if(l==Language::Spanish&&!complement_head){
     std::vector<std::pair<bool,std::size_t>> ng{{false,st.second}};
     for(auto n:analyze(l,ts,st.second,end,Pos::Negation,budget))ng.emplace_back(true,n.end);
     for(auto n:ng)for(auto cl:analyze(l,ts,n.second,end,Pos::Clitic,budget)){
@@ -357,6 +357,9 @@ struct Engine::Impl {
         // must be overt or uniquely recoverable from finite morphology.
         if(n.first||!cl.first.empty()||!v.modality.empty()||question){reject("unsupported_matrix_mood_or_clitic");continue;}
         if(subject.c.implicit_subject){
+         // Imperfect first and third singular are syncretic in both
+         // languages even if an incomplete resource omits one reading.
+         if(vf.tense==Tense::Imperfect&&sf.person==Person::First&&sf.number==Number::Singular){reject("matrix_subject_unresolved");continue;}
          bool other_person=false;
          for(auto alt:analyze(l,ts,cl.second,end,p,budget))
           if(alt.end==v.end&&alt.form->sense==v.form->sense&&alt.form->features.person!=sf.person&&
@@ -685,6 +688,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     if(connector=="that"){
      if(!impl_->complement_support||connector_comma)abstain("unsupported_complement_boundary");
      parse_one(begin,boundary,true);
+     if(clauses.front().second!=Pos::VerbComplement)abstain("missing_matrix_complement_frame");
      parse_one(joins[0].first+1,end);
      // Do not assume an omitted embedded subject is the matrix subject.
      // This bounded construction accepts overt embedded subjects only.

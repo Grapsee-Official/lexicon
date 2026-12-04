@@ -186,6 +186,12 @@ cases=[
 ("es","pt-BR","Yo pienso, que ella trabaja.",None),
 ("es","pt-BR","Yo pienso que ella piensa que él trabaja.",None),
 ("es","pt-BR","Yo pienso que.",None),
+("es","pt-BR","Me gusta el libro que ella trabaja.",None),
+("pt-BR","es","Pensava que ela trabalha.",None),
+("es","pt-BR","Ella afirma que yo no duermo.","Ela afirma que eu não durmo."),
+("pt-BR","es","Ela afirma que eu não durmo.","Ella afirma que yo no duermo."),
+("es","pt-BR","Yo imagino que ella lee la carta.","Eu imagino que ela lê a carta."),
+("pt-BR","es","Eu imagino que ela lê a carta.","Yo imagino que ella lee la carta."),
 ]
 results=[]
 for sl,tl,src,expect in cases:
