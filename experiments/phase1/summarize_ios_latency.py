@@ -24,6 +24,14 @@ for path in a.logs:
     "over_100ms":sum(x["wall_ms"]>100 for x in rows),
     "tails":tails,
     "over_20ms_cpu_fraction_lt_half":sum(x["wall_ms"]>20 and x["thread_cpu_ms"]<x["wall_ms"]/2 for x in rows)}
+  # Report the combined loop as well as separated stages, retaining all tails.
+  if all("combined_wall_ms" in x for x in rows):
+   phase_report=r["phases"][phase]
+   for field in ("free_cpu_ms","validation_and_clock_ms","validation_and_clock_cpu_ms","combined_wall_ms","combined_cpu_ms"):
+    phase_report[field]=stats([x[field] for x in rows])
+   phase_report["combined_tails"]=sorted(rows,key=lambda x:x["combined_wall_ms"],reverse=True)[:10]
+   phase_report["combined_over_20ms"]=sum(x["combined_wall_ms"]>20 for x in rows)
+   phase_report["combined_over_100ms"]=sum(x["combined_wall_ms"]>100 for x in rows)
  report[path.stem]=r
 a.out.write_text(json.dumps(report,indent=2)+"\n")
 print(json.dumps(report))

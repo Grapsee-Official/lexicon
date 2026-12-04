@@ -1,7 +1,9 @@
 """Synthetic diagnostic contract tests, not linguistic evaluation."""
 import subprocess,unittest
 from unittest.mock import patch
-from bengali_unambiguous_transfer import invoke,ToolFailure,self_test,validate_transfer_stream,Abstain
+from bengali_unambiguous_transfer import invoke,ToolFailure,self_test,validate_transfer_stream,Abstain,translate
+from audit_bengali_transfer_stages import classify_bilingual
+from pathlib import Path
 class TransferDiagnostics(unittest.TestCase):
  def test_ambiguity_parser(self):self_test()
  def test_crash_preserves_exact_input_and_output(self):
@@ -33,6 +35,18 @@ class TransferDiagnostics(unittest.TestCase):
   for stream in ("^a<n<b>$","^a<n>","^a<n>$}", "^a<n/b<n>$","^*unknown$","^a<n>{^b<n>$","[unclosed"):
    with self.subTest(stream=stream):
     with self.assertRaises(Abstain):validate_transfer_stream(stream)
+ def test_bilingual_diagnostics(self):
+  units=classify_bilingual("^book<n>/বই<n>$ ^read<vblex>/পড়<vblex>/পাঠ<vblex>$ ^x/@x$ ^y$")
+  self.assertEqual([u["classification"] for u in units],["unique_target","multiple_targets","unknown_target","missing_target"])
+ def test_observation_does_not_allow_invalid_stream(self):
+  fixture="^default<default>{^@can<vaux><pres>$}$"
+  args=["encoded","^book/book<n>$","^book<n>$",fixture]
+  trace={}
+  with patch("bengali_unambiguous_transfer.invoke",side_effect=args) as call:
+   self.assertEqual(translate("en","bn","book",Path("."),Path("."),trace),("","transfer_unresolved_lexeme"))
+  self.assertEqual(trace["t1x"],fixture)
+  self.assertEqual(call.call_count,4)
+  self.assertNotIn("t2x",trace)
  def test_success(self):
   with patch("bengali_unambiguous_transfer.subprocess.run",return_value=subprocess.CompletedProcess(["stage"],0,"output","")):
    self.assertEqual(invoke(["stage"],"input"),"output")

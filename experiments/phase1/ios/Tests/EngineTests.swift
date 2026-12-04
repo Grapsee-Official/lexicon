@@ -111,11 +111,13 @@ final class EngineTests:XCTestCase {
             let entry = try XCTUnwrap(raw)
             let bytes = strlen(entry.pointee.word)
             XCTAssertEqual(String(cString:entry.pointee.id),id)
-            let f0 = wall()
+            let fCPU0 = cpu(), f0 = wall()
             lexicon_engine_free_entry(entry)
-            let free = wall()-f0
+            let f1 = wall(), fCPU1 = cpu()
             records.append(["phase":phase,"pass":pass,"id":id,"wall_ms":w1-w0,
-                            "thread_cpu_ms":c1-c0,"free_ms":free,"headword_bytes":bytes])
+                            "thread_cpu_ms":c1-c0,"free_ms":f1-f0,"free_cpu_ms":fCPU1-fCPU0,
+                            "validation_and_clock_ms":f0-w1,"validation_and_clock_cpu_ms":fCPU0-c1,
+                            "combined_wall_ms":f1-w0,"combined_cpu_ms":fCPU1-c0,"headword_bytes":bytes])
         }
         // Separate connection-first lookup and warm repeat; OS file caches are
         // not flushed. Each pass visits the same IDs; no outlier is removed.
