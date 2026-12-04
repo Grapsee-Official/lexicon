@@ -402,6 +402,15 @@ def main():
    for g,surface in zip(("m","f"),surfaces):grammar(l,ident,"det","-","pl",g,surface)
   for g in ("m","f"):grammar(l,"each","det","-","sg",g,"cada")
   grammar(l,"not","neg","-","-","-",neg)
+  # Closed-class degree operators: no comparative or indefinite-quantity
+  # inference. These are only licensed in an adjectival constituent.
+  for ident,surface in (("degree_very","muy"),("degree_too","demasiado"),("degree_little","poco")) if l=="es" else (("degree_very","muito"),("degree_too","demasiado"),("degree_little","pouco")):
+   grammar(l,ident,"adv","-","-","-",surface)
+  # Impersonal existential haber/haver: explicit grammatical paradigm,
+  # separate from possessive ter and perfect auxiliaries. These are
+  # authored standard forms, not claimed as imported corpus rows.
+  for tense,surface in zip(("present","past","imperfect","future","conditional"),("hay","hubo","había","habrá","habría") if l=="es" else ("há","houve","havia","haverá","haveria")):
+   add(l,"existential","aux","3","sg","-",tense,surface,"authored_impersonal_existential_paradigm")
   # Content-question adverbs: distinct from ordinary adverbial modifiers.
   for key,surface in (("where","dónde"),("when","cuándo"),("why","por qué")) if l=="es" else (("where","onde"),("when","quando"),("why","por que")):
    grammar(l,key,"wh","-","-","-",surface)
@@ -477,6 +486,33 @@ def main():
    if not lemma.isalpha() or not lemma.endswith(("ar","er","ir")):continue
    add(l,i,pos,"-","-","-","infinitive",lemma,"WordNet_attested_infinitive_lemma")
  morph_stats["compositional_auxiliary_forms"]=dict(modal_counts)
+ # Spanish noun paradigm evidence: supplement missing cells from the
+ # pinned historical source. For a singular citation lemma with one
+ # uniquely attested gender and plural, permit the literal citation
+ # headword (never invent a plural). Keep the origin for every row.
+ # Apply to the independently sourced inventory, not the frozen corpus.
+ noun_origins={}
+ noun_cells=collections.defaultdict(dict)
+ for (lemma,pos,g,n),surfaces in nom_forms["es"].items():
+  if pos=="noun":noun_cells[lemma][g,n]=surfaces
+ for (lemma,pos,g,n),surfaces in historical_nom.items():
+  if pos=="noun" and (g,n) not in noun_cells[lemma]:
+   noun_cells[lemma][g,n]=surfaces
+   noun_origins[lemma,g,n]="UniMorph_historical_noun"
+ citation_count=0
+ for lemma,cells in sorted(noun_cells.items()):
+  genders={g for g,n in cells}
+  if not lemma.isalpha() or len(genders)!=1 or not wn_data["es"].get((lemma,"n")):continue
+  g=next(iter(genders))
+  if (g,"sg") not in cells and len(cells.get((g,"pl"),set()))==1:
+   cells[g,"sg"]={lemma}
+   noun_origins[lemma,g,"sg"]="UniMorph_citation_headword_noun"
+   citation_count+=1
+ for lemma,cells in noun_cells.items():
+  for (g,n),surfaces in cells.items():nom_forms["es"][lemma,"noun",g,n]=surfaces
+ morph_stats["es_noun_missing_cells"]={"historical_cells":sum(x=="UniMorph_historical_noun" for x in noun_origins.values()),"citation_headwords":citation_count}
+ def noun_origin(l,lemma,g,n,default):
+  return noun_origins.get((lemma,g,n),default) if l=="es" else default
  # Automatic *noun* transfer candidates: a lemma must have one documented
  # WordNet noun synset, exactly one gender, one attested singular and plural,
  # and exactly one eligible target lemma. Do not prefer target by frequency.
@@ -507,10 +543,10 @@ def main():
    targets=auto_by_syn[tl].get(syn,[])
    if len(targets)!=1:continue
    tgt,_,tg,ts,tp=auto_candidates[tl][targets[0]]
-   add(sl,src,"noun","-","sg",sg,"-",ss,"UniMorph_auto_noun" if sl=="es" else "PortiLexicon_auto_noun")
-   add(sl,src,"noun","-","pl",sg,"-",sp,"UniMorph_auto_noun" if sl=="es" else "PortiLexicon_auto_noun")
-   add(tl,tgt,"noun","-","sg",tg,"-",ts,"UniMorph_auto_noun" if tl=="es" else "PortiLexicon_auto_noun")
-   add(tl,tgt,"noun","-","pl",tg,"-",tp,"UniMorph_auto_noun" if tl=="es" else "PortiLexicon_auto_noun")
+   add(sl,src,"noun","-","sg",sg,"-",ss,noun_origin(sl,lemma,sg,"sg","UniMorph_auto_noun" if sl=="es" else "PortiLexicon_auto_noun"))
+   add(sl,src,"noun","-","pl",sg,"-",sp,noun_origin(sl,lemma,sg,"pl","UniMorph_auto_noun" if sl=="es" else "PortiLexicon_auto_noun"))
+   add(tl,tgt,"noun","-","sg",tg,"-",ts,noun_origin(tl,targets[0],tg,"sg","UniMorph_auto_noun" if tl=="es" else "PortiLexicon_auto_noun"))
+   add(tl,tgt,"noun","-","pl",tg,"-",tp,noun_origin(tl,targets[0],tg,"pl","UniMorph_auto_noun" if tl=="es" else "PortiLexicon_auto_noun"))
    kept.append((sl,src,tl,tgt,"noun","noun","-"))
    evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":targets[0],"shared_synsets":[syn],"curated_context":"automatic conservative monosemous noun alignment, complete attested gender/number cells; UNREVIEWED"})
    auto_counts[sl]+=1
@@ -548,7 +584,7 @@ def main():
    for lang,ident,lex in ((sl,src,lemma),(tl,tgt,target)):
     _,gender,pl=poly_cells[lang][lex]
     origin="UniMorph_equal_sense_set_noun" if lang=="es" else "PortiLexicon_equal_sense_set_noun"
-    add(lang,ident,"noun","-","sg",gender,"-",lex,origin);add(lang,ident,"noun","-","pl",gender,"-",pl,origin)
+    add(lang,ident,"noun","-","sg",gender,"-",lex,noun_origin(lang,lex,gender,"sg",origin));add(lang,ident,"noun","-","pl",gender,"-",pl,noun_origin(lang,lex,gender,"pl",origin))
    kept.append((sl,src,tl,tgt,"noun","noun","-"))
    evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":list(senses),"curated_context":"exact equal documented sense sets with one nonhuman semantic class and attested unique paradigm; UNREVIEWED"})
    poly_counts[sl]+=1
@@ -610,7 +646,7 @@ def main():
    target=targets[0];tgt,target_senses,tg,tp,_=covered_cells[tl][target]
    for lang,ident,lex,g,pl in ((sl,src,lemma,gender,plural),(tl,tgt,target,tg,tp)):
     origin="UniMorph_directional_sense_cover_noun" if lang=="es" else "PortiLexicon_directional_sense_cover_noun"
-    add(lang,ident,"noun","-","sg",g,"-",lex,origin);add(lang,ident,"noun","-","pl",g,"-",pl,origin)
+    add(lang,ident,"noun","-","sg",g,"-",lex,noun_origin(lang,lex,g,"sg",origin));add(lang,ident,"noun","-","pl",g,"-",pl,noun_origin(lang,lex,g,"pl",origin))
    kept.append((sl,src,tl,tgt,"noun","noun","-"));existing.add((sl,src))
    evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(target_senses),"lexfile":lexfile,"curated_context":"unique directional target covering every documented source sense in same lexical file; UNREVIEWED"})
    cover_counts[sl]+=1

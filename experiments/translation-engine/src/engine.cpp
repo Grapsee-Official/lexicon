@@ -107,9 +107,10 @@ struct VerbMatch { const Form* form; std::size_t end; Features finite_features; 
 std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.reflexive_object?",\"reflexive_object\":true":"")+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
+bool degree(const std::string& id){return id=="degree_very"||id=="degree_too"||id=="degree_little";}
 bool frequency(const std::string& id){
  return id=="always"||id=="never"||id=="sometimes"||id=="often"||id=="rarely";
 }
@@ -441,7 +442,7 @@ struct Engine::Impl {
    if(stop==end)store(c);
    else{
     reject("nonterminal_constituent");
-    if(c.temporal.empty())for(auto adv:analyze(l,ts,stop,end,Pos::Adverb,budget))if(adv.end==end){
+    if(c.temporal.empty())for(auto adv:analyze(l,ts,stop,end,Pos::Adverb,budget))if(adv.end==end&&!degree(adv.form->sense)){
      // Postverbal nunca without negative concord is not admitted.
      if(adv.form->sense=="never"){reject("postverbal_negative_frequency");continue;}
      c.temporal=adv.form->sense;store(c);
@@ -450,10 +451,30 @@ struct Engine::Impl {
   };
   std::vector<std::pair<std::string,std::size_t>> starts{{"",begin}};
   for(auto a:analyze(l,ts,begin,end,Pos::Adverb,budget)){
+   if(degree(a.form->sense))continue;
    if(extended&&a.end<end&&ts[a.end].surface==",")starts.emplace_back(a.form->sense,a.end+1);
    else starts.emplace_back(a.form->sense,a.end);
   }
   for(auto& st:starts){
+   // Existential clauses have a pivot argument, not a grammatical
+   // subject. The finite auxiliary remains impersonal singular even
+   // when the pivot is plural. Definites and possessor/coordinate
+   // attachments are not inferred, nor is a missing pivot.
+   if(!complement_head&&!subjunctive&&!frequency(st.first)){
+    std::vector<std::pair<bool,std::size_t>> neg{{false,st.second}};
+    for(auto n:analyze(l,ts,st.second,end,Pos::Negation,budget))neg.emplace_back(true,n.end);
+    for(auto n:neg)for(auto v:analyze(l,ts,n.second,end,Pos::Auxiliary,budget)){
+     if(v.form->sense!="existential")continue;
+     for(auto np:nominal(l,ts,v.end,end,budget,true,diagnostics,false)){
+      static const std::set<std::string> allowed={"","indef","many","few","several","some"};
+      if(!allowed.count(np.np.determiner)||np.np.possessor||np.np.coordinate)continue;
+      Clause x;x.existential=true;x.predicate="existential";x.verb_features=v.form->features;
+      x.negative=n.first;x.temporal=st.first;x.has_object=true;x.object=np.np;
+      x.fronted_temporal=extended&&st.second>begin&&ts[st.second-1].surface==",";
+      add(x,Pos::Auxiliary,np.end);
+     }
+    }
+   }
    // Spanish gustar: experiencer is a dative clitic, not the grammatical
    // subject. The overt theme controls the finite verb. Preserve both
    // roles in the shared representation; no person or gender guessing.
@@ -647,11 +668,17 @@ struct Engine::Impl {
           if(np.np.source_features.number!=sf.number){reject("nominal_predicate_number");continue;}
           Clause x=c;x.has_nominal_complement=true;x.nominal_complement=np.np;add(x,p,np.end);
          }
-        for(auto a:analyze(l,ts,v.end,end,Pos::Adjective,budget)){
+        std::vector<std::pair<std::string,std::size_t>> degree_starts{{"",v.end}};
+        for(auto d:analyze(l,ts,v.end,end,Pos::Adverb,budget))if(degree(d.form->sense))degree_starts.emplace_back(d.form->sense,d.end);
+        for(auto& d:degree_starts)for(auto a:analyze(l,ts,d.second,end,Pos::Adjective,budget)){
          auto af=a.form->features;auto it=copular.find({l,a.form->sense});
          if(it==copular.end()||!mapping(l,a.form->sense)){reject("missing_copular_mapping");continue;}
          if(!agrees(af.gender,sf.gender)||!agrees(af.number,sf.number)){reject("copular_agreement");continue;}
          if((it->second=="state"&&concept(c.predicate)!="be_state")||(it->second=="identity"&&concept(c.predicate)!="be_identity"))continue;
+         // Degree requires a scalar adjective and unambiguous scope.
+         static const std::set<std::string> scalar={"small","large","beautiful","happy","sad","tired","sick","cold","expensive","cheap","interesting","easy","difficult","important","necessary","different","clean_adj","dirty","long","short","young","busy"};
+         if(!d.first.empty()&&(!scalar.count(concept(a.form->sense))||!c.modality.empty()))continue;
+         c.adjective_degree=d.first;
          c.complement_adjective=a.form->sense;c.complement_features=af;
          if(sf.gender==Gender::None){
           // An invariant adjective may carry two source gender readings
@@ -793,6 +820,18 @@ struct Engine::Impl {
  }
  std::vector<std::string> generate_research(Language sl,Language tl,const Clause& c,Pos p) const{
   std::vector<std::string> words;Features sf=c.subject_features;
+  if(c.existential){
+   if(p!=Pos::Auxiliary||!c.has_object||!c.subject.empty()||c.verb_features.person!=Person::Third||c.verb_features.number!=Number::Singular||!c.modality.empty()||frequency(c.temporal))abstain("existential_integrity");
+   if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
+   words.push_back(one(tl,"existential",Pos::Auxiliary,c.verb_features).surface);
+   auto np=realize_np(sl,tl,c.object,false);words.insert(words.end(),np.begin(),np.end());
+   if(!c.temporal.empty()){
+    auto t=one(tl,c.temporal,Pos::Adverb,{}).surface;
+    if(c.fronted_temporal&&!c.question){words.insert(words.begin(),",");words.insert(words.begin(),t);}
+    else words.push_back(t);
+   }
+   return words;
+  }
   if(c.experiencer_construction&&tl==Language::Spanish){
    if(!c.has_object||c.subject_features.person!=Person::First)abstain("unsupported_experiencer");
    if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
@@ -840,7 +879,9 @@ struct Engine::Impl {
   if(!c.complement_adjective.empty()){
    auto& m=require_mapping(sl,c.complement_adjective,Pos::Adjective);Features af=c.complement_features;
    if(sf.gender!=Gender::None)af.gender=sf.gender;
-   af.number=sf.number;words.push_back(one(tl,m.target,m.target_pos,af).surface);
+   af.number=sf.number;
+   if(!c.adjective_degree.empty())words.push_back(one(tl,c.adjective_degree,Pos::Adverb,{}).surface);
+   words.push_back(one(tl,m.target,m.target_pos,af).surface);
   }
   if(c.has_location){auto loc=realize_np(sl,tl,c.location,false,nullptr,true);words.insert(words.end(),loc.begin(),loc.end());}
   if(!c.path_role.empty()){

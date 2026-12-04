@@ -36,6 +36,8 @@ struct Clause {
     NounPhrase nominal_complement;
     std::string path_role; NounPhrase path_place;
     bool reflexive_object=false;
+    bool existential=false;
+    std::string adjective_degree;
 };
 struct Result {
     lexora_linguistic_status status=LEXORA_LINGUISTIC_ABSTAIN;
