@@ -504,7 +504,7 @@ def main():
   genders={g for g,n in cells}
   if not lemma.isalpha() or len(genders)!=1 or not wn_data["es"].get((lemma,"n")):continue
   g=next(iter(genders))
-  if (g,"sg") not in cells and len(cells.get((g,"pl"),set()))==1:
+  if (g,"sg") not in cells and len(cells.get((g,"pl"),set()))==1 and lemma not in cells[(g,"pl")]:
    cells[g,"sg"]={lemma}
    noun_origins[lemma,g,"sg"]="UniMorph_citation_headword_noun"
    citation_count+=1
@@ -802,6 +802,7 @@ def main():
  # Data content remains deterministic, sorted, no timestamps.
  def write(name,data): (a.out/name).write_text(data,encoding="utf-8",newline="\n")
  write("passage-segmentation.tsv","atomic_terminal_boundaries\t1\n")
+ write("cardinal-phrases.tsv","ascii_integer_nominal\t1\n")
  write("nominal-modifiers.tsv","possessive_de\t1\n")
  write("nominal-coordination.tsv","explicit_binary_and\t1\n")
  # Audit excluded imperative homographs, including lemmas not loaded

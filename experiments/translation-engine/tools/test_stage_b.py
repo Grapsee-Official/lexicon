@@ -97,7 +97,7 @@ cases=[
 ("es","pt-BR","Nosotros compramos el libro.",None), # PRS/PFV ambiguity
 ("pt-BR","es","Nós compramos o livro.",None),
 ("es","pt-BR","Yo leo el libro. Ella duerme.","Eu leio o livro. Ela dorme."),
-("es","pt-BR","Yo leo 5 libros.",None),
+("es","pt-BR","Yo leo 5 libros.","Eu leio 5 livros."), # now typed numeric NP; old-pack replay remains unchanged
 ("pt-BR","es","Eu preciso de o livro.",None),
 # New development grammar families; independently authored, not selected from frozen rows.
 ("es","pt-BR","Yo leo mi libro.","Eu leio meu livro."),
@@ -460,6 +460,30 @@ cases=[
 ("es","pt-BR","Ella trabaja muy.",None),
 ("pt-BR","es","Ela trabalha muito.",None),
 ("es","pt-BR","Ella está muy.",None),
+# Numeric values remain verbatim; lexical recognition metrics exclude them.
+("pt-BR","es","Eu leio 5 livros.","Yo leo 5 libros."),
+("es","pt-BR","Ella compra 1 manzana.","Ela compra 1 maçã."),
+("pt-BR","es","Ela compra 1 maçã.","Ella compra 1 manzana."),
+("es","pt-BR","3 amigos trabajan.","3 amigos trabalham."),
+("pt-BR","es","3 amigos trabalham.","3 amigos trabajan."),
+("es","pt-BR","No hay 2 libros.","Não há 2 livros."),
+("pt-BR","es","Não há 2 livros.","No hay 2 libros."),
+("es","pt-BR","Ella tiene 0 libros.","Ela tem 0 livros."),
+("pt-BR","es","Ela tem 0 livros.","Ella tiene 0 libros."),
+("es","pt-BR","Ella lee 2 libros nuevos.","Ela lê 2 livros novos."),
+("pt-BR","es","Ela lê 2 livros novos.","Ella lee 2 libros nuevos."),
+("es","pt-BR","1 amigos trabajan.",None),
+("pt-BR","es","1 amigos trabalham.",None),
+("es","pt-BR","3 amigos trabaja.",None),
+("es","pt-BR","Ella compra 2 manzana.",None),
+("pt-BR","es","Ela compra 2 maçã.",None),
+("es","pt-BR","Ella compra 01 manzana.",None),
+("es","pt-BR","Ella compra 2,5 manzanas.",None),
+("pt-BR","es","Ela compra 2.5 maçãs.",None),
+("es","pt-BR","Ella compra 2manzanas.",None),
+("pt-BR","es","Ela compra 2a maçãs.",None),
+("es","pt-BR","Hay leer el libro.",None),
+("pt-BR","es","Há ler o livro.",None),
 ]
 results=[]
 for sl,tl,src,expect in cases:
