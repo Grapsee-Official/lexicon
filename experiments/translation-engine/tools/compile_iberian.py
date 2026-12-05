@@ -270,7 +270,8 @@ def portilex_finite(paths,requested,imperatives=None):
    if fs.get("VerbForm")!="Fin":continue
    p=fs.get("Person");n={"Sing":"sg","Plur":"pl"}.get(fs.get("Number"))
    mood=fs.get("Mood")
-   t="conditional" if mood=="Cnd" else "subj_present" if mood=="Sub" and fs.get("Tense")=="Pres" else {"Pres":"present","Past":"past","Imp":"imperfect","Fut":"future"}.get(fs.get("Tense")) if mood=="Ind" else None
+   tense=fs.get("Tense")
+   t="conditional" if mood=="Cnd" else {"Pres":"subj_present","Fut":"subj_future"}.get(tense) if mood=="Sub" else {"Pres":"present","Past":"past","Imp":"imperfect","Fut":"future"}.get(tense) if mood=="Ind" else None
    if p not in ("1","3") or not n or not t:continue
    result[lemma,p,n,t].add(surface);stats["selected_rows"]+=1
  return result,stats
@@ -763,7 +764,7 @@ def main():
  for l in ("es","pt-BR"):
   for sense,lemma in (("prospective","ir"),("desire","querer"),("ability","poder"),("progressive","estar")):
    for (lem,p,n,t),surfaces in sorted(verb_forms[l].items()):
-    if lem!=lemma or t in ("gerund","infinitive"):continue
+    if lem!=lemma or t in ("gerund","infinitive","subj_future"):continue
     if sense=="progressive" and t not in ("present","imperfect","past","future"):continue
     if sense=="prospective" and t not in ("present","imperfect"):continue
     for surface in sorted(surfaces):
@@ -1481,6 +1482,7 @@ def main():
  active_map={(r[0],r[1]):r for r in kept}
  reserved={l:{lemma.casefold() for (lang,i),(lemma,pos) in specs.items() if lang==l and pos.startswith("v")} | {"ir","querer","poder"} for l in ("es","pt-BR")}
  noun_links={l:collections.defaultdict(set) for l in ("es","pt-BR")}
+ context_noun_links={l:collections.defaultdict(set) for l in noun_links}
  for ev in evidence:
   sl=ev["source_language"];row=active_map.get((sl,ev["source_id"]))
   if not row:continue
@@ -1504,58 +1506,92 @@ def main():
   exact_abstract=bool(source_senses) and source_senses==target_senses and {lexfiles.get(s) for s in source_senses}<=abstract_files
   if (source_classes and target_classes and source_classes<=physical and target_classes<=physical) or exact_abstract:
    noun_links[sl][lemma].add((src,tgt,target))
- ud_cells={};ud_index={}
+  # An already admitted noun can also witness a context-specific verb
+  # mapping when both noun inventories occupy the same semantic class.
+  # This never grants use with any other member of that class.
+  if source_senses&target_senses and len(source_classes)==1 and source_classes==target_classes:
+   semantic_class=next(iter(source_classes))
+   if semantic_class is not None and semantic_class not in {"person","animal","body"}:
+    context_noun_links[sl][lemma].add((src,tgt,target))
+ ud_cells={};ud_index={};ud_complete={}
  for l in ("es","pt-BR"):
   cells=collections.defaultdict(dict)
   for (lemma,p,n,t),values in verb_forms[l].items():
    if lemma in ud_candidates[l] and lemma not in reserved[l]:cells[lemma][p,n,t]=values
   required={("1","sg","present"),("3","sg","present"),("1","pl","present"),("3","pl","present")}
   if l=="es":required.add(("2","sg","present"))
-  ud_cells[l]={};ud_index[l]=collections.defaultdict(set)
+  ud_cells[l]={};ud_index[l]=collections.defaultdict(set);ud_complete[l]=set()
   for lemma,forms in sorted(cells.items()):
-   if not all(len(forms.get(k,set()))==1 for k in required):continue
+   complete=all(len(forms.get(k,set()))==1 for k in required)
+   if not complete and len(forms.get(("3","sg","present"),set()))!=1:continue
    senses=frozenset(wn_data[l][(lemma,"v")])
    files=frozenset(verb_lexfiles.get(x) for x in senses)
    if (not senses or None in files) and lemma not in direct_verb_targets[l]:continue
    ud_cells[l][lemma]=(senses,files,forms)
-   for syn in senses:ud_index[l][syn].add(lemma)
- def ud_id(l,lemma):
-  return ("es_" if l=="es" else "pt_")+"framet_ud_"+digest(lemma.encode())[:20]
+   if complete:
+    ud_complete[l].add(lemma)
+    for syn in senses:ud_index[l][syn].add(lemma)
+ def ud_id(l,lemma,contextual):
+  prefix="framet_udctx_" if contextual else "framet_ud_"
+  return ("es_" if l=="es" else "pt_")+prefix+digest(lemma.encode())[:20]
  ud_counts=collections.Counter();ud_withheld=collections.Counter();ud_evidence=[];ud_funnel=collections.Counter()
+ contextual_ud_counts=collections.Counter()
  for sl,tl in (("es","pt-BR"),("pt-BR","es")):
   for lemma,(senses,files,forms) in sorted(ud_cells[sl].items()):
    choices=[]
    targets=set.intersection(*(set(ud_index[tl].get(syn,set())) for syn in sorted(senses))) if senses else set()
    direct_target=direct_verb_targets[sl].get(lemma)
    if direct_target in ud_cells[tl]:targets.add(direct_target)
+   direct_relation=corroboration(sl,lemma,"v")
+   contextual_target=None
+   if direct_relation:
+    documented=set(direct_relation.get("targets",{}))
+    if direct_relation.get("target_lemma"):documented.add(direct_relation["target_lemma"])
+    if len(documented)==1:
+     contextual_target=next(iter(documented))
+     if contextual_target in ud_cells[tl]:targets.add(contextual_target)
    if targets:ud_funnel[sl+"/with_target_paradigm"]+=1
    for target in sorted(targets):
     ts,tf,_=ud_cells[tl][target]
-    if target==direct_target:
-     if senses and ts and not senses<=ts:continue
-    elif files!=tf or not senses<=ts:continue
+    entire_inventory=(not senses or not ts or senses<=ts) if target==direct_target else files==tf and senses<=ts
+    entire_inventory=entire_inventory and lemma in ud_complete[sl] and target in ud_complete[tl]
+    context_senses=senses&ts&possible_vt if target==contextual_target else set()
+    if not entire_inventory and not context_senses:continue
     ud_funnel[sl+"/compatible_target_sense"]+=1
     pairs=set()
+    scoped_pairs=set()
     for noun in ud_objects[sl][lemma]:
-     links=noun_links[sl].get(noun,set())
-     if len(links)!=1:continue
-     src,tgt,other=next(iter(links))
-     ud_funnel[sl+"/mapped_source_object"]+=1
-     if other in ud_objects[tl][target]:pairs.add((src,tgt,noun,other))
-    if pairs:choices.append((target,pairs))
+     if entire_inventory:
+      links=noun_links[sl].get(noun,set())
+      if len(links)==1:
+       src,tgt,other=next(iter(links))
+       ud_funnel[sl+"/mapped_source_object"]+=1
+       if other in ud_objects[tl][target]:pairs.add((src,tgt,noun,other))
+     if context_senses:
+      links=context_noun_links[sl].get(noun,set())
+      if len(links)==1:
+       src,tgt,other=next(iter(links))
+       if other in ud_objects[tl][target]:scoped_pairs.add((src,tgt,noun,other))
+    if pairs or scoped_pairs:choices.append((target,pairs,scoped_pairs-pairs,context_senses))
    if len(choices)!=1:
     ud_withheld[sl+("/no_common_frame" if not choices else "/multiple_targets")]+=1;continue
-   target,pairs=choices[0];src=ud_id(sl,lemma);tgt=ud_id(tl,target)
+   target,pairs,scoped_pairs,context_senses=choices[0]
+   src=ud_id(sl,lemma,bool(scoped_pairs));tgt=ud_id(tl,target,bool(scoped_pairs))
    for lang,ident,lex in ((sl,src,lemma),(tl,tgt,target)):
     for (p,n,t),values in sorted(ud_cells[lang][lex][2].items()):
      for surface in sorted(values):
       origin="PortiLexicon-UD_attested_object_verb" if lang=="pt-BR" else "UniMorph_historical_attested_object_verb" if (lex,p,n,t) in historical_cells else "UniMorph_attested_object_verb"
       add(lang,ident,"vt",p,n,"-",t,surface,origin)
     add(lang,ident,"vt","-","-","-","infinitive",lex,"WordNet_attested_infinitive_lemma")
-   kept.append((sl,src,tl,tgt,"vt","vt",",".join(sorted({p[0][3:] for p in pairs}))))
-   record={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"target_documented_synsets":sorted(ud_cells[tl][target][0]),"object_pairs":[list(p) for p in sorted(pairs)],"object_pair_sources":[{"source_lemma":p[2],"target_lemma":p[3],"source_corpora":sorted(ud_object_sources[sl,lemma,p[2]]),"target_corpora":sorted(ud_object_sources[tl,target,p[3]])} for p in sorted(pairs)],"evidence":"independent UD training basic obj and explicit nsubj annotations; no source sentences reproduced","quality":"UNREVIEWED","direct_bilingual_corroboration":direct_verb_targets[sl].get(lemma)==target}
+   all_pairs=pairs|scoped_pairs
+   kept.append((sl,src,tl,tgt,"vt","vt",",".join(sorted({p[0][3:] for p in all_pairs}))))
+   record={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses&ud_cells[tl][target][0]),"source_documented_synsets":sorted(senses),"target_documented_synsets":sorted(ud_cells[tl][target][0]),"object_pairs":[list(p) for p in sorted(all_pairs)],"object_pair_sources":[{"source_lemma":p[2],"target_lemma":p[3],"source_corpora":sorted(ud_object_sources[sl,lemma,p[2]]),"target_corpora":sorted(ud_object_sources[tl,target,p[3]])} for p in sorted(all_pairs)],"evidence":"independent UD training basic obj and explicit nsubj annotations; no source sentences reproduced","quality":"UNREVIEWED","direct_bilingual_corroboration":direct_verb_targets[sl].get(lemma)==target}
+   if scoped_pairs:
+    record["contextual_verb_evidence"]={"direct_relation":direct_relation,"shared_transitive_synsets":sorted(context_senses),"exact_object_pairs":[list(p) for p in sorted(scoped_pairs)]}
+    contextual_ud_counts[sl]+=len(scoped_pairs)
    ud_evidence.append(record);evidence.append(record);ud_counts[sl]+=1
  morph_stats["ud_direct_object_alignment"]={"observed_verbs":{l:len(v) for l,v in ud_objects.items()},"observed_pairs":{l:sum(map(len,v.values())) for l,v in ud_objects.items()},"eligible_paradigms":{l:len(v) for l,v in ud_cells.items()},"directional_maps":dict(ud_counts),"withheld":dict(ud_withheld),"alignment_funnel":dict(ud_funnel)}
+ morph_stats["contextual_ud_exact_object_pairs"]=dict(contextual_ud_counts)
  # Independent intransitive transfer: all documented senses must have
  # the positive generic subject frame and an exact target inventory.
  # The actual Iberian uses come from separately annotated training data.
@@ -1620,7 +1656,7 @@ def main():
  for l in ("es","pt-BR"):
   class_cells[l]={};class_index[l]=collections.defaultdict(set)
   for lemma,(senses,files,forms) in sorted(ud_cells[l].items()):
-   if lemma in active_verbs[l] or not senses or not senses<=possible_vt:continue
+   if lemma not in ud_complete[l] or lemma in active_verbs[l] or not senses or not senses<=possible_vt:continue
    classes=observed_classes(l,lemma)
    if not classes:continue
    class_cells[l][lemma]=(senses,forms,classes)

@@ -657,7 +657,22 @@ cases=[
 ("es","pt-BR","Ella presenta el informe.","Ela apresenta o relatório."),
 ("pt-BR","es","Ela apresenta o relatório.","Ella presenta el informe."),
 ("es","pt-BR","Ella publica la leche.",None),
+("es","pt-BR","Cuando ella lea el libro, él escribirá una carta.","Quando ela ler o livro, ele escreverá uma carta."),
+("pt-BR","es","Quando ela ler o livro, ele escreverá uma carta.","Cuando ella lea el libro, él escribirá una carta."),
+("es","pt-BR","Él escribirá una carta cuando ella lea el libro.","Ele escreverá uma carta quando ela ler o livro."),
+("pt-BR","es","Ele escreverá uma carta quando ela ler o livro.","Él escribirá una carta cuando ella lea el libro."),
+("es","pt-BR","Cuando ella lee el libro, él escribirá una carta.",None),
+("pt-BR","es","Quando ela lê o livro, ele escreverá uma carta.",None),
+("pt-BR","es","Ela ler o livro.",None),
 ]
+if (a.pack/"dbnary-direct-evidence.json").exists():
+ cases.extend([
+  ("es","pt-BR","Ella renueva el contrato.","Ela renova o contrato."),
+  ("pt-BR","es","Ela renova o contrato.","Ella renueva el contrato."),
+  ("es","pt-BR","Ella renueva el desayuno.",None),
+  ("pt-BR","es","Ela renova o leite.",None),
+  ("es","pt-BR","¿Qué renueva ella?",None),
+ ])
 # Exercise the real, newly compiled contextual lattice independently
 # of the frozen corpus. An existential pivot supplies no class evidence,
 # so multiple class readings must survive and produce an abstention.

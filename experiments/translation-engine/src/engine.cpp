@@ -96,7 +96,7 @@ Features features(const std::vector<std::string>& r){
  return {enum_field<Person>(r[3],{{"-",Person::None},{"1",Person::First},{"2",Person::Second},{"3",Person::Third}}),
  enum_field<Number>(r[4],{{"-",Number::None},{"sg",Number::Singular},{"pl",Number::Plural}}),
  enum_field<Gender>(r[5],{{"-",Gender::None},{"m",Gender::Masculine},{"f",Gender::Feminine}}),
- enum_field<Tense>(r[6],{{"-",Tense::None},{"present",Tense::Present},{"past",Tense::Past},{"future",Tense::Future},{"imperfect",Tense::Imperfect},{"infinitive",Tense::Infinitive},{"gerund",Tense::Gerund},{"conditional",Tense::Conditional},{"subj_present",Tense::SubjunctivePresent},{"participle",Tense::Participle},{"passive_participle",Tense::PassiveParticiple}})};
+ enum_field<Tense>(r[6],{{"-",Tense::None},{"present",Tense::Present},{"past",Tense::Past},{"future",Tense::Future},{"imperfect",Tense::Imperfect},{"infinitive",Tense::Infinitive},{"gerund",Tense::Gerund},{"conditional",Tense::Conditional},{"subj_present",Tense::SubjunctivePresent},{"participle",Tense::Participle},{"passive_participle",Tense::PassiveParticiple},{"subj_future",Tense::SubjunctiveFuture}})};
 }
 Pos parse_pos(const std::string& s){return enum_field<Pos>(s,{{"pron",Pos::Pronoun},{"det",Pos::Determiner},{"noun",Pos::Noun},{"vt",Pos::VerbTransitive},{"vi",Pos::VerbIntransitive},{"adj",Pos::Adjective},{"neg",Pos::Negation},{"vc",Pos::VerbCopular},{"vp",Pos::VerbPrepositional},{"adv",Pos::Adverb},{"clitic",Pos::Clitic},{"prep",Pos::Preposition},{"conj",Pos::Conjunction},{"aux",Pos::Auxiliary},{"wh",Pos::Interrogative},{"vcl",Pos::VerbComplement},{"place",Pos::ProperPlace}});}
 bool is_verb(Pos p){return p==Pos::VerbTransitive||p==Pos::VerbIntransitive||p==Pos::VerbCopular||p==Pos::VerbPrepositional||p==Pos::VerbComplement;}
@@ -122,6 +122,13 @@ std::string capitalize(std::string s){auto cps=u::utf8_to_utf32(s);if(!cps.empty
 bool nonfinite(Tense tense){
  return tense==Tense::Infinitive||tense==Tense::Gerund||tense==Tense::Participle||tense==Tense::PassiveParticiple;
 }
+bool admits_mood(Tense actual,Tense required){
+ if(required!=Tense::None)return actual==required;
+ return actual!=Tense::SubjunctivePresent&&actual!=Tense::SubjunctiveFuture;
+}
+Tense future_temporal_mood(Language language){
+ return language==Language::Spanish?Tense::SubjunctivePresent:Tense::SubjunctiveFuture;
+}
 Tense auxiliary_complement(const std::string& auxiliary){
  if(auxiliary=="progressive")return Tense::Gerund;
  if(auxiliary=="perfect")return Tense::Participle;
@@ -141,7 +148,7 @@ bool infinitival_control(const std::string& auxiliary){
 std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 bool spanish_or_before_o(std::string_view word){
@@ -162,7 +169,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,std::string> copular,noun_classes;
  std::set<std::pair<Language,std::string>> subjunctive_matrix,imperative_homographs;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -185,6 +192,11 @@ struct Engine::Impl {
    if(pos==Pos::Preposition&&r[1]=="destination")path_support=true;
    if(pos==Pos::Clitic&&r[1]=="refl_3")reflexive_support=true;
    auto f=features(r);
+   if(f.tense==Tense::SubjunctiveFuture){
+    if(!research||l!=Language::BrazilianPortuguese||!is_verb(pos))
+     throw std::runtime_error("invalid_future_subjunctive");
+    future_temporal_support=true;
+   }
    if(is_verb(pos)||pos==Pos::Auxiliary){
     if(nonfinite(f.tense)){
      bool agreeing=f.tense==Tense::PassiveParticiple;
@@ -588,7 +600,7 @@ struct Engine::Impl {
   }
   return out;
  }
- std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question,std::map<std::string,std::size_t>* diagnostics=nullptr,bool complement_head=false,bool subjunctive=false,const Clause* inherited=nullptr,bool object_question=false) const{
+ std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question,std::map<std::string,std::size_t>* diagnostics=nullptr,bool complement_head=false,Tense required_mood=Tense::None,const Clause* inherited=nullptr,bool object_question=false) const{
   auto reject=[&](const char* why){if(diagnostics)++(*diagnostics)[why];};
   std::map<std::string,std::pair<Clause,Pos>> parses;
   auto add_candidate=[&](Clause c,Pos pos,std::size_t stop,const NounPhrase* front_location){
@@ -658,7 +670,7 @@ struct Engine::Impl {
    bool comma=extended&&a.end<end&&ts[a.end].surface==",";
    starts.push_back({a.form->sense,a.end+(comma?1:0),std::nullopt});
   }
-  if(fronted_location_support&&!question&&!inherited&&!complement_head&&!subjunctive){
+  if(fronted_location_support&&!question&&!inherited&&!complement_head&&required_mood==Tense::None){
    for(auto pr:analyze(l,ts,begin,end,Pos::Preposition,budget)){
     const auto& key=pr.form->sense;
     if(key!="in"&&key!="in_m"&&key!="in_f"&&key!="in_mp"&&key!="in_fp")continue;
@@ -679,7 +691,7 @@ struct Engine::Impl {
    // subject. The finite auxiliary remains impersonal singular even
    // when the pivot is plural. Definites and possessor/coordinate
    // attachments are not inferred, nor is a missing pivot.
-   if(!object_question&&!inherited&&!complement_head&&!subjunctive&&!frequency(st.temporal)){
+   if(!object_question&&!inherited&&!complement_head&&required_mood==Tense::None&&!frequency(st.temporal)){
     std::vector<std::pair<bool,std::size_t>> neg{{false,st.next}};
     for(auto n:analyze(l,ts,st.next,end,Pos::Negation,budget))neg.emplace_back(true,n.end);
     for(auto n:neg)for(auto v:analyze(l,ts,n.second,end,Pos::Auxiliary,budget)){
@@ -703,7 +715,7 @@ struct Engine::Impl {
     for(auto n:ng)for(auto cl:analyze(l,ts,n.second,end,Pos::Clitic,budget)){
      auto k=cl.form->sense;if(k!="me"&&k!="us")continue;
      for(auto v:analyze(l,ts,cl.end,end,Pos::VerbTransitive,budget)){
-      if(concept(v.form->sense)!="like"||v.form->features.person!=Person::Third||((v.form->features.tense==Tense::SubjunctivePresent)!=subjunctive))continue;
+      if(concept(v.form->sense)!="like"||v.form->features.person!=Person::Third||!admits_mood(v.form->features.tense,required_mood))continue;
       auto m=mapping(l,v.form->sense);if(!m)continue;
       for(auto np:nominal(l,ts,v.end,end,budget,false,diagnostics)){
        if(v.form->features.number!=np.np.source_features.number||!m->objects.count(concept(np.np.noun)))continue;
@@ -743,7 +755,7 @@ struct Engine::Impl {
      Clause c;c.subject=n==Number::Singular?"i":"we";c.subject_features.person=Person::First;c.subject_features.number=n;c.implicit_subject=true;c.temporal=st.temporal;subjects.push_back({c,st.next});
     }
     if(l==Language::Spanish){Clause c;c.subject="you";c.subject_features.person=Person::Second;c.subject_features.number=Number::Singular;c.implicit_subject=true;c.temporal=st.temporal;subjects.push_back({c,st.next});}
-    if(implicit_third_support&&!complement_head&&!subjunctive)for(auto n:{Number::Singular,Number::Plural}){
+    if(implicit_third_support&&!complement_head&&required_mood==Tense::None)for(auto n:{Number::Singular,Number::Plural}){
      Clause c;c.subject="implicit3";c.subject_features.person=Person::Third;c.subject_features.number=n;c.implicit_subject=true;c.temporal=st.temporal;subjects.push_back({c,st.next});
     }
    }
@@ -772,7 +784,7 @@ struct Engine::Impl {
       if(finite.empty())reject("no_finite_predicate_for_slot_pos");
       for(auto v:finite){
        auto vf=v.finite_features;
-       if((vf.tense==Tense::SubjunctivePresent)!=subjunctive){reject("complement_mood_constraint");continue;}
+       if(!admits_mood(vf.tense,required_mood)){reject("complement_mood_constraint");continue;}
        if(vf.person!=sf.person||vf.number!=sf.number){reject("subject_verb_agreement");continue;}
        if(implicit_third_support&&subject.c.implicit_subject){
         // First/third singular imperfect and conditional are syncretic
@@ -834,6 +846,7 @@ struct Engine::Impl {
        if(object_question){
         if(!question||p!=Pos::VerbTransitive||m->target_pos!=Pos::VerbTransitive||
            c.experiencer_construction||c.subject=="implicit3"||!cl.first.empty()||!c.modality.empty())continue;
+        if(concept(c.predicate).rfind("framet_udctx_",0)==0){reject("contextual_object_gap_unresolved");continue;}
         if(m->objects.empty()&&argument_classes.find({l,c.predicate})==argument_classes.end())continue;
         c.interrogative="what_object";add(c,p,v.end);continue;
        }
@@ -1150,6 +1163,7 @@ struct Engine::Impl {
   if(!clitic.empty())clitic=one(tl,clitic,Pos::Clitic,{}).surface;
   if(!clitic.empty()&&!c.infinitival_clitic)words.push_back(clitic);
   auto& vm=require_mapping(sl,c.predicate,p);Features vf=c.verb_features;vf.person=sf.person;vf.number=sf.number;
+  if(c.future_temporal_subordinate)vf.tense=future_temporal_mood(tl);
   if(c.passive){
    if(!c.nominal_subject||p!=Pos::VerbTransitive||vm.target_pos!=Pos::VerbTransitive||
       !c.modality.empty()||c.has_object||vf.tense!=Tense::Past)abstain("passive_generation_integrity");
@@ -1343,7 +1357,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    std::vector<std::pair<Clause,Pos>> clauses;std::string connector;bool connector_comma=false;
    std::vector<bool> chain_commas;
    bool fronted_subordinate=false,nested_complement=false;
-   auto parse_one=[&](std::size_t a,std::size_t b,bool complement_head=false,bool subjunctive=false){
+   auto parse_one=[&](std::size_t a,std::size_t b,bool complement_head=false,Tense required_mood=Tense::None){
     std::string interrogative;
     if(punct=="?"){
      auto wh=impl_->analyze(sl,ts,a,b,Pos::Interrogative,budget);
@@ -1351,7 +1365,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      if(wh.size()==1){interrogative=wh.front().form->sense;a=wh.front().end;}
     }
     bool object_question=interrogative=="what_object";
-    auto parses=impl_->parse_research(sl,ts,a,b,budget,punct=="?",&r.rejected_branches,complement_head,subjunctive,nullptr,object_question);
+    auto parses=impl_->parse_research(sl,ts,a,b,budget,punct=="?",&r.rejected_branches,complement_head,required_mood,nullptr,object_question);
     // Spanish interrogative inversion with an overt third-person pronoun:
     // normalize subject position for the typed clause parser. Preserve
     // original token offsets and require exactly one complete analysis.
@@ -1363,7 +1377,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
        reordered.push_back(ts[i]);
        reordered.insert(reordered.end(),ts.begin()+a,ts.begin()+i);
        reordered.insert(reordered.end(),ts.begin()+i+1,ts.begin()+b);
-       auto candidates=impl_->parse_research(sl,reordered,0,reordered.size(),budget,true,&r.rejected_branches,false,false,nullptr,object_question);
+       auto candidates=impl_->parse_research(sl,reordered,0,reordered.size(),budget,true,&r.rejected_branches,false,Tense::None,nullptr,object_question);
        for(auto& kv:candidates)if(!kv.second.first.implicit_subject&&kv.second.first.subject==p.form->sense)
         parses.emplace(kv.first,kv.second);
       }
@@ -1374,7 +1388,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
         reordered.insert(reordered.end(),ts.begin()+i,ts.begin()+np.end);
         reordered.insert(reordered.end(),ts.begin()+a,ts.begin()+i);
         reordered.insert(reordered.end(),ts.begin()+np.end,ts.begin()+b);
-        auto candidates=impl_->parse_research(sl,reordered,0,reordered.size(),budget,true,&r.rejected_branches,false,false,nullptr,true);
+        auto candidates=impl_->parse_research(sl,reordered,0,reordered.size(),budget,true,&r.rejected_branches,false,Tense::None,nullptr,true);
         for(auto& kv:candidates)if(kv.second.first.nominal_subject&&np_json(kv.second.first.subject_np)==np_json(np.np))
          parses.emplace(kv.first,kv.second);
        }
@@ -1408,18 +1422,27 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    // parse. For mixed connectors the previous strict grammar applies.
    bool handled=false;
    auto temporal_link=[](const std::string& s){return s=="when_temporal"||s=="while_temporal"||s=="if_condition";};
-   auto check_subordinate=[&](const Clause& sub,const Clause& main,const std::string& link){
+   auto check_subordinate=[&](Clause& sub,const Clause& main,const std::string& link){
     // Future and counterfactual subordinate morphology differs across
     // these languages. Admit only explicit indicative real-world
     // conditions or temporal relations; never guess subjunctive tense.
     if(sub.implicit_subject||main.implicit_subject)abstain("subordinate_subject_unresolved");
     auto t=sub.verb_features.tense;auto m=main.verb_features.tense;
+    if(impl_->future_temporal_support&&link=="when_temporal"&&m==Tense::Future&&main.modality.empty()){
+     if(t!=future_temporal_mood(sl)||!sub.modality.empty()||sub.experiencer_construction)
+      abstain("unsupported_future_temporal_scope");
+     sub.future_temporal_subordinate=true;return;
+    }
     if(link=="if_condition"){
      if(t!=Tense::Present||(m!=Tense::Present&&m!=Tense::Future))abstain("unsupported_conditional_tense_scope");
     }else{
      if(t!=Tense::Present&&t!=Tense::Past&&t!=Tense::Imperfect)abstain("unsupported_temporal_subordinate_mood");
      if((t==Tense::Present&&m!=Tense::Present)||(t!=Tense::Present&&m!=Tense::Past&&m!=Tense::Imperfect))abstain("unsupported_temporal_tense_scope");
     }
+   };
+   auto temporal_mood=[&](const std::string& link,const Clause& main){
+    return impl_->future_temporal_support&&link=="when_temporal"&&main.verb_features.tense==Tense::Future&&main.modality.empty()
+     ?future_temporal_mood(sl):Tense::None;
    };
    if(impl_->clause_composition_support&&punct!="?"&&joins.empty()){
     auto leads=impl_->analyze(sl,ts,begin,end,Pos::Conjunction,budget);
@@ -1429,7 +1452,14 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     if(links.size()==1){
      std::vector<std::size_t> commas;for(auto i=links[0].second;i<end;++i)if(ts[i].surface==",")commas.push_back(i);
      if(commas.size()!=1)abstain("unsupported_fronted_subordinate_boundary");
-     connector=links[0].first;parse_one(links[0].second,commas[0]);parse_one(commas[0]+1,end);
+     connector=links[0].first;
+     if(impl_->future_temporal_support&&connector=="when_temporal"){
+      parse_one(commas[0]+1,end);
+      parse_one(links[0].second,commas[0],false,temporal_mood(connector,clauses.front().first));
+      std::swap(clauses[0],clauses[1]);
+     }else{
+      parse_one(links[0].second,commas[0]);parse_one(commas[0]+1,end);
+     }
      if(temporal_link(connector))check_subordinate(clauses[0].first,clauses[1].first,connector);
      else if(clauses[0].first.implicit_subject||clauses[1].first.implicit_subject)abstain("subordinate_subject_unresolved");
      fronted_subordinate=true;handled=true;
@@ -1471,7 +1501,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
        const auto& previous=candidate.clauses.back().first;
        if(!previous.implicit_subject&&!previous.existential&&!previous.experiencer_construction&&
           (previous.nominal_subject||!previous.subject.empty()))
-        p=impl_->parse_research(sl,ts,a,b,budget,false,&r.rejected_branches,false,false,&previous);
+        p=impl_->parse_research(sl,ts,a,b,budget,false,&r.rejected_branches,false,Tense::None,&previous);
       }
       if(p.empty()){valid=false;return;}
       if(p.size()!=1)ambiguous=true;
@@ -1507,11 +1537,13 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      // This pilot only licenses present matrix + present subjunctive.
      // Sequence-of-tense past subjunctive is a separate grammar.
      if(subj&&matrix.verb_features.tense!=Tense::Present)abstain("unsupported_subjunctive_sequence_of_tense");
-     parse_one(joins[0].first+1,end,false,subj);
+     parse_one(joins[0].first+1,end,false,subj?Tense::SubjunctivePresent:Tense::None);
      // Do not assume an omitted embedded subject is the matrix subject.
      // This bounded construction accepts overt embedded subjects only.
      if(clauses[1].first.implicit_subject)abstain("embedded_subject_unresolved");
-    }else{parse_one(begin,boundary);parse_one(joins[0].first+1,end);
+    }else{
+     parse_one(begin,boundary);
+     parse_one(joins[0].first+1,end,false,temporal_mood(connector,clauses.front().first));
      if(connector=="or"&&(clauses[0].first.implicit_subject||clauses[1].first.implicit_subject))
       abstain("disjoined_subject_unresolved");
      if(temporal_link(connector)){
