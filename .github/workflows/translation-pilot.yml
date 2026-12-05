@@ -318,7 +318,7 @@ jobs:
           python3 experiments/translation-engine/tools/compile_iberian.py --cache "$RUNNER_TEMP/linguistic-source" --direct-lexicon evidence/direct-lexicon.json --out "$RUNNER_TEMP/repeat-pack"
           diff -r evidence/pack "$RUNNER_TEMP/repeat-pack"
           (cd evidence/pack && sha256sum -c SHA256SUMS) | tee evidence/checksums.log
-      - name: Rebuild immediate predecessor pack and replay complete frozen corpus
+      - name: Rebuild last evaluable predecessor pack and replay complete frozen corpus
         run: |
           set -euo pipefail
           git fetch --no-tags --depth=1 origin ac921c8bb40a58d4ad3b255fb202d2a328f2e161

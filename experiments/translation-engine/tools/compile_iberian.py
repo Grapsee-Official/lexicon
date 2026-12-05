@@ -1192,7 +1192,8 @@ def main():
   # vocabulary. The runtime composes a typed integer and checks agreement.
   for ident,surface in (("num_exact_100","cien" if l=="es" else "cem"),
                         ("num_prefix_100","ciento" if l=="es" else "cento"),("num_thousand","mil")):
-   add(l,ident,"det","-","pl","-","-",surface,"authored_cardinal_composition")
+   for gender in ("m","f"):
+    add(l,ident,"det","-","pl",gender,"-",surface,"authored_cardinal_composition")
   hundreds=("doscientos trescientos cuatrocientos quinientos seiscientos setecientos ochocientos novecientos" if l=="es" else "duzentos trezentos quatrocentos quinhentos seiscentos setecentos oitocentos novecentos").split()
   for h,masculine in enumerate(hundreds,2):
    for gender,surface in (("m",masculine),("f",masculine[:-2]+"as")):
