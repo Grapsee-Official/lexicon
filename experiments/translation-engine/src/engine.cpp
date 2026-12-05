@@ -203,7 +203,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,std::set<std::string>> nominal_subject_frames;
  std::set<std::pair<Language,std::string>> common_gender_nouns;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
- std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors;
+ std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
  bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
@@ -350,6 +350,17 @@ struct Engine::Impl {
      std::set<std::string> vals;std::istringstream in(r[2]);std::string x;
      while(std::getline(in,x,',')){if(!valid.count(x)||!vals.insert(x).second)throw std::runtime_error("invalid_argument_class_value");}
      if(vals.empty()||!argument_classes.emplace(key,std::move(vals)).second)throw std::runtime_error("duplicate_class_frame");
+    });
+   }
+   if(std::filesystem::exists(root/"scoped-object-nouns.tsv")){
+    read_rows(root/"scoped-object-nouns.tsv",[&](const auto& r){
+     if(r.size()!=5)throw std::runtime_error("invalid_scoped_object_row");
+     auto l=language(r[0]);auto n=mapping(l,r[1]);auto v=mapping(l,r[2]);
+     if(concept(r[1]).rfind("wnobjctx_",0)!=0||!n||!v||
+        n->source_pos!=Pos::Noun||n->target_pos!=Pos::Noun||n->target!=r[3]||
+        v->source_pos!=Pos::VerbTransitive||v->target_pos!=Pos::VerbTransitive||v->target!=r[4]||
+        !scoped_object_predicates[{l,r[1]}].insert(r[2]).second)
+      throw std::runtime_error("invalid_scoped_object_frame");
     });
    }
    if(std::filesystem::exists(root/"scoped-noun-senses.tsv")){
@@ -563,6 +574,9 @@ struct Engine::Impl {
  }
  bool allows_object(Language l,const std::string& verb,const Transfer& m,const std::string& noun) const{
   auto a=argument_classes.find({l,verb});auto n=noun_classes.find({l,noun});
+  auto exact_scope=scoped_object_predicates.find({l,noun});
+  if(concept(noun).rfind("wnobjctx_",0)==0)
+   return exact_scope!=scoped_object_predicates.end()&&exact_scope->second.count(verb);
   auto scoped=scoped_noun_competitors.find({l,noun});
   if(scoped!=scoped_noun_competitors.end()){
    if(a==argument_classes.end()||n==noun_classes.end()||!a->second.count(n->second))return false;
@@ -574,7 +588,7 @@ struct Engine::Impl {
   return a!=argument_classes.end()&&n!=noun_classes.end()&&a->second.count(n->second);
  }
  bool has_scoped_noun(Language l,const NounPhrase& phrase) const{
-  return scoped_noun_competitors.count({l,phrase.noun})||
+  return concept(phrase.noun).rfind("wnobjctx_",0)==0||scoped_noun_competitors.count({l,phrase.noun})||
     (phrase.possessor&&has_scoped_noun(l,*phrase.possessor))||
     (phrase.coordinate&&has_scoped_noun(l,*phrase.coordinate));
  }
@@ -867,7 +881,7 @@ struct Engine::Impl {
     if(x.has_object&&has_scoped_noun(l,x.object)){
      auto frame=mapping(l,x.predicate);
      if((pos!=Pos::VerbTransitive&&pos!=Pos::VerbPrepositional)||x.passive||
-        x.experiencer_construction||x.object.coordinate||x.object.possessor||!frame||
+        x.experiencer_construction||x.object.coordinate||x.object.possessor||!x.object.pronoun_possessor.empty()||!frame||
         !allows_object(l,x.predicate,*frame,x.object.noun)){
       reject("lexical_sense_requires_exclusive_object_frame");return;
      }

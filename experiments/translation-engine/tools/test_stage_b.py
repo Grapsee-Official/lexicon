@@ -914,6 +914,39 @@ cases.extend([
  ("es","pt-BR","Ella compra el libro, que él lee.",None),
  ("pt-BR","es","Ela compra o livro, que ele lê.",None),
 ])
+# Every frame-scoped nominal has an independently witnessed predicate.
+# Verify the restricted reading cannot leak into an existential, and
+# use unique attested feature cells for positive bidirectional cases.
+scoped=a.pack/"scoped-object-evidence.json"
+if scoped.exists():
+ scope_records=json.loads(scoped.read_text(encoding="utf-8"))
+ cells={};surface_ids={}
+ for line in (a.pack/"forms.tsv").read_text(encoding="utf-8").splitlines():
+  l,i,p,person,n,g,tense,surface=line.split("\t")
+  cells.setdefault((l,i,p,person,n,g,tense),set()).add(surface)
+  surface_ids.setdefault((l,p,surface),set()).add(i)
+ counts={}
+ for record in scope_records:
+  sl,src,verb,tgt,target_verb=record["row"]
+  tl="pt-BR" if sl=="es" else "es"
+  if counts.get(sl,0)>=8:continue
+  noun_cells=[(g,next(iter(v))) for (l,i,p,person,n,g,tense),v in cells.items()
+              if (l,i,p,person,n,tense)==(sl,src,"noun","-","sg","-") and len(v)==1]
+  target_cells=[(g,next(iter(v))) for (l,i,p,person,n,g,tense),v in cells.items()
+                if (l,i,p,person,n,tense)==(tl,tgt,"noun","-","sg","-") and len(v)==1]
+  if len(noun_cells)!=1 or len(target_cells)!=1:continue
+  g,noun=noun_cells[0];tg,tnoun=target_cells[0]
+  article=lambda lang,gender:("una" if gender=="f" else "un") if lang=="es" else ("uma" if gender=="f" else "um")
+  # A scoped form cannot be promoted to a free-standing nominal.
+  cases.append((sl,tl,("Hay" if sl=="es" else "Há")+" "+article(sl,g)+" "+noun+".",None))
+  sv=cells.get((sl,verb,"vt","1","sg","-","present"),set())
+  tv=cells.get((tl,target_verb,"vt","1","sg","-","present"),set())
+  if len(sv)==len(tv)==1 and len(surface_ids.get((sl,"vt",next(iter(sv))),set()))==1:
+   src_text=("Yo" if sl=="es" else "Eu")+" "+next(iter(sv))+" "+article(sl,g)+" "+noun+"."
+   tgt_text=("Yo" if tl=="es" else "Eu")+" "+next(iter(tv))+" "+article(tl,tg)+" "+tnoun+"."
+   cases.append((sl,tl,src_text,tgt_text))
+  counts[sl]=counts.get(sl,0)+1
+ print("SCOPED_OBJECT_REGRESSION_FRAMES",len(scope_records),counts)
 # Exercise the real, newly compiled contextual lattice independently
 # of the frozen corpus. An existential pivot supplies no class evidence,
 # so multiple class readings must survive and produce an abstention.

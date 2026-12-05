@@ -1829,6 +1829,77 @@ def main():
    ud_evidence.append(record);evidence.append(record);ud_counts[sl]+=1
  morph_stats["ud_direct_object_alignment"]={"observed_verbs":{l:len(v) for l,v in ud_objects.items()},"observed_pairs":{l:sum(map(len,v.values())) for l,v in ud_objects.items()},"eligible_paradigms":{l:len(v) for l,v in ud_cells.items()},"directional_maps":dict(ud_counts),"withheld":dict(ud_withheld),"alignment_funnel":dict(ud_funnel)}
  morph_stats["contextual_ud_exact_object_pairs"]=dict(contextual_ud_counts)
+ # Frame-scoped nominal transfer. The noun need not have one universal
+ # translation: require a complete documented sense cover within an
+ # explicitly licensed object class, or a complete source sense cover,
+ # plus a direct dictionary relation and independent object evidence on
+ # both sides. The reading is never available to an unrelated predicate.
+ exact_object_rows=set();exact_object_evidence=[]
+ explicit_classes={(l,i):set(classes.split(",")) for l,i,classes in rows(HERE/"argument-classes.tsv",3)}
+ nominal_mapping_keys={(r[0],r[1]) for r in kept if r[4]=="noun"}
+ predicate_records={(ev["source_language"],ev["source_id"]):ev for ev in evidence if "source_lemma" in ev and "target_lemma" in ev}
+ object_choices=collections.defaultdict(list)
+ for sl,src,tl,tgt,sp,tp,_ in list(kept):
+  if sp!="vt" or tp!="vt" or (sl,src) not in specs:continue
+  ev=predicate_records.get((sl,src))
+  if not ev:continue
+  verb,target_verb=ev["source_lemma"],ev["target_lemma"]
+  for noun in sorted(ud_objects[sl][verb]):
+   if (noun,"noun") not in nominal_cells[sl] or (sl,noun,"noun") in curated_nom:continue
+   if any((sl,i) in nominal_mapping_keys for i in known_nom[sl,noun,"noun"]):continue
+   if known_nom[sl,noun,"noun"]:continue
+   relation=corroboration(sl,noun,"n")
+   if not relation:continue
+   documented=set(relation.get("targets",{}))
+   if relation.get("target_lemma"):documented.add(relation["target_lemma"])
+   source_senses=nominal_senses[sl][noun,"noun"]
+   cls=explicit_classes.get((sl,src),set())
+   selected={syn for syn in source_senses if noun_classes.get(syn) in cls} if cls else set()
+   for target in sorted(documented&ud_objects[tl][target_verb]):
+    if (target,"noun") not in nominal_cells[tl]:continue
+    target_senses=nominal_senses[tl][target,"noun"]
+    coverage=source_senses if source_senses<=target_senses else selected
+    if not coverage or not coverage<=target_senses:continue
+    # No cross-class guessing: a scoped reading requires complete
+    # coverage of every sense admitted by the curated predicate class.
+    if coverage!=source_senses and any(noun_classes.get(syn) is None for syn in source_senses):continue
+    if not nominal_cell_compatibility(nominal_cells[sl][noun,"noun"],nominal_cells[tl][target,"noun"],"noun"):continue
+    object_choices[sl,src,noun].append((target,coverage,relation,verb,target_verb,tgt))
+ grouped=collections.defaultdict(list);scoped_object_withheld=collections.Counter()
+ for (sl,verb_id,noun),choices in sorted(object_choices.items()):
+  if len(choices)!=1:
+   scoped_object_withheld[sl+"/competing_context_targets"]+=1;continue
+  target,coverage,relation,verb,target_verb,target_verb_id=choices[0]
+  grouped[sl,noun,target].append((verb_id,target_verb_id,verb,target_verb,coverage,relation))
+ def object_context_id(l,lemma,other):
+  pair=(lemma,other) if l=="es" else (other,lemma)
+  return ("es_" if l=="es" else "pt_")+"wnobjctx_"+digest("|".join(pair).encode())[:20]
+ for (sl,noun,target),frames in sorted(grouped.items()):
+  tl="pt-BR" if sl=="es" else "es"
+  src=object_context_id(sl,noun,target);tgt=object_context_id(tl,target,noun)
+  for lang,ident,lemma in ((sl,src,noun),(tl,tgt,target)):
+   for (g,n),surfaces in sorted(nominal_cells[lang][lemma,"noun"].items()):
+    for surface in sorted(surfaces):
+     origin="PortiLexicon_attested_scoped_object" if lang=="pt-BR" else noun_origin(lang,lemma,g,n,"UniMorph_attested_scoped_object")
+     add(lang,ident,"noun","-",n,g,"-",surface,origin)
+  kept.append((sl,src,tl,tgt,"noun","noun","-"))
+  senses=set()
+  for verb_id,target_verb_id,verb,target_verb,coverage,relation in frames:
+   senses.update(coverage)
+   row=(sl,src,verb_id,tgt,target_verb_id)
+   exact_object_rows.add(row)
+   exact_object_evidence.append({"row":list(row),"source_lemma":noun,"target_lemma":target,
+     "source_verb":verb,"target_verb":target_verb,"covered_synsets":sorted(coverage),
+     "source_corpora":sorted(ud_object_sources[sl,verb,noun]),
+     "target_corpora":sorted(ud_object_sources[tl,target_verb,target]),
+     "direct_relation":relation,"quality":"UNREVIEWED"})
+  evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":noun,"target_lemma":target,
+    "shared_synsets":sorted(senses),"source_documented_synsets":sorted(nominal_senses[sl][noun,"noun"]),
+    "target_documented_synsets":sorted(nominal_senses[tl][target,"noun"]),
+    "curated_context":"exact governing predicate object scope; independent UD and direct bilingual dictionary evidence; UNREVIEWED"})
+ morph_stats["frame_scoped_nominal_transfer"]={"directional_maps":dict(collections.Counter(k[0] for k in grouped)),
+    "predicate_object_frames":dict(collections.Counter(r[0] for r in exact_object_rows)),
+    "withheld":dict(scoped_object_withheld)}
  # Independent intransitive transfer: all documented senses must have
  # the positive generic subject frame and an exact target inventory.
  # The actual Iberian uses come from separately annotated training data.
@@ -2043,7 +2114,7 @@ def main():
  by_id={(ev["source_language"],ev["source_id"]):ev for ev in evidence if "source_lemma" in ev and "target_lemma" in ev}
  subject_nouns={l:collections.defaultdict(set) for l in ("es","pt-BR")}
  for sl,src,tl,tgt,sp,tp,_ in kept:
-  if sp!="noun" or tp!="noun" or "_wnctx_" in src or "_wnctx_" in tgt:continue
+  if sp!="noun" or tp!="noun" or "_wnctx_" in src or "_wnctx_" in tgt or "_wnobjctx_" in src or "_wnobjctx_" in tgt:continue
   ev=by_id.get((sl,src))
   if not ev:continue
   lemma,target=ev["source_lemma"],ev["target_lemma"]
@@ -2163,6 +2234,8 @@ def main():
  write("noun-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_rows)))
  assert all((sl,src,semantic_class) in class_rows for sl,src,semantic_class,_ in scoped_context_rows)
  write("scoped-noun-senses.tsv","".join("\t".join(r)+"\n" for r in sorted(scoped_context_rows)))
+ write("scoped-object-nouns.tsv","".join("\t".join(r)+"\n" for r in sorted(exact_object_rows)))
+ write("scoped-object-evidence.json",json.dumps(sorted(exact_object_evidence,key=lambda ev:ev["row"]),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("argument-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_policy)))
  common_gender=[]
  for sl,src,tl,tgt,sp,tp,_ in kept:
