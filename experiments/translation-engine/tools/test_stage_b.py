@@ -1002,6 +1002,22 @@ if cross_dictionary_file.exists():
   ss=set(record["source_documented_synsets"]);ts=set(record["target_documented_synsets"])
   assert (ss or ts) and (not ss or not ts or ss<=ts)
  print("CROSS_DICTIONARY_COMPLETE_SENSE_RECORDS",len(records))
+cases.extend([
+ ("es","pt-BR","Ella trabajó durante 1,5 horas.","Ela trabalhou durante 1,5 horas."),
+ ("pt-BR","es","Ela trabalhou durante 1,5 horas.","Ella trabajó durante 1,5 horas."),
+ ("es","pt-BR","Hay 1.000.000 personas.","Há 1.000.000 pessoas."),
+ ("pt-BR","es","Há 1.000.000 pessoas.","Hay 1.000.000 personas."),
+ ("es","pt-BR","Hay 1000000 personas.","Há 1000000 pessoas."),
+ ("pt-BR","es","Há 1000000 pessoas.","Hay 1000000 personas."),
+ ("es","pt-BR","Hay 1.000 personas.",None),
+ ("pt-BR","es","Há 1.000 pessoas.",None),
+ ("es","pt-BR","Ella compra 1,5 libros.",None),
+ ("pt-BR","es","Ela compra 1,5 livros.",None),
+ ("es","pt-BR","Ella trabajó durante 1,500 horas.",None),
+ ("pt-BR","es","Ela trabalhou durante 1,500 horas.",None),
+ ("es","pt-BR","Hay 1.00.000 personas.",None),
+ ("pt-BR","es","Há 1.00.000 pessoas.",None),
+])
 # Alias regression: generate a bounded structural check only from
 # independently attested noun feature cells with unique lexical IDs.
 alias_file=a.pack/"lexical-alias-evidence.json"

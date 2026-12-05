@@ -2723,6 +2723,7 @@ def main():
  write("written-boundaries.tsv","atomic_declarative_parataxis\t1\n")
  write("passage-segmentation.tsv","atomic_terminal_boundaries\t1\n")
  write("cardinal-phrases.tsv","ascii_integer_nominal\t1\n")
+ write("exact-numeric.tsv","exact_locale_decimal_and_grouped_integer\t1\n")
  write("clause-composition.tsv","explicit_temporal_conditional_nested\t1\n")
  write("shared-subject-coordination.tsv","contiguous_explicit_subject_and\t1\n")
  write("object-relative.tsv","nonhuman_direct_object_relative_gap\t1\n")
