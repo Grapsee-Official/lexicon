@@ -1349,6 +1349,8 @@ if (a.pack/"postposed-subjects.tsv").exists():
   ("pt-BR","es","Chegaram os meninos.","Llegaron los niños."),
   ("es","pt-BR","Llegó el tren a la estación.","Chegou o trem à estação."),
   ("pt-BR","es","Chegou o trem à estação.","Llegó el tren a la estación."),
+  ("es","pt-BR","Hay una estación.",None),
+  ("pt-BR","es","Há uma estação.",None),
   ("es","pt-BR","Existen un problema.",None),
   ("pt-BR","es","Existem um problema.",None),
   ("es","pt-BR","Llegó los niños.",None),

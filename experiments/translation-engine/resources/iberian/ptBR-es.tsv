@@ -346,3 +346,4 @@ pt_explain_clause	es_explain_clause	explicar	explicar	vcl	vcl	-	explain an indic
 pt_deliver	es_deliver	entregar	entregar	vt	vt	letter,message,document,book,box,report	overt theme with optional definite human recipient
 pt_offer	es_offer	oferecer	ofrecer	vt	vt	book,water,food,help,service,proposal	overt theme with optional definite human recipient
 pt_exist	es_exist	existir	existir	vi	vi	-	explicit nominal existence; not an impersonal haver construction
+pt_station	es_station	estação	estación	noun	noun	-	WordNet 04049098-n railway station; restricted to explicit motion path
