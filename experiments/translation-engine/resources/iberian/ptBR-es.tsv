@@ -345,3 +345,4 @@ pt_report_clause	es_report_clause	informar	informar	vcl	vcl	-	report an indicati
 pt_explain_clause	es_explain_clause	explicar	explicar	vcl	vcl	-	explain an indicative proposition
 pt_deliver	es_deliver	entregar	entregar	vt	vt	letter,message,document,book,box,report	overt theme with optional definite human recipient
 pt_offer	es_offer	oferecer	ofrecer	vt	vt	book,water,food,help,service,proposal	overt theme with optional definite human recipient
+pt_exist	es_exist	existir	existir	vi	vi	-	explicit nominal existence; not an impersonal haver construction

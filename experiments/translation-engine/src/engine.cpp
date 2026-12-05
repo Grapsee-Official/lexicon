@@ -205,6 +205,7 @@ std::string extended_json(const Clause& c,Pos p){
  }
  if(c.purpose_clause)j+=",\"purpose_clause\":"+extended_json(c.purpose_clause->clause,c.purpose_clause->predicate_pos);
  if(c.controlled_infinitive)j+=",\"controlled_infinitive\":true";
+ if(c.postposed_subject)j+=",\"postposed_subject\":true";
  return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
@@ -255,7 +256,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false, spatial_relation_support=false, written_large_cardinal_support=false, composed_passive_support=false, threshold_quantity_support=false, multiword_linkage_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false, spatial_relation_support=false, written_large_cardinal_support=false, composed_passive_support=false, threshold_quantity_support=false, multiword_linkage_support=false, postposed_subject_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -594,6 +595,13 @@ struct Engine::Impl {
     });
     if(count!=1)throw std::runtime_error("missing_multiword_linkage_contract");
     multiword_linkage_support=true;
+   }
+   if(std::filesystem::exists(root/"postposed-subjects.tsv")){
+    std::size_t count=0;read_rows(root/"postposed-subjects.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="explicit_intransitive_postposed_nominal"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_postposed_subject_contract");
+    });
+    if(count!=1)throw std::runtime_error("missing_postposed_subject_contract");
+    postposed_subject_support=true;
    }
    if(std::filesystem::exists(root/"passage-segmentation.tsv")){
     std::size_t count=0;read_rows(root/"passage-segmentation.tsv",[&](const auto& r){
@@ -1342,6 +1350,15 @@ struct Engine::Impl {
        (!x.subject.empty()&&!x.implicit_subject&&!indefinite_pronoun(x.subject));
      if(!figure){reject("spatial_figure_unresolved");return;}
     }
+    if(concept(x.predicate)=="exist"&&(!postposed_subject_support||!x.nominal_subject||
+       x.implicit_subject||x.shared_subject||x.subject_np.coordinate||x.passive||
+       !x.modality.empty()||!x.clitic.empty()||x.has_object)){
+     reject("existence_requires_overt_nominal_subject");return;
+    }
+    if(x.postposed_subject&&(!postposed_subject_support||!x.nominal_subject||x.implicit_subject||
+       x.shared_subject||x.has_object||x.passive||pos!=Pos::VerbIntransitive||question||complement_head)){
+     reject("postposed_subject_integrity");return;
+    }
     if(x.temporal_interval&&has_scoped_noun(l,*x.temporal_interval)){
      reject("temporal_landmark_scope_unresolved");return;
     }
@@ -1606,6 +1623,47 @@ struct Engine::Impl {
        c.predicate=v.form->sense;c.verb_features=v.form->features;c.negative=n.first;c.temporal=st.temporal;
        c.fronted_temporal=extended&&!st.temporal.empty()&&st.next>begin&&ts[st.next-1].surface==",";
        c.has_object=true;c.object=np.np;add(c,Pos::VerbTransitive,np.end);
+      }
+     }
+    }
+   }
+   // Explicit postverbal subject is not an impersonal pivot or a
+   // missing direct object. Preserve order and full finite agreement.
+   // Only independently aligned intransitive predicates participate.
+   if(postposed_subject_support&&!inherited&&!object_gap&&!question&&!complement_head&&
+      required_mood==Tense::None&&!st.location&&!st.landmark){
+    static const std::set<std::string> predicates={"exist","arrive","leave","return","die"};
+    std::vector<std::pair<bool,std::size_t>> neg{{false,st.next}};
+    for(auto n:analyze(l,ts,st.next,end,Pos::Negation,budget))neg.emplace_back(true,n.end);
+    for(auto n:neg)for(auto v:analyze(l,ts,n.second,end,Pos::VerbIntransitive,budget)){
+     auto verb=concept(v.form->sense);const auto& vf=v.form->features;
+     if(!predicates.count(verb)||!mapping(l,v.form->sense)||vf.person!=Person::Third||
+        !admits_mood(vf.tense,Tense::None)||nonfinite(vf.tense))continue;
+     for(auto np:nominal(l,ts,v.end,end,budget,true,diagnostics)){
+      if(np.np.coordinate||has_scoped_noun(l,np.np)||vf.number!=np.np.source_features.number)continue;
+      if(verb!="exist"){
+       auto noun=concept(np.np.noun);
+       bool vehicle=verb!="die"&&(noun=="train"||noun=="bus"||noun=="airplane"||noun=="car");
+       bool animate=human_object(l,np.np.noun)||noun=="dog"||noun=="cat";
+       if(!vehicle&&!animate)continue;
+       if(np.np.determiner.empty()&&vf.number!=Number::Plural)continue;
+      }
+      Clause c;c.nominal_subject=true;c.postposed_subject=true;c.subject_np=np.np;
+      c.subject_features=np.np.source_features;c.subject_features.person=Person::Third;
+      c.predicate=v.form->sense;c.verb_features=vf;c.negative=n.first;c.temporal=st.temporal;
+      c.fronted_temporal=extended&&!st.temporal.empty()&&st.next>begin&&ts[st.next-1].surface==",";
+      add(c,Pos::VerbIntransitive,np.end);
+      if(path_support&&(verb=="arrive"||verb=="leave"||verb=="return")){
+       for(auto pr:analyze(l,ts,np.end,end,Pos::Preposition,budget)){
+        auto k=pr.form->sense;
+        bool dest=k=="to"||k=="to_m"||(l==Language::BrazilianPortuguese&&(k=="to_f"||k=="to_mp"||k=="to_fp"||k=="destination"));
+        bool origin=k=="de"||k=="de_m"||(l==Language::BrazilianPortuguese&&(k=="de_f"||k=="de_mp"||k=="de_fp"));
+        if((dest&&(verb=="leave"||(verb=="arrive"&&k=="destination")))||(!dest&&!origin))continue;
+        for(auto place:path_nominal(l,ts,pr.end,end,budget,k,diagnostics)){
+         auto path=c;path.path_role=dest?"destination":"origin";path.path_place=place.np;
+         add(path,Pos::VerbIntransitive,place.end);
+        }
+       }
       }
      }
     }
@@ -2206,6 +2264,12 @@ struct Engine::Impl {
    // a grammatical realization, not a gender or register inference.
    if(!c.shared_subject&&!(tl==Language::Spanish&&!c.interrogative.empty()&&c.subject=="you"))words.push_back(pron.surface);
   }
+  std::vector<std::string> postposed;
+  if(c.postposed_subject){
+   if(!postposed_subject_support||!c.nominal_subject||c.shared_subject||c.has_object||c.passive||
+      p!=Pos::VerbIntransitive||words.empty())abstain("postposed_subject_generation_integrity");
+   postposed.swap(words);
+  }
   if(frequency(c.temporal)||medial_operator(c.temporal))words.push_back(one(tl,c.temporal,Pos::Adverb,{}).surface);
   if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
   std::string clitic=c.clitic;
@@ -2244,6 +2308,7 @@ struct Engine::Impl {
    if(c.infinitival_clitic&&tl==Language::BrazilianPortuguese)words.push_back(clitic);
    words.push_back(c.infinitival_clitic&&tl==Language::Spanish?main.surface+clitic:main.surface);
   }else words.push_back(one(tl,vm.target,vm.target_pos,vf).surface);
+  words.insert(words.end(),postposed.begin(),postposed.end());
   if(c.has_object){
    auto np=realize_np(sl,tl,c.object,vm.target_pos==Pos::VerbPrepositional,nullptr,false,c.personal_object,"",false,vm.target_prep);
    words.insert(words.end(),np.begin(),np.end());

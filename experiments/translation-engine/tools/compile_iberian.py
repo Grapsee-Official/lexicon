@@ -3394,6 +3394,7 @@ def main():
  write("composed-passives.tsv","modal_ser_passive\t1\n")
  write("threshold-quantities.tsv","strict_integer_bound_nominal\t1\n")
  write("multiword-linkage.tsv","typed_causal_and_concessive_spans\t1\n")
+ write("postposed-subjects.tsv","explicit_intransitive_postposed_nominal\t1\n")
  write("multiword-linkage-evidence.json",json.dumps([
   {"es":es,"pt-BR":pt,"source":"apertium-bilingual","entry_indices":v,
    "scope":"explicit literal bidirectional conjunction; nonasserted concession requires present subjunctive"}

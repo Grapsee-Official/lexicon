@@ -40,7 +40,7 @@ struct Clause {
     std::string path_role; NounPhrase path_place;
     bool reflexive_object=false, infinitival_clitic=false;
     bool existential=false;
-    bool shared_subject=false;
+    bool shared_subject=false, postposed_subject=false;
     std::shared_ptr<const RelativeClause> relative_clause, object_relative_clause, purpose_clause;
     bool controlled_infinitive=false;
     bool passive=false;

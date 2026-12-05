@@ -1339,6 +1339,21 @@ if (a.pack/"multiword-linkage.tsv").exists():
   ("es","pt-BR","Ella lee y él trabaja ya que yo duermo.",None),
   ("pt-BR","es","Ela lê e ele trabalha já que eu durmo.",None),
  ])
+if (a.pack/"postposed-subjects.tsv").exists():
+ cases.extend([
+  ("es","pt-BR","Existen problemas.","Existem problemas."),
+  ("pt-BR","es","Existem problemas.","Existen problemas."),
+  ("es","pt-BR","No existen problemas.","Não existem problemas."),
+  ("pt-BR","es","Não existem problemas.","No existen problemas."),
+  ("es","pt-BR","Llegaron los niños.","Chegaram os meninos."),
+  ("pt-BR","es","Chegaram os meninos.","Llegaron los niños."),
+  ("es","pt-BR","Llegó el tren a la estación.","Chegou o trem à estação."),
+  ("pt-BR","es","Chegou o trem à estação.","Llegó el tren a la estación."),
+  ("es","pt-BR","Existen un problema.",None),
+  ("pt-BR","es","Existem um problema.",None),
+  ("es","pt-BR","Llegó los niños.",None),
+  ("pt-BR","es","Chegou os meninos.",None),
+ ])
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]
