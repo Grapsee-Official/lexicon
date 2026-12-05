@@ -854,6 +854,24 @@ cases.extend([
  ("es","pt-BR","Ella quiere trabajar cuidadosamente.",None),
  ("pt-BR","es","Ela quer trabalhar cuidadosamente.",None),
 ])
+cases.extend([
+ ("es","pt-BR","Ella compra dos manzanas.","Ela compra duas maçãs."),
+ ("pt-BR","es","Ela compra duas maçãs.","Ella compra dos manzanas."),
+ ("es","pt-BR","Hay veintiún libros.","Há vinte e um livros."),
+ ("pt-BR","es","Há vinte e um livros.","Hay veintiún libros."),
+ ("es","pt-BR","Ella compra treinta y dos manzanas.","Ela compra trinta e duas maçãs."),
+ ("pt-BR","es","Ela compra trinta e duas maçãs.","Ella compra treinta y dos manzanas."),
+ ("es","pt-BR","Dos profesores trabajan.","Dois professores trabalham."),
+ ("pt-BR","es","Dois professores trabalham.","Dos profesores trabajan."),
+ ("es","pt-BR","Hay veintiuna cartas.","Há vinte e uma cartas."),
+ ("pt-BR","es","Há vinte e uma cartas.","Hay veintiuna cartas."),
+ ("es","pt-BR","Ella compra dos manzana.",None),
+ ("pt-BR","es","Ela compra dois maçãs.",None),
+ ("es","pt-BR","Hay veintiún cartas.",None),
+ ("pt-BR","es","Há vinte e duas livros.",None),
+ ("es","pt-BR","Ella compra treinta y manzanas.",None),
+ ("pt-BR","es","Ela compra trinta e maçãs.",None),
+])
 # Exercise the real, newly compiled contextual lattice independently
 # of the frozen corpus. An existential pivot supplies no class evidence,
 # so multiple class readings must survive and produce an abstention.

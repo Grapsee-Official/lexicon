@@ -31,6 +31,25 @@ def acquire(cache,allow_download):
   b=p.read_bytes();verify_blob(b,s["git_blob_sha1"])
   audit.append({**s,"url":url,"sha256":digest(b),"bytes":len(b)})
  return audit
+def cardinal_words(lang,value,gender):
+ """Canonical attributive cardinal morphology; exact integers 2–99."""
+ assert 2<=value<=99 and gender in ("m","f")
+ if lang=="es":
+  small="cero un dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciséis diecisiete dieciocho diecinueve".split()
+  tens="cero diez veinte treinta cuarenta cincuenta sesenta setenta ochenta noventa".split()
+  d,u=divmod(value,10)
+  if value<20:return small[value]
+  if value==21:return "veintiuna" if gender=="f" else "veintiún"
+  if 22<=value<=29:return ("veintidós","veintitrés","veinticuatro","veinticinco","veintiséis","veintisiete","veintiocho","veintinueve")[value-22]
+  return tens[d]+(" y "+("una" if u==1 and gender=="f" else small[u]) if u else "")
+ small="zero um dois três quatro cinco seis sete oito nove dez onze doze treze quatorze quinze".split()
+ small+=["dez"+x for x in ("esseis","essete","oito","enove")]
+ if gender=="f":small[1:3]=["uma","duas"]
+ if value<20:return small[value]
+ tens="zero dez vinte trinta quarenta cinquenta sessenta setenta oitenta noventa".split()
+ d,u=divmod(value,10)
+ return tens[d]+(" e "+small[u] if u else "")
+
 def wn(path,lang):
  data=collections.defaultdict(set)
  for line in path.open(encoding="utf-8"):
@@ -780,6 +799,11 @@ def main():
   # indefinite are distinct quantifier operators, not synonyms.
   universal=(("all_def","pl","m","todos los"),("all_def","pl","f","todas las"),("every","sg","m","todo"),("every","sg","f","toda"),("negative_indef","sg","m","ningún"),("negative_indef","sg","f","ninguna")) if l=="es" else (("all_def","pl","m","todos os"),("all_def","pl","f","todas as"),("every","sg","m","todo"),("every","sg","f","toda"),("negative_indef","sg","m","nenhum"),("negative_indef","sg","f","nenhuma"))
   for ident,n,g,surface in universal:grammar(l,ident,"det","-",n,g,surface)
+  # Authored, compositional cardinal spelling; value and gender are
+  # explicit. Arabic-digit cardinal input keeps its existing path.
+  for value in range(2,100):
+   for gender in ("m","f"):
+    add(l,"number_"+str(value),"det","-","pl",gender,"-",cardinal_words(l,value,gender),"authored_cardinal_composition")
   grammar(l,"not","neg","-","-","-",neg)
   # Closed-class degree operators: no comparative or indefinite-quantity
   # inference. These are only licensed in an adjectival constituent.

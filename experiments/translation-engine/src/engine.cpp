@@ -1780,6 +1780,14 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      if(!impl_->parse_research(sl,ts,begin,end,budget,punct=="?",&r.rejected_branches).empty())abstain("unresolved_clitic_or_condition");
     }
     auto link=c.form->sense;
+    // A complete three-token cardinal is a single determiner.
+    // Its internal y/e cannot introduce a clause or noun coordination.
+    if(link=="and"&&i>begin){
+     auto nums=impl_->analyze(sl,ts,i-1,end,Pos::Determiner,budget);
+     if(std::any_of(nums.begin(),nums.end(),[&](const Match& n){
+      return n.end==i+2&&n.form->sense.rfind("number_",0)==0;
+     }))continue;
+    }
     if(sl==Language::Spanish&&(link=="or"||link=="or_u")){
      if((link=="or_u")!=spanish_or_before_o(ts[c.end].key))abstain("invalid_disjunction_allomorph");
      link="or";
