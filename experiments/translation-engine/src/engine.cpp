@@ -197,7 +197,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -392,6 +392,13 @@ struct Engine::Impl {
     });
     if(count!=1||!path_support)throw std::runtime_error("incomplete_fronted_location_contract");
     fronted_location_support=true;
+   }
+   if(std::filesystem::exists(root/"adjunct-location.tsv")){
+    std::size_t count=0;read_rows(root/"adjunct-location.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="typed_location_and_adjunct_v1"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_adjunct_location_contract");
+    });
+    if(count!=1||!path_support)throw std::runtime_error("incomplete_adjunct_location_contract");
+    adjunct_location_support=true;
    }
    if(std::filesystem::exists(root/"cardinal-phrases.tsv")){
     std::size_t count=0;read_rows(root/"cardinal-phrases.tsv",[&](const auto& r){
@@ -880,7 +887,7 @@ struct Engine::Impl {
     // checks as motion/stative predicates. Do not reinterpret an
     // object-internal PP or attach a place to an unlicensed predicate.
     static const std::set<std::string> location_events={"read","write","buy","eat","drink","study_obj","read_activity","write_activity","eat_activity","cook","prepare","wash","clean","paint","build","repair"};
-    if(path_support&&!location_question&&!object_gap&&!c.has_location&&c.path_role.empty()&&
+    if(adjunct_location_support&&path_support&&!location_question&&!object_gap&&!c.has_location&&c.path_role.empty()&&
        !c.recipient&&!c.passive&&!c.experiencer_construction&&!c.shared_subject&&c.modality.empty()&&
        !c.temporal_interval&&
        (c.existential||(pos==Pos::VerbTransitive&&c.has_object&&location_events.count(concept(c.predicate))&&
@@ -1789,7 +1796,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      if(wh.size()>1)abstain("unresolved_interrogative");
      if(wh.size()==1){interrogative=wh.front().form->sense;a=wh.front().end;}
     }
-    bool object_question=interrogative=="what_object",location_question=interrogative=="where";
+    bool object_question=interrogative=="what_object",location_question=impl_->adjunct_location_support&&interrogative=="where";
     auto parses=impl_->parse_research(sl,ts,a,b,budget,punct=="?",&r.rejected_branches,complement_head,required_mood,nullptr,object_question,nullptr,location_question);
     // Spanish interrogative inversion with an overt third-person pronoun:
     // normalize subject position for the typed clause parser. Preserve
