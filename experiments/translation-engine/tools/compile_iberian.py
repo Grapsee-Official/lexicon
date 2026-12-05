@@ -946,6 +946,28 @@ def main():
    for gender in ("m","f"):
     add(l,"number_"+str(value),"det","-","pl",gender,"-",cardinal_words(l,value,gender),"authored_cardinal_composition")
   grammar(l,"not","neg","-","-","-",neg)
+  # Closed ordinal/evaluative prenominal roles. These are grammatical
+  # operator identities, not free postnominal adjective mappings.
+  # Spanish primer/tercer/gran are the explicit apocopated forms.
+  es_ord=("primer","segundo","tercer","cuarto","quinto","sexto","séptimo","octavo","noveno","décimo","último")
+  pt_ord=("primeiro","segundo","terceiro","quarto","quinto","sexto","sétimo","oitavo","nono","décimo","último")
+  for k,(es,pt) in enumerate(zip(es_ord,pt_ord)):
+   ident="ordinal_"+str(k+1) if k<10 else "ordinal_last"
+   for g in ("m","f"):
+    for n in ("sg","pl"):
+     if l=="es" and k in (0,2):
+      stem="primer" if k==0 else "tercer"
+      surface=stem if g=="m" and n=="sg" else stem+("a" if g=="f" else "o")+("s" if n=="pl" else "")
+     else:
+      base=es if l=="es" else pt
+      surface=base[:-1]+("a" if g=="f" else "o")+("s" if n=="pl" else "")
+     add(l,ident,"adj","-",n,g,"-",surface,"authored_prenominal_ordinal_paradigm")
+  for g in ("m","f"):
+   for n in ("sg","pl"):
+    surface="gran" if l=="es" and n=="sg" else "grande" if n=="sg" else "grandes"
+    add(l,"pre_great","adj","-",n,g,"-",surface,"authored_prenominal_great_apocope")
+    surface=("mism" if l=="es" else "mesm")+("a" if g=="f" else "o")+("s" if n=="pl" else "")
+    add(l,"pre_same","adj","-",n,g,"-",surface,"authored_prenominal_coreference_operator")
   # Closed-class degree operators: no comparative or indefinite-quantity
   # inference. These are only licensed in an adjectival constituent.
   for ident,surface in (("degree_very","muy"),("degree_too","demasiado"),("degree_little","poco")) if l=="es" else (("degree_very","muito"),("degree_too","demasiado"),("degree_little","pouco")):

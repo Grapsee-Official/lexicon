@@ -1018,6 +1018,24 @@ cases.extend([
  ("es","pt-BR","Hay 1.00.000 personas.",None),
  ("pt-BR","es","Há 1.00.000 pessoas.",None),
 ])
+cases.extend([
+ ("es","pt-BR","Ella compra el primer libro.","Ela compra o primeiro livro."),
+ ("pt-BR","es","Ela compra o primeiro livro.","Ella compra el primer libro."),
+ ("es","pt-BR","Ella lee la tercera carta.","Ela lê a terceira carta."),
+ ("pt-BR","es","Ela lê a terceira carta.","Ella lee la tercera carta."),
+ ("es","pt-BR","Ella compra una gran casa.","Ela compra uma grande casa."),
+ ("pt-BR","es","Ela compra uma grande casa.","Ella compra una gran casa."),
+ ("es","pt-BR","Ella lee el mismo libro.","Ela lê o mesmo livro."),
+ ("pt-BR","es","Ela lê o mesmo livro.","Ella lee el mismo libro."),
+ ("es","pt-BR","Ella trabaja en la primera escuela.","Ela trabalha na primeira escola."),
+ ("pt-BR","es","Ela trabalha na primeira escola.","Ella trabaja en la primera escuela."),
+ ("es","pt-BR","Ella lee el primer libro nuevo.","Ela lê o primeiro livro novo."),
+ ("pt-BR","es","Ela lê o primeiro livro novo.","Ella lee el primer libro nuevo."),
+ ("es","pt-BR","Ella lee la primer carta.",None),
+ ("pt-BR","es","Ela lê a primeiro carta.",None),
+ ("es","pt-BR","Ella compra una mismo casa.",None),
+ ("pt-BR","es","Ela compra uma mesmo casa.",None),
+])
 # Alias regression: generate a bounded structural check only from
 # independently attested noun feature cells with unique lexical IDs.
 alias_file=a.pack/"lexical-alias-evidence.json"

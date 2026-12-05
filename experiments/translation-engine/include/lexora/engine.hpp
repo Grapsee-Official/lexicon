@@ -20,7 +20,7 @@ struct Features {
 };
 struct Token { std::string surface, key; std::size_t begin=0,end=0; };
 struct Form { Language language; std::string sense; Pos pos; Features features; std::string surface; std::vector<std::string> keys; };
-struct NounPhrase { std::string noun, determiner, adjective; Features source_features; std::shared_ptr<const NounPhrase> possessor, coordinate; std::string cardinal; bool proper_place=false, proper_person=false; std::string pronoun_possessor{}, genitive_relation{}; };
+struct NounPhrase { std::string noun, determiner, adjective; Features source_features; std::shared_ptr<const NounPhrase> possessor, coordinate; std::string cardinal; bool proper_place=false, proper_person=false; std::string pronoun_possessor{}, genitive_relation{}, prenominal_modifier{}; };
 struct RelativeClause;
 struct Clause {
     std::string subject, predicate;

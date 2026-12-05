@@ -181,7 +181,7 @@ struct VerbMatch {
 bool infinitival_control(const std::string& auxiliary){
  return auxiliary=="desire"||auxiliary=="ability"||auxiliary=="prospective"||auxiliary=="obligation";
 }
-std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_person?",\"proper_person\":true":"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+(n.genitive_relation.empty()?"":",\"genitive_relation\":"+quote(n.genitive_relation))+"}";}
+std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_person?",\"proper_person\":true":"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+(n.genitive_relation.empty()?"":",\"genitive_relation\":"+quote(n.genitive_relation))+(n.prenominal_modifier.empty()?"":",\"prenominal_modifier\":"+quote(n.prenominal_modifier))+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
  if(c.recipient)j+=",\"recipient\":"+np_json(*c.recipient);
@@ -205,6 +205,7 @@ std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 bool spanish_or_before_o(std::string_view word){
  return word.rfind("o",0)==0||word.rfind("ó",0)==0||word.rfind("ho",0)==0||word.rfind("hó",0)==0;
 }
+bool prenominal_modifier(const std::string& id){return id.rfind("ordinal_",0)==0||id=="pre_great"||id=="pre_same";}
 bool degree(const std::string& id){return id=="degree_very"||id=="degree_too"||id=="degree_little";}
 bool frequency(const std::string& id){
  return id=="always"||id=="never"||id=="sometimes"||id=="often"||id=="rarely";
@@ -690,6 +691,30 @@ struct Engine::Impl {
   return *v.front();
  }
 
+ std::vector<NPMatch> prenominal(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,const std::string& determiner,Features agreement) const{
+  std::vector<NPMatch> out;
+  if(determiner!="def"&&determiner!="indef"&&determiner!="proximal"&&determiner!="medial"&&determiner!="distal")return out;
+  for(auto a:analyze(l,ts,i,end,Pos::Adjective,budget)){
+   auto id=a.form->sense;
+   if(!prenominal_modifier(id)||!agrees(agreement.gender,a.form->features.gender)||!agrees(agreement.number,a.form->features.number))continue;
+   if(id=="pre_same"&&determiner!="def")continue;
+   for(auto n:analyze(l,ts,a.end,end,Pos::Noun,budget)){
+    auto f=n.form->features;
+    if(!mapping(l,n.form->sense)||!agrees(f.gender,agreement.gender)||!agrees(f.number,agreement.number)||
+       !agrees(f.gender,a.form->features.gender)||!agrees(f.number,a.form->features.number))continue;
+    NounPhrase np{n.form->sense,determiner,"",f};np.prenominal_modifier=id;
+    if(has_scoped_noun(l,np))continue;
+    out.push_back({np,n.end});
+    // Separate ordinal/evaluative prenominal role from an ordinary
+    // postnominal adjective. Both agreement contracts must survive.
+    for(auto post:analyze(l,ts,n.end,end,Pos::Adjective,budget))
+     if(mapping(l,post.form->sense)&&agrees(post.form->features.gender,f.gender)&&agrees(post.form->features.number,f.number)){
+      auto modified=np;modified.adjective=post.form->sense;out.push_back({std::move(modified),post.end});
+     }
+   }
+  }
+  return out;
+ }
  std::vector<NPMatch> nominal(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,bool bare,std::map<std::string,std::size_t>* diagnostics=nullptr,bool genitive=true) const{
   auto reject=[&](const char* why){if(diagnostics)++(*diagnostics)[why];};
   std::vector<NPMatch> out;
@@ -728,6 +753,10 @@ struct Engine::Impl {
     if(!mapping(l,a.form->sense)){reject("missing_directional_adjective");continue;}
     np.adjective=a.form->sense;out.push_back({np,a.end});
    }
+  }
+  for(const auto& d:starts){
+   auto pre=prenominal(l,ts,d.second.second,end,budget,d.first,d.second.first);
+   out.insert(out.end(),pre.begin(),pre.end());
   }
   // A typed possessive modifier attaches to the noun phrase, never to
   // an arbitrary verb. Bounded one level; concrete possessed object and
@@ -771,6 +800,12 @@ struct Engine::Impl {
      if(relational){
       auto geographical=geographical_nominal(l,ts,pr.end,end,budget,k);
       owners.insert(owners.end(),geographical.begin(),geographical.end());
+     }
+     if(k!="de"){
+      Features f;f.gender=(k=="de_f"||k=="de_fp")?Gender::Feminine:Gender::Masculine;
+      f.number=(k=="de_mp"||k=="de_fp")?Number::Plural:Number::Singular;
+      auto pre=prenominal(l,ts,pr.end,end,budget,"def",f);
+      owners.insert(owners.end(),pre.begin(),pre.end());
      }
      for(auto& owner:owners){
       if(possessive&&human_object(l,owner.np.noun)&&concept(owner.np.noun).rfind("wn_",0)!=0){
@@ -875,9 +910,12 @@ struct Engine::Impl {
   if(fused){
    bool pl=prep=="to_mp"||prep=="to_fp"||prep=="de_mp"||prep=="de_fp"||prep=="in_mp"||prep=="in_fp";
    bool fem=prep=="to_f"||prep=="to_fp"||prep=="de_f"||prep=="de_fp"||prep=="in_f"||prep=="in_fp";
+   Features required;required.gender=fem?Gender::Feminine:Gender::Masculine;required.number=pl?Number::Plural:Number::Singular;
+   auto pre=prenominal(l,ts,i,end,budget,"def",required);
+   for(auto& np:pre)if(path_place_allowed(np.np.noun))out.push_back(std::move(np));
    for(auto nm:analyze(l,ts,i,end,Pos::Noun,budget)){
     auto f=nm.form->features;
-    if(f.number!=(pl?Number::Plural:Number::Singular)||f.gender!=(fem?Gender::Feminine:Gender::Masculine)||!mapping(l,nm.form->sense)||!path_place_allowed(nm.form->sense))continue;
+    if(f.number!=required.number||f.gender!=required.gender||!mapping(l,nm.form->sense)||!path_place_allowed(nm.form->sense))continue;
     NounPhrase np{nm.form->sense,"def","",f};out.push_back({np,nm.end});
     for(auto a:analyze(l,ts,nm.end,end,Pos::Adjective,budget))if(mapping(l,a.form->sense)&&agrees(a.form->features.gender,f.gender)&&agrees(a.form->features.number,f.number)){np.adjective=a.form->sense;out.push_back({np,a.end});}
    }
@@ -950,7 +988,8 @@ struct Engine::Impl {
   auto suffix=prep.substr(prep.find('_')+1);
   auto number=suffix=="mp"||suffix=="fp"?Number::Plural:Number::Singular;
   auto gender=suffix=="f"||suffix=="fp"?Gender::Feminine:Gender::Masculine;
-  std::vector<NPMatch> matches;
+  Features required;required.gender=gender;required.number=number;
+  auto matches=prenominal(l,ts,start,end,budget,"def",required);
   for(auto nm:analyze(l,ts,start,end,Pos::Noun,budget)){
    auto f=nm.form->features;
    if(f.number!=number||f.gender!=gender||!mapping(l,nm.form->sense))continue;
@@ -1627,6 +1666,10 @@ struct Engine::Impl {
    if(!exact_numeric_token(np.cardinal,exact_numeric_support)||af.number!=(np.cardinal=="1"?Number::Singular:Number::Plural))abstain("cardinal_generation_integrity");
    out.push_back(np.cardinal);
   }else if(!determiner.empty()&&!path_contraction&&!personal_contraction&&!governed_contraction&&!(location&&tl==Language::BrazilianPortuguese&&determiner=="def"))out.push_back(one(tl,determiner,Pos::Determiner,af).surface);
+  if(!np.prenominal_modifier.empty()){
+   if(!prenominal_modifier(np.prenominal_modifier))abstain("prenominal_generation_integrity");
+   out.push_back(one(tl,np.prenominal_modifier,Pos::Adjective,af).surface);
+  }
   out.push_back(noun.surface);
   if(!np.adjective.empty()){auto& m=require_mapping(sl,np.adjective,Pos::Adjective);out.push_back(one(tl,m.target,m.target_pos,af).surface);}
   if(np.possessor){
