@@ -376,7 +376,7 @@ def ud_proper_person_spans(path,person_tags):
  collect(nodes)
  return observed
 
-def ud_nominal_expressions(path,lexemes):
+def ud_nominal_expressions(lines,lexemes):
  """Extract contiguous, closed nominal subtrees of 2–4 alphabetic tokens.
  Only an exact dictionary lemma is eligible; the corpus supplies literal
  feature cells, never an inferred inflection or translation."""
@@ -413,7 +413,7 @@ def ud_nominal_expressions(path,lexemes):
     surface=" ".join(norm(r[1]).casefold() for r in parts)
     result[lemma,g,n].add(surface)
  nodes={}
- for line in path.open(encoding="utf-8"):
+ for line in lines:
   if not line.strip():collect(nodes);nodes={};continue
   if line.startswith("#"):continue
   row=line.rstrip("\n\r").split("\t")
@@ -2813,10 +2813,21 @@ def main():
  mwe_records=[];mwe_counts=collections.Counter();mwe_withheld=collections.Counter()
  mwe_cells={l:collections.defaultdict(dict) for l in ("es","pt-BR")}
  mwe_sources={}
+ # Independent synthetic extraction regressions. The test controls the
+ # lexical inventory, not the frozen sentences or translation outputs.
+ mwe_test=["1\tcasas\tcasa\tNOUN\t_\tGender=Fem|Number=Plur\t0\troot\t_\t_",
+           "2\tde\tde\tADP\t_\t_\t3\tcase\t_\t_",
+           "3\tcampo\tcampo\tNOUN\t_\tGender=Masc|Number=Sing\t1\tnmod\t_\t_"]
+ assert ud_nominal_expressions(mwe_test,{"casa de campo"})=={("casa de campo","f","pl"):{"casas de campo"}}
+ assert not ud_nominal_expressions(mwe_test,{"casa de mar"})
+ assert not ud_nominal_expressions([*mwe_test,"4\tverde\tverde\tADJ\t_\tGender=Masc|Number=Sing\t3\tamod\t_\t_"],{"casa de campo"})
+ assert not ud_nominal_expressions([mwe_test[0],mwe_test[1].replace("\t3\tcase\t","\t1\tcase\t"),mwe_test[2]],{"casa de campo"})
  for l,keys in (("es",("ud-es-train","ud-es-ancora-train")),("pt-BR",("ud-pt-train","ud-pt-porttinari-train"))):
   lexemes={lex for (lex,pos),ss in wn_data[l].items() if pos=="n" and 2<=len(lex.split())<=4 and
             all(x.isalpha() for x in lex.split()) and ss}
-  observed=[ud_nominal_expressions(a.cache/k,lexemes) for k in keys]
+  observed=[]
+  for k in keys:
+   with (a.cache/k).open(encoding="utf-8") as f:observed.append(ud_nominal_expressions(f,lexemes))
   for lemma,g,n in sorted(observed[0].keys()&observed[1].keys()):
    vals=observed[0][lemma,g,n]
    if len(vals)==1 and vals==observed[1][lemma,g,n]:
@@ -2827,12 +2838,23 @@ def main():
  mwe_classes={"artifact","food","plant","object","location","act","attribute","cognition",
   "communication","event","feeling","motive","phenomenon","process","quantity","relation","shape","state","substance","time"}
  inventories={l:{} for l in mwe_cells}
+ # Existing IDs can represent only a curated subset of a lemma's
+ # dictionary senses. Reuse only identities whose recorded mapping
+ # witnesses already cover the complete lexical senses on both sides.
+ mwe_certified=set()
+ for ev in evidence:
+  if not all(k in ev for k in ("source_lemma","target_lemma","source_language","source_id","target_id")):continue
+  sl=ev["source_language"];tl="pt-BR" if sl=="es" else "es"
+  ss=wn_data[sl].get((ev["source_lemma"],"n"),set())
+  ts=wn_data[tl].get((ev["target_lemma"],"n"),set())
+  if ss and ss==ts==set(ev.get("shared_synsets",[])):
+   mwe_certified.update(((sl,ev["source_id"]),(tl,ev["target_id"])))
  mwe_index={l:collections.defaultdict(list) for l in mwe_cells}
  for l in mwe_cells:
   for (lang,lemma,pos),ids in sorted(identities.items()):
    if lang!=l or pos!="noun" or len(ids)!=1 or " " in lemma:continue
    ident=next(iter(ids))
-   if any(x in ident for x in ("_wnctx_","_wnobjctx_","_wnanimal_","_wnhuman_")):continue
+   if any(x in ident for x in ("_wnctx_","_wnobjctx_","_wnanimal_","_wnhuman_")) or (l,ident) not in mwe_certified or (l,lemma,"noun") in curated_nom:continue
    ss=frozenset(wn_data[l].get((lemma,"n"),set()))
    cells=existing_cells[l,ident,"noun"]
    if not ss or not {noun_classes.get(s) for s in ss}<=mwe_classes or len({g for g,n in cells})!=1:continue
