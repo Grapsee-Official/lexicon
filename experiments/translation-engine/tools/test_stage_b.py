@@ -1089,6 +1089,22 @@ cases.extend([
  ("es","pt-BR","Ella no compra algo.",None),
  ("pt-BR","es","Ela não compra algo.",None),
 ])
+cases.extend([
+ ("es","pt-BR","Cuando ella trabaja, él afirma que yo no duermo.","Quando ela trabalha, ele afirma que eu não durmo."),
+ ("pt-BR","es","Quando ela trabalha, ele afirma que eu não durmo.","Cuando ella trabaja, él afirma que yo no duermo."),
+ ("es","pt-BR","Si ella trabaja, él afirma que yo no duermo.","Se ela trabalha, ele afirma que eu não durmo."),
+ ("pt-BR","es","Se ela trabalha, ele afirma que eu não durmo.","Si ella trabaja, él afirma que yo no duermo."),
+ ("es","pt-BR","Ella quiere que yo lea el libro y él escriba una carta.","Ela quer que eu leia o livro e ele escreva uma carta."),
+ ("pt-BR","es","Ela quer que eu leia o livro e ele escreva uma carta.","Ella quiere que yo lea el libro y él escriba una carta."),
+ ("es","pt-BR","Ella quiere que yo lea el libro o él escriba una carta.","Ela quer que eu leia o livro ou ele escreva uma carta."),
+ ("pt-BR","es","Ela quer que eu leia o livro ou ele escreva uma carta.","Ella quiere que yo lea el libro o él escriba una carta."),
+ ("es","pt-BR","Ella afirma que yo duermo y él trabaja.",None),
+ ("pt-BR","es","Ela afirma que eu durmo e ele trabalha.",None),
+ ("es","pt-BR","Ella afirma que yo duermo cuando él trabaja.",None),
+ ("pt-BR","es","Ela afirma que eu durmo quando ele trabalha.",None),
+ ("es","pt-BR","Cuando ella trabaja, él afirma que yo no dormimos.",None),
+ ("pt-BR","es","Quando ela trabalha, ele afirma que eu não dormimos.",None),
+])
 # Alias regression: generate a bounded structural check only from
 # independently attested noun feature cells with unique lexical IDs.
 alias_file=a.pack/"lexical-alias-evidence.json"

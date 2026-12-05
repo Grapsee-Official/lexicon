@@ -3220,6 +3220,7 @@ def main():
  write("exact-numeric.tsv","exact_locale_decimal_and_grouped_integer\t1\n")
  write("indefinite-pronouns.tsv","typed_indefinite_quantification\t1\n")
  write("clause-composition.tsv","explicit_temporal_conditional_nested\t1\n")
+ write("clause-chart.tsv","bounded_complete_scope_chart\t1\n")
  write("shared-subject-coordination.tsv","contiguous_explicit_subject_and\t1\n")
  write("object-relative.tsv","nonhuman_direct_object_relative_gap\t1\n")
  write("object-np-relative.tsv","restrictive_relative_on_overt_object_np\t1\n")

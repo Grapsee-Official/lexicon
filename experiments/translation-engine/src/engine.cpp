@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -249,7 +250,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -476,6 +477,13 @@ struct Engine::Impl {
     });
     if(count!=1||!object_relative_support)throw std::runtime_error("incomplete_object_np_relative_contract");
     object_np_relative_support=true;
+   }
+   if(std::filesystem::exists(root/"clause-chart.tsv")){
+    std::size_t count=0;read_rows(root/"clause-chart.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="bounded_complete_scope_chart"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_clause_chart_contract");
+    });
+    if(count!=1)throw std::runtime_error("incomplete_clause_chart_contract");
+    clause_chart_support=true;
    }
    if(std::filesystem::exists(root/"clause-composition.tsv")){
     std::size_t count=0;read_rows(root/"clause-composition.tsv",[&](const auto& r){
@@ -2449,6 +2457,157 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      r.parse_count+=clauses.size();connector=clauses.size()>1?"and":"";handled=true;
     }
    }
+   // Mixed finite linkage is a constituent problem, not a flat list
+   // of separators. Enumerate complete typed scope trees over bounded
+   // spans. The existing grammar remains authoritative for its already
+   // supported constructions; the chart only handles mixed linkage or
+   // a fronted subordinate whose matrix contains a further connector.
+   std::vector<std::string> chart_words;std::string chart_representation;
+   auto first_links=impl_->analyze(sl,ts,begin,end,Pos::Conjunction,budget);
+   bool fronted_mixed=!joins.empty()&&std::any_of(first_links.begin(),first_links.end(),[&](const Match& m){
+    return temporal_link(m.form->sense)||m.form->sense=="because";
+   });
+   bool mixed=joins.size()>1&&std::any_of(joins.begin(),joins.end(),[&](const auto& j){return j.second!=joins.front().second;});
+   if(!handled&&impl_->clause_chart_support&&punct!="?"&&(mixed||fronted_mixed)&&joins.size()<=4){
+    struct Node {
+     std::pair<Clause,Pos> leaf;std::string link,json;
+     std::shared_ptr<const Node> left,right;
+     bool fronted=false,comma=false;
+     std::size_t leaves=1;
+    };
+    using Ptr=std::shared_ptr<const Node>;
+    using Forest=std::map<std::string,Ptr>;
+    std::map<std::tuple<std::size_t,std::size_t,Tense>,Forest> memo;
+    std::size_t chart_items=0;
+    auto leaf_node=[&](const std::pair<Clause,Pos>& p)->Ptr{
+     auto n=std::make_shared<Node>();n->leaf=p;n->json=extended_json(p.first,p.second);return n;
+    };
+    auto head=[&](Ptr n)->Ptr{
+     while(n&&!n->link.empty()){
+      if(n->link=="and"||n->link=="or"||n->link=="but")return {};
+      n=n->fronted?n->right:n->left;
+     }
+     return n;
+    };
+    auto add_tree=[&](Forest& out,Ptr l,Ptr r,const std::string& link,bool fronted,bool comma){
+     if(!l||!r||l->leaves+r->leaves>5)return;
+     auto n=std::make_shared<Node>();n->left=l;n->right=r;n->link=link;n->fronted=fronted;n->comma=comma;
+     n->leaves=l->leaves+r->leaves;
+     n->json="{\"connector\":"+quote(link)+",\"scope\":"+quote(fronted?"fronted_subordinate":link=="that"?"selected_complement":"binary_linkage")+
+       ",\"comma\":"+(comma?"true":"false")+",\"left\":"+l->json+",\"right\":"+r->json+"}";
+     if(out.emplace(n->json,n).second&&++chart_items>256)abstain("clause_chart_budget");
+     if(out.size()>32)abstain("clause_chart_ambiguity_budget");
+    };
+    // The leaf parser supplies all complete source analyses. No target
+    // generation score or first-match heuristic is used for selection.
+    std::function<const Forest&(std::size_t,std::size_t,Tense)> chart;
+    chart=[&](std::size_t a,std::size_t b,Tense mood)->const Forest&{
+     auto key=std::make_tuple(a,b,mood);auto [it,fresh]=memo.try_emplace(key);
+     auto& out=it->second;if(!fresh||a>=b)return out;
+     for(const auto& p:impl_->parse_research(sl,ts,a,b,budget,false,&r.rejected_branches,false,mood)){
+      if(p.second.first.implicit_subject)continue;
+      auto n=leaf_node(p.second);out.emplace(n->json,n);
+      if(++chart_items>256)abstain("clause_chart_budget");
+     }
+     for(std::size_t i=a+1;i+1<b;++i){
+      for(auto m:impl_->analyze(sl,ts,i,b,Pos::Conjunction,budget)){
+       if(m.end>=b)continue;
+       std::string link=m.form->sense;
+       bool comma=i>a&&ts[i-1].surface==",";auto stop=comma?i-1:i;
+       if(stop<=a)continue;
+       if(sl==Language::Spanish&&(link=="or"||link=="or_u")){
+        if((link=="or_u")!=spanish_or_before_o(ts[m.end].key))continue;
+        link="or";
+       }
+       if(link=="that"){
+        if(comma||!impl_->complement_support)continue;
+        for(const auto& matrix:impl_->parse_research(sl,ts,a,stop,budget,false,&r.rejected_branches,true,mood)){
+         const auto& c=matrix.second.first;
+         if(matrix.second.second!=Pos::VerbComplement||c.implicit_subject)continue;
+         bool subj=c.negative?impl_->negative_subjunctive_matrix.count({sl,c.predicate}):impl_->subjunctive_matrix.count({sl,c.predicate});
+         if(subj&&c.verb_features.tense!=Tense::Present)continue;
+         for(const auto& child:chart(m.end,b,subj?Tense::SubjunctivePresent:Tense::None))
+          add_tree(out,leaf_node(matrix.second),child.second,link,false,false);
+        }
+       }else if(link=="and"||link=="or"||link=="but"){
+        const auto& lhs=chart(a,stop,mood);const auto& rhs=chart(m.end,b,mood);
+        for(const auto& l:lhs)for(const auto& r:rhs)add_tree(out,l.second,r.second,link,false,comma);
+       }else if(temporal_link(link)||link=="because"){
+        for(const auto& l:chart(a,stop,mood)){
+         auto matrix=head(l.second);if(!matrix)continue;
+         auto required=temporal_mood(link,matrix->leaf.first);
+         for(const auto& r:chart(m.end,b,required)){
+          auto sub=head(r.second);if(!sub)continue;
+          // Future temporal morphology is an explicit transformation
+          // on a single subordinate predicate. Do not rewrite a
+          // complex tree's head without preserving its embedded scope.
+          Ptr right=r.second;
+          if(temporal_link(link)){
+           auto clause=sub->leaf.first;
+           try{check_subordinate(clause,matrix->leaf.first,link);}
+           catch(const Rejected& error){if(error.status!=LEXORA_LINGUISTIC_ABSTAIN)throw;continue;}
+           if(clause.future_temporal_subordinate){
+            if(!right->link.empty())continue;
+            right=leaf_node({clause,sub->leaf.second});
+           }
+          }
+          add_tree(out,l.second,right,link,false,comma);
+         }
+        }
+       }
+      }
+     }
+     // An overt fronted subordinate marker and a comma constrain the
+     // relation between the complete subordinate and matrix spans.
+     for(auto m:impl_->analyze(sl,ts,a,b,Pos::Conjunction,budget)){
+      auto link=m.form->sense;
+      if(!temporal_link(link)&&link!="because")continue;
+      for(std::size_t i=m.end+1;i+1<b;++i)if(ts[i].surface==","){
+       for(const auto& r:chart(i+1,b,mood)){
+        auto matrix=head(r.second);if(!matrix)continue;
+        auto required=temporal_mood(link,matrix->leaf.first);
+        for(const auto& l:chart(m.end,i,required)){
+         auto sub=head(l.second);if(!sub)continue;Ptr left=l.second;
+         if(temporal_link(link)){
+          auto clause=sub->leaf.first;
+          try{check_subordinate(clause,matrix->leaf.first,link);}
+          catch(const Rejected& error){if(error.status!=LEXORA_LINGUISTIC_ABSTAIN)throw;continue;}
+          if(clause.future_temporal_subordinate){
+           if(!left->link.empty())continue;
+           left=leaf_node({clause,sub->leaf.second});
+          }
+         }
+         add_tree(out,left,r.second,link,true,true);
+        }
+       }
+      }
+     }
+     return out;
+    };
+    const auto& complete=chart(begin,end,Tense::None);
+    if(complete.size()>1){
+     for(const auto& c:complete){if(r.alternatives.size()==8)break;r.alternatives.push_back(c.first);}
+     abstain("unresolved_clause_chart_scope");
+    }
+    if(complete.size()==1&&complete.begin()->second->leaves>1){
+     auto root=complete.begin()->second;
+     std::function<std::vector<std::string>(Ptr)> generate=[&](Ptr n){
+      if(n->link.empty())return impl_->generate_research(sl,tl,n->leaf.first,n->leaf.second);
+      auto l=generate(n->left),rr=generate(n->right);
+      auto conj=impl_->one(tl,n->link,Pos::Conjunction,{}).surface;
+      if(n->fronted){l.insert(l.begin(),conj);l.push_back(",");}
+      else{
+       if(n->comma)l.push_back(",");
+       if(tl==Language::Spanish&&n->link=="and"&&!rr.empty()&&rr[0].rfind("i",0)==0)conj="e";
+       if(tl==Language::Spanish&&n->link=="or"&&!rr.empty()&&spanish_or_before_o(u::casefold(rr[0])))
+        conj=impl_->one(tl,"or_u",Pos::Conjunction,{}).surface;
+       l.push_back(conj);
+      }
+      l.insert(l.end(),rr.begin(),rr.end());return l;
+     };
+     chart_words=generate(root);chart_representation=root->json;r.parse_count=root->leaves;handled=true;
+    }
+   }
    if(handled){}
    else if(joins.empty())parse_one(begin,end);
    else if(joins.size()==1&&punct!="?"){
@@ -2496,14 +2655,15 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    else abstain("unsupported_clause_linkage");
    r.resolved_ambiguous_tokens=r.ambiguous_tokens;
    r.stages.push_back("contextual_constraints_subject_verb_argument_and_nominal_agreement");
-   if(clauses.size()==1)r.representation_json=extended_json(clauses[0].first,clauses[0].second);
+   if(!chart_representation.empty())r.representation_json=chart_representation;
+   else if(clauses.size()==1)r.representation_json=extended_json(clauses[0].first,clauses[0].second);
    else {
     r.representation_json="{\"connector\":"+quote(connector)+(fronted_subordinate?",\"scope\":\"fronted_subordinate\"":nested_complement?",\"scope\":\"right_nested_complements\"":"")+",\"clauses\":[";
     for(std::size_t i=0;i<clauses.size();++i){if(i)r.representation_json+=",";r.representation_json+=extended_json(clauses[i].first,clauses[i].second);}
     r.representation_json+="]}";
    }
    r.stages.push_back("typed_clause_representation");
-   std::vector<std::string> words;
+   std::vector<std::string> words=std::move(chart_words);
    for(std::size_t i=0;i<clauses.size();++i){
     auto w=impl_->generate_research(sl,tl,clauses[i].first,clauses[i].second);
     if(!clauses[i].first.interrogative.empty()){
