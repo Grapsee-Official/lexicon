@@ -187,6 +187,7 @@ std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
  if(c.recipient)j+=",\"recipient\":"+np_json(*c.recipient);
  if(c.passive_agent)j+=",\"passive_agent\":"+np_json(*c.passive_agent);
+ if(!c.temporal_relation.empty())j+=",\"temporal_relation\":"+quote(c.temporal_relation)+",\"fronted_interval\":"+(c.fronted_interval?"true":"false");
  if(c.relative_clause){
   const auto& r=*c.relative_clause;
   j+=std::string(r.object_gap?",\"object_relative\":{":",\"subject_relative\":{")+
@@ -250,7 +251,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -477,6 +478,13 @@ struct Engine::Impl {
     });
     if(count!=1||!object_relative_support)throw std::runtime_error("incomplete_object_np_relative_contract");
     object_np_relative_support=true;
+   }
+   if(std::filesystem::exists(root/"temporal-relations.tsv")){
+    std::size_t count=0;read_rows(root/"temporal-relations.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="typed_nominal_temporal_landmark"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_temporal_relation_contract");
+    });
+    if(count!=1)throw std::runtime_error("incomplete_temporal_relation_contract");
+    temporal_relation_support=true;
    }
    if(std::filesystem::exists(root/"clause-chart.tsv")){
     std::size_t count=0;read_rows(root/"clause-chart.tsv",[&](const auto& r){
@@ -1037,6 +1045,51 @@ struct Engine::Impl {
   return matches;
  }
 
+ struct TemporalMatch{std::string relation;NounPhrase landmark;std::size_t end;};
+ bool temporal_landmark(Language l,const NounPhrase& np) const{
+  if(np.possessor||np.coordinate||np.proper_person||np.proper_place||has_scoped_noun(l,np))return false;
+  static const std::set<std::string> landmarks={"year","month","week","day","hour","minute","winter","summer","spring","autumn","meeting","lesson","match","election"};
+  if(landmarks.count(concept(np.noun)))return true;
+  auto m=mapping(l,np.noun);if(!m)return false;
+  auto tl=l==Language::Spanish?Language::BrazilianPortuguese:Language::Spanish;
+  auto a=noun_classes.find({l,np.noun}),b=noun_classes.find({tl,m->target});
+  return a!=noun_classes.end()&&b!=noun_classes.end()&&a->second==b->second&&
+   (a->second=="time"||a->second=="event");
+ }
+ std::vector<TemporalMatch> temporal_phrases(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,std::map<std::string,std::size_t>* diagnostics) const{
+  std::vector<TemporalMatch> out;if(!temporal_relation_support)return out;
+  auto add=[&](const std::string& role,const NPMatch& n){
+   if(!temporal_landmark(l,n.np))return;
+   auto det=n.np.determiner;
+   // A duration quantity is not a temporal endpoint. Only explicit
+   // anchored nominal landmarks are admitted; no numeric inference.
+   if(det!="def"&&det!="proximal"&&det!="medial"&&det!="distal"&&
+      det!="poss_i"&&det!="poss_we"&&!(det=="indef"&&(role=="before"||role=="after")))return;
+   out.push_back({role,n.np,n.end});
+  };
+  for(auto marker:analyze(l,ts,i,end,Pos::Preposition,budget)){
+   auto k=marker.form->sense;
+   if(k=="before_marker"||k=="after_marker"){
+    std::string role=k=="before_marker"?"before":"after";
+    for(auto pr:analyze(l,ts,marker.end,end,Pos::Preposition,budget)){
+     auto prep=pr.form->sense;
+     if(prep=="de"){
+      for(auto n:nominal(l,ts,pr.end,end,budget,false,diagnostics,false)){
+       if(n.np.determiner=="def"&&(l==Language::BrazilianPortuguese||
+          (n.np.source_features.gender==Gender::Masculine&&n.np.source_features.number==Number::Singular)))continue;
+       add(role,n);
+      }
+     }else if(prep=="de_m"||(l==Language::BrazilianPortuguese&&(prep=="de_f"||prep=="de_mp"||prep=="de_fp"))){
+      for(auto n:contracted_nominal(l,ts,pr.end,end,budget,prep))add(role,n);
+     }
+    }
+   }else if(k=="after_simple"||k=="since_marker"){
+    auto role=k=="after_simple"?"after":"since";
+    for(auto n:nominal(l,ts,marker.end,end,budget,false,diagnostics,false))add(role,n);
+   }
+  }
+  return out;
+ }
  std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question,std::map<std::string,std::size_t>* diagnostics=nullptr,bool complement_head=false,Tense required_mood=Tense::None,const Clause* inherited=nullptr,bool object_question=false,const NounPhrase* relative_object=nullptr,bool location_question=false,bool controlled_infinitive=false) const{
   const bool object_gap=object_question||relative_object;
   auto reject=[&](const char* why){if(diagnostics)++(*diagnostics)[why];};
@@ -1052,6 +1105,22 @@ struct Engine::Impl {
       reject("fronted_event_location_constraint");return;
      }
      x.location=*front_location;x.has_location=true;x.fronted_location=true;
+    }
+    if(x.temporal_interval&&has_scoped_noun(l,*x.temporal_interval)){
+     reject("temporal_landmark_scope_unresolved");return;
+    }
+    if(!x.temporal_relation.empty()){
+     if(!temporal_relation_support||!x.temporal_interval||!temporal_landmark(l,*x.temporal_interval)||
+        x.negative||question||complement_head||x.shared_subject||x.existential||x.passive||
+        x.experiencer_construction||!x.modality.empty()||!x.temporal.empty()||x.recipient||
+        (pos!=Pos::VerbIntransitive&&pos!=Pos::VerbTransitive)){
+      reject("temporal_relation_scope_unresolved");return;
+     }
+     // Since establishes a start boundary of a continuing event.
+     // Do not infer continuative aspect from a perfective past.
+     if(x.temporal_relation=="since"&&x.verb_features.tense!=Tense::Present&&x.verb_features.tense!=Tense::Imperfect){
+      reject("temporal_start_aspect_unresolved");return;
+     }
     }
     if((x.nominal_subject&&has_scoped_noun(l,x.subject_np))||
        (x.has_location&&has_scoped_noun(l,x.location))||
@@ -1189,7 +1258,16 @@ struct Engine::Impl {
       }
      }
     }
-    if(!question&&!complement_head&&c.temporal.empty()&&!c.negative&&
+    if(temporal_relation_support&&!c.temporal_interval&&c.temporal.empty()&&!c.negative&&
+       !question&&!complement_head&&!c.shared_subject&&c.modality.empty()&&
+       (pos==Pos::VerbIntransitive||pos==Pos::VerbTransitive)){
+     for(auto m:temporal_phrases(l,ts,stop,end,budget,diagnostics)){
+      if(m.end!=end)continue;
+      auto timed=c;timed.temporal_relation=m.relation;timed.temporal_interval=std::move(m.landmark);
+      store(std::move(timed));
+     }
+    }
+    if(!question&&!complement_head&&c.temporal.empty()&&!c.negative&&!c.temporal_interval&&
        c.modality.empty()&&!c.existential&&!c.experiencer_construction&&!c.shared_subject&&
        (pos==Pos::VerbTransitive||pos==Pos::VerbIntransitive)){
      static const std::set<std::string> time_units={"year","month","week","day","hour","minute","winter","summer","spring","autumn"};
@@ -1205,7 +1283,7 @@ struct Engine::Impl {
     }
    }
   };
-  struct ClauseStart{std::string temporal;std::size_t next;std::optional<NounPhrase> location;};
+  struct ClauseStart{std::string temporal;std::size_t next;std::optional<NounPhrase> location;std::optional<TemporalMatch> landmark{};};
   std::vector<ClauseStart> starts{{"",begin,std::nullopt}};
   for(auto a:analyze(l,ts,begin,end,Pos::Adverb,budget)){
    if(degree(a.form->sense)||medial_operator(a.form->sense)||scoped_adverb(a.form->sense))continue;
@@ -1224,9 +1302,18 @@ struct Engine::Impl {
     }
    }
   }
+  if(temporal_relation_support&&!question&&!inherited&&!complement_head&&required_mood==Tense::None){
+   for(auto m:temporal_phrases(l,ts,begin,end,budget,diagnostics)){
+    if(m.end<end&&ts[m.end].surface==",")starts.push_back({"",m.end+1,std::nullopt,std::move(m)});
+   }
+  }
   for(const auto& st:starts){
    if(inherited&&!st.temporal.empty())continue;
    auto add=[&](Clause c,Pos p,std::size_t stop){
+    if(st.landmark){
+     if(c.temporal_interval||!c.temporal.empty())return;
+     c.temporal_relation=st.landmark->relation;c.temporal_interval=st.landmark->landmark;c.fronted_interval=true;
+    }
     add_candidate(std::move(c),p,stop,st.location?&*st.location:nullptr);
    };
    // Existential clauses have a pivot argument, not a grammatical
@@ -1898,9 +1985,23 @@ struct Engine::Impl {
    words.insert(words.end(),path.begin(),path.end());
   }
   if(c.temporal_interval){
-   words.push_back(one(tl,"during",Pos::Preposition,{}).surface);
-   auto span=realize_np(sl,tl,*c.temporal_interval,false);
-   words.insert(words.end(),span.begin(),span.end());
+   std::vector<std::string> span;
+   if(c.temporal_relation.empty()){
+    span.push_back(one(tl,"during",Pos::Preposition,{}).surface);
+    auto np=realize_np(sl,tl,*c.temporal_interval,false);span.insert(span.end(),np.begin(),np.end());
+   }else{
+    if(!temporal_relation_support||!temporal_landmark(sl,*c.temporal_interval))abstain("temporal_generation_integrity");
+    if(c.temporal_relation=="before"||c.temporal_relation=="after"){
+     span.push_back(one(tl,c.temporal_relation+"_marker",Pos::Preposition,{}).surface);
+     auto np=realize_np(sl,tl,*c.temporal_interval,true,nullptr,false,false,"",false,"de");
+     span.insert(span.end(),np.begin(),np.end());
+    }else if(c.temporal_relation=="since"){
+     span.push_back(one(tl,"since_marker",Pos::Preposition,{}).surface);
+     auto np=realize_np(sl,tl,*c.temporal_interval,false);span.insert(span.end(),np.begin(),np.end());
+    }else abstain("temporal_generation_integrity");
+   }
+   if(c.fronted_interval){span.push_back(",");words.insert(words.begin(),span.begin(),span.end());}
+   else words.insert(words.end(),span.begin(),span.end());
   }
   if(c.purpose_clause){
    const auto& purpose=*c.purpose_clause;

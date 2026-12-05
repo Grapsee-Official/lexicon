@@ -46,6 +46,10 @@ struct Clause {
     bool passive=false;
     bool future_temporal_subordinate=false;
     std::string adjective_degree;
+    // Temporal relation over an overt nominal landmark. The existing
+    // temporal_interval remains the ordinary duration construction.
+    std::string temporal_relation;
+    bool fronted_interval=false;
 };
 struct RelativeClause {
     Clause clause;

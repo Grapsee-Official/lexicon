@@ -1105,6 +1105,23 @@ cases.extend([
  ("es","pt-BR","Cuando ella trabaja, él afirma que yo no dormimos.",None),
  ("pt-BR","es","Quando ela trabalha, ele afirma que eu não dormimos.",None),
 ])
+cases.extend([
+ ("es","pt-BR","Ella trabaja antes de la reunión.","Ela trabalha antes da reunião."),
+ ("pt-BR","es","Ela trabalha antes da reunião.","Ella trabaja antes de la reunión."),
+ ("es","pt-BR","Ella trabaja después del invierno.","Ela trabalha depois do inverno."),
+ ("pt-BR","es","Ela trabalha depois do inverno.","Ella trabaja después del invierno."),
+ ("pt-BR","es","Ela trabalha após a reunião.","Ella trabaja después de la reunión."),
+ ("es","pt-BR","Después de la reunión, ella lee el libro.","Depois da reunião, ela lê o livro."),
+ ("pt-BR","es","Depois da reunião, ela lê o livro.","Después de la reunión, ella lee el libro."),
+ ("es","pt-BR","Ella trabaja desde el invierno.","Ela trabalha desde o inverno."),
+ ("pt-BR","es","Ela trabalha desde o inverno.","Ella trabaja desde el invierno."),
+ ("es","pt-BR","Ella trabajó desde el invierno.",None),
+ ("pt-BR","es","Ela trabalhou desde o inverno.",None),
+ ("es","pt-BR","Ella trabaja antes del libro.",None),
+ ("pt-BR","es","Ela trabalha antes do livro.",None),
+ ("es","pt-BR","Ella trabaja antes de el invierno.",None),
+ ("pt-BR","es","Ela trabalha antes de a reunião.",None),
+])
 # Alias regression: generate a bounded structural check only from
 # independently attested noun feature cells with unique lexical IDs.
 alias_file=a.pack/"lexical-alias-evidence.json"

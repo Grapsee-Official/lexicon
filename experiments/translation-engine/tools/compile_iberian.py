@@ -1163,6 +1163,14 @@ def main():
   grammar(l,"or","conj","-","-","-","o" if l=="es" else "ou")
   if l=="es":grammar(l,"or_u","conj","-","-","-","u")
   grammar(l,"during","prep","-","-","-","durante")
+  # Temporal landmarks retain their ordering and explicit de government:
+  # https://www.rae.es/dpd/antes ; https://www.rae.es/dpd/después
+  # Portuguese antes/depois de, após and desde are literal temporal
+  # relational markers, not context-free adverb substitutions.
+  grammar(l,"before_marker","prep","-","-","-","antes")
+  grammar(l,"after_marker","prep","-","-","-","después" if l=="es" else "depois")
+  grammar(l,"since_marker","prep","-","-","-","desde")
+  if l=="pt-BR":grammar(l,"after_simple","prep","-","-","-","após")
   # Clause complementizer: matrix valency is a distinct vcl frame.
   grammar(l,"that","conj","-","-","-","que")
   grammar(l,"but","conj","-","-","-","pero" if l=="es" else "mas")
@@ -3221,6 +3229,7 @@ def main():
  write("indefinite-pronouns.tsv","typed_indefinite_quantification\t1\n")
  write("clause-composition.tsv","explicit_temporal_conditional_nested\t1\n")
  write("clause-chart.tsv","bounded_complete_scope_chart\t1\n")
+ write("temporal-relations.tsv","typed_nominal_temporal_landmark\t1\n")
  write("shared-subject-coordination.tsv","contiguous_explicit_subject_and\t1\n")
  write("object-relative.tsv","nonhuman_direct_object_relative_gap\t1\n")
  write("object-np-relative.tsv","restrictive_relative_on_overt_object_np\t1\n")
