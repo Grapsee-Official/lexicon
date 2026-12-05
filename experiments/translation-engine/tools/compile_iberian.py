@@ -223,6 +223,27 @@ def ud_intransitive_annotations(lines):
  collect(sentence)
  return result
 
+def ud_postverbal_adverb_annotations(lines):
+ """Literal finite predicate + postverbal -mente adverb dependencies."""
+ result=collections.defaultdict(set);nodes={}
+ def collect():
+  for i,row in nodes.items():
+   if row[3]!="ADV" or row[7]!="advmod" or not row[6].isdigit():continue
+   head=nodes.get(int(row[6]))
+   if not head or head[3]!="VERB" or "VerbForm=Fin" not in head[5] or int(row[6])>=i:continue
+   surface,lemma=(norm(x).casefold() for x in row[1:3])
+   verb=norm(head[2]).casefold()
+   if surface!=lemma or not lemma.isalpha() or not lemma.endswith("mente") or not verb.isalpha():continue
+   result[verb].add(lemma)
+ for line in lines:
+  if not line.strip():
+   collect();nodes={};continue
+  if line.startswith("#"):continue
+  row=line.rstrip("\r\n").split("\t")
+  if len(row)==10 and row[0].isdigit():nodes[int(row[0])]=row
+ collect()
+ return result
+
 def ud_nominal_feature_cells(lines):
  """Collect literal NOUN/ADJ feature cells, not inferred paradigms."""
  result=collections.defaultdict(set)
@@ -2505,6 +2526,49 @@ def main():
    if corroborated:record["direct_corroboration"]=corroboration(sl,lemma,"n" if pos=="noun" else "a")
    evidence.append(record);ud_new_records.append(record);ud_morph_counts[sl+"/"+pos]+=1
  morph_stats["independent_ud_nominal_morphology"]={"attested_cells":len(ud_nominal_support),"admitted":dict(ud_morph_counts)}
+ # Predicate-scoped adverb inventory: independent postverbal advmod
+ # witnesses in the two languages, exact complete WordNet adverb
+ # inventories and the existing directional predicate transfer. No
+ # derived -mente spellings, unknown focus, or unrestricted adjuncts.
+ adverb_observed={l:collections.defaultdict(set) for l in ("es","pt-BR")}
+ adverb_sources=collections.defaultdict(set)
+ for l,key in (("es","ud-es-train"),("es","ud-es-ancora-train"),("pt-BR","ud-pt-train"),("pt-BR","ud-pt-porttinari-train")):
+  with (a.cache/key).open(encoding="utf-8") as source:adverbs=ud_postverbal_adverb_annotations(source)
+  for verb,values in adverbs.items():
+   adverb_observed[l][verb].update(values)
+   for adv in values:adverb_sources[l,verb,adv].add(key)
+ assert ud_postverbal_adverb_annotations(["1\tleio\tler\tVERB\t_\tVerbForm=Fin\t0\troot\t_\t_","2\tlentamente\tlentamente\tADV\t_\t_\t1\tadvmod\t_\t_"])=={"ler":{"lentamente"}}
+ assert not ud_postverbal_adverb_annotations(["1\tlentamente\tlentamente\tADV\t_\t_\t2\tadvmod\t_\t_","2\tleio\tler\tVERB\t_\tVerbForm=Fin\t0\troot\t_\t_"])
+ pred_records={(ev["source_language"],ev["source_id"]):ev for ev in evidence if "source_lemma" in ev and "target_lemma" in ev}
+ occupied_adv={l:{r[7] for r in formset if r[0]==l and r[2]=="adv"} for l in adverb_observed}
+ scoped_adv_rows=set();scoped_adv_evidence=[];adv_counts=collections.Counter()
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  if sp not in ("vi","vt") or sp!=tp or "udctx_" in src:continue
+  ev=pred_records.get((sl,src))
+  if not ev:continue
+  verb,target_verb=ev["source_lemma"],ev["target_lemma"]
+  for adv in sorted(adverb_observed[sl][verb]):
+   if adv in occupied_adv[sl]:continue
+   ss=wn_data[sl].get((adv,"r"),set())
+   if not ss:continue
+   targets=[other for other in sorted(adverb_observed[tl][target_verb])
+       if other not in occupied_adv[tl] and wn_data[tl].get((other,"r"),set())==ss]
+   if len(targets)!=1:continue
+   other=targets[0]
+   pair=(adv,other) if sl=="es" else (other,adv)
+   ident="advctx_"+digest("|".join(pair).encode())[:20]
+   add(sl,ident,"adv","-","-","-","-",adv,"UD_attested_postverbal_adverb")
+   add(tl,ident,"adv","-","-","-","-",other,"UD_attested_postverbal_adverb")
+   row=(sl,ident,src,tgt)
+   if row in scoped_adv_rows:continue
+   scoped_adv_rows.add(row)
+   scoped_adv_evidence.append({"row":list(row),"source_adverb":adv,"target_adverb":other,
+      "source_verb":verb,"target_verb":target_verb,"shared_synsets":sorted(ss),
+      "source_corpora":sorted(adverb_sources[sl,verb,adv]),
+      "target_corpora":sorted(adverb_sources[tl,target_verb,other]),
+      "quality":"UNREVIEWED","scope":"postverbal affirmative finite event adjunct"})
+   adv_counts[sl]+=1
+ morph_stats["independent_postverbal_adverb_frames"]=dict(adv_counts)
  # Admit a semantic class only for a unique shared noun synset. A
  # missing class or conflicting transfer never permits an arbitrary object.
  class_rows=set()
@@ -2665,6 +2729,8 @@ def main():
  write("lexical-alias-evidence.json",json.dumps(sorted(alias_records,key=lambda ev:(ev["source_language"],ev["source_id"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("animal-kind-evidence.json",json.dumps(sorted(animal_records,key=lambda ev:(ev["source_language"],ev["source_id"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("ud-nominal-cell-evidence.json",json.dumps({"cells":ud_cell_records,"mappings":ud_new_records},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("scoped-adverbs.tsv","".join("\t".join(r)+"\n" for r in sorted(scoped_adv_rows)))
+ write("scoped-adverb-evidence.json",json.dumps(sorted(scoped_adv_evidence,key=lambda ev:ev["row"]),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("argument-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_policy)))
  common_gender=[]
  for sl,src,tl,tgt,sp,tp,_ in kept:

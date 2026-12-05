@@ -181,6 +181,7 @@ bool ordinary_adjunct(const std::string& id){return manner(id)||deictic_place(id
 bool phase_operator(const std::string& id){return id=="phase_already"||id=="phase_still";}
 bool additive_operator(const std::string& id){return id=="additive_also";}
 bool medial_operator(const std::string& id){return phase_operator(id)||additive_operator(id);}
+bool scoped_adverb(const std::string& id){return id.rfind("advctx_",0)==0;}
 bool adjunct_frame(const std::string& id,const std::string& predicate,Pos p){
  const auto verb=concept(predicate);
  if(deictic_place(id)){
@@ -205,7 +206,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,std::string> copular,noun_classes;
  std::set<std::pair<Language,std::string>> subjunctive_matrix,negative_subjunctive_matrix,imperative_homographs,recipient_frames;
  std::map<std::pair<Language,std::string>,std::string> indicative_pro_drop;
- std::map<std::pair<Language,std::string>,std::set<std::string>> nominal_subject_frames;
+ std::map<std::pair<Language,std::string>,std::set<std::string>> nominal_subject_frames, scoped_adverb_frames;
  std::set<std::pair<Language,std::string>> common_gender_nouns;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
@@ -302,6 +303,18 @@ struct Engine::Impl {
       throw std::runtime_error("invalid_governed_preposition");
      frame->second.source_prep=r[2]=="-"?"":r[2];
      frame->second.target_prep=r[3]=="-"?"":r[3];
+    });
+   }
+   if(std::filesystem::exists(root/"scoped-adverbs.tsv")){
+    read_rows(root/"scoped-adverbs.tsv",[&](const auto& r){
+     if(r.size()!=4||!scoped_adverb(r[1]))throw std::runtime_error("invalid_scoped_adverb_row");
+     auto l=language(r[0]),tl=l==Language::Spanish?Language::BrazilianPortuguese:Language::Spanish;
+     auto m=mapping(l,r[2]);
+     if(!m||m->target!=r[3]||m->source_pos!=m->target_pos||
+        (m->source_pos!=Pos::VerbIntransitive&&m->source_pos!=Pos::VerbTransitive)||
+        realize(l,r[1],Pos::Adverb,{}).size()!=1||realize(tl,r[1],Pos::Adverb,{}).size()!=1||
+        !scoped_adverb_frames[{l,r[1]}].insert(r[2]).second)
+      throw std::runtime_error("invalid_scoped_adverb_frame");
     });
    }
    if(std::filesystem::exists(root/"nominal-subject-frames.tsv")){
@@ -970,6 +983,15 @@ struct Engine::Impl {
       reject("additive_focus_unresolved");return;
      }
     }
+    if(scoped_adverb(x.temporal)){
+     auto frame=scoped_adverb_frames.find({l,x.temporal});
+     if(frame==scoped_adverb_frames.end()||!frame->second.count(x.predicate)||
+        x.negative||question||complement_head||x.experiencer_construction||x.passive||
+        x.shared_subject||!x.modality.empty()||x.fronted_location||x.temporal_interval||
+        x.has_location||!x.path_role.empty()||x.recipient||!x.clitic.empty()){
+      reject("scoped_adverb_predicate_or_scope_unresolved");return;
+     }
+    }
     if(ordinary_adjunct(x.temporal)){
      // These adjuncts are not frequency or degree operators. Their
      // admissible predicate class is explicit, with no scope inference.
@@ -1037,7 +1059,7 @@ struct Engine::Impl {
   struct ClauseStart{std::string temporal;std::size_t next;std::optional<NounPhrase> location;};
   std::vector<ClauseStart> starts{{"",begin,std::nullopt}};
   for(auto a:analyze(l,ts,begin,end,Pos::Adverb,budget)){
-   if(degree(a.form->sense)||medial_operator(a.form->sense))continue;
+   if(degree(a.form->sense)||medial_operator(a.form->sense)||scoped_adverb(a.form->sense))continue;
    bool comma=extended&&a.end<end&&ts[a.end].surface==",";
    starts.push_back({a.form->sense,a.end+(comma?1:0),std::nullopt});
   }

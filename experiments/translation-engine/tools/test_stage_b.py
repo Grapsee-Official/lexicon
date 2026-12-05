@@ -972,6 +972,28 @@ if ud_nominal_file.exists():
  for record in data["mappings"]:
   assert record["shared_synsets"]==record["target_documented_synsets"] and record["shared_synsets"]
  print("UD_NOMINAL_MORPHOLOGY_EVIDENCE",len(data["cells"]),len(data["mappings"]))
+scoped_adv_file=a.pack/"scoped-adverb-evidence.json"
+if scoped_adv_file.exists():
+ records=json.loads(scoped_adv_file.read_text(encoding="utf-8"))
+ forms={};verb_surfaces={}
+ for line in (a.pack/"forms.tsv").read_text(encoding="utf-8").splitlines():
+  l,i,p,person,n,g,tense,surface=line.split("\t")
+  forms.setdefault((l,i,p,person,n,g,tense),set()).add(surface)
+  if p.startswith("v"):verb_surfaces.setdefault((l,surface),set()).add(i)
+ counts={}
+ for r in records:
+  sl,adv,src,tgt=r["row"];tl="pt-BR" if sl=="es" else "es"
+  assert r["shared_synsets"] and r["source_corpora"] and r["target_corpora"]
+  if counts.get(sl,0)>=5:continue
+  sc=forms.get((sl,src,"vi","1","sg","-","present"),set())
+  tc=forms.get((tl,tgt,"vi","1","sg","-","present"),set())
+  if len(sc)!=1 or len(tc)!=1:continue
+  v=next(iter(sc));tv=next(iter(tc))
+  if len(verb_surfaces[sl,v])!=1:continue
+  pron="Yo" if sl=="es" else "Eu";target_pron="Yo" if tl=="es" else "Eu"
+  cases.append((sl,tl,pron+" "+v+" "+r["source_adverb"]+".",target_pron+" "+tv+" "+r["target_adverb"]+"."))
+  counts[sl]=counts.get(sl,0)+1
+ print("SCOPED_ADVERB_FRAMES",len(records),counts)
 # Alias regression: generate a bounded structural check only from
 # independently attested noun feature cells with unique lexical IDs.
 alias_file=a.pack/"lexical-alias-evidence.json"
