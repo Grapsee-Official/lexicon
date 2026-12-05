@@ -994,6 +994,29 @@ if scoped_adv_file.exists():
   cases.append((sl,tl,pron+" "+v+" "+r["source_adverb"]+".",target_pron+" "+tv+" "+r["target_adverb"]+"."))
   counts[sl]=counts.get(sl,0)+1
  print("SCOPED_ADVERB_FRAMES",len(records),counts)
+human_file=a.pack/"qualified-human-role-evidence.json"
+if human_file.exists():
+ records=json.loads(human_file.read_text(encoding="utf-8"))
+ nouns={};readings={}
+ for line in (a.pack/"forms.tsv").read_text(encoding="utf-8").splitlines():
+  l,i,p,person,n,g,tense,surface=line.split("\t")
+  if p=="noun" and n=="sg":
+   nouns.setdefault((l,i),set()).add((g,surface))
+   readings.setdefault((l,surface),set()).add(i)
+ counts={}
+ for ev in records:
+  sl=ev["source_language"];tl="pt-BR" if sl=="es" else "es"
+  if counts.get(sl,0)>=6:continue
+  sc=nouns.get((sl,ev["source_id"]),set());tc=nouns.get((tl,ev["target_id"]),set())
+  if len(sc)!=1 or len(tc)!=1:continue
+  g,surface=next(iter(sc));tg,target=next(iter(tc))
+  if g!=tg or len(readings[sl,surface])!=1:continue
+  article=lambda l,g:("un" if g=="m" else "una") if l=="es" else ("um" if g=="m" else "uma")
+  existential=lambda l:"Hay" if l=="es" else "Há"
+  cases.append((sl,tl,existential(sl)+" "+article(sl,g)+" "+surface+".",existential(tl)+" "+article(tl,tg)+" "+target+"."))
+  cases.append((sl,tl,existential(sl)+" "+article(sl,"f" if g=="m" else "m")+" "+surface+".",None))
+  counts[sl]=counts.get(sl,0)+1
+ print("QUALIFIED_HUMAN_ROLE_REGRESSION_RECORDS",len(records),counts)
 cross_dictionary_file=a.pack/"cross-dictionary-evidence.json"
 if cross_dictionary_file.exists():
  records=json.loads(cross_dictionary_file.read_text(encoding="utf-8"))

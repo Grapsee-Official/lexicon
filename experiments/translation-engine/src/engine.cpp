@@ -246,7 +246,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> subjunctive_matrix,negative_subjunctive_matrix,imperative_homographs,recipient_frames;
  std::map<std::pair<Language,std::string>,std::string> indicative_pro_drop;
  std::map<std::pair<Language,std::string>,std::set<std::string>> nominal_subject_frames, scoped_adverb_frames;
- std::set<std::pair<Language,std::string>> common_gender_nouns;
+ std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
  bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false;
@@ -375,6 +375,22 @@ struct Engine::Impl {
      auto l=language(r[0]);auto frame=mapping(l,r[1]);
      if(!frame||frame->source_pos!=Pos::VerbTransitive||frame->target_pos!=Pos::VerbTransitive||
         frame->target!=r[2]||!recipient_frames.emplace(l,r[1]).second)throw std::runtime_error("invalid_recipient_frame");
+    });
+   }
+   if(std::filesystem::exists(root/"qualified-human-roles.tsv")){
+    read_rows(root/"qualified-human-roles.tsv",[&](const auto& r){
+     if(r.size()!=4||(r[3]!="m"&&r[3]!="f"))throw std::runtime_error("invalid_qualified_human_role");
+     auto l=language(r[0]);auto m=mapping(l,r[1]);
+     auto tl=l==Language::Spanish?Language::BrazilianPortuguese:Language::Spanish;
+     if(!m||m->source_pos!=Pos::Noun||m->target_pos!=Pos::Noun||m->target!=r[2]||
+        !qualified_human_roles.emplace(l,r[1]).second)throw std::runtime_error("invalid_qualified_human_mapping");
+     auto g=r[3]=="m"?Gender::Masculine:Gender::Feminine;
+     for(auto n:{Number::Singular,Number::Plural}){
+      Features f;f.number=n;
+      auto a=realize(l,r[1],Pos::Noun,f),b=realize(tl,r[2],Pos::Noun,f);
+      if(a.size()!=1||b.size()!=1||a[0]->features.gender!=g||b[0]->features.gender!=g)
+       throw std::runtime_error("incompatible_qualified_human_paradigm");
+     }
     });
    }
    if(std::filesystem::exists(root/"common-gender-nouns.tsv")){
@@ -683,7 +699,7 @@ struct Engine::Impl {
  bool human_object(Language l,const std::string& noun) const{
   static const std::set<std::string> human={"person","friend","friend_f","child","girl","boy","teacher","teacher_f","doctor","doctor_f","student","mother","father","sister","brother","baby","man","woman"};
   auto n=noun_classes.find({l,noun});
-  return human.count(concept(noun))||common_gender_nouns.count({l,noun})||
+  return human.count(concept(noun))||concept(noun).rfind("wnhuman_",0)==0||qualified_human_roles.count({l,noun})||common_gender_nouns.count({l,noun})||
    (n!=noun_classes.end()&&n->second=="person");
  }
  bool personal_a(Language l,const std::string& verb,const std::string& noun) const{
@@ -1673,9 +1689,11 @@ struct Engine::Impl {
   // register and historical senses can differ. Require explicitly
   // curated directional human terms; withhold the entire auto-person
   // class, not a sentence-specific exception. Old pack replay is intact.
-  if(extended&&concept(np.noun).rfind("wn_",0)==0&&human_object(sl,np.noun))
-   abstain("unqualified_human_role_mapping");
-  if(extended&&concept(nounmap.target).rfind("wn_",0)==0&&human_object(tl,nounmap.target))
+  auto automatic_human=[&](Language l,const std::string& id){
+   return (concept(id).rfind("wn_",0)==0||concept(id).rfind("wnhuman_",0)==0)&&human_object(l,id);
+  };
+  if(extended&&(automatic_human(sl,np.noun)||automatic_human(tl,nounmap.target))&&
+     !qualified_human_roles.count({sl,np.noun}))
    abstain("unqualified_human_role_mapping");
   Features nf;nf.number=np.source_features.number;
   if(common_gender_nouns.count({sl,np.noun}))nf.gender=np.source_features.gender;

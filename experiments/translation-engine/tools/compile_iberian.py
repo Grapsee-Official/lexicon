@@ -2711,6 +2711,55 @@ def main():
   if pos=="noun" and ss and ts and ss==ts:ev["exact_abstract_class"]=next(iter(classes))
   evidence.append(ev);cross_records.append(ev);cross_counts[sl+"/"+pos]+=1
  morph_stats["complete_direct_cross_dictionary_alignment"]={"admitted":dict(cross_counts),"withheld":dict(cross_withheld)}
+ # Human-role lexical identities are especially vulnerable to gender,
+ # register and semantic narrowing. Admit only complete directional
+ # dictionary coverage AND exact complete independently documented
+ # person senses AND a pinned PanLex relation. Existing transfer is
+ # never replaced. Target/source grammatical gender must be identical;
+ # common-gender or competing paradigms remain outside this pass.
+ human_role_rows=set();human_role_records=[];human_role_counts=collections.Counter();human_role_withheld=collections.Counter()
+ for (sl,lemma,short),record in sorted(direct_index.items()):
+  if short!="n" or (sl,lemma,short) not in cross_dictionary_edges:continue
+  tl=record["target_language"];target=record["target_lemma"]
+  ss=wn_data[sl].get((lemma,"n"),set());ts=wn_data[tl].get((target,"n"),set())
+  if not ss or ss!=ts or any(noun_classes.get(x)!="person" for x in ss):continue
+  if not record.get("source_senses"):continue
+  sk,tk=(sl,lemma,"noun"),(tl,target,"noun")
+  si,ti=identities.get(sk,set()),identities.get(tk,set())
+  if sk in curated_nom or tk in curated_nom or len(si)>1 or len(ti)>1:continue
+  if any("_wnctx_" in x or "_wnobjctx_" in x for x in si|ti):continue
+  sc=existing_cells[sl,next(iter(si)),"noun"] if si else all_cells[sl].get((lemma,"noun"),{})
+  tc=existing_cells[tl,next(iter(ti)),"noun"] if ti else all_cells[tl].get((target,"noun"),{})
+  genders={g for g,n in sc};tg={g for g,n in tc}
+  if len(genders)!=1 or genders!=tg:human_role_withheld[sl+"/gender"]+=1;continue
+  gender=next(iter(genders))
+  # Each lexical identity needs an unambiguous citation and plural
+  # paradigm. Do not certify human denotations using partial cells.
+  if set(sc)!={(gender,"sg"),(gender,"pl")} or set(tc)!=set(sc) or sc[gender,"sg"]!={lemma} or tc[gender,"sg"]!={target} or any(len(v)!=1 for v in list(sc.values())+list(tc.values())):
+   human_role_withheld[sl+"/incomplete_paradigm"]+=1;continue
+  def human_id(l,lex):
+   return ("es_" if l=="es" else "pt_")+"wnhuman_"+digest((lex+"|"+"|".join(sorted(ss))).encode())[:20]
+  src=next(iter(si)) if si else human_id(sl,lemma)
+  tgt=next(iter(ti)) if ti else human_id(tl,target)
+  existing=mapping_by_id.get((sl,src))
+  if existing and (existing[2],existing[3],existing[4],existing[5])!=(tl,tgt,"noun","noun"):
+   human_role_withheld[sl+"/existing_competing_transfer"]+=1;continue
+  if not si:emit_enriched(sl,src,lemma,"noun",sc)
+  if not ti:emit_enriched(tl,tgt,target,"noun",tc)
+  if not nominal_cell_compatibility(existing_cells[sl,src,"noun"],existing_cells[tl,tgt,"noun"],"noun"):continue
+  if not existing:
+   row=(sl,src,tl,tgt,"noun","noun","-")
+   kept.append(row);mapping_by_id[sl,src]=row
+   identities[sk].add(src);identities[tk].add(tgt)
+  row=(sl,src,tgt,gender)
+  human_role_rows.add(row)
+  ev={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,
+      "shared_synsets":sorted(ss),"target_documented_synsets":sorted(ts),"exact_abstract_class":"person",
+      "direct_corroboration":record,"panlex_entry_witnesses":cross_dictionary_edges[sl,lemma,short],
+      "gender":gender,"scope":"complete directional human-role identity, same gender and attested paradigm; UNREVIEWED"}
+  if not existing:evidence.append(ev)
+  human_role_records.append(ev);human_role_counts[sl+("/certified_existing" if existing else "/new_map")]+=1
+ morph_stats["qualified_human_role_alignment"]={"admitted":dict(human_role_counts),"withheld":dict(human_role_withheld)}
  # Predicate-scoped adverb inventory: independent postverbal advmod
  # witnesses in the two languages, exact complete WordNet adverb
  # inventories and the existing directional predicate transfer. No
@@ -2920,6 +2969,8 @@ def main():
  write("scoped-adverbs.tsv","".join("\t".join(r)+"\n" for r in sorted(scoped_adv_rows)))
  write("scoped-adverb-evidence.json",json.dumps(sorted(scoped_adv_evidence,key=lambda ev:ev["row"]),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("cross-dictionary-evidence.json",json.dumps(cross_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("qualified-human-roles.tsv","".join("\t".join(r)+"\n" for r in sorted(human_role_rows)))
+ write("qualified-human-role-evidence.json",json.dumps(human_role_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("argument-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_policy)))
  common_gender=[]
  for sl,src,tl,tgt,sp,tp,_ in kept:
