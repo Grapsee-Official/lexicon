@@ -740,6 +740,25 @@ cases.extend([
  ("es","pt-BR","Pep Guardiola leen el libro.",None),
  ("pt-BR","es","pep Guardiola lê o livro.",None),
 ])
+cases.extend([
+ ("es","pt-BR","Ella lee el libro; él trabaja.","Ela lê o livro; ele trabalha."),
+ ("pt-BR","es","Ela lê o livro; ele trabalha.","Ella lee el libro; él trabaja."),
+ ("es","pt-BR","La periodista trabaja: ella escribe una carta.","A jornalista trabalha: ela escreve uma carta."),
+ ("pt-BR","es","A jornalista trabalha: ela escreve uma carta.","La periodista trabaja: ella escribe una carta."),
+ ("es","pt-BR","Ella lee el libro; el contrato.",None),
+ ("pt-BR","es","Ela lê o livro; ele trabalha: ela dorme.",None),
+ ("es","pt-BR","Ella lee el libro; ¿él trabaja?",None),
+ ("pt-BR","es","Ela trabalha às 10:00.",None),
+])
+cases.extend([
+ ("es","pt-BR","El gobierno anuncia los resultados.","O governo anuncia os resultados."),
+ ("pt-BR","es","O governo anuncia os resultados.","El gobierno anuncia los resultados."),
+ ("es","pt-BR","La empresa financia el proyecto.","A empresa financia o projeto."),
+ ("pt-BR","es","A empresa financia o projeto.","La empresa financia el proyecto."),
+ ("es","pt-BR","El ministro confirma que ella trabaja.","O ministro confirma que ela trabalha."),
+ ("pt-BR","es","O ministro confirma que ela trabalha.","El ministro confirma que ella trabaja."),
+ ("es","pt-BR","El gobierno anuncia la leche.",None),
+])
 if (a.pack/"dbnary-direct-evidence.json").exists():
  cases.extend([
   ("es","pt-BR","Ella come la almendra.","Ela come a amêndoa."),

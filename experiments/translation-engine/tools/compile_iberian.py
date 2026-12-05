@@ -1916,6 +1916,7 @@ def main():
  assert len(formset)<100000, "runtime form budget"
  # Data content remains deterministic, sorted, no timestamps.
  def write(name,data): (a.out/name).write_text(data,encoding="utf-8",newline="\n")
+ write("written-boundaries.tsv","atomic_declarative_parataxis\t1\n")
  write("passage-segmentation.tsv","atomic_terminal_boundaries\t1\n")
  write("cardinal-phrases.tsv","ascii_integer_nominal\t1\n")
  write("clause-composition.tsv","explicit_temporal_conditional_nested\t1\n")

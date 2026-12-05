@@ -166,3 +166,7 @@ An incomplete contextual noun lattice can contribute a reading only when the tar
 ### Relative clauses with a direct-object gap
 
 A definite nonhuman head can be the unspoken direct object of a finite relative clause with an overt subject. The head must satisfy the embedded predicate's lexical valency, and both relative-clause and matrix agreement are checked independently. Generation keeps the gap and preserves restrictive or comma-delimited scope. Missing subjects, doubled objects, and unsupported animacy or predicate readings abstain.
+
+### Punctuated clause sequences and civic vocabulary
+
+A colon or semicolon can join independently resolved declarative clauses. The runtime preserves the separator and abstains on fragments, mixed separators, or unresolved clauses. Directional civic resources add nouns, reporting predicates, and exact object frames for announcements, decisions, budgets, laws, and other institutional topics.

@@ -41,7 +41,7 @@ std::string quote(std::string_view s){
 }
 std::string array(const std::vector<std::string>& a){std::string s="[";for(const auto& x:a){if(s.size()>1)s+=",";s+=quote(x);}return s+"]";}
 Language language(std::string_view x){if(x=="es")return Language::Spanish;if(x=="pt-BR")return Language::BrazilianPortuguese;invalid("unsupported_language");}
-std::vector<Token> tokenize(std::string_view input,bool comma=false,bool hyphen=false,bool cardinal=false){
+std::vector<Token> tokenize(std::string_view input,bool comma=false,bool hyphen=false,bool cardinal=false,bool written_boundaries=false){
  if(input.empty()||input.size()>max_input)invalid("input_length");
  for(std::size_t i=0;i<input.size();)next(input,i);
  std::vector<Token> out;
@@ -59,10 +59,10 @@ std::vector<Token> tokenize(std::string_view input,bool comma=false,bool hyphen=
    if(!out.empty()&&out.back().end==begin)abstain("unsupported_numeric_notation");
    if(i<input.size()){
     auto j=i;auto d=next(input,j);
-    if(!whitespace(d)&&!terminal(d))abstain("unsupported_numeric_notation");
+    if(!whitespace(d)&&!terminal(d)&&!(written_boundaries&&(d==';'||d==':')))abstain("unsupported_numeric_notation");
     if(terminal(d)&&j<input.size()){auto k=j;auto following=next(input,k);if(digit(following)||letter(following))abstain("unsupported_numeric_notation");}
    }
-  }else if(!terminal(c)&&c!=0xBF&&c!=0xA1&&!(comma&&c==',')&&!(hyphen&&c=='-')){abstain("unsupported_token_or_punctuation");}
+  }else if(!terminal(c)&&c!=0xBF&&c!=0xA1&&!(comma&&c==',')&&!(hyphen&&c=='-')&&!(written_boundaries&&(c==';'||c==':'))){abstain("unsupported_token_or_punctuation");}
   std::string raw(input.substr(begin,i-begin));
   out.push_back({u::normalize_nfc(raw),u::casefold(raw),begin,i});
   if(out.size()>max_tokens)abstain("token_budget");
@@ -177,7 +177,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -378,6 +378,14 @@ struct Engine::Impl {
     });
     if(count!=1)throw std::runtime_error("missing_passage_segmentation_contract");
     passage_support=true;
+   }
+   if(std::filesystem::exists(root/"written-boundaries.tsv")){
+    std::size_t count=0;read_rows(root/"written-boundaries.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="atomic_declarative_parataxis"||r[1]!="1"||++count!=1)
+      throw std::runtime_error("invalid_written_boundary_resource");
+    });
+    if(count!=1||!passage_support)throw std::runtime_error("incomplete_written_boundary_resource");
+    written_boundary_support=true;
    }
    if(std::filesystem::exists(root/"nominal-modifiers.tsv")){
     std::size_t count=0;read_rows(root/"nominal-modifiers.tsv",[&](const auto& r){
@@ -1391,8 +1399,55 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     if(hits){++r.recognized_tokens;++r.morphology_tokens;}if(hits>1)++r.ambiguous_tokens;
    }
   }
-  r.tokens=tokenize(input,impl_->extended,impl_->reflexive_support&&sl==Language::BrazilianPortuguese,impl_->cardinal_support);r.ambiguous_tokens=0;r.stages.push_back("strict_utf8_nfc_casefold_original_byte_offsets");
+  r.tokens=tokenize(input,impl_->extended,impl_->reflexive_support&&sl==Language::BrazilianPortuguese,impl_->cardinal_support,impl_->written_boundary_support);r.ambiguous_tokens=0;r.stages.push_back("strict_utf8_nfc_casefold_original_byte_offsets");
   auto& ts=r.tokens;std::size_t begin=0,end=ts.size(),budget=0;std::string punct=".";
+  if(impl_->written_boundary_support){
+   std::vector<std::size_t> boundaries;
+   for(std::size_t i=0;i<end;++i)if(ts[i].surface==";"||ts[i].surface==":")boundaries.push_back(i);
+   if(!boundaries.empty()){
+    const auto separator=ts[boundaries.front()].surface;
+    if(boundaries.size()>3||(separator==":"&&boundaries.size()!=1))abstain("unsupported_written_boundary");
+    for(auto i:boundaries)if(ts[i].surface!=separator)abstain("mixed_written_boundaries");
+    auto last=end;
+    if(ts.back().surface==".")--last;
+    boundaries.push_back(last);
+    Result combined;combined.resource_id=r.resource_id;combined.tokens=r.tokens;
+    combined.representation_json="{\"separator\":"+quote(separator)+",\"clauses\":[";
+    std::size_t first=0;
+    for(auto stop:boundaries){
+     if(first>=stop||stop>last)abstain("empty_written_clause");
+     for(auto i=first;i<stop;++i)
+      if(ts[i].surface=="."||ts[i].surface=="?"||ts[i].surface=="!"||ts[i].surface=="¿"||ts[i].surface=="¡")
+       abstain("unsupported_written_boundary");
+     auto part=translate(source,target,input.substr(ts[first].begin,ts[stop-1].end-ts[first].begin));
+     if(part.status!=LEXORA_LINGUISTIC_CANDIDATE||part.text.empty()||part.text.back()!='.'){
+      ++r.rejected_branches["written_component:"+part.reason];
+      abstain("unresolved_written_clause");
+     }
+     part.text.pop_back();
+     if(!combined.text.empty()){
+      combined.text+=separator+" ";combined.representation_json+=",";
+      auto source_chars=u::utf8_to_utf32(ts[first].surface);
+      if(!source_chars.empty()&&utf8proc_category(static_cast<int>(source_chars.front()))==UTF8PROC_CATEGORY_LL){
+       auto chars=u::utf8_to_utf32(part.text);
+       if(!chars.empty())chars.front()=static_cast<char32_t>(utf8proc_tolower(static_cast<int>(chars.front())));
+       part.text=u::utf32_to_utf8(chars);
+      }
+     }
+     combined.text+=part.text;combined.representation_json+=part.representation_json;
+     combined.lexical_tokens+=part.lexical_tokens;combined.recognized_tokens+=part.recognized_tokens;
+     combined.morphology_tokens+=part.morphology_tokens;combined.ambiguous_tokens+=part.ambiguous_tokens;
+     combined.resolved_ambiguous_tokens+=part.resolved_ambiguous_tokens;combined.parse_count+=part.parse_count;
+     for(const auto& kv:part.rejected_branches)combined.rejected_branches[kv.first]+=kv.second;
+     first=stop+1;
+    }
+    combined.text+=".";combined.representation_json+="]}";
+    if(combined.text.size()>max_input)abstain("output_integrity");
+    combined.stages=r.stages;combined.stages.push_back("atomic_written_clause_transfer");
+    combined.status=LEXORA_LINGUISTIC_CANDIDATE;combined.reason="research_pack_unreviewed_candidate";
+    return combined;
+   }
+  }
   // Atomic multi-sentence composition. Preserve source byte offsets and
   // punctuation, do not infer cross-sentence referents or translate
   // fragments. Every component must independently produce a candidate.

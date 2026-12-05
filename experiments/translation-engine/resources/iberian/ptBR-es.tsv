@@ -309,3 +309,37 @@ pt_depend_on	es_depend_on	depender	depender	vp	vp	contract,project,agreement,pla
 pt_trust_in	es_trust_in	confiar	confiar	vp	vp	person,friend,friend_f,doctor,doctor_f,teacher,teacher_f,student	trust a person
 pt_dream_of	es_dream_of	sonhar	soñar	vp	vp	house,book,work_noun,person,friend,friend_f,travel	dream about an entity
 pt_consist_in	es_consist_in	consistir	consistir	vp	vp	work_noun,activity,proposal,plan	consist in an activity or plan
+pt_government	es_government	governo	gobierno	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_company	es_company	empresa	empresa	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_result	es_result	resultado	resultado	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_problem	es_problem	problema	problema	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_decision	es_decision	decisão	decisión	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_meeting	es_meeting	reunião	reunión	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_law	es_law	lei	ley	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_organization	es_organization	organização	organización	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_information	es_information	informação	información	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_service	es_service	serviço	servicio	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_public_program	es_public_program	programa	programa	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_group	es_group	grupo	grupo	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_region	es_region	região	región	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_population	es_population	população	población	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_economy	es_economy	economia	economía	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_education	es_education	educação	educación	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_health	es_health	saúde	salud	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_budget	es_budget	orçamento	presupuesto	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_measure	es_measure	medida	medida	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_evidence	es_evidence	evidência	evidencia	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_president_m	es_president_m	presidente	presidente	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_minister_m	es_minister_m	ministro	ministro	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_announce	es_announce	anunciar	anunciar	vt	vt	result,decision,meeting,public_program,measure,project	publicly announce a known event or result
+pt_confirm	es_confirm	confirmar	confirmar	vt	vt	result,decision,meeting,information,agreement,report	confirm a known proposition or arrangement
+pt_examine	es_examine	examinar	examinar	vt	vt	result,report,problem,document,proposal,evidence	examine material or a specified issue
+pt_discuss	es_discuss	discutir	discutir	vt	vt	problem,project,proposal,measure,budget,decision,report	discuss a topic
+pt_organize	es_organize	organizar	organizar	vt	vt	meeting,public_program,service,group,project	arrange or structure an activity
+pt_solve	es_solve	resolver	resolver	vt	vt	problem,question	solve an explicitly named problem
+pt_apply	es_apply	aplicar	aplicar	vt	vt	law,measure,method	apply a legal provision or measure
+pt_finance	es_finance	financiar	financiar	vt	vt	project,public_program,service,education	finance work or services
+pt_announce_clause	es_announce_clause	anunciar	anunciar	vcl	vcl	-	announce an indicative proposition
+pt_confirm_clause	es_confirm_clause	confirmar	confirmar	vcl	vcl	-	confirm an indicative proposition
+pt_report_clause	es_report_clause	informar	informar	vcl	vcl	-	report an indicative proposition
+pt_explain_clause	es_explain_clause	explicar	explicar	vcl	vcl	-	explain an indicative proposition
