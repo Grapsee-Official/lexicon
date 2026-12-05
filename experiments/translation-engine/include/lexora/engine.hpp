@@ -35,7 +35,7 @@ struct Clause {
     bool has_nominal_complement=false, personal_object=false, fronted_temporal=false;
     NounPhrase nominal_complement;
     std::string path_role; NounPhrase path_place;
-    bool reflexive_object=false;
+    bool reflexive_object=false, infinitival_clitic=false;
     bool existential=false;
     bool shared_subject=false;
     std::string adjective_degree;

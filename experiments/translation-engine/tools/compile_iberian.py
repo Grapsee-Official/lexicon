@@ -724,7 +724,10 @@ def main():
   for l,i,pos in ((sl,src,sp),(tl,tgt,tp)):
    if not pos.startswith("v") or (l,i) not in specs:continue
    lemma=specs[l,i][0]
-   if not lemma.isalpha() or not lemma.endswith(("ar","er","ir")):continue
+   # A dictionary headword can have a stressed hiatus (oír, reír) or
+   # the irregular Portuguese ending of pôr and its prefixed forms.
+   endings=("ar","er","ir","ír") if l=="es" else ("ar","er","ir","por","pôr")
+   if not lemma.isalpha() or lemma=="por" or not lemma.endswith(endings):continue
    add(l,i,pos,"-","-","-","infinitive",lemma,"WordNet_attested_infinitive_lemma")
  morph_stats["compositional_auxiliary_forms"]=dict(modal_counts)
  # Spanish noun paradigm evidence: supplement missing cells from the
@@ -1665,6 +1668,7 @@ def main():
  write("clause-composition.tsv","explicit_temporal_conditional_nested\t1\n")
  write("shared-subject-coordination.tsv","contiguous_explicit_subject_and\t1\n")
  write("fronted-location.tsv","comma_delimited_event_location\t1\n")
+ write("infinitival-clitics.tsv","single_controlled_object_clitic\t1\n")
  write("nominal-modifiers.tsv","possessive_de\t1\n")
  write("nominal-coordination.tsv","explicit_binary_and\t1\n")
  # Audit excluded imperative homographs, including lemmas not loaded

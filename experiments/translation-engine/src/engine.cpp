@@ -128,11 +128,20 @@ Tense auxiliary_complement(const std::string& auxiliary){
  return Tense::Infinitive;
 }
 struct Match { const Form* form; std::size_t end; };
-struct VerbMatch { const Form* form; std::size_t end; Features finite_features; std::string modality; };
+struct VerbMatch {
+ const Form* form;
+ std::size_t end;
+ Features finite_features;
+ std::string modality;
+ std::string embedded_clitic{};
+};
+bool infinitival_control(const std::string& auxiliary){
+ return auxiliary=="desire"||auxiliary=="ability"||auxiliary=="prospective";
+}
 std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 bool degree(const std::string& id){return id=="degree_very"||id=="degree_too"||id=="degree_little";}
@@ -150,7 +159,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,std::string> copular,noun_classes;
  std::set<std::pair<Language,std::string>> subjunctive_matrix,imperative_homographs;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -238,6 +247,13 @@ struct Engine::Impl {
     });
     if(count!=1)throw std::runtime_error("missing_shared_subject_contract");
     shared_subject_support=true;
+   }
+   if(std::filesystem::exists(root/"infinitival-clitics.tsv")){
+    std::size_t count=0;read_rows(root/"infinitival-clitics.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="single_controlled_object_clitic"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_infinitival_clitic_contract");
+    });
+    if(count!=1||!reflexive_support)throw std::runtime_error("incomplete_infinitival_clitic_contract");
+    infinitival_clitic_support=true;
    }
    if(std::filesystem::exists(root/"fronted-location.tsv")){
     std::size_t count=0;read_rows(root/"fronted-location.tsv",[&](const auto& r){
@@ -480,6 +496,25 @@ struct Engine::Impl {
   }
   return out;
  }
+ std::vector<std::pair<const Form*,std::string>> spanish_infinitival_objects(const Token& token,std::size_t& budget) const{
+  std::vector<std::pair<const Form*,std::string>> out;
+  static constexpr std::pair<std::string_view,std::string_view> suffixes[]={
+   {"me","me"},{"nos","us"},{"te","object_you"},{"te","refl_2"},{"se","refl_3"}
+  };
+  for(auto [suffix,role]:suffixes){
+   auto size=token.key.size();
+   if(size<=suffix.size()||std::string_view(token.key).substr(size-suffix.size())!=suffix)continue;
+   auto it=analysis.find({Language::Spanish,token.key.substr(0,size-suffix.size())});
+   if(it==analysis.end())continue;
+   for(auto index:it->second){
+    if(++budget>max_states)abstain("analysis_budget");
+    const auto& base=forms[index];
+    if(base.pos==Pos::VerbTransitive&&base.features.tense==Tense::Infinitive&&base.keys.size()==1)
+     out.emplace_back(&base,role);
+   }
+  }
+  return out;
+ }
  std::vector<VerbMatch> finite_verbs(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,Pos p,std::size_t& budget) const{
   std::vector<VerbMatch> out;
   for(auto v:analyze(l,ts,i,end,p,budget))if(!nonfinite(v.form->features.tense))
@@ -487,10 +522,26 @@ struct Engine::Impl {
   for(auto a:analyze(l,ts,i,end,Pos::Auxiliary,budget)){
    // The existential auxiliary cannot occupy an ordinary modal slot.
    if(a.form->sense=="existential")continue;
+   const auto expected=auxiliary_complement(a.form->sense);
    for(auto v:analyze(l,ts,a.end,end,p,budget)){
-    const auto expected=auxiliary_complement(a.form->sense);
     if(v.form->features.tense!=expected)continue;
     out.push_back({v.form,v.end,a.form->features,a.form->sense});
+   }
+   if(!infinitival_clitic_support||p!=Pos::VerbTransitive||a.end>=end||!infinitival_control(a.form->sense))continue;
+   if(l==Language::Spanish){
+    for(const auto& reading:spanish_infinitival_objects(ts[a.end],budget))
+     out.push_back({reading.first,a.end+1,a.form->features,a.form->sense,reading.second});
+   }else{
+    for(auto cl:analyze(l,ts,a.end,end,Pos::Clitic,budget))
+     for(auto v:analyze(l,ts,cl.end,end,p,budget))
+      if(v.form->features.tense==Tense::Infinitive)
+       out.push_back({v.form,v.end,a.form->features,a.form->sense,cl.form->sense});
+    // Token validation has already checked contiguous hyphen attachment.
+    for(auto v:analyze(l,ts,a.end,end,p,budget)){
+     if(v.form->features.tense!=Tense::Infinitive||v.end>=end||ts[v.end].surface!="-")continue;
+     for(auto cl:analyze(l,ts,v.end+1,end,Pos::Clitic,budget))
+      out.push_back({v.form,cl.end,a.form->features,a.form->sense,cl.form->sense});
+    }
    }
   }
   return out;
@@ -708,7 +759,19 @@ struct Engine::Impl {
           (subject.c.nominal_subject||subject.c.implicit_subject))continue;
        if(concept(v.form->sense)=="like"&&(l==Language::Spanish||sf.person!=Person::First||subject.c.nominal_subject))continue;
        Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;c.negative=n.first;c.clitic=cl.first;c.modality=v.modality;
-       if(!c.modality.empty()&&(!c.clitic.empty()||concept(c.predicate)=="like"))continue;
+       if(!v.embedded_clitic.empty()&&!cl.first.empty()){reject("multiple_object_clitics");continue;}
+       if(!v.embedded_clitic.empty())c.clitic=v.embedded_clitic;
+       if(!c.modality.empty()&&concept(c.predicate)=="like")continue;
+       if(!c.modality.empty()&&!c.clitic.empty()){
+        bool climbing=infinitival_clitic_support&&l==Language::Spanish&&infinitival_control(c.modality);
+        if((v.embedded_clitic.empty()&&!climbing)||p!=Pos::VerbTransitive||
+           m->target_pos!=Pos::VerbTransitive||c.implicit_subject||c.shared_subject||object_question){
+         reject("infinitival_object_binding_unresolved");continue;
+        }
+        c.reflexive_object=bound_reflexive(l,c,c.clitic,c.predicate);
+        if(!c.reflexive_object&&!nonreflexive_clitic(c.clitic,c,p)){reject("infinitival_object_binding_unresolved");continue;}
+        c.infinitival_clitic=true;add(c,p,v.end);continue;
+       }
        if(concept(c.predicate)=="like"){if(inherited||object_question||!cl.first.empty())continue;c.experiencer_construction=true;}
        // A typed interrogative object gap is not a missing argument.
        // An unspecified third person might instead be the wh subject.
@@ -1001,17 +1064,20 @@ struct Engine::Impl {
   }
   if(frequency(c.temporal))words.push_back(one(tl,c.temporal,Pos::Adverb,{}).surface);
   if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
-  if(c.reflexive_object){
-   auto k=c.subject=="i"?"me":tl==Language::Spanish&&c.subject=="you"?"refl_2":"refl_3";
-   words.push_back(one(tl,k,Pos::Clitic,{}).surface);
-  }else if(!c.clitic.empty())words.push_back(one(tl,c.clitic,Pos::Clitic,{}).surface);
+  std::string clitic=c.clitic;
+  if(c.reflexive_object)
+   clitic=c.subject=="i"?"me":tl==Language::Spanish&&c.subject=="you"?"refl_2":"refl_3";
+  if(!clitic.empty())clitic=one(tl,clitic,Pos::Clitic,{}).surface;
+  if(!clitic.empty()&&!c.infinitival_clitic)words.push_back(clitic);
   auto& vm=require_mapping(sl,c.predicate,p);Features vf=c.verb_features;vf.person=sf.person;vf.number=sf.number;
   if(!c.modality.empty()){
    auto& aux=one(tl,c.modality,Pos::Auxiliary,vf);
    Features nonfinite;nonfinite.tense=auxiliary_complement(c.modality);
    auto& main=one(tl,vm.target,vm.target_pos,nonfinite);
    if(aux.features.tense!=vf.tense||main.features.tense!=nonfinite.tense)abstain("modality_generation_integrity");
-   words.push_back(aux.surface);words.push_back(main.surface);
+   words.push_back(aux.surface);
+   if(c.infinitival_clitic&&tl==Language::BrazilianPortuguese)words.push_back(clitic);
+   words.push_back(c.infinitival_clitic&&tl==Language::Spanish?main.surface+clitic:main.surface);
   }else words.push_back(one(tl,vm.target,vm.target_pos,vf).surface);
   if(c.has_object){auto np=realize_np(sl,tl,c.object,vm.target_pos==Pos::VerbPrepositional,nullptr,false,c.personal_object);words.insert(words.end(),np.begin(),np.end());}
   if(c.has_nominal_complement){auto np=realize_np(sl,tl,c.nominal_complement,false);words.insert(words.end(),np.begin(),np.end());}
@@ -1140,6 +1206,10 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    for(auto p:{Pos::Pronoun,Pos::Determiner,Pos::Noun,Pos::VerbTransitive,Pos::VerbIntransitive,Pos::Adjective,Pos::Negation,Pos::VerbCopular,Pos::VerbPrepositional,Pos::Adverb,Pos::Clitic,Pos::Preposition,Pos::Conjunction,Pos::Auxiliary,Pos::Interrogative})
     for(auto m:impl_->analyze(sl,ts,i,end,p,budget)){++readings;for(auto j=i;j<m.end;++j)recognized.insert(j);}
    if(impl_->complement_support)for(auto m:impl_->analyze(sl,ts,i,end,Pos::VerbComplement,budget)){++readings;for(auto j=i;j<m.end;++j)recognized.insert(j);}
+   if(impl_->infinitival_clitic_support&&sl==Language::Spanish){
+    auto attached=impl_->spanish_infinitival_objects(ts[i],budget);
+    if(!attached.empty()){readings+=attached.size();recognized.insert(i);}
+   }
    if(readings>1)++r.ambiguous_tokens;
   }
   r.recognized_tokens=recognized.size();r.morphology_tokens=recognized.size();
