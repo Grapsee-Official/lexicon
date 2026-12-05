@@ -174,6 +174,64 @@ def ud_intransitive_annotations(lines):
  collect(sentence)
  return result
 
+def ud_predicative_adjectives(lines):
+ """Collect explicit nominal-subject predication with ser or estar."""
+ observed=collections.defaultdict(set)
+ nodes={}
+ def collect(nodes):
+  children=collections.defaultdict(list)
+  for row in nodes.values():
+   if row[6].isdigit():children[int(row[6])].append(row)
+  for i,head in nodes.items():
+   if head[3]!="ADJ":continue
+   dependents=children[i]
+   copulas=[d for d in dependents if d[7]=="cop" and d[3]=="AUX"]
+   subjects=[d for d in dependents if d[7]=="nsubj" and d[3] in {"NOUN","PRON","PROPN"}]
+   if len(copulas)!=1 or len(subjects)!=1:continue
+   if not int(subjects[0][0])<int(copulas[0][0])<i:continue
+   if any(d[7].split(":")[0] in {"expl","xcomp","ccomp","obl","conj"} or d[7]=="aux:pass" for d in dependents):continue
+   lemma=norm(head[2]).casefold()
+   copula=copulas[0][2]
+   if lemma.isalpha() and lemma not in {"tal","tanto","poco","pouco"} and copula in {"ser","estar"}:
+    observed[lemma].add(copula)
+ for line in lines:
+  if not line.strip():
+   collect(nodes);nodes={};continue
+  if line.startswith("#"):continue
+  row=line.rstrip("\r\n").split("\t")
+  if len(row)==10 and row[0].isdigit():nodes[int(row[0])]=row
+ collect(nodes)
+ return observed
+
+def ud_proper_person_spans(path,person_tags):
+ """Extract complete, contiguous multi-token proper names from flat spans."""
+ observed=set()
+ def collect(nodes):
+  deps=collections.defaultdict(list)
+  for row in nodes.values():
+   if row[6].isdigit():deps[int(row[6])].append(row)
+  for i,root in nodes.items():
+   if root[3]!='PROPN':continue
+   if root[7].startswith("flat"):continue
+   flat=[r for r in deps[i] if r[7] in {"flat","flat:name"}]
+   if any(r[3]!="PROPN" for r in flat):continue
+   parts=[root]+flat
+   if not 2<=len(parts)<=4:continue
+   parts.sort(key=lambda r:int(r[0]))
+   if person_tags and not any(r[4]=='np0000p' for r in parts):continue
+   ids=[int(r[0]) for r in parts]
+   if ids!=list(range(ids[0],ids[0]+len(ids))):continue
+   surfaces=[norm(r[1]) for r in parts]
+   if all(x.isalpha() and x[0].isupper() for x in surfaces):observed.add(' '.join(surfaces))
+ nodes={}
+ for line in path.open(encoding='utf-8'):
+  if not line.strip():collect(nodes);nodes={};continue
+  if line.startswith('#'):continue
+  r=line.rstrip('\r\n').split('\t')
+  if len(r)==10 and r[0].isdigit():nodes[int(r[0])]=r
+ collect(nodes)
+ return observed
+
 def unimorph(path,requested,lang,imperatives=None):
  result=collections.defaultdict(set);nom=collections.defaultdict(set);stats=collections.Counter()
  for line in path.open(encoding="utf-8"):
@@ -1779,6 +1837,26 @@ def main():
     "article_sources":{l:sorted(territory_witnesses[l,labels[l],article]) for l,article in articles.items()},
     "quality":"UNREVIEWED"})
  morph_stats["geographical_location_names"]={"labels":{l:len(v) for l,v in territory_labels.items()},"paired":len(territory_records)}
+ # AnCora supplies an explicit person tag. Independently annotated
+ # Portuguese proper-name spans corroborate the exact written label.
+ # No spelling conversion, fuzzy aliases, single given names or
+ # guessed gender enter the common proper-person inventory.
+ es_person_names=ud_proper_person_spans(a.cache/"ud-es-ancora-train",True)
+ pt_name_sources=collections.defaultdict(set)
+ for source in ("ud-pt-train","ud-pt-porttinari-train"):
+  for name in ud_proper_person_spans(a.cache/source,False):pt_name_sources[name].add(source)
+ proper_people=[]
+ for name in sorted(es_person_names&pt_name_sources.keys()):
+  key="person_name_"+digest(name.encode())[:20]
+  es_id,pt_id="es_"+key,"pt_"+key
+  provenance_label="UD_AnCora_and_Brazilian_exact_person_name"
+  add("es",es_id,"person_name","-","sg","-","-",name,provenance_label)
+  add("pt-BR",pt_id,"person_name","-","sg","-","-",name,provenance_label)
+  kept.extend((("es",es_id,"pt-BR",pt_id,"person_name","person_name","-"),
+               ("pt-BR",pt_id,"es",es_id,"person_name","person_name","-")))
+  proper_people.append({"name":name,"source_ids":{"es":es_id,"pt-BR":pt_id},
+                        "sources":{"es":["ud-es-ancora-train"],"pt-BR":sorted(pt_name_sources[name])}})
+ morph_stats["corroborated_proper_person_names"]=len(proper_people)
  # Admit a semantic class only for a unique shared noun synset. A
  # missing class or conflicting transfer never permits an arbitrary object.
  class_rows=set()
@@ -1841,6 +1919,7 @@ def main():
  write("complement-moods.tsv","".join("\t".join(r)+"\n" for r in sorted(mood_rows)))
  if a.direct_lexicon:write("dbnary-direct-evidence.json",json.dumps({"records":direct_evidence,"sources":direct_document["sources"],"stats":direct_document["stats"]},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("ud-valency-evidence.json",json.dumps(ud_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("proper-person-evidence.json",json.dumps(proper_people,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("geographical-location-evidence.json",json.dumps(territory_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("forms.tsv","".join("\t".join(r)+"\n" for r in sorted(formset)))
  write("form-provenance.tsv","".join("\t".join((*r,form_origins[r]))+"\n" for r in sorted(formset)))
@@ -1858,8 +1937,39 @@ def main():
  (a.out/"princeton-wordnet-LICENSE.txt").write_bytes(wordnet_license)
  for l,name in (("es","es-ptBR"),("pt-BR","ptBR-es")):
   write(name+".tsv","".join("\t".join(r)+"\n" for r in sorted(kept) if r[0]==l))
- # Copular argument constraints use explicit authored adjective classes.
- write("copular.tsv","".join("\t".join((l,("es_" if l=="es" else "pt_")+k,r[-1]))+"\n" for l in ("es","pt-BR") for k,r in sorted(adjectives.items()) if (l,("es_" if l=="es" else "pt_")+k,"adj") in available))
+ # The authored constraints take precedence. Independently observed
+ # ser/estar uses can activate predication for an otherwise attributive
+ # directional adjective when both documented sense inventories agree.
+ copular={(l,("es_" if l=="es" else "pt_")+k):r[-1]
+          for l in ("es","pt-BR") for k,r in sorted(adjectives.items())
+          if (l,("es_" if l=="es" else "pt_")+k,"adj") in available}
+ copula_witnesses=collections.defaultdict(lambda:collections.defaultdict(set))
+ for lang,key in (("es","ud-es-train"),("es","ud-es-ancora-train"),
+                  ("pt-BR","ud-pt-train"),("pt-BR","ud-pt-porttinari-train")):
+  with (a.cache/key).open(encoding="utf-8") as source:observations=ud_predicative_adjectives(source)
+  for lemma,modes in observations.items():
+   for mode in modes:copula_witnesses[lang,lemma][mode].add(key)
+ copular_evidence=[]
+ for record in evidence:
+  sl,src=record["source_language"],record["source_id"]
+  if (sl,src) in copular or (sl,src) not in mapped:continue
+  _,_,tl,tgt,sp,tp,_=mapped[sl,src]
+  if sp!="adj" or tp!="adj" or "source_lemma" not in record:continue
+  lemma,target=record["source_lemma"],record["target_lemma"]
+  senses=wn_data[sl].get((lemma,"a"),set())
+  if not senses or senses!=wn_data[tl].get((target,"a"),set()):continue
+  source_modes=copula_witnesses.get((sl,lemma),{})
+  target_modes=copula_witnesses.get((tl,target),{})
+  modes=source_modes.keys()&target_modes.keys()
+  if not modes:continue
+  copular[sl,src]="both" if len(modes)==2 else "identity" if "ser" in modes else "state"
+  copular_evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,
+                           "source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),
+                           "evidence":{mode:{"source":sorted(source_modes[mode]),"target":sorted(target_modes[mode])}
+                                       for mode in sorted(modes)},"quality":"UNREVIEWED"})
+ write("copular.tsv","".join("\t".join((l,ident,mode))+"\n" for (l,ident),mode in sorted(copular.items())))
+ write("copular-evidence.json",json.dumps(copular_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ morph_stats["attested_copular_adjectives"]=dict(collections.Counter(record["source_language"] for record in copular_evidence))
  write("provenance.json",json.dumps({"sources":audit,"curated_files":{p.name:digest(p.read_bytes()) for p in sorted(HERE.glob("*.tsv"))},"sense_evidence":evidence,"withheld":rejected,"forms_by_origin":dict(provenance),"forms_by_language":dict(collections.Counter(r[0] for r in formset)),"morphology_source_counts":morph_stats,"portuguese_finite_source_differences":pt_conflicts,"semantic_noun_classes":len(class_rows),"directional_class_frames":len(class_policy),"mappings_by_direction":dict(collections.Counter(r[0] for r in kept)),"quality":"UNREVIEWED","distribution":"Experimental adaptation CC BY-SA 4.0; original UniMorph/OpenWN CC BY-SA 3.0 notices and MIT/CC BY PortiLexicon-UD notices retained. UD GSD annotation derivatives CC BY-SA 4.0; no raw sentence text redistributed. Production clearance and upstream UNITEX-PB provenance review not granted."},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  for s in audit:
   if "license" in s["id"] or "citation" in s["id"]:shutil.copyfile(a.cache/s["id"],a.out/(s["id"]+".txt"))

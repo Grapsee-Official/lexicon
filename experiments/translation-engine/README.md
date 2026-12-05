@@ -152,3 +152,9 @@ Direction-specific verb entries record the selected preposition on both sides an
 ### Relative clauses with a subject gap
 
 A definite human noun phrase can supply the grammatical subject of a restrictive or comma-delimited relative clause. Both the relative clause and the main clause must resolve independently with the shared subject's agreement. The runtime preserves the relative clause and its punctuation in the target. Multiple complete splits or a competing finite-complement interpretation cause abstention.
+
+### Corpus-corroborated predication and person names
+
+The compiler admits an additional ser or estar reading for a mapped adjective only when both WordNet inventories agree and both dependency corpora types attest the same copula with an overt subject. Authored restrictions retain precedence. The compiler reports the source annotations used to license each direction.
+
+Multi-token names marked as people in AnCora can enter the subject slot when the complete spelling also occurs as a proper-name span in a Brazilian treebank. The parser requires the corroborated spelling and singular agreement. The target retains the name, without inferring gender from spelling or carrying an unmatched name through the engine.

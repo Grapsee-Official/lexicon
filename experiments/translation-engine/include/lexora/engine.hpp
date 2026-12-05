@@ -9,7 +9,7 @@
 #include <vector>
 namespace lexora::linguistic {
 enum class Language { Spanish, BrazilianPortuguese };
-enum class Pos { Pronoun, Determiner, Noun, VerbTransitive, VerbIntransitive, Adjective, Negation, VerbCopular, VerbPrepositional, Adverb, Clitic, Preposition, Conjunction, Auxiliary, Interrogative, VerbComplement, ProperPlace };
+enum class Pos { Pronoun, Determiner, Noun, VerbTransitive, VerbIntransitive, Adjective, Negation, VerbCopular, VerbPrepositional, Adverb, Clitic, Preposition, Conjunction, Auxiliary, Interrogative, VerbComplement, ProperPlace, ProperPerson };
 enum class Number { None, Singular, Plural };
 enum class Gender { None, Masculine, Feminine };
 enum class Tense { None, Present, Past, Future, Imperfect, Infinitive, Gerund, Conditional, SubjunctivePresent, Participle, PassiveParticiple, SubjunctiveFuture };
@@ -20,7 +20,7 @@ struct Features {
 };
 struct Token { std::string surface, key; std::size_t begin=0,end=0; };
 struct Form { Language language; std::string sense; Pos pos; Features features; std::string surface; std::vector<std::string> keys; };
-struct NounPhrase { std::string noun, determiner, adjective; Features source_features; std::shared_ptr<const NounPhrase> possessor, coordinate; std::string cardinal; bool proper_place=false; std::string pronoun_possessor{}; };
+struct NounPhrase { std::string noun, determiner, adjective; Features source_features; std::shared_ptr<const NounPhrase> possessor, coordinate; std::string cardinal; bool proper_place=false, proper_person=false; std::string pronoun_possessor{}; };
 struct SubjectRelative;
 struct Clause {
     std::string subject, predicate;

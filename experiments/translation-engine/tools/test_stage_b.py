@@ -719,6 +719,17 @@ cases.extend([
  ("pt-BR","es","A estudante que ela lê o livro trabalha.",None),
  ("es","pt-BR","La periodista, que lee el libro trabaja.",None),
  ("pt-BR","es","O livro que a jornalista lê abre.",None),
+ ("es","pt-BR","La familia es heterogénea.","A família é heterogênea."),
+ ("pt-BR","es","A família é heterogênea.","La familia es heterogénea."),
+ ("es","pt-BR","La importancia es relativa.","A importância é relativa."),
+ ("pt-BR","es","A importância é relativa.","La importancia es relativa."),
+ ("es","pt-BR","La familia está heterogénea.",None),
+ ("es","pt-BR","Pep Guardiola lee el libro.","Pep Guardiola lê o livro."),
+ ("pt-BR","es","Pep Guardiola lê o livro.","Pep Guardiola lee el libro."),
+ ("es","pt-BR","Richard Gere habló del proyecto.","Richard Gere falou sobre o projeto."),
+ ("pt-BR","es","Richard Gere falou sobre o projeto.","Richard Gere habló del proyecto."),
+ ("es","pt-BR","Pep Guardiola leen el libro.",None),
+ ("pt-BR","es","pep Guardiola lê o livro.",None),
 ])
 if (a.pack/"dbnary-direct-evidence.json").exists():
  cases.extend([
