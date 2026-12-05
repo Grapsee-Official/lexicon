@@ -182,7 +182,7 @@ struct VerbMatch {
 bool infinitival_control(const std::string& auxiliary){
  return auxiliary=="desire"||auxiliary=="ability"||auxiliary=="prospective"||auxiliary=="obligation";
 }
-std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_person?",\"proper_person\":true":"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+(n.genitive_relation.empty()?"":",\"genitive_relation\":"+quote(n.genitive_relation))+(n.prenominal_modifier.empty()?"":",\"prenominal_modifier\":"+quote(n.prenominal_modifier))+(n.quantity_bound.empty()?"":",\"quantity_bound\":"+quote(n.quantity_bound))+"}";}
+std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_person?",\"proper_person\":true":"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+(n.genitive_relation.empty()?"":",\"genitive_relation\":"+quote(n.genitive_relation))+(n.prenominal_modifier.empty()?"":",\"prenominal_modifier\":"+quote(n.prenominal_modifier))+(n.quantity_bound.empty()?"":",\"quantity_bound\":"+quote(n.quantity_bound))+(n.lexical_prenominal.empty()?"":",\"lexical_prenominal\":"+quote(n.lexical_prenominal))+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
  if(c.recipient)j+=",\"recipient\":"+np_json(*c.recipient);
@@ -253,6 +253,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> subjunctive_matrix,negative_subjunctive_matrix,imperative_homographs,recipient_frames;
  std::map<std::pair<Language,std::string>,std::string> indicative_pro_drop;
  std::map<std::pair<Language,std::string>,std::set<std::string>> nominal_subject_frames, scoped_adverb_frames;
+ std::set<std::tuple<Language,std::string,std::string>> prenominal_lexical_frames;
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
@@ -349,6 +350,17 @@ struct Engine::Impl {
       throw std::runtime_error("invalid_governed_preposition");
      frame->second.source_prep=r[2]=="-"?"":r[2];
      frame->second.target_prep=r[3]=="-"?"":r[3];
+    });
+   }
+   if(std::filesystem::exists(root/"prenominal-lexical-frames.tsv")){
+    read_rows(root/"prenominal-lexical-frames.tsv",[&](const auto& r){
+     if(r.size()!=5)throw std::runtime_error("invalid_prenominal_lexical_frame_row");
+     auto l=language(r[0]);auto n=mapping(l,r[1]);auto a=mapping(l,r[2]);
+     if(!n||!a||n->source_pos!=Pos::Noun||n->target_pos!=Pos::Noun||
+        a->source_pos!=Pos::Adjective||a->target_pos!=Pos::Adjective||
+        n->target!=r[3]||a->target!=r[4]||
+        !prenominal_lexical_frames.emplace(l,r[1],r[2]).second)
+      throw std::runtime_error("invalid_prenominal_lexical_frame");
     });
    }
    if(std::filesystem::exists(root/"scoped-adverbs.tsv")){
@@ -785,15 +797,24 @@ struct Engine::Impl {
   if(determiner!="def"&&determiner!="indef"&&determiner!="proximal"&&determiner!="medial"&&determiner!="distal")return out;
   for(auto a:analyze(l,ts,i,end,Pos::Adjective,budget)){
    auto id=a.form->sense;
-   if(!prenominal_modifier(id)||!agrees(agreement.gender,a.form->features.gender)||!agrees(agreement.number,a.form->features.number))continue;
+   bool fixed=prenominal_modifier(id);
+   if((!fixed&&!mapping(l,id))||!agrees(agreement.gender,a.form->features.gender)||!agrees(agreement.number,a.form->features.number))continue;
    if(id=="pre_same"&&determiner!="def")continue;
    for(auto n:analyze(l,ts,a.end,end,Pos::Noun,budget)){
     auto f=n.form->features;
     if(!mapping(l,n.form->sense)||!agrees(f.gender,agreement.gender)||!agrees(f.number,agreement.number)||
        !agrees(f.gender,a.form->features.gender)||!agrees(f.number,a.form->features.number))continue;
-    NounPhrase np{n.form->sense,determiner,"",f};np.prenominal_modifier=id;
+    NounPhrase np{n.form->sense,determiner,"",f};
+    if(fixed)np.prenominal_modifier=id;
+    else{
+     if(!prenominal_lexical_frames.count({l,n.form->sense,id}))continue;
+     np.lexical_prenominal=id;
+    }
     if(has_scoped_noun(l,np))continue;
     out.push_back({np,n.end});
+    // A second modifier can alter scope of a lexical prenominal
+    // adjective. Keep that combination outside this attested frame.
+    if(!fixed)continue;
     // Separate ordinal/evaluative prenominal role from an ordinary
     // postnominal adjective. Both agreement contracts must survive.
     for(auto post:analyze(l,ts,n.end,end,Pos::Adjective,budget))
@@ -2168,6 +2189,12 @@ struct Engine::Impl {
   if(!np.prenominal_modifier.empty()){
    if(!prenominal_modifier(np.prenominal_modifier))abstain("prenominal_generation_integrity");
    out.push_back(one(tl,np.prenominal_modifier,Pos::Adjective,af).surface);
+  }
+  if(!np.lexical_prenominal.empty()){
+   if(!prenominal_lexical_frames.count({sl,np.noun,np.lexical_prenominal})||
+      !np.prenominal_modifier.empty()||!np.adjective.empty())abstain("lexical_prenominal_frame_integrity");
+   auto& m=require_mapping(sl,np.lexical_prenominal,Pos::Adjective);
+   out.push_back(one(tl,m.target,m.target_pos,af).surface);
   }
   out.push_back(noun.surface);
   if(!np.adjective.empty()){auto& m=require_mapping(sl,np.adjective,Pos::Adjective);out.push_back(one(tl,m.target,m.target_pos,af).surface);}

@@ -476,6 +476,30 @@ def ud_nominal_subject_annotations(lines):
  collect(nodes)
  return result
 
+def ud_prenominal_adjective_pairs(lines):
+ """Positive contiguous prenominal amod dependencies with overt determiner.
+ Keep only literal source lemma pairs, not original sentences."""
+ pairs=set();nodes={}
+ def collect():
+  children=collections.defaultdict(list)
+  for row in nodes.values():
+   if row[6].isdigit():children[int(row[6])].append(row)
+  for i,a in nodes.items():
+   if a[3]!="ADJ" or a[7]!="amod" or not a[6].isdigit():continue
+   j=int(a[6]);n=nodes.get(j)
+   if not n or n[3]!="NOUN" or j!=i+1:continue
+   if not any(d[7]=="det" and d[3]=="DET" and int(d[0])<i for d in children[j]):continue
+   if any(d[7].split(":")[0] in {"conj","advmod","acl"} for d in children[i]):continue
+   if "Degree=Cmp" in a[5] or "Degree=Sup" in a[5]:continue
+   noun,adj=(norm(x).casefold() for x in (n[2],a[2]))
+   if noun.isalpha() and adj.isalpha():pairs.add((noun,adj))
+ for line in lines:
+  if not line.strip():collect();nodes={};continue
+  if line.startswith("#"):continue
+  row=line.rstrip("\r\n").split("\t")
+  if len(row)==10 and row[0].isdigit():nodes[int(row[0])]=row
+ collect();return pairs
+
 def ud_predicative_adjectives(lines):
  """Collect explicit nominal-subject predication with ser or estar."""
  observed=collections.defaultdict(set)
@@ -3378,6 +3402,45 @@ def main():
    slot_counts[sl+"/new_subject_slots"]+=1
  morph_stats["exact_sense_argument_alignment"]["admitted"]=dict(slot_counts)
  morph_stats["independent_nominal_subject_frames"]=dict(collections.Counter(r[0]+"/"+mapped[r[0],r[1]][4] for r in subject_rows))
+ # Directional prenominal adjective composition: a noun/adj pair
+ # is permitted only if both languages independently attest the same
+ # syntactic order, both directional lexical identities are unscoped,
+ # and the adjective's complete documented senses are equal.
+ # No assumption that all adjectives can move across the noun.
+ pre_observed=collections.defaultdict(set)
+ for l,key in (("es","ud-es-train"),("es","ud-es-ancora-train"),("pt-BR","ud-pt-train"),("pt-BR","ud-pt-porttinari-train")):
+  with (a.cache/key).open(encoding="utf-8") as source:
+   for noun,adj in ud_prenominal_adjective_pairs(source):pre_observed[l,noun,adj].add(key)
+ assert ud_prenominal_adjective_pairs([
+  "1\tun\tun\tDET\t_\t_\t3\tdet\t_\t_",
+  "2\tnuevo\tnuevo\tADJ\t_\t_\t3\tamod\t_\t_",
+  "3\tlibro\tlibro\tNOUN\t_\t_\t0\troot\t_\t_"])=={("libro","nuevo")}
+ mapped_lemmas=collections.defaultdict(set)
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  if sp!=tp or sp not in ("noun","adj") or "_wnctx_" in src or "_wnobjctx_" in src or "_wnctx_" in tgt or "_wnobjctx_" in tgt:continue
+  ev=by_id.get((sl,src))
+  if not ev:continue
+  lex,other=ev["source_lemma"].casefold(),ev["target_lemma"].casefold()
+  short="n" if sp=="noun" else "a"
+  ss=wn_data[sl].get((lex,short),set());ts=wn_data[tl].get((other,short),set())
+  if not ss or ss!=ts:continue
+  if sp=="noun" and any(noun_classes.get(x) in ("person","animal") for x in ss):continue
+  mapped_lemmas[sl,lex,sp].add((src,tgt,other))
+ pre_frames=set();pre_evidence=[]
+ for (sl,noun,adj),witnesses in sorted(pre_observed.items()):
+  tl="pt-BR" if sl=="es" else "es"
+  ns=mapped_lemmas[sl,noun,"noun"];ads=mapped_lemmas[sl,adj,"adj"]
+  if len(ns)!=1 or len(ads)!=1:continue
+  n,nt,other=next(iter(ns));ad,adt,other_adj=next(iter(ads))
+  target_witness=pre_observed.get((tl,other,other_adj))
+  if not target_witness:continue
+  row=(sl,n,ad,nt,adt)
+  if row in pre_frames:continue
+  pre_frames.add(row)
+  pre_evidence.append({"row":list(row),"source_lemma_pair":[noun,adj],"target_lemma_pair":[other,other_adj],
+   "source_corpora":sorted(witnesses),"target_corpora":sorted(target_witness),
+   "scope":"contiguous prenominal amod, same position and complete lexical sense inventories","quality":"UNREVIEWED"})
+ morph_stats["attested_lexical_prenominal_frames"]=dict(collections.Counter(row[0] for row in pre_frames))
  # Verify every mapping again after expansion, uniqueness and shape.
  seen_maps=set();available={(r[0],r[1],r[2]) for r in formset}
  for sl,src,tl,tgt,sp,tp,objects in kept:
@@ -3413,6 +3476,8 @@ def main():
  write("adjunct-location.tsv","typed_location_and_adjunct_v1\t1\n")
  write("passive-agents.tsv","explicit_eventive_passive_agent\t1\n")
  write("nominal-subject-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(subject_rows)))
+ write("prenominal-lexical-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(pre_frames)))
+ write("prenominal-lexical-evidence.json",json.dumps(pre_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("nominal-subject-evidence.json",json.dumps(sorted(subject_evidence,key=lambda ev:ev["row"]),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("infinitival-clitics.tsv","single_controlled_object_clitic\t1\n")
  write("nominal-modifiers.tsv","possessive_de\t1\n")

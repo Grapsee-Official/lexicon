@@ -1354,6 +1354,35 @@ if (a.pack/"postposed-subjects.tsv").exists():
   ("es","pt-BR","Llegó los niños.",None),
   ("pt-BR","es","Chegou os meninos.",None),
  ])
+# Generate independent lexical combination tests from attested frames;
+# use only uniquely realized singular noun/adjective identities and
+# exclude fixed prenominal homographs so the expected parse is unique.
+pre_path=a.pack/"prenominal-lexical-evidence.json"
+if pre_path.exists():
+ records=json.loads(pre_path.read_text(encoding="utf-8"))
+ cells={};surfaces={}
+ for line in (a.pack/"forms.tsv").read_text(encoding="utf-8").splitlines():
+  l,i,p,person,n,g,tense,surface=line.split("\t")
+  if p not in ("noun","adj") or n!="sg":continue
+  cells.setdefault((l,i,p,g),set()).add(surface)
+  surfaces.setdefault((l,p,surface),set()).add(i)
+ counts={}
+ for record in records:
+  sl,ns,ad,nt,adt=record["row"];tl="pt-BR" if sl=="es" else "es"
+  if counts.get(sl,0)>=8:continue
+  forms=[]
+  for l,n,a_id in ((sl,ns,ad),(tl,nt,adt)):
+   nouns=[(g,next(iter(v))) for g in ("m","f") if len(v:=cells.get((l,n,"noun",g),set()))==1]
+   if len(nouns)!=1:break
+   g,noun=nouns[0];adj=cells.get((l,a_id,"adj",g),set())
+   if len(adj)!=1:break
+   adj=next(iter(adj))
+   if len(surfaces.get((l,"noun",noun),set()))!=1 or len(surfaces.get((l,"adj",adj),set()))!=1:break
+   article=("una" if g=="f" else "un") if l=="es" else ("uma" if g=="f" else "um")
+   forms.append(("Hay" if l=="es" else "Há")+" "+article+" "+adj+" "+noun+".")
+  if len(forms)!=2:continue
+  cases.append((sl,tl,*forms));counts[sl]=counts.get(sl,0)+1
+ print("ATTESTED_PRENOMINAL_LEXICAL_COMBINATIONS",len(records),counts)
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]
