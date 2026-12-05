@@ -1900,6 +1900,107 @@ def main():
  morph_stats["frame_scoped_nominal_transfer"]={"directional_maps":dict(collections.Counter(k[0] for k in grouped)),
     "predicate_object_frames":dict(collections.Counter(r[0] for r in exact_object_rows)),
     "withheld":dict(scoped_object_withheld)}
+ # Joint predicate/object alignment: a globally unique verb translation
+ # is not required. Enumerate direct bilingual targets and positive UD
+ # object witnesses, then admit a target only when the complete lexical
+ # object slot distinguishes it. Unknown noun readings are also scoped
+ # to this exact predicate; unrelated object or nominal slots abstain.
+ current_mappings={(r[0],r[1]):r for r in kept}
+ source_verbs={l:set() for l in ("es","pt-BR")}
+ for ev in evidence:
+  sl=ev["source_language"];row=current_mappings.get((sl,ev["source_id"]))
+  if row and row[4].startswith("v") and "source_lemma" in ev:source_verbs[sl].add(ev["source_lemma"])
+ joint_cells={l:collections.defaultdict(dict) for l in source_verbs}
+ for l in joint_cells:
+  for (lemma,person,number,tense),values in verb_forms[l].items():
+   if lemma in ud_candidates[l]:joint_cells[l][lemma][person,number,tense]=values
+ def direct_targets(record):
+  if not record:return set()
+  targets=set(record.get("targets",{}))
+  if record.get("target_lemma"):targets.add(record["target_lemma"])
+  return targets
+ joint_choices=collections.defaultdict(list)
+ joint_rejected=collections.Counter()
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for lemma,forms in sorted(joint_cells[sl].items()):
+   if lemma in source_verbs[sl] or lemma in {"ir","querer","poder","ser","estar","haber","ter","tener"}:continue
+   ss=wn_data[sl].get((lemma,"v"),set())
+   relation=corroboration(sl,lemma,"v")
+   for target in sorted(direct_targets(relation)&joint_cells[tl].keys()):
+    ts=wn_data[tl].get((target,"v"),set())
+    shared=ss&ts&possible_vt
+    if not shared:continue
+    tf=joint_cells[tl][target]
+    if not any(len(forms.get(k,set()))==len(tf.get(k,set()))==1 for k in (("1","sg","present"),("3","sg","present"),("3","pl","past"))):continue
+    for noun in sorted(ud_objects[sl][lemma]):
+     # First use a previously admitted unscoped noun identity. A
+     # competing lexical reading is never selected by enumeration order.
+     links=noun_links[sl].get(noun,set())
+     existing=[(ns,nt,other,False,None) for ns,nt,other in links if other in ud_objects[tl][target]]
+     if len(links)>1:continue
+     if not existing and known_nom[sl,noun,"noun"]:continue
+     choices=existing
+     if not choices:
+      if (sl,noun,"noun") in curated_nom or (noun,"noun") not in nominal_cells[sl]:continue
+      nrel=corroboration(sl,noun,"n")
+      nss=nominal_senses[sl][noun,"noun"]
+      for other in sorted(direct_targets(nrel)&ud_objects[tl][target]):
+       if (other,"noun") not in nominal_cells[tl]:continue
+       nts=nominal_senses[tl][other,"noun"]
+       if not nss or not nss<=nts:continue
+       if not nominal_cell_compatibility(nominal_cells[sl][noun,"noun"],nominal_cells[tl][other,"noun"],"noun"):continue
+       choices.append((object_context_id(sl,noun,other),object_context_id(tl,other,noun),other,True,nrel))
+     for ns,nt,other,scoped,nrel in choices:
+      joint_choices[sl,lemma,noun].append((target,ns,nt,other,scoped,nrel,shared,relation))
+ joint_groups=collections.defaultdict(list)
+ for (sl,lemma,noun),choices in sorted(joint_choices.items()):
+  if len(choices)!=1:
+   joint_rejected[sl+"/competing_predicate_object_targets"]+=1;continue
+  target,ns,nt,other,scoped,nrel,shared,relation=choices[0]
+  joint_groups[sl,lemma,target].append((ns,nt,noun,other,scoped,nrel,shared,relation))
+ def joint_verb_id(l,lemma,other):
+  pair=(lemma,other) if l=="es" else (other,lemma)
+  return ("es_" if l=="es" else "pt_")+"framet_udctx_pair_"+digest("|".join(pair).encode())[:20]
+ joint_counts=collections.Counter()
+ for (sl,lemma,target),pairs in sorted(joint_groups.items()):
+  tl="pt-BR" if sl=="es" else "es"
+  src,tgt=joint_verb_id(sl,lemma,target),joint_verb_id(tl,target,lemma)
+  for l,ident,lex in ((sl,src,lemma),(tl,tgt,target)):
+   for (person,number,tense),values in sorted(joint_cells[l][lex].items()):
+    for surface in sorted(values):
+     origin="PortiLexicon-UD_attested_joint_object_verb" if l=="pt-BR" else "UniMorph_historical_attested_joint_object_verb" if (lex,person,number,tense) in historical_cells else "UniMorph_attested_joint_object_verb"
+     add(l,ident,"vt",person,number,"-",tense,surface,origin)
+   add(l,ident,"vt","-","-","-","infinitive",lex,"WordNet_attested_infinitive_lemma")
+  kept.append((sl,src,tl,tgt,"vt","vt",",".join(sorted({p[0][3:] for p in pairs}))))
+  for ns,nt,noun,other,scoped,nrel,shared,relation in pairs:
+   if not scoped:continue
+   if (sl,ns) not in current_mappings:
+    for lang,ident,lex in ((sl,ns,noun),(tl,nt,other)):
+     for (g,n),surfaces in sorted(nominal_cells[lang][lex,"noun"].items()):
+      for surface in sorted(surfaces):
+       origin="PortiLexicon_attested_joint_object" if lang=="pt-BR" else noun_origin(lang,lex,g,n,"UniMorph_attested_joint_object")
+       add(lang,ident,"noun","-",n,g,"-",surface,origin)
+    nr=(sl,ns,tl,nt,"noun","noun","-")
+    kept.append(nr);current_mappings[sl,ns]=nr
+    evidence.append({"source_language":sl,"source_id":ns,"target_id":nt,"source_lemma":noun,"target_lemma":other,
+        "shared_synsets":sorted(nominal_senses[sl][noun,"noun"]),"curated_context":"joint exact predicate/object scope, no free nominal reading; UNREVIEWED"})
+   row=(sl,ns,src,nt,tgt)
+   exact_object_rows.add(row)
+   exact_object_evidence.append({"row":list(row),"source_lemma":noun,"target_lemma":other,
+        "source_verb":lemma,"target_verb":target,
+        "covered_synsets":sorted(nominal_senses[sl][noun,"noun"]),
+        "source_corpora":sorted(ud_object_sources[sl,lemma,noun]),
+        "target_corpora":sorted(ud_object_sources[tl,target,other]),"direct_relation":nrel,"quality":"UNREVIEWED"})
+  record={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,
+      "shared_synsets":sorted(set().union(*(p[6] for p in pairs))),
+      "object_pairs":[list(p[:4]) for p in pairs],
+      "object_pair_sources":[{"source_lemma":p[2],"target_lemma":p[3],
+          "source_corpora":sorted(ud_object_sources[sl,lemma,p[2]]),
+          "target_corpora":sorted(ud_object_sources[tl,target,p[3]])} for p in pairs],
+      "contextual_verb_evidence":{"direct_relation":pairs[0][7],"exact_joint_scope":True},
+      "quality":"UNREVIEWED","evidence":"unique target per exact source object slot; direct bilingual relation, shared transitive WordNet sense, independent UD witnesses in both directions"}
+  evidence.append(record);ud_evidence.append(record);joint_counts[sl+"/verbs"]+=1;joint_counts[sl+"/object_pairs"]+=len(pairs)
+ morph_stats["joint_predicate_object_alignment"]={"admitted":dict(joint_counts),"withheld":dict(joint_rejected)}
  # Independent intransitive transfer: all documented senses must have
  # the positive generic subject frame and an exact target inventory.
  # The actual Iberian uses come from separately annotated training data.
