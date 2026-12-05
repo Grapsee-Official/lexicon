@@ -966,6 +966,7 @@ def main():
    for ident,surface in (("agent_m","pelo"),("agent_f","pela"),("agent_mp","pelos"),("agent_fp","pelas")):
     grammar(l,ident,"prep","-","-","-",surface)
   if l=="pt-BR":grammar(l,"destination","prep","-","-","-","para")
+  grammar(l,"purpose","prep","-","-","-","para")
   # Contraction tokens are a distinct preposition+definite article category.
   if l=="pt-BR":
    for i,v in (("de_f","da"),("de_mp","dos"),("de_fp","das"),("in_m","no"),("in_f","na"),("in_mp","nos"),("in_fp","nas"),("to_f","à"),("to_mp","aos"),("to_fp","às")):grammar(l,i,"prep","-","-","-",v)
@@ -2449,6 +2450,7 @@ def main():
  write("infinitival-clitics.tsv","single_controlled_object_clitic\t1\n")
  write("nominal-modifiers.tsv","possessive_de\t1\n")
  write("relational-nominals.tsv","typed_nominal_relation_de\t1\n")
+ write("purpose-clauses.tsv","subject_controlled_purpose_infinitive\t1\n")
  write("nominal-coordination.tsv","explicit_binary_and\t1\n")
  # Audit excluded imperative homographs, including lemmas not loaded
  # into the translation inventory. Only active finite surfaces are
