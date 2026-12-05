@@ -262,5 +262,29 @@
     "path": "LICENSE",
     "git_blob_sha1": "a82da8263315229036f1a51a5b89a562ea8f895e",
     "license": "Unicode-3.0"
+  },
+  {
+    "id": "panlex-es-archive",
+    "repository": "acoli-repo/acoli-dicts",
+    "revision": "4b49916b62b05743b90717096c71db6620d597a4",
+    "path": "stable/panlex/biling-tsv/panlex-20191001-csv-tsv/es.zip",
+    "git_blob_sha1": "c90a6ef80af84d1da6a16cbf84e83f9045bda2d1",
+    "license": "CC0-1.0 aggregated PanLex 2019-10-01 TIAD data; corroboration only, no corpus or translation API"
+  },
+  {
+    "id": "panlex-data-license",
+    "repository": "acoli-repo/acoli-dicts",
+    "revision": "4b49916b62b05743b90717096c71db6620d597a4",
+    "path": "stable/panlex/LICENSE_DATA",
+    "git_blob_sha1": "661076229e909fe120db0b6cd58fe517a2c4dddd",
+    "license": "CC0-1.0 aggregated PanLex 2019-10-01 TIAD data; corroboration only, no corpus or translation API"
+  },
+  {
+    "id": "panlex-citation",
+    "repository": "acoli-repo/acoli-dicts",
+    "revision": "4b49916b62b05743b90717096c71db6620d597a4",
+    "path": "stable/panlex/README.md",
+    "git_blob_sha1": "713aa200c4d26a2157ed60fe7fcb16261dc83a83",
+    "license": "CC0-1.0 aggregated PanLex 2019-10-01 TIAD data; corroboration only, no corpus or translation API"
   }
 ]

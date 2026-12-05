@@ -50,6 +50,36 @@ def cardinal_words(lang,value,gender):
  d,u=divmod(value,10)
  return tens[d]+(" e "+small[u] if u else "")
 
+def panlex_edges(path):
+ """Extract only the explicit es→pt TIAD member; do not read weights,
+ pivot through other languages, or treat these untyped edges as senses."""
+ import io
+ result=collections.defaultdict(set)
+ with zipfile.ZipFile(path) as archive:
+  names=[n for n in archive.namelist() if n.rsplit("/",1)[-1]=="es-pt.tsv"]
+  if len(names)!=1:raise ValueError("expected one PanLex es-pt.tsv member")
+  member=archive.getinfo(names[0])
+  if member.file_size>150_000_000:raise ValueError("PanLex bilingual member limit")
+  def literal(field,lang):
+   suffix="@"+lang
+   if not field.endswith(suffix):return None
+   value=field[:-len(suffix)]
+   try:value=json.loads(value) if value.startswith('"') else value
+   except ValueError:return None
+   value=norm(value).casefold()
+   return value if value.isalpha() else None
+  with archive.open(member) as raw,io.TextIOWrapper(raw,encoding="utf-8") as stream:
+   for line in stream:
+    row=line.rstrip("\r\n").split("\t")
+    if len(row)<8:continue
+    es,pt=literal(row[0],"es"),literal(row[7],"pt")
+    if not es or not pt:continue
+    # Retain the two source lexical-entry URIs for traceability.
+    if not row[1] or not row[5]:continue
+    result[es,pt].add((row[1],row[5]))
+ if not result:raise ValueError("PanLex extraction yielded no lexical edges")
+ return result
+
 def wn(path,lang):
  data=collections.defaultdict(set)
  for line in path.open(encoding="utf-8"):
@@ -553,8 +583,9 @@ def main():
    assert key not in relation_index
    relation_index[key]=record
   audit.append({"id":"dbnary-direct-derived","sha256":digest(raw),"bytes":len(raw),"sources":direct_document["sources"],"method":direct_document["method"]})
+ panlex_index={}
  def corroboration(sl,lemma,pos):
-  return direct_index.get((sl,lemma,pos)) or relation_index.get((sl,lemma,pos))
+  return direct_index.get((sl,lemma,pos)) or relation_index.get((sl,lemma,pos)) or panlex_index.get((sl,lemma,pos))
  direct_verb_targets={l:{x[l]:x["pt-BR" if l=="es" else "es"] for x in direct_pairs if x["pos"]=="v"} for l in ("es","pt-BR")}
  # Unique directional dictionary records need not be reciprocal.
  for (sl,lemma,pos),record in sorted(direct_index.items()):
@@ -573,6 +604,23 @@ def main():
     specs[l,i]=v
    maps.append((sl,src,tl,tgt,lemma,translation,sp,tp,objects,note))
  wn_data={"es":wn(a.cache/"wn-es","spa"),"pt-BR":wn(a.cache/"wn-pt","por")}
+ # PanLex has no normalized POS or exhaustive senses. Only exact
+ # independently documented complete WordNet sense inventories may
+ # corroborate an already eligible target. This is not free lexical
+ # transfer, frequency ranking or a substitute for contextual review.
+ panlex=panlex_edges(a.cache/"panlex-es-archive")
+ panlex_relations=collections.defaultdict(dict)
+ for (es,pt),uris in sorted(panlex.items()):
+  for pos in ("n","a","v"):
+   ss=wn_data["es"].get((es,pos),set());ts=wn_data["pt-BR"].get((pt,pos),set())
+   if not ss or ss!=ts:continue
+   witnesses=[{"es_entry":s,"pt_entry":t} for s,t in sorted(uris)]
+   panlex_relations["es",es,pos][pt]=witnesses
+   panlex_relations["pt-BR",pt,pos][es]=witnesses
+ for (sl,lemma,pos),targets in sorted(panlex_relations.items()):
+  panlex_index[sl,lemma,pos]={"source_language":sl,"source_lemma":lemma,"pos":pos,"targets":targets,"source":"PanLex-20191001 TIAD es-pt member","method":"complete equal independently documented WordNet sense inventories; no independent sense claim from untyped PanLex edges"}
+ audit.append({"id":"panlex-derived-corroboration","edge_count":len(panlex),"eligible_records":len(panlex_index),"method":"explicit single-word bilingual edge plus exact same POS and complete WordNet senses"})
+ del panlex
  verb_frames,wordnet_license=wordnet_intransitive_frames(a.cache/"princeton-wn30")
  possible_iv=wordnet_generic_subject_frames(a.cache/"princeton-wn30")
  possible_vt=wordnet_generic_subject_frames(a.cache/"princeton-wn30",8)
@@ -1832,6 +1880,7 @@ def main():
    if corroborated:record["direct_corroboration"]=corroboration(sl,lemma,"n")
    evidence.append(record);animal_records.append(record);animal_counts[sl]+=1
  morph_stats["animal_kind_nominal_alignment"]={"maps":dict(animal_counts),"withheld":dict(animal_withheld)}
+ morph_stats["panlex_corroboration"]={"eligible_records":len(panlex_index),"eligible_edges":sum(len(x["targets"]) for x in panlex_index.values())}
  # Language-specific valency expansion. In contrast to the English
  # frame gates, a verb may have multiple grammatical frames in the
  # dictionary. Only exact direct-object pairs attested independently
@@ -2512,6 +2561,8 @@ def main():
  write("ATTRIBUTION.txt","UniMorph Spanish: English Wiktionary contributors; UniMorph Portuguese: source described by upstream as Wikipedia. UniMorph data CC BY-SA 3.0.\nMCR 3.0 Spanish WordNet CC BY 3.0; OpenWN-PT CC BY-SA 3.0; Princeton WordNet 3.0 attribution/license obligations remain applicable to concept IDs. See copied upstream notices, citation files, provenance.json and https://wordnet.princeton.edu/license-and-commercial-use ; https://creativecommons.org/licenses/by-sa/3.0/ ; https://creativecommons.org/licenses/by/3.0/ .\nPortiLexicon-UD: Lopes, Duran, Fernandes and Pardo (LREC 2022), https://aclanthology.org/2022.lrec-1.715/ ; repository MIT notice and authors\x27 resource page https://sites.google.com/icmc.usp.br/poetisa/resources-and-tools (CC BY for data); based partly on UNITEX-PB, upstream production redistribution review remains outstanding. No upstream scripts or taggers executed.\nCompiled modifications: filtered morphology, Brazilian finite cells from pinned PortiLexicon-UD VERB/AUX with all UniMorph discrepancies audited, missing-cell supplement from pinned historical UniMorph Spanish, explicit regular tuteo policy, original regular finite -ir paradigm supplement for escribir, curated context/lexical mappings and BR feature policy. No upstream executable or probabilistic model imported. Not cleared for production distribution.\nUD Spanish-GSD and Portuguese-GSD: Universal Dependencies contributors, pinned revisions and citation READMEs in provenance.json; annotations CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Extracted lemma-level positive grammatical relations, no underlying sentence texts or frequency weights. Upstream README identifies some automatically generated annotations; not independent linguistic gold. Combined research adaptation CC BY-SA 4.0; original notices retained.\n")
  with (a.out/"ATTRIBUTION.txt").open("a",encoding="utf-8") as attribution:
   attribution.write("UD Spanish-AnCora: Taulé, Martí and Recasens (LREC 2008), University of Barcelona; pinned CC BY 4.0 LICENSE and original README copied. UD Portuguese-Porttinari: Duran, Lopes, Nunes and Pardo (STIL 2023), Pardo et al. (STIL 2021), pinned CC BY 4.0 LICENSE and README copied. Only positive lemma-level annotation relations extracted from training folds; no news sentence text redistributed. See https://universaldependencies.org/treebanks/es_ancora/ and https://universaldependencies.org/treebanks/pt_porttinari/ . Production text-rights and resource clearance are not claimed.\n")
+ with (a.out/"ATTRIBUTION.txt").open("a",encoding="utf-8") as attribution:
+  attribution.write("PanLex (2019-10-01 snapshot), Kamholz, Pool and Colowick (LREC 2014), ACoLi TIAD conversion, https://panlex.org/ and https://github.com/acoli-repo/acoli-dicts ; CC0-1.0. Pinned source archive, URI witnesses, original license and citation retained. Only exact WordNet-sense corroboration; no raw corpus or translation runtime.\n")
  if a.direct_lexicon:
   with (a.out/"ATTRIBUTION.txt").open("a",encoding="utf-8") as attribution:attribution.write("DBnary: Gilles Serasset, Wiktionary contributors, fixed 20250801 dataset, https://doi.org/10.5281/zenodo.17686806. Zenodo CC BY 4.0 metadata; upstream Wiktionary CC BY-SA attribution and share-alike retained. Only core direct lexical translations, no inferred enhancement data. Build-time RDF extraction; no runtime dependency.\n")
  assert len(kept)>=20 and sum(provenance.values())>500, (len(kept),provenance)
