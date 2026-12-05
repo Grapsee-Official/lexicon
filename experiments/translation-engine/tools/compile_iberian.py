@@ -293,6 +293,24 @@ def wordnet_generic_subject_frames(path,frame=2):
    if (frame,0) in frames:selected.add(a[0]+"-v")
  return selected
 
+def wordnet_simple_role_partitions(path):
+ """Explicit generic frames for simple finite clauses, not inferred valency.
+ A missing or word-specific frame cannot exclude a competing sense."""
+ result={}
+ with zipfile.ZipFile(path) as z:
+  for line in z.read("wordnet/data.verb").decode("ascii").splitlines():
+   if not line or not line[0].isdigit():continue
+   a=line.split("|",1)[0].split();i=4+2*int(a[3],16);i+=1+4*int(a[i]);count=int(a[i]);i+=1
+   frames=[(int(a[i+3*j+1]),int(a[i+3*j+2],16)) for j in range(count)]
+   if frames and all(n in {1,2,8,9,10,11} and w==0 for n,w in frames):
+    result[a[0]+"-v"]=frozenset(n for n,w in frames)
+ return result
+
+def simple_role_partition(senses,frames,pos):
+ if not senses or not senses<=frames.keys():return None
+ allowed={1,2} if pos=="vi" else {8,11}
+ return {s:frames[s]&allowed for s in sorted(senses) if frames[s]&allowed}
+
 def wordnet_physical_transitive_frames(path):
  # English generic WordNet frame 8: Somebody verbs something.
  # Lexicographer file 34 consumption, 35 contact, 36 creation,
@@ -997,6 +1015,9 @@ def main():
   ap=ap_edges.get((sl,lemma,pos),{})
   if set(ap)=={target}:
    cross_dictionary_edges.setdefault((sl,lemma,pos),[]).append({"apertium_main_section_entries":sorted(ap[target]),"source_revision":"0a678afe063cc7243d2fab0495867d719d497efb","locale":"pt-BR"})
+ # Keep explicitly typed directional verb witnesses; no lexical entries
+ # are created from this table without an independent sense partition.
+ role_apertium={k:v for k,v in ap_edges.items() if k[2]=="v" and "!unsupported" not in v and len(v)==1}
  del ap_edges
  del panlex
  # The old Portuguese dictionary alone cannot license contemporary
@@ -1014,6 +1035,10 @@ def main():
  verb_frames,wordnet_license=wordnet_intransitive_frames(a.cache/"princeton-wn30")
  possible_iv=wordnet_generic_subject_frames(a.cache/"princeton-wn30")
  possible_vt=wordnet_generic_subject_frames(a.cache/"princeton-wn30",8)
+ simple_role_frames=wordnet_simple_role_partitions(a.cache/"princeton-wn30")
+ assert simple_role_partition({"a","b"},{"a":{1},"b":{8}},"vi")=={"a":{1}}
+ assert simple_role_partition({"a","b"},{"a":{1}},"vi") is None
+ assert simple_role_partition({"a","b"},{"a":{2,8},"b":{11}},"vt")=={"a":{8},"b":{11}}
  noun_classes=wordnet_noun_classes(a.cache/"princeton-wn30")
  transitive_frames=wordnet_physical_transitive_frames(a.cache/"princeton-wn30")
  # A documented multi-sense verb may be usable without choosing a
@@ -1068,6 +1093,9 @@ def main():
   ud_corpus_stats[key]={"object_verb_lemmas":len(objects),"object_pairs":sum(map(len,objects.values())),"intransitive_verb_lemmas":len(intransitives)}
  ud_candidates={l:{lemma for lemma in ud_objects[l] if lemma.endswith(("ar","er","ir")) and (wn_data[l].get((lemma,"v")) or lemma in direct_verb_targets[l])} for l in ("es","pt-BR")}
  ud_iv_candidates={l:{lemma for lemma in ud_intransitives[l] if lemma.endswith(("ar","er","ir")) and wn_data[l].get((lemma,"v")) and wn_data[l][lemma,"v"]<=possible_iv} for l in ("es","pt-BR")}
+ # Load the morphology of additional actually observed intransitive
+ # lemmas without widening any of the older admission selectors.
+ role_iv_candidates={l:{v for v in ud_intransitives[l] if v.endswith(("ar","er","ir")) and wn_data[l].get((v,"v"))} for l in ("es","pt-BR")}
  # Synthetic structural fixture: an ordinary direct object is recorded;
  # an indirect object or a reflexive/passive marker is not.
  sample=["1\tX\tx\tPRON\t_\t_\t2\tnsubj\t_\t_","2\tY\ty\tVERB\t_\t_\t0\troot\t_\t_","3\tZ\tz\tNOUN\t_\t_\t2\tobj\t_\t_"]
@@ -1102,6 +1130,7 @@ def main():
   requested.update(covered_verbs[l])
   requested.update(ud_candidates[l])
   requested.update(ud_iv_candidates[l])
+  requested.update(role_iv_candidates[l])
   verb_forms[l],nom_forms[l],morph_stats[l]=unimorph(a.cache/key,requested,l,imperatives[l])
  pt_nom,pt_nom_stats=portilex(a.cache/"portilex-nouns","noun")
  pt_adj,pt_adj_stats=portilex(a.cache/"portilex-adjectives","adj")
@@ -1117,7 +1146,7 @@ def main():
  # Example discovered in an audit: concatenated "estamosestámos".
  requested_pt={lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="pt-BR" and pos.startswith("v")}|{"ir","querer","poder"}|set(auto_verb_lemmas["pt-BR"])|set(auto_transitive_lemmas["pt-BR"])|set(covered_verbs["pt-BR"])|ud_candidates["pt-BR"]|ud_iv_candidates["pt-BR"]
 
- requested_pt.update(extra_aux_lemmas["pt-BR"]|{"ter"})
+ requested_pt.update(extra_aux_lemmas["pt-BR"]|{"ter"}|role_iv_candidates["pt-BR"])
  pt_general,pt_finite_stats=portilex_finite((a.cache/"portilex-verbs",),requested_pt,imperatives["pt-BR"])
  pt_aux,pt_aux_stats=portilex_finite((a.cache/"portilex-aux",),requested_pt,imperatives["pt-BR"])
  original=verb_forms["pt-BR"];pt_finite={};pt_conflicts=[]
@@ -3472,27 +3501,67 @@ def main():
   ev=role_records.get((sl,src))
   if ev and sp.startswith("v"):
    occupied_roles[sl].add(ev["source_lemma"].casefold());occupied_roles[tl].add(ev["target_lemma"].casefold())
- role_candidates={}
+ # Include unique typed Apertium edges alongside complete DBnary
+ # entries. These are alternatives for obtaining independent lexical
+ # evidence, not permission to bypass full compatible-sense coverage.
+ role_funnel=collections.Counter()
+ role_dictionaries={}
  for (sl,lex,short),direct in sorted(direct_index.items()):
-  if short!="v" or not direct.get("source_senses") or (sl,lex,short) not in cross_dictionary_edges:continue
-  tl=direct["target_language"];other=direct["target_lemma"]
-  if lex in occupied_roles[sl] or other in occupied_roles[tl]:continue
+  if short=="v" and direct.get("source_senses") and (sl,lex,short) in cross_dictionary_edges:
+   role_dictionaries[sl,lex]=(direct["target_lemma"],direct,cross_dictionary_edges[sl,lex,short])
+ for (sl,lex,short),targets in sorted(role_apertium.items()):
+  other=next(iter(targets))
+  if (sl,lex) in role_dictionaries:
+   if role_dictionaries[sl,lex][0]!=other:
+    del role_dictionaries[sl,lex];role_funnel[sl+"/dictionary_conflict"]+=1
+   continue
+  direct=direct_index.get((sl,lex,short))
+  if direct and direct["target_lemma"]!=other:
+   role_funnel[sl+"/dictionary_conflict"]+=1;continue
+  witness={"apertium_main_section_entries":sorted(targets[other]),"source_revision":"0a678afe063cc7243d2fab0495867d719d497efb","locale":"pt-BR"}
+  role_dictionaries[sl,lex]=(other,{"source":"Apertium","target_lemma":other},[witness])
+ role_candidates={}
+ for (sl,lex),(other,direct,witnesses) in sorted(role_dictionaries.items()):
+  tl="pt-BR" if sl=="es" else "es"
+  role_funnel[sl+"/lexical_edges"]+=1
+  if lex in occupied_roles[sl] or other in occupied_roles[tl]:
+   role_funnel[sl+"/occupied_identity"]+=1;continue
   forms=role_forms[sl].get(lex,{});target_forms=role_forms[tl].get(other,{})
   common=sorted(forms.keys()&target_forms.keys())
-  if not any(k[:2]==("3","sg") or k[:2]==("3","pl") for k in common):continue
+  if not any(k[:2]==("3","sg") or k[:2]==("3","pl") for k in common):
+   role_funnel[sl+"/no_shared_finite_cell"]+=1;continue
   for pos in ("vi","vt"):
-   if not admissible_roles(sl,tl,lex,other,pos):continue
-   subjects=graph_slots(sl,tl,lex,other,"subj",pos)
-   if not subjects:continue
+   ss=set(wn_data[sl].get((lex,"v"),set()));ts=set(wn_data[tl].get((other,"v"),set()))
+   sp=simple_role_partition(ss,simple_role_frames,pos);tp=simple_role_partition(ts,simple_role_frames,pos)
+   if admissible_roles(sl,tl,lex,other,pos):
+    compatible={s:({2} if pos=="vi" else {8}) for s in ss}
+    partitioned=False
+   elif sp and sp==tp:
+    compatible=sp;partitioned=True
+   else:
+    role_funnel[sl+"/"+pos+"/unresolved_sense_partition"]+=1;continue
+   role_funnel[sl+"/"+pos+"/sense_compatible"]+=1
+   # Explicit subject types must be compatible with every surviving
+   # sense, including senses not distinguished by the role witnesses.
+   common_frames=set.intersection(*(set(v) for v in compatible.values()))
+   def subject_ok(q):
+    classes={noun_classes.get(s) for s in q["shared_synsets"]}
+    if classes=={"person"}:return (2 if pos=="vi" else 8) in common_frames
+    return bool(classes and "person" not in classes and (1 if pos=="vi" else 11) in common_frames)
+   subjects=[q for q in graph_slots(sl,tl,lex,other,"subj",pos) if subject_ok(q)]
+   if not subjects:
+    role_funnel[sl+"/"+pos+"/no_subject_witness"]+=1;continue
    objects=[q for q in graph_slots(sl,tl,lex,other,"obj",pos) if all(noun_classes.get(s)!="person" for s in q["shared_synsets"])] if pos=="vt" else []
-   if pos=="vt" and not objects:continue
-   role_candidates[sl,lex,pos]=(tl,other,common,subjects,objects,direct)
+   if pos=="vt" and not objects:
+    role_funnel[sl+"/"+pos+"/no_object_witness"]+=1;continue
+   role_candidates[sl,lex,pos]=(tl,other,common,subjects,objects,direct,witnesses,compatible,partitioned)
+   role_funnel[sl+"/"+pos+"/candidate"]+=1
  # If the same target lemma would acquire competing identities in
  # either direction, withhold both. Reuse an identity for the exact
  # same bilingual pair, but never infer a reverse mapping.
  incoming_roles=collections.defaultdict(set)
  for (sl,lex,pos),(tl,other,*_) in role_candidates.items():incoming_roles[tl,other,pos].add(lex)
- for (sl,lex,pos),(tl,other,common,subjects,objects,direct) in sorted(role_candidates.items()):
+ for (sl,lex,pos),(tl,other,common,subjects,objects,direct,witnesses,compatible,partitioned) in sorted(role_candidates.items()):
   if len(incoming_roles[tl,other,pos])!=1 or ((tl,other,pos) in role_candidates and role_candidates[tl,other,pos][1]!=lex):
    role_graph_counts[sl+"/competing_predicate_identity"]+=1;continue
   pair=(lex,other) if sl=="es" else (other,lex)
@@ -3511,8 +3580,9 @@ def main():
   row=(sl,src,tl,tgt,pos,pos,",".join(sorted({q["source_id"][3:] for q in objects})) if objects else "-")
   kept.append(row)
   ev={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lex,"target_lemma":other,
-      "shared_synsets":sorted(wn_data[sl][lex,"v"]),"target_documented_synsets":sorted(wn_data[tl][other,"v"]),
-      "direct_corroboration":direct,"independent_dictionary_witnesses":cross_dictionary_edges[sl,lex,"v"],
+      "shared_synsets":sorted(compatible),"source_documented_synsets":sorted(wn_data[sl][lex,"v"]),"target_documented_synsets":sorted(wn_data[tl][other,"v"]),
+      "explicit_role_partition":partitioned,"compatible_generic_frames":{k:sorted(v) for k,v in sorted(compatible.items())},
+      "direct_corroboration":direct,"independent_dictionary_witnesses":witnesses,
       "shared_finite_cells":common,"scope":"finite, explicit nominal subject and independently witnessed argument roles; UNREVIEWED"}
   evidence.append(ev);predicate_evidence[sl,src]=ev
   for role,slots in (("subj",subjects),("obj",objects)):
@@ -3522,7 +3592,7 @@ def main():
     role_graph.append({"row":list(entry),"role":role,"source_verb":lex,"target_verb":other,**q})
   role_graph_counts[sl+"/new_predicates"]+=1
  role_graph_counts.update(collections.Counter(r["row"][0]+"/"+r["role"]+"/"+r["license"] for r in role_graph))
- morph_stats["directional_dependency_role_graph"]={"admitted":dict(role_graph_counts),"candidate_predicate_frames":len(role_candidates)}
+ morph_stats["directional_dependency_role_graph"]={"admitted":dict(role_graph_counts),"candidate_predicate_frames":len(role_candidates),"selection_funnel":dict(role_funnel)}
  # Admit a semantic class only for a unique shared noun synset. A
  # missing class or conflicting transfer never permits an arbitrary object.
  class_rows=set()
