@@ -1711,6 +1711,63 @@ def main():
    if corroborated:record["direct_corroboration"]=direct
    evidence.append(record);partial_counts[sl+"/"+pos]+=1
  morph_stats["nominal_feature_cell_alignment"]={"eligible":{l:len(v) for l,v in nominal_cells.items()},"maps":dict(partial_counts),"withheld":dict(partial_rejected)}
+ # Directional lexical aliases into existing, uniquely realizable
+ # target identities. Earlier passes excluded curated targets and
+ # treated a missing target-side paradigm as a need for a new identity.
+ # Reuse the target's actual feature cells instead; do not create
+ # duplicate target analyses or infer the reverse direction.
+ alias_target_ids={k:set(v) for k,v in known_nom.items()}
+ for (lang,ident),(lemma,pos) in specs.items():
+  if pos in ("noun","adj") and runtime_cells.get((lang,ident,pos)):
+   alias_target_ids.setdefault((lang,lemma.casefold(),pos),set()).add(ident)
+ alias_counts=collections.Counter();alias_withheld=collections.Counter();alias_records=[]
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for (lemma,pos),source in sorted(nominal_cells[sl].items()):
+   sk=(sl,lemma,pos)
+   if sk in curated_nom or alias_target_ids.get(sk):continue
+   ss=nominal_senses[sl][lemma,pos]
+   relation=corroboration(sl,lemma,"n" if pos=="noun" else "a")
+   documented=set(relation.get("targets",{})) if relation else set()
+   if relation and relation.get("target_lemma"):documented.add(relation["target_lemma"])
+   # Complete exact senses are sufficient for a lexical alias. A wider
+   # target needs an independent direct dictionary relation and a
+   # compatible complete source sense set, never partial overlap.
+   targets=set(nominal_index[tl].get((pos,ss),set()))|documented
+   eligible={}
+   for target in sorted(targets):
+    tk=(tl,target,pos);ids=alias_target_ids.get(tk,set())
+    if len(ids)!=1 or (target,pos) not in nominal_senses[tl]:continue
+    tid=next(iter(ids))
+    if "_wnctx_" in tid or "_wnobjctx_" in tid:continue
+    ts=nominal_senses[tl][target,pos]
+    if ss!=ts:
+     if target not in documented or not ss<=ts:continue
+     if pos=="noun":
+      sc={lexfiles.get(x) for x in ss};tc={lexfiles.get(x) for x in ts}
+      if sc!=tc or None in sc:continue
+    target_cells=runtime_cells.get((tl,tid,pos),{})
+    shared=nominal_cell_compatibility(source,target_cells,pos)
+    if not shared:continue
+    eligible[target]=(tid,ts,shared)
+   selected=[x for x in eligible if x in documented]
+   if len(selected)==1:target=selected[0]
+   elif len(eligible)==1:target=next(iter(eligible))
+   else:
+    alias_withheld[sl+("/multiple_targets" if eligible else "/no_reusable_target")]+=1;continue
+   tid,ts,shared=eligible[target]
+   src=("es_" if sl=="es" else "pt_")+"wnalias_"+digest((pos+"|"+lemma+"|"+"|".join(sorted(ss))).encode())[:20]
+   for (g,n),surfaces in sorted(source.items()):
+    for surface in sorted(surfaces):
+     origin="PortiLexicon_attested_lexical_alias" if sl=="pt-BR" else noun_origin(sl,lemma,g,n,"UniMorph_attested_lexical_alias") if pos=="noun" else "UniMorph_citation_headword_adjective" if (lemma,g,n) in adj_headword_cells else "UniMorph_attested_lexical_alias" if surface in nom_forms[sl].get((lemma,pos,g,n),set()) else "UniMorph_historical_attested_lexical_alias"
+     add(sl,src,pos,"-",n,g,"-",surface,origin)
+   kept.append((sl,src,tl,tid,pos,pos,"-"))
+   record={"source_language":sl,"source_id":src,"target_id":tid,"source_lemma":lemma,"target_lemma":target,
+     "shared_synsets":sorted(ss),"target_documented_synsets":sorted(ts),
+     "shared_generation_cells":sorted(shared),"existing_target_identity":True,
+     "curated_context":"complete documented source senses, reused target paradigm, no inferred reverse mapping; UNREVIEWED"}
+   if target in documented:record["direct_corroboration"]=relation
+   evidence.append(record);alias_records.append(record);alias_counts[sl+"/"+pos]+=1
+ morph_stats["directional_lexical_aliases"]={"maps":dict(alias_counts),"withheld":dict(alias_withheld)}
  # Language-specific valency expansion. In contrast to the English
  # frame gates, a verb may have multiple grammatical frames in the
  # dictionary. Only exact direct-object pairs attested independently
@@ -2192,7 +2249,7 @@ def main():
    class_rows.add((l,src,noun_classes[syn[0]]))
   elif ev.get("exact_abstract_class") and (l,src) in noun_map_keys:
    class_rows.add((l,src,ev["exact_abstract_class"]))
-  elif ("_wnp_" in src or "_wnctx_" in src or "_wncell_" in src) and len(syn)>1 and (l,src) in noun_map_keys:
+  elif ("_wnp_" in src or "_wnctx_" in src or "_wncell_" in src or "_wnalias_" in src) and len(syn)>1 and (l,src) in noun_map_keys:
    classes={noun_classes.get(x) for x in syn}
    # Abstract sense-cover nouns have no physical argument class.
    # Preserve that missing class rather than widening a frame.
@@ -2337,6 +2394,7 @@ def main():
  write("scoped-noun-senses.tsv","".join("\t".join(r)+"\n" for r in sorted(scoped_context_rows)))
  write("scoped-object-nouns.tsv","".join("\t".join(r)+"\n" for r in sorted(exact_object_rows)))
  write("scoped-object-evidence.json",json.dumps(sorted(exact_object_evidence,key=lambda ev:ev["row"]),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("lexical-alias-evidence.json",json.dumps(sorted(alias_records,key=lambda ev:(ev["source_language"],ev["source_id"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("argument-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_policy)))
  common_gender=[]
  for sl,src,tl,tgt,sp,tp,_ in kept:

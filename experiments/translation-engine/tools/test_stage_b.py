@@ -914,6 +914,33 @@ cases.extend([
  ("es","pt-BR","Ella compra el libro, que él lee.",None),
  ("pt-BR","es","Ela compra o livro, que ele lê.",None),
 ])
+# Alias regression: generate a bounded structural check only from
+# independently attested noun feature cells with unique lexical IDs.
+alias_file=a.pack/"lexical-alias-evidence.json"
+if alias_file.exists():
+ records=json.loads(alias_file.read_text(encoding="utf-8"))
+ nouns={};readings={}
+ for line in (a.pack/"forms.tsv").read_text(encoding="utf-8").splitlines():
+  l,i,p,person,n,g,tense,surface=line.split("\t")
+  if p=="noun" and n=="sg":
+   nouns.setdefault((l,i),set()).add((g,surface))
+   readings.setdefault((l,surface),set()).add(i)
+ counts={}
+ for record in records:
+  sl=record["source_language"];tl="pt-BR" if sl=="es" else "es"
+  if counts.get(sl,0)>=6:continue
+  src,tgt=record["source_id"],record["target_id"]
+  sc=nouns.get((sl,src),set());tc=nouns.get((tl,tgt),set())
+  if len(sc)!=1 or len(tc)!=1:continue
+  sg,surface=next(iter(sc));tg,target=next(iter(tc))
+  if len(readings[sl,surface])!=1:continue
+  article=lambda lang,gender:("La" if gender=="f" else "El") if lang=="es" else ("A" if gender=="f" else "O")
+  # The invariant adjective important exercises target noun identity
+  # and gender transfer without depending on a frozen sentence.
+  source=article(sl,sg)+" "+surface+(" es importante." if sl=="es" else " é importante.")
+  expected=article(tl,tg)+" "+target+(" es importante." if tl=="es" else " é importante.")
+  cases.append((sl,tl,source,expected));counts[sl]=counts.get(sl,0)+1
+ print("LEXICAL_ALIAS_REGRESSION_RECORDS",len(records),counts)
 # Every frame-scoped nominal has an independently witnessed predicate.
 # Verify the restricted reading cannot leak into an existential, and
 # use unique attested feature cells for positive bidirectional cases.
