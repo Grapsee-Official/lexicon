@@ -2760,6 +2760,131 @@ def main():
   if not existing:evidence.append(ev)
   human_role_records.append(ev);human_role_counts[sl+("/certified_existing" if existing else "/new_map")]+=1
  morph_stats["qualified_human_role_alignment"]={"admitted":dict(human_role_counts),"withheld":dict(human_role_withheld)}
+ # Cross-lingual exact-sense argument witnesses. The two training
+ # corpora need not use the same dictionary synonym. An independently
+ # witnessed argument can license a mapped noun only when all three
+ # noun inventories are exactly equal (not merely a shared synset).
+ # No hypernym extrapolation, broad class matching or frequency ranking.
+ sense_slot_nouns={l:collections.defaultdict(list) for l in ("es","pt-BR")}
+ active_rows={(r[0],r[1]):r for r in kept}
+ role_evidence={(ev["source_language"],ev["source_id"]):ev for ev in evidence if "source_lemma" in ev and "target_lemma" in ev}
+ safe_slots={"artifact","food","plant","object","location","act","attribute","cognition","communication","event","feeling","motive","phenomenon","process","quantity","relation","shape","state","substance","time"}
+ for sl,ns,tl,nt,sp,tp,_ in kept:
+  if sp!="noun" or tp!="noun" or any(x in ns or x in nt for x in ("_wnctx_","_wnobjctx_","_wnanimal_","_wnhuman_")):continue
+  ev=role_evidence.get((sl,ns))
+  if not ev:continue
+  ss=frozenset(wn_data[sl].get((ev["source_lemma"],"n"),set()))
+  ts=frozenset(wn_data[tl].get((ev["target_lemma"],"n"),set()))
+  if not ss or ss!=ts:continue
+  classes={noun_classes.get(s) for s in ss}
+  if not classes or not classes<=safe_slots:continue
+  sense_slot_nouns[sl][ss].append((ns,nt))
+ def sense_witnesses(lang,verb,role,pos):
+  out=collections.defaultdict(list)
+  nouns=ud_objects[lang][verb] if role=="obj" else ud_subjects[lang][verb,pos]
+  for noun in sorted(nouns):
+   ss=frozenset(wn_data[lang].get((noun,"n"),set()))
+   if not ss or not {noun_classes.get(s) for s in ss}<=safe_slots:continue
+   sources=ud_object_sources[lang,verb,noun] if role=="obj" else ud_subject_sources[lang,verb,pos,noun]
+   if sources:out[ss].append({"lemma":noun,"sources":sorted(sources)})
+  return out
+ def exact_slot_pairs(sl,tl,verb,target,role,pos):
+  left=sense_witnesses(sl,verb,role,pos);right=sense_witnesses(tl,target,role,pos)
+  slots=[]
+  for ss in sorted(left.keys()&right.keys(),key=lambda v:tuple(sorted(v))):
+   for ns,nt in sorted(set(sense_slot_nouns[sl].get(ss,[]))):
+    slots.append({"source_id":ns,"target_id":nt,"shared_synsets":sorted(ss),
+      "source_witnesses":left[ss],"target_witnesses":right[ss]})
+  return slots
+ # Existing exact-sense predicate mappings may gain independently
+ # witnessed object slots, but contextual or curated predicates are
+ # not expanded. Preserve all earlier slots and selection contracts.
+ slot_records=[];slot_counts=collections.Counter();updated=[]
+ for row in kept:
+  sl,src,tl,tgt,sp,tp,objects=row
+  ev=role_evidence.get((sl,src))
+  if sp==tp=="vt" and src[3:].startswith("framet_") and "udctx_" not in src and ev:
+   verb,target=ev["source_lemma"],ev["target_lemma"]
+   ss=wn_data[sl].get((verb,"v"),set());ts=wn_data[tl].get((target,"v"),set())
+   if ss and ss==ts and ss<=possible_vt:
+    slots=exact_slot_pairs(sl,tl,verb,target,"obj","vt")
+    prior=set(objects.split(",")) if objects!="-" else set()
+    additions={q["source_id"][3:] for q in slots}-prior
+    if additions:
+     row=(sl,src,tl,tgt,sp,tp,",".join(sorted(prior|additions)))
+     slot_records.append({"direction":sl,"source_verb":verb,"target_verb":target,"source_id":src,
+       "target_id":tgt,"role":"obj","scope":"existing exact predicate; added exact-sense witnessed slots",
+       "slots":[q for q in slots if q["source_id"][3:] in additions]})
+     slot_counts[sl+"/expanded_object_slots"]+=len(additions)
+  updated.append(row)
+ kept=updated
+ # Recover missing predicate identities with complete equivalent
+ # verb senses, positive independent valency, exact-sense object slots
+ # and independently attested compatible finite cells. Existing
+ # target identities are not duplicated or overwritten.
+ slot_verb_forms={l:collections.defaultdict(dict) for l in ("es","pt-BR")}
+ slot_verb_index={l:collections.defaultdict(set) for l in slot_verb_forms}
+ occupied_verb_lemmas={l:set() for l in slot_verb_forms}
+ for (l,ident),(lemma,pos) in specs.items():
+  if pos.startswith("v"):occupied_verb_lemmas[l].add(lemma.casefold())
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  ev=role_evidence.get((sl,src))
+  if sp.startswith("v") and ev:
+   occupied_verb_lemmas[sl].add(ev["source_lemma"].casefold())
+   occupied_verb_lemmas[tl].add(ev["target_lemma"].casefold())
+ for l in slot_verb_forms:
+  for (lemma,person,number,tense),values in verb_forms[l].items():
+   ss=frozenset(wn_data[l].get((lemma,"v"),set()))
+   if lemma in occupied_verb_lemmas[l] or lemma not in ud_objects[l] or not ss or not ss<=possible_vt:continue
+   slot_verb_forms[l][lemma][person,number,tense]=values
+   slot_verb_index[l][ss].add(lemma)
+ slot_choices={};slot_withheld=collections.Counter()
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for lemma,forms in sorted(slot_verb_forms[sl].items()):
+   ss=frozenset(wn_data[sl][lemma,"v"])
+   candidates={}
+   for target in sorted(slot_verb_index[tl].get(ss,set())):
+    other=slot_verb_forms[tl][target]
+    # Require at least one common usable finite feature tuple, not
+    # an unrelated complete paradigm or an infinitive alone.
+    if not any(len(forms[k])==len(other[k])==1 and k[2] in {"present","past","imperfect","future","conditional"} for k in forms.keys()&other.keys()):continue
+    slots=exact_slot_pairs(sl,tl,lemma,target,"obj","vt")
+    if slots:candidates[target]=slots
+   target,corroborated=corroborated_target(sorted(candidates),corroboration(sl,lemma,"v"))
+   if target is None:
+    slot_withheld[sl+("/ambiguous_targets" if candidates else "/no_exact_slot")]+=1;continue
+   slot_choices[sl,lemma]=(tl,target,candidates[target],ss,corroborated)
+ # A target-side identity must remain unique even when the opposite
+ # direction is unavailable. Reject conflicting lemma-level choices.
+ incoming_lemmas=collections.defaultdict(set)
+ for (sl,lemma),(tl,target,slots,ss,corroborated) in slot_choices.items():
+  incoming_lemmas[tl,target].add(lemma)
+ for (sl,lemma),(tl,target,slots,ss,corroborated) in sorted(slot_choices.items()):
+  if len(incoming_lemmas[tl,target])!=1 or (tl,target) in slot_choices and slot_choices[tl,target][1]!=lemma:
+   slot_withheld[sl+"/competing_target_identity"]+=1;continue
+  pair=(lemma,target) if sl=="es" else (target,lemma)
+  def slot_id(lang):
+   return ("es_" if lang=="es" else "pt_")+"framet_synslot_"+digest("|".join(pair).encode())[:20]
+  src,tgt=slot_id(sl),slot_id(tl)
+  for lang,lex,ident in ((sl,lemma,src),(tl,target,tgt)):
+   for (person,number,tense),values in sorted(slot_verb_forms[lang][lex].items()):
+    for surface in sorted(values):
+     origin="PortiLexicon-UD_exact_sense_slot" if lang=="pt-BR" else "UniMorph_historical_exact_sense_slot" if (lex,person,number,tense) in historical_cells else "UniMorph_exact_sense_slot"
+     add(lang,ident,"vt",person,number,"-",tense,surface,origin)
+   add(lang,ident,"vt","-","-","-","infinitive",lex,"WordNet_attested_infinitive_lemma")
+  objects=",".join(sorted({q["source_id"][3:] for q in slots}))
+  row=(sl,src,tl,tgt,"vt","vt",objects)
+  kept.append(row);mapping_by_id[sl,src]=row
+  ev={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,
+      "shared_synsets":sorted(ss),"target_documented_synsets":sorted(ss),
+      "evidence":"exact complete verb senses and generic frame 8; independent bilingual exact-sense object witnesses; UNREVIEWED"}
+  if corroborated:ev["direct_corroboration"]=corroboration(sl,lemma,"v")
+  evidence.append(ev);predicate_evidence[sl,src]=ev
+  slot_records.append({"direction":sl,"source_verb":lemma,"target_verb":target,"source_id":src,
+     "target_id":tgt,"role":"obj","scope":"new exact-sense predicate and independently witnessed object slots","slots":slots})
+  slot_counts[sl+"/new_predicates"]+=1
+  slot_counts[sl+"/new_predicate_slots"]+=len(slots)
+ morph_stats["exact_sense_argument_alignment"]={"admitted":dict(slot_counts),"withheld":dict(slot_withheld)}
  # Predicate-scoped adverb inventory: independent postverbal advmod
  # witnesses in the two languages, exact complete WordNet adverb
  # inventories and the existing directional predicate transfer. No
@@ -2866,6 +2991,24 @@ def main():
        "source_corpora":sorted(ud_subject_sources[sl,verb,sp,noun]),
        "target_corpora":sorted(ud_subject_sources[tl,target,tp,noun_target]),
        "quality":"UNREVIEWED","scope":"explicit nominal subject, same independently observed finite valency"})
+ # Reuse semantic identity rather than requiring the same surface
+ # synonym on both sides of a corpus observation. Complete source
+ # and target verb senses and equivalent noun senses are mandatory.
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  if sp not in ("vi","vt") or sp!=tp or not src[3:].startswith(("framev_","framet_")) or "udctx_" in src:continue
+  ev=by_id.get((sl,src))
+  if not ev:continue
+  verb,target=ev["source_lemma"],ev["target_lemma"]
+  ss=wn_data[sl].get((verb,"v"),set());ts=wn_data[tl].get((target,"v"),set())
+  if not ss or ss!=ts or not ss<=(possible_iv if sp=="vi" else possible_vt):continue
+  for q in exact_slot_pairs(sl,tl,verb,target,"subj",sp):
+   row=(sl,src,q["source_id"],tgt,q["target_id"])
+   if row in subject_rows:continue
+   subject_rows.add(row)
+   subject_evidence.append({"row":list(row),"source_verb":verb,"target_verb":target,
+      "exact_sense_slot":q,"quality":"UNREVIEWED","scope":"explicit equivalent nominal subject, independently observed same finite valency"})
+   slot_counts[sl+"/new_subject_slots"]+=1
+ morph_stats["exact_sense_argument_alignment"]["admitted"]=dict(slot_counts)
  morph_stats["independent_nominal_subject_frames"]=dict(collections.Counter(r[0]+"/"+mapped[r[0],r[1]][4] for r in subject_rows))
  # Verify every mapping again after expansion, uniqueness and shape.
  seen_maps=set();available={(r[0],r[1],r[2]) for r in formset}
@@ -2971,6 +3114,7 @@ def main():
  write("cross-dictionary-evidence.json",json.dumps(cross_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("qualified-human-roles.tsv","".join("\t".join(r)+"\n" for r in sorted(human_role_rows)))
  write("qualified-human-role-evidence.json",json.dumps(human_role_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("exact-sense-argument-evidence.json",json.dumps(slot_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("argument-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_policy)))
  common_gender=[]
  for sl,src,tl,tgt,sp,tp,_ in kept:
