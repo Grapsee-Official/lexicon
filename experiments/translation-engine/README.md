@@ -148,3 +148,7 @@ The second verb alignment pass retains a complete documented sense set rather th
 ### Governed arguments and verbal operators
 
 Direction-specific verb entries record the selected preposition on both sides and the permitted nominal arguments. The parser distinguishes topic, interlocutor, and other selected complements even when they share a finite verb. Generation realizes the target preposition and fuses the article when required by the target noun. The compiler packages finite obligation, cessation, recent-past, and continuation constructions from the pinned morphological sources. Each construction admits only the corresponding infinitive or gerund and retains the embedded predicate's argument requirements.
+
+### Relative clauses with a subject gap
+
+A definite human noun phrase can supply the grammatical subject of a restrictive or comma-delimited relative clause. Both the relative clause and the main clause must resolve independently with the shared subject's agreement. The runtime preserves the relative clause and its punctuation in the target. Multiple complete splits or a competing finite-complement interpretation cause abstention.

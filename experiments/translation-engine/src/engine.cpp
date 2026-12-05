@@ -148,6 +148,11 @@ bool infinitival_control(const std::string& auxiliary){
 std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
+ if(c.subject_relative){
+  const auto& r=*c.subject_relative;
+  j+=",\"subject_relative\":{\"nonrestrictive\":"+std::string(r.nonrestrictive?"true":"false")+
+     ",\"clause\":"+extended_json(r.clause,r.predicate_pos)+"}";
+ }
  return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
@@ -170,7 +175,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> subjunctive_matrix,imperative_homographs;
  std::set<std::pair<Language,std::string>> common_gender_nouns;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -292,6 +297,14 @@ struct Engine::Impl {
      while(std::getline(in,x,',')){if(!valid.count(x)||!vals.insert(x).second)throw std::runtime_error("invalid_argument_class_value");}
      if(vals.empty()||!argument_classes.emplace(key,std::move(vals)).second)throw std::runtime_error("duplicate_class_frame");
     });
+   }
+   if(std::filesystem::exists(root/"subject-relative.tsv")){
+    std::size_t count=0;read_rows(root/"subject-relative.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="overt_subject_relative_gap"||r[1]!="1"||++count!=1)
+      throw std::runtime_error("invalid_subject_relative_contract");
+    });
+    if(count!=1||!complement_support)throw std::runtime_error("incomplete_subject_relative_contract");
+    subject_relative_support=true;
    }
    if(std::filesystem::exists(root/"clause-composition.tsv")){
     std::size_t count=0;read_rows(root/"clause-composition.tsv",[&](const auto& r){
@@ -1192,7 +1205,19 @@ struct Engine::Impl {
    }
    return words;
   }
-  if(c.nominal_subject){words=realize_np(sl,tl,c.subject_np,false,&sf);sf.person=Person::Third;if(c.shared_subject)words.clear();}
+  if(c.nominal_subject){
+   words=realize_np(sl,tl,c.subject_np,false,&sf);sf.person=Person::Third;
+   if(c.shared_subject)words.clear();
+   if(c.subject_relative){
+    const auto& rel=*c.subject_relative;
+    if(c.shared_subject||!rel.clause.shared_subject)abstain("relative_subject_integrity");
+    if(rel.nonrestrictive)words.push_back(",");
+    words.push_back(one(tl,"that",Pos::Conjunction,{}).surface);
+    auto modifier=generate_research(sl,tl,rel.clause,rel.predicate_pos);
+    words.insert(words.end(),modifier.begin(),modifier.end());
+    if(rel.nonrestrictive)words.push_back(",");
+   }
+  }
   else if(c.subject=="implicit3"){
    if(!c.implicit_subject||sf.person!=Person::Third)abstain("implicit_subject_integrity");
    // Preserve an unexpressed third-person referent rather than
@@ -1500,6 +1525,43 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     return impl_->future_temporal_support&&link=="when_temporal"&&main.verb_features.tense==Tense::Future&&main.modality.empty()
      ?future_temporal_mood(sl):Tense::None;
    };
+   if(impl_->subject_relative_support&&punct!="?"&&joins.size()==1&&joins[0].second=="that"){
+    auto boundary=joins[0].first;
+    bool nonrestrictive=boundary>begin&&ts[boundary-1].surface==",";
+    auto head_end=boundary-(nonrestrictive?1:0);
+    auto heads=impl_->nominal(sl,ts,begin,head_end,budget,false,&r.rejected_branches);
+    std::map<std::string,std::pair<Clause,Pos>> relatives;
+    for(const auto& head:heads){
+     if(head.end!=head_end||head.np.determiner!="def"||head.np.coordinate||
+        !impl_->human_object(sl,head.np.noun))continue;
+     Clause antecedent;antecedent.nominal_subject=true;antecedent.subject_np=head.np;
+     antecedent.subject_features=head.np.source_features;antecedent.subject_features.person=Person::Third;
+     for(auto split=boundary+2;split<end;++split){
+      if((ts[split].surface==",")!=nonrestrictive)continue;
+      auto main_start=split+(nonrestrictive?1:0);
+      if(main_start==end)continue;
+      auto relative=impl_->parse_research(sl,ts,boundary+1,split,budget,false,
+                                         &r.rejected_branches,false,Tense::None,&antecedent);
+      if(relative.empty())continue;
+      auto main=impl_->parse_research(sl,ts,main_start,end,budget,false,
+                                     &r.rejected_branches,false,Tense::None,&antecedent);
+      if(main.empty())continue;
+      if(relative.size()!=1||main.size()!=1)abstain("unresolved_subject_relative");
+      auto relative_parse=relative.begin()->second;
+      auto clause=main.begin()->second;
+      clause.first.shared_subject=false;
+      clause.first.subject_relative=std::make_shared<const SubjectRelative>(
+       SubjectRelative{std::move(relative_parse.first),relative_parse.second,nonrestrictive});
+      relatives.emplace(extended_json(clause.first,clause.second),std::move(clause));
+     }
+    }
+    if(!relatives.empty()){
+     if(relatives.size()!=1||(!nonrestrictive&&!impl_->parse_research(
+       sl,ts,begin,boundary,budget,false,&r.rejected_branches,true).empty()))
+      abstain("unresolved_subject_relative");
+     clauses.push_back(std::move(relatives.begin()->second));r.parse_count+=2;handled=true;
+    }
+   }
    if(impl_->clause_composition_support&&punct!="?"&&joins.empty()){
     auto leads=impl_->analyze(sl,ts,begin,end,Pos::Conjunction,budget);
     std::vector<std::pair<std::string,std::size_t>> links;

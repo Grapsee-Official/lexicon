@@ -709,6 +709,16 @@ cases.extend([
  ("pt-BR","es","Ela continua ler o livro.",None),
  ("es","pt-BR","Ella tiene que confiar en la profesora.","Ela tem que confiar na professora."),
  ("pt-BR","es","Ela tem que confiar na professora.","Ella tiene que confiar en la profesora."),
+ ("es","pt-BR","La estudiante que lee el libro trabaja.","A estudante que lê o livro trabalha."),
+ ("pt-BR","es","A estudante que lê o livro trabalha.","La estudiante que lee el libro trabaja."),
+ ("es","pt-BR","Las artistas que leen los libros trabajan.","As artistas que leem os livros trabalham."),
+ ("pt-BR","es","As artistas que leem os livros trabalham.","Las artistas que leen los libros trabajan."),
+ ("es","pt-BR","La periodista, que lee el libro, trabaja.","A jornalista, que lê o livro, trabalha."),
+ ("pt-BR","es","A jornalista, que lê o livro, trabalha.","La periodista, que lee el libro, trabaja."),
+ ("es","pt-BR","Las artistas que lee el libro trabajan.",None),
+ ("pt-BR","es","A estudante que ela lê o livro trabalha.",None),
+ ("es","pt-BR","La periodista, que lee el libro trabaja.",None),
+ ("pt-BR","es","O livro que a jornalista lê abre.",None),
 ])
 if (a.pack/"dbnary-direct-evidence.json").exists():
  cases.extend([
