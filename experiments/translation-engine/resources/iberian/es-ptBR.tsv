@@ -23,10 +23,10 @@ es_laugh	pt_laugh	reír	rir	vi	vi	-	laugh
 es_cry	pt_cry	llorar	chorar	vi	vi	-	cry
 es_smile	pt_smile	sonreír	sorrir	vi	vi	-	smile
 es_study	pt_study	estudiar	estudar	vi	vi	-	study intransitive
-es_see	pt_see	ver	ver	vt	vt	book,car,house,door,window,flower,person,friend,child,dog,cat,train,film,city,teacher,tree	visual perception
+es_see	pt_see	ver	ver	vt	vt	book,car,house,door,window,flower,person,friend,child,dog,cat,train,film,city,teacher,tree,student,artist,journalist,dentist,athlete,specialist,analyst,patient,shareholder	visual perception
 es_hear	pt_hear	oír	ouvir	vt	vt	music,voice,noise,song	auditory perception
 es_listen	pt_listen	escuchar	escutar	vt	vt	music,voice,noise,song	intentional listening
-es_find	pt_find	encontrar	encontrar	vt	vt	book,key,phone,document,friend,person,dog,cat,house,car,letter,shoe	find concrete entity
+es_find	pt_find	encontrar	encontrar	vt	vt	book,key,phone,document,friend,person,dog,cat,house,car,letter,shoe,student,artist,journalist,dentist,athlete,specialist,analyst,patient,shareholder	find concrete entity
 es_lose	pt_lose	perder	perder	vt	vt	book,key,phone,document,letter,shoe,money	lose possession
 es_bring	pt_bring	traer	trazer	vt	vt	book,key,phone,document,bag,box,letter,food,water,coffee,bread	bring physical thing
 es_wash	pt_wash	lavar	lavar	vt	vt	car,shirt,shoe,apple,fruit,hand	wash physical thing
@@ -157,7 +157,7 @@ es_wait_obj	pt_wait_obj	esperar	esperar	vt	vt	train,answer,letter,message	wait f
 es_love	pt_love	amar	amar	vt	vt	person,friend,mother,father,child,city,country,music	love
 es_hate	pt_hate	odiar	odiar	vt	vt	person,friend,music,noise	hate
 es_call	pt_call	llamar	chamar	vt	vt	person,friend,mother,father,child,teacher	call person
-es_assist	pt_assist	ayudar	ajudar	vt	vt	person,friend,mother,father,child,teacher	help person
+es_assist	pt_assist	ayudar	ajudar	vt	vt	person,friend,mother,father,child,teacher,student,artist,journalist,dentist,athlete,specialist,analyst,patient,shareholder	help person
 es_know_person	pt_know_person	conocer	conhecer	vt	vt	person,friend,mother,father,child,teacher,city,country	be acquainted with person or place
 es_know_answer	pt_know_answer	saber	saber	vt	vt	answer,name,address	know information
 es_name	pt_name	nombre	nome	noun	noun	-	nominal sense candidate; shared WordNet evidence required
@@ -293,3 +293,12 @@ es_approve	pt_approve	aprobar	aprovar	vt	vt	proposal,plan,project,report,agreeme
 es_reject	pt_reject	rechazar	rejeitar	vt	vt	proposal,plan,project,agreement	reject a proposed plan or agreement
 es_maintain	pt_maintain	mantener	manter	vt	vt	contact,agreement,contract	maintain specified relationship or agreement
 es_win	pt_win	ganar	ganhar	vt	vt	election,match,prize	win a competition or prize
+es_student	pt_student	estudiante	estudante	noun	noun	-	human role with common gender and shared WordNet evidence
+es_artist	pt_artist	artista	artista	noun	noun	-	human role with common gender and shared WordNet evidence
+es_journalist	pt_journalist	periodista	jornalista	noun	noun	-	human role with common gender and shared WordNet evidence
+es_dentist	pt_dentist	dentista	dentista	noun	noun	-	human role with common gender and shared WordNet evidence
+es_athlete	pt_athlete	atleta	atleta	noun	noun	-	human role with common gender and shared WordNet evidence
+es_specialist	pt_specialist	especialista	especialista	noun	noun	-	human role with common gender and shared WordNet evidence
+es_analyst	pt_analyst	analista	analista	noun	noun	-	human role with common gender and shared WordNet evidence
+es_patient	pt_patient	paciente	paciente	noun	noun	-	human role with common gender and shared WordNet evidence
+es_shareholder	pt_shareholder	accionista	acionista	noun	noun	-	human role with common gender and shared WordNet evidence

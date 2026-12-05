@@ -664,6 +664,23 @@ cases=[
 ("es","pt-BR","Cuando ella lee el libro, él escribirá una carta.",None),
 ("pt-BR","es","Quando ela lê o livro, ele escreverá uma carta.",None),
 ("pt-BR","es","Ela ler o livro.",None),
+("es","pt-BR","La estudiante lee el libro.","A estudante lê o livro."),
+("pt-BR","es","A estudante lê o livro.","La estudiante lee el libro."),
+("es","pt-BR","El estudiante lee el libro.","O estudante lê o livro."),
+("pt-BR","es","O estudante lê o livro.","El estudiante lee el libro."),
+("es","pt-BR","Las artistas compran los libros.","As artistas compram os livros."),
+("pt-BR","es","As artistas compram os livros.","Las artistas compran los libros."),
+("es","pt-BR","Ella ve a la periodista.","Ela vê a jornalista."),
+("pt-BR","es","Ela vê a jornalista.","Ella ve a la periodista."),
+("es","pt-BR","Ella ve la periodista.",None),
+("pt-BR","es","Ela vê uma jornalista.",None),
+("es","pt-BR","La estudiante compra el libro nuevo.","A estudante compra o livro novo."),
+("es","pt-BR","Ella lee el libro de él.","Ela lê o livro dele."),
+("pt-BR","es","Ela lê o livro dele.","Ella lee el libro de él."),
+("es","pt-BR","Él encuentra las llaves de ellas.","Ele encontra as chaves delas."),
+("pt-BR","es","Ele encontra as chaves delas.","Él encuentra las llaves de ellas."),
+("es","pt-BR","Ella lee mi libro de él.",None),
+("pt-BR","es","Ela lê o livro de ela.",None),
 ]
 if (a.pack/"dbnary-direct-evidence.json").exists():
  cases.extend([

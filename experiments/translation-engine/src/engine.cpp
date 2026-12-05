@@ -145,7 +145,7 @@ struct VerbMatch {
 bool infinitival_control(const std::string& auxiliary){
  return auxiliary=="desire"||auxiliary=="ability"||auxiliary=="prospective";
 }
-std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+"}";}
+std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
  return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
@@ -168,6 +168,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,Transfer> transfers;
  std::map<std::pair<Language,std::string>,std::string> copular,noun_classes;
  std::set<std::pair<Language,std::string>> subjunctive_matrix,imperative_homographs;
+ std::set<std::pair<Language,std::string>> common_gender_nouns;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false;
  std::vector<Form> forms;
@@ -240,6 +241,20 @@ struct Engine::Impl {
      ++count;
     });
     if(!count||manifest[l==Language::Spanish?"es_mapping_count":"pt_mapping_count"]!=std::to_string(count))throw std::runtime_error("mapping_count_mismatch");
+   }
+   if(std::filesystem::exists(root/"common-gender-nouns.tsv")){
+    read_rows(root/"common-gender-nouns.tsv",[&](const auto& r){
+     if(r.size()!=2)throw std::runtime_error("invalid_common_gender_noun");
+     auto l=language(r[0]);auto m=mapping(l,r[1]);
+     auto tl=l==Language::Spanish?Language::BrazilianPortuguese:Language::Spanish;
+     if(!m||m->source_pos!=Pos::Noun||m->target_pos!=Pos::Noun||
+        !common_gender_nouns.emplace(l,r[1]).second)throw std::runtime_error("invalid_common_gender_mapping");
+     for(auto g:{Gender::Masculine,Gender::Feminine})for(auto n:{Number::Singular,Number::Plural}){
+      Features f;f.gender=g;f.number=n;
+      if(realize(l,r[1],Pos::Noun,f).empty()||realize(tl,m->target,Pos::Noun,f).empty())
+       throw std::runtime_error("incomplete_common_gender_mapping");
+     }
+    });
    }
    bool nc=std::filesystem::exists(root/"noun-classes.tsv"),ac=std::filesystem::exists(root/"argument-classes.tsv");
    if(nc!=ac)throw std::runtime_error("incomplete_argument_class_resources");
@@ -363,7 +378,8 @@ struct Engine::Impl {
  bool human_object(Language l,const std::string& noun) const{
   static const std::set<std::string> human={"person","friend","friend_f","child","girl","boy","teacher","teacher_f","doctor","doctor_f","student","mother","father","sister","brother","baby","man","woman"};
   auto n=noun_classes.find({l,noun});
-  return human.count(concept(noun))||(n!=noun_classes.end()&&n->second=="person");
+  return human.count(concept(noun))||common_gender_nouns.count({l,noun})||
+   (n!=noun_classes.end()&&n->second=="person");
  }
  bool personal_a(Language l,const std::string& verb,const std::string& noun) const{
   static const std::set<std::string> frames={"see","hear","find","search","visit","love","hate","call","assist","know_person"};
@@ -421,6 +437,9 @@ struct Engine::Impl {
     if(!possessions.count(concept(head.np.noun))||head.np.determiner.empty())continue;
     for(auto pr:analyze(l,ts,head.end,end,Pos::Preposition,budget)){
      auto k=pr.form->sense;
+     if(k.rfind("possessor_",0)==0&&(head.np.determiner=="def"||head.np.determiner=="indef")){
+      auto n=head.np;n.pronoun_possessor=k;out.push_back({std::move(n),pr.end});continue;
+     }
      // 'genitive' is the resource capability marker, not a lexical reading.
      if(k!="de"&&k!="de_m"&&k!="de_f"&&k!="de_mp"&&k!="de_fp")continue;
      std::vector<NPMatch> owners;
@@ -1057,6 +1076,7 @@ struct Engine::Impl {
   if(extended&&concept(nounmap.target).rfind("wn_",0)==0&&human_object(tl,nounmap.target))
    abstain("unqualified_human_role_mapping");
   Features nf;nf.number=np.source_features.number;
+  if(common_gender_nouns.count({sl,np.noun}))nf.gender=np.source_features.gender;
   auto& noun=one(tl,nounmap.target,nounmap.target_pos,nf);
   // Identical target noun surfaces can still require different articles
   // or adjective agreement. Do not use the first such gender reading.
@@ -1103,6 +1123,7 @@ struct Engine::Impl {
    auto poss=realize_np(sl,tl,*np.possessor,false,nullptr,false,false,"origin");
    out.insert(out.end(),poss.begin(),poss.end());
   }
+  if(!np.pronoun_possessor.empty())out.push_back(one(tl,np.pronoun_possessor,Pos::Preposition,{}).surface);
   if(np.coordinate){
    if(prep||location||personal||!path_role.empty())abstain("unsupported_coordinated_prepositional_phrase");
    Features rhs;auto other=realize_np(sl,tl,*np.coordinate,false,&rhs);

@@ -649,11 +649,13 @@ def main():
     for surface in sorted(surfaces):add(l,i,pos,p,n,"-",t,surface,"PortiLexicon-UD_finite" if l=="pt-BR" else "authored_regular_finite_paradigm" if l=="es" and (lem,p,n,t) in derived_cells else "UniMorph_historical" if l=="es" and (lem,p,n,t) in historical_cells else "UniMorph")
   elif pos=="noun":
    r=nominals[concept];base,g,plural=r[1:4] if l=="es" else r[4:7]
-   for n,surface in (("sg",base),("pl",plural)):
-    attested=surface in nom_forms[l].get((lemma.casefold(),pos,g,n),set())
-    brazil=l=="pt-BR" and surface in pt_nom.get((lemma.casefold(),pos,g,n),set())
-    # Explicit original authored nominal paradigm, not falsely labeled as imported.
-    add(l,i,pos,"-",n,g,"-",surface,"PortiLexicon-UD" if brazil else "UniMorph" if attested else "authored_nominal_form")
+   if g=="mf":assert r[2]==r[5]=="mf","unpaired common-gender paradigm"
+   for gender in g:
+    for n,surface in (("sg",base),("pl",plural)):
+     attested=surface in nom_forms[l].get((lemma.casefold(),pos,gender,n),set())
+     brazil=l=="pt-BR" and surface in pt_nom.get((lemma.casefold(),pos,gender,n),set())
+     origin="PortiLexicon-UD" if brazil else "UniMorph" if attested else "authored_nominal_form"
+     add(l,i,pos,"-",n,gender,"-",surface,origin)
   elif pos=="adj":
    r=adjectives[concept];surfaces=r[1:5] if l=="es" else r[5:9]
    for j,surface in enumerate(surfaces):
@@ -712,6 +714,9 @@ def main():
   if l=="es":grammar(l,"refl_2","clitic","-","-","-","te")
   grammar(l,"object_you","clitic","-","-","-","te")
   for i,v in zip(("de","in","to","to_m","de_m"),preps):grammar(l,i,"prep","-","-","-",v)
+  owners=("de él","de ella","de ellos","de ellas") if l=="es" else ("dele","dela","deles","delas")
+  for owner,surface in zip(("possessor_he","possessor_she","possessor_they_m","possessor_they_f"),owners):
+   grammar(l,owner,"prep","-","-","-",surface)
   for i,v in zip(("because","and"),conj):grammar(l,i,"conj","-","-","-",v)
   grammar(l,"or","conj","-","-","-","o" if l=="es" else "ou")
   if l=="es":grammar(l,"or_u","conj","-","-","-","u")
@@ -1810,6 +1815,15 @@ def main():
  write("form-provenance.tsv","".join("\t".join((*r,form_origins[r]))+"\n" for r in sorted(formset)))
  write("noun-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_rows)))
  write("argument-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_policy)))
+ common_gender=[]
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  source_record=nominals.get(src[3:])
+  if sp!="noun" or not source_record or source_record[2]!="mf":continue
+  target_record=nominals.get(tgt[3:])
+  assert tp=="noun" and target_record and target_record[5]=="mf"
+  common_gender.append((sl,src))
+ write("common-gender-nouns.tsv","".join("\t".join(r)+"\n" for r in sorted(common_gender)))
+ morph_stats["common_gender_directional_nouns"]=dict(collections.Counter(row[0] for row in common_gender))
  (a.out/"princeton-wordnet-LICENSE.txt").write_bytes(wordnet_license)
  for l,name in (("es","es-ptBR"),("pt-BR","ptBR-es")):
   write(name+".tsv","".join("\t".join(r)+"\n" for r in sorted(kept) if r[0]==l))
