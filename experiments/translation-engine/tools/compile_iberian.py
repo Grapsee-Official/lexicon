@@ -712,6 +712,9 @@ def main():
   grammar(l,"object_you","clitic","-","-","-","te")
   for i,v in zip(("de","in","to","to_m","de_m"),preps):grammar(l,i,"prep","-","-","-",v)
   for i,v in zip(("because","and"),conj):grammar(l,i,"conj","-","-","-",v)
+  grammar(l,"or","conj","-","-","-","o" if l=="es" else "ou")
+  if l=="es":grammar(l,"or_u","conj","-","-","-","u")
+  grammar(l,"during","prep","-","-","-","durante")
   # Clause complementizer: matrix valency is a distinct vcl frame.
   grammar(l,"that","conj","-","-","-","que")
   grammar(l,"but","conj","-","-","-","pero" if l=="es" else "mas")

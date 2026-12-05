@@ -269,3 +269,27 @@ es_complaint_report	pt_complaint_report	denuncia	denúncia	noun	noun	-	curated d
 es_autonomy	pt_autonomy	autonomía	autonomia	noun	noun	-	curated directional noun; shared WordNet sense required
 es_duration	pt_duration	duración	duração	noun	noun	-	curated directional noun; shared WordNet sense required
 es_importance	pt_importance	importancia	importância	noun	noun	-	curated directional noun; shared WordNet sense required
+es_year	pt_year	año	ano	noun	noun	-	curated nominal candidate with required common synset
+es_month	pt_month	mes	mês	noun	noun	-	curated nominal candidate with required common synset
+es_week	pt_week	semana	semana	noun	noun	-	curated nominal candidate with required common synset
+es_day	pt_day	día	dia	noun	noun	-	curated nominal candidate with required common synset
+es_hour	pt_hour	hora	hora	noun	noun	-	curated nominal candidate with required common synset
+es_minute	pt_minute	minuto	minuto	noun	noun	-	curated nominal candidate with required common synset
+es_winter	pt_winter	invierno	inverno	noun	noun	-	curated nominal candidate with required common synset
+es_summer	pt_summer	verano	verão	noun	noun	-	curated nominal candidate with required common synset
+es_spring	pt_spring	primavera	primavera	noun	noun	-	curated nominal candidate with required common synset
+es_autumn	pt_autumn	otoño	outono	noun	noun	-	curated nominal candidate with required common synset
+es_report	pt_report	informe	relatório	noun	noun	-	curated nominal candidate with required common synset
+es_proposal	pt_proposal	propuesta	proposta	noun	noun	-	curated nominal candidate with required common synset
+es_project	pt_project	proyecto	projeto	noun	noun	-	curated nominal candidate with required common synset
+es_agreement	pt_agreement	acuerdo	acordo	noun	noun	-	curated nominal candidate with required common synset
+es_contact	pt_contact	contacto	contato	noun	noun	-	curated nominal candidate with required common synset
+es_election	pt_election	elección	eleição	noun	noun	-	curated nominal candidate with required common synset
+es_prize	pt_prize	premio	prêmio	noun	noun	-	curated nominal candidate with required common synset
+es_match	pt_match	partido	partida	noun	noun	-	curated nominal candidate with required common synset
+es_publish	pt_publish	publicar	publicar	vt	vt	book,newspaper,article,report,magazine,text	publish written material
+es_submit	pt_submit	presentar	apresentar	vt	vt	proposal,report,plan,project,document	present a document or proposal
+es_approve	pt_approve	aprobar	aprovar	vt	vt	proposal,plan,project,report,agreement	approve a plan, document or agreement
+es_reject	pt_reject	rechazar	rejeitar	vt	vt	proposal,plan,project,agreement	reject a proposed plan or agreement
+es_maintain	pt_maintain	mantener	manter	vt	vt	contact,agreement,contract	maintain specified relationship or agreement
+es_win	pt_win	ganar	ganhar	vt	vt	election,match,prize	win a competition or prize

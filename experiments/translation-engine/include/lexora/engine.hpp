@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <memory>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,6 +28,7 @@ struct Clause {
     bool has_object=false; NounPhrase object;
     bool nominal_subject=false; NounPhrase subject_np;
     std::string temporal, clitic, complement_adjective;
+    std::optional<NounPhrase> temporal_interval;
     Features complement_features;
     bool implicit_subject=false;
     bool has_location=false, fronted_location=false; NounPhrase location;

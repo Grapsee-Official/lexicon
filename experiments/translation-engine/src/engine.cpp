@@ -141,9 +141,12 @@ bool infinitival_control(const std::string& auxiliary){
 std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
+bool spanish_or_before_o(std::string_view word){
+ return word.rfind("o",0)==0||word.rfind("ó",0)==0||word.rfind("ho",0)==0||word.rfind("hó",0)==0;
+}
 bool degree(const std::string& id){return id=="degree_very"||id=="degree_too"||id=="degree_little";}
 bool frequency(const std::string& id){
  return id=="always"||id=="never"||id=="sometimes"||id=="often"||id=="rarely";
@@ -630,7 +633,21 @@ struct Engine::Impl {
     if(c.temporal.empty())for(auto adv:analyze(l,ts,stop,end,Pos::Adverb,budget))if(adv.end==end&&!degree(adv.form->sense)){
      // Postverbal nunca without negative concord is not admitted.
      if(adv.form->sense=="never"){reject("postverbal_negative_frequency");continue;}
-     c.temporal=adv.form->sense;store(c);
+     auto timed=c;timed.temporal=adv.form->sense;store(std::move(timed));
+    }
+    if(!question&&!complement_head&&c.temporal.empty()&&!c.negative&&
+       c.modality.empty()&&!c.existential&&!c.experiencer_construction&&!c.shared_subject&&
+       (pos==Pos::VerbTransitive||pos==Pos::VerbIntransitive)){
+     static const std::set<std::string> time_units={"year","month","week","day","hour","minute","winter","summer","spring","autumn"};
+     for(auto prep:analyze(l,ts,stop,end,Pos::Preposition,budget)){
+      if(prep.form->sense!="during")continue;
+      for(auto np:nominal(l,ts,prep.end,end,budget,false,diagnostics)){
+       if(np.end!=end||np.np.possessor||np.np.coordinate||!time_units.count(concept(np.np.noun)))continue;
+       const auto& det=np.np.determiner;
+       if(det!="def"&&det!="indef"&&det!="cardinal")continue;
+       auto timed=c;timed.temporal_interval=std::move(np.np);store(std::move(timed));
+      }
+     }
     }
    }
   };
@@ -1167,6 +1184,11 @@ struct Engine::Impl {
    auto path=realize_np(sl,tl,c.path_place,false,nullptr,false,false,c.path_role,concept(c.predicate)=="arrive");
    words.insert(words.end(),path.begin(),path.end());
   }
+  if(c.temporal_interval){
+   words.push_back(one(tl,"during",Pos::Preposition,{}).surface);
+   auto span=realize_np(sl,tl,*c.temporal_interval,false);
+   words.insert(words.end(),span.begin(),span.end());
+  }
   if(!c.temporal.empty()&&!frequency(c.temporal)){
    auto t=one(tl,c.temporal,Pos::Adverb,{}).surface;
    if(c.fronted_temporal&&!c.question){words.insert(words.begin(),",");words.insert(words.begin(),t);}
@@ -1311,7 +1333,12 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      if(left.empty()||right.empty())continue;
      if(!impl_->parse_research(sl,ts,begin,end,budget,punct=="?",&r.rejected_branches).empty())abstain("unresolved_clitic_or_condition");
     }
-    joins.emplace_back(i,c.form->sense);
+    auto link=c.form->sense;
+    if(sl==Language::Spanish&&(link=="or"||link=="or_u")){
+     if((link=="or_u")!=spanish_or_before_o(ts[c.end].key))abstain("invalid_disjunction_allomorph");
+     link="or";
+    }
+    joins.emplace_back(i,std::move(link));
    }
    std::vector<std::pair<Clause,Pos>> clauses;std::string connector;bool connector_comma=false;
    std::vector<bool> chain_commas;
@@ -1485,6 +1512,8 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      // This bounded construction accepts overt embedded subjects only.
      if(clauses[1].first.implicit_subject)abstain("embedded_subject_unresolved");
     }else{parse_one(begin,boundary);parse_one(joins[0].first+1,end);
+     if(connector=="or"&&(clauses[0].first.implicit_subject||clauses[1].first.implicit_subject))
+      abstain("disjoined_subject_unresolved");
      if(temporal_link(connector)){
       if(!impl_->clause_composition_support)abstain("unsupported_clause_linkage");
       check_subordinate(clauses[1].first,clauses[0].first,connector);
@@ -1537,6 +1566,8 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      // Before initial i/hi sound Spanish y changes to e; Portuguese e
      // is unchanged. Restrict to unambiguous written initial i.
      if(tl==Language::Spanish&&connector=="and"&&!w.empty()&&w[0].rfind("i",0)==0)conjunction="e";
+     if(tl==Language::Spanish&&connector=="or"&&!w.empty()&&spanish_or_before_o(u::casefold(w[0])))
+      conjunction=impl_->one(tl,"or_u",Pos::Conjunction,{}).surface;
      words.push_back(conjunction);
     }
     words.insert(words.end(),w.begin(),w.end());
