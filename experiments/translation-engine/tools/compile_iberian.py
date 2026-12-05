@@ -376,6 +376,51 @@ def ud_proper_person_spans(path,person_tags):
  collect(nodes)
  return observed
 
+def ud_nominal_expressions(path,lexemes):
+ """Extract contiguous, closed nominal subtrees of 2–4 alphabetic tokens.
+ Only an exact dictionary lemma is eligible; the corpus supplies literal
+ feature cells, never an inferred inflection or translation."""
+ result=collections.defaultdict(set)
+ def collect(nodes):
+  for start in sorted(nodes):
+   for length in range(2,5):
+    ids=set(range(start,start+length))
+    if not ids<=nodes.keys():continue
+    parts=[nodes[i] for i in sorted(ids)]
+    if parts[0][3]!="NOUN" or any(r[3] not in {"NOUN","ADJ","ADP"} for r in parts):continue
+    if not all(norm(r[1]).isalpha() and norm(r[2]).isalpha() for r in parts):continue
+    lemma=" ".join(norm(r[2]).casefold() for r in parts)
+    if lemma not in lexemes:continue
+    root=parts[0]
+    if not root[6].isdigit() or int(root[6]) in ids:continue
+    if any(not r[6].isdigit() or int(r[6]) not in ids or r[7].split(":")[0] not in {"amod","nmod","compound","fixed","case","flat"} for r in parts[1:]):continue
+    # ADP must mark an internal noun and never introduce an external
+    # complement. No coordination or article/contraction guesses.
+    if any(r[3]=="ADP" and (r[7]!="case" or nodes[int(r[6])][3]!="NOUN" or int(r[6])==start) for r in parts[1:]):continue
+    # Reject disconnected cycles and separately modified internal words.
+    connected=True
+    for row in parts[1:]:
+     seen=set();cur=int(row[0])
+     while cur!=start:
+      if cur in seen or cur not in ids or not nodes[cur][6].isdigit():connected=False;break
+      seen.add(cur);cur=int(nodes[cur][6])
+    if not connected:continue
+    if any(i not in ids and r[6].isdigit() and int(r[6]) in ids-{start} for i,r in nodes.items()):continue
+    fs=dict(x.split("=",1) for x in root[5].split("|") if "=" in x)
+    g={"Masc":"m","Fem":"f"}.get(fs.get("Gender"))
+    n={"Sing":"sg","Plur":"pl"}.get(fs.get("Number"))
+    if not g or not n:continue
+    surface=" ".join(norm(r[1]).casefold() for r in parts)
+    result[lemma,g,n].add(surface)
+ nodes={}
+ for line in path.open(encoding="utf-8"):
+  if not line.strip():collect(nodes);nodes={};continue
+  if line.startswith("#"):continue
+  row=line.rstrip("\n\r").split("\t")
+  if len(row)==10 and row[0].isdigit():nodes[int(row[0])]=row
+ collect(nodes)
+ return result
+
 def unimorph(path,requested,lang,imperatives=None):
  result=collections.defaultdict(set);nom=collections.defaultdict(set);stats=collections.Counter()
  for line in path.open(encoding="utf-8"):
@@ -2760,6 +2805,77 @@ def main():
   if not existing:evidence.append(ev)
   human_role_records.append(ev);human_role_counts[sl+("/certified_existing" if existing else "/new_map")]+=1
  morph_stats["qualified_human_role_alignment"]={"admitted":dict(human_role_counts),"withheld":dict(human_role_withheld)}
+ # Lexicalized multiword nominal phrases. Preserve literal independently
+ # attested gender/number cells from both UD training resources, plus
+ # complete identical WordNet noun sense inventories. Single-word
+ # destination identities are reused rather than duplicated. No guessed
+ # plurals, translation of constituent words, or partial matches.
+ mwe_records=[];mwe_counts=collections.Counter();mwe_withheld=collections.Counter()
+ mwe_cells={l:collections.defaultdict(dict) for l in ("es","pt-BR")}
+ mwe_sources={}
+ for l,keys in (("es",("ud-es-train","ud-es-ancora-train")),("pt-BR",("ud-pt-train","ud-pt-porttinari-train"))):
+  lexemes={lex for (lex,pos),ss in wn_data[l].items() if pos=="n" and 2<=len(lex.split())<=4 and
+            all(x.isalpha() for x in lex.split()) and ss}
+  observed=[ud_nominal_expressions(a.cache/k,lexemes) for k in keys]
+  for lemma,g,n in sorted(observed[0].keys()&observed[1].keys()):
+   vals=observed[0][lemma,g,n]
+   if len(vals)==1 and vals==observed[1][lemma,g,n]:
+    mwe_cells[l][lemma][g,n]=set(vals)
+    mwe_sources[l,lemma,g,n]=keys
+ # Restrict to nonhuman, nonanimal nominal concepts. Do not claim that
+ # phrase recognition by itself licenses a predicate argument.
+ mwe_classes={"artifact","food","plant","object","location","act","attribute","cognition",
+  "communication","event","feeling","motive","phenomenon","process","quantity","relation","shape","state","substance","time"}
+ inventories={l:{} for l in mwe_cells}
+ mwe_index={l:collections.defaultdict(list) for l in mwe_cells}
+ for l in mwe_cells:
+  for (lang,lemma,pos),ids in sorted(identities.items()):
+   if lang!=l or pos!="noun" or len(ids)!=1 or " " in lemma:continue
+   ident=next(iter(ids))
+   if any(x in ident for x in ("_wnctx_","_wnobjctx_","_wnanimal_","_wnhuman_")):continue
+   ss=frozenset(wn_data[l].get((lemma,"n"),set()))
+   cells=existing_cells[l,ident,"noun"]
+   if not ss or not {noun_classes.get(s) for s in ss}<=mwe_classes or len({g for g,n in cells})!=1:continue
+   if any(len(v)!=1 for v in cells.values()):continue
+   inventories[l][lemma]=(ident,ss,cells)
+  for lemma,cells in sorted(mwe_cells[l].items()):
+   ss=frozenset(wn_data[l].get((lemma,"n"),set()))
+   if not ss or not {noun_classes.get(s) for s in ss}<=mwe_classes or len({g for g,n in cells})!=1:continue
+   # Only add a missing phrase identity. A known target with competing
+   # senses or an existing form must not acquire another reading.
+   if identities.get((l,lemma,"noun")) or (l,lemma,"noun") in curated_nom:continue
+   if any(len(v)!=1 for v in cells.values()):continue
+   ident=("es_" if l=="es" else "pt_")+"wnmwe_"+digest((lemma+"|"+"|".join(sorted(ss))).encode())[:20]
+   inventories[l][lemma]=(ident,ss,cells)
+  for lemma,(ident,ss,cells) in inventories[l].items():mwe_index[l][ss].append(lemma)
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for lemma,(src,ss,sc) in sorted(inventories[sl].items()):
+   if (sl,src) in mapping_by_id:continue
+   targets={}
+   for target in sorted(mwe_index[tl][ss]):
+    if " " not in lemma and " " not in target:continue
+    tgt,ts,tc=inventories[tl][target]
+    shared=nominal_cell_compatibility(sc,tc,"noun")
+    if shared:targets[target]=(tgt,tc,shared)
+   if len(targets)!=1:
+    if targets:mwe_withheld[sl+"/multiple_exact_targets"]+=1
+    continue
+   target=next(iter(targets));tgt,tc,shared=targets[target]
+   for l,lex,ident,cells in ((sl,lemma,src,sc),(tl,target,tgt,tc)):
+    if " " not in lex:continue
+    for (g,n),vals in sorted(cells.items()):
+     for surface in sorted(vals):add(l,ident,"noun","-",n,g,"-",surface,"UD_independently_attested_nominal_expression")
+    identities[l,lex,"noun"].add(ident)
+   row=(sl,src,tl,tgt,"noun","noun","-");kept.append(row);mapping_by_id[sl,src]=row
+   record={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,
+      "shared_synsets":sorted(ss),"target_documented_synsets":sorted(ss),
+      "source_expression_cells":[{"gender":g,"number":n,"surfaces":sorted(v),"sources":list(mwe_sources.get((sl,lemma,g,n),()))} for (g,n),v in sorted(sc.items())],
+      "target_expression_cells":[{"gender":g,"number":n,"surfaces":sorted(v),"sources":list(mwe_sources.get((tl,target,g,n),()))} for (g,n),v in sorted(tc.items())],
+      "shared_generation_cells":sorted(shared),"curated_context":"closed nominal expression, exact WordNet senses, independently attested literal cells; UNREVIEWED"}
+   classes={noun_classes.get(s) for s in ss}
+   if len(classes)==1:record["exact_abstract_class"]=next(iter(classes))
+   evidence.append(record);mwe_records.append(record);mwe_counts[sl]+=1
+ morph_stats["independent_nominal_expressions"]={"attested_lexemes":{l:len(v) for l,v in mwe_cells.items()},"admitted":dict(mwe_counts),"withheld":dict(mwe_withheld)}
  # Cross-lingual exact-sense argument witnesses. The two training
  # corpora need not use the same dictionary synonym. An independently
  # witnessed argument can license a mapped noun only when all three
@@ -3115,6 +3231,7 @@ def main():
  write("qualified-human-roles.tsv","".join("\t".join(r)+"\n" for r in sorted(human_role_rows)))
  write("qualified-human-role-evidence.json",json.dumps(human_role_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("exact-sense-argument-evidence.json",json.dumps(slot_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("nominal-expression-evidence.json",json.dumps(mwe_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("argument-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_policy)))
  common_gender=[]
  for sl,src,tl,tgt,sp,tp,_ in kept:
