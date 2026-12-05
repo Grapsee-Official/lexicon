@@ -130,7 +130,7 @@ Tense future_temporal_mood(Language language){
  return language==Language::Spanish?Tense::SubjunctivePresent:Tense::SubjunctiveFuture;
 }
 Tense auxiliary_complement(const std::string& auxiliary){
- if(auxiliary=="progressive")return Tense::Gerund;
+ if(auxiliary=="progressive"||auxiliary=="continuative")return Tense::Gerund;
  if(auxiliary=="perfect")return Tense::Participle;
  return Tense::Infinitive;
 }
@@ -143,7 +143,7 @@ struct VerbMatch {
  std::string embedded_clitic{};
 };
 bool infinitival_control(const std::string& auxiliary){
- return auxiliary=="desire"||auxiliary=="ability"||auxiliary=="prospective";
+ return auxiliary=="desire"||auxiliary=="ability"||auxiliary=="prospective"||auxiliary=="obligation";
 }
 std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+"}";}
 std::string extended_json(const Clause& c,Pos p){
@@ -158,7 +158,7 @@ bool degree(const std::string& id){return id=="degree_very"||id=="degree_too"||i
 bool frequency(const std::string& id){
  return id=="always"||id=="never"||id=="sometimes"||id=="often"||id=="rarely";
 }
-struct Transfer {std::string target;Pos source_pos,target_pos;std::set<std::string> objects;};
+struct Transfer {std::string target;Pos source_pos,target_pos;std::set<std::string> objects;std::string source_prep,target_prep;};
 struct NPMatch {NounPhrase np;std::size_t end;};
 struct SubjectMatch {Clause c;std::size_t end;};
 }
@@ -234,13 +234,32 @@ struct Engine::Impl {
      if((sp==Pos::VerbComplement)!=(tp==Pos::VerbComplement))throw std::runtime_error("invalid_clause_complement_mapping");
      if((sp==Pos::ProperPlace)!=(tp==Pos::ProperPlace))throw std::runtime_error("invalid_proper_place_mapping");
      if(!has(l,r[1],sp)||!has(tl,r[3],tp))throw std::runtime_error("mapping_form_missing");
-     Transfer tr{r[3],sp,tp,{}};
+     Transfer tr{r[3],sp,tp,{},sp==Pos::VerbPrepositional?"de":"",tp==Pos::VerbPrepositional?"de":""};
      if(r[6]!="-"){std::istringstream in(r[6]);std::string x;while(std::getline(in,x,',')){if(x.empty()||!tr.objects.insert(x).second)throw std::runtime_error("invalid_object_constraint");}}
      if((sp==Pos::VerbTransitive||sp==Pos::VerbPrepositional)&&tr.objects.empty())throw std::runtime_error("missing_argument_frame");
      if(!transfers.emplace(std::make_pair(l,r[1]),std::move(tr)).second)throw std::runtime_error("duplicate_transfer");
      ++count;
     });
     if(!count||manifest[l==Language::Spanish?"es_mapping_count":"pt_mapping_count"]!=std::to_string(count))throw std::runtime_error("mapping_count_mismatch");
+   }
+   if(std::filesystem::exists(root/"governed-prepositions.tsv")){
+    std::set<std::pair<Language,std::string>> seen;
+    read_rows(root/"governed-prepositions.tsv",[&](const auto& r){
+     if(r.size()!=4)throw std::runtime_error("invalid_governed_preposition_row");
+     auto l=language(r[0]);
+     auto tl=l==Language::Spanish?Language::BrazilianPortuguese:Language::Spanish;
+     auto key=std::make_pair(l,r[1]);
+     auto frame=transfers.find(key);
+     if(frame==transfers.end()||!seen.insert(key).second)throw std::runtime_error("invalid_governed_preposition_mapping");
+     const std::set<std::string> allowed={"de","in","with","about"};
+     auto valid=[&](Language lang,Pos pos,const std::string& prep){
+      return pos==Pos::VerbPrepositional?allowed.count(prep)&&has(lang,prep,Pos::Preposition):prep=="-";
+     };
+     if(!valid(l,frame->second.source_pos,r[2])||!valid(tl,frame->second.target_pos,r[3]))
+      throw std::runtime_error("invalid_governed_preposition");
+     frame->second.source_prep=r[2]=="-"?"":r[2];
+     frame->second.target_prep=r[3]=="-"?"":r[3];
+    });
    }
    if(std::filesystem::exists(root/"common-gender-nouns.tsv")){
     read_rows(root/"common-gender-nouns.tsv",[&](const auto& r){
@@ -1001,14 +1020,13 @@ struct Engine::Impl {
         }
         continue;
        }
-       // Brazilian precisar de uses an overt preposition or its definite
-       // contractions. Do not generalize this to unrelated prepositions.
+       // Resolve the lexical frame before admitting its selected preposition.
        std::vector<std::pair<std::string,std::size_t>> objects{{"",v.end}};
        if(p==Pos::VerbPrepositional){
         objects.clear();
         for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget)){
          auto k=pr.form->sense;
-         if(k=="de"||k=="de_m"||k=="de_f"||k=="de_mp"||k=="de_fp")objects.emplace_back(k,pr.end);
+         if(k==m->source_prep||k.rfind(m->source_prep+"_",0)==0)objects.emplace_back(k,pr.end);
         }
        }
        if(extended&&l==Language::Spanish&&p==Pos::VerbTransitive)
@@ -1016,21 +1034,26 @@ struct Engine::Impl {
          if(pr.form->sense=="to"||pr.form->sense=="to_m")objects.emplace_back(pr.form->sense,pr.end);
        for(auto& obj:objects){
         bool marked=obj.first=="to"||obj.first=="to_m";
-        auto contraction=obj.first!=""&&obj.first!="de"&&obj.first!="to";
+        auto contraction=obj.first.find('_')!=std::string::npos;
         auto candidates=nominal(l,ts,obj.second,end,budget,true,diagnostics);
         if(contraction){
          // Bare morphology is required after a fused article. Build the
          // explicit NP from the remaining noun and optional adjective.
          candidates.clear();
          for(auto nm:analyze(l,ts,obj.second,end,Pos::Noun,budget)){
-          auto f=nm.form->features;bool pl=obj.first=="de_mp"||obj.first=="de_fp",fem=obj.first=="de_f"||obj.first=="de_fp";
+          auto f=nm.form->features;auto suffix=obj.first.substr(obj.first.find('_')+1);
+          bool pl=suffix=="mp"||suffix=="fp",fem=suffix=="f"||suffix=="fp";
           if(f.number!=(pl?Number::Plural:Number::Singular)||f.gender!=(fem?Gender::Feminine:Gender::Masculine)||!mapping(l,nm.form->sense))continue;
           NounPhrase np{nm.form->sense,"def","",f};candidates.push_back({np,nm.end});
           for(auto a:analyze(l,ts,nm.end,end,Pos::Adjective,budget))if(mapping(l,a.form->sense)&&agrees(a.form->features.gender,f.gender)&&agrees(a.form->features.number,f.number)){np.adjective=a.form->sense;candidates.push_back({np,a.end});}
          }
         }else if(p==Pos::VerbPrepositional){
-         // "de o" is not an admitted Brazilian surface; "de um" is.
-         candidates.erase(std::remove_if(candidates.begin(),candidates.end(),[](const auto& np){return np.np.determiner=="def";}),candidates.end());
+         candidates.erase(std::remove_if(candidates.begin(),candidates.end(),[&](const auto& np){
+          if(np.np.determiner!="def")return false;
+          if(l==Language::BrazilianPortuguese)return m->source_prep=="de"||m->source_prep=="in";
+          return m->source_prep=="de"&&np.np.source_features.gender==Gender::Masculine&&
+             np.np.source_features.number==Number::Singular;
+         }),candidates.end());
         }
         if(p==Pos::VerbTransitive&&obj.first.empty()){
          auto coordinated=coordinated_nominal(l,ts,obj.second,end,budget,diagnostics);
@@ -1062,7 +1085,7 @@ struct Engine::Impl {
   }
   return parses;
  }
- std::vector<std::string> realize_np(Language sl,Language tl,const NounPhrase& np,bool prep,Features* features_out=nullptr,bool location=false,bool personal=false,const std::string& path_role="",bool arrival=false) const{
+ std::vector<std::string> realize_np(Language sl,Language tl,const NounPhrase& np,bool prep,Features* features_out=nullptr,bool location=false,bool personal=false,const std::string& path_role="",bool arrival=false,const std::string& governed="de") const{
   auto nominal_pos=np.proper_place?Pos::ProperPlace:Pos::Noun;
   if(np.proper_place&&(!location&&path_role.empty()))abstain("geographical_location_integrity");
   auto& nounmap=require_mapping(sl,np.noun,nominal_pos);
@@ -1086,12 +1109,18 @@ struct Engine::Impl {
   if(features_out)*features_out=af;
   const auto determiner=np.proper_place?(af.gender==Gender::None?"":"def"):np.determiner;
   std::vector<std::string> out;
+  bool governed_contraction=false;
   if(prep){
-   if(tl!=Language::BrazilianPortuguese)abstain("unsupported_target_preposition");
+   auto k=governed;
    if(determiner=="def"){
-    auto k=af.number==Number::Plural?(af.gender==Gender::Feminine?"de_fp":"de_mp"):(af.gender==Gender::Feminine?"de_f":"de_m");
-    out.push_back(one(tl,k,Pos::Preposition,{}).surface);
-   }else out.push_back(one(tl,"de",Pos::Preposition,{}).surface);
+    if(tl==Language::BrazilianPortuguese&&(k=="de"||k=="in")){
+     k+=af.number==Number::Plural?(af.gender==Gender::Feminine?"_fp":"_mp"):(af.gender==Gender::Feminine?"_f":"_m");
+     governed_contraction=true;
+    }else if(tl==Language::Spanish&&k=="de"&&af.gender==Gender::Masculine&&af.number==Number::Singular){
+     k+="_m";governed_contraction=true;
+    }
+   }
+   out.push_back(one(tl,k,Pos::Preposition,{}).surface);
   }
   if(location){
    if(tl==Language::Spanish)out.push_back(one(tl,"in",Pos::Preposition,{}).surface);
@@ -1116,7 +1145,7 @@ struct Engine::Impl {
   if(determiner=="cardinal"){
    if(!cardinal_token(np.cardinal)||af.number!=(np.cardinal=="1"?Number::Singular:Number::Plural))abstain("cardinal_generation_integrity");
    out.push_back(np.cardinal);
-  }else if(!determiner.empty()&&!path_contraction&&!personal_contraction&&!(prep&&determiner=="def")&&!(location&&tl==Language::BrazilianPortuguese&&determiner=="def"))out.push_back(one(tl,determiner,Pos::Determiner,af).surface);
+  }else if(!determiner.empty()&&!path_contraction&&!personal_contraction&&!governed_contraction&&!(location&&tl==Language::BrazilianPortuguese&&determiner=="def"))out.push_back(one(tl,determiner,Pos::Determiner,af).surface);
   out.push_back(noun.surface);
   if(!np.adjective.empty()){auto& m=require_mapping(sl,np.adjective,Pos::Adjective);out.push_back(one(tl,m.target,m.target_pos,af).surface);}
   if(np.possessor){
@@ -1201,7 +1230,7 @@ struct Engine::Impl {
    if(c.infinitival_clitic&&tl==Language::BrazilianPortuguese)words.push_back(clitic);
    words.push_back(c.infinitival_clitic&&tl==Language::Spanish?main.surface+clitic:main.surface);
   }else words.push_back(one(tl,vm.target,vm.target_pos,vf).surface);
-  if(c.has_object){auto np=realize_np(sl,tl,c.object,vm.target_pos==Pos::VerbPrepositional,nullptr,false,c.personal_object);words.insert(words.end(),np.begin(),np.end());}
+  if(c.has_object){auto np=realize_np(sl,tl,c.object,vm.target_pos==Pos::VerbPrepositional,nullptr,false,c.personal_object,"",false,vm.target_prep);words.insert(words.end(),np.begin(),np.end());}
   if(c.has_nominal_complement){auto np=realize_np(sl,tl,c.nominal_complement,false);words.insert(words.end(),np.begin(),np.end());}
   if(!c.complement_adjective.empty()){
    auto& m=require_mapping(sl,c.complement_adjective,Pos::Adjective);Features af=c.complement_features;
@@ -1357,6 +1386,12 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     if(leading.size()==1)join_begin=std::max(join_begin,leading.front().end);
    }
    for(std::size_t i=join_begin;i+1<end;++i)for(auto c:impl_->analyze(sl,ts,i,end,Pos::Conjunction,budget))if(c.end==i+1){
+    if(c.form->sense=="that"){
+     auto aux=impl_->analyze(sl,ts,i-1,i+1,Pos::Auxiliary,budget);
+     if(std::any_of(aux.begin(),aux.end(),[&](const Match& a){
+      return a.end==i+1&&a.form->sense=="obligation";
+     }))continue;
+    }
     if(impl_->clause_composition_support&&c.form->sense=="if_condition"&&sl==Language::BrazilianPortuguese){
      // Portuguese se also marks reflexive and other clitic readings.
      // A conditional boundary is admitted only with complete parses on

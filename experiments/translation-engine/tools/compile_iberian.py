@@ -508,11 +508,19 @@ def main():
  assert not ud_intransitive_annotations([*iv_sample,sample[2]])
  assert not ud_intransitive_annotations([*iv_sample,sample[2].replace("\tobj\t","\tobl\t")])
  assert not ud_intransitive_annotations([iv_sample[1]])
+ # Finite, same-subject auxiliary constructions. Their fixed lexical
+ # components are authored, and the finite surface comes from the sources.
+ extended_aux={
+  "es":(("obligation","tener"," que"),("cessative","dejar"," de"),("recent","acabar"," de"),("continuative","seguir","")),
+  "pt-BR":(("obligation","ter"," que"),("cessative","deixar"," de"),("recent","acabar"," de"),("continuative","continuar","")),
+ }
+ extra_aux_lemmas={lang:{lemma for _,lemma,_ in entries} for lang,entries in extended_aux.items()}
  verb_forms={};nom_forms={};morph_stats={"independent_ud_corpora":ud_corpus_stats}
  imperatives={l:set() for l in ("es","pt-BR")}
  for l,key in (("es","spa"),("pt-BR","por")):
   requested={lemma.casefold() for (lang,i),(lemma,pos) in specs.items() if lang==l}
   requested.update(("ir","querer","poder","haber" if l=="es" else "ter"))
+  requested.update(extra_aux_lemmas[l])
   requested.update(auto_verb_lemmas[l])
   requested.update(auto_transitive_lemmas[l])
   requested.update(covered_verbs[l])
@@ -533,7 +541,7 @@ def main():
  # Example discovered in an audit: concatenated "estamosestámos".
  requested_pt={lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="pt-BR" and pos.startswith("v")}|{"ir","querer","poder"}|set(auto_verb_lemmas["pt-BR"])|set(auto_transitive_lemmas["pt-BR"])|set(covered_verbs["pt-BR"])|ud_candidates["pt-BR"]|ud_iv_candidates["pt-BR"]
 
- requested_pt.add("ter")
+ requested_pt.update(extra_aux_lemmas["pt-BR"]|{"ter"})
  pt_general,pt_finite_stats=portilex_finite((a.cache/"portilex-verbs",),requested_pt,imperatives["pt-BR"])
  pt_aux,pt_aux_stats=portilex_finite((a.cache/"portilex-aux",),requested_pt,imperatives["pt-BR"])
  original=verb_forms["pt-BR"];pt_finite={};pt_conflicts=[]
@@ -565,7 +573,7 @@ def main():
  morph_stats["pt_BR_PortiLexicon_aux"]=pt_aux_stats
  # Historical source supplements missing *cells* only, never overrides a
  # currently attested form. No generated paradigm is masqueraded as data.
- historical,historical_nom,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"}|{"ir","querer","poder"}|set(auto_verb_lemmas["es"])|set(auto_transitive_lemmas["es"])|set(covered_verbs["es"])|ud_candidates["es"]|ud_iv_candidates["es"],"es",imperatives["es"])
+ historical,historical_nom,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"}|{"ir","querer","poder"}|set(auto_verb_lemmas["es"])|set(auto_transitive_lemmas["es"])|set(covered_verbs["es"])|ud_candidates["es"]|ud_iv_candidates["es"]|extra_aux_lemmas["es"],"es",imperatives["es"])
  historical_cells=set()
  for cell,values in sorted(historical.items()):
   if cell not in verb_forms["es"]:
@@ -725,6 +733,8 @@ def main():
   grammar(l,"that","conj","-","-","-","que")
   grammar(l,"but","conj","-","-","-","pero" if l=="es" else "mas")
   for ident,surface in (("when_temporal","cuando" if l=="es" else "quando"),("while_temporal","mientras" if l=="es" else "enquanto"),("if_condition","si" if l=="es" else "se")):grammar(l,ident,"conj","-","-","-",surface)
+  grammar(l,"with","prep","-","-","-","con" if l=="es" else "com")
+  grammar(l,"about","prep","-","-","-","sobre")
   if l=="pt-BR":grammar(l,"destination","prep","-","-","-","para")
   # Contraction tokens are a distinct preposition+definite article category.
   if l=="pt-BR":
@@ -777,6 +787,17 @@ def main():
      if sense=="prospective" and l=="es":surface+=" a"
      add(l,sense,"aux",p,n,"-",t,surface,"authored_irregular_auxiliary_paradigm" if l=="es" and (lem,p,n,t) in derived_aux_cells else "authored_auxiliary_construction_from_UniMorph_historical" if l=="es" and (lem,p,n,t) in historical_cells else "authored_auxiliary_construction_from_PortiLexicon" if l=="pt-BR" else "authored_auxiliary_construction_from_UniMorph")
      modal_counts[l+"/"+sense]+=1
+ for lang,entries in extended_aux.items():
+  for sense,lemma,suffix in entries:
+   allowed={"present","imperfect"} if sense=="recent" else {"present","past","imperfect","future","conditional"}
+   for (lex,p,n,t),surfaces in sorted(verb_forms[lang].items()):
+    if lex!=lemma or t not in allowed:continue
+    if lang=="pt-BR":source="PortiLexicon-UD"
+    elif (lex,p,n,t) in historical_cells:source="UniMorph_historical"
+    else:source="UniMorph"
+    for surface in sorted(surfaces):
+     add(lang,sense,"aux",p,n,"-",t,surface+suffix,"authored_auxiliary_construction_from_"+source)
+     modal_counts[lang+"/"+sense]+=1
  for sl,src,tl,tgt,sp,tp,_ in kept:
   for l,i,pos in ((sl,src,sp),(tl,tgt,tp)):
    if not pos.startswith("v") or (l,i) not in specs:continue
@@ -1806,6 +1827,15 @@ def main():
  # Every mood-selecting matrix frame needs an independently supplied
  # directional entry, not an inference from the target spelling.
  sub_frames={"want_clause","prefer_clause","request_clause","doubt_clause"}
+ governed=[]
+ for sl,src,source_prep,target_prep in rows(HERE/"governed-prepositions.tsv",4):
+  assert source_prep in {"de","in","with","about"} and target_prep in {"de","in","with","about"}
+  if (sl,src) not in mapped:continue
+  assert mapped[sl,src][4:6]==("vp","vp")
+  governed.append((sl,src,source_prep,target_prep))
+ assert len({r[:2] for r in governed})==len(governed)
+ write("governed-prepositions.tsv","".join("\t".join(r)+"\n" for r in sorted(governed)))
+ morph_stats["governed_preposition_frames"]=dict(collections.Counter(r[0] for r in governed))
  mood_rows=[(sl,src,tgt,"subj_present") for sl,src,tl,tgt,sp,tp,_ in kept if sp=="vcl" and src.split("_",1)[1] in sub_frames]
  write("complement-moods.tsv","".join("\t".join(r)+"\n" for r in sorted(mood_rows)))
  if a.direct_lexicon:write("dbnary-direct-evidence.json",json.dumps({"records":direct_evidence,"sources":direct_document["sources"],"stats":direct_document["stats"]},ensure_ascii=False,sort_keys=True,indent=2)+"\n")

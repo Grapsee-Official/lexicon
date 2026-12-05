@@ -302,3 +302,10 @@ pt_specialist	es_specialist	especialista	especialista	noun	noun	-	human role wit
 pt_analyst	es_analyst	analista	analista	noun	noun	-	human role with common gender and shared WordNet evidence
 pt_patient	es_patient	paciente	paciente	noun	noun	-	human role with common gender and shared WordNet evidence
 pt_shareholder	es_shareholder	acionista	accionista	noun	noun	-	human role with common gender and shared WordNet evidence
+pt_speak_topic	es_speak_topic	falar	hablar	vp	vp	book,project,proposal,plan,contract,report,news_item,story,work_noun,music	discuss a topic
+pt_speak_partner	es_speak_partner	falar	hablar	vp	vp	person,friend,friend_f,doctor,doctor_f,teacher,teacher_f,student,journalist	speak with a person
+pt_think_about	es_think_about	pensar	pensar	vp	vp	plan,project,proposal,work_noun,contract,agreement,book,person,friend,friend_f	think about a topic or person
+pt_depend_on	es_depend_on	depender	depender	vp	vp	contract,project,agreement,plan,work_noun,money,person,friend,friend_f	depend on an explicitly mapped entity
+pt_trust_in	es_trust_in	confiar	confiar	vp	vp	person,friend,friend_f,doctor,doctor_f,teacher,teacher_f,student	trust a person
+pt_dream_of	es_dream_of	sonhar	soñar	vp	vp	house,book,work_noun,person,friend,friend_f,travel	dream about an entity
+pt_consist_in	es_consist_in	consistir	consistir	vp	vp	work_noun,activity,proposal,plan	consist in an activity or plan

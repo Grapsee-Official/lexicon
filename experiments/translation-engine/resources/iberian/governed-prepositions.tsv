@@ -1,0 +1,15 @@
+# language	predicate	source preposition	target preposition
+es	es_consist_in	in	in
+es	es_depend_on	de	de
+es	es_dream_of	with	with
+es	es_speak_partner	with	with
+es	es_speak_topic	de	about
+es	es_think_about	in	in
+es	es_trust_in	in	in
+pt-BR	pt_consist_in	in	in
+pt-BR	pt_depend_on	de	de
+pt-BR	pt_dream_of	with	with
+pt-BR	pt_speak_partner	with	with
+pt-BR	pt_speak_topic	about	de
+pt-BR	pt_think_about	in	in
+pt-BR	pt_trust_in	in	in
