@@ -782,7 +782,7 @@ struct Engine::Impl {
   return matches;
  }
 
- std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question,std::map<std::string,std::size_t>* diagnostics=nullptr,bool complement_head=false,Tense required_mood=Tense::None,const Clause* inherited=nullptr,bool object_question=false,const NounPhrase* relative_object=nullptr) const{
+ std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question,std::map<std::string,std::size_t>* diagnostics=nullptr,bool complement_head=false,Tense required_mood=Tense::None,const Clause* inherited=nullptr,bool object_question=false,const NounPhrase* relative_object=nullptr,bool location_question=false) const{
   const bool object_gap=object_question||relative_object;
   auto reject=[&](const char* why){if(diagnostics)++(*diagnostics)[why];};
   std::map<std::string,std::pair<Clause,Pos>> parses;
@@ -843,6 +843,25 @@ struct Engine::Impl {
      // Postverbal nunca without negative concord is not admitted.
      if(adv.form->sense=="never"){reject("postverbal_negative_frequency");continue;}
      auto timed=c;timed.temporal=adv.form->sense;store(std::move(timed));
+    }
+    // Event and existential locatives are independent of the core
+    // argument frame. Reuse the same typed place parser and contraction
+    // checks as motion/stative predicates. Do not reinterpret an
+    // object-internal PP or attach a place to an unlicensed predicate.
+    static const std::set<std::string> location_events={"read","write","buy","eat","drink","study_obj","read_activity","write_activity","eat_activity","cook","prepare","wash","clean","paint","build","repair"};
+    if(path_support&&!location_question&&!object_gap&&!c.has_location&&c.path_role.empty()&&
+       !c.recipient&&!c.passive&&!c.experiencer_construction&&!c.shared_subject&&c.modality.empty()&&
+       !c.temporal_interval&&
+       (c.existential||(pos==Pos::VerbTransitive&&c.has_object&&location_events.count(concept(c.predicate))&&
+        !c.object.possessor&&!c.object.coordinate&&!path_place_allowed(c.object.noun)))){
+     for(auto pr:analyze(l,ts,stop,end,Pos::Preposition,budget)){
+      auto k=pr.form->sense;
+      if(k!="in"&&!(l==Language::BrazilianPortuguese&&(k=="in_m"||k=="in_f"||k=="in_mp"||k=="in_fp")))continue;
+      for(auto np:path_nominal(l,ts,pr.end,end,budget,k,diagnostics)){
+       if(np.end!=end||np.np.coordinate||np.np.possessor)continue;
+       auto loc=c;loc.has_location=true;loc.location=np.np;store(std::move(loc));
+      }
+     }
     }
     if(!question&&!complement_head&&c.temporal.empty()&&!c.negative&&
        c.modality.empty()&&!c.existential&&!c.experiencer_construction&&!c.shared_subject&&
@@ -1136,6 +1155,13 @@ struct Engine::Impl {
         continue;
        }
        if(p==Pos::VerbCopular){
+        // A where-question binds the locative complement. Keep this
+        // gap distinct from ordinary incomplete copular clauses.
+        if(location_question&&question&&concept(c.predicate)=="be_state"&&
+           c.modality.empty()&&c.clitic.empty()&&!c.negative&&
+           !c.implicit_subject&&!c.shared_subject){
+         auto loc=c;loc.interrogative="where";add(loc,p,v.end);
+        }
         // Eventive ser-passive. The overt grammatical subject is the
         // patient of an independently admitted lexical transitive frame.
         if(concept(c.predicate)=="be_identity"&&c.modality.empty()&&c.nominal_subject&&
@@ -1356,6 +1382,10 @@ struct Engine::Impl {
    if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
    words.push_back(one(tl,"existential",Pos::Auxiliary,c.verb_features).surface);
    auto np=realize_np(sl,tl,c.object,false);words.insert(words.end(),np.begin(),np.end());
+   if(c.has_location){
+    auto loc=realize_np(sl,tl,c.location,false,nullptr,true);
+    words.insert(words.end(),loc.begin(),loc.end());
+   }
    if(!c.temporal.empty()){
     auto t=one(tl,c.temporal,Pos::Adverb,{}).surface;
     if(c.fronted_temporal&&!c.question){words.insert(words.begin(),",");words.insert(words.begin(),t);}
@@ -1721,12 +1751,12 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      if(wh.size()>1)abstain("unresolved_interrogative");
      if(wh.size()==1){interrogative=wh.front().form->sense;a=wh.front().end;}
     }
-    bool object_question=interrogative=="what_object";
-    auto parses=impl_->parse_research(sl,ts,a,b,budget,punct=="?",&r.rejected_branches,complement_head,required_mood,nullptr,object_question);
+    bool object_question=interrogative=="what_object",location_question=interrogative=="where";
+    auto parses=impl_->parse_research(sl,ts,a,b,budget,punct=="?",&r.rejected_branches,complement_head,required_mood,nullptr,object_question,nullptr,location_question);
     // Spanish interrogative inversion with an overt third-person pronoun:
     // normalize subject position for the typed clause parser. Preserve
     // original token offsets and require exactly one complete analysis.
-    if(sl==Language::Spanish&&!interrogative.empty()&&(parses.empty()||object_question)){
+    if(sl==Language::Spanish&&!interrogative.empty()&&(parses.empty()||object_question||location_question)){
      for(std::size_t i=a+1;i<b;++i){
       for(auto p:impl_->analyze(sl,ts,i,b,Pos::Pronoun,budget)){
        if(p.end!=i+1||(!object_question&&p.form->features.person!=Person::Third))continue;
@@ -1734,18 +1764,18 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
        reordered.push_back(ts[i]);
        reordered.insert(reordered.end(),ts.begin()+a,ts.begin()+i);
        reordered.insert(reordered.end(),ts.begin()+i+1,ts.begin()+b);
-       auto candidates=impl_->parse_research(sl,reordered,0,reordered.size(),budget,true,&r.rejected_branches,false,Tense::None,nullptr,object_question);
+       auto candidates=impl_->parse_research(sl,reordered,0,reordered.size(),budget,true,&r.rejected_branches,false,Tense::None,nullptr,object_question,nullptr,location_question);
        for(auto& kv:candidates)if(!kv.second.first.implicit_subject&&kv.second.first.subject==p.form->sense)
         parses.emplace(kv.first,kv.second);
       }
-      if(object_question){
+      if(object_question||location_question){
        // Move only a complete, explicitly parsed nominal constituent.
        for(const auto& np:impl_->nominal(sl,ts,i,b,budget,false,&r.rejected_branches)){
         std::vector<Token> reordered;
         reordered.insert(reordered.end(),ts.begin()+i,ts.begin()+np.end);
         reordered.insert(reordered.end(),ts.begin()+a,ts.begin()+i);
         reordered.insert(reordered.end(),ts.begin()+np.end,ts.begin()+b);
-        auto candidates=impl_->parse_research(sl,reordered,0,reordered.size(),budget,true,&r.rejected_branches,false,Tense::None,nullptr,true);
+        auto candidates=impl_->parse_research(sl,reordered,0,reordered.size(),budget,true,&r.rejected_branches,false,Tense::None,nullptr,object_question,nullptr,location_question);
         for(auto& kv:candidates)if(kv.second.first.nominal_subject&&np_json(kv.second.first.subject_np)==np_json(np.np))
          parses.emplace(kv.first,kv.second);
        }
@@ -1759,8 +1789,9 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
       // Why questions retain the complete proposition and ask for cause.
       bool allowed=(object_question&&c.interrogative=="what_object"&&!c.has_object&&it->second.second==Pos::VerbTransitive)||interrogative=="why"||
         (interrogative=="when"&&c.temporal.empty())||
-        (interrogative=="where"&&!c.has_location&&c.path_role.empty()&&it->second.second==Pos::VerbIntransitive&&
-          std::set<std::string>{"live","work","sleep","study","walk","run","swim","sing","dance"}.count(concept(c.predicate)));
+        (interrogative=="where"&&!c.has_location&&c.path_role.empty()&&
+         ((it->second.second==Pos::VerbCopular&&c.interrogative=="where"&&concept(c.predicate)=="be_state"&&!c.has_nominal_complement&&c.complement_adjective.empty())||
+          (it->second.second==Pos::VerbIntransitive&&std::set<std::string>{"live","work","sleep","study","walk","run","swim","sing","dance"}.count(concept(c.predicate)))));
       if(!allowed)it=parses.erase(it);
       else{c.interrogative=interrogative;++it;}
      }
@@ -1983,7 +2014,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      // subjects, use wh + finite predicate + subject + complement.
      if(tl==Language::Spanish&&!c.experiencer_construction&&c.subject!="implicit3"&&
         c.subject!="you"&&c.subject!="you_pl"&&c.modality.empty()&&
-        (c.interrogative=="what_object"||(!c.nominal_subject&&!c.implicit_subject&&c.subject_features.person==Person::Third))){
+        (c.interrogative=="what_object"||(c.interrogative=="where"&&c.nominal_subject&&concept(c.predicate)=="be_state")||(!c.nominal_subject&&!c.implicit_subject&&c.subject_features.person==Person::Third))){
       std::size_t subject_words=c.nominal_subject?impl_->realize_np(sl,tl,c.subject_np,false).size():1;
       std::size_t verb_end=subject_words+(c.negative?1:0)+(c.clitic.empty()?0:1)+1;
       if(w.size()<verb_end)abstain("question_generation_integrity");

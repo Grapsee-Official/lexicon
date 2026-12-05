@@ -816,6 +816,26 @@ if (a.pack/"dbnary-direct-evidence.json").exists():
   ("pt-BR","es","Ela renova o leite.",None),
   ("es","pt-BR","¿Qué renueva ella?",None),
  ])
+cases.extend([
+ ("es","pt-BR","Hay un libro en la biblioteca.","Há um livro na biblioteca."),
+ ("pt-BR","es","Há um livro na biblioteca.","Hay un libro en la biblioteca."),
+ ("es","pt-BR","No hay agua en la cocina.","Não há água na cozinha."),
+ ("pt-BR","es","Não há água na cozinha.","No hay agua en la cocina."),
+ ("es","pt-BR","Ella lee el libro en la biblioteca.","Ela lê o livro na biblioteca."),
+ ("pt-BR","es","Ela lê o livro na biblioteca.","Ella lee el libro en la biblioteca."),
+ ("es","pt-BR","¿Dónde está la profesora?","Onde a professora está?"),
+ ("pt-BR","es","Onde a professora está?","¿Dónde está la profesora?"),
+ ("es","pt-BR","¿Dónde está ella?","Onde ela está?"),
+ ("pt-BR","es","Onde ela está?","¿Dónde está ella?"),
+ ("es","pt-BR","¿Dónde está ella en la escuela?",None),
+ ("pt-BR","es","Onde ela está na escola?",None),
+ ("es","pt-BR","¿Dónde es la profesora?",None),
+ ("pt-BR","es","Onde a professora é?",None),
+ ("es","pt-BR","Hay un libro en la mesa.",None),
+ ("pt-BR","es","Há um livro no biblioteca.",None),
+ ("es","pt-BR","Ella lee el libro en el libro.",None),
+ ("pt-BR","es","Ela lê o livro em a biblioteca.",None),
+])
 # Exercise the real, newly compiled contextual lattice independently
 # of the frozen corpus. An existential pivot supplies no class evidence,
 # so multiple class readings must survive and produce an abstention.
