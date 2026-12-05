@@ -387,6 +387,29 @@ def participial_cells(path,lang,lemmas):
   if lemma in lemmas and surface.isalpha():forms[lemma][cell].add(surface)
  return forms
 
+def singular_imperatives(path,lang):
+ forms=collections.defaultdict(lambda:collections.defaultdict(set))
+ with path.open(encoding="utf-8") as source:
+  for line in source:
+   fields=line.rstrip("\r\n").split("\t")
+   if len(fields)!=3:continue
+   a,b,features=fields
+   if lang=="es":
+    lemma,surface=a,b
+    tags=set(features.split(";"))
+    if not {"V","POS","IMP","2","SG"}<=tags:continue
+    register=tags&{"FORM","INFM"}
+    if len(register)!=1 or len(tags)!=6:continue
+    person="3" if "FORM" in register else "2"
+   else:
+    surface,lemma=a,b
+    tags=set(features.split("|"))
+    if {"Mood=Imp","Number=Sing","VerbForm=Fin","Person=2"}==tags:person="2"
+    elif {"Mood=Imp","Number=Sing","VerbForm=Fin","Person=3"}==tags:person="3"
+    else:continue
+   if surface.isalpha():forms[norm(lemma).casefold()][person].add(norm(surface).casefold())
+ return forms
+
 def territory_names(path):
  labels={}
  for entry in ElementTree.parse(path).findall("./localeDisplayNames/territories/territory"):
@@ -1945,6 +1968,35 @@ def main():
  imp_rows={(r[0],r[7]) for r in formset if r[2].startswith("v") and r[6] not in ("infinitive","gerund","participle","passive_participle") and r[7] in imperatives[r[0]]}
  write("imperative-ambiguity.tsv","".join("\t".join(r)+"\n" for r in sorted(imp_rows)))
  morph_stats["active_imperative_homographs"]={l:sum(r[0]==l for r in imp_rows) for l in ("es","pt-BR")}
+ # Require affirmative singular commands for both address forms in each
+ # locale, with distinct third-person indicative in the actual pack.
+ # An absent or incomplete imperative paradigm gives no permission.
+ commands={"es":singular_imperatives(a.cache/"spa","es"),
+           "pt-BR":singular_imperatives(a.cache/"portilex-verbs","pt-BR")}
+ present_third=collections.defaultdict(set)
+ for l,ident,pos,person,number,_,tense,surface in formset:
+  if pos in {"vi","vt","vc","vp"} and (person,number,tense)==("3","sg","present"):
+   present_third[l,ident].add(surface)
+ pro_drop_certified=[]
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  if sp not in {"vi","vt","vc","vp"} or tp not in {"vi","vt","vc","vp"}:continue
+  ev=predicate_evidence.get((sl,src))
+  if not ev or not ev.get("source_lemma") or not ev.get("target_lemma"):continue
+  contrasts=[]
+  for l,ident,lemma in ((sl,src,ev["source_lemma"]),(tl,tgt,ev["target_lemma"])):
+   imperative=commands[l].get(lemma,{})
+   present=present_third[l,ident]
+   if len(present)!=1 or any(not imperative.get(person) for person in ("2","3")):break
+   surface=next(iter(present))
+   if (l,surface) in imp_rows or any(surface in options for options in imperative.values()):break
+   contrasts.append({"language":l,"lemma":lemma,"indicative":surface,
+                     "imperatives":{k:sorted(v) for k,v in sorted(imperative.items())}})
+  if len(contrasts)==2:
+   pro_drop_certified.append({"row":(sl,src,tl,tgt,contrasts[0]["indicative"],contrasts[1]["indicative"]),
+                              "contrasts":contrasts})
+ write("indicative-pro-drop.tsv","".join("\t".join(ev["row"])+"\n" for ev in sorted(pro_drop_certified,key=lambda ev:ev["row"])))
+ write("indicative-pro-drop-evidence.json",json.dumps(pro_drop_certified,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ morph_stats["imperative_contrast_pro_drop"]=dict(collections.Counter(ev["row"][0] for ev in pro_drop_certified))
  # Every mood-selecting matrix frame needs an independently supplied
  # directional entry, not an inference from the target spelling.
  sub_frames={"want_clause","prefer_clause","request_clause","doubt_clause"}

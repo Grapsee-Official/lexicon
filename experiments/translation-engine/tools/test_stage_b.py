@@ -791,6 +791,13 @@ cases.extend([
  ("es","pt-BR","Ella dice: «el contrato».",None),
  ("pt-BR","es","Ela diz: «Eu leio o livro»",None),
 ])
+if (a.pack/"indicative-pro-drop.tsv").exists():
+ cases.extend([
+  ("es","pt-BR","Es interesante.","É interessante."),
+  ("pt-BR","es","É interessante.","Es interesante."),
+  ("es","pt-BR","Lee el libro.",None),
+  ("pt-BR","es","Lê o livro.",None),
+ ])
 if (a.pack/"dbnary-direct-evidence.json").exists():
  cases.extend([
   ("es","pt-BR","La astronomía es interesante.","A astronomia é interessante."),

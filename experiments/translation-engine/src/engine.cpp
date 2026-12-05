@@ -176,6 +176,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,Transfer> transfers;
  std::map<std::pair<Language,std::string>,std::string> copular,noun_classes;
  std::set<std::pair<Language,std::string>> subjunctive_matrix,negative_subjunctive_matrix,imperative_homographs,recipient_frames;
+ std::map<std::pair<Language,std::string>,std::string> indicative_pro_drop;
  std::set<std::pair<Language,std::string>> common_gender_nouns;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors;
@@ -419,6 +420,24 @@ struct Engine::Impl {
     });
     if(imperative_homographs.empty())throw std::runtime_error("missing_imperative_ambiguity_evidence");
     implicit_third_support=true;
+   }
+   if(std::filesystem::exists(root/"indicative-pro-drop.tsv")){
+    read_rows(root/"indicative-pro-drop.tsv",[&](const auto& r){
+     if(r.size()!=6||!implicit_third_support)throw std::runtime_error("invalid_indicative_pro_drop_resource");
+     auto l=language(r[0]),tl=language(r[2]);
+     auto m=mapping(l,r[1]);
+     if(l==tl||!m||m->target!=r[3])throw std::runtime_error("invalid_indicative_pro_drop_mapping");
+     Features f;
+     f.person=Person::Third;f.number=Number::Singular;f.tense=Tense::Present;
+     auto source=realize(l,r[1],m->source_pos,f);
+     auto target=realize(tl,r[3],m->target_pos,f);
+     auto source_key=u::casefold(r[4]),target_key=u::casefold(r[5]);
+     if(source.size()!=1||target.size()!=1||
+        u::casefold(source.front()->surface)!=source_key||u::casefold(target.front()->surface)!=target_key||
+        imperative_homographs.count({l,source_key})||imperative_homographs.count({tl,target_key})||
+        !indicative_pro_drop.emplace(std::make_pair(l,r[1]),source_key).second)
+      throw std::runtime_error("invalid_indicative_pro_drop_contrast");
+    });
    }
    if(std::filesystem::exists(root/"nominal-coordination.tsv")){
     std::size_t count=0;read_rows(root/"nominal-coordination.tsv",[&](const auto& r){
@@ -978,10 +997,11 @@ struct Engine::Impl {
            (vf.tense==Tense::Imperfect||vf.tense==Tense::Conditional)){reject("implicit_subject_person_ambiguity");continue;}
         if(subject.c.subject=="implicit3"){
          if(!v.modality.empty()||vf.tense==Tense::SubjunctivePresent){reject("implicit_subject_modal_scope");continue;}
-         // Present singular indicative can also be an imperative. A
-         // question or explicit standard-written negation supplies mood
-         // evidence, otherwise abstain rather than invent a referent.
-         if(vf.tense==Tense::Present&&sf.number==Number::Singular&&!question&&!n.first){reject("implicit_subject_mood_ambiguity");continue;}
+         // A question, explicit negation, or attested imperative contrast supplies mood evidence.
+         if(vf.tense==Tense::Present&&sf.number==Number::Singular&&!question&&!n.first){
+          auto contrast=indicative_pro_drop.find({l,v.form->sense});
+          if(contrast==indicative_pro_drop.end()||contrast->second!=ts[cl.second].key){reject("implicit_subject_mood_ambiguity");continue;}
+         }
          if(!question&&!n.first&&imperative_homographs.count({l,ts[cl.second].key})){reject("implicit_subject_mood_ambiguity");continue;}
         }
        }
