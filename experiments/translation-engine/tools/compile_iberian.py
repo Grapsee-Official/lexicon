@@ -244,6 +244,36 @@ def ud_postverbal_adverb_annotations(lines):
  collect()
  return result
 
+def ud_finite_feature_cells(lines,lang):
+ """Literal finite VERB feature cells in independent annotated training data.
+
+ Never use a corpus token as an inferred paradigm, an auxiliary compound
+ or a clitic-bearing verb. Preserve contradictions until selection.
+ """
+ result=collections.defaultdict(set);imperatives=set()
+ for line in lines:
+  if not line.strip() or line.startswith("#"):continue
+  row=line.rstrip("\r\n").split("\t")
+  if len(row)!=10 or not row[0].isdigit() or row[3]!="VERB":continue
+  surface,lemma=(norm(x).casefold() for x in row[1:3])
+  if not surface.isalpha() or not lemma.isalpha():continue
+  fs=dict(x.split("=",1) for x in row[5].split("|") if "=" in x)
+  if fs.get("Mood")=="Imp":imperatives.add(surface)
+  if fs.get("VerbForm")!="Fin" or fs.get("Voice") not in {None,"Act"} or fs.get("Gender"):continue
+  p=fs.get("Person");n={"Sing":"sg","Plur":"pl"}.get(fs.get("Number"))
+  if p not in {"1","2","3"} or not n or (p=="2" and (n=="pl" or lang=="pt-BR")):continue
+  mood=fs.get("Mood");tense=fs.get("Tense");aspect=fs.get("Aspect")
+  if mood=="Ind" and tense in {"Pres","Past","Imp","Fut"}:
+   if tense=="Past" and aspect not in {None,"Perf"}:continue
+   t={"Pres":"present","Past":"past","Imp":"imperfect","Fut":"future"}[tense]
+  elif mood=="Cnd" and tense in {None,"Pres"}:t="conditional"
+  elif mood=="Sub" and tense=="Pres":t="subj_present"
+  elif lang=="pt-BR" and mood=="Sub" and tense=="Fut":t="subj_future"
+  else:continue
+  if surface.endswith("ámos") and lang=="pt-BR" and (p,n,t)==("1","pl","past"):continue
+  result[lemma,p,n,t].add(surface)
+ return result,imperatives
+
 def ud_nominal_feature_cells(lines):
  """Collect literal NOUN/ADJ feature cells, not inferred paradigms."""
  result=collections.defaultdict(set)
@@ -2349,7 +2379,55 @@ def main():
    if corroborated:record["direct_corroboration"]=direct
    evidence.append(record);ud_evidence.append(record);class_counts[sl]+=1
  morph_stats["productive_ud_object_class_alignment"]={"eligible_paradigms":{l:len(v) for l,v in class_cells.items()},"directional_maps":dict(class_counts),"withheld":dict(class_rejected)}
+ # Fill finite cells only when TWO separate training corpora attest
+ # exactly the same surface and feature tuple. This is a late pass:
+ # existing lexical choices, source identities and inflections are not
+ # regenerated, and no unsupported lexical frame becomes usable.
+ ud_finite_support={};ud_finite_records=[]
+ for l,keys in (("es",("ud-es-train","ud-es-ancora-train")),("pt-BR",("ud-pt-train","ud-pt-porttinari-train"))):
+  observed=[]
+  for key in keys:
+   with (a.cache/key).open(encoding="utf-8") as source:forms,commands=ud_finite_feature_cells(source,l)
+   observed.append(forms);imperatives[l].update(commands)
+  for cell in sorted(observed[0].keys()&observed[1].keys()):
+   values=observed[0][cell]
+   if len(values)==1 and values==observed[1][cell]:
+    ud_finite_support[l,*cell]=(next(iter(values)),keys)
+ fixture="1\tleemos\tleer\tVERB\t_\tMood=Ind|Number=Plur|Person=1|Tense=Pres|VerbForm=Fin\t0\troot\t_\t_"
+ assert ud_finite_feature_cells([fixture],"es")[0]=={("leer","1","pl","present"):{"leemos"}}
+ assert not ud_finite_feature_cells([fixture.replace("Mood=Ind","Mood=Imp")],"es")[0]
+ assert not ud_finite_feature_cells([fixture.replace("VerbForm=Fin","VerbForm=Inf")],"es")[0]
+ assert not ud_finite_feature_cells([fixture.replace("Person=1","Person=2")],"pt-BR")[0]
  predicate_evidence={(ev["source_language"],ev["source_id"]):ev for ev in evidence}
+ verb_identity_lemmas=collections.defaultdict(set)
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  ev=predicate_evidence.get((sl,src))
+  if not ev or not ev.get("source_lemma") or not ev.get("target_lemma"):continue
+  if sp not in {"vi","vt","vp","vc","vcl"} or tp not in {"vi","vt","vp","vc","vcl"}:continue
+  for l,ident,lex,pos in ((sl,src,ev["source_lemma"],sp),(tl,tgt,ev["target_lemma"],tp)):
+   verb_identity_lemmas[l,ident,pos].add(lex.casefold())
+ current_finite=collections.defaultdict(set)
+ for l,ident,pos,p,n,g,t,surface in formset:
+  if pos in {"vi","vt","vp","vc","vcl"}:current_finite[l,ident,pos,p,n,t].add(surface)
+ supported_by_lemma=collections.defaultdict(list)
+ for (l,lemma,p,n,t),(surface,keys) in sorted(ud_finite_support.items()):
+  supported_by_lemma[l,lemma].append((p,n,t,surface,keys))
+ ud_finite_counts=collections.Counter()
+ for (l,ident,pos),lemmas in sorted(verb_identity_lemmas.items()):
+  if len(lemmas)!=1 or "udctx_" in ident:continue
+  lemma=next(iter(lemmas))
+  for p,n,t,surface,keys in supported_by_lemma[l,lemma]:
+   # Do not add an ambiguous cell, even if the pack previously withheld
+   # its surface. Only genuinely missing cells qualify.
+   if current_finite[l,ident,pos,p,n,t] or verb_forms[l].get((lemma,p,n,t)):continue
+   if t=="subj_future" and l!="pt-BR":continue
+   if surface in imperatives[l]:continue
+   add(l,ident,pos,p,n,"-",t,surface,"UD_independent_finite_cell")
+   current_finite[l,ident,pos,p,n,t].add(surface)
+   ud_finite_records.append({"language":l,"identity":ident,"lemma":lemma,"pos":pos,"person":p,
+    "number":n,"tense":t,"surface":surface,"sources":list(keys),"scope":"missing finite cell; no new lexical sense"})
+   ud_finite_counts[l+"/"+t]+=1
+ morph_stats["independent_finite_cells"]={"corroborated_cells":len(ud_finite_support),"added":dict(ud_finite_counts)}
  # The Spanish present perfect and Brazilian present ter + participle
  # have different temporal readings. Only past anterior and conditional
  # perfect are licensed here. Participles cannot fill finite or passive
@@ -2838,6 +2916,7 @@ def main():
  write("lexical-alias-evidence.json",json.dumps(sorted(alias_records,key=lambda ev:(ev["source_language"],ev["source_id"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("animal-kind-evidence.json",json.dumps(sorted(animal_records,key=lambda ev:(ev["source_language"],ev["source_id"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("ud-nominal-cell-evidence.json",json.dumps({"cells":ud_cell_records,"mappings":ud_new_records},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("ud-finite-cell-evidence.json",json.dumps(ud_finite_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("scoped-adverbs.tsv","".join("\t".join(r)+"\n" for r in sorted(scoped_adv_rows)))
  write("scoped-adverb-evidence.json",json.dumps(sorted(scoped_adv_evidence,key=lambda ev:ev["row"]),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("cross-dictionary-evidence.json",json.dumps(cross_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
