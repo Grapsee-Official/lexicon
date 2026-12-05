@@ -50,6 +50,8 @@ struct Clause {
     // temporal_interval remains the ordinary duration construction.
     std::string temporal_relation;
     bool fronted_interval=false;
+    std::string spatial_relation;
+    std::optional<NounPhrase> second_landmark;
 };
 struct RelativeClause {
     Clause clause;

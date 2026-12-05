@@ -187,6 +187,10 @@ std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
  if(c.recipient)j+=",\"recipient\":"+np_json(*c.recipient);
  if(c.passive_agent)j+=",\"passive_agent\":"+np_json(*c.passive_agent);
+ if(!c.spatial_relation.empty()){
+  j+=",\"spatial_relation\":"+quote(c.spatial_relation);
+  if(c.second_landmark)j+=",\"second_landmark\":"+np_json(*c.second_landmark);
+ }
  if(!c.temporal_relation.empty())j+=",\"temporal_relation\":"+quote(c.temporal_relation)+",\"fronted_interval\":"+(c.fronted_interval?"true":"false");
  if(c.relative_clause){
   const auto& r=*c.relative_clause;
@@ -251,7 +255,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false, spatial_relation_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -478,6 +482,13 @@ struct Engine::Impl {
     });
     if(count!=1||!object_relative_support)throw std::runtime_error("incomplete_object_np_relative_contract");
     object_np_relative_support=true;
+   }
+   if(std::filesystem::exists(root/"spatial-relations.tsv")){
+    std::size_t count=0;read_rows(root/"spatial-relations.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="typed_spatial_landmarks_and_binary_between"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_spatial_relation_contract");
+    });
+    if(count!=1)throw std::runtime_error("incomplete_spatial_relation_contract");
+    spatial_relation_support=true;
    }
    if(std::filesystem::exists(root/"temporal-relations.tsv")){
     std::size_t count=0;read_rows(root/"temporal-relations.tsv",[&](const auto& r){
@@ -1045,6 +1056,73 @@ struct Engine::Impl {
   return matches;
  }
 
+ struct SpatialMatch{
+  std::string relation;NounPhrase ground;std::optional<NounPhrase> second;std::size_t end;
+ };
+ // Physical figure/ground readings are certified by the existing
+ // directional lexical identities, never by spelling or a generic
+ // noun's ability to follow a preposition.
+ bool spatial_physical(Language l,const NounPhrase& np,bool ground) const{
+  if(np.coordinate||np.possessor||has_scoped_noun(l,np))return false;
+  if(np.proper_place||path_place_allowed(np.noun))return true;
+  if(np.proper_person||human_object(l,np.noun)||person_pronoun(np.noun))return !ground;
+  static const std::set<std::string> physical={"table","chair","bed","door","window","box","bag","book","key","car","bicycle","tree","river","mountain","bridge","building","street","road","wall","floor","roof","bottle","cup","glass","plate","cat","dog"};
+  if(physical.count(concept(np.noun)))return true;
+  auto m=mapping(l,np.noun);if(!m)return false;
+  auto tl=l==Language::Spanish?Language::BrazilianPortuguese:Language::Spanish;
+  auto a=noun_classes.find({l,np.noun}),b=noun_classes.find({tl,m->target});
+  if(a==noun_classes.end()||b==noun_classes.end()||a->second!=b->second)return false;
+  static const std::set<std::string> kinds={"artifact","object","location","plant","animal"};
+  return kinds.count(a->second)&&(!ground||a->second!="animal");
+ }
+ std::vector<SpatialMatch> spatial_phrases(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,std::map<std::string,std::size_t>* diagnostics) const{
+  std::vector<SpatialMatch> out;if(!spatial_relation_support)return out;
+  auto grounds=[&](std::size_t a,const std::string& prep){
+   std::vector<NPMatch> result;
+   bool fused=prep=="de_m"||prep=="de_f"||prep=="de_mp"||prep=="de_fp";
+   if(fused)result=contracted_nominal(l,ts,a,end,budget,prep);
+   else{
+    result=nominal(l,ts,a,end,budget,false,diagnostics,false);
+    if(prep=="de")result.erase(std::remove_if(result.begin(),result.end(),[&](const NPMatch& n){
+     return n.np.determiner=="def"&&(l==Language::BrazilianPortuguese||
+       (n.np.source_features.gender==Gender::Masculine&&n.np.source_features.number==Number::Singular));
+    }),result.end());
+   }
+   if(prep=="de"||fused||prep.empty()){
+    // Geography needs the correct source article policy.
+    auto geo=geographical_nominal(l,ts,a,end,budget,prep.empty()?"to":prep);
+    // Geographic names need a dedicated non-governed article realizer;
+    // for now only explicit de-governed geographic landmarks qualify.
+    if(!prep.empty())result.insert(result.end(),geo.begin(),geo.end());
+   }
+   result.erase(std::remove_if(result.begin(),result.end(),[&](const NPMatch& n){
+    auto d=n.np.determiner;
+    return !spatial_physical(l,n.np,true)||(!n.np.proper_place&&d!="def"&&d!="indef"&&d!="proximal"&&d!="medial"&&d!="distal");
+   }),result.end());return result;
+  };
+  for(auto m:analyze(l,ts,i,end,Pos::Preposition,budget)){
+   auto key=m.form->sense;
+   if(key=="spatial_between"){
+    for(auto left:grounds(m.end,"")){
+     for(auto link:analyze(l,ts,left.end,end,Pos::Conjunction,budget))if(link.form->sense=="and")
+      for(auto right:grounds(link.end,"")){
+       if(np_json(left.np)==np_json(right.np))continue;
+       out.push_back({key,left.np,right.np,right.end});
+      }
+    }
+   }else if(key=="spatial_over"){
+    for(auto n:grounds(m.end,""))out.push_back({key,n.np,std::nullopt,n.end});
+   }else if(key=="spatial_near"||key=="spatial_far"||key=="spatial_inside"||key=="spatial_outside"||
+            key=="spatial_below"||key=="spatial_above"||key=="spatial_behind"||key=="spatial_front"){
+    for(auto pr:analyze(l,ts,m.end,end,Pos::Preposition,budget)){
+     auto k=pr.form->sense;
+     if(k!="de"&&k!="de_m"&&!(l==Language::BrazilianPortuguese&&(k=="de_f"||k=="de_mp"||k=="de_fp")))continue;
+     for(auto n:grounds(pr.end,k))out.push_back({key,n.np,std::nullopt,n.end});
+    }
+   }
+  }
+  return out;
+ }
  struct TemporalMatch{std::string relation;NounPhrase landmark;std::size_t end;};
  bool temporal_landmark(Language l,const NounPhrase& np) const{
   if(np.possessor||np.coordinate||np.proper_person||np.proper_place||has_scoped_noun(l,np))return false;
@@ -1106,6 +1184,19 @@ struct Engine::Impl {
      }
      x.location=*front_location;x.has_location=true;x.fronted_location=true;
     }
+    if(!x.spatial_relation.empty()){
+     if(!spatial_relation_support||!x.has_location||!spatial_physical(l,x.location,true)||
+        x.fronted_location||!x.path_role.empty()||x.temporal_interval||!x.temporal.empty()||
+        x.shared_subject||x.passive||x.recipient||x.experiencer_construction||!x.modality.empty()||
+        (x.spatial_relation=="spatial_between")!=bool(x.second_landmark)||
+        (x.second_landmark&&!spatial_physical(l,*x.second_landmark,true))){
+      reject("spatial_relation_scope_unresolved");return;
+     }
+     bool figure=x.existential?spatial_physical(l,x.object,false):
+       x.nominal_subject?spatial_physical(l,x.subject_np,false):
+       (!x.subject.empty()&&!x.implicit_subject&&!indefinite_pronoun(x.subject));
+     if(!figure){reject("spatial_figure_unresolved");return;}
+    }
     if(x.temporal_interval&&has_scoped_noun(l,*x.temporal_interval)){
      reject("temporal_landmark_scope_unresolved");return;
     }
@@ -1146,7 +1237,7 @@ struct Engine::Impl {
      // inferred antecedent. Keep scope, animacy and singular agreement.
      if(!indefinite_pronoun_support||question||complement_head||x.shared_subject||x.passive||
         !x.modality.empty()||!x.temporal.empty()||x.recipient||!x.clitic.empty()||
-        x.experiencer_construction||x.has_location||!x.path_role.empty()||x.temporal_interval||
+        x.experiencer_construction||(x.has_location&&!(x.existential&&io&&person_pronoun(x.object.noun)))||!x.path_role.empty()||x.temporal_interval||
         x.has_nominal_complement||!x.complement_adjective.empty()||
         (io&&x.nominal_subject&&x.subject_np.coordinate)){
       reject("indefinite_pronoun_scope_unresolved");return;
@@ -1255,6 +1346,18 @@ struct Engine::Impl {
       for(auto np:path_nominal(l,ts,pr.end,end,budget,k,diagnostics)){
        if(np.end!=end||np.np.coordinate||np.np.possessor)continue;
        auto loc=c;loc.has_location=true;loc.location=np.np;store(std::move(loc));
+      }
+     }
+    }
+    if(spatial_relation_support&&!location_question&&!object_gap&&!c.has_location&&c.path_role.empty()&&
+       !c.recipient&&!c.passive&&!c.experiencer_construction&&!c.shared_subject&&c.modality.empty()&&
+       c.temporal.empty()&&!c.temporal_interval){
+     static const std::set<std::string> stationary={"live","work","sleep","study","sit","stand"};
+     if(c.existential||(pos==Pos::VerbIntransitive&&stationary.count(concept(c.predicate)))){
+      for(auto m:spatial_phrases(l,ts,stop,end,budget,diagnostics)){
+       if(m.end!=end)continue;
+       auto loc=c;loc.has_location=true;loc.location=std::move(m.ground);
+       loc.spatial_relation=m.relation;loc.second_landmark=std::move(m.second);store(std::move(loc));
       }
      }
     }
@@ -1642,6 +1745,13 @@ struct Engine::Impl {
           Clause loc=c;loc.has_location=true;loc.location=np.np;add(loc,p,np.end);
          }
         }
+        if(spatial_relation_support&&concept(c.predicate)=="be_state"&&c.modality.empty()&&
+           !location_question&&!c.implicit_subject){
+         for(auto m:spatial_phrases(l,ts,v.end,end,budget,diagnostics)){
+          auto loc=c;loc.has_location=true;loc.location=std::move(m.ground);
+          loc.spatial_relation=m.relation;loc.second_landmark=std::move(m.second);add(loc,p,m.end);
+         }
+        }
         // Nominal classification/identity is distinct from adjectival
         // predication. No inference of an unexpressed subject or article.
         if(extended&&concept(c.predicate)=="be_identity"&&c.modality.empty())
@@ -1859,6 +1969,25 @@ struct Engine::Impl {
   }
   return out;
  }
+ std::vector<std::string> realize_location(Language sl,Language tl,const Clause& c) const{
+  if(c.spatial_relation.empty())return realize_np(sl,tl,c.location,false,nullptr,true);
+  if(!spatial_relation_support||!spatial_physical(sl,c.location,true))abstain("spatial_generation_integrity");
+  auto k=c.spatial_relation;
+  std::vector<std::string> words{one(tl,k,Pos::Preposition,{}).surface};
+  bool governed=k!="spatial_between"&&k!="spatial_over";
+  auto np=c.location.proper_place?realize_np(sl,tl,c.location,false,nullptr,false,false,"origin"):
+      realize_np(sl,tl,c.location,governed,nullptr,false,false,"",false,"de");
+  words.insert(words.end(),np.begin(),np.end());
+  if(k=="spatial_between"){
+   if(!c.second_landmark||!spatial_physical(sl,*c.second_landmark,true))abstain("spatial_generation_integrity");
+   auto rhs=realize_np(sl,tl,*c.second_landmark,false);
+   if(rhs.empty())abstain("spatial_generation_integrity");
+   std::string conj=one(tl,"and",Pos::Conjunction,{}).surface;
+   if(tl==Language::Spanish&&u::casefold(rhs.front()).rfind("i",0)==0)conj="e";
+   words.push_back(conj);words.insert(words.end(),rhs.begin(),rhs.end());
+  }else if(c.second_landmark)abstain("spatial_generation_integrity");
+  return words;
+ }
  std::vector<std::string> generate_research(Language sl,Language tl,const Clause& c,Pos p) const{
   std::vector<std::string> words;Features sf=c.subject_features;
   if(c.existential){
@@ -1867,7 +1996,7 @@ struct Engine::Impl {
    words.push_back(one(tl,"existential",Pos::Auxiliary,c.verb_features).surface);
    auto np=realize_np(sl,tl,c.object,false);words.insert(words.end(),np.begin(),np.end());
    if(c.has_location){
-    auto loc=realize_np(sl,tl,c.location,false,nullptr,true);
+    auto loc=realize_location(sl,tl,c);
     words.insert(words.end(),loc.begin(),loc.end());
    }
    if(!c.temporal.empty()){
@@ -1976,7 +2105,7 @@ struct Engine::Impl {
    words.push_back(one(tl,m.target,m.target_pos,af).surface);
   }
   if(c.has_location){
-   auto loc=realize_np(sl,tl,c.location,false,nullptr,true);
+   auto loc=realize_location(sl,tl,c);
    if(c.fronted_location)loc.push_back(",");
    words.insert(c.fronted_location?words.begin():words.end(),loc.begin(),loc.end());
   }

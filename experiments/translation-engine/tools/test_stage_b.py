@@ -1126,6 +1126,28 @@ cases.extend([
  ("es","pt-BR","Ella trabaja antes de el invierno.",None),
  ("pt-BR","es","Ela trabalha antes de a reunião.",None),
 ])
+cases.extend([
+ ("es","pt-BR","El libro está debajo de la mesa.","O livro está embaixo da mesa."),
+ ("pt-BR","es","O livro está embaixo da mesa.","El libro está debajo de la mesa."),
+ ("es","pt-BR","La llave está dentro de la caja.","A chave está dentro da caixa."),
+ ("pt-BR","es","A chave está dentro da caixa.","La llave está dentro de la caja."),
+ ("es","pt-BR","Ella vive cerca del hospital.","Ela vive perto do hospital."),
+ ("pt-BR","es","Ela vive perto do hospital.","Ella vive cerca del hospital."),
+ ("es","pt-BR","Hay un libro sobre la mesa.","Há um livro sobre a mesa."),
+ ("pt-BR","es","Há um livro sobre a mesa.","Hay un libro sobre la mesa."),
+ ("es","pt-BR","La llave está entre la caja y el libro.","A chave está entre a caixa e o livro."),
+ ("pt-BR","es","A chave está entre a caixa e o livro.","La llave está entre la caja y el libro."),
+ ("es","pt-BR","El libro está fuera de la caja.","O livro está fora da caixa."),
+ ("pt-BR","es","O livro está fora da caixa.","El libro está fuera de la caja."),
+ ("es","pt-BR","La idea está debajo de la mesa.",None),
+ ("pt-BR","es","A ideia está embaixo da mesa.",None),
+ ("es","pt-BR","El libro está debajo del libro y la caja.",None),
+ ("pt-BR","es","O livro está embaixo do livro e a caixa.",None),
+ ("es","pt-BR","El libro está cerca de el hospital.",None),
+ ("pt-BR","es","O livro está perto de o hospital.",None),
+ ("es","pt-BR","El libro está entre la mesa y la mesa.",None),
+ ("pt-BR","es","O livro está entre a mesa e a mesa.",None),
+])
 # Alias regression: generate a bounded structural check only from
 # independently attested noun feature cells with unique lexical IDs.
 alias_file=a.pack/"lexical-alias-evidence.json"

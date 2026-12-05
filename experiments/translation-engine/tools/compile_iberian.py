@@ -1170,6 +1170,15 @@ def main():
   grammar(l,"before_marker","prep","-","-","-","antes")
   grammar(l,"after_marker","prep","-","-","-","después" if l=="es" else "depois")
   grammar(l,"since_marker","prep","-","-","-","desde")
+  # Spatial relations preserve the figure/ground distinction. Compound
+  # markers are lexical units with explicit de government; the runtime
+  # supplies the contracted article from target gender and number.
+  spatial=(("spatial_near","cerca","perto"),("spatial_far","lejos","longe"),
+           ("spatial_inside","dentro","dentro"),("spatial_outside","fuera","fora"),
+           ("spatial_below","debajo","embaixo"),("spatial_above","encima","em cima"),
+           ("spatial_behind","detrás","atrás"),("spatial_front","delante","diante"),
+           ("spatial_between","entre","entre"),("spatial_over","sobre","sobre"))
+  for ident,es,pt in spatial:grammar(l,ident,"prep","-","-","-",es if l=="es" else pt)
   if l=="pt-BR":grammar(l,"after_simple","prep","-","-","-","após")
   # Clause complementizer: matrix valency is a distinct vcl frame.
   grammar(l,"that","conj","-","-","-","que")
@@ -3230,6 +3239,7 @@ def main():
  write("clause-composition.tsv","explicit_temporal_conditional_nested\t1\n")
  write("clause-chart.tsv","bounded_complete_scope_chart\t1\n")
  write("temporal-relations.tsv","typed_nominal_temporal_landmark\t1\n")
+ write("spatial-relations.tsv","typed_spatial_landmarks_and_binary_between\t1\n")
  write("shared-subject-coordination.tsv","contiguous_explicit_subject_and\t1\n")
  write("object-relative.tsv","nonhuman_direct_object_relative_gap\t1\n")
  write("object-np-relative.tsv","restrictive_relative_on_overt_object_np\t1\n")
