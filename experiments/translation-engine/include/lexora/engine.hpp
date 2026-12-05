@@ -21,7 +21,7 @@ struct Features {
 struct Token { std::string surface, key; std::size_t begin=0,end=0; };
 struct Form { Language language; std::string sense; Pos pos; Features features; std::string surface; std::vector<std::string> keys; };
 struct NounPhrase { std::string noun, determiner, adjective; Features source_features; std::shared_ptr<const NounPhrase> possessor, coordinate; std::string cardinal; bool proper_place=false, proper_person=false; std::string pronoun_possessor{}; };
-struct SubjectRelative;
+struct RelativeClause;
 struct Clause {
     std::string subject, predicate;
     Features subject_features, verb_features;
@@ -41,15 +41,16 @@ struct Clause {
     bool reflexive_object=false, infinitival_clitic=false;
     bool existential=false;
     bool shared_subject=false;
-    std::shared_ptr<const SubjectRelative> subject_relative;
+    std::shared_ptr<const RelativeClause> relative_clause;
     bool passive=false;
     bool future_temporal_subordinate=false;
     std::string adjective_degree;
 };
-struct SubjectRelative {
+struct RelativeClause {
     Clause clause;
     Pos predicate_pos;
     bool nonrestrictive;
+    bool object_gap;
 };
 struct Result {
     lexora_linguistic_status status=LEXORA_LINGUISTIC_ABSTAIN;

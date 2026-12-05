@@ -162,3 +162,7 @@ Multi-token names marked as people in AnCora can enter the subject slot when the
 ### Noun readings selected by exclusive object frames
 
 An incomplete contextual noun lattice can contribute a reading only when the target covers the entire selected semantic class and DBnary independently attests that directional pair. A governing verb must admit that class and exclude every competing class in the source inventory. The same reading abstains as an ungoverned subject or existential pivot and under an object frame that licenses competing classes.
+
+### Relative clauses with a direct-object gap
+
+A definite nonhuman head can be the unspoken direct object of a finite relative clause with an overt subject. The head must satisfy the embedded predicate's lexical valency, and both relative-clause and matrix agreement are checked independently. Generation keeps the gap and preserves restrictive or comma-delimited scope. Missing subjects, doubled objects, and unsupported animacy or predicate readings abstain.

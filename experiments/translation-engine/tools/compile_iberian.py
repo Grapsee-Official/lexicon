@@ -1920,6 +1920,7 @@ def main():
  write("cardinal-phrases.tsv","ascii_integer_nominal\t1\n")
  write("clause-composition.tsv","explicit_temporal_conditional_nested\t1\n")
  write("shared-subject-coordination.tsv","contiguous_explicit_subject_and\t1\n")
+ write("object-relative.tsv","nonhuman_direct_object_relative_gap\t1\n")
  write("subject-relative.tsv","overt_subject_relative_gap\t1\n")
  write("fronted-location.tsv","comma_delimited_event_location\t1\n")
  write("infinitival-clitics.tsv","single_controlled_object_clitic\t1\n")
