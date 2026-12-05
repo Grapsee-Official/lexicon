@@ -41,7 +41,7 @@ struct Clause {
     bool reflexive_object=false, infinitival_clitic=false;
     bool existential=false;
     bool shared_subject=false;
-    std::shared_ptr<const RelativeClause> relative_clause;
+    std::shared_ptr<const RelativeClause> relative_clause, object_relative_clause;
     bool passive=false;
     bool future_temporal_subordinate=false;
     std::string adjective_degree;

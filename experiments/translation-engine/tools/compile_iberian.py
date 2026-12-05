@@ -2089,6 +2089,7 @@ def main():
  write("clause-composition.tsv","explicit_temporal_conditional_nested\t1\n")
  write("shared-subject-coordination.tsv","contiguous_explicit_subject_and\t1\n")
  write("object-relative.tsv","nonhuman_direct_object_relative_gap\t1\n")
+ write("object-np-relative.tsv","restrictive_relative_on_overt_object_np\t1\n")
  write("subject-relative.tsv","overt_subject_relative_gap\t1\n")
  write("fronted-location.tsv","comma_delimited_event_location\t1\n")
  write("adjunct-location.tsv","typed_location_and_adjunct_v1\t1\n")
