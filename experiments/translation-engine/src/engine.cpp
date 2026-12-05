@@ -573,6 +573,9 @@ struct Engine::Impl {
   auto it=transfers.find({l,sense});return it==transfers.end()?nullptr:&it->second;
  }
  bool allows_object(Language l,const std::string& verb,const Transfer& m,const std::string& noun) const{
+  // New natural-kind readings are not silently promoted to an
+  // unmarked or human direct object across Iberian animacy systems.
+  if(concept(noun).rfind("wnanimal_",0)==0)return false;
   auto a=argument_classes.find({l,verb});auto n=noun_classes.find({l,noun});
   auto exact_scope=scoped_object_predicates.find({l,noun});
   if(concept(noun).rfind("wnobjctx_",0)==0)

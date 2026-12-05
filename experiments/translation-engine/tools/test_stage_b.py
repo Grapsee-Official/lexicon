@@ -941,6 +941,30 @@ if alias_file.exists():
   expected=article(tl,tg)+" "+target+(" es importante." if tl=="es" else " é importante.")
   cases.append((sl,tl,source,expected));counts[sl]=counts.get(sl,0)+1
  print("LEXICAL_ALIAS_REGRESSION_RECORDS",len(records),counts)
+animal_file=a.pack/"animal-kind-evidence.json"
+if animal_file.exists():
+ records=json.loads(animal_file.read_text(encoding="utf-8"))
+ nouns={};readings={}
+ for line in (a.pack/"forms.tsv").read_text(encoding="utf-8").splitlines():
+  l,i,p,person,n,g,tense,surface=line.split("\t")
+  if p=="noun" and n=="sg":
+   nouns.setdefault((l,i),set()).add((g,surface))
+   readings.setdefault((l,surface),set()).add(i)
+ counts={}
+ for record in records:
+  sl=record["source_language"];tl="pt-BR" if sl=="es" else "es"
+  if counts.get(sl,0)>=6:continue
+  sc=nouns.get((sl,record["source_id"]),set());tc=nouns.get((tl,record["target_id"]),set())
+  if len(sc)!=1 or len(tc)!=1:continue
+  sg,surface=next(iter(sc));tg,target=next(iter(tc))
+  if len(readings[sl,surface])!=1:continue
+  article=lambda lang,gender:("la" if gender=="f" else "el") if lang=="es" else ("a" if gender=="f" else "o")
+  source=article(sl,sg).capitalize()+" "+surface+(" es grande." if sl=="es" else " é grande.")
+  expected=article(tl,tg).capitalize()+" "+target+(" es grande." if tl=="es" else " é grande.")
+  cases.append((sl,tl,source,expected))
+  cases.append((sl,tl,("Ella ve " if sl=="es" else "Ela vê ")+article(sl,sg)+" "+surface+".",None))
+  counts[sl]=counts.get(sl,0)+1
+ print("ANIMAL_KIND_REGRESSION_RECORDS",len(records),counts)
 # Every frame-scoped nominal has an independently witnessed predicate.
 # Verify the restricted reading cannot leak into an existential, and
 # use unique attested feature cells for positive bidirectional cases.

@@ -1761,6 +1761,8 @@ def main():
      origin="PortiLexicon_attested_lexical_alias" if sl=="pt-BR" else noun_origin(sl,lemma,g,n,"UniMorph_attested_lexical_alias") if pos=="noun" else "UniMorph_citation_headword_adjective" if (lemma,g,n) in adj_headword_cells else "UniMorph_attested_lexical_alias" if surface in nom_forms[sl].get((lemma,pos,g,n),set()) else "UniMorph_historical_attested_lexical_alias"
      add(sl,src,pos,"-",n,g,"-",surface,origin)
    kept.append((sl,src,tl,tid,pos,pos,"-"))
+   known_nom[sk].add(src)
+   for cell,values in source.items():runtime_cells[sl,src,pos][cell].update(values)
    record={"source_language":sl,"source_id":src,"target_id":tid,"source_lemma":lemma,"target_lemma":target,
      "shared_synsets":sorted(ss),"target_documented_synsets":sorted(ts),
      "shared_generation_cells":sorted(shared),"existing_target_identity":True,
@@ -1768,6 +1770,68 @@ def main():
    if target in documented:record["direct_corroboration"]=relation
    evidence.append(record);alias_records.append(record);alias_counts[sl+"/"+pos]+=1
  morph_stats["directional_lexical_aliases"]={"maps":dict(alias_counts),"withheld":dict(alias_withheld)}
+ # Natural-kind nominal inventory. Animal denotations are distinct from
+ # people, artifacts and food; a noun with any non-animal documented
+ # reading is not automatically assigned this type. Exact complete
+ # cross-language senses and attested target agreement are required.
+ # Personal-a/animacy-sensitive object slots remain withheld.
+ animal_cells={};animal_senses={};animal_index={}
+ for l,source_forms in (("es",nom_forms["es"]),("pt-BR",pt_nom)):
+  by_lemma=collections.defaultdict(lambda:collections.defaultdict(set))
+  for (lemma,pos,g,n),surfaces in source_forms.items():
+   if pos=="noun" and lemma.isalpha():by_lemma[lemma][g,n].update(surfaces)
+  if l=="es":
+   for (lemma,pos,g,n),surfaces in historical_nom.items():
+    if pos=="noun" and lemma.isalpha() and not by_lemma[lemma].get((g,n)):
+     by_lemma[lemma][g,n].update(surfaces)
+  animal_cells[l]={};animal_senses[l]={};animal_index[l]=collections.defaultdict(set)
+  for lemma,cells in sorted(by_lemma.items()):
+   senses=frozenset(wn_data[l].get((lemma,"n"),set()))
+   if not senses or any(noun_classes.get(x)!="animal" for x in senses):continue
+   if len({g for g,n in cells})!=1:continue
+   citation={v for (g,n),surfaces in cells.items() if n=="sg" for v in surfaces}
+   if citation and lemma not in citation:continue
+   if not cells:continue
+   animal_cells[l][lemma]=dict(cells);animal_senses[l][lemma]=senses
+   animal_index[l][senses].add(lemma)
+ animal_records=[];animal_counts=collections.Counter();animal_withheld=collections.Counter()
+ animal_existing={k:set(v) for k,v in known_nom.items()}
+ def animal_id(l,lemma,senses):
+  return ("es_" if l=="es" else "pt_")+"wnanimal_"+digest((lemma+"|"+"|".join(sorted(senses))).encode())[:20]
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for lemma,source in sorted(animal_cells[sl].items()):
+   sk=(sl,lemma,"noun")
+   if sk in curated_nom or animal_existing.get(sk):continue
+   senses=animal_senses[sl][lemma]
+   eligible={}
+   for target in sorted(animal_index[tl].get(senses,set())):
+    tk=(tl,target,"noun");ids=animal_existing.get(tk,set())
+    if len(ids)>1 or tk in curated_nom:continue
+    tid=next(iter(ids)) if ids else animal_id(tl,target,senses)
+    if "_wnctx_" in tid or "_wnobjctx_" in tid:continue
+    target_cells=runtime_cells.get((tl,tid,"noun"),{}) if ids else animal_cells[tl][target]
+    shared=nominal_cell_compatibility(source,target_cells,"noun")
+    if shared:eligible[target]=(tid,target_cells,shared,bool(ids))
+   target,corroborated=corroborated_target(sorted(eligible),corroboration(sl,lemma,"n"))
+   if target is None:
+    animal_withheld[sl+("/multiple_targets" if eligible else "/no_exact_target")]+=1;continue
+   tid,target_cells,shared,reuse=eligible[target]
+   src=animal_id(sl,lemma,senses)
+   for lang,ident,lex,cells,exists in ((sl,src,lemma,source,False),(tl,tid,target,target_cells,reuse)):
+    if exists:continue
+    for (g,n),surfaces in sorted(cells.items()):
+     for surface in sorted(surfaces):
+      origin="PortiLexicon_attested_animal_kind" if lang=="pt-BR" else noun_origin(lang,lex,g,n,"UniMorph_attested_animal_kind")
+      add(lang,ident,"noun","-",n,g,"-",surface,origin)
+   kept.append((sl,src,tl,tid,"noun","noun","-"))
+   known_nom[sk].add(src);known_nom[tl,target,"noun"].add(tid)
+   record={"source_language":sl,"source_id":src,"target_id":tid,"source_lemma":lemma,"target_lemma":target,
+       "shared_synsets":sorted(senses),"target_documented_synsets":sorted(senses),
+       "shared_generation_cells":sorted(shared),"exact_animal_kind":True,
+       "curated_context":"all documented readings are exact natural-kind noun equivalents; object animacy scope withheld; UNREVIEWED"}
+   if corroborated:record["direct_corroboration"]=corroboration(sl,lemma,"n")
+   evidence.append(record);animal_records.append(record);animal_counts[sl]+=1
+ morph_stats["animal_kind_nominal_alignment"]={"maps":dict(animal_counts),"withheld":dict(animal_withheld)}
  # Language-specific valency expansion. In contrast to the English
  # frame gates, a verb may have multiple grammatical frames in the
  # dictionary. Only exact direct-object pairs attested independently
@@ -2395,6 +2459,7 @@ def main():
  write("scoped-object-nouns.tsv","".join("\t".join(r)+"\n" for r in sorted(exact_object_rows)))
  write("scoped-object-evidence.json",json.dumps(sorted(exact_object_evidence,key=lambda ev:ev["row"]),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("lexical-alias-evidence.json",json.dumps(sorted(alias_records,key=lambda ev:(ev["source_language"],ev["source_id"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("animal-kind-evidence.json",json.dumps(sorted(animal_records,key=lambda ev:(ev["source_language"],ev["source_id"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("argument-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_policy)))
  common_gender=[]
  for sl,src,tl,tgt,sp,tp,_ in kept:
