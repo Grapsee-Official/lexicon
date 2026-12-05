@@ -1324,6 +1324,21 @@ if (a.pack/"threshold-quantities.tsv").exists():
   ("es","pt-BR","Hay más de 3 libro.",None),
   ("pt-BR","es","Há mais de três livro.",None),
  ])
+if (a.pack/"multiword-linkage.tsv").exists():
+ cases.extend([
+  ("es","pt-BR","Ella lee el libro ya que él trabaja.","Ela lê o livro já que ele trabalha."),
+  ("pt-BR","es","Ela lê o livro já que ele trabalha.","Ella lee el libro ya que él trabaja."),
+  ("es","pt-BR","Dado que ella trabaja, él lee.","Dado que ela trabalha, ele lê."),
+  ("pt-BR","es","Dado que ela trabalha, ele lê.","Dado que ella trabaja, él lee."),
+  ("es","pt-BR","Aunque ella trabaje, él lee.","Ainda que ela trabalhe, ele lê."),
+  ("pt-BR","es","Ainda que ela trabalhe, ele lê.","Aunque ella trabaje, él lee."),
+  ("es","pt-BR","Ella lee aunque él trabaje.","Ela lê ainda que ele trabalhe."),
+  ("pt-BR","es","Ela lê ainda que ele trabalhe.","Ella lee aunque él trabaje."),
+  ("es","pt-BR","Aunque ella trabaja, él lee.",None),
+  ("pt-BR","es","Ainda que ela trabalha, ele lê.",None),
+  ("es","pt-BR","Ella lee y él trabaja ya que yo duermo.",None),
+  ("pt-BR","es","Ela lê e ele trabalha já que eu durmo.",None),
+ ])
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]

@@ -80,6 +80,35 @@ def panlex_edges(path):
  if not result:raise ValueError("PanLex extraction yielded no lexical edges")
  return result
 
+def apertium_linkage_witnesses(path):
+ """Extract only literal fixed, bidirectional conjunction relations.
+ No stem transducer or sense ranking. The runtime separately checks mood."""
+ def literal(node):
+  if node is None:return None
+  pieces=[node.text or ""];tags=[]
+  for child in node:
+   if child.tag=="b":
+    if tags or child.text or child.attrib:return None
+    pieces.extend((" ",child.tail or ""))
+   elif child.tag=="s":
+    tags.append(child.get("n"))
+    if (child.tail or "").strip():return None
+   else:return None
+  return norm("".join(pieces)).casefold() if tags==["cnjadv"] else None
+ wanted={("ya que","já que"),("dado que","dado que"),("aunque","ainda que")}
+ witnesses=collections.defaultdict(list)
+ root=ElementTree.parse(path).getroot()
+ for section in root.findall("section"):
+  if section.get("id")!="main" or section.get("type")!="standard":continue
+  for n,e in enumerate(section.findall("e"),1):
+   if e.get("v") not in (None,"br") or e.get("r") is not None or len(e)!=1:continue
+   if e[0].tag=="i":left=right=literal(e[0])
+   elif e[0].tag=="p" and [x.tag for x in e[0]]==["l","r"]:left,right=map(literal,e[0])
+   else:continue
+   if (left,right) in wanted:witnesses[left,right].append(n)
+ assert set(witnesses)==wanted,("missing fixed conjunction source witness",sorted(wanted-set(witnesses)))
+ return witnesses
+
 def apertium_relations(path):
  """Extract explicitly directional Brazilian lexical witnesses.
  Reject paradigms, nonstandard variants, grammatical transformations and
@@ -867,6 +896,7 @@ def main():
  # entire simple directional relation set is unique and independently
  # documented WordNet inventories are identical.
  ap_edges=apertium_relations(a.cache/"apertium-bilingual")
+ linkage_witnesses=apertium_linkage_witnesses(a.cache/"apertium-bilingual")
  for (sl,lemma,pos),targets in sorted(ap_edges.items()):
   if len(targets)!=1:continue
   target=next(iter(targets))
@@ -1274,6 +1304,10 @@ def main():
   for owner,surface in zip(("possessor_he","possessor_she","possessor_they_m","possessor_they_f"),owners):
    grammar(l,owner,"prep","-","-","-",surface)
   for i,v in zip(("because","and"),conj):grammar(l,i,"conj","-","-","-",v)
+  for ident,es,pt in (("cause_since","ya que","já que"),("cause_given","dado que","dado que"),
+                       ("concession_nonasserted","aunque","ainda que")):
+   assert linkage_witnesses[es,pt]
+   add(l,ident,"conj","-","-","-","-",es if l=="es" else pt,"Apertium_attested_fixed_linkage")
   grammar(l,"or","conj","-","-","-","o" if l=="es" else "ou")
   if l=="es":grammar(l,"or_u","conj","-","-","-","u")
   grammar(l,"during","prep","-","-","-","durante")
@@ -3359,6 +3393,11 @@ def main():
  write("written-large-cardinals.tsv","compositional_hundreds_thousands\t1\n")
  write("composed-passives.tsv","modal_ser_passive\t1\n")
  write("threshold-quantities.tsv","strict_integer_bound_nominal\t1\n")
+ write("multiword-linkage.tsv","typed_causal_and_concessive_spans\t1\n")
+ write("multiword-linkage-evidence.json",json.dumps([
+  {"es":es,"pt-BR":pt,"source":"apertium-bilingual","entry_indices":v,
+   "scope":"explicit literal bidirectional conjunction; nonasserted concession requires present subjunctive"}
+  for (es,pt),v in sorted(linkage_witnesses.items())],ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("exact-numeric.tsv","exact_locale_decimal_and_grouped_integer\t1\n")
  write("indefinite-pronouns.tsv","typed_indefinite_quantification\t1\n")
  write("clause-composition.tsv","explicit_temporal_conditional_nested\t1\n")

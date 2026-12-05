@@ -255,7 +255,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false, spatial_relation_support=false, written_large_cardinal_support=false, composed_passive_support=false, threshold_quantity_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false, spatial_relation_support=false, written_large_cardinal_support=false, composed_passive_support=false, threshold_quantity_support=false, multiword_linkage_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -587,6 +587,13 @@ struct Engine::Impl {
     });
     if(count!=1||!cardinal_support)throw std::runtime_error("missing_threshold_quantity_contract");
     threshold_quantity_support=true;
+   }
+   if(std::filesystem::exists(root/"multiword-linkage.tsv")){
+    std::size_t count=0;read_rows(root/"multiword-linkage.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="typed_causal_and_concessive_spans"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_multiword_linkage_contract");
+    });
+    if(count!=1)throw std::runtime_error("missing_multiword_linkage_contract");
+    multiword_linkage_support=true;
    }
    if(std::filesystem::exists(root/"passage-segmentation.tsv")){
     std::size_t count=0;read_rows(root/"passage-segmentation.tsv",[&](const auto& r){
@@ -2519,7 +2526,12 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
   if(impl_->research){
    // One basic finite subordinate clause, or two coordinated finite
    // clauses. Both sides must independently resolve without guessing.
-   std::vector<std::pair<std::size_t,std::string>> joins;
+   struct Join{std::size_t first;std::string second;std::size_t end;};
+   std::vector<Join> joins;
+   std::set<std::size_t> connector_interior;
+   auto multiword_link=[&](const std::string& id){
+    return impl_->multiword_linkage_support&&(id=="cause_since"||id=="cause_given"||id=="concession_nonasserted");
+   };
    std::size_t join_begin=begin+1;
    // A multiword interrogative is one constituent. Its internal que
    // cannot also introduce a finite complement.
@@ -2527,7 +2539,12 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     auto leading=impl_->analyze(sl,ts,begin,end,Pos::Interrogative,budget);
     if(leading.size()==1)join_begin=std::max(join_begin,leading.front().end);
    }
-   for(std::size_t i=join_begin;i+1<end;++i)for(auto c:impl_->analyze(sl,ts,i,end,Pos::Conjunction,budget))if(c.end==i+1){
+   if(impl_->multiword_linkage_support){
+    for(auto m:impl_->analyze(sl,ts,begin,end,Pos::Conjunction,budget))if(multiword_link(m.form->sense))
+     join_begin=std::max(join_begin,m.end);
+   }
+   for(std::size_t i=join_begin;i+1<end;++i)for(auto c:impl_->analyze(sl,ts,i,end,Pos::Conjunction,budget))
+    if((c.end==i+1||multiword_link(c.form->sense))&&c.end<end&&!connector_interior.count(i)){
     if(c.form->sense=="that"){
      auto aux=impl_->analyze(sl,ts,i-1,i+1,Pos::Auxiliary,budget);
      if(std::any_of(aux.begin(),aux.end(),[&](const Match& a){
@@ -2570,7 +2587,8 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      if((link=="or_u")!=spanish_or_before_o(ts[c.end].key))abstain("invalid_disjunction_allomorph");
      link="or";
     }
-    joins.emplace_back(i,std::move(link));
+    for(auto j=i+1;j<c.end;++j)connector_interior.insert(j);
+    joins.push_back({i,std::move(link),c.end});
    }
    std::vector<std::pair<Clause,Pos>> clauses;std::string connector;bool connector_comma=false;
    std::vector<bool> chain_commas;
@@ -2640,13 +2658,22 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    // partition into fully resolved clauses. Never prefer the first
    // parse. For mixed connectors the previous strict grammar applies.
    bool handled=false;
-   auto temporal_link=[](const std::string& s){return s=="when_temporal"||s=="while_temporal"||s=="if_condition";};
+   auto causal_link=[&](const std::string& s){return s=="because"||(impl_->multiword_linkage_support&&(s=="cause_since"||s=="cause_given"));};
+   auto concession_link=[&](const std::string& s){return impl_->multiword_linkage_support&&s=="concession_nonasserted";};
+   auto temporal_link=[&](const std::string& s){return s=="when_temporal"||s=="while_temporal"||s=="if_condition"||concession_link(s);};
    auto check_subordinate=[&](Clause& sub,const Clause& main,const std::string& link){
     // Future and counterfactual subordinate morphology differs across
     // these languages. Admit only explicit indicative real-world
     // conditions or temporal relations; never guess subjunctive tense.
     if(sub.implicit_subject||main.implicit_subject)abstain("subordinate_subject_unresolved");
     auto t=sub.verb_features.tense;auto m=main.verb_features.tense;
+    if(concession_link(link)){
+     // Only explicitly nonasserted concessive mood, identical in
+     // both languages. Do not infer factuality from an indicative.
+     if(t!=Tense::SubjunctivePresent||(m!=Tense::Present&&m!=Tense::Future))
+      abstain("unsupported_concessive_mood");
+     return;
+    }
     if(impl_->future_temporal_support&&link=="when_temporal"&&m==Tense::Future&&main.modality.empty()){
      if(t!=future_temporal_mood(sl)||!sub.modality.empty()||sub.experiencer_construction)
       abstain("unsupported_future_temporal_scope");
@@ -2660,6 +2687,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     }
    };
    auto temporal_mood=[&](const std::string& link,const Clause& main){
+    if(concession_link(link))return Tense::SubjunctivePresent;
     return impl_->future_temporal_support&&link=="when_temporal"&&main.verb_features.tense==Tense::Future&&main.modality.empty()
      ?future_temporal_mood(sl):Tense::None;
    };
@@ -2780,13 +2808,13 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    if(impl_->clause_composition_support&&punct!="?"&&joins.empty()){
     auto leads=impl_->analyze(sl,ts,begin,end,Pos::Conjunction,budget);
     std::vector<std::pair<std::string,std::size_t>> links;
-    for(auto l:leads)if(temporal_link(l.form->sense)||l.form->sense=="because")links.emplace_back(l.form->sense,l.end);
+    for(auto l:leads)if(temporal_link(l.form->sense)||causal_link(l.form->sense))links.emplace_back(l.form->sense,l.end);
     if(links.size()>1)abstain("unresolved_fronted_subordinate");
     if(links.size()==1){
      std::vector<std::size_t> commas;for(auto i=links[0].second;i<end;++i)if(ts[i].surface==",")commas.push_back(i);
      if(commas.size()!=1)abstain("unsupported_fronted_subordinate_boundary");
      connector=links[0].first;
-     if(impl_->future_temporal_support&&connector=="when_temporal"){
+     if((impl_->future_temporal_support&&connector=="when_temporal")||concession_link(connector)){
       parse_one(commas[0]+1,end);
       parse_one(links[0].second,commas[0],false,temporal_mood(connector,clauses.front().first));
       std::swap(clauses[0],clauses[1]);
@@ -2810,7 +2838,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      auto& c=clauses.back().first;
      if(clauses.back().second!=Pos::VerbComplement||c.negative||impl_->subjunctive_matrix.count({sl,c.predicate}))abstain("unsupported_nested_complement_mood");
      if(clauses.size()>1&&c.implicit_subject)abstain("embedded_subject_unresolved");
-     a=j.first+1;
+     a=j.end;
     }
     parse_one(a,end);
     if(clauses.back().first.implicit_subject)abstain("embedded_subject_unresolved");
@@ -2842,7 +2870,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      };
      for(std::size_t j=0;j<joins.size()&&valid;++j)if(mask&(1u<<j)){
       auto b=joins[j].first;bool comma=b>a&&ts[b-1].surface==",";
-      take(comma?b-1:b);candidate.commas.push_back(comma);a=b+1;
+      take(comma?b-1:b);candidate.commas.push_back(comma);a=joins[j].end;
      }
      if(valid)take(end);
      if(!valid)continue;
@@ -2864,7 +2892,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    std::vector<std::string> chart_words;std::string chart_representation;
    auto first_links=impl_->analyze(sl,ts,begin,end,Pos::Conjunction,budget);
    bool fronted_mixed=!joins.empty()&&std::any_of(first_links.begin(),first_links.end(),[&](const Match& m){
-    return temporal_link(m.form->sense)||m.form->sense=="because";
+    return temporal_link(m.form->sense)||causal_link(m.form->sense);
    });
    bool mixed=joins.size()>1&&std::any_of(joins.begin(),joins.end(),[&](const auto& j){return j.second!=joins.front().second;});
    if(!handled&&impl_->clause_chart_support&&punct!="?"&&(mixed||fronted_mixed)&&joins.size()<=4){
@@ -2931,17 +2959,17 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
        }else if(link=="and"||link=="or"||link=="but"){
         const auto& lhs=chart(a,stop,mood);const auto& rhs=chart(m.end,b,mood);
         for(const auto& l:lhs)for(const auto& r:rhs)add_tree(out,l.second,r.second,link,false,comma);
-       }else if(temporal_link(link)||link=="because"){
+       }else if(temporal_link(link)||causal_link(link)){
         for(const auto& l:chart(a,stop,mood)){
          auto matrix=head(l.second);
-         if(!matrix&&link!="because"){
+         if(!matrix&&!causal_link(link)){
           if(!chart(m.end,b,Tense::None).empty())abstain("unresolved_coordinated_temporal_scope");
           continue;
          }
          auto required=matrix?temporal_mood(link,matrix->leaf.first):Tense::None;
          for(const auto& r:chart(m.end,b,required)){
           auto sub=head(r.second);
-          if(!sub&&link!="because")abstain("unresolved_coordinated_temporal_scope");
+          if(!sub&&!causal_link(link))abstain("unresolved_coordinated_temporal_scope");
           // Future temporal morphology is an explicit transformation
           // on a single subordinate predicate. Do not rewrite a
           // complex tree's head without preserving its embedded scope.
@@ -2965,18 +2993,18 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      // relation between the complete subordinate and matrix spans.
      for(auto m:impl_->analyze(sl,ts,a,b,Pos::Conjunction,budget)){
       auto link=m.form->sense;
-      if(!temporal_link(link)&&link!="because")continue;
+      if(!temporal_link(link)&&!causal_link(link))continue;
       for(std::size_t i=m.end+1;i+1<b;++i)if(ts[i].surface==","){
        for(const auto& r:chart(i+1,b,mood)){
         auto matrix=head(r.second);
-        if(!matrix&&link!="because"){
+        if(!matrix&&!causal_link(link)){
          if(!chart(m.end,i,Tense::None).empty())abstain("unresolved_coordinated_temporal_scope");
          continue;
         }
         auto required=matrix?temporal_mood(link,matrix->leaf.first):Tense::None;
         for(const auto& l:chart(m.end,i,required)){
          auto sub=head(l.second);
-         if(!sub&&link!="because")abstain("unresolved_coordinated_temporal_scope");
+         if(!sub&&!causal_link(link))abstain("unresolved_coordinated_temporal_scope");
          Ptr left=l.second;
          if(temporal_link(link)){
           auto clause=sub->leaf.first;
@@ -3033,13 +3061,13 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      // This pilot only licenses present matrix + present subjunctive.
      // Sequence-of-tense past subjunctive is a separate grammar.
      if(subj&&matrix.verb_features.tense!=Tense::Present)abstain("unsupported_subjunctive_sequence_of_tense");
-     parse_one(joins[0].first+1,end,false,subj?Tense::SubjunctivePresent:Tense::None);
+     parse_one(joins[0].end,end,false,subj?Tense::SubjunctivePresent:Tense::None);
      // Do not assume an omitted embedded subject is the matrix subject.
      // This bounded construction accepts overt embedded subjects only.
      if(clauses[1].first.implicit_subject)abstain("embedded_subject_unresolved");
     }else{
      parse_one(begin,boundary);
-     parse_one(joins[0].first+1,end,false,temporal_mood(connector,clauses.front().first));
+     parse_one(joins[0].end,end,false,temporal_mood(connector,clauses.front().first));
      if(connector=="or"&&(clauses[0].first.implicit_subject||clauses[1].first.implicit_subject))
       abstain("disjoined_subject_unresolved");
      if(temporal_link(connector)){
@@ -3057,7 +3085,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     for(auto j:joins){
      auto b=j.first;bool comma=b>a&&ts[b-1].surface==",";
      if(comma)--b;
-     parse_one(a,b);chain_commas.push_back(comma);a=j.first+1;
+     parse_one(a,b);chain_commas.push_back(comma);a=j.end;
     }
     parse_one(a,end);
     for(const auto& c:clauses)if(c.first.implicit_subject)abstain("coordinated_subject_unresolved");
