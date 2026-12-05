@@ -583,6 +583,7 @@ struct Engine::Impl {
    // agreement. These closed-class senses are not interchangeable.
    if((d.first=="many"||d.first=="few"||d.first=="several"||d.first=="some"||d.first=="all_def")&&f.number!=Number::Plural){reject("quantifier_number");continue;}
    if((d.first=="each"||d.first=="every"||d.first=="negative_indef")&&f.number!=Number::Singular){reject("quantifier_number");continue;}
+   if((d.first=="quantity_more"||d.first=="quantity_less")&&f.number==Number::Singular&&!mass.count(concept(n.form->sense))){reject("quantity_requires_mass_or_plural");continue;}
    if(d.first.empty()&&f.number==Number::Singular&&!mass.count(concept(n.form->sense))){reject("unsupported_bare_singular");continue;}
    if(!mapping(l,n.form->sense)){reject("missing_directional_noun");continue;}
    NounPhrase np{n.form->sense,d.first,"",f};
@@ -910,7 +911,7 @@ struct Engine::Impl {
       for(auto np:nominal(l,ts,prep.end,end,budget,false,diagnostics)){
        if(np.end!=end||np.np.possessor||np.np.coordinate||!time_units.count(concept(np.np.noun)))continue;
        const auto& det=np.np.determiner;
-       if(det!="def"&&det!="indef"&&det!="cardinal")continue;
+       if(det!="def"&&det!="indef"&&det!="cardinal"&&det.rfind("number_",0)!=0)continue;
        auto timed=c;timed.temporal_interval=std::move(np.np);store(std::move(timed));
       }
      }
@@ -952,7 +953,7 @@ struct Engine::Impl {
      if(v.form->sense!="existential")continue;
      for(auto np:nominal(l,ts,v.end,end,budget,true,diagnostics,false)){
       static const std::set<std::string> allowed={"","indef","many","few","several","some","cardinal","negative_indef"};
-      if(!allowed.count(np.np.determiner)||np.np.possessor||np.np.coordinate)continue;
+      if((!allowed.count(np.np.determiner)&&np.np.determiner.rfind("number_",0)!=0&&np.np.determiner!="other"&&np.np.determiner!="quantity_more"&&np.np.determiner!="quantity_less")||np.np.possessor||np.np.coordinate)continue;
       Clause x;x.existential=true;x.predicate="existential";x.verb_features=v.form->features;
       x.negative=n.first;x.temporal=st.temporal;x.has_object=true;x.object=np.np;
       x.fronted_temporal=extended&&!st.temporal.empty()&&st.next>begin&&ts[st.next-1].surface==",";

@@ -799,6 +799,14 @@ def main():
   # indefinite are distinct quantifier operators, not synonyms.
   universal=(("all_def","pl","m","todos los"),("all_def","pl","f","todas las"),("every","sg","m","todo"),("every","sg","f","toda"),("negative_indef","sg","m","ningún"),("negative_indef","sg","f","ninguna")) if l=="es" else (("all_def","pl","m","todos os"),("all_def","pl","f","todas as"),("every","sg","m","todo"),("every","sg","f","toda"),("negative_indef","sg","m","nenhum"),("negative_indef","sg","f","nenhuma"))
   for ident,n,g,surface in universal:grammar(l,ident,"det","-",n,g,surface)
+  # Attributive other and additive/subtractive quantity do not encode
+  # an inferred comparison standard or a resolved possessive referent.
+  for number in ("sg","pl"):
+   for gender in ("m","f"):
+    other=("otr" if l=="es" else "outr")+("a" if gender=="f" else "o")+("s" if number=="pl" else "")
+    grammar(l,"other","det","-",number,gender,other)
+    grammar(l,"quantity_more","det","-",number,gender,"más" if l=="es" else "mais")
+    grammar(l,"quantity_less","det","-",number,gender,"menos")
   # Authored, compositional cardinal spelling; value and gender are
   # explicit. Arabic-digit cardinal input keeps its existing path.
   for value in range(2,100):
