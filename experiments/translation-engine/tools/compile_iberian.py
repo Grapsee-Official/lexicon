@@ -3422,6 +3422,11 @@ def main():
  role_records={(ev["source_language"],ev["source_id"]):ev for ev in evidence if "source_lemma" in ev and "target_lemma" in ev}
  role_edges={l:collections.defaultdict(list) for l in ("es","pt-BR")}
  role_noun_identities=collections.defaultdict(set)
+ # Exact lexical dependency edges can reuse an already admitted
+ # directional sense-cover noun. Equal cross-language inventories
+ # are unnecessary here: the source noun is fully licensed, and the
+ # translated lemma must independently fill the exact same role.
+ role_direct_edges=collections.defaultdict(list)
  role_safe={"artifact","food","plant","object","location","act","attribute","cognition","communication","event","feeling","motive","phenomenon","process","quantity","relation","shape","state","substance","time","person"}
  for sl,src,tl,tgt,sp,tp,_ in kept:
   if sp!=tp or sp!="noun" or any(k in i for i in (src,tgt) for k in ("_wnctx_","_wnobjctx_","_wnanimal_")):continue
@@ -3429,12 +3434,18 @@ def main():
   if not ev:continue
   lex,other=ev["source_lemma"].casefold(),ev["target_lemma"].casefold()
   ss=frozenset(wn_data[sl].get((lex,"n"),set()));ts=frozenset(wn_data[tl].get((other,"n"),set()))
-  if not ss or ss!=ts or not {noun_classes.get(x) for x in ss}<=role_safe:continue
-  # The actual runtime identity must represent the full inventory,
-  # not a curated narrower meaning or a previously scoped reading.
+  if not ss or not ss<=ts or not {noun_classes.get(x) for x in ss}<=role_safe:continue
+  # The actual runtime identity must represent the full source
+  # inventory, not a curated narrower meaning or a scoped reading.
   if set(ev.get("shared_synsets",[]))!=ss:continue
-  if "person" in {noun_classes.get(x) for x in ss} and (sl,src) not in specs and not any(r[:2]==(sl,src) for r in human_role_rows):continue
-  role_noun_identities[sl,lex].add((ss,src,tgt))
+  classes={noun_classes.get(x) for x in ss}
+  if "person" in classes and (sl,src) not in specs and not any(r[:2]==(sl,src) for r in human_role_rows):continue
+  # Require all source and destination senses to have the same
+  # semantic class before reusing a directional edge for a role.
+  # The target may have additional senses within that class only.
+  if len(classes)==1 and {noun_classes.get(x) for x in ts}==classes:
+   role_direct_edges[sl,lex].append((ss,src,tgt,other))
+  if ss==ts:role_noun_identities[sl,lex].add((ss,src,tgt))
  for (l,lex),edges in sorted(role_noun_identities.items()):
   if len(edges)!=1:continue
   ss,src,tgt=next(iter(edges));role_edges[l][ss].append((src,tgt))
@@ -3450,7 +3461,23 @@ def main():
  def graph_slots(sl,tl,verb,target,kind,pos):
   source=role_witnesses(sl,verb,kind,pos);destination=role_witnesses(tl,target,kind,pos)
   edges=[(ss,ns,nt) for ss in sorted(source.keys()|destination.keys(),key=lambda x:tuple(sorted(x))) for ns,nt in sorted(set(role_edges[sl].get(ss,[])))]
-  return witnessed_argument_slots(source,destination,edges,role_parents,role_children)
+  slots=witnessed_argument_slots(source,destination,edges,role_parents,role_children)
+  seen={(q["source_id"],q["target_id"]) for q in slots}
+  source_lemmas=ud_objects[sl][verb] if kind=="obj" else ud_subjects[sl][verb,pos]
+  target_lemmas=ud_objects[tl][target] if kind=="obj" else ud_subjects[tl][target,pos]
+  for lex in sorted(source_lemmas):
+   candidates=role_direct_edges.get((sl,lex),[])
+   if len(candidates)!=1:continue
+   senses,ns,nt,other=candidates[0]
+   if other not in target_lemmas or (ns,nt) in seen:continue
+   ss=ud_object_sources[sl,verb,lex] if kind=="obj" else ud_subject_sources[sl,verb,pos,lex]
+   ts=ud_object_sources[tl,target,other] if kind=="obj" else ud_subject_sources[tl,target,pos,other]
+   if not ss or not ts:continue
+   slots.append({"source_id":ns,"target_id":nt,"shared_synsets":sorted(senses),
+    "source_witnesses":[{"lemma":lex,"sources":sorted(ss)}],"target_witnesses":[{"lemma":other,"sources":sorted(ts)}],
+    "license":"exact_bilingual_directional_lexical_role"})
+   seen.add((ns,nt))
+  return slots
  def admissible_roles(sl,tl,lex,other,sp):
   ss=wn_data[sl].get((lex,"v"),set());ts=wn_data[tl].get((other,"v"),set())
   # The source meaning inventory must be preserved. Source and target
@@ -3472,6 +3499,10 @@ def main():
    lex,other=ev["source_lemma"],ev["target_lemma"]
    if admissible_roles(sl,tl,lex,other,sp):
     for q in graph_slots(sl,tl,lex,other,"subj",sp):
+     # These existing automatic predicates were licensed through
+     # generic human-subject frames. A nonhuman nominal subject
+     # requires separately supported lexical predicate semantics.
+     if {noun_classes.get(s) for s in q["shared_synsets"]}!={"person"}:continue
      entry=(sl,src,q["source_id"],tgt,q["target_id"])
      role_subject_rows.add(entry);role_graph.append({"row":list(entry),"role":"subj","source_verb":lex,"target_verb":other,**q})
     if sp=="vt":
@@ -3536,7 +3567,8 @@ def main():
    if admissible_roles(sl,tl,lex,other,pos):
     compatible={s:({2} if pos=="vi" else {8}) for s in ss}
     partitioned=False
-   elif sp and sp==tp:
+   elif sp and tp and all(tp.get(k)==v for k,v in sp.items()) and (
+      sp==tp or (direct.get("source_senses") and (sl,lex,"v") in cross_dictionary_edges)):
     compatible=sp;partitioned=True
    else:
     role_funnel[sl+"/"+pos+"/unresolved_sense_partition"]+=1;continue
