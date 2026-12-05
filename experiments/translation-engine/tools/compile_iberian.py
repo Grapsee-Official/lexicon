@@ -658,6 +658,15 @@ def main():
  for (sl,lemma,pos),targets in sorted(panlex_relations.items()):
   panlex_index[sl,lemma,pos]={"source_language":sl,"source_lemma":lemma,"pos":pos,"targets":targets,"source":"PanLex-20191001 TIAD es-pt member","method":"complete equal independently documented WordNet sense inventories; no independent sense claim from untyped PanLex edges"}
  audit.append({"id":"panlex-derived-corroboration","edge_count":len(panlex),"eligible_records":len(panlex_index),"method":"explicit single-word bilingual edge plus exact same POS and complete WordNet senses"})
+ # Preserve only raw PanLex edges that corroborate a complete
+ # directional DBnary entry. These remain untyped until the latter
+ # supplies the POS and independently attested morphology is checked.
+ cross_dictionary_edges={}
+ for (sl,lemma,pos),record in direct_index.items():
+  target=record["target_lemma"]
+  pair=(lemma,target) if sl=="es" else (target,lemma)
+  if pair in panlex:
+   cross_dictionary_edges[sl,lemma,pos]=[{"es_entry":s,"pt_entry":t} for s,t in sorted(panlex[pair])]
  del panlex
  verb_frames,wordnet_license=wordnet_intransitive_frames(a.cache/"princeton-wn30")
  possible_iv=wordnet_generic_subject_frames(a.cache/"princeton-wn30")
@@ -2526,6 +2535,75 @@ def main():
    if corroborated:record["direct_corroboration"]=corroboration(sl,lemma,"n" if pos=="noun" else "a")
    evidence.append(record);ud_new_records.append(record);ud_morph_counts[sl+"/"+pos]+=1
  morph_stats["independent_ud_nominal_morphology"]={"attested_cells":len(ud_nominal_support),"admitted":dict(ud_morph_counts)}
+ # Complete direct dictionary coverage with cross-resource evidence.
+ # WordNet is not exhaustive in either language. Its absence is not
+ # evidence of a conflicting meaning, but a positive contradiction
+ # is a veto. Admit only source-sense-complete DBnary records with a
+ # pinned PanLex edge, source/target POS morphology and a compatible
+ # independently documented nonanimate class for nouns. Do not
+ # generalize to predicate classes if the source semantic inventory
+ # itself is missing. No inferred reverse mappings or arbitrary cognates.
+ cross_records=[];cross_counts=collections.Counter();cross_withheld=collections.Counter()
+ for (sl,lemma,short),record in sorted(direct_index.items()):
+  if short not in ("n","a") or (sl,lemma,short) not in cross_dictionary_edges:continue
+  tl=record["target_language"];target=record["target_lemma"];pos="noun" if short=="n" else "adj"
+  sk,tk=(sl,lemma,pos),(tl,target,pos)
+  src_ids=identities.get(sk,set());tgt_ids=identities.get(tk,set())
+  if sk in curated_nom or tk in curated_nom or len(src_ids)>1 or len(tgt_ids)>1:
+   cross_withheld[sl+"/existing_or_ambiguous_identity"]+=1;continue
+  if any((sl,i) in mapping_by_id or "_wnctx_" in i or "_wnobjctx_" in i for i in src_ids) or any("_wnctx_" in i or "_wnobjctx_" in i for i in tgt_ids):continue
+  ss=wn_data[sl].get((lemma,short),set());ts=wn_data[tl].get((target,short),set())
+  if ss and ts and not ss<=ts:
+   cross_withheld[sl+"/contradicting_wordnet_inventory"]+=1;continue
+  if not ss and not ts:
+   cross_withheld[sl+"/no_independent_semantic_inventory"]+=1;continue
+  # Complete DBnary source-sense coverage is independently extracted.
+  # The untyped PanLex relation is corroboration, not evidence that
+  # its original contributors were independent of Wiktionary.
+  if not record.get("source_senses"):continue
+  sc=existing_cells[sl,next(iter(src_ids)),pos] if src_ids else all_cells[sl].get((lemma,pos),{})
+  tc=existing_cells[tl,next(iter(tgt_ids)),pos] if tgt_ids else all_cells[tl].get((target,pos),{})
+  if not sc or not tc:
+   cross_withheld[sl+"/missing_attested_paradigm"]+=1;continue
+  shared=nominal_cell_compatibility(sc,tc,pos)
+  if not shared:
+   cross_withheld[sl+"/incompatible_feature_cells"]+=1;continue
+  if pos=="noun":
+   classes={noun_classes.get(x) for x in ss|ts}
+   nonhuman={"artifact","food","plant","object","location","act","attribute","cognition","communication","event","feeling","motive","phenomenon","process","quantity","relation","shape","state","substance","time"}
+   if len(classes)!=1 or not classes<=nonhuman:
+    cross_withheld[sl+"/unverified_or_conflicting_semantic_class"]+=1;continue
+   if (not ss or not ts) and {g for g,n in sc}!={g for g,n in tc}:
+    cross_withheld[sl+"/unverified_gender_change"]+=1;continue
+  else:
+   # When a WordNet inventory is absent, require all four target
+   # agreement cells uniquely attested, not a guessed adjective.
+   if (not ss or not ts) and (len(tc)!=4 or any(len(v)!=1 for v in tc.values())):
+    cross_withheld[sl+"/partial_adjective_without_independent_senses"]+=1;continue
+  # Avoid admitting a mismatched citation lemma (e.g. source tagged as
+  # a different inflection) even when some plural cell happens to fit.
+  def valid_citation(lex,paradigm):
+   candidates={s for (g,n),v in paradigm.items() if n=="sg" and (pos=="noun" or g=="m") for s in v}
+   return not candidates or lex in candidates
+  if not valid_citation(lemma,sc) or not valid_citation(target,tc):continue
+  def cross_id(l,lex):
+   return ("es_" if l=="es" else "pt_")+"dbnpan_"+digest((short+"|"+lex).encode())[:20]
+  src=next(iter(src_ids)) if src_ids else cross_id(sl,lemma)
+  tgt=next(iter(tgt_ids)) if tgt_ids else cross_id(tl,target)
+  if not src_ids:emit_enriched(sl,src,lemma,pos,sc)
+  if not tgt_ids:emit_enriched(tl,tgt,target,pos,tc)
+  if not nominal_cell_compatibility(existing_cells[sl,src,pos],existing_cells[tl,tgt,pos],pos):continue
+  row=(sl,src,tl,tgt,pos,pos,"-");kept.append(row);mapping_by_id[sl,src]=row
+  identities[sk].add(src);identities[tk].add(tgt)
+  ev={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,
+      "shared_synsets":sorted(ss&ts),"source_documented_synsets":sorted(ss),"target_documented_synsets":sorted(ts),
+      "direct_corroboration":record,"panlex_entry_witnesses":cross_dictionary_edges[sl,lemma,short],
+      "shared_generation_cells":sorted(shared),"curated_context":"complete directional DBnary source senses and PanLex edge, no positive WordNet contradiction; independently attested morphology; UNREVIEWED"}
+  # Only a positively documented source class may constrain a later
+  # verb; lack of a WordNet source inventory never creates one.
+  if pos=="noun" and ss and ts and ss==ts:ev["exact_abstract_class"]=next(iter(classes))
+  evidence.append(ev);cross_records.append(ev);cross_counts[sl+"/"+pos]+=1
+ morph_stats["complete_direct_cross_dictionary_alignment"]={"admitted":dict(cross_counts),"withheld":dict(cross_withheld)}
  # Predicate-scoped adverb inventory: independent postverbal advmod
  # witnesses in the two languages, exact complete WordNet adverb
  # inventories and the existing directional predicate transfer. No
@@ -2731,6 +2809,7 @@ def main():
  write("ud-nominal-cell-evidence.json",json.dumps({"cells":ud_cell_records,"mappings":ud_new_records},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("scoped-adverbs.tsv","".join("\t".join(r)+"\n" for r in sorted(scoped_adv_rows)))
  write("scoped-adverb-evidence.json",json.dumps(sorted(scoped_adv_evidence,key=lambda ev:ev["row"]),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("cross-dictionary-evidence.json",json.dumps(cross_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("argument-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_policy)))
  common_gender=[]
  for sl,src,tl,tgt,sp,tp,_ in kept:

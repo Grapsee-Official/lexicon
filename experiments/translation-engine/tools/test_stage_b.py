@@ -994,6 +994,14 @@ if scoped_adv_file.exists():
   cases.append((sl,tl,pron+" "+v+" "+r["source_adverb"]+".",target_pron+" "+tv+" "+r["target_adverb"]+"."))
   counts[sl]=counts.get(sl,0)+1
  print("SCOPED_ADVERB_FRAMES",len(records),counts)
+cross_dictionary_file=a.pack/"cross-dictionary-evidence.json"
+if cross_dictionary_file.exists():
+ records=json.loads(cross_dictionary_file.read_text(encoding="utf-8"))
+ for record in records:
+  assert record["direct_corroboration"]["source_senses"] and record["panlex_entry_witnesses"]
+  ss=set(record["source_documented_synsets"]);ts=set(record["target_documented_synsets"])
+  assert (ss or ts) and (not ss or not ts or ss<=ts)
+ print("CROSS_DICTIONARY_COMPLETE_SENSE_RECORDS",len(records))
 # Alias regression: generate a bounded structural check only from
 # independently attested noun feature cells with unique lexical IDs.
 alias_file=a.pack/"lexical-alias-evidence.json"
