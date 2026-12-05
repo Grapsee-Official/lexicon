@@ -174,3 +174,9 @@ A colon or semicolon can join independently resolved declarative clauses. The ru
 ### Negative complement selection and explicit recipients
 
 The present-tense belief frames for creer/acreditar and pensar select a present subjunctive complement under overt matrix negation. The negation stays in the matrix and both subjects are explicit. The recipient resource licenses an additional definite human argument after an independently validated theme for sending, showing, delivering, and offering. Recipient contractions and agreement are generated independently of the theme.
+
+### Direct speech and exact nonhuman nominal transfer
+
+An expressly licensed reporting predicate can introduce a balanced quoted utterance. The report and the quotation are transferred separately, retaining the speaker's person and tense, the quotation marks, and the stated punctuation. Unsupported quotation shapes and unresolved quoted clauses abstain.
+
+Explicit directional DBnary noun relations can also supply conceptual and material nouns when the entire independently documented WordNet inventories match and belong to one supported nonhuman semantic class. The compiler preserves attested feature cells and records the shared class and direction.

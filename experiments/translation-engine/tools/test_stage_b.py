@@ -780,8 +780,23 @@ cases.extend([
  ("pt-BR","es","Ela envia a carta à professor.",None),
  ("es","pt-BR","Ella lee el libro al profesor.",None),
 ])
+cases.extend([
+ ("es","pt-BR","Ella dijo: «Yo leo el libro».","Ela disse: «Eu leio o livro»."),
+ ("pt-BR","es","Ela disse: «Eu leio o livro».","Ella dijo: «Yo leo el libro»."),
+ ("es","pt-BR","Ella dice: “¿Tú lees el libro?”","Ela diz: “Você lê o livro?”"),
+ ("pt-BR","es","Ela diz: “Você lê o livro?”","Ella dice: “¿Tú lees el libro?”"),
+ ("es","pt-BR",'Ella dice: "Yo leo el libro."','Ela diz: "Eu leio o livro."'),
+ ("es","pt-BR","Ella sabe: «Yo leo el libro».",None),
+ ("pt-BR","es","Ela diz: «Eu leio o livro”.",None),
+ ("es","pt-BR","Ella dice: «el contrato».",None),
+ ("pt-BR","es","Ela diz: «Eu leio o livro»",None),
+])
 if (a.pack/"dbnary-direct-evidence.json").exists():
  cases.extend([
+  ("es","pt-BR","La astronomía es interesante.","A astronomia é interessante."),
+  ("pt-BR","es","A biogeografia é interessante.","La biogeografía es interesante."),
+  ("es","pt-BR","El calcio es importante.","O cálcio é importante."),
+  ("pt-BR","es","O colesterol é importante.","El colesterol es importante."),
   ("es","pt-BR","Ella come la almendra.","Ela come a amêndoa."),
   ("pt-BR","es","Ela usa a rampa.","Ella usa la rampa."),
   ("es","pt-BR","Ella compra la almendra.",None),

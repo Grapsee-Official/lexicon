@@ -1346,7 +1346,7 @@ def main():
   for lang,ident,pos,person,n,g,tense,surface in formset:
    if pos in ("noun","adj"):prior_forms[lang,ident,pos].add((g,n,surface))
   directional_counts=collections.Counter();directional_rejected=collections.Counter()
-  partial_direct_counts=collections.Counter()
+  partial_direct_counts=collections.Counter();abstract_direct_counts=collections.Counter()
   partial_direct_rejected=collections.Counter()
   for partial_pass in (False,True):
    rejected_direction=partial_direct_rejected if partial_pass else directional_rejected
@@ -1376,10 +1376,15 @@ def main():
     if partial!=partial_pass:continue
     if partial and (not ss or ss!=ts):
      rejected_direction["partial_without_exact_independent_senses"]+=1;continue
+    exact_abstract_class=None
     if pos=="noun":
      classes={noun_classes.get(x) for x in ss|ts}
      nonhuman={"artifact","food","plant","object","location"}
-     if not classes or not classes<=nonhuman:
+     abstract={"act","attribute","cognition","communication","event","feeling","motive",
+               "phenomenon","process","quantity","relation","shape","state","substance","time"}
+     if ss and ss==ts and len(classes)==1 and classes<=abstract:
+      exact_abstract_class=next(iter(classes))
+     if (not classes or not classes<=nonhuman) and not exact_abstract_class:
       rejected_direction["unverified_nonhuman_nominal_class"]+=1;continue
      genders={l:{g for g,n in paradigm} for l,paradigm in cells.items()}
      if genders[sl]!=genders[tl] and not (ss and ts):
@@ -1401,9 +1406,13 @@ def main():
     kept.append((sl,src,tl,tgt,pos,pos,"-"))
     if partial:known_nom_ids[sk].add(src);known_nom_ids[tk].add(tgt)
     row={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(ss&ts),"source_documented_synsets":sorted(ss),"target_documented_synsets":sorted(ts),"direct_corroboration":record,"attested_source_cells":[list(k) for k in sorted(cells[sl])],"attested_target_cells":[list(k) for k in sorted(cells[tl])],"shared_generation_cells":sorted(shared),"curated_context":"explicit directional DBnary sense coverage with attested nominal feature cells; no inferred reverse mapping; UNREVIEWED","quality":"UNREVIEWED"}
+    if exact_abstract_class:
+     row["exact_abstract_class"]=exact_abstract_class
+     abstract_direct_counts[sl+"/"+exact_abstract_class]+=1
     evidence.append(row);direct_evidence.append(row);directional_counts[sl+"/"+pos]+=1
     if partial:partial_direct_counts[sl+"/"+pos]+=1
   morph_stats["direct_bilingual_nominal_alignment"]={"maps":dict(direct_counts),"withheld":dict(direct_rejected),"source_pairs":len(direct_pairs),"directional_maps":dict(directional_counts),"partial_directional_maps":dict(partial_direct_counts),"partial_directional_withheld":dict(partial_direct_rejected),"directional_withheld":dict(directional_rejected)}
+  morph_stats["direct_bilingual_nominal_alignment"]["exact_abstract_maps"]=dict(abstract_direct_counts)
  # Context-dependent nominal transfer. Unlike whole-lemma alignment,
  # this admits several typed lexical readings for one source surface.
  # Every documented source synset must belong to a known nonhuman class.
@@ -1893,6 +1902,8 @@ def main():
   l=ev["source_language"];src=ev["source_id"];syn=ev.get("shared_synsets",[])
   if len(syn)==1 and syn[0] in noun_classes and (l,src) in noun_map_keys:
    class_rows.add((l,src,noun_classes[syn[0]]))
+  elif ev.get("exact_abstract_class") and (l,src) in noun_map_keys:
+   class_rows.add((l,src,ev["exact_abstract_class"]))
   elif ("_wnp_" in src or "_wnctx_" in src or "_wncell_" in src) and len(syn)>1 and (l,src) in noun_map_keys:
    classes={noun_classes.get(x) for x in syn}
    # Abstract sense-cover nouns have no physical argument class.
@@ -1916,6 +1927,7 @@ def main():
  assert len(formset)<100000, "runtime form budget"
  # Data content remains deterministic, sorted, no timestamps.
  def write(name,data): (a.out/name).write_text(data,encoding="utf-8",newline="\n")
+ write("direct-speech.tsv","explicit_reporting_clause_and_balanced_quote\t1\n")
  write("written-boundaries.tsv","atomic_declarative_parataxis\t1\n")
  write("passage-segmentation.tsv","atomic_terminal_boundaries\t1\n")
  write("cardinal-phrases.tsv","ascii_integer_nominal\t1\n")
