@@ -2440,6 +2440,7 @@ def main():
  write("nominal-subject-evidence.json",json.dumps(sorted(subject_evidence,key=lambda ev:ev["row"]),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("infinitival-clitics.tsv","single_controlled_object_clitic\t1\n")
  write("nominal-modifiers.tsv","possessive_de\t1\n")
+ write("relational-nominals.tsv","typed_nominal_relation_de\t1\n")
  write("nominal-coordination.tsv","explicit_binary_and\t1\n")
  # Audit excluded imperative homographs, including lemmas not loaded
  # into the translation inventory. Only active finite surfaces are

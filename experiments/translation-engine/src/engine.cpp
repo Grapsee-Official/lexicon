@@ -146,7 +146,7 @@ struct VerbMatch {
 bool infinitival_control(const std::string& auxiliary){
  return auxiliary=="desire"||auxiliary=="ability"||auxiliary=="prospective"||auxiliary=="obligation";
 }
-std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_person?",\"proper_person\":true":"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+"}";}
+std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_person?",\"proper_person\":true":"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+(n.genitive_relation.empty()?"":",\"genitive_relation\":"+quote(n.genitive_relation))+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
  if(c.recipient)j+=",\"recipient\":"+np_json(*c.recipient);
@@ -204,7 +204,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -477,6 +477,13 @@ struct Engine::Impl {
      throw std::runtime_error("incomplete_direct_speech_resource");
     direct_speech_support=true;
    }
+   if(std::filesystem::exists(root/"relational-nominals.tsv")){
+    std::size_t count=0;read_rows(root/"relational-nominals.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="typed_nominal_relation_de"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_relational_nominal_contract");
+    });
+    if(count!=1)throw std::runtime_error("incomplete_relational_nominal_contract");
+    relational_nominal_support=true;
+   }
    if(std::filesystem::exists(root/"nominal-modifiers.tsv")){
     std::size_t count=0;read_rows(root/"nominal-modifiers.tsv",[&](const auto& r){
      if(r.size()!=2||r[0]!="possessive_de"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_nominal_modifier_resource");
@@ -655,10 +662,16 @@ struct Engine::Impl {
    const auto base=out;
    static const std::set<std::string> possessions={"book","key","car","house","phone","computer","bag","box","letter","document","shirt","shoe","bicycle","clock","suitcase","jacket","photo","table","chair"};
    for(const auto& head:base){
-    if(!possessions.count(concept(head.np.noun))||head.np.determiner.empty())continue;
+    const auto head_id=concept(head.np.noun);
+    bool possessive=possessions.count(head_id);
+    static const std::set<std::string> institutions={"government","company","organization","school","university","hospital","library","factory","museum","church","bank"};
+    static const std::set<std::string> places={"city","country","region","village","island"};
+    static const std::set<std::string> relations={"population","economy","government","name","address","budget","president_m","minister_m","result","duration","importance","decision","law","report","meeting","education","health","service","door","window","room","kitchen","bathroom","year","month"};
+    bool relational=relational_nominal_support&&relations.count(head_id);
+    if((!possessive&&!relational)||head.np.determiner.empty())continue;
     for(auto pr:analyze(l,ts,head.end,end,Pos::Preposition,budget)){
      auto k=pr.form->sense;
-     if(k.rfind("possessor_",0)==0&&(head.np.determiner=="def"||head.np.determiner=="indef")){
+     if(possessive&&k.rfind("possessor_",0)==0&&(head.np.determiner=="def"||head.np.determiner=="indef")){
       auto n=head.np;n.pronoun_possessor=k;out.push_back({std::move(n),pr.end});continue;
      }
      // 'genitive' is the resource capability marker, not a lexical reading.
@@ -680,9 +693,26 @@ struct Engine::Impl {
        for(auto adj:analyze(l,ts,n.end,end,Pos::Adjective,budget))if(mapping(l,adj.form->sense)&&agrees(adj.form->features.gender,f.gender)&&agrees(adj.form->features.number,f.number))owners.push_back({NounPhrase{n.form->sense,"def",adj.form->sense,f},adj.end});
       }
      }
+     if(relational){
+      auto geographical=geographical_nominal(l,ts,pr.end,end,budget,k);
+      owners.insert(owners.end(),geographical.begin(),geographical.end());
+     }
      for(auto& owner:owners){
-      if(!human_object(l,owner.np.noun)||concept(owner.np.noun).rfind("wn_",0)==0)continue;
-      auto n=head.np;n.possessor=std::make_shared<const NounPhrase>(owner.np);out.push_back({std::move(n),owner.end});
+      if(possessive&&human_object(l,owner.np.noun)&&concept(owner.np.noun).rfind("wn_",0)!=0){
+       auto n=head.np;n.possessor=std::make_shared<const NounPhrase>(owner.np);out.push_back({std::move(n),owner.end});continue;
+      }
+      if(!relational||has_scoped_noun(l,owner.np))continue;
+      const auto id=concept(owner.np.noun);
+      bool place=owner.np.proper_place||places.count(id);
+      bool institution=institutions.count(id);
+      std::string relation;
+      if(place&&(head_id=="population"||head_id=="economy"||head_id=="government"||head_id=="name"||head_id=="budget"||head_id=="president_m"||head_id=="education"||head_id=="health"))relation="territorial";
+      else if(institution&&(head_id=="name"||head_id=="address"||head_id=="budget"||head_id=="president_m"||head_id=="decision"||head_id=="meeting"||head_id=="report"||head_id=="service"))relation="institutional";
+      else if((id=="house"||id=="room"||id=="school"||id=="hospital"||id=="library"||id=="building")&&(head_id=="door"||head_id=="window"||head_id=="room"||head_id=="kitchen"||head_id=="bathroom"))relation="structural_part";
+      else if((id=="project"||id=="meeting"||id=="match"||id=="election"||id=="public_program")&&(head_id=="duration"||head_id=="importance"||head_id=="result"||head_id=="budget"||head_id=="name"))relation="event_attribute";
+      if(relation.empty())continue;
+      auto n=head.np;n.genitive_relation=relation;n.possessor=std::make_shared<const NounPhrase>(owner.np);
+      out.push_back({std::move(n),owner.end});
      }
     }
    }

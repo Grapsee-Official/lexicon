@@ -914,6 +914,20 @@ cases.extend([
  ("es","pt-BR","Ella compra el libro, que él lee.",None),
  ("pt-BR","es","Ela compra o livro, que ele lê.",None),
 ])
+cases.extend([
+ ("es","pt-BR","La población del país es grande.","A população do país é grande."),
+ ("pt-BR","es","A população do país é grande.","La población del país es grande."),
+ ("es","pt-BR","La economía de Brasil es importante.","A economia do Brasil é importante."),
+ ("pt-BR","es","A economia do Brasil é importante.","La economía de Brasil es importante."),
+ ("es","pt-BR","La puerta de la casa está abierta.",None),
+ ("es","pt-BR","La puerta de la casa es pequeña.","A porta da casa é pequena."),
+ ("pt-BR","es","A porta da casa é pequena.","La puerta de la casa es pequeña."),
+ ("es","pt-BR","El resultado del proyecto es importante.","O resultado do projeto é importante."),
+ ("pt-BR","es","O resultado do projeto é importante.","El resultado del proyecto es importante."),
+ ("es","pt-BR","El resultado de la leche es importante.",None),
+ ("pt-BR","es","O resultado do leite é importante.",None),
+ ("pt-BR","es","A população de o país é grande.",None),
+])
 # Alias regression: generate a bounded structural check only from
 # independently attested noun feature cells with unique lexical IDs.
 alias_file=a.pack/"lexical-alias-evidence.json"
