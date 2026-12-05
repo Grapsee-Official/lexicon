@@ -573,6 +573,20 @@ cases=[
 ("pt-BR","es","Todo o menino estuda.",None),
 ("es","pt-BR","Ella trabaja, y lee el libro.",None),
 ("pt-BR","es","Ela trabalha, e lê o livro.",None),
+("es","pt-BR","Yo había leído el libro.","Eu tinha lido o livro."),
+("pt-BR","es","Eu tinha lido o livro.","Yo había leído el libro."),
+("es","pt-BR","Ella habría abierto la puerta.","Ela teria aberto a porta."),
+("pt-BR","es","Ela teria aberto a porta.","Ella habría abierto la puerta."),
+("es","pt-BR","Ellos no habían comprado los libros.","Eles não tinham comprado os livros."),
+("pt-BR","es","Eles não tinham comprado os livros.","Ellos no habían comprado los libros."),
+("es","pt-BR","Yo he leído el libro.",None),
+("pt-BR","es","Eu tenho lido o livro.",None),
+("es","pt-BR","Yo había leídos los libros.",None),
+("pt-BR","es","Eu tinha lidos os livros.",None),
+("es","pt-BR","Yo había leer el libro.",None),
+("pt-BR","es","Eu tinha ler o livro.",None),
+("es","pt-BR","Había leído el libro.",None),
+("pt-BR","es","Tinha lido o livro.",None),
 ]
 # Exercise the real, newly compiled contextual lattice independently
 # of the frozen corpus. An existential pivot supplies no class evidence,
@@ -603,13 +617,23 @@ if provenance.exists():
   cases.append((sl,tl,src,None));context_cases.add((sl,src))
   counts[sl]=counts.get(sl,0)+1
  print("CONTEXTUAL_LATTICE_REGRESSION_GROUPS",len(groups),counts)
+outputs={}
+for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
+ inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]
+ assert all("\n" not in src and "\r" not in src for src in inputs)
+ cmd=[str(a.cli.resolve()),str(a.pack.resolve()),sl,tl,"--batch"]
+ payload="".join(src+"\n" for src in inputs)
+ expected=subprocess.run(cmd,input=payload.encode(),capture_output=True,check=True,timeout=30)
+ shuffled=subprocess.run(cmd,input="".join(src+"\n" for src in reversed(inputs)).encode(),capture_output=True,check=True,timeout=30)
+ lines=expected.stdout.splitlines();repeat=list(reversed(shuffled.stdout.splitlines()))
+ assert len(lines)==len(inputs) and lines==repeat
+ for src,line in zip(inputs,lines):
+  key=(sl,tl,src)
+  assert key not in outputs or outputs[key]==line
+  outputs[key]=line
 results=[]
 for sl,tl,src,expect in cases:
- cmd=[str(a.cli.resolve()),str(a.pack.resolve()),sl,tl,src]
- r=subprocess.run(cmd,capture_output=True,check=False,timeout=10)
- again=subprocess.run(cmd,capture_output=True,check=False,timeout=10)
- assert r.stdout==again.stdout and r.returncode==again.returncode
- d=json.loads(r.stdout)
+ d=json.loads(outputs[sl,tl,src])
  ok=(d["status"]==0 and d["text"]==expect) if expect is not None else d["status"]==1 and not d["text"]
  if (sl,src) in context_cases:ok=ok and d["reason"]=="unresolved_source_ambiguity"
  results.append({"source":sl,"target":tl,"input":src,"expected":expect,"actual":d,"pass":ok})

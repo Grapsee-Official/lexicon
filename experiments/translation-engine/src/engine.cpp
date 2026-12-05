@@ -95,7 +95,7 @@ Features features(const std::vector<std::string>& r){
  return {enum_field<Person>(r[3],{{"-",Person::None},{"1",Person::First},{"2",Person::Second},{"3",Person::Third}}),
  enum_field<Number>(r[4],{{"-",Number::None},{"sg",Number::Singular},{"pl",Number::Plural}}),
  enum_field<Gender>(r[5],{{"-",Gender::None},{"m",Gender::Masculine},{"f",Gender::Feminine}}),
- enum_field<Tense>(r[6],{{"-",Tense::None},{"present",Tense::Present},{"past",Tense::Past},{"future",Tense::Future},{"imperfect",Tense::Imperfect},{"infinitive",Tense::Infinitive},{"gerund",Tense::Gerund},{"conditional",Tense::Conditional},{"subj_present",Tense::SubjunctivePresent}})};
+ enum_field<Tense>(r[6],{{"-",Tense::None},{"present",Tense::Present},{"past",Tense::Past},{"future",Tense::Future},{"imperfect",Tense::Imperfect},{"infinitive",Tense::Infinitive},{"gerund",Tense::Gerund},{"conditional",Tense::Conditional},{"subj_present",Tense::SubjunctivePresent},{"participle",Tense::Participle}})};
 }
 Pos parse_pos(const std::string& s){return enum_field<Pos>(s,{{"pron",Pos::Pronoun},{"det",Pos::Determiner},{"noun",Pos::Noun},{"vt",Pos::VerbTransitive},{"vi",Pos::VerbIntransitive},{"adj",Pos::Adjective},{"neg",Pos::Negation},{"vc",Pos::VerbCopular},{"vp",Pos::VerbPrepositional},{"adv",Pos::Adverb},{"clitic",Pos::Clitic},{"prep",Pos::Preposition},{"conj",Pos::Conjunction},{"aux",Pos::Auxiliary},{"wh",Pos::Interrogative},{"vcl",Pos::VerbComplement}});}
 bool is_verb(Pos p){return p==Pos::VerbTransitive||p==Pos::VerbIntransitive||p==Pos::VerbCopular||p==Pos::VerbPrepositional||p==Pos::VerbComplement;}
@@ -118,6 +118,14 @@ std::string clause_json(const Clause& c){
  ",\"object\":"+(c.has_object?np_json(c.object):"null")+"}";
 }
 std::string capitalize(std::string s){auto cps=u::utf8_to_utf32(s);if(!cps.empty())cps[0]=static_cast<char32_t>(utf8proc_toupper(static_cast<int>(cps[0])));return u::utf32_to_utf8(cps);}
+bool nonfinite(Tense tense){
+ return tense==Tense::Infinitive||tense==Tense::Gerund||tense==Tense::Participle;
+}
+Tense auxiliary_complement(const std::string& auxiliary){
+ if(auxiliary=="progressive")return Tense::Gerund;
+ if(auxiliary=="perfect")return Tense::Participle;
+ return Tense::Infinitive;
+}
 struct Match { const Form* form; std::size_t end; };
 struct VerbMatch { const Form* form; std::size_t end; Features finite_features; std::string modality; };
 std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+"}";}
@@ -165,7 +173,7 @@ struct Engine::Impl {
    if(pos==Pos::Clitic&&r[1]=="refl_3")reflexive_support=true;
    auto f=features(r);
    if((is_verb(pos)||pos==Pos::Auxiliary)&&
-      (f.tense==Tense::None||((f.tense==Tense::Infinitive||f.tense==Tense::Gerund)?
+      (f.tense==Tense::None||(nonfinite(f.tense)?
         (!research||pos==Pos::Auxiliary||f.person!=Person::None||f.number!=Number::None):
         (f.person==Person::None||f.number==Number::None))))throw std::runtime_error("verb_features_missing");
    if(pos==Pos::Pronoun&&(f.person==Person::None||f.number==Number::None))throw std::runtime_error("pronoun_features_missing");
@@ -466,13 +474,13 @@ struct Engine::Impl {
  }
  std::vector<VerbMatch> finite_verbs(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,Pos p,std::size_t& budget) const{
   std::vector<VerbMatch> out;
-  for(auto v:analyze(l,ts,i,end,p,budget))if(v.form->features.tense!=Tense::Infinitive&&v.form->features.tense!=Tense::Gerund)
+  for(auto v:analyze(l,ts,i,end,p,budget))if(!nonfinite(v.form->features.tense))
    out.push_back({v.form,v.end,v.form->features,""});
   for(auto a:analyze(l,ts,i,end,Pos::Auxiliary,budget)){
    // The existential auxiliary cannot occupy an ordinary modal slot.
    if(a.form->sense=="existential")continue;
    for(auto v:analyze(l,ts,a.end,end,p,budget)){
-    const auto expected=a.form->sense=="progressive"?Tense::Gerund:Tense::Infinitive;
+    const auto expected=auxiliary_complement(a.form->sense);
     if(v.form->features.tense!=expected)continue;
     out.push_back({v.form,v.end,a.form->features,a.form->sense});
    }
@@ -652,7 +660,7 @@ struct Engine::Impl {
          bool other_person=false;
          for(auto alt:analyze(l,ts,cl.second,end,p,budget))
           if(alt.end==v.end&&alt.form->sense==v.form->sense&&alt.form->features.person!=sf.person&&
-             alt.form->features.tense!=Tense::Infinitive&&alt.form->features.tense!=Tense::Gerund)other_person=true;
+             !nonfinite(alt.form->features.tense))other_person=true;
          if(other_person){reject("matrix_subject_unresolved");continue;}
         }
         Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;
@@ -966,7 +974,7 @@ struct Engine::Impl {
   auto& vm=require_mapping(sl,c.predicate,p);Features vf=c.verb_features;vf.person=sf.person;vf.number=sf.number;
   if(!c.modality.empty()){
    auto& aux=one(tl,c.modality,Pos::Auxiliary,vf);
-   Features nonfinite;nonfinite.tense=c.modality=="progressive"?Tense::Gerund:Tense::Infinitive;
+   Features nonfinite;nonfinite.tense=auxiliary_complement(c.modality);
    auto& main=one(tl,vm.target,vm.target_pos,nonfinite);
    if(aux.features.tense!=vf.tense||main.features.tense!=nonfinite.tense)abstain("modality_generation_integrity");
    words.push_back(aux.surface);words.push_back(main.surface);
