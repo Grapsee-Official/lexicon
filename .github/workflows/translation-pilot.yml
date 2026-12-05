@@ -147,14 +147,10 @@ jobs:
           run-id: 47318648419
           github-token: ${{ github.token }}
           path: prior-stage-b
-      - name: Await immediate predecessor artifact
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run watch 47565264048 --repo "${{ github.repository }}" --interval 15
       - uses: actions/download-artifact@v4
         with:
           name: stage-b-iberian-research-evidence
-          run-id: 47565264048
+          run-id: 47565634373
           github-token: ${{ github.token }}
           path: incoming-stage-b
       - name: Verify source blobs and compile identical research packs twice
@@ -195,7 +191,7 @@ jobs:
       - name: Compare original, incoming and current frozen outcomes and prepare independent review
         run: |
           set -euo pipefail
-          python3 experiments/translation-engine/tools/compare_frozen.py --original prior-stage-b/stage-b/native-results.csv --incoming incoming-stage-b/stage-b/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit 47b7925ff9f4537e95763fcbf73bf8be455fbec0 --current-commit "$GITHUB_SHA" | tee evidence/comparison.log
+          python3 experiments/translation-engine/tools/compare_frozen.py --original prior-stage-b/stage-b/native-results.csv --incoming incoming-stage-b/stage-b/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit ebc6c670bfaf84b3cadf4b468716202afacf8c66 --current-commit "$GITHUB_SHA" | tee evidence/comparison.log
       - name: Preserve failed development assertions as a failed job
         if: steps.dev.outcome == 'failure'
         run: exit 1
@@ -271,14 +267,10 @@ jobs:
           run-id: 47303376564
           github-token: ${{ github.token }}
           path: frozen
-      - name: Await immediate predecessor artifact
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run watch 47565264048 --repo "${{ github.repository }}" --interval 15
       - uses: actions/download-artifact@v4
         with:
           name: stage-b-direct-bilingual-evidence
-          run-id: 47565264048
+          run-id: 47565634373
           github-token: ${{ github.token }}
           path: incoming
       - uses: actions/download-artifact@v4
@@ -287,6 +279,29 @@ jobs:
           run-id: 47318648419
           github-token: ${{ github.token }}
           path: original
+      - name: Replay exact incoming native revision
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/incoming-source" ebc6c670bfaf84b3cadf4b468716202afacf8c66
+          # GitHub artifact upload collapsed the two byte-identical license filenames.
+          # Recover the missing case-only alias and verify the complete incoming pack.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("incoming/pack")
+          names=[line.split(maxsplit=1)[1].lstrip("*") for line in (p/"SHA256SUMS").read_text().splitlines()]
+          for name in names:
+              f=p/name
+              if not f.exists() and name.casefold()=="apertium-license.txt":
+                  copies=[q for q in p.iterdir() if q.name.casefold()==name.casefold()]
+                  assert len(copies)==1
+                  f.write_bytes(copies[0].read_bytes())
+          PY
+          (cd incoming/pack && sha256sum -c SHA256SUMS)
+          cmake -S "$RUNNER_TEMP/incoming-source/experiments/translation-engine" -B "$RUNNER_TEMP/incoming-build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/incoming-build" --parallel 3
+          python3 "$RUNNER_TEMP/incoming-source/experiments/translation-engine/tools/evaluate_stage_b.py" --historical frozen/human_review.csv --cli "$RUNNER_TEMP/incoming-build/lexora_translate" --pack incoming/pack --out incoming/stage-b
+          mkdir -p evidence/incoming-replay
+          cp incoming/stage-b/native-results.csv incoming/stage-b/report.json evidence/incoming-replay/
       - name: Acquire and extract pinned direct lexical relations
         run: |
           set -euo pipefail
@@ -308,9 +323,11 @@ jobs:
           cmake -S experiments/translation-engine -B build-pilot -DCMAKE_BUILD_TYPE=Release
           cmake --build build-pilot --parallel 3
           ctest --test-dir build-pilot -V
-          python3 experiments/translation-engine/tools/test_stage_b.py --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/development.log
+          dev_status=0
+          python3 experiments/translation-engine/tools/test_stage_b.py --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/development.log || dev_status=$?
           python3 experiments/translation-engine/tools/evaluate_stage_b.py --historical frozen/human_review.csv --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/evaluation.log
-          python3 experiments/translation-engine/tools/compare_frozen.py --original original/stage-b/native-results.csv --incoming incoming/stage-b/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit 47b7925ff9f4537e95763fcbf73bf8be455fbec0 --current-commit "$GITHUB_SHA" | tee evidence/comparison.log
+          python3 experiments/translation-engine/tools/compare_frozen.py --original original/stage-b/native-results.csv --incoming incoming/stage-b/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit ebc6c670bfaf84b3cadf4b468716202afacf8c66 --current-commit "$GITHUB_SHA" | tee evidence/comparison.log
+          exit "$dev_status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

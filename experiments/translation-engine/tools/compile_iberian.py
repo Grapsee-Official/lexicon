@@ -3332,7 +3332,8 @@ def main():
  write("common-gender-nouns.tsv","".join("\t".join(r)+"\n" for r in sorted(common_gender)))
  morph_stats["common_gender_directional_nouns"]=dict(collections.Counter(row[0] for row in common_gender))
  (a.out/"princeton-wordnet-LICENSE.txt").write_bytes(wordnet_license)
- (a.out/"apertium-LICENSE.txt").write_bytes((a.cache/"apertium-license").read_bytes())
+ # acquire() already copies apertium-license.txt. Do not emit a
+ # case-only duplicate: artifact archives are case-insensitive.
  for l,name in (("es","es-ptBR"),("pt-BR","ptBR-es")):
   write(name+".tsv","".join("\t".join(r)+"\n" for r in sorted(kept) if r[0]==l))
  # The authored constraints take precedence. Independently observed

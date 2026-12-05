@@ -2635,10 +2635,15 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
         for(const auto& l:lhs)for(const auto& r:rhs)add_tree(out,l.second,r.second,link,false,comma);
        }else if(temporal_link(link)||link=="because"){
         for(const auto& l:chart(a,stop,mood)){
-         auto matrix=head(l.second);if(!matrix)continue;
-         auto required=temporal_mood(link,matrix->leaf.first);
+         auto matrix=head(l.second);
+         if(!matrix&&link!="because"){
+          if(!chart(m.end,b,Tense::None).empty())abstain("unresolved_coordinated_temporal_scope");
+          continue;
+         }
+         auto required=matrix?temporal_mood(link,matrix->leaf.first):Tense::None;
          for(const auto& r:chart(m.end,b,required)){
-          auto sub=head(r.second);if(!sub)continue;
+          auto sub=head(r.second);
+          if(!sub&&link!="because")abstain("unresolved_coordinated_temporal_scope");
           // Future temporal morphology is an explicit transformation
           // on a single subordinate predicate. Do not rewrite a
           // complex tree's head without preserving its embedded scope.
@@ -2665,10 +2670,16 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
       if(!temporal_link(link)&&link!="because")continue;
       for(std::size_t i=m.end+1;i+1<b;++i)if(ts[i].surface==","){
        for(const auto& r:chart(i+1,b,mood)){
-        auto matrix=head(r.second);if(!matrix)continue;
-        auto required=temporal_mood(link,matrix->leaf.first);
+        auto matrix=head(r.second);
+        if(!matrix&&link!="because"){
+         if(!chart(m.end,i,Tense::None).empty())abstain("unresolved_coordinated_temporal_scope");
+         continue;
+        }
+        auto required=matrix?temporal_mood(link,matrix->leaf.first):Tense::None;
         for(const auto& l:chart(m.end,i,required)){
-         auto sub=head(l.second);if(!sub)continue;Ptr left=l.second;
+         auto sub=head(l.second);
+         if(!sub&&link!="because")abstain("unresolved_coordinated_temporal_scope");
+         Ptr left=l.second;
          if(temporal_link(link)){
           auto clause=sub->leaf.first;
           try{check_subordinate(clause,matrix->leaf.first,link);}
