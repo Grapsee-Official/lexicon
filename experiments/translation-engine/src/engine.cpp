@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -131,7 +132,7 @@ struct VerbMatch { const Form* form; std::size_t end; Features finite_features; 
 std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 bool degree(const std::string& id){return id=="degree_very"||id=="degree_too"||id=="degree_little";}
@@ -149,7 +150,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,std::string> copular,noun_classes;
  std::set<std::pair<Language,std::string>> subjunctive_matrix,imperative_homographs;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -237,6 +238,13 @@ struct Engine::Impl {
     });
     if(count!=1)throw std::runtime_error("missing_shared_subject_contract");
     shared_subject_support=true;
+   }
+   if(std::filesystem::exists(root/"fronted-location.tsv")){
+    std::size_t count=0;read_rows(root/"fronted-location.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="comma_delimited_event_location"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_fronted_location_contract");
+    });
+    if(count!=1||!path_support)throw std::runtime_error("incomplete_fronted_location_contract");
+    fronted_location_support=true;
    }
    if(std::filesystem::exists(root/"cardinal-phrases.tsv")){
     std::size_t count=0;read_rows(root/"cardinal-phrases.tsv",[&](const auto& r){
@@ -490,8 +498,18 @@ struct Engine::Impl {
  std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question,std::map<std::string,std::size_t>* diagnostics=nullptr,bool complement_head=false,bool subjunctive=false,const Clause* inherited=nullptr,bool object_question=false) const{
   auto reject=[&](const char* why){if(diagnostics)++(*diagnostics)[why];};
   std::map<std::string,std::pair<Clause,Pos>> parses;
-  auto add=[&](Clause c,Pos pos,std::size_t stop){
+  auto add_candidate=[&](Clause c,Pos pos,std::size_t stop,const NounPhrase* front_location){
    auto store=[&](Clause x){
+    if(front_location){
+     // A detached location modifies the event. Keep it separate from
+     // verbal path arguments, noun attachment and other scope operators.
+     static const std::set<std::string> event_verbs={"read","write","buy","eat","drink","live","work","sleep","study","walk","run","swim","sing","dance"};
+     if(x.has_location||!x.path_role.empty()||!x.modality.empty()||!x.temporal.empty()||
+        x.implicit_subject||!event_verbs.count(concept(x.predicate))){
+      reject("fronted_event_location_constraint");return;
+     }
+     x.location=*front_location;x.has_location=true;x.fronted_location=true;
+    }
     // Spanish and Brazilian Portuguese have negative concord. An overt
     // preverbal negative subject licenses a negative object without
     // verbal no/não. Otherwise a postverbal negative indefinite requires
@@ -526,29 +544,45 @@ struct Engine::Impl {
     }
    }
   };
-  std::vector<std::pair<std::string,std::size_t>> starts{{"",begin}};
+  struct ClauseStart{std::string temporal;std::size_t next;std::optional<NounPhrase> location;};
+  std::vector<ClauseStart> starts{{"",begin,std::nullopt}};
   for(auto a:analyze(l,ts,begin,end,Pos::Adverb,budget)){
    if(degree(a.form->sense))continue;
-   if(extended&&a.end<end&&ts[a.end].surface==",")starts.emplace_back(a.form->sense,a.end+1);
-   else starts.emplace_back(a.form->sense,a.end);
+   bool comma=extended&&a.end<end&&ts[a.end].surface==",";
+   starts.push_back({a.form->sense,a.end+(comma?1:0),std::nullopt});
   }
-  for(auto& st:starts){
-   if(inherited&&!st.first.empty())continue;
+  if(fronted_location_support&&!question&&!inherited&&!complement_head&&!subjunctive){
+   for(auto pr:analyze(l,ts,begin,end,Pos::Preposition,budget)){
+    const auto& key=pr.form->sense;
+    if(key!="in"&&key!="in_m"&&key!="in_f"&&key!="in_mp"&&key!="in_fp")continue;
+    for(auto place:path_nominal(l,ts,pr.end,end,budget,key,diagnostics)){
+     const auto& det=place.np.determiner;
+     if(place.end>=end||ts[place.end].surface!=","||place.np.possessor||
+        (!det.empty()&&det!="def"&&det!="indef"))continue;
+     starts.push_back({"",place.end+1,std::move(place.np)});
+    }
+   }
+  }
+  for(const auto& st:starts){
+   if(inherited&&!st.temporal.empty())continue;
+   auto add=[&](Clause c,Pos p,std::size_t stop){
+    add_candidate(std::move(c),p,stop,st.location?&*st.location:nullptr);
+   };
    // Existential clauses have a pivot argument, not a grammatical
    // subject. The finite auxiliary remains impersonal singular even
    // when the pivot is plural. Definites and possessor/coordinate
    // attachments are not inferred, nor is a missing pivot.
-   if(!object_question&&!inherited&&!complement_head&&!subjunctive&&!frequency(st.first)){
-    std::vector<std::pair<bool,std::size_t>> neg{{false,st.second}};
-    for(auto n:analyze(l,ts,st.second,end,Pos::Negation,budget))neg.emplace_back(true,n.end);
+   if(!object_question&&!inherited&&!complement_head&&!subjunctive&&!frequency(st.temporal)){
+    std::vector<std::pair<bool,std::size_t>> neg{{false,st.next}};
+    for(auto n:analyze(l,ts,st.next,end,Pos::Negation,budget))neg.emplace_back(true,n.end);
     for(auto n:neg)for(auto v:analyze(l,ts,n.second,end,Pos::Auxiliary,budget)){
      if(v.form->sense!="existential")continue;
      for(auto np:nominal(l,ts,v.end,end,budget,true,diagnostics,false)){
       static const std::set<std::string> allowed={"","indef","many","few","several","some","cardinal","negative_indef"};
       if(!allowed.count(np.np.determiner)||np.np.possessor||np.np.coordinate)continue;
       Clause x;x.existential=true;x.predicate="existential";x.verb_features=v.form->features;
-      x.negative=n.first;x.temporal=st.first;x.has_object=true;x.object=np.np;
-      x.fronted_temporal=extended&&st.second>begin&&ts[st.second-1].surface==",";
+      x.negative=n.first;x.temporal=st.temporal;x.has_object=true;x.object=np.np;
+      x.fronted_temporal=extended&&!st.temporal.empty()&&st.next>begin&&ts[st.next-1].surface==",";
       add(x,Pos::Auxiliary,np.end);
      }
     }
@@ -557,8 +591,8 @@ struct Engine::Impl {
    // subject. The overt theme controls the finite verb. Preserve both
    // roles in the shared representation; no person or gender guessing.
    if(!object_question&&!inherited&&l==Language::Spanish&&!complement_head){
-    std::vector<std::pair<bool,std::size_t>> ng{{false,st.second}};
-    for(auto n:analyze(l,ts,st.second,end,Pos::Negation,budget))ng.emplace_back(true,n.end);
+    std::vector<std::pair<bool,std::size_t>> ng{{false,st.next}};
+    for(auto n:analyze(l,ts,st.next,end,Pos::Negation,budget))ng.emplace_back(true,n.end);
     for(auto n:ng)for(auto cl:analyze(l,ts,n.second,end,Pos::Clitic,budget)){
      auto k=cl.form->sense;if(k!="me"&&k!="us")continue;
      for(auto v:analyze(l,ts,cl.end,end,Pos::VerbTransitive,budget)){
@@ -568,8 +602,8 @@ struct Engine::Impl {
        if(v.form->features.number!=np.np.source_features.number||!m->objects.count(concept(np.np.noun)))continue;
        Clause c;c.experiencer_construction=true;c.subject=k=="me"?"i":"we";
        c.subject_features.person=Person::First;c.subject_features.number=k=="me"?Number::Singular:Number::Plural;
-       c.predicate=v.form->sense;c.verb_features=v.form->features;c.negative=n.first;c.temporal=st.first;
-       c.fronted_temporal=extended&&st.second>begin&&ts[st.second-1].surface==",";
+       c.predicate=v.form->sense;c.verb_features=v.form->features;c.negative=n.first;c.temporal=st.temporal;
+       c.fronted_temporal=extended&&!st.temporal.empty()&&st.next>begin&&ts[st.next-1].surface==",";
        c.has_object=true;c.object=np.np;add(c,Pos::VerbTransitive,np.end);
       }
      }
@@ -579,16 +613,16 @@ struct Engine::Impl {
    if(inherited){
     Clause c;c.subject=inherited->subject;c.subject_features=inherited->subject_features;
     c.nominal_subject=inherited->nominal_subject;c.subject_np=inherited->subject_np;
-    c.shared_subject=true;subjects.push_back({std::move(c),st.second});
+    c.shared_subject=true;subjects.push_back({std::move(c),st.next});
    }else{
-   for(auto p:analyze(l,ts,st.second,end,Pos::Pronoun,budget)){
-    Clause c;c.subject=p.form->sense;c.subject_features=p.form->features;c.temporal=st.first;subjects.push_back({c,p.end});
+   for(auto p:analyze(l,ts,st.next,end,Pos::Pronoun,budget)){
+    Clause c;c.subject=p.form->sense;c.subject_features=p.form->features;c.temporal=st.temporal;subjects.push_back({c,p.end});
    }
-   auto nominal_subjects=nominal(l,ts,st.second,end,budget,false,diagnostics);
-   auto coordinated_subjects=coordinated_nominal(l,ts,st.second,end,budget,diagnostics);
+   auto nominal_subjects=nominal(l,ts,st.next,end,budget,false,diagnostics);
+   auto coordinated_subjects=coordinated_nominal(l,ts,st.next,end,budget,diagnostics);
    nominal_subjects.insert(nominal_subjects.end(),coordinated_subjects.begin(),coordinated_subjects.end());
    for(auto& np:nominal_subjects){
-    Clause c;c.nominal_subject=true;c.subject_np=np.np;c.subject_features=np.np.source_features;c.subject_features.person=Person::Third;c.temporal=st.first;
+    Clause c;c.nominal_subject=true;c.subject_np=np.np;c.subject_features=np.np.source_features;c.subject_features.person=Person::Third;c.temporal=st.temporal;
     if(np.np.coordinate){
      c.subject_features.number=Number::Plural;
      c.subject_features.gender=c.subject_features.gender==Gender::Feminine&&np.np.coordinate->source_features.gender==Gender::Feminine?Gender::Feminine:Gender::Masculine;
@@ -599,11 +633,11 @@ struct Engine::Impl {
    // gender or subject. Keep omission in output if target permits it.
    if(l==Language::Spanish||l==Language::BrazilianPortuguese){
     for(auto n:{Number::Singular,Number::Plural}){
-     Clause c;c.subject=n==Number::Singular?"i":"we";c.subject_features.person=Person::First;c.subject_features.number=n;c.implicit_subject=true;c.temporal=st.first;subjects.push_back({c,st.second});
+     Clause c;c.subject=n==Number::Singular?"i":"we";c.subject_features.person=Person::First;c.subject_features.number=n;c.implicit_subject=true;c.temporal=st.temporal;subjects.push_back({c,st.next});
     }
-    if(l==Language::Spanish){Clause c;c.subject="you";c.subject_features.person=Person::Second;c.subject_features.number=Number::Singular;c.implicit_subject=true;c.temporal=st.first;subjects.push_back({c,st.second});}
+    if(l==Language::Spanish){Clause c;c.subject="you";c.subject_features.person=Person::Second;c.subject_features.number=Number::Singular;c.implicit_subject=true;c.temporal=st.temporal;subjects.push_back({c,st.next});}
     if(implicit_third_support&&!complement_head&&!subjunctive)for(auto n:{Number::Singular,Number::Plural}){
-     Clause c;c.subject="implicit3";c.subject_features.person=Person::Third;c.subject_features.number=n;c.implicit_subject=true;c.temporal=st.first;subjects.push_back({c,st.second});
+     Clause c;c.subject="implicit3";c.subject_features.person=Person::Third;c.subject_features.number=n;c.implicit_subject=true;c.temporal=st.temporal;subjects.push_back({c,st.next});
     }
    }
    }
@@ -617,7 +651,7 @@ struct Engine::Impl {
    }
    for(auto& subject:subjects){
     auto sf=subject.c.subject_features;
-    subject.c.fronted_temporal=extended&&st.second>begin&&ts[st.second-1].surface==",";
+    subject.c.fronted_temporal=extended&&!st.temporal.empty()&&st.next>begin&&ts[st.next-1].surface==",";
     std::vector<std::pair<bool,std::size_t>> neg{{false,subject.end}};
     for(auto x:analyze(l,ts,subject.end,end,Pos::Negation,budget))neg.emplace_back(true,x.end);
     for(auto& n:neg){
@@ -664,7 +698,7 @@ struct Engine::Impl {
          if(other_person){reject("matrix_subject_unresolved");continue;}
         }
         Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;
-        c.fronted_temporal=extended&&st.second>begin&&ts[st.second-1].surface==",";
+        c.fronted_temporal=extended&&!st.temporal.empty()&&st.next>begin&&ts[st.next-1].surface==",";
         add(c,p,v.end);continue;
        }
        // English generic intransitive frames are evidence for candidate
@@ -988,7 +1022,11 @@ struct Engine::Impl {
    if(!c.adjective_degree.empty())words.push_back(one(tl,c.adjective_degree,Pos::Adverb,{}).surface);
    words.push_back(one(tl,m.target,m.target_pos,af).surface);
   }
-  if(c.has_location){auto loc=realize_np(sl,tl,c.location,false,nullptr,true);words.insert(words.end(),loc.begin(),loc.end());}
+  if(c.has_location){
+   auto loc=realize_np(sl,tl,c.location,false,nullptr,true);
+   if(c.fronted_location)loc.push_back(",");
+   words.insert(c.fronted_location?words.begin():words.end(),loc.begin(),loc.end());
+  }
   if(!c.path_role.empty()){
    auto path=realize_np(sl,tl,c.path_place,false,nullptr,false,false,c.path_role,concept(c.predicate)=="arrive");
    words.insert(words.end(),path.begin(),path.end());

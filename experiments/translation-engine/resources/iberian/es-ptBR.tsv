@@ -1,6 +1,6 @@
 # source_id	target_id	source_lemma	target_lemma	source_pos	target_pos	allowed_object_concepts	note
 es_read	pt_read	leer	ler	vt	vt	book,newspaper,letter,message,document,story,text,magazine	same act of reading
-es_write	pt_write	escribir	escrever	vt	vt	book,letter,message,document,story,text	writing text
+es_write	pt_write	escribir	escrever	vt	vt	book,letter,message,document,story,text,song	writing text; added exact lemma pairs supported by both UD language corpora
 es_buy	pt_buy	comprar	comprar	vt	vt	book,key,milk,coffee,bread,water,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,medicine,meat,rice,cheese,shoe,newspaper,magazine	purchase
 es_sell	pt_sell	vender	vender	vt	vt	book,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,meat,rice,cheese,shoe	sell goods
 es_open	pt_open	abrir	abrir	vt	vt	door,window,book,box,letter,store	physical opening
@@ -39,7 +39,7 @@ es_learn	pt_learn	aprender	aprender	vt	vt	word,language,lesson	learn
 es_teach	pt_teach	enseñar	ensinar	vt	vt	language,lesson	teach subject matter
 es_pay	pt_pay	pagar	pagar	vt	vt	bill	pay bill
 es_use	pt_use	usar	usar	vt	vt	phone,computer,key,word,language,chair,table	use object
-es_have	pt_have	tener	ter	vt	vt	book,key,car,house,phone,computer,bag,box,dog,cat,child,friend,money,question	possession
+es_have	pt_have	tener	ter	vt	vt	book,key,car,house,phone,computer,bag,box,dog,cat,child,friend,money,question,contract,autonomy,duration,importance	possession; added exact lemma pairs supported by both UD language corpora
 es_be_identity	pt_be_identity	ser	ser	vc	vc	-	copular property; no existential sense
 es_be_state	pt_be_state	estar	estar	vc	vc	-	copular state; no existential sense
 es_start	pt_start	empezar	começar	vi	vi	-	begin intransitive
@@ -152,7 +152,7 @@ es_write_activity	pt_write_activity	escribir	escrever	vi	vi	-	write intransitive
 es_eat_activity	pt_eat_activity	comer	comer	vi	vi	-	eat intransitive
 es_sing_obj	pt_sing_obj	cantar	cantar	vt	vt	song	sing song
 es_send	pt_send	enviar	enviar	vt	vt	letter,message,document,book,box,photo	send item
-es_receive	pt_receive	recibir	receber	vt	vt	letter,message,document,book,box,photo,money	receive item
+es_receive	pt_receive	recibir	receber	vt	vt	letter,message,document,book,box,photo,money,news_item,complaint_report	receive item; added exact lemma pairs supported by both UD language corpora
 es_wait_obj	pt_wait_obj	esperar	esperar	vt	vt	train,answer,letter,message	wait for train or communication
 es_love	pt_love	amar	amar	vt	vt	person,friend,mother,father,child,city,country,music	love
 es_hate	pt_hate	odiar	odiar	vt	vt	person,friend,music,noise	hate
@@ -231,7 +231,7 @@ es_destroy	pt_destroy	destruir	destruir	vt	vt	house,bridge,document,car,box	phys
 es_carry	pt_carry	llevar	levar	vt	vt	book,box,bag,suitcase,letter,document	carry away physical theme, not bring or wear
 es_keep	pt_keep	guardar	guardar	vt	vt	book,key,document,letter,photo,money	keep or store physical theme
 es_show	pt_show	mostrar	mostrar	vt	vt	book,letter,document,photo,film,house,car	show visible theme, no inferred recipient
-es_sign	pt_sign	firmar	assinar	vt	vt	letter,document	sign written document, not subscribe
+es_sign	pt_sign	firmar	assinar	vt	vt	letter,document,contract	sign written document, not subscribe; added exact lemma pairs supported by both UD language corpora
 es_explain	pt_explain	explicar	explicar	vt	vt	lesson,question,answer,word,plan,text	explain content
 es_repeat	pt_repeat	repetir	repetir	vt	vt	word,question,answer,lesson	repeat utterance or lesson
 es_translate	pt_translate	traducir	traduzir	vt	vt	word,letter,document,text,book,message	linguistic translation
@@ -263,3 +263,9 @@ es_want_clause	pt_want_clause	querer	querer	vcl	vcl	-	volitional desire for a pr
 es_prefer_clause	pt_prefer_clause	preferir	preferir	vcl	vcl	-	preference for proposition; present subjunctive
 es_request_clause	pt_request_clause	pedir	pedir	vcl	vcl	-	request proposition; present subjunctive
 es_doubt_clause	pt_doubt_clause	dudar	duvidar	vcl	vcl	-	doubt proposition; present subjunctive
+es_contract	pt_contract	contrato	contrato	noun	noun	-	curated directional noun; shared WordNet sense required
+es_news_item	pt_news_item	noticia	notícia	noun	noun	-	curated directional noun; shared WordNet sense required
+es_complaint_report	pt_complaint_report	denuncia	denúncia	noun	noun	-	curated directional noun; shared WordNet sense required
+es_autonomy	pt_autonomy	autonomía	autonomia	noun	noun	-	curated directional noun; shared WordNet sense required
+es_duration	pt_duration	duración	duração	noun	noun	-	curated directional noun; shared WordNet sense required
+es_importance	pt_importance	importancia	importância	noun	noun	-	curated directional noun; shared WordNet sense required

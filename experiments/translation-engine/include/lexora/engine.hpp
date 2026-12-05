@@ -29,7 +29,7 @@ struct Clause {
     std::string temporal, clitic, complement_adjective;
     Features complement_features;
     bool implicit_subject=false;
-    bool has_location=false; NounPhrase location;
+    bool has_location=false, fronted_location=false; NounPhrase location;
     bool experiencer_construction=false;
     std::string modality, interrogative;
     bool has_nominal_complement=false, personal_object=false, fronted_temporal=false;

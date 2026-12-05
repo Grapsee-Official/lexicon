@@ -1,6 +1,6 @@
 # source_id	target_id	source_lemma	target_lemma	source_pos	target_pos	allowed_object_concepts	note
 pt_read	es_read	ler	leer	vt	vt	book,newspaper,letter,message,document,story,text,magazine	reverse: same act of reading
-pt_write	es_write	escrever	escribir	vt	vt	book,letter,message,document,story,text	reverse: writing text
+pt_write	es_write	escrever	escribir	vt	vt	book,letter,message,document,story,text,song	reverse: writing text; added exact lemma pairs supported by both UD language corpora
 pt_buy	es_buy	comprar	comprar	vt	vt	book,key,milk,coffee,bread,water,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,medicine,meat,rice,cheese,shoe,newspaper,magazine	reverse: purchase
 pt_sell	es_sell	vender	vender	vt	vt	book,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,meat,rice,cheese,shoe	reverse: sell goods
 pt_open	es_open	abrir	abrir	vt	vt	door,window,book,box,letter,store	reverse: physical opening
@@ -39,7 +39,7 @@ pt_learn	es_learn	aprender	aprender	vt	vt	word,language,lesson	reverse: learn
 pt_teach	es_teach	ensinar	enseñar	vt	vt	language,lesson	reverse: teach subject matter
 pt_pay	es_pay	pagar	pagar	vt	vt	bill	reverse: pay bill
 pt_use	es_use	usar	usar	vt	vt	phone,computer,key,word,language,chair,table	reverse: use object
-pt_have	es_have	ter	tener	vt	vt	book,key,car,house,phone,computer,bag,box,dog,cat,child,friend,money,question	reverse: possession
+pt_have	es_have	ter	tener	vt	vt	book,key,car,house,phone,computer,bag,box,dog,cat,child,friend,money,question,contract,autonomy,duration,importance	reverse: possession; added exact lemma pairs supported by both UD language corpora
 pt_be_identity	es_be_identity	ser	ser	vc	vc	-	reverse: copular property; no existential sense
 pt_be_state	es_be_state	estar	estar	vc	vc	-	reverse: copular state; no existential sense
 pt_start	es_start	começar	empezar	vi	vi	-	reverse: begin intransitive
@@ -152,7 +152,7 @@ pt_write_activity	es_write_activity	escrever	escribir	vi	vi	-	write intransitive
 pt_eat_activity	es_eat_activity	comer	comer	vi	vi	-	eat intransitive; reverse directional candidate
 pt_sing_obj	es_sing_obj	cantar	cantar	vt	vt	song	sing song; reverse directional candidate
 pt_send	es_send	enviar	enviar	vt	vt	letter,message,document,book,box,photo	send item; reverse directional candidate
-pt_receive	es_receive	receber	recibir	vt	vt	letter,message,document,book,box,photo,money	receive item; reverse directional candidate
+pt_receive	es_receive	receber	recibir	vt	vt	letter,message,document,book,box,photo,money,news_item,complaint_report	receive item; reverse directional candidate; added exact lemma pairs supported by both UD language corpora
 pt_wait_obj	es_wait_obj	esperar	esperar	vt	vt	train,answer,letter,message	wait for train or communication; reverse directional candidate
 pt_love	es_love	amar	amar	vt	vt	person,friend,mother,father,child,city,country,music	love; reverse directional candidate
 pt_hate	es_hate	odiar	odiar	vt	vt	person,friend,music,noise	hate; reverse directional candidate
@@ -231,7 +231,7 @@ pt_destroy	es_destroy	destruir	destruir	vt	vt	house,bridge,document,car,box	reve
 pt_carry	es_carry	levar	llevar	vt	vt	book,box,bag,suitcase,letter,document	reverse: carry away physical theme, not bring or wear
 pt_keep	es_keep	guardar	guardar	vt	vt	book,key,document,letter,photo,money	reverse: keep or store physical theme
 pt_show	es_show	mostrar	mostrar	vt	vt	book,letter,document,photo,film,house,car	reverse: show visible theme, no inferred recipient
-pt_sign	es_sign	assinar	firmar	vt	vt	letter,document	reverse: sign written document, not subscribe
+pt_sign	es_sign	assinar	firmar	vt	vt	letter,document,contract	reverse: sign written document, not subscribe; added exact lemma pairs supported by both UD language corpora
 pt_explain	es_explain	explicar	explicar	vt	vt	lesson,question,answer,word,plan,text	reverse: explain content
 pt_repeat	es_repeat	repetir	repetir	vt	vt	word,question,answer,lesson	reverse: repeat utterance or lesson
 pt_translate	es_translate	traduzir	traducir	vt	vt	word,letter,document,text,book,message	reverse: linguistic translation
@@ -263,3 +263,9 @@ pt_want_clause	es_want_clause	querer	querer	vcl	vcl	-	reverse: volitional desire
 pt_prefer_clause	es_prefer_clause	preferir	preferir	vcl	vcl	-	reverse: preference for proposition; present subjunctive
 pt_request_clause	es_request_clause	pedir	pedir	vcl	vcl	-	reverse: request proposition; present subjunctive
 pt_doubt_clause	es_doubt_clause	duvidar	dudar	vcl	vcl	-	reverse: doubt proposition; present subjunctive
+pt_contract	es_contract	contrato	contrato	noun	noun	-	curated directional noun; shared WordNet sense required
+pt_news_item	es_news_item	notícia	noticia	noun	noun	-	curated directional noun; shared WordNet sense required
+pt_complaint_report	es_complaint_report	denúncia	denuncia	noun	noun	-	curated directional noun; shared WordNet sense required
+pt_autonomy	es_autonomy	autonomia	autonomía	noun	noun	-	curated directional noun; shared WordNet sense required
+pt_duration	es_duration	duração	duración	noun	noun	-	curated directional noun; shared WordNet sense required
+pt_importance	es_importance	importância	importancia	noun	noun	-	curated directional noun; shared WordNet sense required
