@@ -1188,6 +1188,15 @@ def main():
   for value in range(2,100):
    for gender in ("m","f"):
     add(l,"number_"+str(value),"det","-","pl",gender,"-",cardinal_words(l,value,gender),"authored_cardinal_composition")
+  # Closed numeral components; no enumerated sentence or 10,000-entry
+  # vocabulary. The runtime composes a typed integer and checks agreement.
+  for ident,surface in (("num_exact_100","cien" if l=="es" else "cem"),
+                        ("num_prefix_100","ciento" if l=="es" else "cento"),("num_thousand","mil")):
+   add(l,ident,"det","-","pl","-","-",surface,"authored_cardinal_composition")
+  hundreds=("doscientos trescientos cuatrocientos quinientos seiscientos setecientos ochocientos novecientos" if l=="es" else "duzentos trezentos quatrocentos quinhentos seiscentos setecentos oitocentos novecentos").split()
+  for h,masculine in enumerate(hundreds,2):
+   for gender,surface in (("m",masculine),("f",masculine[:-2]+"as")):
+    add(l,"num_hundred_"+str(h*100),"det","-","pl",gender,"-",surface,"authored_cardinal_composition")
   grammar(l,"not","neg","-","-","-",neg)
   # Closed ordinal/evaluative prenominal roles. These are grammatical
   # operator identities, not free postnominal adjective mappings.
@@ -3346,6 +3355,7 @@ def main():
  write("written-boundaries.tsv","atomic_declarative_parataxis\t1\n")
  write("passage-segmentation.tsv","atomic_terminal_boundaries\t1\n")
  write("cardinal-phrases.tsv","ascii_integer_nominal\t1\n")
+ write("written-large-cardinals.tsv","compositional_hundreds_thousands\t1\n")
  write("exact-numeric.tsv","exact_locale_decimal_and_grouped_integer\t1\n")
  write("indefinite-pronouns.tsv","typed_indefinite_quantification\t1\n")
  write("clause-composition.tsv","explicit_temporal_conditional_nested\t1\n")

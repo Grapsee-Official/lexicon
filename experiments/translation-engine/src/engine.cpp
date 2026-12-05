@@ -255,7 +255,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false, spatial_relation_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false, spatial_relation_support=false, written_large_cardinal_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -567,6 +567,13 @@ struct Engine::Impl {
     if(count!=1)throw std::runtime_error("missing_cardinal_contract");
     cardinal_support=true;
    }
+   if(std::filesystem::exists(root/"written-large-cardinals.tsv")){
+    std::size_t count=0;read_rows(root/"written-large-cardinals.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="compositional_hundreds_thousands"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_written_large_cardinal_contract");
+    });
+    if(count!=1||!cardinal_support)throw std::runtime_error("missing_written_large_cardinal_contract");
+    written_large_cardinal_support=true;
+   }
    if(std::filesystem::exists(root/"passage-segmentation.tsv")){
     std::size_t count=0;read_rows(root/"passage-segmentation.tsv",[&](const auto& r){
      if(r.size()!=2||r[0]!="atomic_terminal_boundaries"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_passage_segmentation_resource");
@@ -768,12 +775,104 @@ struct Engine::Impl {
   }
   return out;
  }
+ struct WrittenNumber{unsigned value;Gender gender;std::size_t end;};
+ static unsigned number_id(const std::string& id,const std::string& prefix){
+  if(id.rfind(prefix,0)!=0||id.size()<=prefix.size()||id.size()>prefix.size()+6)return 0;
+  unsigned value=0;for(std::size_t j=prefix.size();j<id.size();++j){
+   if(id[j]<'0'||id[j]>'9')return 0;
+   value=value*10+static_cast<unsigned>(id[j]-'0');
+  }return value;
+ }
+ static Gender merge_numeric_gender(Gender a,Gender b){return a==Gender::None?b:a;}
+ std::vector<WrittenNumber> small_written(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget) const{
+  std::vector<WrittenNumber> out;
+  for(auto m:analyze(l,ts,i,end,Pos::Determiner,budget)){
+   auto n=number_id(m.form->sense,"number_");
+   if(m.form->sense=="indef"&&m.form->features.number==Number::Singular)n=1;
+   if(n>=1&&n<=99)out.push_back({n,m.form->features.gender,m.end});
+  }return out;
+ }
+ bool numeric_and(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end) const{
+  return i<end&&ts[i].key==(l==Language::Spanish?"y":"e");
+ }
+ std::vector<WrittenNumber> under_thousand(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget) const{
+  auto out=small_written(l,ts,i,end,budget);
+  for(auto m:analyze(l,ts,i,end,Pos::Determiner,budget)){
+   const auto& id=m.form->sense;
+   auto n=number_id(id,"num_hundred_");
+   if(id=="num_exact_100"){out.push_back({100,Gender::None,m.end});continue;}
+   if(id=="num_prefix_100")n=100;
+   if(n<100||n>900||n%100)continue;
+   auto g=m.form->features.gender;
+   if(n!=100)out.push_back({n,g,m.end});
+   auto j=m.end;
+   if(l==Language::BrazilianPortuguese){if(!numeric_and(l,ts,j,end))continue;++j;}
+   for(auto tail:small_written(l,ts,j,end,budget))if(agrees(g,tail.gender))
+    out.push_back({n+tail.value,merge_numeric_gender(g,tail.gender),tail.end});
+  }return out;
+ }
+ std::vector<WrittenNumber> large_written(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget) const{
+  std::vector<WrittenNumber> out;if(!written_large_cardinal_support||i>=end)return out;
+  auto first=analyze(l,ts,i,end,Pos::Determiner,budget);
+  if(std::none_of(first.begin(),first.end(),[](const Match& m){
+   return m.form->sense.rfind("num_",0)==0||number_id(m.form->sense,"number_")>=2;
+  }))return out;
+  auto parts=under_thousand(l,ts,i,end,budget);
+  for(auto p:parts)if(p.value>=100)out.push_back(p);
+  std::vector<WrittenNumber> thousands;
+  for(auto m:first)if(m.form->sense=="num_thousand")thousands.push_back({1000,Gender::None,m.end});
+  // The 2–9 thousand multipliers avoid ambiguous apocope before mil.
+  // Larger multipliers and millions remain unsupported, not guessed.
+  for(auto p:parts)if(p.value>=2&&p.value<=9){
+   for(auto m:analyze(l,ts,p.end,end,Pos::Determiner,budget))if(m.form->sense=="num_thousand")
+    thousands.push_back({p.value*1000,p.gender,m.end});
+  }
+  for(auto p:thousands){
+   out.push_back(p);
+   bool joined=l==Language::BrazilianPortuguese&&numeric_and(l,ts,p.end,end);
+   auto j=p.end+(joined?1:0);
+   for(auto tail:under_thousand(l,ts,j,end,budget)){
+    if(!agrees(p.gender,tail.gender))continue;
+    if(l==Language::BrazilianPortuguese&&joined!=(tail.value<100||tail.value%100==0))continue;
+    out.push_back({p.value+tail.value,merge_numeric_gender(p.gender,tail.gender),tail.end});
+   }
+  }
+  std::set<std::tuple<unsigned,Gender,std::size_t>> seen;
+  out.erase(std::remove_if(out.begin(),out.end(),[&](const WrittenNumber& n){return !seen.emplace(n.value,n.gender,n.end).second;}),out.end());
+  return out;
+ }
+ std::string render_large_written(Language l,unsigned value,Gender g) const{
+  if(value<100||value>9999||g==Gender::None)abstain("written_cardinal_generation_integrity");
+  Features f;f.number=Number::Plural;f.gender=g;
+  auto small=[&](unsigned n){
+   if(n==1){auto singular=f;singular.number=Number::Singular;return one(l,"indef",Pos::Determiner,singular).surface;}
+   return one(l,"number_"+std::to_string(n),Pos::Determiner,f).surface;
+  };
+  auto join=l==Language::Spanish?" ":" e ";
+  auto low=[&](unsigned n){
+   if(n<100)return small(n);
+   unsigned h=n/100*100,r=n%100;
+   std::string text=h==100?one(l,r?"num_prefix_100":"num_exact_100",Pos::Determiner,{}).surface:
+     one(l,"num_hundred_"+std::to_string(h),Pos::Determiner,f).surface;
+   if(r)text+=join+small(r);return text;
+  };
+  if(value<1000)return low(value);
+  unsigned k=value/1000,r=value%1000;
+  std::string text=k==1?"":small(k)+" ";
+  text+=one(l,"num_thousand",Pos::Determiner,{}).surface;
+  if(r){text+=(l==Language::BrazilianPortuguese&&(r<100||r%100==0))?" e ":" ";text+=low(r);}
+  return text;
+ }
  std::vector<NPMatch> nominal(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,bool bare,std::map<std::string,std::size_t>* diagnostics=nullptr,bool genitive=true) const{
   auto reject=[&](const char* why){if(diagnostics)++(*diagnostics)[why];};
   std::vector<NPMatch> out;
   std::vector<std::pair<std::string,std::pair<Features,std::size_t>>> starts;
   if(bare)starts.push_back({"",{{},i}});
-  for(auto d:analyze(l,ts,i,end,Pos::Determiner,budget))starts.push_back({d.form->sense,{d.form->features,d.end}});
+  for(auto d:analyze(l,ts,i,end,Pos::Determiner,budget))if(d.form->sense.rfind("num_",0)!=0)starts.push_back({d.form->sense,{d.form->features,d.end}});
+  for(auto n:large_written(l,ts,i,end,budget)){
+   Features f;f.number=Number::Plural;f.gender=n.gender;
+   starts.push_back({"number_"+std::to_string(n.value),{f,n.end}});
+  }
   if(cardinal_support&&i<end&&exact_numeric_token(ts[i].surface,exact_numeric_support)){
    Features f;f.number=ts[i].surface=="1"?Number::Singular:Number::Plural;
    starts.push_back({"cardinal",{f,i+1}});
@@ -1947,6 +2046,9 @@ struct Engine::Impl {
   if(determiner=="cardinal"){
    if(!exact_numeric_token(np.cardinal,exact_numeric_support)||af.number!=(np.cardinal=="1"?Number::Singular:Number::Plural))abstain("cardinal_generation_integrity");
    out.push_back(np.cardinal);
+  }else if(written_large_cardinal_support&&number_id(determiner,"number_")>=100){
+   if(af.number!=Number::Plural)abstain("written_cardinal_generation_integrity");
+   out.push_back(render_large_written(tl,number_id(determiner,"number_"),af.gender));
   }else if(!determiner.empty()&&!path_contraction&&!personal_contraction&&!governed_contraction&&!(location&&tl==Language::BrazilianPortuguese&&determiner=="def"))out.push_back(one(tl,determiner,Pos::Determiner,af).surface);
   if(!np.prenominal_modifier.empty()){
    if(!prenominal_modifier(np.prenominal_modifier))abstain("prenominal_generation_integrity");
@@ -2392,6 +2494,18 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     // A complete three-token cardinal is a single determiner.
     // Its internal y/e cannot introduce a clause or noun coordination.
     if(link=="and"&&i>begin){
+     bool within_large=false;
+     if(impl_->written_large_cardinal_support){
+      // Only suppress a coordinator when a complete numeral spans it
+      // and has an immediately following compatible nominal head.
+      for(std::size_t a=begin;a<i&&!within_large;++a)
+       for(auto n:impl_->large_written(sl,ts,a,end,budget))if(n.end>i&&n.end<end){
+        for(auto head:impl_->analyze(sl,ts,n.end,end,Pos::Noun,budget))
+         if(head.form->features.number==Number::Plural&&agrees(n.gender,head.form->features.gender)&&impl_->mapping(sl,head.form->sense)){within_large=true;break;}
+        if(within_large)break;
+       }
+     }
+     if(within_large)continue;
      auto nums=impl_->analyze(sl,ts,i-1,end,Pos::Determiner,budget);
      if(std::any_of(nums.begin(),nums.end(),[&](const Match& n){
       return n.end==i+2&&n.form->sense.rfind("number_",0)==0;

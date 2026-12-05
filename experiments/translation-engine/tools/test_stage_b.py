@@ -1282,6 +1282,23 @@ if provenance.exists():
   cases.append((sl,tl,("Hay" if sl=="es" else "Há")+" "+article+" "+surface+".",None))
   counts[sl]=counts.get(sl,0)+1
  print("ABSTRACT_SCOPED_NOMINAL_REGRESSION_RECORDS",len(records),counts)
+# Written integer composition: independent grammatical fixtures.
+if (a.pack/"written-large-cardinals.tsv").exists():
+ cases.extend([
+  ("es","pt-BR","Hay cien libros.","Há cem livros."),
+  ("pt-BR","es","Há cento e um livros.","Hay ciento un libros."),
+  ("es","pt-BR","Hay doscientas personas.","Há duzentas pessoas."),
+  ("pt-BR","es","Há trezentas e vinte pessoas.","Hay trescientas veinte personas."),
+  ("es","pt-BR","Hay mil libros.","Há mil livros."),
+  ("es","pt-BR","Hay dos mil personas.","Há duas mil pessoas."),
+  ("pt-BR","es","Há duas mil e cem pessoas.","Hay dos mil cien personas."),
+  ("es","pt-BR","Hay mil doscientos treinta libros.","Há mil duzentos e trinta livros."),
+  ("es","pt-BR","Hay ciento libros.",None),
+  ("pt-BR","es","Há cem e um livros.",None),
+  ("es","pt-BR","Hay doscientos personas.",None),
+  ("pt-BR","es","Há duzentos pessoas.",None),
+  ("es","pt-BR","Hay un mil libros.",None),
+ ])
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]
