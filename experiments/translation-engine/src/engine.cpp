@@ -176,6 +176,9 @@ bool manner(const std::string& id){return id.rfind("manner_",0)==0;}
 bool deictic_place(const std::string& id){return id=="place_here"||id=="place_there";}
 bool temporal_adjunct(const std::string& id){return id=="time_early"||id=="time_late"||id=="time_recently";}
 bool ordinary_adjunct(const std::string& id){return manner(id)||deictic_place(id)||temporal_adjunct(id);}
+bool phase_operator(const std::string& id){return id=="phase_already"||id=="phase_still";}
+bool additive_operator(const std::string& id){return id=="additive_also";}
+bool medial_operator(const std::string& id){return phase_operator(id)||additive_operator(id);}
 bool adjunct_frame(const std::string& id,const std::string& predicate,Pos p){
  const auto verb=concept(predicate);
  if(deictic_place(id)){
@@ -936,6 +939,28 @@ struct Engine::Impl {
     // Keep simple, unnegated finite propositions and standalone nunca;
     // competing negation, modal, question and experiencer scopes abstain.
     if(frequency(x.temporal)&&(x.negative||!x.modality.empty()||question||x.experiencer_construction||complement_head)){reject("frequency_scope_unresolved");return;}
+    // Phase and additive operators have an overt preverbal position.
+    // Preserve that position across transfer, rather than turning an
+    // aspectual presupposition into a final time adjunct. Negative
+    // phase constructions (already not / still not) retain both
+    // operators, with no inference of the omitted prior state.
+    if(medial_operator(x.temporal)){
+     if(x.existential||x.experiencer_construction||x.shared_subject||x.passive||
+        question||complement_head||!x.modality.empty()||x.subject=="implicit3"||
+        ns||no||x.temporal_interval||x.fronted_location){
+      reject("phase_or_additive_scope_unresolved");return;
+     }
+     auto tense=x.verb_features.tense;
+     if(tense!=Tense::Present&&tense!=Tense::Past&&tense!=Tense::Imperfect){
+      reject("phase_tense_unresolved");return;
+     }
+     if(x.temporal=="phase_still"&&tense==Tense::Past&&!x.negative){
+      reject("continuative_perfective_scope_unresolved");return;
+     }
+     if(additive_operator(x.temporal)&&(x.negative||x.implicit_subject)){
+      reject("additive_focus_unresolved");return;
+     }
+    }
     if(ordinary_adjunct(x.temporal)){
      // These adjuncts are not frequency or degree operators. Their
      // admissible predicate class is explicit, with no scope inference.
@@ -960,7 +985,7 @@ struct Engine::Impl {
    if(stop==end)store(c);
    else{
     reject("nonterminal_constituent");
-    if(c.temporal.empty())for(auto adv:analyze(l,ts,stop,end,Pos::Adverb,budget))if(adv.end==end&&!degree(adv.form->sense)){
+    if(c.temporal.empty())for(auto adv:analyze(l,ts,stop,end,Pos::Adverb,budget))if(adv.end==end&&!degree(adv.form->sense)&&!medial_operator(adv.form->sense)){
      // Postverbal nunca without negative concord is not admitted.
      if(adv.form->sense=="never"){reject("postverbal_negative_frequency");continue;}
      auto timed=c;timed.temporal=adv.form->sense;store(std::move(timed));
@@ -1003,7 +1028,7 @@ struct Engine::Impl {
   struct ClauseStart{std::string temporal;std::size_t next;std::optional<NounPhrase> location;};
   std::vector<ClauseStart> starts{{"",begin,std::nullopt}};
   for(auto a:analyze(l,ts,begin,end,Pos::Adverb,budget)){
-   if(degree(a.form->sense))continue;
+   if(degree(a.form->sense)||medial_operator(a.form->sense))continue;
    bool comma=extended&&a.end<end&&ts[a.end].surface==",";
    starts.push_back({a.form->sense,a.end+(comma?1:0),std::nullopt});
   }
@@ -1107,7 +1132,7 @@ struct Engine::Impl {
    if(extended){
     std::vector<SubjectMatch> medial;
     for(const auto& subject:subjects)if(subject.c.temporal.empty())
-     for(auto adv:analyze(l,ts,subject.end,end,Pos::Adverb,budget))if(frequency(adv.form->sense)){
+     for(auto adv:analyze(l,ts,subject.end,end,Pos::Adverb,budget))if(frequency(adv.form->sense)||medial_operator(adv.form->sense)){
       auto x=subject;x.c.temporal=adv.form->sense;x.end=adv.end;medial.push_back(std::move(x));
      }
     subjects.insert(subjects.end(),medial.begin(),medial.end());
@@ -1587,7 +1612,7 @@ struct Engine::Impl {
    // a grammatical realization, not a gender or register inference.
    if(!c.shared_subject&&!(tl==Language::Spanish&&!c.interrogative.empty()&&c.subject=="you"))words.push_back(pron.surface);
   }
-  if(frequency(c.temporal))words.push_back(one(tl,c.temporal,Pos::Adverb,{}).surface);
+  if(frequency(c.temporal)||medial_operator(c.temporal))words.push_back(one(tl,c.temporal,Pos::Adverb,{}).surface);
   if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
   std::string clitic=c.clitic;
   if(c.reflexive_object)
@@ -1654,7 +1679,7 @@ struct Engine::Impl {
    auto span=realize_np(sl,tl,*c.temporal_interval,false);
    words.insert(words.end(),span.begin(),span.end());
   }
-  if(!c.temporal.empty()&&!frequency(c.temporal)){
+  if(!c.temporal.empty()&&!frequency(c.temporal)&&!medial_operator(c.temporal)){
    auto t=one(tl,c.temporal,Pos::Adverb,{}).surface;
    if(c.fronted_temporal&&!c.question){words.insert(words.begin(),",");words.insert(words.begin(),t);}
    else words.push_back(t);

@@ -916,6 +916,14 @@ def main():
   # no probabilistic lexical choice or synonym ranking.
   frequencies=(("always","siempre"),("never","nunca"),("sometimes","a veces"),("often","a menudo"),("rarely","raramente")) if l=="es" else (("always","sempre"),("never","nunca"),("sometimes","às vezes"),("often","frequentemente"),("rarely","raramente"))
   for ident,surface in frequencies:grammar(l,ident,"adv","-","-","-",surface)
+  for ident,es,pt in (("phase_already","ya","já"),("phase_still","todavía","ainda"),("additive_also","también","também")):
+   add(l,ident,"adv","-","-","-","-",es if l=="es" else pt,"authored_preverbal_clause_operator")
+   if l=="es":
+    ss=wn_data["es"].get((es,"r"),set());ts=wn_data["pt-BR"].get((pt,"r"),set())
+    evidence.append({"source_language":"es","source_id":ident,"target_id":ident,
+      "source_lemma":es,"target_lemma":pt,"source_documented_synsets":sorted(ss),
+      "target_documented_synsets":sorted(ts),"shared_synsets":sorted(ss&ts),
+      "curated_context":"preverbal aspectual/additive operator, scope and polarity constrained; UNREVIEWED"})
   # Authored lexical adjunct inventory. These uninflected meanings are
   # admitted only with the corresponding typed predicate/scope contract.
   # Record independent dictionary evidence when available; no guessed
