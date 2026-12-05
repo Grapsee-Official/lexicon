@@ -733,6 +733,12 @@ cases.extend([
 ])
 if (a.pack/"dbnary-direct-evidence.json").exists():
  cases.extend([
+  ("es","pt-BR","Ella come la almendra.","Ela come a amêndoa."),
+  ("pt-BR","es","Ela usa a rampa.","Ella usa la rampa."),
+  ("es","pt-BR","Ella compra la almendra.",None),
+  ("pt-BR","es","Ela vê a rampa.",None),
+  ("es","pt-BR","Hay una almendra.",None),
+  ("es","pt-BR","Ella usa la harina.",None),
   ("es","pt-BR","Ella renueva el contrato.","Ela renova o contrato."),
   ("pt-BR","es","Ela renova o contrato.","Ella renueva el contrato."),
   ("es","pt-BR","Ella renueva el desayuno.",None),

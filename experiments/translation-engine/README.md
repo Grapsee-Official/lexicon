@@ -158,3 +158,7 @@ A definite human noun phrase can supply the grammatical subject of a restrictive
 The compiler admits an additional ser or estar reading for a mapped adjective only when both WordNet inventories agree and both dependency corpora types attest the same copula with an overt subject. Authored restrictions retain precedence. The compiler reports the source annotations used to license each direction.
 
 Multi-token names marked as people in AnCora can enter the subject slot when the complete spelling also occurs as a proper-name span in a Brazilian treebank. The parser requires the corroborated spelling and singular agreement. The target retains the name, without inferring gender from spelling or carrying an unmatched name through the engine.
+
+### Noun readings selected by exclusive object frames
+
+An incomplete contextual noun lattice can contribute a reading only when the target covers the entire selected semantic class and DBnary independently attests that directional pair. A governing verb must admit that class and exclude every competing class in the source inventory. The same reading abstains as an ungoverned subject or existential pivot and under an object frame that licenses competing classes.

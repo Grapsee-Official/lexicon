@@ -175,6 +175,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> subjunctive_matrix,imperative_homographs;
  std::set<std::pair<Language,std::string>> common_gender_nouns;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
+ std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors;
  bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
@@ -302,6 +303,23 @@ struct Engine::Impl {
      if(vals.empty()||!argument_classes.emplace(key,std::move(vals)).second)throw std::runtime_error("duplicate_class_frame");
     });
    }
+   if(std::filesystem::exists(root/"scoped-noun-senses.tsv")){
+    static const std::set<std::string> scoped_classes={"artifact","food","plant","object","location"};
+    read_rows(root/"scoped-noun-senses.tsv",[&](const auto& r){
+     if(r.size()!=4||!scoped_classes.count(r[2]))throw std::runtime_error("invalid_scoped_noun_row");
+     auto key=std::make_pair(language(r[0]),r[1]);
+     auto cls=noun_classes.find(key);
+     if(cls==noun_classes.end()||cls->second!=r[2])throw std::runtime_error("invalid_scoped_noun_class");
+     std::set<std::string> competitors;
+     std::istringstream input(r[3]);std::string value;
+     while(std::getline(input,value,',')){
+      if(!scoped_classes.count(value)||value==r[2]||!competitors.insert(value).second)
+       throw std::runtime_error("invalid_scoped_noun_competitor");
+     }
+     if(competitors.empty()||!scoped_noun_competitors.emplace(key,std::move(competitors)).second)
+      throw std::runtime_error("duplicate_or_unscoped_noun");
+    });
+   }
    if(std::filesystem::exists(root/"subject-relative.tsv")){
     std::size_t count=0;read_rows(root/"subject-relative.tsv",[&](const auto& r){
      if(r.size()!=2||r[0]!="overt_subject_relative_gap"||r[1]!="1"||++count!=1)
@@ -415,9 +433,21 @@ struct Engine::Impl {
   auto it=transfers.find({l,sense});return it==transfers.end()?nullptr:&it->second;
  }
  bool allows_object(Language l,const std::string& verb,const Transfer& m,const std::string& noun) const{
-  if(m.objects.count(concept(noun)))return true;
   auto a=argument_classes.find({l,verb});auto n=noun_classes.find({l,noun});
+  auto scoped=scoped_noun_competitors.find({l,noun});
+  if(scoped!=scoped_noun_competitors.end()){
+   if(a==argument_classes.end()||n==noun_classes.end()||!a->second.count(n->second))return false;
+   return std::none_of(scoped->second.begin(),scoped->second.end(),[&](const std::string& other){
+    return a->second.count(other);
+   });
+  }
+  if(m.objects.count(concept(noun)))return true;
   return a!=argument_classes.end()&&n!=noun_classes.end()&&a->second.count(n->second);
+ }
+ bool has_scoped_noun(Language l,const NounPhrase& phrase) const{
+  return scoped_noun_competitors.count({l,phrase.noun})||
+    (phrase.possessor&&has_scoped_noun(l,*phrase.possessor))||
+    (phrase.coordinate&&has_scoped_noun(l,*phrase.coordinate));
  }
  bool human_object(Language l,const std::string& noun) const{
   static const std::set<std::string> human={"person","friend","friend_f","child","girl","boy","teacher","teacher_f","doctor","doctor_f","student","mother","father","sister","brother","baby","man","woman"};
@@ -677,6 +707,20 @@ struct Engine::Impl {
       reject("fronted_event_location_constraint");return;
      }
      x.location=*front_location;x.has_location=true;x.fronted_location=true;
+    }
+    if((x.nominal_subject&&has_scoped_noun(l,x.subject_np))||
+       (x.has_location&&has_scoped_noun(l,x.location))||
+       (x.has_nominal_complement&&has_scoped_noun(l,x.nominal_complement))||
+       (!x.path_role.empty()&&has_scoped_noun(l,x.path_place))){
+     reject("lexical_sense_requires_exclusive_object_frame");return;
+    }
+    if(x.has_object&&has_scoped_noun(l,x.object)){
+     auto frame=mapping(l,x.predicate);
+     if((pos!=Pos::VerbTransitive&&pos!=Pos::VerbPrepositional)||x.passive||
+        x.experiencer_construction||x.object.coordinate||x.object.possessor||!frame||
+        !allows_object(l,x.predicate,*frame,x.object.noun)){
+      reject("lexical_sense_requires_exclusive_object_frame");return;
+     }
     }
     // Spanish and Brazilian Portuguese have negative concord. An overt
     // preverbal negative subject licenses a negative object without

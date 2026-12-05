@@ -1406,9 +1406,9 @@ def main():
   morph_stats["direct_bilingual_nominal_alignment"]={"maps":dict(direct_counts),"withheld":dict(direct_rejected),"source_pairs":len(direct_pairs),"directional_maps":dict(directional_counts),"partial_directional_maps":dict(partial_direct_counts),"partial_directional_withheld":dict(partial_direct_rejected),"directional_withheld":dict(directional_rejected)}
  # Context-dependent nominal transfer. Unlike whole-lemma alignment,
  # this admits several typed lexical readings for one source surface.
- # Every documented source synset must belong to a known nonhuman class
- # and have a complete, unique, same-sense-set destination within that
- # class. Do not admit a partial lattice or synthesize a reverse mapping.
+ # Every documented source synset must belong to a known nonhuman class.
+ # A full lattice covers every class. An incomplete lattice is usable
+ # only where the governing verb explicitly excludes every competing class.
  contextual_classes={"artifact","food","plant","object","location"}
  context_cells={};context_index={}
  for lang,source_forms in (("es",nom_forms["es"]),("pt-BR",pt_nom)):
@@ -1439,14 +1439,28 @@ def main():
   known_ids[row[0],ev["source_lemma"]].add(row[1])
   known_ids[row[2],ev["target_lemma"]].add(row[3])
  context_counts=collections.Counter();context_withheld=collections.Counter()
+ scoped_context_counts=collections.Counter();scoped_context_rows=[]
+ complete_noun_inventories={l:{frozenset(senses) for (_,pos),senses in entries.items() if pos=="n"}
+                             for l,entries in wn_data.items()}
  for sl,tl in (("es","pt-BR"),("pt-BR","es")):
   for lemma,(groups,gender,plural) in sorted(context_cells[sl].items()):
    if len(groups)<2:continue
    if known_ids[sl,lemma]:
     context_withheld[sl+"/existing_identity"]+=1;continue
    plan=contextual_plan(groups,context_index[tl])
-   if plan is None:
-    context_withheld[sl+"/incomplete_or_ambiguous_target_coverage"]+=1;continue
+   scoped=plan is None
+   bilingual=relation_index.get((sl,lemma,"n"),{})
+   if scoped:
+    if frozenset().union(*groups.values()) in complete_noun_inventories[tl]:
+     context_withheld[sl+"/potential_whole_lemma_transfer"]+=1;continue
+    plan={}
+    for semantic_class,senses in sorted(groups.items()):
+     targets=context_index[tl].get((semantic_class,frozenset(senses)),set())
+     if len(targets)==1:
+      target=next(iter(targets))
+      if target in bilingual.get("targets",{}):plan[semantic_class]=target
+    if not plan or len(set(plan.values()))!=len(plan):
+     context_withheld[sl+"/incomplete_or_ambiguous_target_coverage"]+=1;continue
    if any(len(known_ids[tl,target])>1 for target in plan.values()):
     context_withheld[sl+"/competing_target_identity"]+=1;continue
    for semantic_class,target in sorted(plan.items()):
@@ -1464,10 +1478,24 @@ def main():
      add(lang,ident,"noun","-","pl",g,"-",pl,noun_origin(lang,lex,g,"pl",origin))
     kept.append((sl,src,tl,tgt,"noun","noun","-"))
     known_ids[sl,lemma].add(src);known_ids[tl,target].add(tgt)
-    evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),"complete_source_synsets":sorted(set().union(*groups.values())),"context_class":semantic_class,"curated_context":"complete class-partitioned source lattice; exact independently documented target sense set per class; UNREVIEWED"})
-    context_counts[sl+"/readings"]+=1
-   context_counts[sl+"/lemmas"]+=1
+    record={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,
+            "target_lemma":target,"shared_synsets":sorted(senses),
+            "complete_source_synsets":sorted(set().union(*groups.values()))}
+    if scoped:
+     competitors=sorted(groups.keys()-{semantic_class})
+     scoped_context_rows.append((sl,src,semantic_class,",".join(competitors)))
+     record.update(scoped_context_class=semantic_class,competing_context_classes=competitors,
+                   direct_corroboration=bilingual,
+                   curated_context="exact class-partitioned noun transfer only under an exclusive governing verb frame; UNREVIEWED")
+    else:
+     record.update(context_class=semantic_class,
+                   curated_context="complete class-partitioned source lattice; exact independently documented target sense set per class; UNREVIEWED")
+    evidence.append(record)
+    counts=scoped_context_counts if scoped else context_counts
+    counts[sl+"/readings"]+=1
+   counts[sl+"/lemmas"]+=1
  morph_stats["contextual_nominal_lattice"]={"eligible":{l:len(v) for l,v in context_cells.items()},"admitted":dict(context_counts),"withheld":dict(context_withheld)}
+ morph_stats["contextual_nominal_lattice"]["exclusive_verb_frame"]=dict(scoped_context_counts)
  # Feature-cell nominal transfer: the whole-paradigm requirement used
  # by earlier passes excluded mass nouns, plural-only items and valid
  # singular/adjective cells merely because an unrelated inflection was
@@ -1924,6 +1952,8 @@ def main():
  write("forms.tsv","".join("\t".join(r)+"\n" for r in sorted(formset)))
  write("form-provenance.tsv","".join("\t".join((*r,form_origins[r]))+"\n" for r in sorted(formset)))
  write("noun-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_rows)))
+ assert all((sl,src,semantic_class) in class_rows for sl,src,semantic_class,_ in scoped_context_rows)
+ write("scoped-noun-senses.tsv","".join("\t".join(r)+"\n" for r in sorted(scoped_context_rows)))
  write("argument-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_policy)))
  common_gender=[]
  for sl,src,tl,tgt,sp,tp,_ in kept:
