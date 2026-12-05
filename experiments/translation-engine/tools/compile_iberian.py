@@ -798,6 +798,25 @@ def main():
   # no probabilistic lexical choice or synonym ranking.
   frequencies=(("always","siempre"),("never","nunca"),("sometimes","a veces"),("often","a menudo"),("rarely","raramente")) if l=="es" else (("always","sempre"),("never","nunca"),("sometimes","às vezes"),("often","frequentemente"),("rarely","raramente"))
   for ident,surface in frequencies:grammar(l,ident,"adv","-","-","-",surface)
+  # Authored lexical adjunct inventory. These uninflected meanings are
+  # admitted only with the corresponding typed predicate/scope contract.
+  # Record independent dictionary evidence when available; no guessed
+  # derivation or unrestricted adverb substitution.
+  adjuncts=(("manner_well","bien","bem"),("manner_badly","mal","mal"),
+    ("manner_slowly","lentamente","lentamente"),("manner_quickly","rápidamente","rapidamente"),
+    ("manner_carefully","cuidadosamente","cuidadosamente"),("manner_calmly","tranquilamente","tranquilamente"),
+    ("place_here","aquí","aqui"),("place_there","allí","ali"),
+    ("time_early","temprano","cedo"),("time_late","tarde","tarde"),
+    ("time_recently","recientemente","recentemente"))
+  for ident,es,pt in adjuncts:
+   surface=es if l=="es" else pt
+   add(l,ident,"adv","-","-","-","-",surface,"authored_typed_adjunct")
+   if l=="es":
+    ss=wn_data["es"].get((es,"r"),set());ts=wn_data["pt-BR"].get((pt,"r"),set())
+    evidence.append({"source_language":"es","source_id":ident,"target_id":ident,
+      "source_lemma":es,"target_lemma":pt,"source_documented_synsets":sorted(ss),
+      "target_documented_synsets":sorted(ts),"shared_synsets":sorted(ss&ts),
+      "curated_context":"authored typed manner, time or deictic adjunct; independently recorded WordNet evidence where available; UNREVIEWED"})
   for i,v in zip(("me","us"),cl):grammar(l,i,"clitic","-","-","-",v)
   grammar(l,"refl_3","clitic","-","-","-","se")
   if l=="es":grammar(l,"refl_2","clitic","-","-","-","te")

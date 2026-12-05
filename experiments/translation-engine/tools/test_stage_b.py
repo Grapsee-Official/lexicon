@@ -836,6 +836,24 @@ cases.extend([
  ("es","pt-BR","Ella lee el libro en el libro.",None),
  ("pt-BR","es","Ela lê o livro em a biblioteca.",None),
 ])
+cases.extend([
+ ("es","pt-BR","Ella escribe bien.","Ela escreve bem."),
+ ("pt-BR","es","Ela escreve bem.","Ella escribe bien."),
+ ("es","pt-BR","Ella lee el libro cuidadosamente.","Ela lê o livro cuidadosamente."),
+ ("pt-BR","es","Ela lê o livro cuidadosamente.","Ella lee el libro cuidadosamente."),
+ ("es","pt-BR","El profesor trabaja aquí.","O professor trabalha aqui."),
+ ("pt-BR","es","O professor trabalha aqui.","El profesor trabaja aquí."),
+ ("es","pt-BR","Ella está allí.","Ela está ali."),
+ ("pt-BR","es","Ela está ali.","Ella está allí."),
+ ("es","pt-BR","Ella llegó tarde.","Ela chegou tarde."),
+ ("pt-BR","es","Ela chegou tarde.","Ella llegó tarde."),
+ ("es","pt-BR","Ella es aquí.",None),
+ ("pt-BR","es","Ela é aqui.",None),
+ ("es","pt-BR","Ella trabaja aquí en la escuela.",None),
+ ("pt-BR","es","Ela trabalha aqui na escola.",None),
+ ("es","pt-BR","Ella quiere trabajar cuidadosamente.",None),
+ ("pt-BR","es","Ela quer trabalhar cuidadosamente.",None),
+])
 # Exercise the real, newly compiled contextual lattice independently
 # of the frozen corpus. An existential pivot supplies no class evidence,
 # so multiple class readings must survive and produce an abstention.

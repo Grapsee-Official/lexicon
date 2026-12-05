@@ -166,6 +166,23 @@ bool degree(const std::string& id){return id=="degree_very"||id=="degree_too"||i
 bool frequency(const std::string& id){
  return id=="always"||id=="never"||id=="sometimes"||id=="often"||id=="rarely";
 }
+bool manner(const std::string& id){return id.rfind("manner_",0)==0;}
+bool deictic_place(const std::string& id){return id=="place_here"||id=="place_there";}
+bool temporal_adjunct(const std::string& id){return id=="time_early"||id=="time_late"||id=="time_recently";}
+bool ordinary_adjunct(const std::string& id){return manner(id)||deictic_place(id)||temporal_adjunct(id);}
+bool adjunct_frame(const std::string& id,const std::string& predicate,Pos p){
+ const auto verb=concept(predicate);
+ if(deictic_place(id)){
+  static const std::set<std::string> places={"live","work","sleep","study","walk","run","swim","sing","dance","read","write","buy","eat","drink","read_activity","write_activity","eat_activity","study_obj","cook","prepare","wait","be_state"};
+  return places.count(verb)&&(p==Pos::VerbTransitive||p==Pos::VerbIntransitive||p==Pos::VerbCopular);
+ }
+ if(temporal_adjunct(id)){
+  static const std::set<std::string> events={"arrive","leave","return","travel","sleep","work","start","finish","start_obj","finish_obj","wake","read","write","buy","eat","drink","read_activity","write_activity","eat_activity","study","study_obj"};
+  return events.count(verb)&&(p==Pos::VerbTransitive||p==Pos::VerbIntransitive);
+ }
+ static const std::set<std::string> actions={"read","write","read_activity","write_activity","eat","eat_activity","drink","walk","run","swim","sing","sing_obj","dance","work","study","study_obj","speak","cook","prepare","wash","clean","paint","repair","build","translate","explain","repeat"};
+ return manner(id)&&actions.count(verb)&&(p==Pos::VerbTransitive||p==Pos::VerbIntransitive);
+}
 struct Transfer {std::string target;Pos source_pos,target_pos;std::set<std::string> objects;std::string source_prep,target_prep;};
 struct NPMatch {NounPhrase np;std::size_t end;};
 struct SubjectMatch {Clause c;std::size_t end;};
@@ -829,6 +846,20 @@ struct Engine::Impl {
     // Keep simple, unnegated finite propositions and standalone nunca;
     // competing negation, modal, question and experiencer scopes abstain.
     if(frequency(x.temporal)&&(x.negative||!x.modality.empty()||question||x.experiencer_construction||complement_head)){reject("frequency_scope_unresolved");return;}
+    if(ordinary_adjunct(x.temporal)){
+     // These adjuncts are not frequency or degree operators. Their
+     // admissible predicate class is explicit, with no scope inference.
+     if(!adjunct_frame(x.temporal,x.predicate,pos)||x.has_location||
+        !x.path_role.empty()||x.temporal_interval||x.experiencer_construction||
+        x.passive||x.shared_subject||!x.modality.empty()||complement_head||
+        x.existential||x.recipient){
+      reject("adjunct_scope_or_predicate_constraint");return;
+     }
+     if(x.temporal=="time_recently"&&x.verb_features.tense!=Tense::Past&&
+        x.verb_features.tense!=Tense::Imperfect){
+      reject("temporal_tense_conflict");return;
+     }
+    }
     if(x.temporal=="yesterday"&&x.verb_features.tense!=Tense::Past&&x.verb_features.tense!=Tense::Imperfect){reject("temporal_tense_conflict");return;}
     if(x.temporal=="tomorrow"&&x.verb_features.tense!=Tense::Future&&
        !(x.modality=="prospective"&&x.verb_features.tense==Tense::Present)){reject("temporal_tense_conflict");return;}
@@ -1155,6 +1186,13 @@ struct Engine::Impl {
         continue;
        }
        if(p==Pos::VerbCopular){
+        // Deictic place is a locative complement of estar, not an
+        // optional adjective or a statement with a missing predicate.
+        if(concept(c.predicate)=="be_state"&&c.modality.empty()&&!c.implicit_subject){
+         if(deictic_place(c.temporal))add(c,p,v.end);
+         else if(c.temporal.empty())for(auto adv:analyze(l,ts,v.end,end,Pos::Adverb,budget))
+          if(deictic_place(adv.form->sense)){auto loc=c;loc.temporal=adv.form->sense;add(loc,p,adv.end);}
+        }
         // A where-question binds the locative complement. Keep this
         // gap distinct from ordinary incomplete copular clauses.
         if(location_question&&question&&concept(c.predicate)=="be_state"&&
@@ -1788,8 +1826,8 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
       // A locative/temporal gap cannot also be filled by an overt adjunct.
       // Why questions retain the complete proposition and ask for cause.
       bool allowed=(object_question&&c.interrogative=="what_object"&&!c.has_object&&it->second.second==Pos::VerbTransitive)||interrogative=="why"||
-        (interrogative=="when"&&c.temporal.empty())||
-        (interrogative=="where"&&!c.has_location&&c.path_role.empty()&&
+        (interrogative=="when"&&(c.temporal.empty()||manner(c.temporal)||deictic_place(c.temporal)))||
+        (interrogative=="where"&&!c.has_location&&c.path_role.empty()&&!deictic_place(c.temporal)&&
          ((it->second.second==Pos::VerbCopular&&c.interrogative=="where"&&concept(c.predicate)=="be_state"&&!c.has_nominal_complement&&c.complement_adjective.empty())||
           (it->second.second==Pos::VerbIntransitive&&std::set<std::string>{"live","work","sleep","study","walk","run","swim","sing","dance"}.count(concept(c.predicate)))));
       if(!allowed)it=parses.erase(it);
