@@ -1036,6 +1036,36 @@ cases.extend([
  ("es","pt-BR","Ella compra una mismo casa.",None),
  ("pt-BR","es","Ela compra uma mesmo casa.",None),
 ])
+cases.extend([
+ ("es","pt-BR","Nadie trabaja.","Ninguém trabalha."),
+ ("pt-BR","es","Ninguém trabalha.","Nadie trabaja."),
+ ("es","pt-BR","Alguien lee el libro.","Alguém lê o livro."),
+ ("pt-BR","es","Alguém lê o livro.","Alguien lee el libro."),
+ ("es","pt-BR","Ella no ve a nadie.","Ela não vê ninguém."),
+ ("pt-BR","es","Ela não vê ninguém.","Ella no ve a nadie."),
+ ("es","pt-BR","Ella compra algo.","Ela compra algo."),
+ ("pt-BR","es","Ela compra algo.","Ella compra algo."),
+ ("es","pt-BR","Ella no lee nada.","Ela não lê nada."),
+ ("pt-BR","es","Ela não lê nada.","Ella no lee nada."),
+ ("es","pt-BR","Ella lee todo.","Ela lê tudo."),
+ ("pt-BR","es","Ela lê tudo.","Ella lee todo."),
+ ("es","pt-BR","Hay alguien.","Há alguém."),
+ ("pt-BR","es","Há alguém.","Hay alguien."),
+ ("es","pt-BR","No hay nada.","Não há nada."),
+ ("pt-BR","es","Não há nada.","No hay nada."),
+ ("es","pt-BR","Ella ve a alguien.","Ela vê alguém."),
+ ("pt-BR","es","Ela vê alguém.","Ella ve a alguien."),
+ ("es","pt-BR","Ella ve nadie.",None),
+ ("pt-BR","es","Ela vê ninguém.",None),
+ ("es","pt-BR","Ella lee a algo.",None),
+ ("pt-BR","es","Ela lê a algo.",None),
+ ("es","pt-BR","Nadie no trabaja.",None),
+ ("pt-BR","es","Ninguém não trabalha.",None),
+ ("es","pt-BR","Algo trabaja.",None),
+ ("pt-BR","es","Algo trabalha.",None),
+ ("es","pt-BR","Ella no compra algo.",None),
+ ("pt-BR","es","Ela não compra algo.",None),
+])
 # Alias regression: generate a bounded structural check only from
 # independently attested noun feature cells with unique lexical IDs.
 alias_file=a.pack/"lexical-alias-evidence.json"

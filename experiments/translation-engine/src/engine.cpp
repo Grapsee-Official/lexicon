@@ -207,6 +207,9 @@ bool spanish_or_before_o(std::string_view word){
 }
 bool prenominal_modifier(const std::string& id){return id.rfind("ordinal_",0)==0||id=="pre_great"||id=="pre_same";}
 bool degree(const std::string& id){return id=="degree_very"||id=="degree_too"||id=="degree_little";}
+bool indefinite_pronoun(const std::string& id){return id=="indef_someone"||id=="indef_nobody"||id=="indef_something"||id=="indef_nothing"||id=="indef_everything";}
+bool negative_pronoun(const std::string& id){return id=="indef_nobody"||id=="indef_nothing";}
+bool person_pronoun(const std::string& id){return id=="indef_someone"||id=="indef_nobody";}
 bool frequency(const std::string& id){
  return id=="always"||id=="never"||id=="sometimes"||id=="often"||id=="rarely";
 }
@@ -246,7 +249,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -492,6 +495,13 @@ struct Engine::Impl {
     });
     if(count!=1)throw std::runtime_error("incomplete_passive_agent_contract");
     passive_agent_support=true;
+   }
+   if(std::filesystem::exists(root/"indefinite-pronouns.tsv")){
+    std::size_t count=0;read_rows(root/"indefinite-pronouns.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="typed_indefinite_quantification"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_indefinite_pronoun_contract");
+    });
+    if(count!=1)throw std::runtime_error("incomplete_indefinite_pronoun_contract");
+    indefinite_pronoun_support=true;
    }
    if(std::filesystem::exists(root/"adjunct-location.tsv")){
     std::size_t count=0;read_rows(root/"adjunct-location.tsv",[&](const auto& r){
@@ -1037,8 +1047,34 @@ struct Engine::Impl {
     // preverbal negative subject licenses a negative object without
     // verbal no/não. Otherwise a postverbal negative indefinite requires
     // an overt verbal negator. Do not erase any of these operators.
-    bool ns=x.nominal_subject&&x.subject_np.determiner=="negative_indef";
-    bool no=x.has_object&&x.object.determiner=="negative_indef";
+    bool is=indefinite_pronoun(x.subject),io=x.has_object&&indefinite_pronoun(x.object.noun);
+    if(is||io){
+     // An indefinite pronoun denotes a quantified argument, not an
+     // inferred antecedent. Keep scope, animacy and singular agreement.
+     if(!indefinite_pronoun_support||question||complement_head||x.shared_subject||x.passive||
+        !x.modality.empty()||!x.temporal.empty()||x.recipient||!x.clitic.empty()||
+        x.experiencer_construction||x.has_location||!x.path_role.empty()||x.temporal_interval||
+        x.has_nominal_complement||!x.complement_adjective.empty()||
+        (io&&x.nominal_subject&&x.subject_np.coordinate)){
+      reject("indefinite_pronoun_scope_unresolved");return;
+     }
+     if(is){
+      static const std::set<std::string> human_subjects={"work","sleep","study","walk","run","swim","sing","dance","arrive","leave","read","write","buy","eat","drink","see","hear","find","visit","help","call","love","hate"};
+      // Nonhuman indefinite subjects require separately attested
+      // selectional frames; do not guess an agent from algo/nada/todo.
+      if(!person_pronoun(x.subject)||!human_subjects.count(concept(x.predicate))||
+         (pos!=Pos::VerbIntransitive&&pos!=Pos::VerbTransitive)){
+       reject("indefinite_subject_selection_unresolved");return;
+      }
+     }
+     // Positive indefinites under negation can express either wide or
+     // narrow scope. Universal object under negation is likewise held.
+     if(io&&!negative_pronoun(x.object.noun)&&(x.negative||negative_pronoun(x.subject))){
+      reject("indefinite_object_scope_unresolved");return;
+     }
+    }
+    bool ns=(x.nominal_subject&&x.subject_np.determiner=="negative_indef")||negative_pronoun(x.subject);
+    bool no=x.has_object&&(x.object.determiner=="negative_indef"||negative_pronoun(x.object.noun));
     bool other=(x.has_nominal_complement&&x.nominal_complement.determiner=="negative_indef")||
       (x.has_location&&x.location.determiner=="negative_indef")||
       (!x.path_role.empty()&&x.path_place.determiner=="negative_indef");
@@ -1178,7 +1214,12 @@ struct Engine::Impl {
     for(auto n:analyze(l,ts,st.next,end,Pos::Negation,budget))neg.emplace_back(true,n.end);
     for(auto n:neg)for(auto v:analyze(l,ts,n.second,end,Pos::Auxiliary,budget)){
      if(v.form->sense!="existential")continue;
-     for(auto np:nominal(l,ts,v.end,end,budget,true,diagnostics,false)){
+     auto pivots=nominal(l,ts,v.end,end,budget,true,diagnostics,false);
+     if(indefinite_pronoun_support)for(auto q:analyze(l,ts,v.end,end,Pos::Pronoun,budget)){
+      if(!indefinite_pronoun(q.form->sense)||q.form->sense=="indef_everything")continue;
+      pivots.push_back({NounPhrase{q.form->sense,"","",q.form->features},q.end});
+     }
+     for(auto np:pivots){
       static const std::set<std::string> allowed={"","indef","many","few","several","some","cardinal","negative_indef"};
       if((!allowed.count(np.np.determiner)&&np.np.determiner.rfind("number_",0)!=0&&np.np.determiner!="other"&&np.np.determiner!="quantity_more"&&np.np.determiner!="quantity_less")||np.np.possessor||np.np.coordinate)continue;
       Clause x;x.existential=true;x.predicate="existential";x.verb_features=v.form->features;
@@ -1540,6 +1581,20 @@ struct Engine::Impl {
          if(pr.form->sense=="to"||pr.form->sense=="to_m")objects.emplace_back(pr.form->sense,pr.end);
        for(auto& obj:objects){
         bool marked=obj.first=="to"||obj.first=="to_m";
+        if(indefinite_pronoun_support&&p==Pos::VerbTransitive&&!object_gap&&c.modality.empty()&&c.clitic.empty()){
+         static const std::set<std::string> human_frames={"see","hear","find","search","visit","call","assist","love","hate"};
+         static const std::set<std::string> thing_frames={"see","hear","find","read","write","buy","eat","drink","sell","prepare","carry","learn"};
+         for(auto q:analyze(l,ts,obj.second,end,Pos::Pronoun,budget)){
+          const auto id=q.form->sense;
+          if(!indefinite_pronoun(id))continue;
+          bool human=person_pronoun(id);
+          if(human?!human_frames.count(concept(c.predicate)):!thing_frames.count(concept(c.predicate)))continue;
+          if(l==Language::Spanish?(human?obj.first!="to":!obj.first.empty()):!obj.first.empty())continue;
+          auto quantified=c;quantified.has_object=true;quantified.personal_object=human;
+          quantified.object=NounPhrase{id,"","",q.form->features};
+          add(quantified,p,q.end);
+         }
+        }
         auto contraction=obj.first.find('_')!=std::string::npos;
         auto candidates=contraction?contracted_nominal(l,ts,obj.second,end,budget,obj.first):
           nominal(l,ts,obj.second,end,budget,true,diagnostics);
@@ -1600,6 +1655,16 @@ struct Engine::Impl {
   return parses;
  }
  std::vector<std::string> realize_np(Language sl,Language tl,const NounPhrase& np,bool prep,Features* features_out=nullptr,bool location=false,bool personal=false,const std::string& path_role="",bool arrival=false,const std::string& governed="de") const{
+  if(indefinite_pronoun(np.noun)){
+   if(!indefinite_pronoun_support||prep||location||!path_role.empty()||np.possessor||np.coordinate||
+      !np.determiner.empty()||!np.adjective.empty()||!np.pronoun_possessor.empty())abstain("indefinite_pronoun_generation_integrity");
+   Features f;f.person=Person::Third;f.number=Number::Singular;
+   const auto& q=one(tl,np.noun,Pos::Pronoun,f);
+   if(features_out)*features_out=q.features;
+   std::vector<std::string> result;
+   if(personal&&tl==Language::Spanish)result.push_back(one(tl,"to",Pos::Preposition,{}).surface);
+   result.push_back(q.surface);return result;
+  }
   auto nominal_pos=np.proper_person?Pos::ProperPerson:np.proper_place?Pos::ProperPlace:Pos::Noun;
   if(np.proper_place&&(!location&&path_role.empty()))abstain("geographical_location_integrity");
   auto& nounmap=require_mapping(sl,np.noun,nominal_pos);

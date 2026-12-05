@@ -912,6 +912,13 @@ def main():
  ("es",[("i","1","sg","-","yo"),("you","2","sg","-","tú"),("he","3","sg","m","él"),("she","3","sg","f","ella"),("we","1","pl","-","nosotros"),("they_m","3","pl","m","ellos"),("they_f","3","pl","f","ellas"),("you_pl","3","pl","-","ustedes")],["el","la","los","las"],["un","una","unos","unas"],"no",["ayer","hoy","mañana","ahora"],["me","nos"],["de","en","a","al","del"],["porque","y"]),
  ("pt-BR",[("i","1","sg","-","eu"),("you","3","sg","-","você"),("he","3","sg","m","ele"),("she","3","sg","f","ela"),("we","1","pl","-","nós"),("they_m","3","pl","m","eles"),("they_f","3","pl","f","elas"),("you_pl","3","pl","-","vocês")],["o","a","os","as"],["um","uma","uns","umas"],"não",["ontem","hoje","amanhã","agora"],["me","nos"],["de","em","a","ao","do"],["porque","e"])):
   for i,p,n,g,surface in pron:grammar(l,i,"pron",p,n,g,surface)
+  # Authored closed-class equivalences. Grammatical negative concord:
+  # RAE DPD, negación/doble negación; Ciberdúvidas 10307 and 36676.
+  # No lexical gender is assigned to indefinite quantified referents.
+  indefinite=(("indef_someone","alguien","alguém"),("indef_nobody","nadie","ninguém"),
+      ("indef_something","algo","algo"),("indef_nothing","nada","nada"),("indef_everything","todo","tudo"))
+  for ident,es,pt in indefinite:
+   grammar(l,ident,"pron","3","sg","-",es if l=="es" else pt)
   for j in range(4):
    n="sg" if j<2 else "pl";g="m" if j%2==0 else "f"
    grammar(l,"def","det","-",n,g,det[j]);grammar(l,"indef","det","-",n,g,indef[j])
@@ -2746,6 +2753,7 @@ def main():
  write("passage-segmentation.tsv","atomic_terminal_boundaries\t1\n")
  write("cardinal-phrases.tsv","ascii_integer_nominal\t1\n")
  write("exact-numeric.tsv","exact_locale_decimal_and_grouped_integer\t1\n")
+ write("indefinite-pronouns.tsv","typed_indefinite_quantification\t1\n")
  write("clause-composition.tsv","explicit_temporal_conditional_nested\t1\n")
  write("shared-subject-coordination.tsv","contiguous_explicit_subject_and\t1\n")
  write("object-relative.tsv","nonhuman_direct_object_relative_gap\t1\n")
