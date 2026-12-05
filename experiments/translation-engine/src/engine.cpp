@@ -195,6 +195,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,std::string> copular,noun_classes;
  std::set<std::pair<Language,std::string>> subjunctive_matrix,negative_subjunctive_matrix,imperative_homographs,recipient_frames;
  std::map<std::pair<Language,std::string>,std::string> indicative_pro_drop;
+ std::map<std::pair<Language,std::string>,std::set<std::string>> nominal_subject_frames;
  std::set<std::pair<Language,std::string>> common_gender_nouns;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors;
@@ -291,6 +292,19 @@ struct Engine::Impl {
       throw std::runtime_error("invalid_governed_preposition");
      frame->second.source_prep=r[2]=="-"?"":r[2];
      frame->second.target_prep=r[3]=="-"?"":r[3];
+    });
+   }
+   if(std::filesystem::exists(root/"nominal-subject-frames.tsv")){
+    read_rows(root/"nominal-subject-frames.tsv",[&](const auto& r){
+     if(r.size()!=5)throw std::runtime_error("invalid_nominal_subject_frame_row");
+     auto l=language(r[0]);auto v=mapping(l,r[1]);auto n=mapping(l,r[2]);
+     auto key=concept(r[1]);
+     if(!v||!n||v->source_pos!=v->target_pos||
+        (v->source_pos!=Pos::VerbTransitive&&v->source_pos!=Pos::VerbIntransitive)||
+        (key.rfind("framev_",0)!=0&&key.rfind("framet_",0)!=0)||key.find("udctx_")!=std::string::npos||
+        n->source_pos!=Pos::Noun||n->target_pos!=Pos::Noun||v->target!=r[3]||n->target!=r[4]||
+        !nominal_subject_frames[{l,r[1]}].insert(r[2]).second)
+      throw std::runtime_error("invalid_nominal_subject_frame");
     });
    }
    if(std::filesystem::exists(root/"recipient-frames.tsv")){
@@ -1097,8 +1111,17 @@ struct Engine::Impl {
        // English generic intransitive frames are evidence for candidate
        // transfer only. Restrict automatically aligned verbs to explicit
        // personal pronouns; avoid unknown noun animacy and inferred subjects.
-       if((concept(v.form->sense).rfind("framev_",0)==0||concept(v.form->sense).rfind("framet_",0)==0)&&
-          (subject.c.nominal_subject||subject.c.implicit_subject))continue;
+       if(concept(v.form->sense).rfind("framev_",0)==0||concept(v.form->sense).rfind("framet_",0)==0){
+        if(subject.c.implicit_subject)continue;
+        if(subject.c.nominal_subject){
+         auto witnessed=nominal_subject_frames.find({l,v.form->sense});
+         const auto& np=subject.c.subject_np;
+         if(witnessed==nominal_subject_frames.end()||!witnessed->second.count(np.noun)||
+            np.coordinate||np.proper_person||has_scoped_noun(l,np)){
+          reject("automatic_predicate_subject_unresolved");continue;
+         }
+        }
+       }
        if(concept(v.form->sense)=="like"&&(l==Language::Spanish||sf.person!=Person::First||subject.c.nominal_subject))continue;
        Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;c.negative=n.first;c.clitic=cl.first;c.modality=v.modality;
        if(!v.embedded_clitic.empty()&&!cl.first.empty()){reject("multiple_object_clitics");continue;}

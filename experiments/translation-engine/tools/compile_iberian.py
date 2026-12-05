@@ -193,6 +193,33 @@ def ud_intransitive_annotations(lines):
  collect(sentence)
  return result
 
+def ud_nominal_subject_annotations(lines):
+ """Positive finite subject/valency witnesses, with no sentence text retained."""
+ result=collections.defaultdict(set);nodes={}
+ def collect(nodes):
+  children=collections.defaultdict(list)
+  for row in nodes.values():
+   if row[6].isdigit():children[int(row[6])].append(row)
+  for i,v in nodes.items():
+   if v[3]!="VERB" or "VerbForm=Fin" not in v[5] or "Voice=Pass" in v[5]:continue
+   deps=children[i]
+   if any(d[7].split(":")[0] in {"expl","iobj","ccomp","xcomp","aux","cop","obl","advcl","conj"} or d[7].startswith("nsubj:") for d in deps):continue
+   subjects=[d for d in deps if d[7]=="nsubj"]
+   objects=[d for d in deps if d[7]=="obj"]
+   if len(subjects)!=1 or subjects[0][3]!="NOUN" or len(objects)>1:continue
+   if objects and objects[0][3]!="NOUN":continue
+   if any(d[7].split(":")[0] in {"case","conj","acl"} for d in children[int(subjects[0][0])]):continue
+   verb,noun=(norm(x).casefold() for x in (v[2],subjects[0][2]))
+   if verb.isalpha() and noun.isalpha():result[verb,"vt" if objects else "vi"].add(noun)
+ for line in lines:
+  if not line.strip():
+   collect(nodes);nodes={};continue
+  if line.startswith("#"):continue
+  row=line.rstrip("\r\n").split("\t")
+  if len(row)==10 and row[0].isdigit():nodes[int(row[0])]=row
+ collect(nodes)
+ return result
+
 def ud_predicative_adjectives(lines):
  """Collect explicit nominal-subject predication with ser or estar."""
  observed=collections.defaultdict(set)
@@ -585,10 +612,16 @@ def main():
  ud_objects={l:collections.defaultdict(set) for l in ("es","pt-BR")}
  ud_intransitives={l:set() for l in ("es","pt-BR")}
  ud_object_sources=collections.defaultdict(set);ud_iv_sources=collections.defaultdict(set)
+ ud_subject_sources=collections.defaultdict(set)
+ ud_subjects={l:collections.defaultdict(set) for l in ("es","pt-BR")}
  ud_corpus_stats={}
  for l,key in (("es","ud-es-train"),("es","ud-es-ancora-train"),("pt-BR","ud-pt-train"),("pt-BR","ud-pt-porttinari-train")):
   with (a.cache/key).open(encoding="utf-8") as source:objects=ud_object_annotations(source)
   with (a.cache/key).open(encoding="utf-8") as source:intransitives=ud_intransitive_annotations(source)
+  with (a.cache/key).open(encoding="utf-8") as source:subjects=ud_nominal_subject_annotations(source)
+  for (verb,pos),nouns in subjects.items():
+   ud_subjects[l][verb,pos].update(nouns)
+   for noun in nouns:ud_subject_sources[l,verb,pos,noun].add(key)
   for verb,nouns in objects.items():
    ud_objects[l][verb].update(nouns)
    for noun in nouns:ud_object_sources[l,verb,noun].add(key)
@@ -608,6 +641,11 @@ def main():
  assert not ud_intransitive_annotations([*iv_sample,sample[2]])
  assert not ud_intransitive_annotations([*iv_sample,sample[2].replace("\tobj\t","\tobl\t")])
  assert not ud_intransitive_annotations([iv_sample[1]])
+ nominal_sample=[iv_sample[0].replace("PRON","NOUN"),iv_sample[1]]
+ assert ud_nominal_subject_annotations(nominal_sample)=={("y","vi"):{"x"}}
+ assert ud_nominal_subject_annotations([*nominal_sample,sample[2]])=={("y","vt"):{"x"}}
+ assert not ud_nominal_subject_annotations(iv_sample)
+ assert not ud_nominal_subject_annotations([*nominal_sample,sample[2].replace("\tobj\t","\tiobj\t")])
  # Finite, same-subject auxiliary constructions. Their fixed lexical
  # components are authored, and the finite surface comes from the sources.
  extended_aux={
@@ -1997,6 +2035,45 @@ def main():
   assert mapped[l,src][4] in ("vt","vp")
   class_policy.append((l,src,",".join(sorted(vals))))
  assert len({r[:2] for r in class_policy})==len(class_policy)
+ # Extend automatic predicate subject slots only by independent
+ # positive subject witnesses in BOTH languages and a unique existing
+ # directional noun mapping. No inference of subject animacy from an
+ # unconstrained English frame, and no contextual-verb extrapolation.
+ subject_rows=set();subject_evidence=[]
+ by_id={(ev["source_language"],ev["source_id"]):ev for ev in evidence if "source_lemma" in ev and "target_lemma" in ev}
+ subject_nouns={l:collections.defaultdict(set) for l in ("es","pt-BR")}
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  if sp!="noun" or tp!="noun" or "_wnctx_" in src or "_wnctx_" in tgt:continue
+  ev=by_id.get((sl,src))
+  if not ev:continue
+  lemma,target=ev["source_lemma"],ev["target_lemma"]
+  ss=wn_data[sl].get((lemma,"n"),set());ts=wn_data[tl].get((target,"n"),set())
+  if (sl,src) in specs and (tl,tgt) in specs:
+   # Explicitly curated identities are permitted only with a reciprocal
+   # noun mapping, not a new automatic synonym.
+   reverse=mapped.get((tl,tgt))
+   if not reverse or reverse[3]!=src:continue
+  elif not ss or ss!=ts:continue
+  subject_nouns[sl][lemma].add((src,tgt,target))
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  if sp not in ("vi","vt") or sp!=tp or not src[3:].startswith(("framev_","framet_")) or "udctx_" in src:continue
+  ev=by_id.get((sl,src))
+  if not ev:continue
+  verb,target=ev["source_lemma"],ev["target_lemma"]
+  for noun in sorted(ud_subjects[sl][verb,sp]):
+   links=subject_nouns[sl][noun]
+   if len(links)!=1:continue
+   ns,nt,noun_target=next(iter(links))
+   if noun_target not in ud_subjects[tl][target,tp]:continue
+   row=(sl,src,ns,tgt,nt)
+   if row in subject_rows:continue
+   subject_rows.add(row)
+   subject_evidence.append({"row":list(row),"source_verb":verb,"target_verb":target,
+       "source_subject":noun,"target_subject":noun_target,
+       "source_corpora":sorted(ud_subject_sources[sl,verb,sp,noun]),
+       "target_corpora":sorted(ud_subject_sources[tl,target,tp,noun_target]),
+       "quality":"UNREVIEWED","scope":"explicit nominal subject, same independently observed finite valency"})
+ morph_stats["independent_nominal_subject_frames"]=dict(collections.Counter(r[0]+"/"+mapped[r[0],r[1]][4] for r in subject_rows))
  # Verify every mapping again after expansion, uniqueness and shape.
  seen_maps=set();available={(r[0],r[1],r[2]) for r in formset}
  for sl,src,tl,tgt,sp,tp,objects in kept:
@@ -2016,6 +2093,8 @@ def main():
  write("fronted-location.tsv","comma_delimited_event_location\t1\n")
  write("adjunct-location.tsv","typed_location_and_adjunct_v1\t1\n")
  write("passive-agents.tsv","explicit_eventive_passive_agent\t1\n")
+ write("nominal-subject-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(subject_rows)))
+ write("nominal-subject-evidence.json",json.dumps(sorted(subject_evidence,key=lambda ev:ev["row"]),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("infinitival-clitics.tsv","single_controlled_object_clitic\t1\n")
  write("nominal-modifiers.tsv","possessive_de\t1\n")
  write("nominal-coordination.tsv","explicit_binary_and\t1\n")
