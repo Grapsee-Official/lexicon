@@ -1425,6 +1425,29 @@ if role_path.exists():
    cases.append((sl,tl,left+".",right+"."))
    counts[sl]=counts.get(sl,0)+1;break
  print("DIRECTIONAL_ROLE_GRAPH_GENERALISATION_FIXTURES",len(records),counts)
+# Independent compositional matrix: same semantic roles in different
+# orders, with varying lexical cores and adversarial competing roles.
+if (a.pack/"event-adjunct-chart.tsv").exists():
+ for es,pt in [
+  ("Ella escribe bien aquí.","Ela escreve bem aqui."),
+  ("Ella lee el libro cuidadosamente en la biblioteca.","Ela lê o livro cuidadosamente na biblioteca."),
+  ("Ella trabajó aquí durante 2 semanas.","Ela trabalhou aqui durante 2 semanas."),
+  ("Ella trabaja aquí temprano.","Ela trabalha aqui cedo."),
+  ("Ella escribe bien aquí durante la semana.","Ela escreve bem aqui durante a semana."),
+  ("Ella lee el libro en la biblioteca cuidadosamente.","Ela lê o livro na biblioteca cuidadosamente."),
+  ("Ella escribe bien temprano.","Ela escreve bem cedo."),
+ ]:
+  cases.extend([("es","pt-BR",es,pt),("pt-BR","es",pt,es)])
+ cases.extend([
+  ("es","pt-BR","Ella escribe bien mal.",None),
+  ("pt-BR","es","Ela escreve bem mal.",None),
+  ("es","pt-BR","Ella trabaja aquí en la escuela.",None),
+  ("pt-BR","es","Ela trabalha aqui na escola.",None),
+  ("es","pt-BR","Ella quiere escribir bien aquí.",None),
+  ("pt-BR","es","Ela quer escrever bem aqui.",None),
+  ("es","pt-BR","Ella escribe bien aquí durante el libro.",None),
+  ("pt-BR","es","Ela escreve bem aqui durante o livro.",None),
+ ])
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]

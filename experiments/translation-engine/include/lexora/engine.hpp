@@ -21,6 +21,12 @@ struct Features {
 struct Token { std::string surface, key; std::size_t begin=0,end=0; };
 struct Form { Language language; std::string sense; Pos pos; Features features; std::string surface; std::vector<std::string> keys; };
 struct NounPhrase { std::string noun, determiner, adjective; Features source_features; std::shared_ptr<const NounPhrase> possessor, coordinate; std::string cardinal; bool proper_place=false, proper_person=false; std::string pronoun_possessor{}, genitive_relation{}, prenominal_modifier{}, quantity_bound{}, lexical_prenominal{}; };
+// An event modifier has an independent semantic role and an overt
+// source span. It is never used as a substitute for a missing argument.
+struct EventAdjunct {
+    std::string kind, sense;
+    std::optional<NounPhrase> nominal;
+};
 struct RelativeClause;
 struct Clause {
     std::string subject, predicate;
@@ -52,6 +58,7 @@ struct Clause {
     bool fronted_interval=false;
     std::string spatial_relation;
     std::optional<NounPhrase> second_landmark;
+    std::vector<EventAdjunct> event_adjuncts;
 };
 struct RelativeClause {
     Clause clause;

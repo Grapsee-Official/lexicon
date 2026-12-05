@@ -206,6 +206,16 @@ std::string extended_json(const Clause& c,Pos p){
  if(c.purpose_clause)j+=",\"purpose_clause\":"+extended_json(c.purpose_clause->clause,c.purpose_clause->predicate_pos);
  if(c.controlled_infinitive)j+=",\"controlled_infinitive\":true";
  if(c.postposed_subject)j+=",\"postposed_subject\":true";
+ if(!c.event_adjuncts.empty()){
+  j+=",\"event_adjuncts\":[";
+  bool first=true;
+  for(const auto& a:c.event_adjuncts){
+   if(!first)j+=",";
+   first=false;
+   j+="{\"role\":"+quote(a.kind)+",\"sense\":"+quote(a.sense)+",\"nominal\":"+(a.nominal?np_json(*a.nominal):"null")+"}";
+  }
+  j+="]";
+ }
  return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
@@ -257,6 +267,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
+ bool event_adjunct_chart_support=false;
  bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false, spatial_relation_support=false, written_large_cardinal_support=false, composed_passive_support=false, threshold_quantity_support=false, multiword_linkage_support=false, postposed_subject_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
@@ -565,6 +576,13 @@ struct Engine::Impl {
     });
     if(count!=1||!path_support)throw std::runtime_error("incomplete_adjunct_location_contract");
     adjunct_location_support=true;
+   }
+   if(std::filesystem::exists(root/"event-adjunct-chart.tsv")){
+    std::size_t count=0;read_rows(root/"event-adjunct-chart.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="independent_event_modifier_composition"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_event_adjunct_chart_contract");
+    });
+    if(count!=1||!adjunct_location_support)throw std::runtime_error("incomplete_event_adjunct_chart_contract");
+    event_adjunct_chart_support=true;
    }
    if(std::filesystem::exists(root/"exact-numeric.tsv")){
     std::size_t count=0;read_rows(root/"exact-numeric.tsv",[&](const auto& r){
@@ -1342,6 +1360,95 @@ struct Engine::Impl {
   }
   return out;
  }
+ // Bounded chart over a complete core clause and independent suffix
+ // constituents. Every edge has a typed role, a nonempty span and a
+ // previously licensed lexical/grammatical construction. Preserve all
+ // complete paths; never prefer a first parse or drop a suffix.
+ struct AdjunctMatch{EventAdjunct adjunct;std::size_t end;};
+ std::vector<std::vector<EventAdjunct>> event_adjunct_chart(Language l,const std::vector<Token>& ts,
+   std::size_t start,std::size_t end,std::size_t& budget,const Clause& c,Pos pos,
+   std::map<std::string,std::size_t>* diagnostics) const{
+  std::vector<std::vector<EventAdjunct>> out;
+  if(!event_adjunct_chart_support||start>=end||!c.event_adjuncts.empty()||
+     !c.temporal.empty()||c.has_location||c.temporal_interval||!c.path_role.empty()||
+     c.negative||c.implicit_subject||c.shared_subject||c.existential||c.passive||
+     c.experiencer_construction||!c.modality.empty()||!c.clitic.empty()||c.recipient||
+     c.purpose_clause||c.relative_clause||c.object_relative_clause||
+     c.has_nominal_complement||!c.complement_adjective.empty()||c.postposed_subject||
+     (pos!=Pos::VerbIntransitive&&pos!=Pos::VerbTransitive)||
+     (pos==Pos::VerbTransitive&&!c.has_object)||
+     indefinite_pronoun(c.subject)||(c.has_object&&indefinite_pronoun(c.object.noun))||
+     (c.nominal_subject&&c.subject_np.determiner=="negative_indef")||
+     (c.has_object&&c.object.determiner=="negative_indef")||
+     (c.verb_features.tense!=Tense::Present&&c.verb_features.tense!=Tense::Past&&
+      c.verb_features.tense!=Tense::Imperfect&&c.verb_features.tense!=Tense::Future&&c.verb_features.tense!=Tense::Conditional))return out;
+  std::map<std::size_t,std::vector<AdjunctMatch>> lattice;
+  auto edges=[&](std::size_t i)->const std::vector<AdjunctMatch>&{
+   auto found=lattice.find(i);if(found!=lattice.end())return found->second;
+   auto& rows=lattice[i];
+   auto add=[&](std::string kind,std::string sense,std::optional<NounPhrase> np,std::size_t j){
+    if(j>i&&j<=end)rows.push_back({{std::move(kind),std::move(sense),std::move(np)},j});
+   };
+   for(auto m:analyze(l,ts,i,end,Pos::Adverb,budget)){
+    const auto& id=m.form->sense;auto tense=c.verb_features.tense;
+    if(ordinary_adjunct(id)&&adjunct_frame(id,c.predicate,pos)){
+     if(id=="time_recently"&&tense!=Tense::Past&&tense!=Tense::Imperfect)continue;
+     add(manner(id)?"manner":deictic_place(id)?"place":"time",id,std::nullopt,m.end);
+    }else if((id=="yesterday"&&(tense==Tense::Past||tense==Tense::Imperfect))||
+             (id=="tomorrow"&&tense==Tense::Future)||(id=="now"&&tense==Tense::Present)){
+     add("time",id,std::nullopt,m.end);
+    }
+   }
+   static const std::set<std::string> iv_locations={"live","work","sleep","study","walk","run","swim","sing","dance"};
+   static const std::set<std::string> tv_locations={"read","write","buy","eat","drink","study_obj","read_activity","write_activity","eat_activity","cook","prepare","wash","clean","paint","build","repair"};
+   bool place_allowed=(pos==Pos::VerbIntransitive&&iv_locations.count(concept(c.predicate)))||
+    (pos==Pos::VerbTransitive&&tv_locations.count(concept(c.predicate))&&
+     !c.object.possessor&&!c.object.coordinate&&!path_place_allowed(c.object.noun));
+   static const std::set<std::string> time_units={"year","month","week","day","hour","minute","winter","summer","spring","autumn"};
+   for(auto pr:analyze(l,ts,i,end,Pos::Preposition,budget)){
+    auto k=pr.form->sense;
+    if(place_allowed&&(k=="in"||(l==Language::BrazilianPortuguese&&(k=="in_m"||k=="in_f"||k=="in_mp"||k=="in_fp")))){
+     for(auto np:path_nominal(l,ts,pr.end,end,budget,k,diagnostics)){
+      if(np.np.coordinate||np.np.possessor||has_scoped_noun(l,np.np))continue;
+      add("place","in",np.np,np.end);
+     }
+    }else if(k=="during"){
+     for(auto np:nominal(l,ts,pr.end,end,budget,false,diagnostics)){
+      if(np.np.possessor||np.np.coordinate||has_scoped_noun(l,np.np)||!time_units.count(concept(np.np.noun)))continue;
+      const auto& det=np.np.determiner;
+      if(det=="def"||det=="indef"||det=="cardinal"||det.rfind("number_",0)==0)
+       add("duration","during",np.np,np.end);
+     }
+    }
+   }
+   for(auto m:temporal_phrases(l,ts,i,end,budget,diagnostics)){
+    // A since-boundary and a separate duration require aspect/scope
+    // resolution. Do not add it to this independent-modifier chart.
+    if(m.relation=="before"||m.relation=="after")add("time",m.relation,m.landmark,m.end);
+   }
+   return rows;
+  };
+  std::vector<EventAdjunct> path;std::set<std::string> occupied;
+  std::function<void(std::size_t)> walk=[&](std::size_t i){
+   if(i==end){
+    if(path.size()<2)return;
+    // The legacy intransitive locative parser already recognizes a
+    // final simple calendar adverb or duration/landmark after a PP.
+    // Keep its representation byte-identical for these existing paths.
+    if(path.size()==2&&pos==Pos::VerbIntransitive&&path[0].kind=="place"&&path[0].nominal&&
+       (path[1].nominal||path[1].sense=="yesterday"||path[1].sense=="tomorrow"||path[1].sense=="now"))return;
+    if(out.size()>=128)abstain("event_adjunct_chart_budget");
+    out.push_back(path);return;
+   }
+   if(path.size()>=3)return;
+   for(const auto& m:edges(i)){
+    if(occupied.count(m.adjunct.kind))continue;
+    occupied.insert(m.adjunct.kind);path.push_back(m.adjunct);
+    walk(m.end);path.pop_back();occupied.erase(m.adjunct.kind);
+   }
+  };
+  walk(start);return out;
+ }
  std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question,std::map<std::string,std::size_t>* diagnostics=nullptr,bool complement_head=false,Tense required_mood=Tense::None,const Clause* inherited=nullptr,bool object_question=false,const NounPhrase* relative_object=nullptr,bool location_question=false,bool controlled_infinitive=false) const{
   const bool object_gap=object_question||relative_object;
   auto reject=[&](const char* why){if(diagnostics)++(*diagnostics)[why];};
@@ -1508,6 +1615,11 @@ struct Engine::Impl {
    if(stop==end)store(c);
    else{
     reject("nonterminal_constituent");
+    if(!question&&!object_gap&&!location_question&&!complement_head&&!front_location&&!inherited){
+     for(auto modifiers:event_adjunct_chart(l,ts,stop,end,budget,c,pos,diagnostics)){
+      auto composed=c;composed.event_adjuncts=std::move(modifiers);store(std::move(composed));
+     }
+    }
     if(c.temporal.empty())for(auto adv:analyze(l,ts,stop,end,Pos::Adverb,budget))if(adv.end==end&&!degree(adv.form->sense)&&!medial_operator(adv.form->sense)){
      // Postverbal nunca without negative concord is not admitted.
      if(adv.form->sense=="never"){reject("postverbal_negative_frequency");continue;}
@@ -2395,6 +2507,22 @@ struct Engine::Impl {
    }
    if(c.fronted_interval){span.push_back(",");words.insert(words.begin(),span.begin(),span.end());}
    else words.insert(words.end(),span.begin(),span.end());
+  }
+  for(const auto& a:c.event_adjuncts){
+   if(!a.nominal){words.push_back(one(tl,a.sense,Pos::Adverb,{}).surface);continue;}
+   std::vector<std::string> span;
+   if(a.kind=="place"&&a.sense=="in"){
+    Clause loc=c;loc.has_location=true;loc.location=*a.nominal;
+    span=realize_location(sl,tl,loc);
+   }else if(a.kind=="duration"&&a.sense=="during"){
+    span.push_back(one(tl,"during",Pos::Preposition,{}).surface);
+    auto np=realize_np(sl,tl,*a.nominal,false);span.insert(span.end(),np.begin(),np.end());
+   }else if(a.kind=="time"&&(a.sense=="before"||a.sense=="after")){
+    span.push_back(one(tl,a.sense+"_marker",Pos::Preposition,{}).surface);
+    auto np=realize_np(sl,tl,*a.nominal,true,nullptr,false,false,"",false,"de");
+    span.insert(span.end(),np.begin(),np.end());
+   }else abstain("event_adjunct_generation_integrity");
+   words.insert(words.end(),span.begin(),span.end());
   }
   if(c.purpose_clause){
    const auto& purpose=*c.purpose_clause;

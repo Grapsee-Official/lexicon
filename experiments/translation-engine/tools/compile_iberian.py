@@ -3747,6 +3747,7 @@ def main():
  write("subject-relative.tsv","overt_subject_relative_gap\t1\n")
  write("fronted-location.tsv","comma_delimited_event_location\t1\n")
  write("adjunct-location.tsv","typed_location_and_adjunct_v1\t1\n")
+ write("event-adjunct-chart.tsv","independent_event_modifier_composition\t1\n")
  write("passive-agents.tsv","explicit_eventive_passive_agent\t1\n")
  write("nominal-subject-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(subject_rows)))
  write("prenominal-lexical-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(pre_frames)))
