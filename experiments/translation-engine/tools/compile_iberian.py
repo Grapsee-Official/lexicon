@@ -80,6 +80,43 @@ def panlex_edges(path):
  if not result:raise ValueError("PanLex extraction yielded no lexical edges")
  return result
 
+def apertium_relations(path):
+ """Extract explicitly directional Brazilian lexical witnesses.
+ Reject paradigms, nonstandard variants, grammatical transformations and
+ multiword entries as admissible pairs. Retain competing target readings
+ as veto evidence; do not execute any Apertium program or rank by frequency.
+ """
+ root=ElementTree.parse(path).getroot()
+ result=collections.defaultdict(lambda:collections.defaultdict(set))
+ pos_tags={"n":"n","adj":"a","vblex":"v"}
+ def side(node):
+  if node is None:return None
+  tags=[x.attrib.get("n") for x in node if x.tag=="s"]
+  if not tags or tags[0] not in pos_tags:return None
+  # An entry with inflection, clitic or other lexical structure is not
+  # an unrestricted lemma relation. Gender annotations are harmless.
+  if any(t not in {"m","f","mf","GD","ND"} for t in tags[1:]):return None
+  if any(x.tag!="s" or (x.tail or "").strip() for x in node):return None
+  word=norm(node.text or "").casefold()
+  if not word.isalpha():return None
+  return word,pos_tags[tags[0]]
+ for section in root.findall("section"):
+  if section.get("id")!="main" or section.get("type")!="standard":continue
+  for index,e in enumerate(section.findall("e"),1):
+   if e.get("v") not in (None,"br") or e.get("r") not in (None,"LR","RL") or set(e.attrib)-{"v","r","a"}:continue
+   kids=list(e)
+   if len(kids)!=1:continue
+   if kids[0].tag=="i":left=right=side(kids[0])
+   elif kids[0].tag=="p" and [x.tag for x in kids[0]]==["l","r"]:left,right=map(side,kids[0])
+   else:continue
+   # Non-simple targets cannot be used or silently discarded to claim
+   # a unique mapping. A sentinel keeps this ambiguity visible.
+   if left and e.get("r")!="RL":
+    result["es",*left][right[0] if right and right[1]==left[1] else "!unsupported"].add(index)
+   if right and e.get("r")!="LR":
+    result["pt-BR",*right][left[0] if left and left[1]==right[1] else "!unsupported"].add(index)
+ return result
+
 def wn(path,lang):
  data=collections.defaultdict(set)
  for line in path.open(encoding="utf-8"):
@@ -696,9 +733,9 @@ def main():
    assert key not in relation_index
    relation_index[key]=record
   audit.append({"id":"dbnary-direct-derived","sha256":digest(raw),"bytes":len(raw),"sources":direct_document["sources"],"method":direct_document["method"]})
- panlex_index={}
+ panlex_index={};apertium_index={}
  def corroboration(sl,lemma,pos):
-  return direct_index.get((sl,lemma,pos)) or relation_index.get((sl,lemma,pos)) or panlex_index.get((sl,lemma,pos))
+  return direct_index.get((sl,lemma,pos)) or relation_index.get((sl,lemma,pos)) or panlex_index.get((sl,lemma,pos)) or apertium_index.get((sl,lemma,pos))
  direct_verb_targets={l:{x[l]:x["pt-BR" if l=="es" else "es"] for x in direct_pairs if x["pos"]=="v"} for l in ("es","pt-BR")}
  # Unique directional dictionary records need not be reciprocal.
  for (sl,lemma,pos),record in sorted(direct_index.items()):
@@ -733,6 +770,20 @@ def main():
  for (sl,lemma,pos),targets in sorted(panlex_relations.items()):
   panlex_index[sl,lemma,pos]={"source_language":sl,"source_lemma":lemma,"pos":pos,"targets":targets,"source":"PanLex-20191001 TIAD es-pt member","method":"complete equal independently documented WordNet sense inventories; no independent sense claim from untyped PanLex edges"}
  audit.append({"id":"panlex-derived-corroboration","edge_count":len(panlex),"eligible_records":len(panlex_index),"method":"explicit single-word bilingual edge plus exact same POS and complete WordNet senses"})
+ # Apertium is a second typed dictionary, not exhaustive sense evidence.
+ # It may select an already eligible complete-sense target only if its
+ # entire simple directional relation set is unique and independently
+ # documented WordNet inventories are identical.
+ ap_edges=apertium_relations(a.cache/"apertium-bilingual")
+ for (sl,lemma,pos),targets in sorted(ap_edges.items()):
+  if len(targets)!=1:continue
+  target=next(iter(targets))
+  if target=="!unsupported":continue
+  tl="pt-BR" if sl=="es" else "es"
+  senses=wn_data[sl].get((lemma,pos),set())
+  if not senses or senses!=wn_data[tl].get((target,pos),set()):continue
+  apertium_index[sl,lemma,pos]={"source_language":sl,"source_lemma":lemma,"pos":pos,"targets":{target:sorted(targets[target])},"source":"Apertium pinned bilingual dictionary main section entry indices","method":"unique explicit Brazilian directional lemma relation; exact complete WordNet senses"}
+ audit.append({"id":"apertium-derived-corroboration","entries":len(ap_edges),"eligible_records":len(apertium_index),"method":"explicit Brazilian locale directional lexical witnesses; no executable or probabilistic components"})
  # Preserve only raw PanLex edges that corroborate a complete
  # directional DBnary entry. These remain untyped until the latter
  # supplies the POS and independently attested morphology is checked.
@@ -742,6 +793,12 @@ def main():
   pair=(lemma,target) if sl=="es" else (target,lemma)
   if pair in panlex:
    cross_dictionary_edges[sl,lemma,pos]=[{"es_entry":s,"pt_entry":t} for s,t in sorted(panlex[pair])]
+  # A typed Apertium witness may corroborate a complete DBnary record
+  # even when the independent untyped PanLex aggregation omits it.
+  ap=ap_edges.get((sl,lemma,pos),{})
+  if set(ap)=={target}:
+   cross_dictionary_edges.setdefault((sl,lemma,pos),[]).append({"apertium_main_section_entries":sorted(ap[target]),"source_revision":"0a678afe063cc7243d2fab0495867d719d497efb","locale":"pt-BR"})
+ del ap_edges
  del panlex
  verb_frames,wordnet_license=wordnet_intransitive_frames(a.cache/"princeton-wn30")
  possible_iv=wordnet_generic_subject_frames(a.cache/"princeton-wn30")
@@ -2691,7 +2748,7 @@ def main():
  # WordNet is not exhaustive in either language. Its absence is not
  # evidence of a conflicting meaning, but a positive contradiction
  # is a veto. Admit only source-sense-complete DBnary records with a
- # pinned PanLex edge, source/target POS morphology and a compatible
+ # pinned PanLex or typed Apertium witness, source/target POS morphology and a compatible
  # independently documented nonanimate class for nouns. Do not
  # generalize to predicate classes if the source semantic inventory
  # itself is missing. No inferred reverse mappings or arbitrary cognates.
@@ -2750,7 +2807,7 @@ def main():
   ev={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,
       "shared_synsets":sorted(ss&ts),"source_documented_synsets":sorted(ss),"target_documented_synsets":sorted(ts),
       "direct_corroboration":record,"panlex_entry_witnesses":cross_dictionary_edges[sl,lemma,short],
-      "shared_generation_cells":sorted(shared),"curated_context":"complete directional DBnary source senses and PanLex edge, no positive WordNet contradiction; independently attested morphology; UNREVIEWED"}
+      "shared_generation_cells":sorted(shared),"curated_context":"complete directional DBnary source senses and independent dictionary witness, no positive WordNet contradiction; independently attested morphology; UNREVIEWED"}
   # Only a positively documented source class may constrain a later
   # verb; lack of a WordNet source inventory never creates one.
   if pos=="noun" and ss and ts and ss==ts:ev["exact_abstract_class"]=next(iter(classes))
@@ -3265,6 +3322,7 @@ def main():
  write("common-gender-nouns.tsv","".join("\t".join(r)+"\n" for r in sorted(common_gender)))
  morph_stats["common_gender_directional_nouns"]=dict(collections.Counter(row[0] for row in common_gender))
  (a.out/"princeton-wordnet-LICENSE.txt").write_bytes(wordnet_license)
+ (a.out/"apertium-LICENSE.txt").write_bytes((a.cache/"apertium-license").read_bytes())
  for l,name in (("es","es-ptBR"),("pt-BR","ptBR-es")):
   write(name+".tsv","".join("\t".join(r)+"\n" for r in sorted(kept) if r[0]==l))
  # The authored constraints take precedence. Independently observed

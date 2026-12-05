@@ -286,5 +286,21 @@
     "path": "stable/panlex/README.md",
     "git_blob_sha1": "713aa200c4d26a2157ed60fe7fcb16261dc83a83",
     "license": "CC0-1.0 aggregated PanLex 2019-10-01 TIAD data; corroboration only, no corpus or translation API"
+  },
+  {
+    "id": "apertium-bilingual",
+    "repository": "apertium/apertium-es-pt",
+    "revision": "0a678afe063cc7243d2fab0495867d719d497efb",
+    "path": "apertium-es-pt.es-pt.dix",
+    "git_blob_sha1": "16839391ae7ace2da6bc82800469f087df37db65",
+    "license": "GPL; original COPYING retained; experimental lexical corroboration only, production redistribution review required"
+  },
+  {
+    "id": "apertium-license",
+    "repository": "apertium/apertium-es-pt",
+    "revision": "0a678afe063cc7243d2fab0495867d719d497efb",
+    "path": "COPYING",
+    "git_blob_sha1": "623b6258a134210f0b0ada106fdaab7f0370d9c5",
+    "license": "GPL; original COPYING retained; experimental lexical corroboration only, production redistribution review required"
   }
 ]
