@@ -238,5 +238,29 @@
     "path": "LICENSE.txt",
     "git_blob_sha1": "a7b465577bca288b1eb6f7eed92d83558e038d68",
     "license": "CC-BY-4.0 per pinned LICENSE.txt; extract only lexical relation and morphological annotation evidence, no original news sentences; upstream text rights and production clearance remain separate"
+  },
+  {
+    "id": "cldr-es",
+    "repository": "unicode-org/cldr",
+    "revision": "e1d37acce5dae468c414172be53b666d58d45be8",
+    "path": "common/main/es.xml",
+    "git_blob_sha1": "ff03752f130af7cd34f6bdd83b159f8d600baa61",
+    "license": "Unicode-3.0"
+  },
+  {
+    "id": "cldr-pt",
+    "repository": "unicode-org/cldr",
+    "revision": "e1d37acce5dae468c414172be53b666d58d45be8",
+    "path": "common/main/pt.xml",
+    "git_blob_sha1": "e3f28b58c67c41a193e40114e111d678093ae75d",
+    "license": "Unicode-3.0"
+  },
+  {
+    "id": "cldr-license",
+    "repository": "unicode-org/cldr",
+    "revision": "e1d37acce5dae468c414172be53b666d58d45be8",
+    "path": "LICENSE",
+    "git_blob_sha1": "a82da8263315229036f1a51a5b89a562ea8f895e",
+    "license": "Unicode-3.0"
   }
 ]

@@ -619,6 +619,18 @@ cases=[
 ("pt-BR","es","Ela quer ver- me.",None),
 ("pt-BR","es","Ela quer me ver o livro.",None),
 ("pt-BR","es","Ela tinha me visto.",None),
+("es","pt-BR","Ella vive en Canadá.","Ela vive no Canadá."),
+("pt-BR","es","Ela vive no Canadá.","Ella vive en Canadá."),
+("es","pt-BR","Ella va a Alemania.","Ela vai para a Alemanha."),
+("pt-BR","es","Ela vai para a Alemanha.","Ella va a Alemania."),
+("es","pt-BR","Ella vuelve de Egipto.","Ela volta do Egito."),
+("pt-BR","es","Ela volta do Egito.","Ella vuelve de Egipto."),
+("es","pt-BR","En la India, ella lee el libro.","Na Índia, ela lê o livro."),
+("pt-BR","es","Na Índia, ela lê o livro.","En la India, ella lee el libro."),
+("es","pt-BR","Ella vive de Canadá.",None),
+("pt-BR","es","Ela vive em Canadá.",None),
+("es","pt-BR","Ella vive en canadá.",None),
+("pt-BR","es","Ela lê o Canadá.",None),
 ]
 # Exercise the real, newly compiled contextual lattice independently
 # of the frozen corpus. An existential pivot supplies no class evidence,

@@ -6,6 +6,7 @@ synsets are lexical evidence, not proof of correct contextual sense choice.
 """
 import argparse,collections,hashlib,json,shutil,unicodedata,urllib.request,zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 HERE=Path(__file__).resolve().parents[1]/"resources/iberian"
 def norm(s):return unicodedata.normalize("NFC",s)
 def rows(p,n):
@@ -323,6 +324,50 @@ def perfect_participles(path,lang,lemmas):
   lemma=norm(lemma).casefold();surface=norm(surface).casefold()
   if lemma in lemmas and surface.isalpha():forms[lemma].add(surface)
  return forms
+
+def territory_names(path):
+ labels={}
+ for entry in ElementTree.parse(path).findall("./localeDisplayNames/territories/territory"):
+  code=entry.get("type","")
+  name=norm(entry.text or "")
+  if entry.get("alt") or len(code)!=2 or not code.isascii() or not code.isupper():continue
+  # This contract covers single-token proper locations, with capitalization
+  # distinguishing names from ordinary nouns with the same spelling.
+  if name.isalpha() and name[0].isupper():labels[code]=name
+ counts=collections.Counter(name.casefold() for name in labels.values())
+ return {code:name for code,name in labels.items() if counts[name.casefold()]==1}
+
+def geographical_article_evidence(path,lang,labels):
+ """Record article form only for explicit spatial case on a proper name."""
+ patterns={"es":({"en","de","a"},{"el":"m","la":"f"}),
+           "pt-BR":({"em","de","a","para"},{"o":"m","a":"f"})}
+ cases,articles=patterns[lang]
+ observed=collections.defaultdict(set)
+ def collect(nodes):
+  children=collections.defaultdict(list)
+  for row in nodes.values():
+   if row[6].isdigit():children[int(row[6])].append(row)
+  for i,root in nodes.items():
+   label=norm(root[1])
+   if root[3]!="PROPN" or label not in labels or root[7].split(":")[0] not in {"obl","nmod"}:continue
+   deps=children[i]
+   case=[d for d in deps if d[7]=="case" and d[3]=="ADP"]
+   if len(case)!=1 or case[0][2] not in cases:continue
+   if any(d[7].split(":")[0] in {"flat","compound","fixed","conj","nummod","amod","appos","acl"} for d in deps):continue
+   det=[d for d in deps if d[7]=="det"]
+   if not det:observed[label].add("-")
+   elif len(det)==1 and det[0][1].casefold() in articles:observed[label].add(articles[det[0][1].casefold()])
+   else:observed[label].add("unsupported")
+ nodes={}
+ with path.open(encoding="utf-8") as lines:
+  for line in lines:
+   if not line.strip():
+    collect(nodes);nodes={};continue
+   if line.startswith("#"):continue
+   row=line.rstrip("\r\n").split("\t")
+   if len(row)==10 and row[0].isdigit():nodes[int(row[0])]=row
+ collect(nodes)
+ return observed
 
 def main():
  assert nominal_cell_compatibility({("f","sg"):{"x"}},{("m","sg"):{"y"}},"noun")=={"sg"}
@@ -1632,6 +1677,32 @@ def main():
     origin="authored_perfect_auxiliary_from_UniMorph" if lang=="es" else "authored_perfect_auxiliary_from_PortiLexicon"
     add(lang,"perfect","aux",p,n,"-",t,surface,origin)
  morph_stats["compound_perfect_directional_predicates"]=dict(perfect_counts)
+ # CLDR territory identity supplies the lexical equivalence. Independently
+ # annotated spatial uses supply the article policy for each locale.
+ # Mixed article usage or no observation means there is no position-neutral
+ # generation policy, so withhold that label in both directions.
+ territory_labels={l:territory_names(a.cache/key) for l,key in (("es","cldr-es"),("pt-BR","cldr-pt"))}
+ territory_witnesses=collections.defaultdict(set)
+ for lang,source in (("es","ud-es-train"),("es","ud-es-ancora-train"),
+                     ("pt-BR","ud-pt-train"),("pt-BR","ud-pt-porttinari-train")):
+  for label,articles in geographical_article_evidence(a.cache/source,lang,set(territory_labels[lang].values())).items():
+   for article in articles:territory_witnesses[lang,label,article].add(source)
+ territory_records=[]
+ for code in sorted(territory_labels["es"].keys()&territory_labels["pt-BR"].keys()):
+  labels={l:table[code] for l,table in territory_labels.items()}
+  options={l:{article for article in ("-","m","f","unsupported") if (l,label,article) in territory_witnesses}
+           for l,label in labels.items()}
+  if any(len(values)!=1 or "unsupported" in values for values in options.values()):continue
+  ids={l:("es_" if l=="es" else "pt_")+"territory_"+code.lower() for l in labels}
+  articles={l:next(iter(values)) for l,values in options.items()}
+  for l,label in labels.items():
+   add(l,ids[l],"place","-","sg",articles[l],"-",label,"CLDR_territory_name_and_UD_article_policy")
+  for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+   kept.append((sl,ids[sl],tl,ids[tl],"place","place","-"))
+  territory_records.append({"territory_code":code,"labels":labels,"article_gender":articles,
+    "article_sources":{l:sorted(territory_witnesses[l,labels[l],article]) for l,article in articles.items()},
+    "quality":"UNREVIEWED"})
+ morph_stats["geographical_location_names"]={"labels":{l:len(v) for l,v in territory_labels.items()},"paired":len(territory_records)}
  # Admit a semantic class only for a unique shared noun synset. A
  # missing class or conflicting transfer never permits an arbitrary object.
  class_rows=set()
@@ -1684,6 +1755,7 @@ def main():
  write("complement-moods.tsv","".join("\t".join(r)+"\n" for r in sorted(mood_rows)))
  if a.direct_lexicon:write("dbnary-direct-evidence.json",json.dumps({"records":direct_evidence,"sources":direct_document["sources"],"stats":direct_document["stats"]},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("ud-valency-evidence.json",json.dumps(ud_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("geographical-location-evidence.json",json.dumps(territory_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("forms.tsv","".join("\t".join(r)+"\n" for r in sorted(formset)))
  write("form-provenance.tsv","".join("\t".join((*r,form_origins[r]))+"\n" for r in sorted(formset)))
  write("noun-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_rows)))
