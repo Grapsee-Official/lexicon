@@ -150,6 +150,7 @@ std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"d
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
  if(c.recipient)j+=",\"recipient\":"+np_json(*c.recipient);
+ if(c.passive_agent)j+=",\"passive_agent\":"+np_json(*c.passive_agent);
  if(c.relative_clause){
   const auto& r=*c.relative_clause;
   j+=std::string(r.object_gap?",\"object_relative\":{":",\"subject_relative\":{")+
@@ -197,7 +198,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -392,6 +393,13 @@ struct Engine::Impl {
     });
     if(count!=1||!path_support)throw std::runtime_error("incomplete_fronted_location_contract");
     fronted_location_support=true;
+   }
+   if(std::filesystem::exists(root/"passive-agents.tsv")){
+    std::size_t count=0;read_rows(root/"passive-agents.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="explicit_eventive_passive_agent"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_passive_agent_contract");
+    });
+    if(count!=1)throw std::runtime_error("incomplete_passive_agent_contract");
+    passive_agent_support=true;
    }
    if(std::filesystem::exists(root/"adjunct-location.tsv")){
     std::size_t count=0;read_rows(root/"adjunct-location.tsv",[&](const auto& r){
@@ -1211,7 +1219,8 @@ struct Engine::Impl {
         // Eventive ser-passive. The overt grammatical subject is the
         // patient of an independently admitted lexical transitive frame.
         if(concept(c.predicate)=="be_identity"&&c.modality.empty()&&c.nominal_subject&&
-           !c.subject_np.coordinate&&vf.tense==Tense::Past){
+           !c.subject_np.coordinate&&(vf.tense==Tense::Past||(passive_agent_support&&
+            (vf.tense==Tense::Present||vf.tense==Tense::Future||vf.tense==Tense::Imperfect||vf.tense==Tense::Conditional)))){
          for(auto part:analyze(l,ts,v.end,end,Pos::VerbTransitive,budget)){
           const auto& f=part.form->features;
           if(f.tense!=Tense::PassiveParticiple)continue;
@@ -1222,7 +1231,22 @@ struct Engine::Impl {
            reject("passive_patient_valency");continue;
           }
           Clause passive=c;passive.passive=true;passive.predicate=part.form->sense;
-          add(passive,Pos::VerbTransitive,part.end);
+          if(vf.tense==Tense::Past)add(passive,Pos::VerbTransitive,part.end);
+          if(passive_agent_support)for(auto pr:analyze(l,ts,part.end,end,Pos::Preposition,budget)){
+           const auto& key=pr.form->sense;
+           bool fused=key=="agent_m"||key=="agent_f"||key=="agent_mp"||key=="agent_fp";
+           if(key!="agent"&&!fused)continue;
+           auto agents=fused?contracted_nominal(l,ts,pr.end,end,budget,key):
+             nominal(l,ts,pr.end,end,budget,false,diagnostics,false);
+           for(auto& agent:agents){
+            const auto& np=agent.np;
+            if(np.determiner!="def"&&np.determiner!="indef")continue;
+            if(l==Language::BrazilianPortuguese&&np.determiner=="def"&&!fused)continue;
+            if(!human_object(l,np.noun)||np.coordinate||np.possessor||has_scoped_noun(l,np))continue;
+            auto with_agent=passive;with_agent.passive_agent=np;
+            add(with_agent,Pos::VerbTransitive,agent.end);
+           }
+          }
          }
         }
         // Stative location is a distinct complement, not an adjective or
@@ -1371,7 +1395,7 @@ struct Engine::Impl {
   if(prep){
    auto k=governed;
    if(determiner=="def"){
-    if(tl==Language::BrazilianPortuguese&&(k=="de"||k=="in")){
+    if(tl==Language::BrazilianPortuguese&&(k=="de"||k=="in"||k=="agent")){
      k+=af.number==Number::Plural?(af.gender==Gender::Feminine?"_fp":"_mp"):(af.gender==Gender::Feminine?"_f":"_m");
      governed_contraction=true;
     }else if(tl==Language::Spanish&&k=="de"&&af.gender==Gender::Masculine&&af.number==Number::Singular){
@@ -1491,11 +1515,15 @@ struct Engine::Impl {
   if(c.future_temporal_subordinate)vf.tense=future_temporal_mood(tl);
   if(c.passive){
    if(!c.nominal_subject||p!=Pos::VerbTransitive||vm.target_pos!=Pos::VerbTransitive||
-      !c.modality.empty()||c.has_object||vf.tense!=Tense::Past)abstain("passive_generation_integrity");
+      !c.modality.empty()||c.has_object||(vf.tense!=Tense::Past&&!c.passive_agent))abstain("passive_generation_integrity");
    auto auxiliary=tl==Language::Spanish?"es_be_identity":"pt_be_identity";
    words.push_back(one(tl,auxiliary,Pos::VerbCopular,vf).surface);
    Features participle;participle.tense=Tense::PassiveParticiple;participle.gender=sf.gender;participle.number=sf.number;
    words.push_back(one(tl,vm.target,vm.target_pos,participle).surface);
+   if(c.passive_agent){
+    auto agent=realize_np(sl,tl,*c.passive_agent,true,nullptr,false,false,"",false,"agent");
+    words.insert(words.end(),agent.begin(),agent.end());
+   }
   }else if(!c.modality.empty()){
    auto& aux=one(tl,c.modality,Pos::Auxiliary,vf);
    Features nonfinite;nonfinite.tense=auxiliary_complement(c.modality);

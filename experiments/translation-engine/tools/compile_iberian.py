@@ -867,6 +867,10 @@ def main():
   for ident,surface in (("when_temporal","cuando" if l=="es" else "quando"),("while_temporal","mientras" if l=="es" else "enquanto"),("if_condition","si" if l=="es" else "se")):grammar(l,ident,"conj","-","-","-",surface)
   grammar(l,"with","prep","-","-","-","con" if l=="es" else "com")
   grammar(l,"about","prep","-","-","-","sobre")
+  grammar(l,"agent","prep","-","-","-","por")
+  if l=="pt-BR":
+   for ident,surface in (("agent_m","pelo"),("agent_f","pela"),("agent_mp","pelos"),("agent_fp","pelas")):
+    grammar(l,ident,"prep","-","-","-",surface)
   if l=="pt-BR":grammar(l,"destination","prep","-","-","-","para")
   # Contraction tokens are a distinct preposition+definite article category.
   if l=="pt-BR":
@@ -2011,6 +2015,7 @@ def main():
  write("subject-relative.tsv","overt_subject_relative_gap\t1\n")
  write("fronted-location.tsv","comma_delimited_event_location\t1\n")
  write("adjunct-location.tsv","typed_location_and_adjunct_v1\t1\n")
+ write("passive-agents.tsv","explicit_eventive_passive_agent\t1\n")
  write("infinitival-clitics.tsv","single_controlled_object_clitic\t1\n")
  write("nominal-modifiers.tsv","possessive_de\t1\n")
  write("nominal-coordination.tsv","explicit_binary_and\t1\n")
