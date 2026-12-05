@@ -148,6 +148,7 @@ bool infinitival_control(const std::string& auxiliary){
 std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_person?",\"proper_person\":true":"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
+ if(c.recipient)j+=",\"recipient\":"+np_json(*c.recipient);
  if(c.relative_clause){
   const auto& r=*c.relative_clause;
   j+=std::string(r.object_gap?",\"object_relative\":{":",\"subject_relative\":{")+
@@ -173,7 +174,7 @@ struct Engine::Impl {
  bool research=false;
  std::map<std::pair<Language,std::string>,Transfer> transfers;
  std::map<std::pair<Language,std::string>,std::string> copular,noun_classes;
- std::set<std::pair<Language,std::string>> subjunctive_matrix,imperative_homographs;
+ std::set<std::pair<Language,std::string>> subjunctive_matrix,negative_subjunctive_matrix,imperative_homographs,recipient_frames;
  std::set<std::pair<Language,std::string>> common_gender_nouns;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors;
@@ -270,6 +271,14 @@ struct Engine::Impl {
       throw std::runtime_error("invalid_governed_preposition");
      frame->second.source_prep=r[2]=="-"?"":r[2];
      frame->second.target_prep=r[3]=="-"?"":r[3];
+    });
+   }
+   if(std::filesystem::exists(root/"recipient-frames.tsv")){
+    read_rows(root/"recipient-frames.tsv",[&](const auto& r){
+     if(r.size()!=3)throw std::runtime_error("invalid_recipient_frame_row");
+     auto l=language(r[0]);auto frame=mapping(l,r[1]);
+     if(!frame||frame->source_pos!=Pos::VerbTransitive||frame->target_pos!=Pos::VerbTransitive||
+        frame->target!=r[2]||!recipient_frames.emplace(l,r[1]).second)throw std::runtime_error("invalid_recipient_frame");
     });
    }
    if(std::filesystem::exists(root/"common-gender-nouns.tsv")){
@@ -407,6 +416,21 @@ struct Engine::Impl {
     });
     if(count!=1)throw std::runtime_error("missing_nominal_coordination_contract");
     nominal_coordination_support=true;
+   }
+   if(std::filesystem::exists(root/"negative-complement-moods.tsv")){
+    read_rows(root/"negative-complement-moods.tsv",[&](const auto& r){
+     if(r.size()!=4||r[3]!="present_subjunctive")throw std::runtime_error("invalid_negative_complement_row");
+     auto l=language(r[0]);
+     auto frame=mapping(l,r[1]);
+     if(!frame||frame->source_pos!=Pos::VerbComplement||frame->target_pos!=Pos::VerbComplement||
+        frame->target!=r[2]||!negative_subjunctive_matrix.emplace(l,r[1]).second)
+      throw std::runtime_error("invalid_negative_complement_frame");
+    });
+    for(const auto& key:negative_subjunctive_matrix){
+     auto target=key.first==Language::Spanish?Language::BrazilianPortuguese:Language::Spanish;
+     if(!negative_subjunctive_matrix.count({target,mapping(key.first,key.second)->target}))
+      throw std::runtime_error("unpaired_negative_complement_frame");
+    }
    }
    if(std::filesystem::exists(root/"complement-moods.tsv")){
     read_rows(root/"complement-moods.tsv",[&](const auto& r){
@@ -710,6 +734,25 @@ struct Engine::Impl {
   }
   return out;
  }
+ std::vector<NPMatch> contracted_nominal(Language l,const std::vector<Token>& ts,std::size_t start,
+                                         std::size_t end,std::size_t& budget,const std::string& prep) const{
+  auto suffix=prep.substr(prep.find('_')+1);
+  auto number=suffix=="mp"||suffix=="fp"?Number::Plural:Number::Singular;
+  auto gender=suffix=="f"||suffix=="fp"?Gender::Feminine:Gender::Masculine;
+  std::vector<NPMatch> matches;
+  for(auto nm:analyze(l,ts,start,end,Pos::Noun,budget)){
+   auto f=nm.form->features;
+   if(f.number!=number||f.gender!=gender||!mapping(l,nm.form->sense))continue;
+   NounPhrase np{nm.form->sense,"def","",f};
+   matches.push_back({np,nm.end});
+   for(auto a:analyze(l,ts,nm.end,end,Pos::Adjective,budget))
+    if(mapping(l,a.form->sense)&&agrees(a.form->features.gender,f.gender)&&agrees(a.form->features.number,f.number)){
+     np.adjective=a.form->sense;matches.push_back({np,a.end});
+    }
+  }
+  return matches;
+ }
+
  std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question,std::map<std::string,std::size_t>* diagnostics=nullptr,bool complement_head=false,Tense required_mood=Tense::None,const Clause* inherited=nullptr,bool object_question=false,const NounPhrase* relative_object=nullptr) const{
   const bool object_gap=object_question||relative_object;
   auto reject=[&](const char* why){if(diagnostics)++(*diagnostics)[why];};
@@ -934,10 +977,13 @@ struct Engine::Impl {
        }
        auto m=mapping(l,v.form->sense);if(!m||m->source_pos!=p){reject("missing_directional_predicate");continue;}
        if(complement_head){
-        // Declarative indicative complement: do not guess mood under
-        // negation or modal/imperative predicates. The matrix subject
-        // must be overt or uniquely recoverable from finite morphology.
-        if(n.first||!cl.first.empty()||!v.modality.empty()||question){reject("unsupported_matrix_mood_or_clitic");continue;}
+        // Negation changes the selected embedded mood only for a listed
+        // predicate, with an overt subject and a present matrix.
+        bool negative_ok=n.first&&vf.tense==Tense::Present&&!subject.c.implicit_subject&&
+                         negative_subjunctive_matrix.count({l,v.form->sense});
+        if((n.first&&!negative_ok)||!cl.first.empty()||!v.modality.empty()||question){
+         reject("unsupported_matrix_mood_or_clitic");continue;
+        }
         if(subject.c.implicit_subject){
          // Imperfect first and third singular are syncretic in both
          // languages even if an incomplete resource omits one reading.
@@ -948,7 +994,7 @@ struct Engine::Impl {
              !nonfinite(alt.form->features.tense))other_person=true;
          if(other_person){reject("matrix_subject_unresolved");continue;}
         }
-        Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;
+        Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;c.negative=n.first;
         c.fronted_temporal=extended&&!st.temporal.empty()&&st.next>begin&&ts[st.next-1].surface==",";
         add(c,p,v.end);continue;
        }
@@ -1137,19 +1183,9 @@ struct Engine::Impl {
        for(auto& obj:objects){
         bool marked=obj.first=="to"||obj.first=="to_m";
         auto contraction=obj.first.find('_')!=std::string::npos;
-        auto candidates=nominal(l,ts,obj.second,end,budget,true,diagnostics);
-        if(contraction){
-         // Bare morphology is required after a fused article. Build the
-         // explicit NP from the remaining noun and optional adjective.
-         candidates.clear();
-         for(auto nm:analyze(l,ts,obj.second,end,Pos::Noun,budget)){
-          auto f=nm.form->features;auto suffix=obj.first.substr(obj.first.find('_')+1);
-          bool pl=suffix=="mp"||suffix=="fp",fem=suffix=="f"||suffix=="fp";
-          if(f.number!=(pl?Number::Plural:Number::Singular)||f.gender!=(fem?Gender::Feminine:Gender::Masculine)||!mapping(l,nm.form->sense))continue;
-          NounPhrase np{nm.form->sense,"def","",f};candidates.push_back({np,nm.end});
-          for(auto a:analyze(l,ts,nm.end,end,Pos::Adjective,budget))if(mapping(l,a.form->sense)&&agrees(a.form->features.gender,f.gender)&&agrees(a.form->features.number,f.number)){np.adjective=a.form->sense;candidates.push_back({np,a.end});}
-         }
-        }else if(p==Pos::VerbPrepositional){
+        auto candidates=contraction?contracted_nominal(l,ts,obj.second,end,budget,obj.first):
+          nominal(l,ts,obj.second,end,budget,true,diagnostics);
+        if(!contraction&&p==Pos::VerbPrepositional){
          candidates.erase(std::remove_if(candidates.begin(),candidates.end(),[&](const auto& np){
           if(np.np.determiner!="def")return false;
           if(l==Language::BrazilianPortuguese)return m->source_prep=="de"||m->source_prep=="in";
@@ -1178,6 +1214,24 @@ struct Engine::Impl {
          // human object. Do not invent Spanish personal-a marking.
          if(human&&l==Language::BrazilianPortuguese&&(np.np.determiner.empty()||np.np.determiner=="indef")){reject("human_specificity_unresolved");continue;}
          c.personal_object=human;c.has_object=true;c.object=np.np;add(c,p,np.end);
+         if(!marked&&p==Pos::VerbTransitive&&!c.implicit_subject&&!c.object.coordinate&&
+            !human_object(l,c.object.noun)&&recipient_frames.count({l,c.predicate})){
+          for(auto prep:analyze(l,ts,np.end,end,Pos::Preposition,budget)){
+           const auto& key=prep.form->sense;
+           if(key!="to"&&key!="to_m"&&key!="to_f"&&key!="to_mp"&&key!="to_fp"&&key!="destination")continue;
+           bool fused=key.rfind("to_",0)==0;
+           auto recipients=fused?contracted_nominal(l,ts,prep.end,end,budget,key):
+               nominal(l,ts,prep.end,end,budget,false,diagnostics,false);
+           for(auto& recipient:recipients){
+            auto f=recipient.np.source_features;
+            if(recipient.np.determiner!="def"||!human_object(l,recipient.np.noun))continue;
+            if(key=="to"&&(l==Language::BrazilianPortuguese||
+                (f.gender==Gender::Masculine&&f.number==Number::Singular)))continue;
+            Clause transfer=c;transfer.recipient=std::move(recipient.np);add(transfer,p,recipient.end);
+           }
+          }
+         }
+
         }
        }
       }
@@ -1346,6 +1400,10 @@ struct Engine::Impl {
    words.push_back(c.infinitival_clitic&&tl==Language::Spanish?main.surface+clitic:main.surface);
   }else words.push_back(one(tl,vm.target,vm.target_pos,vf).surface);
   if(c.has_object){auto np=realize_np(sl,tl,c.object,vm.target_pos==Pos::VerbPrepositional,nullptr,false,c.personal_object,"",false,vm.target_prep);words.insert(words.end(),np.begin(),np.end());}
+  if(c.recipient){
+   auto np=realize_np(sl,tl,*c.recipient,false,nullptr,false,false,"destination",true);
+   words.insert(words.end(),np.begin(),np.end());
+  }
   if(c.has_nominal_complement){auto np=realize_np(sl,tl,c.nominal_complement,false);words.insert(words.end(),np.begin(),np.end());}
   if(!c.complement_adjective.empty()){
    auto& m=require_mapping(sl,c.complement_adjective,Pos::Adjective);Features af=c.complement_features;
@@ -1733,7 +1791,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      if(j.first<=a||ts[j.first-1].surface==",")abstain("unsupported_complement_boundary");
      parse_one(a,j.first,true);
      auto& c=clauses.back().first;
-     if(clauses.back().second!=Pos::VerbComplement||impl_->subjunctive_matrix.count({sl,c.predicate}))abstain("unsupported_nested_complement_mood");
+     if(clauses.back().second!=Pos::VerbComplement||c.negative||impl_->subjunctive_matrix.count({sl,c.predicate}))abstain("unsupported_nested_complement_mood");
      if(clauses.size()>1&&c.implicit_subject)abstain("embedded_subject_unresolved");
      a=j.first+1;
     }
@@ -1791,7 +1849,8 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      parse_one(begin,boundary,true);
      if(clauses.front().second!=Pos::VerbComplement)abstain("missing_matrix_complement_frame");
      auto& matrix=clauses.front().first;
-     bool subj=impl_->subjunctive_matrix.count({sl,matrix.predicate});
+     bool subj=matrix.negative?impl_->negative_subjunctive_matrix.count({sl,matrix.predicate}):
+               impl_->subjunctive_matrix.count({sl,matrix.predicate});
      // This pilot only licenses present matrix + present subjunctive.
      // Sequence-of-tense past subjunctive is a separate grammar.
      if(subj&&matrix.verb_features.tense!=Tense::Present)abstain("unsupported_subjunctive_sequence_of_tense");

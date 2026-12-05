@@ -170,3 +170,7 @@ A definite nonhuman head can be the unspoken direct object of a finite relative 
 ### Punctuated clause sequences and civic vocabulary
 
 A colon or semicolon can join independently resolved declarative clauses. The runtime preserves the separator and abstains on fragments, mixed separators, or unresolved clauses. Directional civic resources add nouns, reporting predicates, and exact object frames for announcements, decisions, budgets, laws, and other institutional topics.
+
+### Negative complement selection and explicit recipients
+
+The present-tense belief frames for creer/acreditar and pensar select a present subjunctive complement under overt matrix negation. The negation stays in the matrix and both subjects are explicit. The recipient resource licenses an additional definite human argument after an independently validated theme for sending, showing, delivering, and offering. Recipient contractions and agreement are generated independently of the theme.

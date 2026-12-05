@@ -759,6 +759,27 @@ cases.extend([
  ("pt-BR","es","O ministro confirma que ela trabalha.","El ministro confirma que ella trabaja."),
  ("es","pt-BR","El gobierno anuncia la leche.",None),
 ])
+cases.extend([
+ ("es","pt-BR","Yo no creo que ella lea el libro.","Eu não acredito que ela leia o livro."),
+ ("pt-BR","es","Eu não acredito que ela leia o livro.","Yo no creo que ella lea el libro."),
+ ("es","pt-BR","Ella no piensa que él compre el libro.","Ela não pensa que ele compre o livro."),
+ ("pt-BR","es","Ela não pensa que ele compre o livro.","Ella no piensa que él compre el libro."),
+ ("es","pt-BR","Yo no creo que ella lee el libro.",None),
+ ("pt-BR","es","Não acredito que ela leia o livro.",None),
+ ("es","pt-BR","Yo no sé que ella lea el libro.",None),
+])
+cases.extend([
+ ("es","pt-BR","Ella envía la carta al profesor.","Ela envia a carta ao professor."),
+ ("pt-BR","es","Ela envia a carta ao professor.","Ella envía la carta al profesor."),
+ ("pt-BR","es","Ela envia a carta para o professor.","Ella envía la carta al profesor."),
+ ("es","pt-BR","Ella muestra el libro a las estudiantes.","Ela mostra o livro às estudantes."),
+ ("pt-BR","es","Ela mostra o livro às estudantes.","Ella muestra el libro a las estudiantes."),
+ ("es","pt-BR","Ella entregó el documento al amigo.","Ela entregou o documento ao amigo."),
+ ("pt-BR","es","Ela entregou o documento ao amigo.","Ella entregó el documento al amigo."),
+ ("es","pt-BR","Ella envía la carta al libro.",None),
+ ("pt-BR","es","Ela envia a carta à professor.",None),
+ ("es","pt-BR","Ella lee el libro al profesor.",None),
+])
 if (a.pack/"dbnary-direct-evidence.json").exists():
  cases.extend([
   ("es","pt-BR","Ella come la almendra.","Ela come a amêndoa."),

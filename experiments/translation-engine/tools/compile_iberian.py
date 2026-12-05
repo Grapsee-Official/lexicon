@@ -1945,6 +1945,12 @@ def main():
  assert len({r[:2] for r in governed})==len(governed)
  write("governed-prepositions.tsv","".join("\t".join(r)+"\n" for r in sorted(governed)))
  morph_stats["governed_preposition_frames"]=dict(collections.Counter(r[0] for r in governed))
+ recipient_rows=[(sl,src,tgt) for sl,src,tl,tgt,sp,tp,_ in kept
+                 if sp==tp=="vt" and src[3:] in {"send","show","deliver","offer"}]
+ write("recipient-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(recipient_rows)))
+ negative_mood_rows=[(sl,src,tgt,"present_subjunctive") for sl,src,tl,tgt,sp,tp,_ in kept
+                     if sp=="vcl" and src.split("_",1)[1] in {"think_clause","believe_clause"}]
+ write("negative-complement-moods.tsv","".join("\t".join(r)+"\n" for r in sorted(negative_mood_rows)))
  mood_rows=[(sl,src,tgt,"subj_present") for sl,src,tl,tgt,sp,tp,_ in kept if sp=="vcl" and src.split("_",1)[1] in sub_frames]
  write("complement-moods.tsv","".join("\t".join(r)+"\n" for r in sorted(mood_rows)))
  if a.direct_lexicon:write("dbnary-direct-evidence.json",json.dumps({"records":direct_evidence,"sources":direct_document["sources"],"stats":direct_document["stats"]},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
