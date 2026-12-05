@@ -302,5 +302,21 @@
     "path": "COPYING",
     "git_blob_sha1": "623b6258a134210f0b0ada106fdaab7f0370d9c5",
     "license": "GPL; original COPYING retained; experimental lexical corroboration only, production redistribution review required"
+  },
+  {
+    "id": "apertium-es-morphology",
+    "repository": "apertium/apertium-es-pt",
+    "revision": "0a678afe063cc7243d2fab0495867d719d497efb",
+    "path": "apertium-es-pt.es.dix",
+    "git_blob_sha1": "eca259ea32537974835c85e95ed714732fd6f11a",
+    "license": "GPL; original COPYING retained; isolated experimental data extraction, production redistribution review required"
+  },
+  {
+    "id": "apertium-pt-morphology",
+    "repository": "apertium/apertium-es-pt",
+    "revision": "0a678afe063cc7243d2fab0495867d719d497efb",
+    "path": "apertium-es-pt.pt.dix",
+    "git_blob_sha1": "2d78a15a3450cda506989f4fc7cb0e983f66cd6e",
+    "license": "GPL; original COPYING retained; isolated experimental data extraction, production redistribution review required"
   }
 ]

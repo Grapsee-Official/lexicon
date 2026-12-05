@@ -117,6 +117,98 @@ def apertium_relations(path):
     result["pt-BR",*right][left[0] if left and left[1]==right[1] else "!unsupported"].add(index)
  return result
 
+def apertium_morphological_cells(root,lang):
+ """Expand only literal one-level finite-state dictionary paths.
+
+ No runtime, regex, clitic joins, generated suffix guesses or probabilistic
+ tagger. Require an identical analysis and generation path. Preserve
+ conflicting attested forms as a reason to withhold the cell.
+ """
+ def directions(e):
+  if e.get("v") not in ((None,"br") if lang=="pt-BR" else (None,)):return set()
+  return {None:{"LR","RL"},"LR":{"LR"},"RL":{"RL"}}.get(e.get("r"),set())
+ def side(n):
+  if n is None:return None
+  text=norm(n.text or "").casefold()
+  if text and not text.isalpha():return None
+  tags=[]
+  for x in n:
+   if x.tag!="s" or set(x.attrib)!={"n"} or (x.tail or "").strip():return None
+   tags.append(x.get("n"))
+  return text,tuple(tags)
+ def part(node):
+  if node.tag=="i":
+   a=side(node);return (a,a) if a else None
+  if node.tag=="p" and [x.tag for x in node]==["l","r"]:
+   l,r=map(side,node)
+   return (l,r) if l and r else None
+  return None
+ def feature(tags):
+  if len(tags)==3 and tags[0] in {"n","adj"} and tags[1] in {"m","f","mf"} and tags[2] in {"sg","pl","sp"}:
+   genders=("m","f") if tags[1]=="mf" else (tags[1],)
+   numbers=("sg","pl") if tags[2]=="sp" else (tags[2],)
+   return [("nominal",("noun" if tags[0]=="n" else "adj",g,n)) for g in genders for n in numbers]
+  if len(tags)==4 and tags[0]=="vblex" and tags[2] in {"p1","p2","p3"} and tags[3] in {"sg","pl"}:
+   p=tags[2][1];n=tags[3]
+   if tags[1]=="imp":return [("imperative",())]
+   tense={"pri":"present","pii":"imperfect","ifi":"past","fti":"future","cni":"conditional","prs":"subj_present","fts":"subj_future"}.get(tags[1])
+   if not tense or (tense=="subj_future" and lang!="pt-BR") or p=="2":return []
+   return [("finite",(p,n,tense))]
+  return []
+ pars={}
+ for par in root.findall("./pardefs/pardef"):
+  entries=[]
+  for rowno,e in enumerate(par.findall("e"),1):
+   d=directions(e)
+   if not d or len(e)!=1:continue
+   a=part(e[0])
+   if not a or a[0][1]:continue
+   if feature(a[1][1]):entries.append((a,d,rowno))
+  pars[par.get("n")]=entries
+ paths=collections.defaultdict(lambda:collections.defaultdict(lambda:collections.defaultdict(set)))
+ imperatives=set()
+ def accept(lemma,surface,tags,d,witness):
+  if not d or not surface or not surface.isalpha():return
+  for kind,cell in feature(tags):
+   if kind=="imperative":imperatives.add(surface);continue
+   if lang=="pt-BR" and kind=="finite" and cell==("1","pl","past") and surface.endswith("ámos"):continue
+   for direction in d:paths[kind,(lemma,*cell)][surface][direction].add(witness)
+ for section in root.findall("section"):
+  if section.get("id")!="main" or section.get("type")!="standard":continue
+  for index,e in enumerate(section.findall("e"),1):
+   lemma=norm(e.get("lm","")).casefold();d=directions(e)
+   if not lemma.isalpha() or not d:continue
+   if len(e)==1:
+    a=part(e[0])
+    if a and a[1][0]==lemma:accept(lemma,a[0][0],a[1][1],d,(index,"literal",0))
+   elif len(e)==2 and e[1].tag=="par":
+    a=part(e[0]);name=e[1].get("n")
+    if not a or a[0][1] or a[1][1] or name not in pars:continue
+    for suffix,sd,rowno in pars[name]:
+     if a[1][0]+suffix[1][0]!=lemma:continue
+     accept(lemma,a[0][0]+suffix[0][0],suffix[1][1],d&sd,(index,name,rowno))
+ result={"nominal":{},"finite":{}}
+ for (kind,key),surfaces in sorted(paths.items()):
+  if len(surfaces)!=1:continue
+  surface,dirs=next(iter(surfaces.items()))
+  if set(dirs)!={"LR","RL"}:continue
+  result[kind][key]=(surface,sorted(dirs["LR"]|dirs["RL"]))
+ return result,imperatives
+
+def independently_supported_cells(observed,keys,apertium,apertium_key):
+ """An absent annotation is not a conflict; differing positive
+ annotations are. Require two independent agreeing sources."""
+ result={}
+ for cell in sorted(observed[0].keys()|observed[1].keys()):
+  left,right=(o.get(cell,set()) for o in observed)
+  if left and right and left!=right:continue
+  values=left or right
+  if len(values)!=1:continue
+  surface=next(iter(values));witnesses=tuple(k for k,o in zip(keys,observed) if o.get(cell)==values)
+  if len(witnesses)==2:result[cell]=(surface,witnesses)
+  elif cell in apertium and apertium[cell][0]==surface:result[cell]=(surface,(*witnesses,apertium_key))
+ return result
+
 def wn(path,lang):
  data=collections.defaultdict(set)
  for line in path.open(encoding="utf-8"):
@@ -800,6 +892,18 @@ def main():
    cross_dictionary_edges.setdefault((sl,lemma,pos),[]).append({"apertium_main_section_entries":sorted(ap[target]),"source_revision":"0a678afe063cc7243d2fab0495867d719d497efb","locale":"pt-BR"})
  del ap_edges
  del panlex
+ # The old Portuguese dictionary alone cannot license contemporary
+ # spelling. Require at least one independently annotated modern corpus.
+ ap_morph={};ap_commands={}
+ for l,key in (("es","apertium-es-morphology"),("pt-BR","apertium-pt-morphology")):
+  ap_morph[l],ap_commands[l]=apertium_morphological_cells(ElementTree.parse(a.cache/key).getroot(),l)
+  audit.append({"id":key+"-derived","nominal_cells":len(ap_morph[l]["nominal"]),
+      "finite_cells":len(ap_morph[l]["finite"]),"method":"literal bidirectional lemma/feature paths; modern corpus corroboration required"})
+ test_root=ElementTree.fromstring('<dictionary><pardefs><pardef n="regular"><e><p><l>s</l><r><s n="n"/><s n="f"/><s n="pl"/></r></p></e><e><p><l/><r><s n="n"/><s n="f"/><s n="sg"/></r></p></e></pardef></pardefs><section id="main" type="standard"><e lm="casa"><i>casa</i><par n="regular"/></e><e lm="forma" r="LR"><i>forma</i><par n="regular"/></e><e lm="bola" v="pt"><i>bola</i><par n="regular"/></e></section></dictionary>')
+ test_cells,_=apertium_morphological_cells(test_root,"pt-BR")
+ assert {k:v[0] for k,v in test_cells["nominal"].items()}=={("casa","noun","f","sg"):"casa",("casa","noun","f","pl"):"casas"}
+ assert independently_supported_cells([{"x":{"a"}},{}],("A","B"),{"x":("a",[])},"C")=={"x":("a",("A","C"))}
+ assert not independently_supported_cells([{"x":{"a"}},{"x":{"b"}}],("A","B"),{"x":("a",[])},"C")
  verb_frames,wordnet_license=wordnet_intransitive_frames(a.cache/"princeton-wn30")
  possible_iv=wordnet_generic_subject_frames(a.cache/"princeton-wn30")
  possible_vt=wordnet_generic_subject_frames(a.cache/"princeton-wn30",8)
@@ -1816,7 +1920,8 @@ def main():
  # Every documented source synset must belong to a known nonhuman class.
  # A full lattice covers every class. An incomplete lattice is usable
  # only where the governing verb explicitly excludes every competing class.
- contextual_classes={"artifact","food","plant","object","location"}
+ physical_context_classes={"artifact","food","plant","object","location"}
+ contextual_classes=physical_context_classes|{"act","attribute","cognition","communication","event","feeling","motive","phenomenon","process","quantity","relation","shape","state","substance","time"}
  context_cells={};context_index={}
  for lang,source_forms in (("es",nom_forms["es"]),("pt-BR",pt_nom)):
   curated={lemma.casefold() for (l,_),(lemma,pos) in specs.items() if l==lang and pos=="noun"}
@@ -1855,20 +1960,29 @@ def main():
    if known_ids[sl,lemma]:
     context_withheld[sl+"/existing_identity"]+=1;continue
    plan=contextual_plan(groups,context_index[tl])
-   scoped=plan is None
+   abstract_context=not groups.keys()<=physical_context_classes
+   scoped=plan is None or abstract_context
    bilingual=relation_index.get((sl,lemma,"n"),{})
+   if abstract_context:
+    # Abstract readings remain available only under an explicitly
+    # licensed governing frame which excludes all competing classes.
+    bilingual=corroboration(sl,lemma,"n") or {}
    if scoped:
     if frozenset().union(*groups.values()) in complete_noun_inventories[tl]:
      context_withheld[sl+"/potential_whole_lemma_transfer"]+=1;continue
     plan={}
     for semantic_class,senses in sorted(groups.items()):
      targets=context_index[tl].get((semantic_class,frozenset(senses)),set())
+     if abstract_context:
+      documented=set(bilingual.get("targets",{}))
+      if bilingual.get("target_lemma"):documented.add(bilingual["target_lemma"])
+      targets=targets&documented
      if len(targets)==1:
       target=next(iter(targets))
-      if target in bilingual.get("targets",{}):plan[semantic_class]=target
+      if abstract_context or target in bilingual.get("targets",{}):plan[semantic_class]=target
     if not plan or len(set(plan.values()))!=len(plan):
      context_withheld[sl+"/incomplete_or_ambiguous_target_coverage"]+=1;continue
-   if any(len(known_ids[tl,target])>1 for target in plan.values()):
+   if any(len(known_ids[tl,target])>1 or (abstract_context and any("_wnctx_" in i or "_wnobjctx_" in i for i in known_ids[tl,target])) for target in plan.values()):
     context_withheld[sl+"/competing_target_identity"]+=1;continue
    for semantic_class,target in sorted(plan.items()):
     senses=groups[semantic_class]
@@ -1892,7 +2006,7 @@ def main():
      competitors=sorted(groups.keys()-{semantic_class})
      scoped_context_rows.append((sl,src,semantic_class,",".join(competitors)))
      record.update(scoped_context_class=semantic_class,competing_context_classes=competitors,
-                   direct_corroboration=bilingual,
+                   direct_corroboration=bilingual,abstract_context=abstract_context,
                    curated_context="exact class-partitioned noun transfer only under an exclusive governing verb frame; UNREVIEWED")
     else:
      record.update(context_class=semantic_class,
@@ -2508,10 +2622,9 @@ def main():
   for key in keys:
    with (a.cache/key).open(encoding="utf-8") as source:forms,commands=ud_finite_feature_cells(source,l)
    observed.append(forms);imperatives[l].update(commands)
-  for cell in sorted(observed[0].keys()&observed[1].keys()):
-   values=observed[0][cell]
-   if len(values)==1 and values==observed[1][cell]:
-    ud_finite_support[l,*cell]=(next(iter(values)),keys)
+  ap_key="apertium-es-morphology" if l=="es" else "apertium-pt-morphology"
+  for cell,support in independently_supported_cells(observed,keys,ap_morph[l]["finite"],ap_key).items():
+   ud_finite_support[l,*cell]=support
  fixture="1\tleemos\tleer\tVERB\t_\tMood=Ind|Number=Plur|Person=1|Tense=Pres|VerbForm=Fin\t0\troot\t_\t_"
  assert ud_finite_feature_cells([fixture],"es")[0]=={("leer","1","pl","present"):{"leemos"}}
  assert not ud_finite_feature_cells([fixture.replace("Mood=Ind","Mood=Imp")],"es")[0]
@@ -2540,11 +2653,11 @@ def main():
    # its surface. Only genuinely missing cells qualify.
    if current_finite[l,ident,pos,p,n,t] or verb_forms[l].get((lemma,p,n,t)):continue
    if t=="subj_future" and l!="pt-BR":continue
-   if surface in imperatives[l]:continue
-   add(l,ident,pos,p,n,"-",t,surface,"UD_independent_finite_cell")
+   if surface in imperatives[l] or (any(k.startswith("apertium-") for k in keys) and surface in ap_commands[l]):continue
+   add(l,ident,pos,p,n,"-",t,surface,"Apertium_UD_corroborated_finite_cell" if any(k.startswith("apertium-") for k in keys) else "UD_independent_finite_cell")
    current_finite[l,ident,pos,p,n,t].add(surface)
    ud_finite_records.append({"language":l,"identity":ident,"lemma":lemma,"pos":pos,"person":p,
-    "number":n,"tense":t,"surface":surface,"sources":list(keys),"scope":"missing finite cell; no new lexical sense"})
+    "number":n,"tense":t,"surface":surface,"sources":list(keys),"apertium_witnesses":ap_morph[l]["finite"].get((lemma,p,n,t),(None,[]))[1] if any(k.startswith("apertium-") for k in keys) else [],"scope":"missing finite cell; no new lexical sense"})
    ud_finite_counts[l+"/"+t]+=1
  morph_stats["independent_finite_cells"]={"corroborated_cells":len(ud_finite_support),"added":dict(ud_finite_counts)}
  # The Spanish present perfect and Brazilian present ter + participle
@@ -2644,11 +2757,9 @@ def main():
   observed=[]
   for key in keys:
    with (a.cache/key).open(encoding="utf-8") as source:observed.append(ud_nominal_feature_cells(source))
-  for cell in sorted(observed[0].keys()&observed[1].keys()):
-   values=observed[0][cell]&observed[1][cell]
-   # A conflicting cell is not resolved by selecting the overlap.
-   if len(values)==1 and observed[0][cell]==observed[1][cell]:
-    ud_nominal_support[l,*cell]=(next(iter(values)),keys)
+  ap_key="apertium-es-morphology" if l=="es" else "apertium-pt-morphology"
+  for cell,support in independently_supported_cells(observed,keys,ap_morph[l]["nominal"],ap_key).items():
+   ud_nominal_support[l,*cell]=support
  assert ud_nominal_feature_cells(["1\tlibros\tlibro\tNOUN\t_\tGender=Masc|Number=Plur\t0\troot\t_\t_"])=={("libro","noun","m","pl"):{"libros"}}
  assert not ud_nominal_feature_cells(["1\tgrandes\tgrande\tADJ\t_\tGender=Masc,Fem|Number=Plur\t0\troot\t_\t_"])
  all_cells={l:collections.defaultdict(dict) for l in ("es","pt-BR")}
@@ -2694,9 +2805,10 @@ def main():
    surface,keys=support
    if all_cells[l][lemma,pos][g,n]!={surface}:continue
    if pos=="noun" and {k[0] for k in known}!={g}:continue
-   add(l,ident,pos,"-",n,g,"-",surface,"UD_independent_nominal_cell")
+   origin="Apertium_UD_corroborated_nominal_cell" if any(k.startswith("apertium-") for k in keys) else "UD_independent_nominal_cell"
+   add(l,ident,pos,"-",n,g,"-",surface,origin)
    known[g,n].add(surface)
-   ud_cell_records.append({"language":l,"sense":ident,"lemma":lemma,"pos":pos,"gender":g,"number":n,"surface":surface,"sources":list(keys),"scope":"missing cell of established lexical identity"})
+   ud_cell_records.append({"language":l,"sense":ident,"lemma":lemma,"pos":pos,"gender":g,"number":n,"surface":surface,"sources":list(keys),"apertium_witnesses":ap_morph[l]["nominal"].get((lemma,pos,g,n),(None,[]))[1] if any(k.startswith("apertium-") for k in keys) else [],"scope":"missing cell of established lexical identity"})
    ud_morph_counts[l+"/existing_cells"]+=1
  # Reopen the lexical gate for missing identities only when the
  # enriched morphology permits an exact independently documented
@@ -2721,8 +2833,8 @@ def main():
      origin=noun_origin(l,lemma,g,n,"UniMorph_attested_nominal_cell" if l=="es" else "PortiLexicon_attested_nominal_cell") if pos=="noun" else "UniMorph_attested_nominal_cell" if l=="es" else "PortiLexicon_attested_nominal_cell"
     elif l=="es" and surface in historical_nom.get((lemma,pos,g,n),set()):origin="UniMorph_historical_attested_nominal_cell"
     elif support and surface==support[0]:
-     origin="UD_independent_nominal_cell"
-     ud_cell_records.append({"language":l,"sense":ident,"lemma":lemma,"pos":pos,"gender":g,"number":n,"surface":surface,"sources":list(support[1]),"scope":"new exact-sense nominal identity"})
+     origin="Apertium_UD_corroborated_nominal_cell" if any(k.startswith("apertium-") for k in support[1]) else "UD_independent_nominal_cell"
+     ud_cell_records.append({"language":l,"sense":ident,"lemma":lemma,"pos":pos,"gender":g,"number":n,"surface":surface,"sources":list(support[1]),"apertium_witnesses":ap_morph[l]["nominal"].get((lemma,pos,g,n),(None,[]))[1] if any(k.startswith("apertium-") for k in support[1]) else [],"scope":"new exact-sense nominal identity"})
     else:continue
     add(l,ident,pos,"-",n,g,"-",surface,origin);existing_cells[l,ident,pos][g,n].add(surface)
  for sl,tl in (("es","pt-BR"),("pt-BR","es")):
@@ -3379,7 +3491,7 @@ def main():
  write("copular.tsv","".join("\t".join((l,ident,mode))+"\n" for (l,ident),mode in sorted(copular.items())))
  write("copular-evidence.json",json.dumps(copular_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  morph_stats["attested_copular_adjectives"]=dict(collections.Counter(record["source_language"] for record in copular_evidence))
- write("provenance.json",json.dumps({"sources":audit,"curated_files":{p.name:digest(p.read_bytes()) for p in sorted(HERE.glob("*.tsv"))},"sense_evidence":evidence,"withheld":rejected,"forms_by_origin":dict(provenance),"forms_by_language":dict(collections.Counter(r[0] for r in formset)),"morphology_source_counts":morph_stats,"portuguese_finite_source_differences":pt_conflicts,"semantic_noun_classes":len(class_rows),"directional_class_frames":len(class_policy),"mappings_by_direction":dict(collections.Counter(r[0] for r in kept)),"quality":"UNREVIEWED","distribution":"Experimental adaptation CC BY-SA 4.0; original UniMorph/OpenWN CC BY-SA 3.0 notices and MIT/CC BY PortiLexicon-UD notices retained. UD GSD annotation derivatives CC BY-SA 4.0; no raw sentence text redistributed. Production clearance and upstream UNITEX-PB provenance review not granted."},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("provenance.json",json.dumps({"sources":audit,"curated_files":{p.name:digest(p.read_bytes()) for p in sorted(HERE.glob("*.tsv"))},"sense_evidence":evidence,"withheld":rejected,"forms_by_origin":dict(provenance),"forms_by_language":dict(collections.Counter(r[0] for r in formset)),"morphology_source_counts":morph_stats,"portuguese_finite_source_differences":pt_conflicts,"semantic_noun_classes":len(class_rows),"directional_class_frames":len(class_policy),"mappings_by_direction":dict(collections.Counter(r[0] for r in kept)),"quality":"UNREVIEWED","distribution":"Mixed-source experimental data; original Apertium GPL and UniMorph/OpenWN CC BY-SA 3.0 notices and MIT/CC BY PortiLexicon-UD notices retained. UD GSD annotation derivatives CC BY-SA 4.0; no raw sentence text redistributed. Production clearance and upstream UNITEX-PB provenance review not granted."},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  for s in audit:
   if "license" in s["id"] or "citation" in s["id"]:shutil.copyfile(a.cache/s["id"],a.out/(s["id"]+".txt"))
  write("ATTRIBUTION.txt","UniMorph Spanish: English Wiktionary contributors; UniMorph Portuguese: source described by upstream as Wikipedia. UniMorph data CC BY-SA 3.0.\nMCR 3.0 Spanish WordNet CC BY 3.0; OpenWN-PT CC BY-SA 3.0; Princeton WordNet 3.0 attribution/license obligations remain applicable to concept IDs. See copied upstream notices, citation files, provenance.json and https://wordnet.princeton.edu/license-and-commercial-use ; https://creativecommons.org/licenses/by-sa/3.0/ ; https://creativecommons.org/licenses/by/3.0/ .\nPortiLexicon-UD: Lopes, Duran, Fernandes and Pardo (LREC 2022), https://aclanthology.org/2022.lrec-1.715/ ; repository MIT notice and authors\x27 resource page https://sites.google.com/icmc.usp.br/poetisa/resources-and-tools (CC BY for data); based partly on UNITEX-PB, upstream production redistribution review remains outstanding. No upstream scripts or taggers executed.\nCompiled modifications: filtered morphology, Brazilian finite cells from pinned PortiLexicon-UD VERB/AUX with all UniMorph discrepancies audited, missing-cell supplement from pinned historical UniMorph Spanish, explicit regular tuteo policy, original regular finite -ir paradigm supplement for escribir, curated context/lexical mappings and BR feature policy. No upstream executable or probabilistic model imported. Not cleared for production distribution.\nUD Spanish-GSD and Portuguese-GSD: Universal Dependencies contributors, pinned revisions and citation READMEs in provenance.json; annotations CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Extracted lemma-level positive grammatical relations, no underlying sentence texts or frequency weights. Upstream README identifies some automatically generated annotations; not independent linguistic gold. Combined research adaptation CC BY-SA 4.0; original notices retained.\n")
@@ -3387,12 +3499,14 @@ def main():
   attribution.write("UD Spanish-AnCora: Taulé, Martí and Recasens (LREC 2008), University of Barcelona; pinned CC BY 4.0 LICENSE and original README copied. UD Portuguese-Porttinari: Duran, Lopes, Nunes and Pardo (STIL 2023), Pardo et al. (STIL 2021), pinned CC BY 4.0 LICENSE and README copied. Only positive lemma-level annotation relations extracted from training folds; no news sentence text redistributed. See https://universaldependencies.org/treebanks/es_ancora/ and https://universaldependencies.org/treebanks/pt_porttinari/ . Production text-rights and resource clearance are not claimed.\n")
  with (a.out/"ATTRIBUTION.txt").open("a",encoding="utf-8") as attribution:
   attribution.write("PanLex (2019-10-01 snapshot), Kamholz, Pool and Colowick (LREC 2014), ACoLi TIAD conversion, https://panlex.org/ and https://github.com/acoli-repo/acoli-dicts ; CC0-1.0. Pinned source archive, URI witnesses, original license and citation retained. Only exact WordNet-sense corroboration; no raw corpus or translation runtime.\n")
+ with (a.out/"ATTRIBUTION.txt").open("a",encoding="utf-8") as attribution:
+  attribution.write("Apertium Spanish-Portuguese bilingual and monolingual dictionaries: pinned revision 0a678afe063cc7243d2fab0495867d719d497efb. Original GPL COPYING retained as apertium-license.txt. Literal lexical and morphological extraction only; independent modern corpus and sense checks required. No upstream runtime or probabilistic models executed. Mixed-source research data; production redistribution and license compatibility review pending.\n")
  if a.direct_lexicon:
   with (a.out/"ATTRIBUTION.txt").open("a",encoding="utf-8") as attribution:attribution.write("DBnary: Gilles Serasset, Wiktionary contributors, fixed 20250801 dataset, https://doi.org/10.5281/zenodo.17686806. Zenodo CC BY 4.0 metadata; upstream Wiktionary CC BY-SA attribution and share-alike retained. Only core direct lexical translations, no inferred enhancement data. Build-time RDF extraction; no runtime dependency.\n")
  assert len(kept)>=20 and sum(provenance.values())>500, (len(kept),provenance)
  files={p.name:digest(p.read_bytes()) for p in sorted(a.out.iterdir()) if p.is_file() and p.name not in {"manifest.tsv","SHA256SUMS"}}
  content_id=digest(json.dumps(files,sort_keys=True).encode())[:20]
- manifest={"format":"2","resource_id":"iberian-research-"+content_id,"scope":"research-linguistic-data","languages":"es,pt-BR","algorithm":"explicit-unweighted-forms-v2","provenance":"provenance.json","license":"CC-BY-SA-4.0 adaptation; upstream terms in ATTRIBUTION.txt","forms_count":str(len(formset)),"es_mapping_count":str(sum(r[0]=="es" for r in kept)),"pt_mapping_count":str(sum(r[0]=="pt-BR" for r in kept))}
+ manifest={"format":"2","resource_id":"iberian-research-"+content_id,"scope":"research-linguistic-data","languages":"es,pt-BR","algorithm":"explicit-unweighted-forms-v2","provenance":"provenance.json","license":"Mixed-source experimental data; upstream GPL and CC terms in ATTRIBUTION.txt; redistribution review pending","forms_count":str(len(formset)),"es_mapping_count":str(sum(r[0]=="es" for r in kept)),"pt_mapping_count":str(sum(r[0]=="pt-BR" for r in kept))}
  write("manifest.tsv","".join(k+"\t"+v+"\n" for k,v in sorted(manifest.items())))
  files["manifest.tsv"]=digest((a.out/"manifest.tsv").read_bytes())
  write("SHA256SUMS","".join(v+"  "+k+"\n" for k,v in sorted(files.items())))

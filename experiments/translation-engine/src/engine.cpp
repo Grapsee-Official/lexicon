@@ -443,7 +443,7 @@ struct Engine::Impl {
     });
    }
    if(std::filesystem::exists(root/"scoped-noun-senses.tsv")){
-    static const std::set<std::string> scoped_classes={"artifact","food","plant","object","location"};
+    static const std::set<std::string> scoped_classes={"artifact","food","plant","object","location","act","attribute","cognition","communication","event","feeling","motive","phenomenon","process","quantity","relation","shape","state","substance","time"};
     read_rows(root/"scoped-noun-senses.tsv",[&](const auto& r){
      if(r.size()!=4||!scoped_classes.count(r[2]))throw std::runtime_error("invalid_scoped_noun_row");
      auto key=std::make_pair(language(r[0]),r[1]);

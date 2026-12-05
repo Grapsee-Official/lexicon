@@ -1261,6 +1261,27 @@ if provenance.exists():
   cases.append((sl,tl,src,None));context_cases.add((sl,src))
   counts[sl]=counts.get(sl,0)+1
  print("CONTEXTUAL_LATTICE_REGRESSION_GROUPS",len(groups),counts)
+if provenance.exists():
+ records=[r for r in data.get("sense_evidence",[]) if r.get("abstract_context") and "scoped_context_class" in r]
+ # A source noun may have other unrestricted identities; check only
+ # those whose actual singular surface has no independent unscoped reading.
+ source_ids={}
+ for line in (a.pack/"forms.tsv").read_text(encoding="utf-8").splitlines():
+  l,i,p,person,n,g,tense,surface=line.split("\t")
+  if p=="noun" and n=="sg":source_ids.setdefault((l,surface),set()).add(i)
+ scoped_ids={(r["source_language"],r["source_id"]) for r in records}
+ counts={}
+ for record in records:
+  sl=record["source_language"];tl="pt-BR" if sl=="es" else "es"
+  if counts.get(sl,0)>=8:continue
+  cell=noun_forms.get((sl,record["source_id"]))
+  if not cell:continue
+  surface,g=cell
+  if not all((sl,i) in scoped_ids for i in source_ids.get((sl,surface),set())):continue
+  article=("una" if g=="f" else "un") if sl=="es" else ("uma" if g=="f" else "um")
+  cases.append((sl,tl,("Hay" if sl=="es" else "Há")+" "+article+" "+surface+".",None))
+  counts[sl]=counts.get(sl,0)+1
+ print("ABSTRACT_SCOPED_NOMINAL_REGRESSION_RECORDS",len(records),counts)
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]
