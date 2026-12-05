@@ -223,6 +223,23 @@ def ud_intransitive_annotations(lines):
  collect(sentence)
  return result
 
+def ud_nominal_feature_cells(lines):
+ """Collect literal NOUN/ADJ feature cells, not inferred paradigms."""
+ result=collections.defaultdict(set)
+ for line in lines:
+  if not line.strip() or line.startswith("#"):continue
+  row=line.rstrip("\r\n").split("\t")
+  if len(row)!=10 or not row[0].isdigit() or row[3] not in {"NOUN","ADJ"}:continue
+  surface,lemma=(norm(x).casefold() for x in row[1:3])
+  if not surface.isalpha() or not lemma.isalpha():continue
+  features=dict(x.split("=",1) for x in row[5].split("|") if "=" in x)
+  gender={"Masc":"m","Fem":"f"}.get(features.get("Gender"))
+  number={"Sing":"sg","Plur":"pl"}.get(features.get("Number"))
+  if not gender or not number:continue
+  if features.get("Degree") not in {None,"Pos"} or features.get("VerbForm"):continue
+  result[lemma,"noun" if row[3]=="NOUN" else "adj",gender,number].add(surface)
+ return result
+
 def ud_nominal_subject_annotations(lines):
  """Positive finite subject/valency witnesses, with no sentence text retained."""
  result=collections.defaultdict(set);nodes={}
@@ -2361,6 +2378,133 @@ def main():
   proper_people.append({"name":name,"source_ids":{"es":es_id,"pt-BR":pt_id},
                         "sources":{"es":["ud-es-ancora-train"],"pt-BR":sorted(pt_name_sources[name])}})
  morph_stats["corroborated_proper_person_names"]=len(proper_people)
+ # Independent nominal morphology supplement. The base dictionaries
+ # often omit a feature cell or an entire lemma. Require the same
+ # surface and grammatical annotation in both independent training
+ # corpora for the language; do not infer a plural, adjective gender,
+ # or lemma from a neighboring frozen sentence.
+ ud_nominal_support={}
+ for l,keys in (("es",("ud-es-train","ud-es-ancora-train")),("pt-BR",("ud-pt-train","ud-pt-porttinari-train"))):
+  observed=[]
+  for key in keys:
+   with (a.cache/key).open(encoding="utf-8") as source:observed.append(ud_nominal_feature_cells(source))
+  for cell in sorted(observed[0].keys()&observed[1].keys()):
+   values=observed[0][cell]&observed[1][cell]
+   # A conflicting cell is not resolved by selecting the overlap.
+   if len(values)==1 and observed[0][cell]==observed[1][cell]:
+    ud_nominal_support[l,*cell]=(next(iter(values)),keys)
+ assert ud_nominal_feature_cells(["1\tlibros\tlibro\tNOUN\t_\tGender=Masc|Number=Plur\t0\troot\t_\t_"])=={("libro","noun","m","pl"):{"libros"}}
+ assert not ud_nominal_feature_cells(["1\tgrandes\tgrande\tADJ\t_\tGender=Masc,Fem|Number=Plur\t0\troot\t_\t_"])
+ all_cells={l:collections.defaultdict(dict) for l in ("es","pt-BR")}
+ for l,source in (("es",nom_forms["es"]),("pt-BR",pt_nom)):
+  for (lemma,pos,g,n),values in source.items():
+   if lemma.isalpha() and pos in ("noun","adj"):all_cells[l][lemma,pos][g,n]=set(values)
+  if l=="es":
+   for (lemma,pos,g,n),values in historical_nom.items():
+    if lemma.isalpha() and pos in ("noun","adj") and not all_cells[l][lemma,pos].get((g,n)):
+     all_cells[l][lemma,pos][g,n]=set(values)
+ for (l,lemma,pos,g,n),(surface,keys) in sorted(ud_nominal_support.items()):
+  cells=all_cells[l][lemma,pos]
+  if not cells.get((g,n)):cells[g,n]={surface}
+ def safe_nominal_inventory(l,lemma,pos):
+  ss=frozenset(wn_data[l].get((lemma,"n" if pos=="noun" else "a"),set()))
+  if not ss:return None
+  if pos=="noun" and (not {lexfiles.get(s) for s in ss}<=safe_noun_files or
+    len({g for g,n in all_cells[l][lemma,pos]})!=1):return None
+  citation={s for (g,n),v in all_cells[l][lemma,pos].items() if n=="sg" and (pos=="noun" or g=="m") for s in v}
+  if citation and lemma not in citation:return None
+  return ss
+ existing_cells=collections.defaultdict(lambda:collections.defaultdict(set))
+ for l,ident,pos,person,n,g,tense,surface in formset:
+  if pos in ("noun","adj"):existing_cells[l,ident,pos][g,n].add(surface)
+ identities=collections.defaultdict(set);identity_lemmas=collections.defaultdict(set)
+ mapping_by_id={(r[0],r[1]):r for r in kept}
+ for ev in evidence:
+  row=mapping_by_id.get((ev["source_language"],ev["source_id"]))
+  if not row or row[4] not in ("noun","adj") or "source_lemma" not in ev:continue
+  for l,ident,lemma,pos in ((row[0],row[1],ev["source_lemma"],row[4]),(row[2],row[3],ev["target_lemma"],row[5])):
+   identities[l,lemma,pos].add(ident);identity_lemmas[l,ident,pos].add(lemma)
+ ud_cell_records=[];ud_new_records=[];ud_morph_counts=collections.Counter()
+ # Fill only missing cells for established nonhuman, unscoped identities.
+ for (l,lemma,pos),ids in sorted(identities.items()):
+  if len(ids)!=1 or (l,lemma,pos) in curated_nom:continue
+  ident=next(iter(ids))
+  if len(identity_lemmas[l,ident,pos])!=1 or "_wnctx_" in ident or "_wnobjctx_" in ident:continue
+  if not safe_nominal_inventory(l,lemma,pos):continue
+  known=existing_cells[l,ident,pos]
+  for g,n in sorted(all_cells[l][lemma,pos]):
+   support=ud_nominal_support.get((l,lemma,pos,g,n))
+   if not support or known.get((g,n)):continue
+   surface,keys=support
+   if all_cells[l][lemma,pos][g,n]!={surface}:continue
+   if pos=="noun" and {k[0] for k in known}!={g}:continue
+   add(l,ident,pos,"-",n,g,"-",surface,"UD_independent_nominal_cell")
+   known[g,n].add(surface)
+   ud_cell_records.append({"language":l,"sense":ident,"lemma":lemma,"pos":pos,"gender":g,"number":n,"surface":surface,"sources":list(keys),"scope":"missing cell of established lexical identity"})
+   ud_morph_counts[l+"/existing_cells"]+=1
+ # Reopen the lexical gate for missing identities only when the
+ # enriched morphology permits an exact independently documented
+ # sense-equivalent target. Reuse an existing identity where possible.
+ enriched={};enriched_index={}
+ for l in all_cells:
+  enriched[l]={};enriched_index[l]=collections.defaultdict(set)
+  for (lemma,pos),cells in sorted(all_cells[l].items()):
+   if (l,lemma,pos) in curated_nom:continue
+   ss=safe_nominal_inventory(l,lemma,pos)
+   if not ss:continue
+   enriched[l][lemma,pos]=ss
+   enriched_index[l][pos,ss].add(lemma)
+ def new_nominal_id(l,lemma,pos,ss):
+  return ("es_" if l=="es" else "pt_")+"wnudcell_"+digest((pos+"|"+lemma+"|"+"|".join(sorted(ss))).encode())[:20]
+ def emit_enriched(l,ident,lemma,pos,cells):
+  for (g,n),values in sorted(cells.items()):
+   for surface in sorted(values):
+    support=ud_nominal_support.get((l,lemma,pos,g,n))
+    ordinary=nom_forms["es"] if l=="es" else pt_nom
+    if surface in ordinary.get((lemma,pos,g,n),set()):
+     origin=noun_origin(l,lemma,g,n,"UniMorph_attested_nominal_cell" if l=="es" else "PortiLexicon_attested_nominal_cell") if pos=="noun" else "UniMorph_attested_nominal_cell" if l=="es" else "PortiLexicon_attested_nominal_cell"
+    elif l=="es" and surface in historical_nom.get((lemma,pos,g,n),set()):origin="UniMorph_historical_attested_nominal_cell"
+    elif support and surface==support[0]:
+     origin="UD_independent_nominal_cell"
+     ud_cell_records.append({"language":l,"sense":ident,"lemma":lemma,"pos":pos,"gender":g,"number":n,"surface":surface,"sources":list(support[1]),"scope":"new exact-sense nominal identity"})
+    else:continue
+    add(l,ident,pos,"-",n,g,"-",surface,origin);existing_cells[l,ident,pos][g,n].add(surface)
+ for sl,tl in (("es","pt-BR"),("pt-BR","es")):
+  for (lemma,pos),ss in sorted(enriched[sl].items()):
+   sk=(sl,lemma,pos)
+   source_ids=identities.get(sk,set())
+   if len(source_ids)>1 or any((sl,i) in mapping_by_id or "_wnctx_" in i or "_wnobjctx_" in i for i in source_ids):continue
+   source=existing_cells[sl,next(iter(source_ids)),pos] if source_ids else all_cells[sl][lemma,pos]
+   targets={}
+   for target in sorted(enriched_index[tl].get((pos,ss),set())):
+    tk=(tl,target,pos);target_ids=identities.get(tk,set())
+    if len(target_ids)>1 or any("_wnctx_" in i or "_wnobjctx_" in i for i in target_ids):continue
+    tc=existing_cells[tl,next(iter(target_ids)),pos] if target_ids else all_cells[tl][target,pos]
+    if not nominal_cell_compatibility(source,tc,pos):continue
+    # This pass is specifically a new attestation pathway. Existing
+    # unchanged morphology is left to the prior lexical selectors.
+    def supplemented(l,lex,p,paradigm):
+     ordinary=nom_forms["es"] if l=="es" else pt_nom
+     return any((l,lex,p,g,n) in ud_nominal_support and
+       not ordinary.get((lex,p,g,n)) and (l!="es" or not historical_nom.get((lex,p,g,n))) for g,n in paradigm)
+    if not (supplemented(sl,lemma,pos,source) or supplemented(tl,target,pos,tc)):continue
+    targets[target]=(target_ids,tc)
+   target,corroborated=corroborated_target(sorted(targets),corroboration(sl,lemma,"n" if pos=="noun" else "a"))
+   if target is None:continue
+   target_ids,tc=targets[target]
+   src=next(iter(source_ids)) if source_ids else new_nominal_id(sl,lemma,pos,ss)
+   tgt=next(iter(target_ids)) if target_ids else new_nominal_id(tl,target,pos,ss)
+   if not source_ids:emit_enriched(sl,src,lemma,pos,source)
+   if not target_ids:emit_enriched(tl,tgt,target,pos,tc)
+   if not nominal_cell_compatibility(existing_cells[sl,src,pos],existing_cells[tl,tgt,pos],pos):continue
+   row=(sl,src,tl,tgt,pos,pos,"-");kept.append(row);mapping_by_id[sl,src]=row
+   identities[sk].add(src);identities[tl,target,pos].add(tgt)
+   record={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lemma,"target_lemma":target,
+      "shared_synsets":sorted(ss),"target_documented_synsets":sorted(ss),
+      "curated_context":"exact complete lexical senses with corroborated UD nominal feature supplement; UNREVIEWED"}
+   if corroborated:record["direct_corroboration"]=corroboration(sl,lemma,"n" if pos=="noun" else "a")
+   evidence.append(record);ud_new_records.append(record);ud_morph_counts[sl+"/"+pos]+=1
+ morph_stats["independent_ud_nominal_morphology"]={"attested_cells":len(ud_nominal_support),"admitted":dict(ud_morph_counts)}
  # Admit a semantic class only for a unique shared noun synset. A
  # missing class or conflicting transfer never permits an arbitrary object.
  class_rows=set()
@@ -2371,7 +2515,7 @@ def main():
    class_rows.add((l,src,noun_classes[syn[0]]))
   elif ev.get("exact_abstract_class") and (l,src) in noun_map_keys:
    class_rows.add((l,src,ev["exact_abstract_class"]))
-  elif ("_wnp_" in src or "_wnctx_" in src or "_wncell_" in src or "_wnalias_" in src) and len(syn)>1 and (l,src) in noun_map_keys:
+  elif ("_wnp_" in src or "_wnctx_" in src or "_wncell_" in src or "_wnalias_" in src or "_wnudcell_" in src) and len(syn)>1 and (l,src) in noun_map_keys:
    classes={noun_classes.get(x) for x in syn}
    # Abstract sense-cover nouns have no physical argument class.
    # Preserve that missing class rather than widening a frame.
@@ -2520,6 +2664,7 @@ def main():
  write("scoped-object-evidence.json",json.dumps(sorted(exact_object_evidence,key=lambda ev:ev["row"]),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("lexical-alias-evidence.json",json.dumps(sorted(alias_records,key=lambda ev:(ev["source_language"],ev["source_id"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("animal-kind-evidence.json",json.dumps(sorted(animal_records,key=lambda ev:(ev["source_language"],ev["source_id"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("ud-nominal-cell-evidence.json",json.dumps({"cells":ud_cell_records,"mappings":ud_new_records},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("argument-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_policy)))
  common_gender=[]
  for sl,src,tl,tgt,sp,tp,_ in kept:

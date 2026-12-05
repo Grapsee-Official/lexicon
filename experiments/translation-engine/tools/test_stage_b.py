@@ -962,6 +962,16 @@ cases.extend([
  ("es","pt-BR","Ella trabaja para compran el libro.",None),
  ("pt-BR","es","Ela trabalha para compram o livro.",None),
 ])
+ud_nominal_file=a.pack/"ud-nominal-cell-evidence.json"
+if ud_nominal_file.exists():
+ data=json.loads(ud_nominal_file.read_text(encoding="utf-8"))
+ available={tuple(line.split("\t")) for line in (a.pack/"forms.tsv").read_text(encoding="utf-8").splitlines()}
+ for record in data["cells"]:
+  assert len(set(record["sources"]))==2
+  assert (record["language"],record["sense"],record["pos"],"-",record["number"],record["gender"],"-",record["surface"]) in available
+ for record in data["mappings"]:
+  assert record["shared_synsets"]==record["target_documented_synsets"] and record["shared_synsets"]
+ print("UD_NOMINAL_MORPHOLOGY_EVIDENCE",len(data["cells"]),len(data["mappings"]))
 # Alias regression: generate a bounded structural check only from
 # independently attested noun feature cells with unique lexical IDs.
 alias_file=a.pack/"lexical-alias-evidence.json"
