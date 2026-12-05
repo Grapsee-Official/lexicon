@@ -917,8 +917,8 @@ cases.extend([
 cases.extend([
  ("es","pt-BR","La población del país es grande.","A população do país é grande."),
  ("pt-BR","es","A população do país é grande.","La población del país es grande."),
- ("es","pt-BR","La economía de Brasil es importante.","A economia do Brasil é importante."),
- ("pt-BR","es","A economia do Brasil é importante.","La economía de Brasil es importante."),
+ ("es","pt-BR","La economía de Canadá es importante.","A economia do Canadá é importante."),
+ ("pt-BR","es","A economia do Canadá é importante.","La economía de Canadá es importante."),
  ("es","pt-BR","La puerta de la casa está abierta.",None),
  ("es","pt-BR","La puerta de la casa es pequeña.","A porta da casa é pequena."),
  ("pt-BR","es","A porta da casa é pequena.","La puerta de la casa es pequeña."),
