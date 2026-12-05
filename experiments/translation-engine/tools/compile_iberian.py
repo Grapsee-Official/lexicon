@@ -311,6 +311,59 @@ def wordnet_physical_transitive_frames(path):
   if frames and all(num==8 and word==0 for num,word in frames):
    result[a[0]+"-v"]=(lex,("food",) if lex==34 else ("artifact","object"))
  return result
+def wordnet_immediate_hypernyms(path):
+ """Pinned WordNet noun taxonomy: literal synset-level @ links only."""
+ parents=collections.defaultdict(set);children=collections.defaultdict(set)
+ with zipfile.ZipFile(path) as z:
+  for line in z.read("wordnet/data.noun").decode("ascii").splitlines():
+   if not line or not line[0].isdigit():continue
+   a=line.split("|",1)[0].split();i=4+2*int(a[3],16);count=int(a[i]);i+=1
+   for j in range(count):
+    symbol,offset,pos,scope=a[i+4*j:i+4*j+4]
+    if symbol=="@" and pos=="n" and scope=="0000":
+     child,parent=a[0]+"-n",offset+"-n"
+     parents[child].add(parent);children[parent].add(child)
+ return parents,children
+
+def witnessed_argument_slots(source,target,noun_edges,parents,children):
+ """Join explicit grammatical role evidence, not whole sentences.
+
+ Each role witness has a complete noun inventory. Exact matching is
+ preferred. A narrow taxonomy family is productive only with two
+ distinct monosemous descendants independently witnessed on BOTH sides.
+ Require the candidate noun itself (or its exact sense set) to be
+ observed on at least one side. Never generalize from a broad domain,
+ partial sense overlap, frequency, or a single ambiguous witness.
+ """
+ def families(witnesses):
+  result=collections.defaultdict(set)
+  for senses in witnesses:
+   if len(senses)!=1:continue
+   syn=next(iter(senses))
+   for parent in parents.get(syn,set()):
+    # Restrict to specific immediate families; generic taxonomic
+    # nodes with many children are not semantic selection evidence.
+    if 2<=len(children.get(parent,set()))<=32:result[parent].add(syn)
+  return {k:v for k,v in result.items() if len(v)>=2}
+ left,right=families(source),families(target)
+ result=[]
+ for ss,ns,nt in noun_edges:
+  if not ss or ss not in source and ss not in target:continue
+  if ss in source and ss in target:
+   result.append({"source_id":ns,"target_id":nt,"shared_synsets":sorted(ss),
+      "source_witnesses":source[ss],"target_witnesses":target[ss],"license":"exact_bilingual_role"})
+   continue
+  if len(ss)!=1:continue
+  syn=next(iter(ss));shared=sorted(parents.get(syn,set())&left.keys()&right.keys())
+  if not shared:continue
+  result.append({"source_id":ns,"target_id":nt,"shared_synsets":[syn],
+     "license":"productive_immediate_hypernym_role",
+     "families":[{"hypernym":p,
+       "source":[{"synset":s,"witnesses":source[frozenset({s})]} for s in sorted(left[p])],
+       "target":[{"synset":s,"witnesses":target[frozenset({s})]} for s in sorted(right[p])]} for p in shared],
+     "source_witnesses":source.get(ss,[]),"target_witnesses":target.get(ss,[])})
+ return result
+
 def wordnet_noun_classes(path):
  # Princeton WordNet 3.0 lexicographer file numbers (noun.*).
  # Broad semantic classes constrain, rather than invent, a lexical mapping.
@@ -3320,6 +3373,156 @@ def main():
       "quality":"UNREVIEWED","scope":"postverbal affirmative finite event adjunct"})
    adv_counts[sl]+=1
  morph_stats["independent_postverbal_adverb_frames"]=dict(adv_counts)
+ # Directional dependency-frame graph. Join lexical and grammatical
+ # evidence AFTER all nominal resources have been compiled; earlier
+ # passes required the same literal argument lemma in both languages
+ # and yielded an empty subject-frame inventory. Keep the pre-existing
+ # mappings, and use complete documented lexical transfer with
+ # independently witnessed source/target argument roles. The narrower
+ # semantic family mechanism does not invent noun or verb translations.
+ role_parents,role_children=wordnet_immediate_hypernyms(a.cache/"princeton-wn30")
+ fixture_p={"a":{"h"},"b":{"h"},"c":{"h"}}
+ fixture_c={"h":{"a","b","c"}}
+ fixture_s={frozenset({"a"}):[{"lemma":"A"}],frozenset({"b"}):[{"lemma":"B"}]}
+ fixture_t={frozenset({"b"}):[{"lemma":"B"}],frozenset({"c"}):[{"lemma":"C"}]}
+ fixture_edges=[(frozenset({"a"}),"sa","ta"),(frozenset({"b"}),"sb","tb"),(frozenset({"a","b"}),"sx","tx")]
+ fixture_slots=witnessed_argument_slots(fixture_s,fixture_t,fixture_edges,fixture_p,fixture_c)
+ assert [r["license"] for r in fixture_slots]==["productive_immediate_hypernym_role","exact_bilingual_role"]
+ assert not witnessed_argument_slots({frozenset({"a"}):[]},fixture_t,fixture_edges[:1],fixture_p,fixture_c)
+ role_rows={(r[0],r[1]):r for r in kept}
+ role_records={(ev["source_language"],ev["source_id"]):ev for ev in evidence if "source_lemma" in ev and "target_lemma" in ev}
+ role_edges={l:collections.defaultdict(list) for l in ("es","pt-BR")}
+ role_noun_identities=collections.defaultdict(set)
+ role_safe={"artifact","food","plant","object","location","act","attribute","cognition","communication","event","feeling","motive","phenomenon","process","quantity","relation","shape","state","substance","time","person"}
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  if sp!=tp or sp!="noun" or any(k in i for i in (src,tgt) for k in ("_wnctx_","_wnobjctx_","_wnanimal_")):continue
+  ev=role_records.get((sl,src))
+  if not ev:continue
+  lex,other=ev["source_lemma"].casefold(),ev["target_lemma"].casefold()
+  ss=frozenset(wn_data[sl].get((lex,"n"),set()));ts=frozenset(wn_data[tl].get((other,"n"),set()))
+  if not ss or ss!=ts or not {noun_classes.get(x) for x in ss}<=role_safe:continue
+  # The actual runtime identity must represent the full inventory,
+  # not a curated narrower meaning or a previously scoped reading.
+  if set(ev.get("shared_synsets",[]))!=ss:continue
+  if "person" in {noun_classes.get(x) for x in ss} and (sl,src) not in specs and not any(r[:2]==(sl,src) for r in human_role_rows):continue
+  role_noun_identities[sl,lex].add((ss,src,tgt))
+ for (l,lex),edges in sorted(role_noun_identities.items()):
+  if len(edges)!=1:continue
+  ss,src,tgt=next(iter(edges));role_edges[l][ss].append((src,tgt))
+ def role_witnesses(lang,verb,kind,pos):
+  out=collections.defaultdict(list)
+  nouns=ud_objects[lang][verb] if kind=="obj" else ud_subjects[lang][verb,pos]
+  for lex in sorted(nouns):
+   ss=frozenset(wn_data[lang].get((lex,"n"),set()))
+   if not ss or not {noun_classes.get(x) for x in ss}<=role_safe:continue
+   sources=ud_object_sources[lang,verb,lex] if kind=="obj" else ud_subject_sources[lang,verb,pos,lex]
+   if sources:out[ss].append({"lemma":lex,"sources":sorted(sources)})
+  return out
+ def graph_slots(sl,tl,verb,target,kind,pos):
+  source=role_witnesses(sl,verb,kind,pos);destination=role_witnesses(tl,target,kind,pos)
+  edges=[(ss,ns,nt) for ss in sorted(source.keys()|destination.keys(),key=lambda x:tuple(sorted(x))) for ns,nt in sorted(set(role_edges[sl].get(ss,[])))]
+  return witnessed_argument_slots(source,destination,edges,role_parents,role_children)
+ def admissible_roles(sl,tl,lex,other,sp):
+  ss=wn_data[sl].get((lex,"v"),set());ts=wn_data[tl].get((other,"v"),set())
+  # The source meaning inventory must be preserved. Source and target
+  # sense differences may be asymmetric only with an independently
+  # extracted complete directional dictionary record.
+  direct=direct_index.get((sl,lex,"v"))
+  complete=direct and direct.get("target_lemma")==other and direct.get("source_senses") and (sl,lex,"v") in cross_dictionary_edges
+  generic=possible_iv if sp=="vi" else possible_vt
+  if not ss or not ss<=ts or not ss<=generic or not ts<=generic:return False
+  return ss==ts or bool(complete)
+ role_graph=[];role_graph_counts=collections.Counter();role_subject_rows=set()
+ # Expand grammatical slots of already certified unscoped automatic
+ # predicates without replacing their source/target lexical identities.
+ changed_rows=[]
+ for row in kept:
+  sl,src,tl,tgt,sp,tp,objects=row
+  ev=role_records.get((sl,src))
+  if sp==tp and sp in {"vi","vt"} and src[3:].startswith(("framev_","framet_")) and "udctx_" not in src and ev:
+   lex,other=ev["source_lemma"],ev["target_lemma"]
+   if admissible_roles(sl,tl,lex,other,sp):
+    for q in graph_slots(sl,tl,lex,other,"subj",sp):
+     entry=(sl,src,q["source_id"],tgt,q["target_id"])
+     role_subject_rows.add(entry);role_graph.append({"row":list(entry),"role":"subj","source_verb":lex,"target_verb":other,**q})
+    if sp=="vt":
+     prior=set(objects.split(",")) if objects!="-" else set()
+     slots=[q for q in graph_slots(sl,tl,lex,other,"obj",sp) if q["source_id"][3:] not in prior and
+       all(noun_classes.get(s)!="person" for s in q["shared_synsets"])]
+     if slots:
+      row=(sl,src,tl,tgt,sp,tp,",".join(sorted(prior|{q["source_id"][3:] for q in slots})))
+      for q in slots:role_graph.append({"row":[sl,src,q["source_id"],tgt,q["target_id"]],"role":"obj","source_verb":lex,"target_verb":other,**q})
+      role_graph_counts[sl+"/existing_object_slots"]+=len(slots)
+  changed_rows.append(row)
+ kept=changed_rows
+ # Recover missing directional predicate identities. Do not require
+ # entire present-tense paradigms before a witnessed finite cell is
+ # usable. Only explicit shared cells are admitted, with no generation
+ # of unobserved endings. The complete direct bilingual source sense
+ # record and independent role graph jointly license transfer.
+ role_forms={l:collections.defaultdict(dict) for l in ("es","pt-BR")}
+ for l in role_forms:
+  for (lex,p,n,t),values in verb_forms[l].items():
+   if len(values)==1 and t in {"present","past","imperfect","future","conditional"}:
+    role_forms[l][lex][p,n,t]=values
+ occupied_roles=collections.defaultdict(set)
+ for (l,ident),(lex,pos) in specs.items():
+  if pos.startswith("v"):occupied_roles[l].add(lex.casefold())
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  ev=role_records.get((sl,src))
+  if ev and sp.startswith("v"):
+   occupied_roles[sl].add(ev["source_lemma"].casefold());occupied_roles[tl].add(ev["target_lemma"].casefold())
+ role_candidates={}
+ for (sl,lex,short),direct in sorted(direct_index.items()):
+  if short!="v" or not direct.get("source_senses") or (sl,lex,short) not in cross_dictionary_edges:continue
+  tl=direct["target_language"];other=direct["target_lemma"]
+  if lex in occupied_roles[sl] or other in occupied_roles[tl]:continue
+  forms=role_forms[sl].get(lex,{});target_forms=role_forms[tl].get(other,{})
+  common=sorted(forms.keys()&target_forms.keys())
+  if not any(k[:2]==("3","sg") or k[:2]==("3","pl") for k in common):continue
+  for pos in ("vi","vt"):
+   if not admissible_roles(sl,tl,lex,other,pos):continue
+   subjects=graph_slots(sl,tl,lex,other,"subj",pos)
+   if not subjects:continue
+   objects=[q for q in graph_slots(sl,tl,lex,other,"obj",pos) if all(noun_classes.get(s)!="person" for s in q["shared_synsets"])] if pos=="vt" else []
+   if pos=="vt" and not objects:continue
+   role_candidates[sl,lex,pos]=(tl,other,common,subjects,objects,direct)
+ # If the same target lemma would acquire competing identities in
+ # either direction, withhold both. Reuse an identity for the exact
+ # same bilingual pair, but never infer a reverse mapping.
+ incoming_roles=collections.defaultdict(set)
+ for (sl,lex,pos),(tl,other,*_) in role_candidates.items():incoming_roles[tl,other,pos].add(lex)
+ for (sl,lex,pos),(tl,other,common,subjects,objects,direct) in sorted(role_candidates.items()):
+  if len(incoming_roles[tl,other,pos])!=1 or ((tl,other,pos) in role_candidates and role_candidates[tl,other,pos][1]!=lex):
+   role_graph_counts[sl+"/competing_predicate_identity"]+=1;continue
+  pair=(lex,other) if sl=="es" else (other,lex)
+  def graph_id(l):
+   return ("es_" if l=="es" else "pt_")+("framev_" if pos=="vi" else "framet_")+"rolegraph_"+digest("|".join(pair).encode())[:20]
+  src,tgt=graph_id(sl),graph_id(tl)
+  # Preserve all independently attested finite readings, including
+  # homographs. The parser, not a first-match heuristic, disambiguates.
+  for lang,lemma,ident in ((sl,lex,src),(tl,other,tgt)):
+   for (p,n,tense),values in sorted(role_forms[lang][lemma].items()):
+    for surface in sorted(values):
+     origin="PortiLexicon-UD_role_graph" if lang=="pt-BR" else "UniMorph_historical_role_graph" if (lemma,p,n,tense) in historical_cells else "UniMorph_role_graph"
+     add(lang,ident,pos,p,n,"-",tense,surface,origin)
+  # No infinitive or auxiliary form is inferred for a restricted
+  # finite dependency graph. Such constructions remain unsupported.
+  row=(sl,src,tl,tgt,pos,pos,",".join(sorted({q["source_id"][3:] for q in objects})) if objects else "-")
+  kept.append(row)
+  ev={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lex,"target_lemma":other,
+      "shared_synsets":sorted(wn_data[sl][lex,"v"]),"target_documented_synsets":sorted(wn_data[tl][other,"v"]),
+      "direct_corroboration":direct,"independent_dictionary_witnesses":cross_dictionary_edges[sl,lex,"v"],
+      "shared_finite_cells":common,"scope":"finite, explicit nominal subject and independently witnessed argument roles; UNREVIEWED"}
+  evidence.append(ev);predicate_evidence[sl,src]=ev
+  for role,slots in (("subj",subjects),("obj",objects)):
+   for q in slots:
+    entry=(sl,src,q["source_id"],tgt,q["target_id"])
+    if role=="subj":role_subject_rows.add(entry)
+    role_graph.append({"row":list(entry),"role":role,"source_verb":lex,"target_verb":other,**q})
+  role_graph_counts[sl+"/new_predicates"]+=1
+ role_graph_counts.update(collections.Counter(r["row"][0]+"/"+r["role"]+"/"+r["license"] for r in role_graph))
+ morph_stats["directional_dependency_role_graph"]={"admitted":dict(role_graph_counts),"candidate_predicate_frames":len(role_candidates)}
  # Admit a semantic class only for a unique shared noun synset. A
  # missing class or conflicting transfer never permits an arbitrary object.
  class_rows=set()
@@ -3349,7 +3552,7 @@ def main():
  # positive subject witnesses in BOTH languages and a unique existing
  # directional noun mapping. No inference of subject animacy from an
  # unconstrained English frame, and no contextual-verb extrapolation.
- subject_rows=set();subject_evidence=[]
+ subject_rows=set(role_subject_rows);subject_evidence=[{"row":r["row"],"source_verb":r["source_verb"],"target_verb":r["target_verb"],"role_graph":r,"quality":"UNREVIEWED"} for r in role_graph if r["role"]=="subj"]
  by_id={(ev["source_language"],ev["source_id"]):ev for ev in evidence if "source_lemma" in ev and "target_lemma" in ev}
  subject_nouns={l:collections.defaultdict(set) for l in ("es","pt-BR")}
  for sl,src,tl,tgt,sp,tp,_ in kept:
@@ -3560,6 +3763,7 @@ def main():
  write("qualified-human-roles.tsv","".join("\t".join(r)+"\n" for r in sorted(human_role_rows)))
  write("qualified-human-role-evidence.json",json.dumps(human_role_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("exact-sense-argument-evidence.json",json.dumps(slot_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("directional-role-graph-evidence.json",json.dumps(sorted(role_graph,key=lambda r:(r["row"],r["role"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("nominal-expression-evidence.json",json.dumps(mwe_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("argument-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_policy)))
  common_gender=[]

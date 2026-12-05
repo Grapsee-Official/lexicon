@@ -1385,6 +1385,46 @@ if pre_path.exists():
   if len(forms)!=2:continue
   cases.append((sl,tl,*forms));counts[sl]=counts.get(sl,0)+1
  print("ATTESTED_PRENOMINAL_LEXICAL_COMBINATIONS",len(records),counts)
+role_path=a.pack/"directional-role-graph-evidence.json"
+if role_path.exists():
+ records=json.loads(role_path.read_text(encoding="utf-8"))
+ cells={};readings={};pos_by_id={}
+ for line in (a.pack/"forms.tsv").read_text(encoding="utf-8").splitlines():
+  l,i,p,person,n,g,tense,surface=line.split("\t")
+  cells.setdefault((l,i,p,person,n,g,tense),set()).add(surface)
+  readings.setdefault((l,p,surface),set()).add(i)
+  pos_by_id.setdefault((l,i),set()).add(p)
+ def nominal_cell(l,i):
+  hits=[(g,next(iter(v))) for g in ("m","f") if len(v:=cells.get((l,i,"noun","-","sg",g,"-"),set()))==1]
+  return hits[0] if len(hits)==1 and len(readings[l,"noun",hits[0][1]])==1 else None
+ def verbal_cell(l,i,pos):
+  v=cells.get((l,i,pos,"3","sg","-","present"),set())
+  return next(iter(v)) if len(v)==1 and len(readings[l,pos,next(iter(v))])==1 else None
+ by_verb={}
+ for r in records:by_verb.setdefault(tuple(r["row"][:2]),{}).setdefault(r["role"],[]).append(r)
+ counts={}
+ for (sl,src),slots in sorted(by_verb.items()):
+  if "rolegraph_" not in src or counts.get(sl,0)>=8 or "subj" not in slots:continue
+  tl="pt-BR" if sl=="es" else "es";pos="vt" if src.startswith(("es_framet_","pt_framet_")) else "vi"
+  for sr in slots["subj"]:
+   tgt=sr["row"][3];ss=nominal_cell(sl,sr["source_id"]);ts=nominal_cell(tl,sr["target_id"])
+   sv=verbal_cell(sl,src,pos);tv=verbal_cell(tl,tgt,pos)
+   if not ss or not ts or not sv or not tv:continue
+   article=lambda l,g:("el" if g=="m" else "la") if l=="es" else ("o" if g=="m" else "a")
+   left=article(sl,ss[0]).capitalize()+" "+ss[1]+" "+sv
+   right=article(tl,ts[0]).capitalize()+" "+ts[1]+" "+tv
+   if pos=="vt":
+    choices=[]
+    for ob in slots.get("obj",[]):
+     so=nominal_cell(sl,ob["source_id"]);to=nominal_cell(tl,ob["target_id"])
+     if so and to:choices.append((so,to))
+    if not choices:continue
+    so,to=choices[0]
+    cases.append((sl,tl,left+".",None))
+    left+=" "+article(sl,so[0])+" "+so[1];right+=" "+article(tl,to[0])+" "+to[1]
+   cases.append((sl,tl,left+".",right+"."))
+   counts[sl]=counts.get(sl,0)+1;break
+ print("DIRECTIONAL_ROLE_GRAPH_GENERALISATION_FIXTURES",len(records),counts)
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]

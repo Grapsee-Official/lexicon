@@ -1806,6 +1806,12 @@ struct Engine::Impl {
        // personal pronouns; avoid unknown noun animacy and inferred subjects.
        if(concept(v.form->sense).rfind("framev_",0)==0||concept(v.form->sense).rfind("framet_",0)==0){
         if(subject.c.implicit_subject)continue;
+        if(concept(v.form->sense).find("rolegraph_")!=std::string::npos&&
+           (!subject.c.nominal_subject||subject.c.shared_subject||!v.modality.empty()||
+            !cl.first.empty()||object_gap||relative_object||object_question||location_question||
+            !admits_mood(vf.tense,Tense::None))){
+         reject("role_graph_requires_explicit_finite_argument_structure");continue;
+        }
         if(subject.c.nominal_subject){
          auto witnessed=nominal_subject_frames.find({l,v.form->sense});
          const auto& np=subject.c.subject_np;
