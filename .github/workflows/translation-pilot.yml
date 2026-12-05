@@ -292,7 +292,7 @@ jobs:
           set -euo pipefail
           mkdir -p evidence
           echo "6a680e2ff73115380ae0c692e025e47fad17c8f2f8da43230723b6513f75c51d  incoming/direct-lexicon.json" | sha256sum -c -
-          echo "c4f8ce2d6ef0565865b6f25db498c36b6de8f04d468c04e68044d107b447c2d6  incoming/stage-b/native-results.csv" | sha256sum -c -
+          echo "85992656d79cd126152eb2639916ca0a2926f6df43579fe13222c3d63280db57  incoming/stage-b/native-results.csv" | sha256sum -c -
           (cd incoming/pack && sha256sum -c SHA256SUMS)
           cp incoming/direct-lexicon.json evidence/direct-lexicon.json
           echo "Reusing the twice-extracted, byte-identical pinned input from b2a32891badf0f6190dfca525481a22aa72bad04 run 47570142762; current pack still compiled twice." | tee evidence/extraction.log
