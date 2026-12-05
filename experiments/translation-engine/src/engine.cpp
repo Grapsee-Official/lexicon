@@ -1421,13 +1421,7 @@ struct Engine::Impl {
           nps=nominal(l,ts,pr.end,end,budget,false,diagnostics);
           if(l==Language::BrazilianPortuguese)nps.erase(std::remove_if(nps.begin(),nps.end(),[](const auto& np){return np.np.determiner=="def";}),nps.end());
          }else if(l==Language::BrazilianPortuguese&&(key=="in_m"||key=="in_f"||key=="in_mp"||key=="in_fp")){
-          bool pl=key=="in_mp"||key=="in_fp",fem=key=="in_f"||key=="in_fp";
-          for(auto nm:analyze(l,ts,pr.end,end,Pos::Noun,budget)){
-           auto f=nm.form->features;
-           if(f.number!=(pl?Number::Plural:Number::Singular)||f.gender!=(fem?Gender::Feminine:Gender::Masculine)||!mapping(l,nm.form->sense))continue;
-           NounPhrase np{nm.form->sense,"def","",f};nps.push_back({np,nm.end});
-           for(auto a:analyze(l,ts,nm.end,end,Pos::Adjective,budget))if(mapping(l,a.form->sense)&&agrees(a.form->features.gender,f.gender)&&agrees(a.form->features.number,f.number)){np.adjective=a.form->sense;nps.push_back({np,a.end});}
-          }
+          nps=contracted_nominal(l,ts,pr.end,end,budget,key);
          }
          if(key=="in"||key=="in_m"||key=="in_f"){
           auto geographical=geographical_nominal(l,ts,pr.end,end,budget,key);
