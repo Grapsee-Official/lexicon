@@ -182,7 +182,7 @@ struct VerbMatch {
 bool infinitival_control(const std::string& auxiliary){
  return auxiliary=="desire"||auxiliary=="ability"||auxiliary=="prospective"||auxiliary=="obligation";
 }
-std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_person?",\"proper_person\":true":"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+(n.genitive_relation.empty()?"":",\"genitive_relation\":"+quote(n.genitive_relation))+(n.prenominal_modifier.empty()?"":",\"prenominal_modifier\":"+quote(n.prenominal_modifier))+"}";}
+std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_person?",\"proper_person\":true":"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+(n.genitive_relation.empty()?"":",\"genitive_relation\":"+quote(n.genitive_relation))+(n.prenominal_modifier.empty()?"":",\"prenominal_modifier\":"+quote(n.prenominal_modifier))+(n.quantity_bound.empty()?"":",\"quantity_bound\":"+quote(n.quantity_bound))+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
  if(c.recipient)j+=",\"recipient\":"+np_json(*c.recipient);
@@ -255,7 +255,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false, spatial_relation_support=false, written_large_cardinal_support=false;
+ bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false, spatial_relation_support=false, written_large_cardinal_support=false, composed_passive_support=false, threshold_quantity_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -573,6 +573,20 @@ struct Engine::Impl {
     });
     if(count!=1||!cardinal_support)throw std::runtime_error("missing_written_large_cardinal_contract");
     written_large_cardinal_support=true;
+   }
+   if(std::filesystem::exists(root/"composed-passives.tsv")){
+    std::size_t count=0;read_rows(root/"composed-passives.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="modal_ser_passive"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_composed_passive_contract");
+    });
+    if(count!=1||!passive_agent_support)throw std::runtime_error("missing_composed_passive_contract");
+    composed_passive_support=true;
+   }
+   if(std::filesystem::exists(root/"threshold-quantities.tsv")){
+    std::size_t count=0;read_rows(root/"threshold-quantities.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="strict_integer_bound_nominal"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_threshold_quantity_contract");
+    });
+    if(count!=1||!cardinal_support)throw std::runtime_error("missing_threshold_quantity_contract");
+    threshold_quantity_support=true;
    }
    if(std::filesystem::exists(root/"passage-segmentation.tsv")){
     std::size_t count=0;read_rows(root/"passage-segmentation.tsv",[&](const auto& r){
@@ -975,6 +989,31 @@ struct Engine::Impl {
       if(relation.empty())continue;
       auto n=head.np;n.genitive_relation=relation;n.possessor=std::make_shared<const NounPhrase>(owner.np);
       out.push_back({std::move(n),owner.end});
+     }
+    }
+   }
+  }
+  if(threshold_quantity_support&&i+2<end){
+   for(auto q:analyze(l,ts,i,end,Pos::Determiner,budget)){
+    auto bound=q.form->sense;if(bound!="quantity_more"&&bound!="quantity_less")continue;
+    for(auto pr:analyze(l,ts,q.end,end,Pos::Preposition,budget)){
+     if(pr.form->sense!="de"||pr.end>=end)continue;
+     // Recursion is bounded by checking the first numeral token. A
+     // nested bound cannot be reinterpreted as a numeric constituent.
+     bool numeric=exact_numeric_token(ts[pr.end].surface,exact_numeric_support);
+     if(!numeric){
+      for(auto m:analyze(l,ts,pr.end,end,Pos::Determiner,budget))
+       if(m.form->sense.rfind("number_",0)==0||m.form->sense.rfind("num_",0)==0){numeric=true;break;}
+     }
+     if(!numeric)continue;
+     for(auto n:nominal(l,ts,pr.end,end,budget,false,diagnostics,false)){
+      if(n.np.source_features.number!=Number::Plural||n.np.coordinate||n.np.possessor||
+         !n.np.quantity_bound.empty()||has_scoped_noun(l,n.np))continue;
+      if(n.np.determiner=="cardinal"){
+       if(decimal_quantity(n.np.cardinal)||n.np.cardinal=="0"||n.np.cardinal=="1")continue;
+      }else if(number_id(n.np.determiner,"number_")<2)continue;
+      n.np.quantity_bound=bound;
+      out.push_back(std::move(n));
      }
     }
    }
@@ -1804,9 +1843,13 @@ struct Engine::Impl {
         }
         // Eventive ser-passive. The overt grammatical subject is the
         // patient of an independently admitted lexical transitive frame.
-        if(concept(c.predicate)=="be_identity"&&c.modality.empty()&&c.nominal_subject&&
-           !c.subject_np.coordinate&&(vf.tense==Tense::Past||(passive_agent_support&&
-            (vf.tense==Tense::Present||vf.tense==Tense::Future||vf.tense==Tense::Imperfect||vf.tense==Tense::Conditional)))){
+        bool modal_passive=composed_passive_support&&(c.modality=="ability"||c.modality=="obligation"||c.modality=="prospective")&&
+           v.form->features.tense==Tense::Infinitive&&
+           (vf.tense==Tense::Present||vf.tense==Tense::Past||vf.tense==Tense::Future||vf.tense==Tense::Imperfect||vf.tense==Tense::Conditional);
+        if(concept(c.predicate)=="be_identity"&&c.nominal_subject&&
+           !c.subject_np.coordinate&&c.clitic.empty()&&
+           (modal_passive||(c.modality.empty()&&(vf.tense==Tense::Past||(passive_agent_support&&
+            (vf.tense==Tense::Present||vf.tense==Tense::Future||vf.tense==Tense::Imperfect||vf.tense==Tense::Conditional)))))){
          for(auto part:analyze(l,ts,v.end,end,Pos::VerbTransitive,budget)){
           const auto& f=part.form->features;
           if(f.tense!=Tense::PassiveParticiple)continue;
@@ -1817,7 +1860,7 @@ struct Engine::Impl {
            reject("passive_patient_valency");continue;
           }
           Clause passive=c;passive.passive=true;passive.predicate=part.form->sense;
-          if(vf.tense==Tense::Past)add(passive,Pos::VerbTransitive,part.end);
+          if(modal_passive||vf.tense==Tense::Past)add(passive,Pos::VerbTransitive,part.end);
           if(passive_agent_support)for(auto pr:analyze(l,ts,part.end,end,Pos::Preposition,budget)){
            const auto& key=pr.form->sense;
            bool fused=key=="agent_m"||key=="agent_f"||key=="agent_mp"||key=="agent_fp";
@@ -2043,6 +2086,13 @@ struct Engine::Impl {
   }
   bool personal_contraction=personal&&tl==Language::Spanish&&determiner=="def"&&af.gender==Gender::Masculine&&af.number==Number::Singular;
   if(personal&&tl==Language::Spanish)out.push_back(one(tl,personal_contraction?"to_m":"to",Pos::Preposition,{}).surface);
+  if(!np.quantity_bound.empty()){
+   if(!threshold_quantity_support||af.number!=Number::Plural||
+      (np.quantity_bound!="quantity_more"&&np.quantity_bound!="quantity_less")||
+      (determiner!="cardinal"&&number_id(determiner,"number_")<2))abstain("quantity_bound_generation_integrity");
+   out.push_back(one(tl,np.quantity_bound,Pos::Determiner,af).surface);
+   out.push_back(one(tl,"de",Pos::Preposition,{}).surface);
+  }
   if(determiner=="cardinal"){
    if(!exact_numeric_token(np.cardinal,exact_numeric_support)||af.number!=(np.cardinal=="1"?Number::Singular:Number::Plural))abstain("cardinal_generation_integrity");
    out.push_back(np.cardinal);
@@ -2163,10 +2213,15 @@ struct Engine::Impl {
    Features nonfinite;nonfinite.tense=Tense::Infinitive;
    words.push_back(one(tl,vm.target,vm.target_pos,nonfinite).surface);
   }else if(c.passive){
+   bool modal=composed_passive_support&&(c.modality=="ability"||c.modality=="obligation"||c.modality=="prospective");
    if(!c.nominal_subject||p!=Pos::VerbTransitive||vm.target_pos!=Pos::VerbTransitive||
-      !c.modality.empty()||c.has_object||(vf.tense!=Tense::Past&&!c.passive_agent))abstain("passive_generation_integrity");
+      (!c.modality.empty()&&!modal)||c.has_object||(!modal&&vf.tense!=Tense::Past&&!c.passive_agent))abstain("passive_generation_integrity");
    auto auxiliary=tl==Language::Spanish?"es_be_identity":"pt_be_identity";
-   words.push_back(one(tl,auxiliary,Pos::VerbCopular,vf).surface);
+   if(modal){
+    words.push_back(one(tl,c.modality,Pos::Auxiliary,vf).surface);
+    Features infinitive;infinitive.tense=Tense::Infinitive;
+    words.push_back(one(tl,auxiliary,Pos::VerbCopular,infinitive).surface);
+   }else words.push_back(one(tl,auxiliary,Pos::VerbCopular,vf).surface);
    Features participle;participle.tense=Tense::PassiveParticiple;participle.gender=sf.gender;participle.number=sf.number;
    words.push_back(one(tl,vm.target,vm.target_pos,participle).surface);
    if(c.passive_agent){

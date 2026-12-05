@@ -3357,6 +3357,8 @@ def main():
  write("passage-segmentation.tsv","atomic_terminal_boundaries\t1\n")
  write("cardinal-phrases.tsv","ascii_integer_nominal\t1\n")
  write("written-large-cardinals.tsv","compositional_hundreds_thousands\t1\n")
+ write("composed-passives.tsv","modal_ser_passive\t1\n")
+ write("threshold-quantities.tsv","strict_integer_bound_nominal\t1\n")
  write("exact-numeric.tsv","exact_locale_decimal_and_grouped_integer\t1\n")
  write("indefinite-pronouns.tsv","typed_indefinite_quantification\t1\n")
  write("clause-composition.tsv","explicit_temporal_conditional_nested\t1\n")

@@ -1299,6 +1299,31 @@ if (a.pack/"written-large-cardinals.tsv").exists():
   ("pt-BR","es","Há duzentos pessoas.",None),
   ("es","pt-BR","Hay un mil libros.",None),
  ])
+# Compositional regressions, independent of the locked corpora.
+# Modal/passive and comparative numeric operators preserve the patient,
+# modal tense, grammatical gender and strict inequality respectively.
+if (a.pack/"composed-passives.tsv").exists():
+ cases.extend([
+  ("es","pt-BR","La leche puede ser comprada.","O leite pode ser comprado."),
+  ("pt-BR","es","O leite pode ser comprado.","La leche puede ser comprada."),
+  ("es","pt-BR","La leche no puede ser comprada por la profesora.","O leite não pode ser comprado pela professora."),
+  ("pt-BR","es","O leite não pode ser comprado pela professora.","La leche no puede ser comprada por la profesora."),
+  ("es","pt-BR","La leche puede ser comprado.",None),
+  ("pt-BR","es","O leite pode ser comprada.",None),
+  ("es","pt-BR","La leche puede ser comprada por la carta.",None),
+  ("pt-BR","es","O leite pode ser comprado pela carta.",None),
+ ])
+if (a.pack/"threshold-quantities.tsv").exists():
+ cases.extend([
+  ("es","pt-BR","Hay más de 3 libros.","Há mais de 3 livros."),
+  ("pt-BR","es","Há mais de 3 livros.","Hay más de 3 libros."),
+  ("es","pt-BR","Hay menos de veinte cartas.","Há menos de vinte cartas."),
+  ("pt-BR","es","Há menos de vinte cartas.","Hay menos de veinte cartas."),
+  ("es","pt-BR","Ella compra más de tres libros.","Ela compra mais de três livros."),
+  ("pt-BR","es","Ela compra mais de três livros.","Ella compra más de tres libros."),
+  ("es","pt-BR","Hay más de 3 libro.",None),
+  ("pt-BR","es","Há mais de três livro.",None),
+ ])
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]

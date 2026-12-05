@@ -150,7 +150,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: stage-b-iberian-research-evidence
-          run-id: 47569331785
+          run-id: 47570142762
           github-token: ${{ github.token }}
           path: incoming-stage-b
       - name: Verify source blobs and compile identical research packs twice
@@ -191,7 +191,7 @@ jobs:
       - name: Compare original, incoming and current frozen outcomes and prepare independent review
         run: |
           set -euo pipefail
-          python3 experiments/translation-engine/tools/compare_frozen.py --original prior-stage-b/stage-b/native-results.csv --incoming incoming-stage-b/stage-b/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit ac921c8bb40a58d4ad3b255fb202d2a328f2e161 --current-commit "$GITHUB_SHA" | tee evidence/comparison.log
+          python3 experiments/translation-engine/tools/compare_frozen.py --original prior-stage-b/stage-b/native-results.csv --incoming incoming-stage-b/stage-b/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit b2a32891badf0f6190dfca525481a22aa72bad04 --current-commit "$GITHUB_SHA" | tee evidence/comparison.log
       - name: Preserve failed development assertions as a failed job
         if: steps.dev.outcome == 'failure'
         run: exit 1
@@ -321,8 +321,8 @@ jobs:
       - name: Rebuild last evaluable predecessor pack and replay complete frozen corpus
         run: |
           set -euo pipefail
-          git fetch --no-tags --depth=1 origin ac921c8bb40a58d4ad3b255fb202d2a328f2e161
-          git worktree add --detach "$RUNNER_TEMP/predecessor-source" ac921c8bb40a58d4ad3b255fb202d2a328f2e161
+          git fetch --no-tags --depth=1 origin b2a32891badf0f6190dfca525481a22aa72bad04
+          git worktree add --detach "$RUNNER_TEMP/predecessor-source" b2a32891badf0f6190dfca525481a22aa72bad04
           python3 "$RUNNER_TEMP/predecessor-source/experiments/translation-engine/tools/compile_iberian.py" --cache "$RUNNER_TEMP/linguistic-source" --direct-lexicon evidence/direct-lexicon.json --out "$RUNNER_TEMP/predecessor-pack" | tee evidence/predecessor-compiler.log
           (cd "$RUNNER_TEMP/predecessor-pack" && sha256sum -c SHA256SUMS)
           cmake -S "$RUNNER_TEMP/predecessor-source/experiments/translation-engine" -B "$RUNNER_TEMP/predecessor-build" -DCMAKE_BUILD_TYPE=Release
@@ -338,7 +338,7 @@ jobs:
           dev_status=0
           python3 experiments/translation-engine/tools/test_stage_b.py --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/development.log || dev_status=$?
           python3 experiments/translation-engine/tools/evaluate_stage_b.py --historical frozen/human_review.csv --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/evaluation.log
-          python3 experiments/translation-engine/tools/compare_frozen.py --original original/stage-b/native-results.csv --incoming evidence/predecessor-replay/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit ac921c8bb40a58d4ad3b255fb202d2a328f2e161 --current-commit "$GITHUB_SHA" | tee evidence/comparison.log
+          python3 experiments/translation-engine/tools/compare_frozen.py --original original/stage-b/native-results.csv --incoming evidence/predecessor-replay/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit b2a32891badf0f6190dfca525481a22aa72bad04 --current-commit "$GITHUB_SHA" | tee evidence/comparison.log
           python3 experiments/translation-engine/tools/compare_frozen.py --original original/stage-b/native-results.csv --incoming evidence/session-baseline-replay/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/session-baseline-comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit ebc6c670bfaf84b3cadf4b468716202afacf8c66 --current-commit "$GITHUB_SHA" | tee evidence/session-baseline-comparison.log
           exit "$dev_status"
       - uses: actions/upload-artifact@v4
