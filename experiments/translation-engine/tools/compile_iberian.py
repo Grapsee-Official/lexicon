@@ -308,21 +308,24 @@ def nominal_cell_compatibility(source,target,pos):
   return {n for (g,n),v in source.items() if v and len(target.get((next(iter(tg)),n),set()))==1}
  return {cell for cell,v in source.items() if v and len(target.get(cell,set()))==1}
 
-def perfect_participles(path,lang,lemmas):
- """Collect only the uninflected complement of a perfect auxiliary."""
- forms=collections.defaultdict(set)
+def participial_cells(path,lang,lemmas):
+ """Keep the attested agreement cells separate from finite morphology."""
+ forms=collections.defaultdict(lambda:collections.defaultdict(set))
+ if lang=="es":
+  common={"V","V.PTCP","PST"};genders={"MASC":"m","FEM":"f"};numbers={"SG":"sg","PL":"pl"};sep=";"
+ else:
+  common={"VerbForm=Part"};genders={"Gender=Masc":"m","Gender=Fem":"f"};numbers={"Number=Sing":"sg","Number=Plur":"pl"};sep="|"
  for line in path.open(encoding="utf-8"):
   columns=line.rstrip("\r\n").split("\t")
   if len(columns)!=3:continue
   first,second,tags=columns
-  if lang=="es":
-   lemma,surface=first,second
-   if set(tags.split(";"))!={"V","V.PTCP","PST","MASC","SG"}:continue
-  else:
-   surface,lemma=first,second
-   if set(tags.split("|"))!={"Gender=Masc","Number=Sing","VerbForm=Part"}:continue
+  lemma,surface=(first,second) if lang=="es" else (second,first)
+  tagset=set(tags.split(sep))
+  gender=tagset&genders.keys();number=tagset&numbers.keys()
+  if len(gender)!=1 or len(number)!=1 or tagset!=common|gender|number:continue
+  cell=(genders[next(iter(gender))],numbers[next(iter(number))])
   lemma=norm(lemma).casefold();surface=norm(surface).casefold()
-  if lemma in lemmas and surface.isalpha():forms[lemma].add(surface)
+  if lemma in lemmas and surface.isalpha():forms[lemma][cell].add(surface)
  return forms
 
 def territory_names(path):
@@ -1659,17 +1662,24 @@ def main():
   perfect_pairs.append(((sl,src,sp,left),(tl,tgt,tp,right)))
   perfect_lemmas[sl].add(left);perfect_lemmas[tl].add(right)
  participles={
-  "es":perfect_participles(a.cache/"spa","es",perfect_lemmas["es"]),
-  "pt-BR":perfect_participles(a.cache/"portilex-verbs","pt-BR",perfect_lemmas["pt-BR"]),
+  "es":participial_cells(a.cache/"spa","es",perfect_lemmas["es"]),
+  "pt-BR":participial_cells(a.cache/"portilex-verbs","pt-BR",perfect_lemmas["pt-BR"]),
  }
- perfect_counts=collections.Counter()
+ perfect_counts=collections.Counter();passive_counts=collections.Counter()
  for pair in perfect_pairs:
-  if not all(participles[lang].get(lemma) for lang,_,_,lemma in pair):continue
-  for lang,ident,pos,lemma in pair:
-   origin="UniMorph_invariant_perfect_participle" if lang=="es" else "PortiLexicon-UD_invariant_perfect_participle"
-   for surface in sorted(participles[lang][lemma]):
-    add(lang,ident,pos,"-","-","-","participle",surface,origin)
-  perfect_counts[pair[0][0]]+=1
+  cells=[participles[lang].get(lemma,{}) for lang,_,_,lemma in pair]
+  if all(c.get(("m","sg")) for c in cells):
+   for (lang,ident,pos,_),paradigm in zip(pair,cells):
+    origin="UniMorph_invariant_perfect_participle" if lang=="es" else "PortiLexicon-UD_invariant_perfect_participle"
+    for surface in sorted(paradigm["m","sg"]):
+     add(lang,ident,pos,"-","-","-","participle",surface,origin)
+   perfect_counts[pair[0][0]]+=1
+  if all(cells) and all(entry[2]=="vt" for entry in pair):
+   for (lang,ident,pos,_),paradigm in zip(pair,cells):
+    origin="UniMorph_agreeing_passive_participle" if lang=="es" else "PortiLexicon-UD_agreeing_passive_participle"
+    for (g,n),values in sorted(paradigm.items()):
+     for surface in sorted(values):add(lang,ident,pos,"-",n,g,"passive_participle",surface,origin)
+   passive_counts[pair[0][0]]+=1
  for lang,lemma in (("es","haber"),("pt-BR","ter")):
   for (lex,p,n,t),surfaces in sorted(verb_forms[lang].items()):
    if lex!=lemma or t not in {"imperfect","conditional"}:continue
@@ -1677,6 +1687,7 @@ def main():
     origin="authored_perfect_auxiliary_from_UniMorph" if lang=="es" else "authored_perfect_auxiliary_from_PortiLexicon"
     add(lang,"perfect","aux",p,n,"-",t,surface,origin)
  morph_stats["compound_perfect_directional_predicates"]=dict(perfect_counts)
+ morph_stats["agreeing_passive_directional_predicates"]=dict(passive_counts)
  # CLDR territory identity supplies the lexical equivalence. Independently
  # annotated spatial uses supply the article policy for each locale.
  # Mixed article usage or no observation means there is no position-neutral
@@ -1745,7 +1756,7 @@ def main():
  # Audit excluded imperative homographs, including lemmas not loaded
  # into the translation inventory. Only active finite surfaces are
  # retained, so this is not an extra dictionary or translation model.
- imp_rows={(r[0],r[7]) for r in formset if r[2].startswith("v") and r[6] not in ("infinitive","gerund","participle") and r[7] in imperatives[r[0]]}
+ imp_rows={(r[0],r[7]) for r in formset if r[2].startswith("v") and r[6] not in ("infinitive","gerund","participle","passive_participle") and r[7] in imperatives[r[0]]}
  write("imperative-ambiguity.tsv","".join("\t".join(r)+"\n" for r in sorted(imp_rows)))
  morph_stats["active_imperative_homographs"]={l:sum(r[0]==l for r in imp_rows) for l in ("es","pt-BR")}
  # Every mood-selecting matrix frame needs an independently supplied

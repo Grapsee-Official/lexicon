@@ -96,7 +96,7 @@ Features features(const std::vector<std::string>& r){
  return {enum_field<Person>(r[3],{{"-",Person::None},{"1",Person::First},{"2",Person::Second},{"3",Person::Third}}),
  enum_field<Number>(r[4],{{"-",Number::None},{"sg",Number::Singular},{"pl",Number::Plural}}),
  enum_field<Gender>(r[5],{{"-",Gender::None},{"m",Gender::Masculine},{"f",Gender::Feminine}}),
- enum_field<Tense>(r[6],{{"-",Tense::None},{"present",Tense::Present},{"past",Tense::Past},{"future",Tense::Future},{"imperfect",Tense::Imperfect},{"infinitive",Tense::Infinitive},{"gerund",Tense::Gerund},{"conditional",Tense::Conditional},{"subj_present",Tense::SubjunctivePresent},{"participle",Tense::Participle}})};
+ enum_field<Tense>(r[6],{{"-",Tense::None},{"present",Tense::Present},{"past",Tense::Past},{"future",Tense::Future},{"imperfect",Tense::Imperfect},{"infinitive",Tense::Infinitive},{"gerund",Tense::Gerund},{"conditional",Tense::Conditional},{"subj_present",Tense::SubjunctivePresent},{"participle",Tense::Participle},{"passive_participle",Tense::PassiveParticiple}})};
 }
 Pos parse_pos(const std::string& s){return enum_field<Pos>(s,{{"pron",Pos::Pronoun},{"det",Pos::Determiner},{"noun",Pos::Noun},{"vt",Pos::VerbTransitive},{"vi",Pos::VerbIntransitive},{"adj",Pos::Adjective},{"neg",Pos::Negation},{"vc",Pos::VerbCopular},{"vp",Pos::VerbPrepositional},{"adv",Pos::Adverb},{"clitic",Pos::Clitic},{"prep",Pos::Preposition},{"conj",Pos::Conjunction},{"aux",Pos::Auxiliary},{"wh",Pos::Interrogative},{"vcl",Pos::VerbComplement},{"place",Pos::ProperPlace}});}
 bool is_verb(Pos p){return p==Pos::VerbTransitive||p==Pos::VerbIntransitive||p==Pos::VerbCopular||p==Pos::VerbPrepositional||p==Pos::VerbComplement;}
@@ -120,7 +120,7 @@ std::string clause_json(const Clause& c){
 }
 std::string capitalize(std::string s){auto cps=u::utf8_to_utf32(s);if(!cps.empty())cps[0]=static_cast<char32_t>(utf8proc_toupper(static_cast<int>(cps[0])));return u::utf32_to_utf8(cps);}
 bool nonfinite(Tense tense){
- return tense==Tense::Infinitive||tense==Tense::Gerund||tense==Tense::Participle;
+ return tense==Tense::Infinitive||tense==Tense::Gerund||tense==Tense::Participle||tense==Tense::PassiveParticiple;
 }
 Tense auxiliary_complement(const std::string& auxiliary){
  if(auxiliary=="progressive")return Tense::Gerund;
@@ -141,7 +141,7 @@ bool infinitival_control(const std::string& auxiliary){
 std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 bool degree(const std::string& id){return id=="degree_very"||id=="degree_too"||id=="degree_little";}
@@ -182,10 +182,17 @@ struct Engine::Impl {
    if(pos==Pos::Preposition&&r[1]=="destination")path_support=true;
    if(pos==Pos::Clitic&&r[1]=="refl_3")reflexive_support=true;
    auto f=features(r);
-   if((is_verb(pos)||pos==Pos::Auxiliary)&&
-      (f.tense==Tense::None||(nonfinite(f.tense)?
-        (!research||pos==Pos::Auxiliary||f.person!=Person::None||f.number!=Number::None):
-        (f.person==Person::None||f.number==Number::None))))throw std::runtime_error("verb_features_missing");
+   if(is_verb(pos)||pos==Pos::Auxiliary){
+    if(nonfinite(f.tense)){
+     bool agreeing=f.tense==Tense::PassiveParticiple;
+     if(!research||pos==Pos::Auxiliary||f.person!=Person::None||
+        (!agreeing&&f.number!=Number::None))throw std::runtime_error("invalid_nonfinite_verb_features");
+    }else if(f.tense==Tense::None||f.person==Person::None||f.number==Number::None)
+     throw std::runtime_error("verb_features_missing");
+   }
+   if(f.tense==Tense::PassiveParticiple&&
+      (pos!=Pos::VerbTransitive||f.gender==Gender::None||f.number==Number::None))
+    throw std::runtime_error("invalid_passive_participle_features");
    if(pos==Pos::Pronoun&&(f.person==Person::None||f.number==Number::None))throw std::runtime_error("pronoun_features_missing");
    if((pos==Pos::Noun||pos==Pos::Determiner||pos==Pos::Adjective)&&(f.number==Number::None||f.gender==Gender::None))throw std::runtime_error("nominal_features_missing");
    auto tokens=tokenize(r[7]);if(tokens.size()>4||u::normalize_nfc(r[7])!=r[7])throw std::runtime_error("invalid_form_surface");
@@ -883,6 +890,23 @@ struct Engine::Impl {
         continue;
        }
        if(p==Pos::VerbCopular){
+        // Eventive ser-passive. The overt grammatical subject is the
+        // patient of an independently admitted lexical transitive frame.
+        if(concept(c.predicate)=="be_identity"&&c.modality.empty()&&c.nominal_subject&&
+           !c.subject_np.coordinate&&vf.tense==Tense::Past){
+         for(auto part:analyze(l,ts,v.end,end,Pos::VerbTransitive,budget)){
+          const auto& f=part.form->features;
+          if(f.tense!=Tense::PassiveParticiple)continue;
+          if(f.gender!=sf.gender||f.number!=sf.number){reject("passive_patient_agreement");continue;}
+          auto lexical=mapping(l,part.form->sense);
+          if(!lexical||lexical->target_pos!=Pos::VerbTransitive||
+             !allows_object(l,part.form->sense,*lexical,c.subject_np.noun)){
+           reject("passive_patient_valency");continue;
+          }
+          Clause passive=c;passive.passive=true;passive.predicate=part.form->sense;
+          add(passive,Pos::VerbTransitive,part.end);
+         }
+        }
         // Stative location is a distinct complement, not an adjective or
         // identity. Restrict to explicit places and the estar frame.
         if(path_support&&concept(c.predicate)=="be_state")for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget)){
@@ -1109,7 +1133,14 @@ struct Engine::Impl {
   if(!clitic.empty())clitic=one(tl,clitic,Pos::Clitic,{}).surface;
   if(!clitic.empty()&&!c.infinitival_clitic)words.push_back(clitic);
   auto& vm=require_mapping(sl,c.predicate,p);Features vf=c.verb_features;vf.person=sf.person;vf.number=sf.number;
-  if(!c.modality.empty()){
+  if(c.passive){
+   if(!c.nominal_subject||p!=Pos::VerbTransitive||vm.target_pos!=Pos::VerbTransitive||
+      !c.modality.empty()||c.has_object||vf.tense!=Tense::Past)abstain("passive_generation_integrity");
+   auto auxiliary=tl==Language::Spanish?"es_be_identity":"pt_be_identity";
+   words.push_back(one(tl,auxiliary,Pos::VerbCopular,vf).surface);
+   Features participle;participle.tense=Tense::PassiveParticiple;participle.gender=sf.gender;participle.number=sf.number;
+   words.push_back(one(tl,vm.target,vm.target_pos,participle).surface);
+  }else if(!c.modality.empty()){
    auto& aux=one(tl,c.modality,Pos::Auxiliary,vf);
    Features nonfinite;nonfinite.tense=auxiliary_complement(c.modality);
    auto& main=one(tl,vm.target,vm.target_pos,nonfinite);
