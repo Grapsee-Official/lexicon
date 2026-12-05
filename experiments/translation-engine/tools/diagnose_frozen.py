@@ -70,7 +70,7 @@ def source_attestations(cache,wanted):
    k=key(surface)
    if k in wanted[lang]:found[lang,k].add((source,key(lemma),pos,features))
  return found
-def inspect(row,index,source):
+def inspect(row,index,source,include_readings=False):
  idx,mapped,lemma_mapped=index
  l="pt-BR" if row["source"]=="pt" else row["source"]
  ts=tokens(row["source_text"]);flags=C();unknown=[];recognized=set();start_readings=collections.defaultdict(list)
@@ -114,7 +114,15 @@ def inspect(row,index,source):
   unknown.append({"surface":s,"start_codepoint":b,"end_codepoint":e,"category":kind,"attestations":[{"source":a,"lemma":m,"pos":p,"features":f} for a,m,p,f in att]})
  if not any(x[1] in ("vt","vi","vp","vc","vcl","aux") and x[-1] not in ("infinitive","gerund") for v in start_readings.values() for x in v):flags["no_loaded_finite_predicate_reading"]+=1
  d=json.loads(row["diagnostic"])
- return {"first_failure":row["reason"],"status":int(row["status"]),"runtime_parse_count":d["parse_count"],"runtime_unknown_token_indices":d["unknown_token_indices"],"runtime_stages":d["stages"],"runtime_rejected_branches":d.get("rejected_branches"),"overlapping_evidence":dict(flags),"unknown_words":unknown}
+ result={"first_failure":row["reason"],"status":int(row["status"]),"runtime_parse_count":d["parse_count"],"runtime_unknown_token_indices":d["unknown_token_indices"],"runtime_stages":d["stages"],"runtime_rejected_branches":d.get("rejected_branches"),"overlapping_evidence":dict(flags),"unknown_words":unknown}
+ if include_readings:
+  result["word_lattice"]=[{"surface":s,"start_codepoint":b,"end_codepoint":e,"lexical":word,
+   "covered_by_loaded_form":i in recognized,
+   "readings":[{"identity":sense,"pos":pos,"person":p,"number":n,"gender":g,"tense":t,
+                "directional_mapping":(l,sense,pos) in mapped if pos in ("noun","adj","vt","vi","vp","vc","vcl","place","person_name") else None}
+               for sense,pos,p,n,g,t in sorted(start_readings.get(i,[]))]}
+   for i,(b,e,s,word) in enumerate(ts)]
+ return result
 def main():
  p=argparse.ArgumentParser()
  for k in ("before","before-replay","after","before-pack","after-pack","cache","out"):p.add_argument("--"+k,type=Path,required=True)

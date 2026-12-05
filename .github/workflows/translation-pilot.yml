@@ -178,6 +178,14 @@ jobs:
         run: |
           set -euo pipefail
           python3 experiments/translation-engine/tools/evaluate_stage_b.py --historical frozen/human_review.csv --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/stage-b/evaluation.log
+      - name: Evaluate independently annotated held-out structures
+        run: |
+          set -euo pipefail
+          python3 experiments/translation-engine/tools/evaluate_generalisation.py --cli build-pilot/lexora_translate --pack evidence/pack --cache "$RUNNER_TEMP/heldout" --out evidence/generalisation
+      - name: Diagnose each FLORES row independently
+        run: |
+          set -euo pipefail
+          python3 experiments/translation-engine/tools/diagnose_flores.py --results evidence/stage-b/native-results.csv --pack evidence/pack --cache "$RUNNER_TEMP/linguistic-source" --commit "$GITHUB_SHA" --out evidence/flores
       - name: Replay the original resource pack with parser instrumentation
         run: |
           set -euo pipefail
@@ -340,6 +348,8 @@ jobs:
           python3 experiments/translation-engine/tools/evaluate_stage_b.py --historical frozen/human_review.csv --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/evaluation.log
           python3 experiments/translation-engine/tools/compare_frozen.py --original original/stage-b/native-results.csv --incoming evidence/predecessor-replay/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit b2a32891badf0f6190dfca525481a22aa72bad04 --current-commit "$GITHUB_SHA" | tee evidence/comparison.log
           python3 experiments/translation-engine/tools/compare_frozen.py --original original/stage-b/native-results.csv --incoming evidence/session-baseline-replay/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/session-baseline-comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit ebc6c670bfaf84b3cadf4b468716202afacf8c66 --current-commit "$GITHUB_SHA" | tee evidence/session-baseline-comparison.log
+          python3 experiments/translation-engine/tools/diagnose_flores.py --results evidence/stage-b/native-results.csv --pack evidence/pack --cache "$RUNNER_TEMP/linguistic-source" --commit "$GITHUB_SHA" --out evidence/flores
+          python3 experiments/translation-engine/tools/evaluate_generalisation.py --cli build-pilot/lexora_translate --pack evidence/pack --cache "$RUNNER_TEMP/heldout" --out evidence/generalisation
           exit "$dev_status"
       - uses: actions/upload-artifact@v4
         if: always()
