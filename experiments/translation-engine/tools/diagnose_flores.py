@@ -104,26 +104,39 @@ def enrich_reading(reading,sl,tl,index,attested):
 def main():
  p=argparse.ArgumentParser()
  for k in ("results","pack","cache","out"):p.add_argument("--"+k,type=Path,required=True)
- p.add_argument("--commit",required=True);a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True)
+ p.add_argument("--commit",required=True)
+ p.add_argument("--dataset",choices=("flores","short-tatoeba"),default="flores")
+ a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True)
  acquire(a.cache,False)
  rs=load_results(a.results);idx=pack_index(a.pack);transfer=transfer_index(a.pack)
  wanted=collections.defaultdict(set)
  for k,r in rs.items():
-  if k[0]=="flores":wanted["pt-BR" if k[1]=="pt" else k[1]].update(key(x[2]) for x in tokens(r["source_text"]) if x[3])
+  if k[0]==a.dataset:wanted["pt-BR" if k[1]=="pt" else k[1]].update(key(x[2]) for x in tokens(r["source_text"]) if x[3])
  attest=source_attestations(a.cache,wanted)
  summary={}
  for sl,tl in (("es","pt"),("pt","es")):
-  group=sorted((k,r) for k,r in rs.items() if k[:3]==("flores",sl,tl))
-  assert len(group)==1012
+  group=sorted((k,r) for k,r in rs.items() if k[:3]==(a.dataset,sl,tl))
+  assert len(group)==(1012 if a.dataset=="flores" else 1000)
   stages=collections.Counter();reasons=collections.Counter();unknown=collections.Counter();branch=collections.Counter();overlaps=collections.Counter()
   candidates=0;fully_recognized=0
   pipeline_counts={name:collections.Counter() for name in STAGES}
   event_counts=collections.Counter();rows_with_events=collections.Counter()
   lexical_reading_counts=collections.Counter()
-  with (a.out/f"flores-{sl}-{tl}.jsonl").open("w",encoding="utf-8") as f:
+  with (a.out/f"{a.dataset}-{sl}-{tl}.jsonl").open("w",encoding="utf-8") as f:
    for k,r in group:
     v=inspect(r,idx,attest,True);v["first_failure_stage"]=stage(v["first_failure"],v["status"])
     v["branch_categories"]=branch_classes(v["runtime_rejected_branches"])
+    v["unknown_category_counts"]=dict(collections.Counter(x["category"] for x in v["unknown_words"]))
+    # Secondary inventory evidence must not be promoted to a causal
+    # parser diagnosis. In particular, unsupported boundaries can
+    # hide lexical, syntactic and generation failures downstream.
+    v["failure_stage_certainty"]="observed_terminal_checkpoint"
+    if v["first_failure"]=="unknown_lexical_form":
+     kinds=set(v["unknown_category_counts"])
+     v["lexical_inventory_substage"]=("missing_attested_morphology_only" if kinds=={"attested_form_of_mapped_lemma_outside_pack"} else
+      "missing_compatible_transfer_inventory_only" if kinds=={"attested_lexical_item_without_loaded_compatible_mapping"} else
+      "mixed_or_unresolved_lexical_inventory")
+    else:v["lexical_inventory_substage"]="not_inferred"
     v["source_language"]="pt-BR" if sl=="pt" else sl;v["target_language"]="pt-BR" if tl=="pt" else tl
     v["row"]=k[3];v["source_text"]=r["source_text"];v["candidate"]=r["output"]
     v["pipeline"]=pipeline(r,v)
@@ -154,8 +167,8 @@ def main():
     "runtime_events":dict(event_counts),"rows_with_runtime_events":dict(rows_with_events),"lexical_readings":dict(lexical_reading_counts)}
  result={"commit":a.commit,"results_sha256":hashlib.sha256(a.results.read_bytes()).hexdigest(),
    "pack_manifest_sha256":hashlib.sha256((a.pack/"manifest.tsv").read_bytes()).hexdigest(),
-   "groups":summary,"total_rows":2024,"quality":"UNREVIEWED",
+   "dataset":a.dataset,"groups":summary,"total_rows":2024 if a.dataset=="flores" else 2000,"quality":"UNREVIEWED",
    "method":"Exclusive actual terminal reason plus independent lexical scan; branch counts are not gold dependency labels. Earlier failure prevents observing downstream parsing/generation; missing syntactic relations are not inferred from a frozen reference. Lexical transfer inventory and target feature-cell availability are secondary observations, not contextual generation results. Integrated search stages share runtime checkpoints and are not independent serial passes."}
  (a.out/"summary.json").write_text(json.dumps(result,ensure_ascii=False,indent=2,sort_keys=True)+"\n")
- print("FLORES_DIAGNOSTICS",json.dumps(result,ensure_ascii=False,sort_keys=True))
+ print("FLORES_DIAGNOSTICS" if a.dataset=="flores" else "TATOEBA_DIAGNOSTICS",json.dumps(result,ensure_ascii=False,sort_keys=True))
 if __name__=="__main__":main()

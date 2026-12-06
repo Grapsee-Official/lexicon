@@ -44,6 +44,36 @@ def fetch(cache,lang,allow):
  if hashlib.md5(data).hexdigest()!=md5:raise ValueError("published archive checksum mismatch")
  return path,{"id":"dbnary-"+lang,"url":url,"record":RECORD,"revision":"20250801","published_md5":md5,"sha256":hashlib.sha256(data).hexdigest(),"bytes":len(data),"license":"Zenodo CC BY 4.0 metadata; Wiktionary contributors' CC BY-SA terms retained in adaptation"}
 
+def publisher_core(cache,lang,allow,lock=None):
+ """Acquire the publisher's original dated core file, not a moving dump.
+ An unlocked acquisition is a probe only. A later lock is required for
+ normal reproducible use; a published tarball checksum is NOT a core hash.
+ """
+ _,_,two,_,_=FILES[lang]
+ name=f"{two}_dbnary_ontolex_20250801.ttl.bz2"
+ path=cache/name
+ url=f"https://kaiko.getalp.org/static/ontolex/{two}/{name}"
+ if not path.exists():
+  if not allow:raise FileNotFoundError(path)
+  request=urllib.request.Request(url,headers={"User-Agent":"Lexora-reproducible-resource-builder/1.0","Accept":"application/octet-stream"})
+  with urllib.request.urlopen(request,timeout=90) as response:data=response.read(80_000_001)
+  if len(data)>80_000_000:raise ValueError("core file limit")
+  temporary=path.with_suffix(path.suffix+".part")
+  temporary.write_bytes(data);temporary.replace(path)
+ data=path.read_bytes()
+ sha=hashlib.sha256(data).hexdigest()
+ if lock is not None and lock[lang]["sha256"]!=sha:raise ValueError("publisher core checksum mismatch")
+ with bz2.BZ2File(path) as source:plain=source.read(500_000_001)
+ if len(plain)>500_000_000:raise ValueError("uncompressed core limit")
+ plain_sha=hashlib.sha256(plain).hexdigest()
+ if lock is not None and lock[lang]["uncompressed_sha256"]!=plain_sha:raise ValueError("publisher core uncompressed checksum mismatch")
+ from rdflib import Graph
+ graph=Graph();graph.parse(data=plain,format="turtle")
+ return graph,{"id":"dbnary-"+lang,"url":url,"revision":"20250801","record":RECORD,
+  "core_member":name,"sha256":sha,"uncompressed_sha256":plain_sha,"bytes":len(data),
+  "verification":"locked_publisher_core" if lock is not None else "publisher_core_probe_not_archive_equivalence",
+  "license":"DBnary dated publisher core; Wiktionary contributors CC BY-SA adaptation; production clearance pending"}
+
 def core_graph(path,lang):
  from rdflib import Graph
  _,_,two,three,_=FILES[lang]
@@ -261,12 +291,25 @@ def main():
  selftest()
  p=argparse.ArgumentParser()
  p.add_argument("--cache",type=Path,required=True);p.add_argument("--out",type=Path,required=True);p.add_argument("--download",action="store_true");p.add_argument("--baseline",type=Path)
+ p.add_argument("--publisher-core-probe",action="store_true")
+ p.add_argument("--publisher-core-lock",type=Path)
  args=p.parse_args();args.cache.mkdir(parents=True,exist_ok=True)
+ if args.publisher_core_probe and args.publisher_core_lock:p.error("choose a probe or locked publisher core")
+ if (args.publisher_core_probe or args.publisher_core_lock) and not args.baseline:p.error("publisher core requires archived extraction comparison")
+ lock=json.loads(args.publisher_core_lock.read_text(encoding="utf-8")) if args.publisher_core_lock else None
+ if lock is not None:
+  if set(lock)!=set(FILES):raise ValueError("publisher core lock languages")
+  for l in FILES:
+   if not all(re.fullmatch(r"[0-9a-f]{64}",lock[l][k]) for k in ("sha256","uncompressed_sha256")):raise ValueError("publisher core lock hashes")
  sources=[];lex={};stats={};relations={}
  for lang in FILES:
-  path,source=fetch(args.cache,lang,args.download)
-  graph,member=core_graph(path,lang)
-  source["core_member"]=member;sources.append(source)
+  if args.publisher_core_probe or lock is not None:
+   graph,source=publisher_core(args.cache,lang,args.download,lock)
+  else:
+   path,source=fetch(args.cache,lang,args.download)
+   graph,member=core_graph(path,lang)
+   source["core_member"]=member
+  sources.append(source)
   lex[lang],stats[lang],relations[lang]=lexical_entries(graph,lang)
   del graph
  pairs=[]
@@ -301,6 +344,21 @@ def main():
    new=current.get(k)
    if not new or new["target_lemma"]!=record["target_lemma"] or new["source_senses"]!=record["source_senses"]:
     raise ValueError(f"incoming lexical evidence changed: {k}")
+  if args.publisher_core_probe or lock is not None:
+   # Prove continuity of the independently archived relation inventory,
+   # not just the subset of globally unique directional mappings.
+   current_rel={key(x):x["targets"] for x in relation_records}
+   for record in incoming["relations"]:
+    k=key(record);observed=current_rel.get(k,{})
+    for target,owners in record["targets"].items():
+     if not set(owners)<=set(observed.get(target,[])):
+      raise ValueError(f"publisher core does not preserve archived relation: {k}/{target}")
+   for record in incoming["pairs"]:
+    es=lex["es"].get((record["es"],record["pos"]))
+    pt=lex["pt-BR"].get((record["pt-BR"],record["pos"]))
+    if not es or not pt or es[0]!=record["pt-BR"] or pt[0]!=record["es"]:
+     raise ValueError("publisher core does not preserve archived reciprocal pair")
+   print("DBNARY_PUBLISHER_CORE_HASHES",json.dumps({l:{k:sources[i][k] for k in ("sha256","uncompressed_sha256")} for i,l in enumerate(FILES)},sort_keys=True))
   additions=[x for x in directional if key(x) not in prior]
   out["directional"]=sorted([*incoming["directional"],*additions],key=key)
   # Preserve the earlier reciprocal subset and relation inventory

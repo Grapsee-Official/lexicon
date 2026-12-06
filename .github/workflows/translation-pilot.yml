@@ -188,6 +188,10 @@ jobs:
         run: |
           set -euo pipefail
           python3 experiments/translation-engine/tools/diagnose_flores.py --results evidence/stage-b/native-results.csv --pack evidence/pack --cache "$RUNNER_TEMP/linguistic-source" --commit "$GITHUB_SHA" --out evidence/flores
+      - name: Diagnose every Tatoeba row with the same pipeline evidence
+        run: |
+          set -euo pipefail
+          python3 experiments/translation-engine/tools/diagnose_flores.py --dataset short-tatoeba --results evidence/stage-b/native-results.csv --pack evidence/pack --cache "$RUNNER_TEMP/linguistic-source" --commit "$GITHUB_SHA" --out evidence/tatoeba
       - name: Replay the original resource pack with parser instrumentation
         run: |
           set -euo pipefail
@@ -331,6 +335,7 @@ jobs:
           python3 experiments/translation-engine/tools/evaluate_stage_b.py --historical frozen/human_review.csv --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/evaluation.log
           python3 experiments/translation-engine/tools/compare_frozen.py --original original/stage-b/native-results.csv --incoming incoming/stage-b/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit f3cb03a69454531b93624cf3e7bcd3363bf5957f --current-commit "$GITHUB_SHA" --require-preserved-candidates | tee evidence/comparison.log
           python3 experiments/translation-engine/tools/diagnose_flores.py --results evidence/stage-b/native-results.csv --pack evidence/pack --cache "$RUNNER_TEMP/linguistic-source" --commit "$GITHUB_SHA" --out evidence/flores
+          python3 experiments/translation-engine/tools/diagnose_flores.py --dataset short-tatoeba --results evidence/stage-b/native-results.csv --pack evidence/pack --cache "$RUNNER_TEMP/linguistic-source" --commit "$GITHUB_SHA" --out evidence/tatoeba
           python3 experiments/translation-engine/tools/evaluate_generalisation.py --cli build-pilot/lexora_translate --pack evidence/pack --cache "$RUNNER_TEMP/heldout" --out evidence/generalisation
           exit "$dev_status"
       - name: Require successful expanded lexical extraction
@@ -341,4 +346,36 @@ jobs:
         with:
           name: stage-b-direct-bilingual-evidence
           path: evidence/
+          retention-days: 14
+
+  dbnary-publisher-core-recovery:
+    if: github.ref == 'refs/heads/pilot/iberian-deterministic'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage-b-direct-bilingual-evidence
+          run-id: 47627960141
+          github-token: ${{ github.token }}
+          path: incoming
+      - name: Acquire original dated core and verify archived lexical evidence
+        run: |
+          set -euo pipefail
+          mkdir -p recovery
+          echo "6a680e2ff73115380ae0c692e025e47fad17c8f2f8da43230723b6513f75c51d  incoming/direct-lexicon.json" | sha256sum -c -
+          python3 -m pip install --disable-pip-version-check rdflib==7.1.4 pyparsing==3.2.3
+          python3 experiments/translation-engine/tools/dbnary_direct.py --publisher-core-probe --download --cache "$RUNNER_TEMP/dbnary-core" --baseline incoming/direct-lexicon.json --out recovery/probe.json | tee recovery/extraction.log
+          python3 experiments/translation-engine/tools/dbnary_direct.py --publisher-core-probe --cache "$RUNNER_TEMP/dbnary-core" --baseline incoming/direct-lexicon.json --out "$RUNNER_TEMP/repeat-probe.json"
+          cmp recovery/probe.json "$RUNNER_TEMP/repeat-probe.json"
+          echo "Publisher core probe only; do not compile this input until checksums are pinned" > recovery/status.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dbnary-publisher-core-recovery
+          path: recovery/
           retention-days: 14
