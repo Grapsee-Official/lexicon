@@ -248,6 +248,26 @@ def wn(path,lang):
   if pos=="s":pos="a"
   data[(norm(row[2].replace("_"," ")).casefold(),pos)].add(syn)
  return data
+def ownpt_supplement(lines):
+ """Extract literal labels from pinned OWN-PT WordSense subjects.
+ Retain Princeton WordNet 3.0 offset and satellite distinction.
+ No gloss matching, spelling similarity or generated senses."""
+ import re
+ out=collections.defaultdict(set);identity=None
+ head=re.compile(r"^own-pt:wordsense-([0-9]{8}-[nvars])-[0-9]+ a owns:WordSense ;$")
+ label=re.compile(r'^    rdfs:label ("(?:[^"\\]|\\.)*")@pt ;$')
+ for line in lines:
+  line=line.rstrip("\r\n")
+  if not line or not line.startswith(" "):
+   m=head.fullmatch(line);identity=m.group(1) if m else None
+  if not identity:continue
+  m=label.fullmatch(line)
+  if not m:continue
+  try:word=norm(json.loads(m.group(1))).casefold()
+  except ValueError:continue
+  if word.isalpha():out[word,"a" if identity.endswith("-s") else identity[-1]].add(identity)
+ return out
+
 def wordnet_intransitive_frames(path):
  """Read only the published verb frames and licence from the pinned ZIP.
 
@@ -3642,6 +3662,65 @@ def main():
   if pos=="noun" and ss and ts and len(classes)==1:ev["exact_abstract_class"]=next(iter(classes))
   evidence.append(ev);nominal_inventory_records.append(ev)
   nominal_inventory_funnel[sl+"/"+pos+"/admitted"]+=1
+ # Only run the new source on previously unadmitted identities. The
+ # first pass above is unchanged and wins all existing lexical claims.
+ with (a.cache/"ownpt-current-wordsenses").open(encoding="utf-8") as source:ownpt_new=ownpt_supplement(source)
+ assert len(ownpt_new)>10000 and "00167385-v" in ownpt_new.get(("abalar","v"),set())
+ assert ownpt_supplement(["own-pt:wordsense-00167385-v-1 a owns:WordSense ;",'    rdfs:label "abalar"@pt ;'])=={("abalar","v"):{"00167385-v"}}
+ def supplemental_senses(l,lex,pos):
+  old=set(wn_data[l].get((lex,pos),()))
+  return old|ownpt_new.get((lex,pos),set()) if l=="pt-BR" else old
+ ownpt_recovered=[];ownpt_counts=collections.Counter()
+ for (sl,lex,short),(other,dictionary) in sorted(inventory_candidates.items()):
+  tl="pt-BR" if sl=="es" else "es";pos="noun" if short=="n" else "adj"
+  ownpt_counts[sl+"/"+pos+"/considered"]+=1
+  sk,tk=(sl,lex,pos),(tl,other,pos)
+  si,ti=inventory_ids[sk],inventory_ids[tk]
+  if sk in curated_nom or tk in curated_nom or len(si)>1 or len(ti)>1 or any((sl,i) in inventory_maps for i in si):
+   ownpt_counts[sl+"/"+pos+"/existing_identity"]+=1;continue
+  if any("_wnctx_" in i or "_wnobjctx_" in i for i in si|ti):continue
+  ss=set(wn_data[sl].get((lex,short),set()));ts=set(wn_data[tl].get((other,short),set()))
+  old_s,old_t=ss,ts
+  ss=supplemental_senses(sl,lex,short);ts=supplemental_senses(tl,other,short)
+  if not ss or not ss<=ts or (ss==old_s and ts==old_t) or (old_s and old_t and old_s<=old_t):continue
+  # Do not add a second lexical reading to an existing source or reuse
+  # a narrower target identity; new lexical evidence is additive.
+  if si or ti:continue
+  direct=direct_index.get((sl,lex,short))
+  if direct and direct["target_lemma"]!=other:
+   ownpt_counts[sl+"/"+pos+"/dictionary_conflict"]+=1;continue
+  complete_direct=bool(direct and direct.get("source_senses") and (sl,lex,short) in cross_dictionary_edges)
+  if ss and ts:
+   if not ss<=ts:
+    ownpt_counts[sl+"/"+pos+"/incomplete_sense_cover"]+=1;continue
+  elif not complete_direct or not (ss or ts):
+   ownpt_counts[sl+"/"+pos+"/missing_independent_senses"]+=1;continue
+  sc=inventory_paradigm(sl,lex,pos,si);tc=inventory_paradigm(tl,other,pos,ti)
+  if not sc or not tc or not inventory_citation(lex,pos,sc) or not inventory_citation(other,pos,tc):
+   ownpt_counts[sl+"/"+pos+"/missing_morphology"]+=1;continue
+  shared=nominal_cell_compatibility(sc,tc,pos)
+  if not shared:ownpt_counts[sl+"/"+pos+"/incompatible_cells"]+=1;continue
+  classes={noun_classes.get(s) for s in ss|ts}
+  if pos=="noun":
+   if not classes or not classes<=nonhuman_inventory:
+    ownpt_counts[sl+"/"+pos+"/semantic_gender_unresolved"]+=1;continue
+   if (not ss or not ts) and {g for g,n in sc}!={g for g,n in tc}:continue
+  elif (not ss or not ts) and (len(tc)!=4 or any(len(v)!=1 for v in tc.values())):continue
+  src=next(iter(si)) if si else inventory_id(sl,lex,pos);tgt=next(iter(ti)) if ti else inventory_id(tl,other,pos)
+  if (not si and inventory_conflict(sl,pos,src,sc)) or (not ti and inventory_conflict(tl,pos,tgt,tc)):
+   ownpt_counts[sl+"/"+pos+"/competing_surface_identity"]+=1;continue
+  inventory_emit(sl,lex,pos,src,sc);inventory_emit(tl,other,pos,tgt,tc)
+  row=(sl,src,tl,tgt,pos,pos,"-")
+  kept.append(row);inventory_maps[sl,src]=row;si.add(src);ti.add(tgt)
+  ev={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lex,"target_lemma":other,
+      "shared_synsets":sorted(ss&ts),"source_documented_synsets":sorted(ss),"target_documented_synsets":sorted(ts),
+      "dictionary":dictionary,"direct_corroboration":direct,"shared_generation_cells":sorted(shared),
+      "morphological_paths":[{"language":l,"lemma":word,"cell":[g,n],"apertium_rows":inventory_origins[l,word,pos,g,n]} for l,word,cells in ((sl,lex,sc),(tl,other,tc)) for g,n in sorted(cells) if (l,word,pos,g,n) in inventory_origins],
+      "scope":"additive pinned OWN-PT full documented directional sense cover; unique explicit dictionary edge and attested nominal cells; UNREVIEWED"}
+  if pos=="noun" and ss and ts and len(classes)==1:ev["exact_abstract_class"]=next(iter(classes))
+  evidence.append(ev);nominal_inventory_records.append(ev);ownpt_recovered.append(ev)
+  ownpt_counts[sl+"/"+pos+"/admitted"]+=1
+ morph_stats["ownpt_supplement"]={"literal_lemma_pos":len(ownpt_new),"nominal_admission":dict(ownpt_counts)}
  morph_stats["directional_nominal_inventory"]=dict(nominal_inventory_funnel)
  # Reopen rejected polysemous lexemes through a typed directional
  # sense partition. Each admitted interpretation covers every source
@@ -4558,6 +4637,7 @@ def main():
  write("speaker-role-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(role_speaker_rows)))
  write("speaker-role-evidence.json",json.dumps(role_speaker_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("joint-core-frames.tsv","".join("\t".join(row)+"\n" for row in sorted(joint_rows)))
+ write("ownpt-recovery-evidence.json",json.dumps(ownpt_recovered,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("joint-core-evidence.json",json.dumps(joint_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("prenominal-lexical-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(pre_frames)))
  write("prenominal-lexical-evidence.json",json.dumps(pre_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
@@ -4712,6 +4792,8 @@ def main():
  write("ATTRIBUTION.txt","UniMorph Spanish: English Wiktionary contributors; UniMorph Portuguese: source described by upstream as Wikipedia. UniMorph data CC BY-SA 3.0.\nMCR 3.0 Spanish WordNet CC BY 3.0; OpenWN-PT CC BY-SA 3.0; Princeton WordNet 3.0 attribution/license obligations remain applicable to concept IDs. See copied upstream notices, citation files, provenance.json and https://wordnet.princeton.edu/license-and-commercial-use ; https://creativecommons.org/licenses/by-sa/3.0/ ; https://creativecommons.org/licenses/by/3.0/ .\nPortiLexicon-UD: Lopes, Duran, Fernandes and Pardo (LREC 2022), https://aclanthology.org/2022.lrec-1.715/ ; repository MIT notice and authors\x27 resource page https://sites.google.com/icmc.usp.br/poetisa/resources-and-tools (CC BY for data); based partly on UNITEX-PB, upstream production redistribution review remains outstanding. No upstream scripts or taggers executed.\nCompiled modifications: filtered morphology, Brazilian finite cells from pinned PortiLexicon-UD VERB/AUX with all UniMorph discrepancies audited, missing-cell supplement from pinned historical UniMorph Spanish, explicit regular tuteo policy, original regular finite -ir paradigm supplement for escribir, curated context/lexical mappings and BR feature policy. No upstream executable or probabilistic model imported. Not cleared for production distribution.\nUD Spanish-GSD and Portuguese-GSD: Universal Dependencies contributors, pinned revisions and citation READMEs in provenance.json; annotations CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Extracted lemma-level positive grammatical relations, no underlying sentence texts or frequency weights. Upstream README identifies some automatically generated annotations; not independent linguistic gold. Combined research adaptation CC BY-SA 4.0; original notices retained.\n")
  with (a.out/"ATTRIBUTION.txt").open("a",encoding="utf-8") as attribution:
   attribution.write("UD Spanish-AnCora: Taulé, Martí and Recasens (LREC 2008), University of Barcelona; pinned CC BY 4.0 LICENSE and original README copied. UD Portuguese-Porttinari: Duran, Lopes, Nunes and Pardo (STIL 2023), Pardo et al. (STIL 2021), pinned CC BY 4.0 LICENSE and README copied. Only positive lemma-level annotation relations extracted from training folds; no news sentence text redistributed. See https://universaldependencies.org/treebanks/es_ancora/ and https://universaldependencies.org/treebanks/pt_porttinari/ . Production text-rights and resource clearance are not claimed.\n")
+ with (a.out/"ATTRIBUTION.txt").open("a",encoding="utf-8") as attribution:
+  attribution.write("OpenWordnet-PT revision 264016d5899e6969f6f7cb4f1d75fa06037c1fd7: CC BY 4.0; Princeton WordNet 3.0 notice applies. Literal WordSense labels, supplemental non-destructive sense inventory; original LICENSE and README retained. Production clearance pending.\n")
  with (a.out/"ATTRIBUTION.txt").open("a",encoding="utf-8") as attribution:
   attribution.write("PanLex (2019-10-01 snapshot), Kamholz, Pool and Colowick (LREC 2014), ACoLi TIAD conversion, https://panlex.org/ and https://github.com/acoli-repo/acoli-dicts ; CC0-1.0. Pinned source archive, URI witnesses, original license and citation retained. Only exact WordNet-sense corroboration; no raw corpus or translation runtime.\n")
  with (a.out/"ATTRIBUTION.txt").open("a",encoding="utf-8") as attribution:

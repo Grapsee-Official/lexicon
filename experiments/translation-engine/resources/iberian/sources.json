@@ -318,5 +318,29 @@
     "path": "apertium-es-pt.pt.dix",
     "git_blob_sha1": "2d78a15a3450cda506989f4fc7cb0e983f66cd6e",
     "license": "GPL; original COPYING retained; isolated experimental data extraction, production redistribution review required"
+  },
+  {
+    "id": "ownpt-current-wordsenses",
+    "repository": "own-pt/openWordnet-PT",
+    "revision": "264016d5899e6969f6f7cb4f1d75fa06037c1fd7",
+    "path": "data/own-pt-wordsenses.ttl",
+    "git_blob_sha1": "2c6113248c2853f201a673e6f3d7577175739ae6",
+    "license": "CC BY 4.0; Princeton WordNet 3.0 notice retained; supplemental positive lexical evidence only"
+  },
+  {
+    "id": "ownpt-current-license",
+    "repository": "own-pt/openWordnet-PT",
+    "revision": "264016d5899e6969f6f7cb4f1d75fa06037c1fd7",
+    "path": "LICENSE",
+    "git_blob_sha1": "e35f0c15b585daa82eb9998e65d666e27d5b6f19",
+    "license": "CC BY 4.0; Princeton WordNet 3.0 notice retained; supplemental positive lexical evidence only"
+  },
+  {
+    "id": "ownpt-current-citation",
+    "repository": "own-pt/openWordnet-PT",
+    "revision": "264016d5899e6969f6f7cb4f1d75fa06037c1fd7",
+    "path": "README.md",
+    "git_blob_sha1": "645d52d6c7a2383b7bb08cdf545c6f39d0f4b258",
+    "license": "CC BY 4.0; Princeton WordNet 3.0 notice retained; supplemental positive lexical evidence only"
   }
 ]

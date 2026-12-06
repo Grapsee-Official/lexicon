@@ -1,3 +1,4 @@
+import collections
 """Authored development regressions fixed before first real-pack frozen run."""
 import argparse,json,subprocess
 from pathlib import Path
@@ -1536,6 +1537,39 @@ if (a.pack/"predicate-coordination.tsv").exists():
   ("es","pt-BR","La casa es grande y bonita o cara.",None),
   ("pt-BR","es","A casa é grande e bonita ou cara.",None),
  ])
+# Generate held-out combinations of independently compiled human
+# subject permissions and finite cells (no evaluation corpus access).
+# Use only unambiguous source forms and complete target cells.
+subject_path=a.pack/"nominal-subject-evidence.json"
+if subject_path.exists():
+ records=[x for x in json.loads(subject_path.read_text(encoding="utf-8")) if x.get("scope","").startswith("productive generic human subject")]
+ cells=collections.defaultdict(set);surfaces=collections.defaultdict(set)
+ for line in (a.pack/"forms.tsv").read_text(encoding="utf-8").splitlines():
+  l,i,p,person,n,g,tense,surface=line.split("\t")
+  cells[l,i,p,person,n,g,tense].add(surface);surfaces[l,p,surface].add(i)
+ def unique(l,i,p,person,n,g,tense):
+  v=cells.get((l,i,p,person,n,g,tense),set())
+  if len(v)!=1:return None
+  surface=next(iter(v))
+  return surface if surfaces[l,p,surface]=={i} else None
+ def subject(l,i):
+  out=[(g,v) for g in ("m","f") if (v:=unique(l,i,"noun","-","sg",g,"-"))]
+  return out[0] if len(out)==1 else None
+ def article(l,g):
+  return ("el" if g=="m" else "la") if l=="es" else ("o" if g=="m" else "a")
+ counts=collections.Counter()
+ for ev in records:
+  sl,src,ns,tgt,nt=ev["row"];tl="pt-BR" if sl=="es" else "es"
+  if not src[3:].startswith("framev_") or counts[sl]>=12:continue
+  sn,tn=subject(sl,ns),subject(tl,nt)
+  sv,tv=unique(sl,src,"vi","3","sg","-","past"),unique(tl,tgt,"vi","3","sg","-","past")
+  wrong=unique(sl,src,"vi","3","pl","-","past")
+  if not sn or not tn or not sv or not tv or not wrong or wrong==sv:continue
+  left=(article(sl,sn[0])+" "+sn[1]).capitalize()
+  right=(article(tl,tn[0])+" "+tn[1]).capitalize()
+  cases.extend([(sl,tl,left+" "+sv+".",right+" "+tv+"."),(sl,tl,left+" "+wrong+".",None)])
+  counts[sl]+=1
+ print("PRODUCTIVE_HUMAN_SUBJECT_FIXTURES",len(records),dict(counts))
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]
