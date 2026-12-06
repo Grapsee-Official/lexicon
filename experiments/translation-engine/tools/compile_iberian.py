@@ -5293,17 +5293,17 @@ def main():
  closure_claims=collections.defaultdict(set)
  for l,i,pos,lemma,cell,surface,witnesses,canonical,tl,tgt in closure_proposals:
   closure_claims[l,surface].add((i,pos,cell))
- alias_records=[];closure_records=[]
+ closure_alias_records=[];closure_records=[]
  for l,i,pos,lemma,cell,surface,witnesses,canonical,tl,tgt in sorted(closure_proposals):
   if (l,surface) in closure_conflicts or len(closure_claims[l,surface])!=1 or len(proposed_surfaces[l,surface])!=1:
    closure_counts[l+"/ambiguous_surface"]+=1;continue
   p,n,g,t=cell
-  if len(formset)+len(alias_records)>=99000:break
+  if len(formset)+len(closure_alias_records)>=99000:break
   row=(l,i,pos,p,n,g,t,surface)
   ev={"row":list(row),"lemma":lemma,"target_language":tl,"target_id":tgt,"sources":witnesses,
       "canonical":canonical or surface,"quality":"UNREVIEWED"}
   if canonical:
-   alias_records.append(ev);closure_counts[l+"/analysis_only_variant"]+=1
+   closure_alias_records.append(ev);closure_counts[l+"/analysis_only_variant"]+=1
   else:
    add(*row,"independently_corroborated_directional_feature_closure")
    closure_records.append(ev);closure_counts[l+"/missing_cell"]+=1
@@ -5437,8 +5437,8 @@ def main():
  write("scoped-object-nouns.tsv","".join("\t".join(r)+"\n" for r in sorted(exact_object_rows)))
  write("contextual-domain-evidence.json",json.dumps(domain_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("generation-only-identities.tsv","".join("\t".join(r)+"\n" for r in sorted(generation_only)))
- write("analysis-only-forms.tsv","".join("\t".join((*e["row"],e["canonical"]))+"\n" for e in alias_records))
- write("directional-feature-closure-evidence.json",json.dumps({"analysis_only":alias_records,"canonical_cells":closure_records},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("analysis-only-forms.tsv","".join("\t".join((*e["row"],e["canonical"]))+"\n" for e in closure_alias_records))
+ write("directional-feature-closure-evidence.json",json.dumps({"analysis_only":closure_alias_records,"canonical_cells":closure_records},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("scoped-object-evidence.json",json.dumps(sorted(exact_object_evidence,key=lambda ev:ev["row"]),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("lexical-alias-evidence.json",json.dumps(sorted(alias_records,key=lambda ev:(ev["source_language"],ev["source_id"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("animal-kind-evidence.json",json.dumps(sorted(animal_records,key=lambda ev:(ev["source_language"],ev["source_id"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
