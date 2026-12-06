@@ -3,7 +3,7 @@
 No enhancement graphs, pivot translations, ranking or sentence text are used.
 rdflib is a build-time RDF parser only. The resulting file is data, not code.
 """
-import argparse,bz2,collections,hashlib,json,tarfile,unicodedata,urllib.request
+import argparse,bz2,collections,hashlib,json,re,tarfile,unicodedata,urllib.request
 from pathlib import Path
 
 RECORD="https://zenodo.org/records/17686806"
@@ -58,6 +58,20 @@ def covered_target(senses,entry_words,sense_words):
   words.update(observed)
  return next(iter(words)) if len(words)==1 else None
 
+def explicit_sense_numbers(value,available):
+ """Literal DBnary senseNumber values only. No fuzzy gloss matching.
+ A range is valid only for a complete sequence of integer-numbered
+ senses actually present in that one lexical entry."""
+ value=value.strip()
+ if re.fullmatch(r"[0-9]+(?:\.[0-9]+)*(?:\s*,\s*[0-9]+(?:\.[0-9]+)*)*",value):
+  selected={x.strip() for x in value.split(",")}
+ elif re.fullmatch(r"[0-9]+\s*[-–]\s*[0-9]+",value):
+  lo,hi=map(int,re.split(r"\s*[-–]\s*",value))
+  if not 1<=lo<=hi<=1000:return set()
+  selected={str(n) for n in range(lo,hi+1)}
+ else:return set()
+ return selected if selected<=available else set()
+
 def lexical_entries(graph,lang):
  from rdflib import Namespace,URIRef,Literal
  from rdflib.namespace import RDF
@@ -86,6 +100,14 @@ def lexical_entries(graph,lang):
   for sense in graph.objects(entry,o.sense):sense_owners[sense].add(entry)
  translations=collections.defaultdict(set)
  sense_translations=collections.defaultdict(set)
+ sense_links=collections.defaultdict(set)
+ gloss_stats=collections.Counter()
+ numbered=collections.defaultdict(lambda:collections.defaultdict(set))
+ for sense,owners in sense_owners.items():
+  if len(owners)!=1:continue
+  entry=next(iter(owners))
+  numbers={str(n).strip() for n in graph.objects(sense,d.senseNumber) if isinstance(n,Literal)}
+  if len(numbers)==1:numbered[entry][next(iter(numbers))].add(sense)
  target_ids={URIRef(f"http://lexvo.org/id/iso639-3/{target}"),URIRef(f"https://lexvo.org/id/iso639-3/{target}")}
  resources=set()
  for ident in target_ids:resources.update(graph.subjects(d.targetLanguage,ident))
@@ -95,8 +117,32 @@ def lexical_entries(graph,lang):
  for tr in resources:
   words={norm(str(x)) for x in graph.objects(tr,d.writtenForm) if isinstance(x,Literal) and x.language in (None,target_two,target)}
   # Retain even non-single-token values as ambiguity evidence.
-  for entry in graph.objects(tr,d.isTranslationOf):
-   if entry in by_entry:translations[entry].update(words)
+  linked=set(graph.objects(tr,d.isTranslationOf))
+  for entry in linked:
+   if entry in by_entry:
+    translations[entry].update(words)
+    # The ontology explicitly defines senseNumber on lexical senses and
+    # on numbered translation glosses. Match only literal numbers within
+    # the SAME entry; never infer sense from text, rank or similarity.
+    # https://kaiko.getalp.org/static/datamodel/2.1.1/index-en.html
+    labels={str(n).strip() for g in graph.objects(tr,d.gloss) for n in graph.objects(g,d.senseNumber) if isinstance(n,Literal)}
+    if not labels:continue
+    gloss_stats["numbered_entry_translations"]+=1
+    if len(labels)!=1:
+     gloss_stats["conflicting_gloss_numbers"]+=1;continue
+    label=next(iter(labels));available=numbered[entry]
+    selected=explicit_sense_numbers(label,set(available))
+    if not selected or any(len(available[n])!=1 for n in selected):
+     gloss_stats["unresolved_gloss_numbers"]+=1;continue
+    senses={next(iter(available[n])) for n in selected}
+    explicit=linked&set(sense_owners)
+    if explicit and explicit!=senses:
+     gloss_stats["conflicting_explicit_sense_link"]+=1;continue
+    for n in sorted(selected):
+     sense=next(iter(available[n]))
+     sense_translations[sense].update(words)
+     for word in words:sense_links[entry].add((str(sense) if isinstance(sense,URIRef) else "anonymous-sense",n,word,"explicit_numbered_gloss"))
+    gloss_stats["resolved_numbered_glosses"]+=1
    elif entry in sense_owners:sense_translations[entry].update(words)
  # Keep direct lexical relation sets for corroboration. An entry-level
  # relation is never itself proof of complete source-sense coverage.
@@ -111,19 +157,30 @@ def lexical_entries(graph,lang):
   single={word:sorted(owners) for word,owners in sorted(words.items()) if word.isalpha()}
   if single:relations[key]=single
  result={};counts=collections.Counter()
- for key,ids in entries.items():
-  if len(ids)!=1:counts["multiple_entries"]+=1;continue
-  entry=next(iter(ids))
-  senses=set(graph.objects(entry,o.sense))
-  if any(len(sense_owners[sense])!=1 for sense in senses):
-   counts["shared_sense_node"]+=1;continue
-  target_word=covered_target(senses,translations.get(entry,set()),sense_translations)
-  if target_word is None:
-   counts["missing_or_conflicting_sense_coverage"]+=1;continue
-  if not target_word.isalpha():counts["non_single_word_target"]+=1;continue
-  result[key]=(target_word,str(entry),sorted(str(sense) if isinstance(sense,URIRef) else "anonymous-sense" for sense in senses))
-  counts["single_sense" if len(senses)==1 else "all_senses_agree"]+=1
- return result,{"entry_keys":len(entries),"entries_with_target":len(translations),"senses_with_target":len(sense_translations),"single_entry_single_sense_unique_direct":counts["single_sense"],"complete_multi_sense_unique_direct":counts["all_senses_agree"],"selection":dict(counts)},relations
+ for key,ids in sorted(entries.items()):
+  # Homographic lexical entries may be admitted only when every
+  # separately documented entry AND every sense selects one identical
+  # target. The original single-entry checks remain unchanged.
+  plans=[];all_senses=set();links=set();rejection=None
+  for entry in sorted(ids,key=str):
+   senses=set(graph.objects(entry,o.sense))
+   if any(len(sense_owners[sense])!=1 for sense in senses):
+    rejection="shared_sense_node";break
+   target_word=covered_target(senses,translations.get(entry,set()),sense_translations)
+   if target_word is None:
+    rejection="missing_or_conflicting_sense_coverage";break
+   if not target_word.isalpha():rejection="non_single_word_target";break
+   plans.append(target_word);all_senses.update(senses);links.update(sense_links[entry])
+  if rejection or len(set(plans))!=1:
+   counts[rejection or "competing_entry_targets"]+=1
+   if len(ids)>1:counts["multiple_entries_withheld"]+=1
+   continue
+  owners=sorted(map(str,ids));target_word=plans[0]
+  result[key]=(target_word,owners[0],sorted(str(sense) if isinstance(sense,URIRef) else "anonymous-sense" for sense in all_senses),owners,sorted(links))
+  if len(ids)>1:counts["all_entries_agree"]+=1
+  if len(ids)==1 and len(all_senses)==1:counts["single_sense"]+=1
+  elif len(all_senses)>1:counts["all_senses_agree"]+=1
+ return result,{"entry_keys":len(entries),"entries_with_target":len(translations),"senses_with_target":len(sense_translations),"single_entry_single_sense_unique_direct":counts["single_sense"],"complete_multi_sense_unique_direct":counts["all_senses_agree"],"complete_multiple_entries_unique_direct":counts["all_entries_agree"],"numbered_gloss_evidence":dict(gloss_stats),"selection":dict(counts)},relations
 
 def selftest():
  from rdflib import Graph,Namespace,URIRef,Literal
@@ -158,12 +215,34 @@ def selftest():
  assert covered_target({"a","b"},{"x"},{}) is None
  assert covered_target({"a","b"},{"x"},{"a":{"x"},"b":{"x","y"}}) is None
  assert covered_target({"a","b"},{"x"},{"a":{"x"},"b":{"x"}})=="x"
+ # Numbered gloss evidence must resolve exactly within the source
+ # entry. Text similarity, unknown numbers and competing alternatives
+ # never license a source sense.
+ g2=Graph()
+ old=g;g=g2
+ e=entry("numbered","casa");a=sense(e,"numbered1");b=sense(e,"numbered2")
+ g.add((a,d.senseNumber,Literal("1")));g.add((b,d.senseNumber,Literal("2")))
+ translation(e,"nt","casa");gloss=ex["gloss"]
+ g.add((ex["nt"],d.gloss,gloss));g.add((gloss,d.senseNumber,Literal("1")))
+ assert ("casa","n") not in lexical_entries(g,"es")[0]
+ translation(e,"nt2","casa");gloss2=ex["gloss2"]
+ g.add((ex["nt2"],d.gloss,gloss2));g.add((gloss2,d.senseNumber,Literal("2")))
+ assert lexical_entries(g,"es")[0][("casa","n")][0]=="casa"
+ e2=entry("numbered_other","casa");s3=sense(e2,"third_entry_sense")
+ translation(s3,"other_translation","casa")
+ assert len(lexical_entries(g,"es")[0][("casa","n")][3])==2
+ translation(s3,"other_conflict","lar")
+ assert ("casa","n") not in lexical_entries(g,"es")[0]
+ assert explicit_sense_numbers("1, 2",{"1","2"})=={"1","2"}
+ assert explicit_sense_numbers("1–3",{"1","2","3"})=={"1","2","3"}
+ assert not explicit_sense_numbers("1–3",{"1","3"})
+ assert not explicit_sense_numbers("first sense",{"1"})
  print("DBNARY_SENSE_REGRESSION PASS")
 
 def main():
  selftest()
  p=argparse.ArgumentParser()
- p.add_argument("--cache",type=Path,required=True);p.add_argument("--out",type=Path,required=True);p.add_argument("--download",action="store_true")
+ p.add_argument("--cache",type=Path,required=True);p.add_argument("--out",type=Path,required=True);p.add_argument("--download",action="store_true");p.add_argument("--baseline",type=Path)
  args=p.parse_args();args.cache.mkdir(parents=True,exist_ok=True)
  sources=[];lex={};stats={};relations={}
  for lang in FILES:
@@ -173,7 +252,7 @@ def main():
   lex[lang],stats[lang],relations[lang]=lexical_entries(graph,lang)
   del graph
  pairs=[]
- for (es,pos),(pt,es_entry,es_senses) in sorted(lex["es"].items()):
+ for (es,pos),(pt,es_entry,es_senses,es_entries,es_links) in sorted(lex["es"].items()):
   reverse=lex["pt-BR"].get((pt,pos))
   if reverse and reverse[0]==es:
    pairs.append({"es":es,"pt-BR":pt,"pos":pos,"es_entry":es_entry,"pt_entry":reverse[1],"es_senses":es_senses,"pt_senses":reverse[2]})
@@ -183,13 +262,36 @@ def main():
  # These records alone never create a translation mapping.
  directional=[]
  for sl,tl in (("es","pt-BR"),("pt-BR","es")):
-  for (lemma,pos),(target,entry,senses) in sorted(lex[sl].items()):
-   directional.append({"source_language":sl,"target_language":tl,"source_lemma":lemma,"target_lemma":target,"pos":pos,"source_entry":entry,"source_senses":senses})
+  for (lemma,pos),(target,entry,senses,entries,links) in sorted(lex[sl].items()):
+   record={"source_language":sl,"target_language":tl,"source_lemma":lemma,"target_lemma":target,"pos":pos,"source_entry":entry,"source_senses":senses}
+   if len(entries)>1:record["source_entries"]=entries
+   if links:record["numbered_gloss_witnesses"]=[list(x) for x in links]
+   directional.append(record)
  relation_records=[]
  for sl,tl in (("es","pt-BR"),("pt-BR","es")):
   for (lemma,pos),targets in sorted(relations[sl].items()):
    relation_records.append({"source_language":sl,"target_language":tl,"source_lemma":lemma,"pos":pos,"targets":targets})
  out={"schema":1,"sources":sources,"stats":stats,"pairs":pairs,"directional":directional,"relations":relation_records,"method":"core direct translation; complete unique directional records, reciprocal standalone subset, and explicit relation sets for independent sense-set corroboration; no enhancement graph or inference"}
+ if args.baseline:
+  incoming=json.loads(args.baseline.read_text(encoding="utf-8"))
+  def key(x):return x["source_language"],x["source_lemma"],x["pos"]
+  current={key(x):x for x in directional};prior={key(x):x for x in incoming["directional"]}
+  # An extraction change may never silently replace a previously
+  # accepted direct relation. If the same pinned data now contradicts
+  # an earlier record, stop with an explicit integrity failure.
+  for k,record in sorted(prior.items()):
+   new=current.get(k)
+   if not new or new["target_lemma"]!=record["target_lemma"] or new["source_senses"]!=record["source_senses"]:
+    raise ValueError(f"incoming lexical evidence changed: {k}")
+  additions=[x for x in directional if key(x) not in prior]
+  out["directional"]=sorted([*incoming["directional"],*additions],key=key)
+  # Preserve the earlier reciprocal subset and relation inventory
+  # exactly, so added direction-specific evidence cannot reassign an
+  # unrelated established reciprocal identity.
+  out["pairs"]=incoming["pairs"];out["relations"]=incoming["relations"]
+  out["incoming_preserved"]={"sha256":hashlib.sha256(args.baseline.read_bytes()).hexdigest(),"directional_records":len(prior),"new_directional_records":len(additions),"new_records_by_direction":dict(collections.Counter(x["source_language"]+"/"+x["pos"] for x in additions))}
+  print("DBNARY_ADDITIVE",json.dumps(out["incoming_preserved"],sort_keys=True))
+  out["method"]+="; additive explicit numbered-gloss and all-entry complete sense coverage; no fuzzy or probabilistic disambiguation"
  args.out.parent.mkdir(parents=True,exist_ok=True)
  args.out.write_text(json.dumps(out,ensure_ascii=False,sort_keys=True,indent=2)+"\n",encoding="utf-8")
  print("DBNARY_DIRECT",json.dumps({"stats":stats,"reciprocal_pairs":len(pairs),"directional_records":len(directional),"relation_records":len(relation_records),"relation_edges":sum(len(x["targets"]) for x in relation_records),"by_pos":dict(collections.Counter(p["pos"] for p in pairs))},sort_keys=True))
