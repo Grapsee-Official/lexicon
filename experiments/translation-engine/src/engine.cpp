@@ -269,6 +269,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,std::string> copular,noun_classes;
  std::set<std::pair<Language,std::string>> subjunctive_matrix,negative_subjunctive_matrix,imperative_homographs,recipient_frames;
  std::map<std::pair<Language,std::string>,std::string> indicative_pro_drop;
+ std::set<std::tuple<Language,std::string,std::string>> automatic_first_person;
  std::map<std::pair<Language,std::string>,std::set<std::string>> nominal_subject_frames, scoped_adverb_frames, speaker_role_frames;
  std::set<std::tuple<Language,std::string,std::string>> prenominal_lexical_frames;
  std::set<std::tuple<Language,std::string,std::string,std::string>> nominal_de_frames;
@@ -771,6 +772,36 @@ struct Engine::Impl {
         imperative_homographs.count({l,source_key})||imperative_homographs.count({tl,target_key})||
         !indicative_pro_drop.emplace(std::make_pair(l,r[1]),source_key).second)
       throw std::runtime_error("invalid_indicative_pro_drop_contrast");
+    });
+   }
+   if(std::filesystem::exists(root/"automatic-first-person.tsv")){
+    read_rows(root/"automatic-first-person.tsv",[&](const auto& r){
+     if(r.size()!=9||r[4]!="1"||(r[5]!="sg"&&r[5]!="pl")||
+        (r[6]!="present"&&r[6]!="past"&&r[6]!="future"))throw std::runtime_error("invalid_automatic_first_person_row");
+     auto l=language(r[0]),tl=language(r[2]);auto m=mapping(l,r[1]);
+     auto id=concept(r[1]);
+     if(l==tl||!m||m->target!=r[3]||m->source_pos!=m->target_pos||
+        (m->source_pos!=Pos::VerbIntransitive&&m->source_pos!=Pos::VerbTransitive)||
+        (id.rfind("framev_",0)!=0&&id.rfind("framet_",0)!=0)||
+        id.find("udctx_")!=std::string::npos||id.find("rolegraph_")!=std::string::npos||
+        id.find("joint_")!=std::string::npos||id.find("synslot_")!=std::string::npos)
+      throw std::runtime_error("invalid_automatic_first_person_mapping");
+     Features f;f.person=Person::First;f.number=r[5]=="sg"?Number::Singular:Number::Plural;
+     f.tense=r[6]=="present"?Tense::Present:r[6]=="past"?Tense::Past:Tense::Future;
+     auto src=realize(l,r[1],m->source_pos,f),dst=realize(tl,r[3],m->target_pos,f);
+     auto key=u::casefold(r[7]);
+     if(src.size()!=1||dst.size()!=1||src.front()->surface!=r[7]||dst.front()->surface!=r[8]||
+        imperative_homographs.count({l,key}))throw std::runtime_error("invalid_automatic_first_person_cell");
+     auto readings=analysis.find({l,key});
+     if(readings==analysis.end())throw std::runtime_error("missing_automatic_first_person_reading");
+     for(auto i:readings->second){
+      const auto& a=forms[i];
+      if(a.keys.size()!=1||(!is_verb(a.pos)&&a.pos!=Pos::Auxiliary))continue;
+      if(a.sense!=r[1]||a.pos!=m->source_pos||a.features.person!=f.person||
+         a.features.number!=f.number||a.features.tense!=f.tense)
+       throw std::runtime_error("competing_automatic_first_person_reading");
+     }
+     if(!automatic_first_person.emplace(l,r[1],key).second)throw std::runtime_error("duplicate_automatic_first_person");
     });
    }
    if(std::filesystem::exists(root/"nominal-coordination.tsv")){
@@ -2090,7 +2121,15 @@ struct Engine::Impl {
        // transfer only. Restrict automatically aligned verbs to explicit
        // personal pronouns; avoid unknown noun animacy and inferred subjects.
        if(concept(v.form->sense).rfind("framev_",0)==0||concept(v.form->sense).rfind("framet_",0)==0){
-        if(subject.c.implicit_subject)continue;
+        if(subject.c.implicit_subject){
+         if(sf.person!=Person::First||!v.modality.empty()||!cl.first.empty()||
+            !v.embedded_clitic.empty()||subject.c.shared_subject||object_gap||location_question||
+            controlled_infinitive||v.end!=cl.second+1||
+            !automatic_first_person.count({l,v.form->sense,ts[cl.second].key})){
+          reject("automatic_implicit_subject_unlicensed");continue;
+         }
+         observe("certified_automatic_first_person");
+        }
         if(concept(v.form->sense).find("rolegraph_")!=std::string::npos&&
            (subject.c.shared_subject||!v.modality.empty()||
             !cl.first.empty()||object_gap||relative_object||object_question||location_question||

@@ -1497,6 +1497,33 @@ if partial_path.exists():
   if object_left:cases.append((sl,tl,left+".",None))
   fixture_count+=1
  print("PARTIAL_PURE_VALENCY_FIXTURES",len(records),fixture_count)
+# Productive omitted first-person subjects are tested with the actual
+# independently certified inflection cells, never frozen corpus text.
+first_person_path=a.pack/"automatic-first-person-evidence.json"
+if first_person_path.exists():
+ records=json.loads(first_person_path.read_text(encoding="utf-8"))
+ maps={}
+ for name in ("es-ptBR.tsv","ptBR-es.tsv"):
+  for line in (a.pack/name).read_text(encoding="utf-8").splitlines():
+   row=line.split("\t");maps[row[0],row[1]]=row
+ tested=collections.Counter()
+ for record in records:
+  sl,src,tl,tgt,p,n,tense,surface,target=record["row"]
+  if tested[sl]>=18:continue
+  pron=("Yo" if n=="sg" else "Nosotros") if tl=="es" else ("Eu" if n=="sg" else "Nós")
+  if maps[sl,src][4]=="vi":
+   cases.append((sl,tl,surface.capitalize()+".",pron+" "+target+"."))
+   cases.append((sl,tl,("No " if sl=="es" else "Não ")+surface+".",
+     pron+(" no " if tl=="es" else " não ")+target+"."))
+   cases.append((sl,tl,("Él " if sl=="es" else "Ele ")+surface+".",None))
+   tested[sl]+=1
+ # A required object must not disappear merely because the first
+ # person subject has become inferable. The positive transitive case
+ # is already covered by the explicit and implicit partial-frame matrix.
+ for record in records:
+  sl,src,tl,tgt,p,n,tense,surface,target=record["row"]
+  if maps[sl,src][4]=="vt":cases.append((sl,tl,surface.capitalize()+".",None))
+ print("CERTIFIED_AUTOMATIC_FIRST_PERSON_FIXTURES",len(records),dict(tested))
 # Independent compositional matrix: same semantic roles in different
 # orders, with varying lexical cores and adversarial competing roles.
 if (a.pack/"event-adjunct-chart.tsv").exists():

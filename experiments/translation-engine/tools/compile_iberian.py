@@ -4834,6 +4834,79 @@ def main():
    "source_corpora":sorted(sources),"target_corpora":sorted(target_sources),
    "scope":"independently observed nominal de complement with matching definiteness and preserved lexical identities; UNREVIEWED"})
  morph_stats["directional_nominal_de_frames"]=dict(collections.Counter(row[0]+"/"+row[3] for row in de_frames))
+ # First-person omission is a grammatical realization of an already
+ # licensed speaker role, not a new predicate sense. Certify source
+ # feature uniqueness against the ENTIRE pinned morphology sources,
+ # including lemmas excluded from the runtime. A missing reading or a
+ # competing tense/person/mood/lemma never supplies permission.
+ first_person_records=[];first_person_counts=collections.Counter()
+ first_person_cells=collections.defaultdict(set)
+ first_person_loaded=collections.defaultdict(set)
+ for l,i,pos,p,n,g,tense,surface in formset:
+  if pos in {"vi","vt","vc","vp","vcl","aux"}:
+   first_person_loaded[l,surface.casefold()].add((i,pos,p,n,tense))
+   first_person_cells[l,i,pos,p,n,tense].add(surface)
+ first_person_candidates={}
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  if sp!=tp or sp not in {"vi","vt"} or not src[3:].startswith(("framev_","framet_")) or any(k in src for k in ("udctx_","rolegraph_","joint_","synslot_")):continue
+  ev=by_id.get((sl,src))
+  if not ev:continue
+  lex,other=ev["source_lemma"],ev["target_lemma"]
+  ss=set(ev.get("shared_synsets",[]))
+  if not ss or ss!=set(wn_data[sl].get((lex,"v"),())) or not ss<=set(wn_data[tl].get((other,"v"),())):continue
+  if sp=="vi" and not all(x in verb_frames and 2 in verb_frames[x] for x in ss):continue
+  if sp=="vt" and not all(x in transitive_frames for x in ss):continue
+  if not human_type_support(sl,sp) or not human_type_support(tl,tp):continue
+  for n in ("sg","pl"):
+   for tense in ("present","past","future"):
+    sv=first_person_cells[sl,src,sp,"1",n,tense]
+    tv=first_person_cells[tl,tgt,tp,"1",n,tense]
+    if len(sv)!=1 or len(tv)!=1:continue
+    surface=next(iter(sv));target=next(iter(tv))
+    if not surface.isalpha() or not target.isalpha():continue
+    if first_person_loaded[sl,surface.casefold()]!={(src,sp,"1",n,tense)}:continue
+    if surface.casefold() in imperatives[sl]:continue
+    first_person_candidates[sl,surface.casefold()]=(sl,src,tl,tgt,sp,lex,other,n,tense,surface,target)
+ def unambiguous_unimorph_first(tags):
+  fs=set(tags.split(";"))
+  if not {"V","IND","1"}<=fs or fs&{"2","3","IMP","SBJV","COND","NFIN","V.PTCP","V.CVB","PRF","FORM","N","ADJ"}:return None
+  number=fs&{"SG","PL"}
+  if len(number)!=1:return None
+  if "PRS" in fs and not fs&{"PST","FUT"}:tense="present"
+  elif {"PST","PFV"}<=fs and not fs&{"PRS","FUT","IPFV"}:tense="past"
+  elif "FUT" in fs and not fs&{"PST","PRS"}:tense="future"
+  else:return None
+  return next(iter(number)).lower(),tense
+ def unambiguous_portilex_first(tags):
+  try:fs=dict(x.split("=",1) for x in tags.split("|"))
+  except ValueError:return None
+  if fs.get("VerbForm")!="Fin" or fs.get("Person")!="1" or fs.get("Mood")!="Ind":return None
+  n={"Sing":"sg","Plur":"pl"}.get(fs.get("Number"));tense={"Pres":"present","Past":"past","Fut":"future"}.get(fs.get("Tense"))
+  return (n,tense) if n and tense else None
+ first_person_attest=collections.defaultdict(set);first_person_conflicts=collections.defaultdict(set)
+ for sl,key,fmt in (("es","spa","uni"),("es","spa-historical","uni"),("pt-BR","por","uni"),("pt-BR","portilex-verbs","pt"),("pt-BR","portilex-aux","pt")):
+  with (a.cache/key).open(encoding="utf-8") as source:
+   for line in source:
+    fields=line.rstrip("\r\n").split("\t")
+    if len(fields)!=3:continue
+    lemma,surface,tags=fields if fmt=="uni" else (fields[1],fields[0],fields[2])
+    lookup=(sl,norm(surface).casefold());candidate=first_person_candidates.get(lookup)
+    if not candidate:continue
+    n,tense=candidate[7:9]
+    features=unambiguous_unimorph_first(tags) if fmt=="uni" else unambiguous_portilex_first(tags)
+    if norm(lemma).casefold()==candidate[5] and features==(n,tense):
+     first_person_attest[lookup].add(key)
+    else:first_person_conflicts[lookup].add((key,norm(lemma).casefold(),tags))
+ for lookup,row in sorted(first_person_candidates.items()):
+  sl,src,tl,tgt,sp,lex,other,n,tense,surface,target=row
+  witnesses=first_person_attest[lookup]
+  if first_person_conflicts[lookup] or not witnesses or (sl=="pt-BR" and not witnesses&{"portilex-verbs","portilex-aux"}):
+   first_person_counts[sl+"/withheld"]+=1;continue
+  first_person_records.append({"row":[sl,src,tl,tgt,"1",n,tense,surface,target],
+   "source_lemma":lex,"target_lemma":other,"source_morphology_sources":sorted(witnesses),
+   "scope":"complete pure human valency; first person indicative; no conflicting attested morphology; UNREVIEWED"})
+  first_person_counts[sl+"/admitted"]+=1
+ morph_stats["certified_automatic_first_person"]=dict(first_person_counts)
  # Verify every mapping again after expansion, uniqueness and shape.
  seen_maps=set();available={(r[0],r[1],r[2]) for r in formset}
  for sl,src,tl,tgt,sp,tp,objects in kept:
@@ -4921,6 +4994,8 @@ def main():
                               "contrasts":contrasts})
  write("indicative-pro-drop.tsv","".join("\t".join(ev["row"])+"\n" for ev in sorted(pro_drop_certified,key=lambda ev:ev["row"])))
  write("indicative-pro-drop-evidence.json",json.dumps(pro_drop_certified,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("automatic-first-person.tsv","".join("\t".join(ev["row"])+"\n" for ev in first_person_records))
+ write("automatic-first-person-evidence.json",json.dumps(first_person_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  morph_stats["imperative_contrast_pro_drop"]=dict(collections.Counter(ev["row"][0] for ev in pro_drop_certified))
  # Every mood-selecting matrix frame needs an independently supplied
  # directional entry, not an inference from the target spelling.
