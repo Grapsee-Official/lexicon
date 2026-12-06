@@ -62,12 +62,51 @@ def pipeline(row,view):
  if "candidate_validation_started" in st:result["candidate_validation"]="attempted"
  return result
 
+def transfer_index(path):
+ """Independent inventory audit, not a runtime context or generation claim."""
+ mappings={};forms=collections.defaultdict(list);lemmas=collections.defaultdict(set)
+ for file in ("es-ptBR.tsv","ptBR-es.tsv"):
+  for line in (path/file).read_text(encoding="utf-8").splitlines():
+   l,src,tl,tgt,sp,tp,ob=line.split("\t")
+   mappings[l,src,sp]=(tl,tgt,tp,ob)
+ for line in (path/"forms.tsv").read_text(encoding="utf-8").splitlines():
+  l,i,p,person,number,gender,tense,surface=line.split("\t")
+  forms[l,i,p].append((person,number,gender,tense,surface))
+ for e in json.loads((path/"provenance.json").read_text())["sense_evidence"]:
+  if "source_lemma" in e:lemmas[e["source_language"],e["source_id"]].add(e["source_lemma"])
+ return mappings,forms,lemmas
+
+def enrich_reading(reading,sl,tl,index,attested):
+ mappings,forms,lemmas=index
+ i,p=reading["identity"],reading["pos"]
+ reading["source_lemmas"]=sorted(lemmas.get((sl,i),()))
+ reading["attested_surface_lemmas"]=sorted({x[1] for x in attested if x[2]==("verb" if p.startswith("v") else p)})
+ m=mappings.get((sl,i,p))
+ if m:
+  dest,tgt,tp,ob=m;mode="explicit_directional_mapping"
+ elif reading["directional_mapping"] is None and (tl,i,p) in forms:
+  dest,tgt,tp,ob=tl,i,p,"";mode="shared_closed_class_identity"
+ else:
+  reading["transfer_inventory_status"]="no_explicit_or_shared_identity"
+  return
+ reading.update(target_language=dest,target_identity=tgt,target_pos=tp,
+                target_lemmas=sorted(lemmas.get((dest,tgt),())),
+                transfer_inventory_status=mode,argument_constraint=ob)
+ available=forms.get((dest,tgt,tp),[])
+ requested=tuple(reading[k] for k in ("person","number","gender","tense"))
+ reading["target_form_count"]=len(available)
+ reading["same_feature_surface_candidates"]=sorted({f[4] for f in available if all(a=="-" or a==b for a,b in zip(requested,f[:4]))})
+ reading["number_tense_compatible_surfaces"]=sorted({f[4] for f in available if all(requested[j]=="-" or requested[j]==f[j] for j in (1,3))})
+ # Person and gender can change during transfer; neither inventory list
+ # certifies a valid target inflection in sentence context.
+ reading["contextual_target_selection"]="not_inferred"
+
 def main():
  p=argparse.ArgumentParser()
  for k in ("results","pack","cache","out"):p.add_argument("--"+k,type=Path,required=True)
  p.add_argument("--commit",required=True);a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True)
  acquire(a.cache,False)
- rs=load_results(a.results);idx=pack_index(a.pack)
+ rs=load_results(a.results);idx=pack_index(a.pack);transfer=transfer_index(a.pack)
  wanted=collections.defaultdict(set)
  for k,r in rs.items():
   if k[0]=="flores":wanted["pt-BR" if k[1]=="pt" else k[1]].update(key(x[2]) for x in tokens(r["source_text"]) if x[3])
@@ -96,6 +135,11 @@ def main():
     v["downstream_failures_unobserved"]=v["pipeline"]["target_morphology"]=="not_reached" and v["status"]!=0
     for word in v["word_lattice"]:
      for reading in word["readings"]:
+      enrich_reading(reading,v["source_language"],v["target_language"],transfer,attest.get((v["source_language"],key(word["surface"])),()))
+      lexical_reading_counts["inventory:"+reading["transfer_inventory_status"]]+=1
+      if reading.get("target_form_count",0):lexical_reading_counts["target_forms_available"]+=1
+      if reading.get("same_feature_surface_candidates"):lexical_reading_counts["same_feature_cell_available"]+=1
+      if reading.get("number_tense_compatible_surfaces"):lexical_reading_counts["number_tense_cell_available"]+=1
       lexical_reading_counts["readings"]+=1
       lexical_reading_counts["mapped" if reading["directional_mapping"] is True else "unmapped" if reading["directional_mapping"] is False else "closed_class"]+=1
     candidates+=v["status"]==0;fully_recognized+=not v["unknown_words"]
@@ -111,7 +155,7 @@ def main():
  result={"commit":a.commit,"results_sha256":hashlib.sha256(a.results.read_bytes()).hexdigest(),
    "pack_manifest_sha256":hashlib.sha256((a.pack/"manifest.tsv").read_bytes()).hexdigest(),
    "groups":summary,"total_rows":2024,"quality":"UNREVIEWED",
-   "method":"Exclusive actual terminal reason plus independent lexical scan; branch counts are not gold dependency labels. Earlier failure prevents observing downstream parsing/generation; missing syntactic relations are not inferred from a frozen reference."}
+   "method":"Exclusive actual terminal reason plus independent lexical scan; branch counts are not gold dependency labels. Earlier failure prevents observing downstream parsing/generation; missing syntactic relations are not inferred from a frozen reference. Lexical transfer inventory and target feature-cell availability are secondary observations, not contextual generation results. Integrated search stages share runtime checkpoints and are not independent serial passes."}
  (a.out/"summary.json").write_text(json.dumps(result,ensure_ascii=False,indent=2,sort_keys=True)+"\n")
  print("FLORES_DIAGNOSTICS",json.dumps(result,ensure_ascii=False,sort_keys=True))
 if __name__=="__main__":main()
