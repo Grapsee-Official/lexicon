@@ -1054,6 +1054,7 @@ def main():
  # are created from this table without an independent sense partition.
  role_apertium={k:v for k,v in ap_edges.items() if k[2]=="v" and "!unsupported" not in v and len(v)==1}
  lexical_apertium={k:v for k,v in ap_edges.items() if k[2] in {"n","a"} and "!unsupported" not in v and len(v)==1}
+ contextual_apertium={k:v for k,v in ap_edges.items() if k[2]=="n" and "!unsupported" not in v}
  del ap_edges
  del panlex
  # The old Portuguese dictionary alone cannot license contemporary
@@ -3568,6 +3569,72 @@ def main():
   evidence.append(ev);nominal_inventory_records.append(ev)
   nominal_inventory_funnel[sl+"/"+pos+"/admitted"]+=1
  morph_stats["directional_nominal_inventory"]=dict(nominal_inventory_funnel)
+ # Reopen rejected polysemous lexemes through a typed directional
+ # sense partition. Each admitted interpretation covers every source
+ # sense of ONE class; the target has a single documented class.
+ # Competing source classes remain explicit, including those without
+ # any available translation. Such readings can ONLY fill an object
+ # role that positively licenses the class and excludes every competitor.
+ contextual_inventory=[];context_inventory_counts=collections.Counter()
+ context_lexical_keys=set(contextual_apertium)|{k for k in relation_index if k[2]=="n"}
+ for sl,lex,short in sorted(context_lexical_keys):
+  tl="pt-BR" if sl=="es" else "es";sk=(sl,lex,"noun")
+  if sk in curated_nom or inventory_ids[sk]:continue
+  ss=set(wn_data[sl].get((lex,"n"),set()))
+  groups=collections.defaultdict(set)
+  for syn in ss:groups[noun_classes.get(syn)].add(syn)
+  if len(groups)<2 or not set(groups)<=nonhuman_inventory:continue
+  sc=inventory_paradigms[sl].get((lex,"noun"),{})
+  if not sc or len({g for g,n in sc})!=1 or not inventory_citation(lex,"noun",sc):continue
+  # A new contextual lattice may add multiple analyses of a previously
+  # unknown spelling, never a competitor to any admitted earlier noun.
+  if any(occupied_surfaces[sl,"noun",surface] for values in sc.values() for surface in values):continue
+  ap=contextual_apertium.get((sl,lex,short),{})
+  db=relation_index.get((sl,lex,short),{}).get("targets",{})
+  direct=direct_index.get((sl,lex,short))
+  targets=set(ap)|set(db)
+  if direct:targets.add(direct["target_lemma"])
+  plans=[]
+  for cls,senses in sorted(groups.items()):
+   viable=[]
+   for other in sorted(targets):
+    tk=(tl,other,"noun")
+    if tk in curated_nom or len(inventory_ids[tk])>1:continue
+    ts=set(wn_data[tl].get((other,"n"),set()))
+    if not senses<=ts or {noun_classes.get(s) for s in ts}!={cls}:continue
+    ti=inventory_ids[tk];tgt=next(iter(ti)) if ti else inventory_id(tl,other,"noun")
+    if "_wnctx_" in tgt or "_wnobjctx_" in tgt:continue
+    tc=inventory_paradigm(tl,other,"noun",ti)
+    if not tc or not inventory_citation(other,"noun",tc) or not nominal_cell_compatibility(sc,tc,"noun"):continue
+    if not ti and inventory_conflict(tl,"noun",tgt,tc):continue
+    # Existing target identities need their own documented full
+    # monodomain sense coverage, not a scoped alternative.
+    if ti:
+     reverse=next((e for e in evidence if e.get("source_language")==tl and e.get("source_id")==tgt),None)
+     if reverse and set(reverse.get("shared_synsets",[]))!=ts:continue
+    viable.append((other,tgt,tc,ts))
+   if len(viable)!=1:
+    context_inventory_counts[sl+"/ambiguous_or_missing_partition"]+=1;continue
+   plans.append((cls,senses,*viable[0]))
+  if not plans:continue
+  # Keep all these readings scoped, including when every class has a
+  # lexical target. This does not change the existing standalone NP
+  # ambiguity contract, and no class inference from frequency is made.
+  for cls,senses,other,tgt,tc,ts in plans:
+   src=("es_" if sl=="es" else "pt_")+"wnctx_"+digest((lex+"|"+cls+"|"+"|".join(sorted(senses))).encode())[:20]
+   if inventory_conflict(tl,"noun",tgt,tc):continue
+   inventory_emit(sl,lex,"noun",src,sc);inventory_emit(tl,other,"noun",tgt,tc)
+   row=(sl,src,tl,tgt,"noun","noun","-")
+   kept.append(row);inventory_maps[sl,src]=row;inventory_ids[sk].add(src);inventory_ids[tl,other,"noun"].add(tgt)
+   competitors=sorted(set(groups)-{cls})
+   scoped_context_rows.append((sl,src,cls,",".join(competitors)))
+   ev={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lex,"target_lemma":other,
+      "shared_synsets":sorted(senses),"complete_source_synsets":sorted(ss),"target_documented_synsets":sorted(ts),
+      "scoped_context_class":cls,"competing_context_classes":competitors,"abstract_context":True,
+      "dictionary":{"apertium_main_section_entries":sorted(ap.get(other,set())),"dbnary_entry_witnesses":db.get(other,[])},
+      "scope":"complete class-specific source sense cover under exclusive predicate role; other classes remain blocked; UNREVIEWED"}
+   evidence.append(ev);contextual_inventory.append(ev);context_inventory_counts[sl+"/admitted"]+=1
+ morph_stats["contextual_directional_inventory"]=dict(context_inventory_counts)
  # Directional dependency-frame graph. Join lexical and grammatical
  # evidence AFTER all nominal resources have been compiled; earlier
  # passes required the same literal argument lemma in both languages
@@ -4055,6 +4122,7 @@ def main():
  write("qualified-human-role-evidence.json",json.dumps(human_role_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("exact-sense-argument-evidence.json",json.dumps(slot_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("directional-nominal-inventory-evidence.json",json.dumps(nominal_inventory_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("contextual-directional-inventory-evidence.json",json.dumps(contextual_inventory,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("directional-role-graph-evidence.json",json.dumps(sorted(role_graph,key=lambda r:(r["row"],r["role"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("nominal-expression-evidence.json",json.dumps(mwe_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("argument-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_policy)))
