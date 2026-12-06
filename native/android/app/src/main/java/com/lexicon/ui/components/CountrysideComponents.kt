@@ -361,6 +361,8 @@ fun CountrysideSearchPill(
                 textStyle = TextStyle(
                     fontFamily = BodyFontFamily,
                     fontSize = 13.5.sp,
+                    lineHeight = 24.sp,
+                    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
                     color = textColor,
                 ),
                 cursorBrush = SolidColor(if (isDark) DarkAccent else BrandGreen),
