@@ -1487,8 +1487,8 @@ if partial_path.exists():
  for sl,tl,lemma,left,right,object_left,object_right in [
   ("es","pt-BR","almorzar","Yo almorcé","Eu almocei","",""),
   ("pt-BR","es","almoçar","Eu almocei","Yo almorcé","",""),
-  ("es","pt-BR","reabrir","Yo reabrí","Eu reabri"," la puerta"," a porta"),
-  ("pt-BR","es","reabrir","Eu reabri","Yo reabrí"," a porta"," la puerta"),
+  ("es","pt-BR","reabrir","Yo reabrí","Eu reabri"," el aeropuerto"," o aeroporto"),
+  ("pt-BR","es","reabrir","Eu reabri","Yo reabrí"," o aeroporto"," el aeropuerto"),
  ]:
   ev=by_lex.get((sl,lemma))
   if not ev or ["1","sg","past",left.split()[-1],right.split()[-1]] not in ev["attested_shared_finite_cells"]:continue
