@@ -6,6 +6,7 @@ p=argparse.ArgumentParser()
 for name in ("original","incoming","current","out"):p.add_argument("--"+name,type=Path,required=True)
 for label in ("original","incoming","current"):
  p.add_argument("--"+label+"-commit")
+p.add_argument("--require-preserved-candidates",action="store_true",help="fail after writing evidence if an incoming candidate is lost or changed")
 a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True)
 for label in ("original","incoming","current"):
  sha=getattr(a,label+"_commit")
@@ -72,3 +73,6 @@ for label in ("A","B"):
    fields=[k for k in reviews[0] if k not in ("new_relative_to_incoming","changed_existing_candidate")]
    w=csv.DictWriter(f,fieldnames=fields,extrasaction="ignore");w.writeheader();w.writerows(reviews)
 print("FROZEN_COMPARISON",json.dumps(report,ensure_ascii=False,sort_keys=True))
+
+if a.require_preserved_candidates and (report["incoming_lost_candidates"] or report["incoming_changed_candidates"]):
+ raise SystemExit("Frozen incoming candidate preservation gate failed; inspect changed-outcomes.json")

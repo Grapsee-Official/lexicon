@@ -201,7 +201,7 @@ jobs:
       - name: Compare original, incoming and current frozen outcomes and prepare independent review
         run: |
           set -euo pipefail
-          python3 experiments/translation-engine/tools/compare_frozen.py --original prior-stage-b/stage-b/native-results.csv --incoming incoming-stage-b/stage-b/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit f3cb03a69454531b93624cf3e7bcd3363bf5957f --current-commit "$GITHUB_SHA" | tee evidence/comparison.log
+          python3 experiments/translation-engine/tools/compare_frozen.py --original prior-stage-b/stage-b/native-results.csv --incoming incoming-stage-b/stage-b/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit f3cb03a69454531b93624cf3e7bcd3363bf5957f --current-commit "$GITHUB_SHA" --require-preserved-candidates | tee evidence/comparison.log
       - name: Preserve failed development assertions as a failed job
         if: steps.dev.outcome == 'failure'
         run: exit 1
@@ -329,7 +329,7 @@ jobs:
           dev_status=0
           python3 experiments/translation-engine/tools/test_stage_b.py --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/development.log || dev_status=$?
           python3 experiments/translation-engine/tools/evaluate_stage_b.py --historical frozen/human_review.csv --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/evaluation.log
-          python3 experiments/translation-engine/tools/compare_frozen.py --original original/stage-b/native-results.csv --incoming incoming/stage-b/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit f3cb03a69454531b93624cf3e7bcd3363bf5957f --current-commit "$GITHUB_SHA" | tee evidence/comparison.log
+          python3 experiments/translation-engine/tools/compare_frozen.py --original original/stage-b/native-results.csv --incoming incoming/stage-b/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit f3cb03a69454531b93624cf3e7bcd3363bf5957f --current-commit "$GITHUB_SHA" --require-preserved-candidates | tee evidence/comparison.log
           python3 experiments/translation-engine/tools/diagnose_flores.py --results evidence/stage-b/native-results.csv --pack evidence/pack --cache "$RUNNER_TEMP/linguistic-source" --commit "$GITHUB_SHA" --out evidence/flores
           python3 experiments/translation-engine/tools/evaluate_generalisation.py --cli build-pilot/lexora_translate --pack evidence/pack --cache "$RUNNER_TEMP/heldout" --out evidence/generalisation
           exit "$dev_status"

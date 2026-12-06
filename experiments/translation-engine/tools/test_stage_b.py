@@ -1821,6 +1821,39 @@ if closure_file.exists():
    changed,nsubs=re.subn(pattern,replacement,src,count=1,flags=re.IGNORECASE)
    if nsubs and (source,target,changed) not in seen:
     expanded.append((source,target,changed,expected));seen.add((source,target,changed));break
+ # Exercise source-only variants even when the authored suite has no
+ # sentence containing the canonical surface. Keep both source
+ # recognition and the reverse canonical-generation path explicit.
+ form_rows=[tuple(row.split("\t")) for row in (a.pack/"forms.tsv").read_text(encoding="utf-8").splitlines()]
+ source_variants={tuple(row.split("\t")) for row in (a.pack/"analysis-only-forms.tsv").read_text(encoding="utf-8").splitlines()}
+ directions={}
+ for filename in ("es-ptBR.tsv","ptBR-es.tsv"):
+  for row in (a.pack/filename).read_text(encoding="utf-8").splitlines():
+   sl,src,tl,tgt,sp,tp,_=row.split("\t");directions[sl,src]=(tl,tgt,sp,tp)
+ for e in closure["analysis_only"]:
+  sl,ident,pos,p,n,g,tense,alias=e["row"];canonical=e["canonical"]
+  assert tuple(e["row"])+(canonical,) in source_variants
+  assert tuple(e["row"]) not in form_rows
+  assert (sl,ident,pos,p,n,g,tense,canonical) in form_rows
+  tl,tgt,sp,tp=directions[sl,ident]
+  if sp!="vi" or tp!="vi" or p!="3" or n!="sg" or tense!="past":continue
+  target={row[7] for row in form_rows if row[:7]==(tl,tgt,tp,p,n,g,tense)}
+  if len(target)!=1:continue
+  tv=next(iter(target));subject,translated=("Ella","Ela") if sl=="es" else ("Ela","Ella")
+  expected=translated+" "+tv+"."
+  for surface in (alias,canonical):
+   case=(sl,tl,subject+" "+surface+".",expected)
+   if case[:3] not in seen:expanded.append(case);seen.add(case[:3])
+  # A source-only alternative must not be selected by reverse generation.
+  if directions.get((tl,tgt))==(sl,ident,tp,sp):
+   case=(tl,sl,expected,subject+" "+canonical+".")
+   if case[:3] not in seen:expanded.append(case);seen.add(case[:3])
+  wrong_subject="Ellas" if sl=="es" else "Elas"
+  case=(sl,tl,wrong_subject+" "+alias+".",None)
+  if case[:3] not in seen:expanded.append(case);seen.add(case[:3])
+ for e in closure["canonical_cells"]:
+  assert tuple(e["row"]) in form_rows
+  assert len(set(e["sources"]))>=2
  cases.extend(expanded)
  print("DIRECTIONAL_FEATURE_CLOSURE_FIXTURES",len(closure["analysis_only"]),len(closure["canonical_cells"]),len(expanded))
 outputs={}
