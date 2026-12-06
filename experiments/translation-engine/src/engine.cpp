@@ -265,6 +265,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,std::set<std::string>> nominal_subject_frames, scoped_adverb_frames, speaker_role_frames;
  std::set<std::tuple<Language,std::string,std::string>> prenominal_lexical_frames;
  std::set<std::tuple<Language,std::string,std::string,std::string>> nominal_de_frames;
+ std::set<std::pair<Language,std::string>> nominal_de_heads;
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
@@ -418,6 +419,7 @@ struct Engine::Impl {
         h->target!=row[4]||d->target!=row[5]||
         !nominal_de_frames.emplace(l,row[1],row[2],row[3]).second)
       throw std::runtime_error("invalid_nominal_de_mapping");
+     nominal_de_heads.emplace(l,row[1]);
     });
    }
    if(std::filesystem::exists(root/"recipient-frames.tsv")){
@@ -959,7 +961,8 @@ struct Engine::Impl {
   if(!depth||nominal_de_frames.empty())return;
   const auto base=out;
   for(const auto& head:base){
-   if(head.np.possessor||head.np.coordinate||!head.np.pronoun_possessor.empty()||
+   if(!nominal_de_heads.count({l,head.np.noun})||
+      head.np.possessor||head.np.coordinate||!head.np.pronoun_possessor.empty()||
       head.np.proper_person||head.np.proper_place||has_scoped_noun(l,head.np))continue;
    for(auto pr:analyze(l,ts,head.end,end,Pos::Preposition,budget)){
     const auto& k=pr.form->sense;
@@ -1937,7 +1940,7 @@ struct Engine::Impl {
     subjects.insert(subjects.end(),medial.begin(),medial.end());
    }
    for(auto& subject:subjects){
-    observe("subject_constituent");
+    observe(subject.c.implicit_subject?"implicit_subject_hypothesis":"overt_subject_constituent");
     auto sf=subject.c.subject_features;
     subject.c.fronted_temporal=extended&&!st.temporal.empty()&&st.next>begin&&ts[st.next-1].surface==",";
     std::vector<std::pair<bool,std::size_t>> neg{{false,subject.end}};
@@ -2831,7 +2834,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    if(!letter(static_cast<int>(u::utf8_to_utf32(ts[i].key).front())))abstain("multiple_sentences_or_internal_punctuation");
   }
   if(comma_count>2)abstain("unsupported_comma_boundary");
-  r.stages.push_back("accepted_written_boundary");
+  if(impl_->research)r.stages.push_back("accepted_written_boundary");
   std::set<std::size_t> recognized;
   r.lexical_tokens=end-begin-comma_count-hyphen_count-cardinal_count;
   for(std::size_t i=begin;i<end;++i){
@@ -2847,13 +2850,13 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    if(readings>1)++r.ambiguous_tokens;
   }
   r.recognized_tokens=recognized.size();r.morphology_tokens=recognized.size();
-  r.stages.push_back("lexical_morphology_pos_scan_executed");
+  if(impl_->research)r.stages.push_back("lexical_morphology_pos_scan_executed");
   if(recognized.size()!=r.lexical_tokens){
    for(std::size_t i=begin;i<end;++i)if(ts[i].surface!=","&&ts[i].surface!="-"&&!(impl_->cardinal_support&&exact_numeric_token(ts[i].surface,impl_->exact_numeric_support))&&!recognized.count(i))r.unknown_tokens.push_back(i);
    abstain("unknown_lexical_form");
   }
   r.stages.push_back("lexical_lattice_including_multiword_forms");
-  r.stages.push_back("constituent_and_clause_search_started");
+  if(impl_->research)r.stages.push_back("constituent_and_clause_search_started");
   if(impl_->research){
    // One basic finite subordinate clause, or two coordinated finite
    // clauses. Both sides must independently resolve without guessing.
@@ -3502,7 +3505,6 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
   r.stages.push_back("contextual_constraints_subject_verb_and_nominal_agreement");
   auto [c,verbpos]=parses.begin()->second;r.representation_json=clause_json(c);
   r.stages.push_back("typed_clause_representation");
-  r.stages.push_back("target_generation_started");
   auto& subject=impl_->one(tl,c.subject,Pos::Pronoun,c.subject_features);
   // Target agreement is driven by the target pronoun's grammatical person,
   // not by the source conjugation. This permits locale-specific feature maps.
@@ -3524,8 +3526,6 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
   output+=punct;
   // Validate generated lexical form, punctuation and bounded output; this is
   // not an automatic semantic-quality guarantee.
-  r.stages.push_back("target_word_order_reconstructed");
-  r.stages.push_back("candidate_validation_started");
   if(output.size()>max_input||tokenize(output).empty())abstain("output_integrity");
   r.stages.push_back("reconstruction_and_structural_output_validation");
   r.status=LEXORA_LINGUISTIC_CANDIDATE;r.reason="development_fixture_unreviewed_candidate";r.text=std::move(output);

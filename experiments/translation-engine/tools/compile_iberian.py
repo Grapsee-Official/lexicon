@@ -646,9 +646,13 @@ def ud_predicative_adjectives(lines):
    dependents=children[i]
    copulas=[d for d in dependents if d[7]=="cop" and d[3]=="AUX"]
    subjects=[d for d in dependents if d[7]=="nsubj" and d[3] in {"NOUN","PRON","PROPN"}]
-   if len(copulas)!=1 or len(subjects)!=1:continue
-   if not int(subjects[0][0])<int(copulas[0][0])<i:continue
-   if any(d[7].split(":")[0] in {"expl","xcomp","ccomp","obl","conj"} or d[7]=="aux:pass" for d in dependents):continue
+   if len(copulas)!=1 or len(subjects)>1:continue
+   cop=copulas[0]
+   # A real finite copula is a positive predication witness even with
+   # postposed or omitted subject. Do not treat an infinitival,
+   # passive, coordinated or governed adjective as a simple predicate.
+   if "VerbForm=Fin" not in cop[5].split("|") or int(cop[0])>=i:continue
+   if any(d[7].split(":")[0] in {"expl","xcomp","ccomp","obl","conj"} or d[7] in {"aux:pass","nsubj:pass"} for d in dependents):continue
    lemma=norm(head[2]).casefold()
    copula=copulas[0][2]
    if lemma.isalpha() and lemma not in {"tal","tanto","poco","pouco"} and copula in {"ser","estar"}:
@@ -4487,7 +4491,12 @@ def main():
   if sp!="adj" or tp!="adj" or "source_lemma" not in record:continue
   lemma,target=record["source_lemma"],record["target_lemma"]
   senses=wn_data[sl].get((lemma,"a"),set())
-  if not senses or senses!=wn_data[tl].get((target,"a"),set()):continue
+  target_senses=wn_data[tl].get((target,"a"),set())
+  if not senses or not senses<=target_senses or set(record.get("shared_synsets",[]))!=senses:continue
+  # The complete documented directional mapping is already admitted.
+  # Copula compatibility is a separate positive bilingual usage
+  # constraint; equality of unrelated additional target senses is
+  # not necessary to realize the mapped source adjective.
   source_modes=copula_witnesses.get((sl,lemma),{})
   target_modes=copula_witnesses.get((tl,target),{})
   modes=source_modes.keys()&target_modes.keys()
@@ -4495,6 +4504,7 @@ def main():
   copular[sl,src]="both" if len(modes)==2 else "identity" if "ser" in modes else "state"
   copular_evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,
                            "source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),
+                           "target_documented_synsets":sorted(target_senses),
                            "evidence":{mode:{"source":sorted(source_modes[mode]),"target":sorted(target_modes[mode])}
                                        for mode in sorted(modes)},"quality":"UNREVIEWED"})
  write("copular.tsv","".join("\t".join((l,ident,mode))+"\n" for (l,ident),mode in sorted(copular.items())))
