@@ -606,6 +606,33 @@ def ud_prenominal_adjective_pairs(lines):
   if len(row)==10 and row[0].isdigit():nodes[int(row[0])]=row
  collect();return pairs
 
+def ud_nominal_de_relations(lines):
+ """Overt noun-to-noun nmod with literal de and matched definiteness."""
+ observed=set();nodes={}
+ def collect():
+  children=collections.defaultdict(list)
+  for row in nodes.values():
+   if row[6].isdigit():children[int(row[6])].append(row)
+  for i,row in nodes.items():
+   if row[3]!="NOUN" or row[7]!="nmod" or not row[6].isdigit():continue
+   head=nodes.get(int(row[6]))
+   if not head or head[3]!="NOUN" or int(row[6])>=i:continue
+   deps=children[i];cases=[d for d in deps if d[7]=="case"]
+   if len(cases)!=1 or cases[0][2]!="de":continue
+   if any(d[7].split(":")[0] in {"acl","appos","conj","cc","flat","fixed","nummod"} for d in deps):continue
+   det=[d for d in deps if d[7]=="det"]
+   if not det:mode="bare"
+   elif len(det)==1 and det[0][3]=="DET" and "Definite=Def" in det[0][5].split("|"):mode="def"
+   else:continue
+   a,b=norm(head[2]).casefold(),norm(row[2]).casefold()
+   if a.isalpha() and b.isalpha():observed.add((a,b,mode))
+ for line in lines:
+  if not line.strip():collect();nodes={};continue
+  if line.startswith("#"):continue
+  row=line.rstrip("\r\n").split("\t")
+  if len(row)==10 and row[0].isdigit():nodes[int(row[0])]=row
+ collect();return observed
+
 def ud_predicative_adjectives(lines):
  """Collect explicit nominal-subject predication with ser or estar."""
  observed=collections.defaultdict(set)
@@ -4263,6 +4290,38 @@ def main():
    "source_corpora":sorted(witnesses),"target_corpora":sorted(target_witness),
    "scope":"contiguous prenominal amod, same position and complete lexical sense inventories","quality":"UNREVIEWED"})
  morph_stats["attested_lexical_prenominal_frames"]=dict(collections.Counter(row[0] for row in pre_frames))
+ # Independently witnessed de complements, with complete directional
+ # lexical coverage and matching grammatical definiteness on both sides.
+ de_observed=collections.defaultdict(set)
+ for l,key in (("es","ud-es-train"),("es","ud-es-ancora-train"),("pt-BR","ud-pt-train"),("pt-BR","ud-pt-porttinari-train")):
+  with (a.cache/key).open(encoding="utf-8") as source:
+   for head,dep,mode in ud_nominal_de_relations(source):de_observed[l,head,dep,mode].add(key)
+ de_index=collections.defaultdict(set)
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  if sp!=tp or sp!="noun" or any(x in src or x in tgt for x in ("_wnctx_","_wnobjctx_")):continue
+  ev=by_id.get((sl,src))
+  if not ev:continue
+  lex,other=ev["source_lemma"].casefold(),ev["target_lemma"].casefold()
+  ss=wn_data[sl].get((lex,"n"),set());ts=wn_data[tl].get((other,"n"),set())
+  curated=(sl,src) in specs and (tl,tgt) in specs
+  if not curated and (not ss or not ss<=ts or set(ev.get("shared_synsets",[]))!=ss):continue
+  if not curated and any(noun_classes.get(x) in {None,"person","animal"} for x in ss|ts):continue
+  de_index[sl,lex].add((src,tgt,other))
+ de_frames=set();de_evidence=[]
+ for (sl,head,dep,mode),sources in sorted(de_observed.items()):
+  tl="pt-BR" if sl=="es" else "es"
+  heads=de_index[sl,head];deps=de_index[sl,dep]
+  if len(heads)!=1 or len(deps)!=1:continue
+  hid,ht,other_head=next(iter(heads));did,dt,other_dep=next(iter(deps))
+  target_sources=de_observed.get((tl,other_head,other_dep,mode))
+  if not target_sources:continue
+  row=(sl,hid,did,mode,ht,dt)
+  if row in de_frames:continue
+  de_frames.add(row)
+  de_evidence.append({"row":list(row),"source_lemmas":[head,dep],"target_lemmas":[other_head,other_dep],
+   "source_corpora":sorted(sources),"target_corpora":sorted(target_sources),
+   "scope":"independently observed nominal de complement with matching definiteness and preserved lexical identities; UNREVIEWED"})
+ morph_stats["directional_nominal_de_frames"]=dict(collections.Counter(row[0]+"/"+row[3] for row in de_frames))
  # Verify every mapping again after expansion, uniqueness and shape.
  seen_maps=set();available={(r[0],r[1],r[2]) for r in formset}
  for sl,src,tl,tgt,sp,tp,objects in kept:
@@ -4303,6 +4362,8 @@ def main():
  write("speaker-role-evidence.json",json.dumps(role_speaker_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("prenominal-lexical-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(pre_frames)))
  write("prenominal-lexical-evidence.json",json.dumps(pre_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("nominal-de-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(de_frames)))
+ write("nominal-de-evidence.json",json.dumps(de_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("nominal-subject-evidence.json",json.dumps(sorted(subject_evidence,key=lambda ev:ev["row"]),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("infinitival-clitics.tsv","single_controlled_object_clitic\t1\n")
  write("nominal-modifiers.tsv","possessive_de\t1\n")

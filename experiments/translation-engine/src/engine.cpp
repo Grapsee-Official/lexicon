@@ -264,6 +264,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,std::string> indicative_pro_drop;
  std::map<std::pair<Language,std::string>,std::set<std::string>> nominal_subject_frames, scoped_adverb_frames, speaker_role_frames;
  std::set<std::tuple<Language,std::string,std::string>> prenominal_lexical_frames;
+ std::set<std::tuple<Language,std::string,std::string,std::string>> nominal_de_frames;
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
@@ -406,6 +407,17 @@ struct Engine::Impl {
         n->source_pos!=Pos::Noun||n->target_pos!=Pos::Noun||v->target!=r[3]||n->target!=r[4]||
         !nominal_subject_frames[{l,r[1]}].insert(r[2]).second)
       throw std::runtime_error("invalid_nominal_subject_frame");
+    });
+   }
+   if(std::filesystem::exists(root/"nominal-de-frames.tsv")){
+    read_rows(root/"nominal-de-frames.tsv",[&](const auto& row){
+     if(row.size()!=6||(row[3]!="def"&&row[3]!="bare"))throw std::runtime_error("invalid_nominal_de_row");
+     auto l=language(row[0]);auto h=mapping(l,row[1]),d=mapping(l,row[2]);
+     if(!h||!d||h->source_pos!=Pos::Noun||h->target_pos!=Pos::Noun||
+        d->source_pos!=Pos::Noun||d->target_pos!=Pos::Noun||
+        h->target!=row[4]||d->target!=row[5]||
+        !nominal_de_frames.emplace(l,row[1],row[2],row[3]).second)
+      throw std::runtime_error("invalid_nominal_de_mapping");
     });
    }
    if(std::filesystem::exists(root/"recipient-frames.tsv")){
@@ -940,6 +952,67 @@ struct Engine::Impl {
   if(r){text+=(l==Language::BrazilianPortuguese&&(r<100||r%100==0))?" e ":" ";text+=low(r);}
   return text;
  }
+ // Bounded recursive constituent extension. Preserve attested
+ // definiteness, lexical identities, and ambiguity between attachments.
+ void extend_nominal_de(Language l,const std::vector<Token>& ts,std::size_t end,std::size_t& budget,
+   std::vector<NPMatch>& out,std::map<std::string,std::size_t>* diagnostics,unsigned depth) const{
+  if(!depth||nominal_de_frames.empty())return;
+  const auto base=out;
+  for(const auto& head:base){
+   if(head.np.possessor||head.np.coordinate||!head.np.pronoun_possessor.empty()||
+      head.np.proper_person||head.np.proper_place||has_scoped_noun(l,head.np))continue;
+   for(auto pr:analyze(l,ts,head.end,end,Pos::Preposition,budget)){
+    const auto& k=pr.form->sense;
+    bool fused=k=="de_m"||k=="de_f"||k=="de_mp"||k=="de_fp";
+    if(!fused&&k!="de")continue;
+    std::vector<NPMatch> owners;
+    if(fused){
+     if(l==Language::Spanish&&k!="de_m")continue;
+     owners=contracted_nominal(l,ts,pr.end,end,budget,k,0);
+    }else{
+     owners=nominal(l,ts,pr.end,end,budget,false,diagnostics,false);
+     owners.erase(std::remove_if(owners.begin(),owners.end(),[&](const auto& n){
+      return n.np.determiner!="def"||l==Language::BrazilianPortuguese||
+       (n.np.source_features.gender==Gender::Masculine&&n.np.source_features.number==Number::Singular);
+     }),owners.end());
+     for(auto n:analyze(l,ts,pr.end,end,Pos::Noun,budget)){
+      if(!mapping(l,n.form->sense))continue;
+      NounPhrase np{n.form->sense,"","",n.form->features};owners.push_back({np,n.end});
+      for(auto a:analyze(l,ts,n.end,end,Pos::Adjective,budget)){
+       if(!mapping(l,a.form->sense)||!agrees(a.form->features.gender,np.source_features.gender)||
+          !agrees(a.form->features.number,np.source_features.number))continue;
+       auto x=np;x.adjective=a.form->sense;owners.push_back({x,a.end});
+      }
+     }
+    }
+    extend_nominal_de(l,ts,end,budget,owners,diagnostics,depth-1);
+    for(const auto& owner:owners){
+     if(owner.np.coordinate||owner.np.proper_person||owner.np.proper_place||has_scoped_noun(l,owner.np))continue;
+     auto mode=owner.np.determiner.empty()?"bare":owner.np.determiner=="def"?"def":"";
+     if(std::string(mode).empty()||!nominal_de_frames.count({l,head.np.noun,owner.np.noun,mode}))continue;
+     if(owner.np.possessor){
+      const auto& inner=*owner.np.possessor;
+      auto inner_mode=inner.determiner.empty()?"bare":"def";
+      if(nominal_de_frames.count({l,head.np.noun,inner.noun,inner_mode})){
+       if(diagnostics)++(*diagnostics)["nominal_de_attachment_ambiguity"];
+       continue;
+      }
+     }
+     auto x=head.np;x.genitive_relation="lexical_de";x.possessor=std::make_shared<const NounPhrase>(owner.np);
+     bool duplicate=false;
+     for(const auto& prior:out){
+      if(prior.end!=owner.end||!prior.np.possessor)continue;
+      auto a=prior.np,b=x;a.genitive_relation.clear();b.genitive_relation.clear();
+      if(np_json(a)==np_json(b)){duplicate=true;break;}
+     }
+     if(!duplicate){
+      if(out.size()>=128)abstain("nominal_de_chart_budget");
+      out.push_back({std::move(x),owner.end});
+     }
+    }
+   }
+  }
+ }
  std::vector<NPMatch> nominal(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,bool bare,std::map<std::string,std::size_t>* diagnostics=nullptr,bool genitive=true) const{
   auto reject=[&](const char* why){if(diagnostics)++(*diagnostics)[why];};
   std::vector<NPMatch> out;
@@ -1081,6 +1154,7 @@ struct Engine::Impl {
     }
    }
   }
+  if(genitive)extend_nominal_de(l,ts,end,budget,out,diagnostics,2);
   if(out.empty())reject("no_admitted_nominal_phrase");
   return out;
  }
@@ -1238,7 +1312,7 @@ struct Engine::Impl {
   return out;
  }
  std::vector<NPMatch> contracted_nominal(Language l,const std::vector<Token>& ts,std::size_t start,
-                                         std::size_t end,std::size_t& budget,const std::string& prep) const{
+                                         std::size_t end,std::size_t& budget,const std::string& prep,unsigned de_depth=2) const{
   auto suffix=prep.substr(prep.find('_')+1);
   auto number=suffix=="mp"||suffix=="fp"?Number::Plural:Number::Singular;
   auto gender=suffix=="f"||suffix=="fp"?Gender::Feminine:Gender::Masculine;
@@ -1254,6 +1328,7 @@ struct Engine::Impl {
      np.adjective=a.form->sense;matches.push_back({np,a.end});
     }
   }
+  extend_nominal_de(l,ts,end,budget,matches,nullptr,de_depth);
   return matches;
  }
 
@@ -2340,6 +2415,10 @@ struct Engine::Impl {
   out.push_back(noun.surface);
   if(!np.adjective.empty()){auto& m=require_mapping(sl,np.adjective,Pos::Adjective);out.push_back(one(tl,m.target,m.target_pos,af).surface);}
   if(np.possessor){
+   if(np.genitive_relation=="lexical_de"){
+    auto mode=np.possessor->determiner.empty()?"bare":np.possessor->determiner=="def"?"def":"";
+    if(!nominal_de_frames.count({sl,np.noun,np.possessor->noun,mode}))abstain("nominal_de_generation_integrity");
+   }
    auto poss=realize_np(sl,tl,*np.possessor,false,nullptr,false,false,"origin");
    out.insert(out.end(),poss.begin(),poss.end());
   }
