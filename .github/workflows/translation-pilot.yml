@@ -267,7 +267,8 @@ jobs:
           retention-days: 14
 
   direct-bilingual-resource:
-    if: github.ref == 'refs/heads/pilot/iberian-deterministic'
+    needs: dbnary-publisher-core-recovery
+    if: always() && github.ref == 'refs/heads/pilot/iberian-deterministic'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
@@ -300,16 +301,33 @@ jobs:
           echo "6a680e2ff73115380ae0c692e025e47fad17c8f2f8da43230723b6513f75c51d  incoming/direct-lexicon.json" | sha256sum -c -
           echo "2cbb9c1d0b4beb375007d65e680317060b621989d89d93a7e42d835d8041bccc  incoming/stage-b/native-results.csv" | sha256sum -c -
           (cd incoming/pack && sha256sum -c SHA256SUMS)
-      - name: Extract explicit numbered-gloss and all-entry directional sense coverage
+      - uses: actions/download-artifact@v4
+        if: needs.dbnary-publisher-core-recovery.result == 'success'
+        with:
+          name: dbnary-publisher-core-recovery
+          path: recovery
+      - name: Verify locked and independently reproduced publisher core extraction
         id: expanded_lexical_extraction
         continue-on-error: true
         run: |
           set -euo pipefail
-          python3 -m pip install --disable-pip-version-check rdflib==7.1.4 pyparsing==3.2.3
-          python3 experiments/translation-engine/tools/dbnary_direct.py --download --cache "$RUNNER_TEMP/dbnary" --baseline incoming/direct-lexicon.json --out evidence/direct-lexicon.json | tee evidence/extraction.log
-          python3 experiments/translation-engine/tools/dbnary_direct.py --cache "$RUNNER_TEMP/dbnary" --baseline incoming/direct-lexicon.json --out "$RUNNER_TEMP/repeat-direct.json"
-          cmp evidence/direct-lexicon.json "$RUNNER_TEMP/repeat-direct.json"
-          echo expanded-reproduced > evidence/extraction-status.txt
+          test "${{ needs.dbnary-publisher-core-recovery.result }}" = success
+          (cd recovery && sha256sum -c SHA256SUMS)
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          lock=json.loads(Path('experiments/translation-engine/tools/dbnary-core-lock.json').read_text())
+          doc=json.loads(Path('recovery/direct-lexicon.json').read_text())
+          assert len(doc['sources'])==2
+          for source in doc['sources']:
+              lang=source['id'].removeprefix('dbnary-')
+              assert source['verification']=='locked_publisher_core' and source['revision']=='20250801'
+              assert all(source[k]==lock[lang][k] for k in ('sha256','uncompressed_sha256'))
+          assert doc['incoming_preserved']['sha256']=='6a680e2ff73115380ae0c692e025e47fad17c8f2f8da43230723b6513f75c51d'
+          PY
+          cp recovery/direct-lexicon.json evidence/direct-lexicon.json
+          cp recovery/extraction.log evidence/extraction.log
+          echo locked-publisher-core-expanded-reproduced > evidence/extraction-status.txt
       - name: Preserve pinned input for independent runtime validation if expansion fails
         if: steps.expanded_lexical_extraction.outcome == 'failure'
         run: |
@@ -324,7 +342,25 @@ jobs:
           python3 experiments/translation-engine/tools/compile_iberian.py --cache "$RUNNER_TEMP/linguistic-source" --direct-lexicon evidence/direct-lexicon.json --out "$RUNNER_TEMP/repeat-pack"
           diff -r evidence/pack "$RUNNER_TEMP/repeat-pack"
           (cd evidence/pack && sha256sum -c SHA256SUMS) | tee evidence/checksums.log
+      - name: Independently evaluate unchanged incoming lexical input at current HEAD
+        if: steps.expanded_lexical_extraction.outcome == 'success'
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/pinned-direct/pack evidence/pinned-direct/stage-b
+          python3 experiments/translation-engine/tools/compile_iberian.py --cache "$RUNNER_TEMP/linguistic-source" --direct-lexicon incoming/direct-lexicon.json --out evidence/pinned-direct/pack | tee evidence/pinned-direct/compiler.log
+          python3 experiments/translation-engine/tools/compile_iberian.py --cache "$RUNNER_TEMP/linguistic-source" --direct-lexicon incoming/direct-lexicon.json --out "$RUNNER_TEMP/repeat-pinned-pack"
+          diff -r evidence/pinned-direct/pack "$RUNNER_TEMP/repeat-pinned-pack"
+          (cd evidence/pinned-direct/pack && sha256sum -c SHA256SUMS)
+          cmake -S experiments/translation-engine -B build-pilot -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-pilot --parallel 3
+          dev_status=0
+          python3 experiments/translation-engine/tools/test_stage_b.py --cli build-pilot/lexora_translate --pack evidence/pinned-direct/pack --out evidence/pinned-direct/stage-b | tee evidence/pinned-direct/development.log || dev_status=$?
+          python3 experiments/translation-engine/tools/evaluate_stage_b.py --historical frozen/human_review.csv --cli build-pilot/lexora_translate --pack evidence/pinned-direct/pack --out evidence/pinned-direct/stage-b | tee evidence/pinned-direct/evaluation.log
+          python3 experiments/translation-engine/tools/compare_frozen.py --original original/stage-b/native-results.csv --incoming incoming/stage-b/native-results.csv --current evidence/pinned-direct/stage-b/native-results.csv --out evidence/pinned-direct/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit f3cb03a69454531b93624cf3e7bcd3363bf5957f --current-commit "$GITHUB_SHA" --require-preserved-candidates | tee evidence/pinned-direct/comparison.log
+          python3 experiments/translation-engine/tools/evaluate_generalisation.py --cli build-pilot/lexora_translate --pack evidence/pinned-direct/pack --cache "$RUNNER_TEMP/heldout" --out evidence/pinned-direct/generalisation
+          exit "$dev_status"
       - name: Build and evaluate same native engine with direct lexical pack
+        if: always() && (steps.expanded_lexical_extraction.outcome == 'success' || steps.expanded_lexical_extraction.outcome == 'failure')
         run: |
           set -euo pipefail
           cmake -S experiments/translation-engine -B build-pilot -DCMAKE_BUILD_TYPE=Release
@@ -363,16 +399,21 @@ jobs:
           run-id: 47627960141
           github-token: ${{ github.token }}
           path: incoming
-      - name: Acquire original dated core and verify archived lexical evidence
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/dbnary-core
+          key: dbnary-publisher-core-20250801-${{ hashFiles('experiments/translation-engine/tools/dbnary-core-lock.json') }}
+      - name: Verify locked dated core bytes and reproduce archived lexical evidence
         run: |
           set -euo pipefail
           mkdir -p recovery
           echo "6a680e2ff73115380ae0c692e025e47fad17c8f2f8da43230723b6513f75c51d  incoming/direct-lexicon.json" | sha256sum -c -
           python3 -m pip install --disable-pip-version-check rdflib==7.1.4 pyparsing==3.2.3
-          python3 experiments/translation-engine/tools/dbnary_direct.py --publisher-core-probe --download --cache "$RUNNER_TEMP/dbnary-core" --baseline incoming/direct-lexicon.json --out recovery/probe.json | tee recovery/extraction.log
-          python3 experiments/translation-engine/tools/dbnary_direct.py --publisher-core-probe --cache "$RUNNER_TEMP/dbnary-core" --baseline incoming/direct-lexicon.json --out "$RUNNER_TEMP/repeat-probe.json"
-          cmp recovery/probe.json "$RUNNER_TEMP/repeat-probe.json"
-          echo "Publisher core probe only; do not compile this input until checksums are pinned" > recovery/status.txt
+          python3 experiments/translation-engine/tools/dbnary_direct.py --publisher-core-lock experiments/translation-engine/tools/dbnary-core-lock.json --download --cache "$RUNNER_TEMP/dbnary-core" --baseline incoming/direct-lexicon.json --out recovery/direct-lexicon.json | tee recovery/extraction.log
+          python3 experiments/translation-engine/tools/dbnary_direct.py --publisher-core-lock experiments/translation-engine/tools/dbnary-core-lock.json --cache "$RUNNER_TEMP/dbnary-core" --baseline incoming/direct-lexicon.json --out "$RUNNER_TEMP/repeat-direct.json"
+          cmp recovery/direct-lexicon.json "$RUNNER_TEMP/repeat-direct.json"
+          (cd recovery && sha256sum direct-lexicon.json extraction.log > SHA256SUMS)
+          echo locked-publisher-core-reproduced > recovery/status.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

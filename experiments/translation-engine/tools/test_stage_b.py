@@ -1882,7 +1882,10 @@ if (a.pack/"activity-complement.tsv").exists():
   ("es","pt-BR","Me gusta nadar.","Eu gosto de nadar."),
   ("pt-BR","es","Eu gosto de nadar.","Me gusta nadar."),
   ("es","pt-BR","Nos gusta leer los libros.","Nós gostamos de ler os livros."),
-  ("pt-BR","es","Nós gostamos de ler os livros.","Nos gusta leer los libros."),
+  # Brazilian gostamos is present/past syncretic; never guess.
+  ("pt-BR","es","Nós gostamos de ler os livros.",None),
+  ("es","pt-BR","Nos gustará leer los libros.","Nós gostaremos de ler os livros."),
+  ("pt-BR","es","Nós gostaremos de ler os livros.","Nos gustará leer los libros."),
   ("es","pt-BR","No me gusta escribir la carta.","Eu não gosto de escrever a carta."),
   ("pt-BR","es","Eu não gosto de escrever a carta.","No me gusta escribir la carta."),
   ("es","pt-BR","Me gustan nadar.",None),
