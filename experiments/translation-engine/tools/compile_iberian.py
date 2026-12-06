@@ -3635,6 +3635,74 @@ def main():
       "scope":"complete class-specific source sense cover under exclusive predicate role; other classes remain blocked; UNREVIEWED"}
    evidence.append(ev);contextual_inventory.append(ev);context_inventory_counts[sl+"/admitted"]+=1
  morph_stats["contextual_directional_inventory"]=dict(context_inventory_counts)
+ # Recover attested feature cells of established lexical identities.
+ # A complete nominal paradigm is a set of independent gender/number
+ # cells, not an inferred suffix pattern. Fill a cell only if the
+ # same directional mapping can realize the corresponding target
+ # number/agreement and neither side has a competing runtime identity.
+ inventory_morph_records=[];inventory_morph_counts=collections.Counter()
+ inverse_inventory=collections.defaultdict(set)
+ for (l,lex,pos),ids in inventory_ids.items():
+  for ident in ids:inverse_inventory[l,ident,pos].add(lex)
+ def proposed_nominal_cells(l,lex,pos,ident):
+  current=inventory_cells[l,ident,pos]
+  proposed={k:set(v) for k,v in current.items()}
+  if len(inventory_ids[l,lex,pos])!=1 or len(inverse_inventory[l,ident,pos])!=1:return proposed
+  if "_wnctx_" in ident or "_wnobjctx_" in ident:return proposed
+  genders={g for g,n in current}
+  for (g,n),values in inventory_paradigms[l].get((lex,pos),{}).items():
+   if (g,n) in current or len(values)!=1:continue
+   if pos=="noun" and genders!={g}:continue
+   if inventory_conflict(l,pos,ident,{(g,n):values}):continue
+   proposed[g,n]=values
+  return proposed
+ nominal_morph_plan={}
+ for (l,ident,pos),lexemes in sorted(inverse_inventory.items()):
+  if len(lexemes)!=1:continue
+  lex=next(iter(lexemes));nominal_morph_plan[l,ident,pos]=(lex,proposed_nominal_cells(l,lex,pos,ident))
+ wanted_nominal_cells=collections.defaultdict(set)
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  if sp!=tp or sp not in {"noun","adj"}:continue
+  left=nominal_morph_plan.get((sl,src,sp));right=nominal_morph_plan.get((tl,tgt,tp))
+  if not left or not right:continue
+  sc,tc=left[1],right[1]
+  if sp=="noun":
+   if len({g for g,n in sc})!=1 or len({g for g,n in tc})!=1:continue
+   for n in nominal_cell_compatibility(sc,tc,sp):
+    wanted_nominal_cells[sl,src,sp].update(k for k in sc if k[1]==n)
+    wanted_nominal_cells[tl,tgt,tp].update(k for k in tc if k[1]==n)
+  else:
+   for key in nominal_cell_compatibility(sc,tc,sp):
+    wanted_nominal_cells[sl,src,sp].add(key);wanted_nominal_cells[tl,tgt,tp].add(key)
+ # Resolve conflicts across proposals before materializing any cell.
+ # Iteration order must never decide between two new lexical identities.
+ nominal_claims=collections.defaultdict(set)
+ for (l,ident,pos),keys in sorted(wanted_nominal_cells.items()):
+  lex,proposed=nominal_morph_plan[l,ident,pos]
+  for g,n in sorted(keys):
+   if (g,n) in inventory_cells[l,ident,pos]:continue
+   for surface in proposed[g,n]:nominal_claims[l,pos,surface].add(ident)
+ for (l,ident,pos),keys in sorted(wanted_nominal_cells.items()):
+  lex,proposed=nominal_morph_plan[l,ident,pos]
+  for g,n in sorted(keys):
+   if (g,n) in inventory_cells[l,ident,pos]:continue
+   values=proposed[g,n]
+   if len(values)!=1:continue
+   surface=next(iter(values))
+   if len(nominal_claims[l,pos,surface])!=1 or inventory_conflict(l,pos,ident,{(g,n):values}):continue
+   ap_witness=inventory_origins.get((l,lex,pos,g,n))
+   if ap_witness:origin="Apertium_literal_existing_nominal_cell"
+   elif l=="pt-BR" and surface in pt_nom.get((lex,pos,g,n),set()):origin="PortiLexicon_existing_nominal_cell"
+   elif l=="es" and surface in nom_forms["es"].get((lex,pos,g,n),set()):origin=noun_origin(l,lex,g,n,"UniMorph_existing_nominal_cell") if pos=="noun" else "UniMorph_existing_nominal_cell"
+   elif l=="es" and surface in historical_nom.get((lex,pos,g,n),set()):origin="UniMorph_historical_existing_nominal_cell"
+   elif (l,lex,pos,g,n) in ud_nominal_support and ud_nominal_support[l,lex,pos,g,n][0]==surface:origin="UD_corroborated_existing_nominal_cell"
+   else:continue
+   add(l,ident,pos,"-",n,g,"-",surface,origin)
+   inventory_cells[l,ident,pos][g,n].add(surface);occupied_surfaces[l,pos,surface].add(ident)
+   inventory_morph_records.append({"language":l,"identity":ident,"lemma":lex,"pos":pos,"gender":g,"number":n,
+     "surface":surface,"origin":origin,"apertium_rows":ap_witness or [],"scope":"missing attested agreement cell of established lexical identity"})
+   inventory_morph_counts[l+"/"+pos]+=1
+ morph_stats["complete_nominal_inventory_cells"]=dict(inventory_morph_counts)
  # Directional dependency-frame graph. Join lexical and grammatical
  # evidence AFTER all nominal resources have been compiled; earlier
  # passes required the same literal argument lemma in both languages
@@ -4245,6 +4313,7 @@ def main():
  write("exact-sense-argument-evidence.json",json.dumps(slot_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("directional-nominal-inventory-evidence.json",json.dumps(nominal_inventory_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("contextual-directional-inventory-evidence.json",json.dumps(contextual_inventory,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("nominal-inventory-morphology-evidence.json",json.dumps(inventory_morph_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("directional-role-graph-evidence.json",json.dumps(sorted(role_graph,key=lambda r:(r["row"],r["role"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("nominal-expression-evidence.json",json.dumps(mwe_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("argument-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_policy)))
