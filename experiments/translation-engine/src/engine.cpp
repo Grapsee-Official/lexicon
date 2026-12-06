@@ -186,6 +186,12 @@ std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"d
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
  if(c.recipient)j+=",\"recipient\":"+np_json(*c.recipient);
+ if(!c.additional_adjectives.empty()){
+  j+=",\"adjective_coordination\":"+quote(c.adjective_coordination)+",\"additional_adjectives\":[";
+  bool first=true;
+  for(const auto& a:c.additional_adjectives){if(!first)j+=",";first=false;j+="{\"sense\":"+quote(a.sense)+",\"degree\":"+quote(a.degree)+",\"features\":"+feature_json(a.features)+"}";}
+  j+="]";
+ }
  if(c.passive_agent)j+=",\"passive_agent\":"+np_json(*c.passive_agent);
  if(!c.spatial_relation.empty()){
   j+=",\"spatial_relation\":"+quote(c.spatial_relation);
@@ -270,7 +276,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
- bool event_adjunct_chart_support=false;
+ bool event_adjunct_chart_support=false, predicate_coordination_support=false;
  bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false, spatial_relation_support=false, written_large_cardinal_support=false, composed_passive_support=false, threshold_quantity_support=false, multiword_linkage_support=false, postposed_subject_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
@@ -410,6 +416,13 @@ struct Engine::Impl {
         !nominal_subject_frames[{l,r[1]}].insert(r[2]).second)
       throw std::runtime_error("invalid_nominal_subject_frame");
     });
+   }
+   if(std::filesystem::exists(root/"predicate-coordination.tsv")){
+    std::size_t count=0;read_rows(root/"predicate-coordination.tsv",[&](const auto& row){
+     if(row.size()!=2||row[0]!="typed_associative_adjective_predication"||row[1]!="1"||++count!=1)throw std::runtime_error("invalid_predicate_coordination");
+    });
+    if(count!=1)throw std::runtime_error("incomplete_predicate_coordination");
+    predicate_coordination_support=true;
    }
    if(std::filesystem::exists(root/"joint-core-frames.tsv")){
     read_rows(root/"joint-core-frames.tsv",[&](const auto& row){
@@ -2263,6 +2276,51 @@ struct Engine::Impl {
           if(map&&same(l,a.form->sense)&&same(other,map->target))c.complement_features.gender=Gender::None;
          }
          add(c,p,a.end);
+         if(!predicate_coordination_support||!c.modality.empty()||c.negative||!c.clitic.empty())continue;
+         // One copula and subject, multiple independently licensed
+         // predicates. Associate only homogeneous conjunctions; never
+         // discard an independently viable finite-clause interpretation.
+         std::function<void(Clause,std::size_t,Gender)> extend;
+         extend=[&](Clause x,std::size_t stop,Gender required_gender){
+          if(x.additional_adjectives.size()>=3)return;
+          for(auto join:analyze(l,ts,stop,end,Pos::Conjunction,budget)){
+           auto link=join.form->sense;
+           if(join.end>=end)continue;
+           if(link=="or"||link=="or_u"){
+            if(l==Language::Spanish&&(link=="or_u")!=spanish_or_before_o(ts[join.end].key))continue;
+            link="or";
+           }
+           if(link!="and"&&link!="or")continue;
+           if(!x.adjective_coordination.empty()&&x.adjective_coordination!=link)continue;
+           std::vector<std::pair<std::string,std::size_t>> degrees{{"",join.end}};
+           for(auto adv:analyze(l,ts,join.end,end,Pos::Adverb,budget))
+            if(degree(adv.form->sense))degrees.emplace_back(adv.form->sense,adv.end);
+           for(const auto& deg:degrees)for(auto adj:analyze(l,ts,deg.second,end,Pos::Adjective,budget)){
+            const auto id=adj.form->sense;auto f=adj.form->features;
+            auto mode=copular.find({l,id});auto map=mapping(l,id);
+            if(mode==copular.end()||!map||
+               (mode->second=="state"&&concept(x.predicate)!="be_state")||
+               (mode->second=="identity"&&concept(x.predicate)!="be_identity")||
+               !agrees(f.number,sf.number)||!agrees(f.gender,required_gender)||
+               (!deg.first.empty()&&!scalar.count(concept(id))))continue;
+            if(sf.gender==Gender::None){
+             auto m=f,ff=f;m.gender=Gender::Masculine;ff.gender=Gender::Feminine;
+             auto other=l==Language::Spanish?Language::BrazilianPortuguese:Language::Spanish;
+             auto invariant=[&](Language lang,const std::string& key){
+              auto a=realize(lang,key,Pos::Adjective,m),b=realize(lang,key,Pos::Adjective,ff);
+              return a.size()==1&&b.size()==1&&a.front()->surface==b.front()->surface;
+             };
+             if(invariant(l,id)&&invariant(other,map->target))f.gender=Gender::None;
+            }
+            if(id==x.complement_adjective||std::any_of(x.additional_adjectives.begin(),x.additional_adjectives.end(),[&](const auto& previous){return previous.sense==id;}))continue;
+            auto next=x;next.adjective_coordination=link;
+            next.additional_adjectives.push_back({id,deg.first,f});
+            add(next,p,adj.end);
+            extend(std::move(next),adj.end,required_gender==Gender::None?f.gender:required_gender);
+           }
+          }
+         };
+         extend(c,a.end,sf.gender==Gender::None?c.complement_features.gender:sf.gender);
         }
         continue;
        }
@@ -2616,7 +2674,21 @@ struct Engine::Impl {
    af.number=sf.number;
    if(!c.adjective_degree.empty())words.push_back(one(tl,c.adjective_degree,Pos::Adverb,{}).surface);
    words.push_back(one(tl,m.target,m.target_pos,af).surface);
-  }
+   for(const auto& adj:c.additional_adjectives){
+    if(c.adjective_coordination!="and"&&c.adjective_coordination!="or")abstain("adjective_coordination_generation_integrity");
+    auto& transfer=require_mapping(sl,adj.sense,Pos::Adjective);auto f=adj.features;
+    if(sf.gender!=Gender::None)f.gender=sf.gender;
+    f.number=sf.number;
+    std::vector<std::string> constituent;
+    if(!adj.degree.empty())constituent.push_back(one(tl,adj.degree,Pos::Adverb,{}).surface);
+    constituent.push_back(one(tl,transfer.target,transfer.target_pos,f).surface);
+    auto conjunction=c.adjective_coordination;
+    if(tl==Language::Spanish&&conjunction=="or"&&spanish_or_before_o(u::casefold(constituent.front())))conjunction="or_u";
+    auto surface=one(tl,conjunction,Pos::Conjunction,{}).surface;
+    if(tl==Language::Spanish&&conjunction=="and"&&u::casefold(constituent.front()).rfind("i",0)==0)surface="e";
+    words.push_back(surface);words.insert(words.end(),constituent.begin(),constituent.end());
+   }
+  }else if(!c.additional_adjectives.empty())abstain("missing_coordinated_predicate_head");
   if(c.has_location){
    auto loc=realize_location(sl,tl,c);
    if(c.fronted_location)loc.push_back(",");
@@ -3211,6 +3283,24 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     parse_one(a,end);
     if(clauses.back().first.implicit_subject)abstain("embedded_subject_unresolved");
     nested_complement=true;handled=true;
+   }
+   // A complete coordinated adjective constituent can also appear in
+   // an alternative question or a disjunction. Check independent
+   // clause partitions before accepting that constituent analysis.
+   if(!handled&&impl_->predicate_coordination_support&&!joins.empty()&&joins.size()<=3&&
+      (punct=="?"||joins.front().second=="or")&&
+      std::all_of(joins.begin(),joins.end(),[&](const auto& j){return j.second==joins.front().second&&(j.second=="or"||j.second=="and");})){
+    auto whole=impl_->parse_research(sl,ts,begin,end,budget,punct=="?",&r.rejected_branches);
+    bool predication=std::any_of(whole.begin(),whole.end(),[](const auto& kv){return !kv.second.first.additional_adjectives.empty();});
+    if(predication){
+     if(whole.size()!=1)abstain("unresolved_predicate_coordination");
+     for(const auto& j:joins){
+      auto stop=j.first;if(stop>begin&&ts[stop-1].surface==",")--stop;
+      if(!impl_->parse_research(sl,ts,begin,stop,budget,punct=="?",&r.rejected_branches).empty()&&
+         !impl_->parse_research(sl,ts,j.end,end,budget,punct=="?",&r.rejected_branches).empty())abstain("unresolved_predicate_coordination");
+     }
+     clauses.push_back(whole.begin()->second);r.parse_count+=1;handled=true;
+    }
    }
    if(!handled&&impl_->nominal_coordination_support&&punct!="?"&&!joins.empty()&&joins.size()<=3&&
       std::all_of(joins.begin(),joins.end(),[](const auto& j){return j.second=="and";})){

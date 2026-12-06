@@ -28,6 +28,7 @@ struct EventAdjunct {
     std::optional<NounPhrase> nominal;
 };
 struct RelativeClause;
+struct AdjectivePredicate { std::string sense, degree; Features features; };
 struct Clause {
     std::string subject, predicate;
     Features subject_features, verb_features;
@@ -59,6 +60,8 @@ struct Clause {
     std::string spatial_relation;
     std::optional<NounPhrase> second_landmark;
     std::vector<EventAdjunct> event_adjuncts;
+    std::string adjective_coordination;
+    std::vector<AdjectivePredicate> additional_adjectives;
 };
 struct RelativeClause {
     Clause clause;

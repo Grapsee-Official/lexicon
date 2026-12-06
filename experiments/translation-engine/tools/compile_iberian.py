@@ -4533,6 +4533,7 @@ def main():
  write("relational-nominals.tsv","typed_nominal_relation_de\t1\n")
  write("purpose-clauses.tsv","subject_controlled_purpose_infinitive\t1\n")
  write("nominal-coordination.tsv","explicit_binary_and\t1\n")
+ write("predicate-coordination.tsv","typed_associative_adjective_predication\t1\n")
  # Audit excluded imperative homographs, including lemmas not loaded
  # into the translation inventory. Only active finite surfaces are
  # retained, so this is not an extra dictionary or translation model.

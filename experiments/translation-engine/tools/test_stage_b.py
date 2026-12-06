@@ -1519,6 +1519,23 @@ if (a.pack/"event-adjunct-chart.tsv").exists():
   ("es","pt-BR","Ella escribe bien aquí durante el libro.",None),
   ("pt-BR","es","Ela escreve bem aqui durante o livro.",None),
  ])
+if (a.pack/"predicate-coordination.tsv").exists():
+ cases.extend([
+  ("es","pt-BR","La casa es grande y bonita.","A casa é grande e bonita."),
+  ("pt-BR","es","A casa é grande e bonita.","La casa es grande y bonita."),
+  ("es","pt-BR","El libro es pequeño o caro.","O livro é pequeno ou caro."),
+  ("pt-BR","es","O livro é pequeno ou caro.","El libro es pequeño o caro."),
+  ("es","pt-BR","¿La casa es grande o pequeña?","A casa é grande ou pequena?"),
+  ("pt-BR","es","A casa é grande ou pequena?","¿La casa es grande o pequeña?"),
+  ("es","pt-BR","La casa es grande y muy bonita y cara.","A casa é grande e muito bonita e cara."),
+  ("pt-BR","es","A casa é grande e muito bonita e cara.","La casa es grande y muy bonita y cara."),
+  ("es","pt-BR","La casa es grande y bonito.",None),
+  ("pt-BR","es","A casa é grande e bonito.",None),
+  ("es","pt-BR","La casa es grande y cansada.",None),
+  ("pt-BR","es","A casa é grande e cansada.",None),
+  ("es","pt-BR","La casa es grande y bonita o cara.",None),
+  ("pt-BR","es","A casa é grande e bonita ou cara.",None),
+ ])
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]
