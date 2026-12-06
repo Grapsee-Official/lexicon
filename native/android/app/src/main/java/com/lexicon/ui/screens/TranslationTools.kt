@@ -168,7 +168,7 @@ internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, in
             StudioLanguagePicker("From", if (source.isBlank()) "Detect from word" else name(source), languages, "Detect from word", ink, accent, ::chooseSource)
             OutlinedTextField(draft, ::changeText,
                 modifier = Modifier.fillMaxWidth().testTag("studio-input"),
-                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = LongFontFamily, fontSize = 17.sp, color = ink),
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = LongFontFamily, fontSize = 17.sp, color = ink, lineHeight = 29.sp, lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)),
                 label = { Text("Word or recorded phrase") }, minLines = 3, maxLines = 6,
                 supportingText = { Text("${draft.length} / 512 · exact dictionary entries") })
             BoxWithConstraints(Modifier.fillMaxWidth()) {
