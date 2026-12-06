@@ -3691,11 +3691,69 @@ def main():
    sources=ud_object_sources[lang,verb,lex] if kind=="obj" else ud_subject_sources[lang,verb,pos,lex]
    if sources:out[ss].append({"lemma":lex,"sources":sorted(sources)})
   return out
+ # A generic human subject is a typed semantic argument, not a
+ # particular nominal lexeme. For predicates whose complete admitted
+ # sense inventory explicitly licenses that role, use independently
+ # witnessed human subjects in both languages. Qualified human nouns
+ # already have controlled lexical/gender transfer; no unrestricted
+ # noun or inferred person is introduced.
+ human_subject_inventory={l:[] for l in ("es","pt-BR")}
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  if sp!=tp or sp!="noun" or "_wnctx_" in src or "_wnobjctx_" in src:continue
+  ev=role_records.get((sl,src))
+  if not ev:continue
+  ss=set(ev.get("shared_synsets",[]))
+  if not ss or {noun_classes.get(s) for s in ss}!={"person"}:continue
+  if not ((sl,src) in specs and (tl,tgt) in specs) and not any(row[:2]==(sl,src) for row in human_role_rows):continue
+  human_subject_inventory[sl].append({"source_id":src,"target_id":tgt,"shared_synsets":sorted(ss)})
+ def human_role_witnesses(lang,verb,pos):
+  evidence=[]
+  for lex in sorted(ud_subjects[lang][verb,pos]):
+   ss=wn_data[lang].get((lex,"n"),set())
+   if ss and {noun_classes.get(x) for x in ss}=={"person"}:
+    keys=ud_subject_sources[lang,verb,pos,lex]
+    if keys:evidence.append({"kind":"human_nominal","lemma":lex,"synsets":sorted(ss),"sources":sorted(keys)})
+  for pron in sorted(ud_speakers[lang][verb,pos]):
+   keys=ud_speaker_sources[lang,verb,pos,pron]
+   if keys:evidence.append({"kind":"explicit_speaker","pronoun":pron,"sources":sorted(keys)})
+  return evidence
+ def generic_human_slots(sl,tl,verb,target,pos):
+  left=human_role_witnesses(sl,verb,pos);right=human_role_witnesses(tl,target,pos)
+  if not left or not right:return []
+  return [{**q,"license":"complete_generic_human_subject_with_bilingual_role_witnesses",
+      "source_witnesses":left,"target_witnesses":right} for q in human_subject_inventory[sl]]
  def graph_slots(sl,tl,verb,target,kind,pos):
   source=role_witnesses(sl,verb,kind,pos);destination=role_witnesses(tl,target,kind,pos)
   edges=[(ss,ns,nt) for ss in sorted(source.keys()|destination.keys(),key=lambda x:tuple(sorted(x))) for ns,nt in sorted(set(role_edges[sl].get(ss,[])))]
   slots=witnessed_argument_slots(source,destination,edges,role_parents,role_children)
   seen={(q["source_id"],q["target_id"]) for q in slots}
+  # A directly witnessed monosemous argument in one language can
+  # align with a specific immediate semantic family in the other.
+  # Require two distinct independently attested siblings in the
+  # opposite corpus and an exact noun sense identity in transfer.
+  # Unlike a coarse WordNet lexicographer class, this retains the
+  # narrow semantic selection domain and positive argument evidence.
+  if kind=="obj":
+   def family_support(witnesses,syn):
+    evidence=[]
+    for parent in sorted(role_parents.get(syn,set())):
+     if not 2<=len(role_children.get(parent,set()))<=32:continue
+     siblings=[]
+     for ss,observations in sorted(witnesses.items(),key=lambda kv:tuple(sorted(kv[0]))):
+      if len(ss)==1 and observations and next(iter(ss)) in role_children[parent]:
+       siblings.append({"synset":next(iter(ss)),"witnesses":observations})
+     if len(siblings)>=2:evidence.append({"hypernym":parent,"witnesses":siblings})
+    return evidence
+   for ss,ns,nt in edges:
+    if len(ss)!=1 or (ns,nt) in seen:continue
+    syn=next(iter(ss))
+    left=source.get(ss,[]);right=destination.get(ss,[])
+    opposite=family_support(destination,syn) if left else family_support(source,syn) if right else []
+    if not opposite:continue
+    slots.append({"source_id":ns,"target_id":nt,"shared_synsets":[syn],
+      "license":"literal_argument_with_independently_witnessed_narrow_target_family",
+      "source_witnesses":left,"target_witnesses":right,"opposite_family":opposite})
+    seen.add((ns,nt))
   source_lemmas=ud_objects[sl][verb] if kind=="obj" else ud_subjects[sl][verb,pos]
   target_lemmas=ud_objects[tl][target] if kind=="obj" else ud_subjects[tl][target,pos]
   for lex in sorted(source_lemmas):
@@ -3731,12 +3789,14 @@ def main():
   if sp==tp and sp in {"vi","vt"} and src[3:].startswith(("framev_","framet_")) and "udctx_" not in src and ev:
    lex,other=ev["source_lemma"],ev["target_lemma"]
    if admissible_roles(sl,tl,lex,other,sp):
-    for q in graph_slots(sl,tl,lex,other,"subj",sp):
+    subject_options=graph_slots(sl,tl,lex,other,"subj",sp)+generic_human_slots(sl,tl,lex,other,sp)
+    for q in subject_options:
      # These existing automatic predicates were licensed through
      # generic human-subject frames. A nonhuman nominal subject
      # requires separately supported lexical predicate semantics.
      if {noun_classes.get(s) for s in q["shared_synsets"]}!={"person"}:continue
      entry=(sl,src,q["source_id"],tgt,q["target_id"])
+     if entry in role_subject_rows:continue
      role_subject_rows.add(entry);role_graph.append({"row":list(entry),"role":"subj","source_verb":lex,"target_verb":other,**q})
     if sp=="vt":
      prior=set(objects.split(",")) if objects!="-" else set()
@@ -3824,10 +3884,18 @@ def main():
    # must have the same overt speaker pronoun/valency observation.
    speakers=[]
    if (2 if pos=="vi" else 8) in common_frames:
-    for pron in sorted(ud_speakers[sl][lex,pos]&ud_speakers[tl][other,pos]):
-     if not any(k[:2]==("1","sg" if pron=="i" else "pl") for k in common):continue
-     speakers.append({"pronoun":pron,"source_corpora":sorted(ud_speaker_sources[sl,lex,pos,pron]),
-      "target_corpora":sorted(ud_speaker_sources[tl,other,pos,pron])})
+    left=human_role_witnesses(sl,lex,pos);right=human_role_witnesses(tl,other,pos)
+    if left and right:
+     # Human role evidence and finite person/number are independent
+     # dimensions. Overt I/we preserve speaker reference; shared
+     # morphological cells, not corpus frequency, license agreement.
+     existing={(q["source_id"],q["target_id"]) for q in subjects}
+     subjects.extend(q for q in generic_human_slots(sl,tl,lex,other,pos) if (q["source_id"],q["target_id"]) not in existing)
+     for pron in ("i","we"):
+      if not any(k[:2]==("1","sg" if pron=="i" else "pl") for k in common):continue
+      speakers.append({"pronoun":pron,"source_role_witnesses":left,"target_role_witnesses":right,
+       "source_corpora":sorted({s for w in left for s in w["sources"]}),
+       "target_corpora":sorted({s for w in right for s in w["sources"]})})
    if not subjects and not speakers:
     role_funnel[sl+"/"+pos+"/no_subject_witness"]+=1;continue
    objects=[q for q in graph_slots(sl,tl,lex,other,"obj",pos) if all(noun_classes.get(s)!="person" for s in q["shared_synsets"])] if pos=="vt" else []
