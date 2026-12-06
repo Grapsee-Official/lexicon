@@ -266,6 +266,7 @@ struct Engine::Impl {
  std::set<std::tuple<Language,std::string,std::string>> prenominal_lexical_frames;
  std::set<std::tuple<Language,std::string,std::string,std::string>> nominal_de_frames;
  std::set<std::pair<Language,std::string>> nominal_de_heads;
+ std::set<std::tuple<Language,std::string,std::string,std::string,std::string>> joint_core_frames;
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
@@ -408,6 +409,28 @@ struct Engine::Impl {
         n->source_pos!=Pos::Noun||n->target_pos!=Pos::Noun||v->target!=r[3]||n->target!=r[4]||
         !nominal_subject_frames[{l,r[1]}].insert(r[2]).second)
       throw std::runtime_error("invalid_nominal_subject_frame");
+    });
+   }
+   if(std::filesystem::exists(root/"joint-core-frames.tsv")){
+    read_rows(root/"joint-core-frames.tsv",[&](const auto& row){
+     if(row.size()!=8||(row[2]!="pron"&&row[2]!="noun"))throw std::runtime_error("invalid_joint_core_row");
+     auto l=language(row[0]),tl=l==Language::Spanish?Language::BrazilianPortuguese:Language::Spanish;
+     auto v=mapping(l,row[1]);
+     if(!v||v->source_pos!=v->target_pos||v->target!=row[5]||
+        concept(row[1]).find("joint_")==std::string::npos||
+        (v->source_pos!=Pos::VerbIntransitive&&v->source_pos!=Pos::VerbTransitive))
+      throw std::runtime_error("invalid_joint_predicate");
+     if(row[2]=="noun"){
+      auto sub=mapping(l,row[3]);
+      if(!sub||sub->source_pos!=Pos::Noun||sub->target_pos!=Pos::Noun||sub->target!=row[6])throw std::runtime_error("invalid_joint_nominal_subject");
+     }else if(row[3]!=row[6]||!has(l,row[3],Pos::Pronoun)||!has(tl,row[6],Pos::Pronoun))throw std::runtime_error("invalid_joint_pronominal_subject");
+     if(v->source_pos==Pos::VerbIntransitive){
+      if(row[4]!="-"||row[7]!="-")throw std::runtime_error("invalid_joint_intransitive_object");
+     }else{
+      auto ob=mapping(l,row[4]);
+      if(!ob||ob->source_pos!=Pos::Noun||ob->target_pos!=Pos::Noun||ob->target!=row[7]||!v->objects.count(concept(row[4])))throw std::runtime_error("invalid_joint_transitive_object");
+     }
+     if(!joint_core_frames.emplace(l,row[1],row[2],row[3],row[4]).second)throw std::runtime_error("duplicate_joint_frame");
     });
    }
    if(std::filesystem::exists(root/"nominal-de-frames.tsv")){
@@ -1591,6 +1614,17 @@ struct Engine::Impl {
      if(x.temporal_relation=="since"&&x.verb_features.tense!=Tense::Present&&x.verb_features.tense!=Tense::Imperfect){
       reject("temporal_start_aspect_unresolved");return;
      }
+    }
+    if(concept(x.predicate).find("joint_")!=std::string::npos){
+     if(x.implicit_subject||x.shared_subject||x.passive||!x.modality.empty()||!x.clitic.empty()||
+        object_gap||location_question||complement_head||
+        (x.nominal_subject&&(x.subject_np.coordinate||x.subject_np.proper_person))||
+        (x.has_object&&(x.object.coordinate||x.personal_object))||
+        !joint_core_frames.count({l,x.predicate,x.nominal_subject?"noun":"pron",
+          x.nominal_subject?x.subject_np.noun:x.subject,x.has_object?x.object.noun:"-"})){
+      reject("joint_core_semantic_role_unresolved");return;
+     }
+     observe("licensed_joint_core_frame");
     }
     if((x.nominal_subject&&has_scoped_noun(l,x.subject_np))||
        (x.has_location&&has_scoped_noun(l,x.location))||

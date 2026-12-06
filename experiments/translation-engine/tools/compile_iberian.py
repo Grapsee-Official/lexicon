@@ -547,6 +547,49 @@ def ud_nominal_subject_annotations(lines):
  collect(nodes)
  return result
 
+def ud_joint_core_frames(lines,lang):
+ """Complete observed active finite subject/predicate/object frames.
+ A joint frame does not project separately observed roles into an
+ unwitnessed Cartesian product. No raw sentence is retained."""
+ pronouns={"es":{"yo":"i","nosotros":"we","él":"he","ella":"she","ellos":"they_m","ellas":"they_f"},
+  "pt-BR":{"eu":"i","nós":"we","ele":"he","ela":"she","eles":"they_m","elas":"they_f"}}[lang]
+ result=set();nodes={}
+ def collect():
+  children=collections.defaultdict(list)
+  for row in nodes.values():
+   if row[6].isdigit():children[int(row[6])].append(row)
+  for i,v in nodes.items():
+   if v[3]!="VERB":continue
+   fs=dict(x.split("=",1) for x in v[5].split("|") if "=" in x)
+   if fs.get("VerbForm")!="Fin" or fs.get("Voice") not in {None,"Act"} or fs.get("Mood")!="Ind":continue
+   deps=children[i]
+   if any(d[7].split(":")[0] in {"expl","iobj","ccomp","xcomp","aux","cop","obl","advcl","conj"} or d[7].startswith("nsubj:") for d in deps):continue
+   subjects=[d for d in deps if d[7]=="nsubj"];objects=[d for d in deps if d[7]=="obj"]
+   if len(subjects)!=1 or len(objects)>1:continue
+   sub=subjects[0]
+   if sub[3]=="PRON":
+    kind="pron";subject=pronouns.get(norm(sub[1]).casefold())
+    if not subject:continue
+   elif sub[3]=="NOUN":
+    kind="noun";subject=norm(sub[2]).casefold()
+    if not subject.isalpha():continue
+   else:continue
+   if any(d[7].split(":")[0] in {"case","conj","appos","acl"} for d in children[int(sub[0])]):continue
+   obj="-"
+   if objects:
+    o=objects[0]
+    if o[3]!="NOUN" or any(d[7].split(":")[0] in {"case","conj","acl","appos"} for d in children[int(o[0])]):continue
+    obj=norm(o[2]).casefold()
+    if not obj.isalpha():continue
+   verb=norm(v[2]).casefold()
+   if verb.isalpha():result.add((verb,kind,subject,obj))
+ for line in lines:
+  if not line.strip():collect();nodes={};continue
+  if line.startswith("#"):continue
+  row=line.rstrip("\r\n").split("\t")
+  if len(row)==10 and row[0].isdigit():nodes[int(row[0])]=row
+ collect();return result
+
 def ud_explicit_first_person_frames(lines,lang):
  """Independent overt first-person finite core clauses.
 
@@ -4173,6 +4216,120 @@ def main():
   role_graph_counts[sl+"/speaker_roles"]+=len(speakers)
  role_graph_counts.update(collections.Counter(r["row"][0]+"/"+r["role"]+"/"+r["license"] for r in role_graph))
  morph_stats["directional_dependency_role_graph"]={"admitted":dict(role_graph_counts),"candidate_predicate_frames":len(role_candidates),"selection_funnel":dict(role_funnel)}
+ # Explicit joint frames use actual bilingual dependency structure, not
+ # a WordNet English generic frame as a proxy for Spanish/Portuguese.
+ # Lexical equivalence is still a COMPLETE source documented sense
+ # cover plus an independently witnessed directional dictionary edge.
+ joint_observed=collections.defaultdict(set)
+ for l,key in (("es","ud-es-train"),("es","ud-es-ancora-train"),("pt-BR","ud-pt-train"),("pt-BR","ud-pt-porttinari-train")):
+  with (a.cache/key).open(encoding="utf-8") as source:
+   for verb,kind,subject,obj in ud_joint_core_frames(source,l):
+    joint_observed[l,verb,kind,subject,obj].add(key)
+ joint_by_verb=collections.defaultdict(list)
+ for (l,verb,kind,subject,obj),sources in sorted(joint_observed.items()):
+  joint_by_verb[l,verb].append((kind,subject,obj,sources))
+ joint_nouns=collections.defaultdict(set)
+ joint_existing={(l,v) for l in occupied_roles for v in occupied_roles[l]}
+ current_evidence={(e["source_language"],e["source_id"]):e for e in evidence}
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  ev=current_evidence.get((sl,src))
+  if not ev:continue
+  if sp.startswith("v"):
+   if "source_lemma" in ev:joint_existing.add((sl,ev["source_lemma"]));joint_existing.add((tl,ev["target_lemma"]))
+  if sp!=tp or sp!="noun" or any(x in src or x in tgt for x in ("_wnctx_","_wnobjctx_")) or "source_lemma" not in ev:continue
+  lex,other=ev["source_lemma"],ev["target_lemma"]
+  ss=wn_data[sl].get((lex,"n"),set());ts=wn_data[tl].get((other,"n"),set())
+  curated=(sl,src) in specs and (tl,tgt) in specs
+  if not curated and (not ss or not ss<=ts or set(ev.get("shared_synsets",[]))!=ss):continue
+  if not curated and any(noun_classes.get(x) in {None,"person","animal"} for x in ss|ts):continue
+  joint_nouns[sl,lex].add((src,tgt,other))
+ def joint_noun(l,lex):
+  v=joint_nouns[l,lex]
+  return next(iter(v)) if len(v)==1 else None
+ joint_counts=collections.Counter();joint_plans=[]
+ pron_cells={"i":("1","sg"),"we":("1","pl"),"he":("3","sg"),"she":("3","sg"),"they_m":("3","pl"),"they_f":("3","pl")}
+ for (sl,lex),(other,direct,witnesses) in sorted(role_dictionaries.items()):
+  tl="pt-BR" if sl=="es" else "es"
+  if (sl,lex) in joint_existing or (tl,other) in joint_existing:continue
+  ss=set(wn_data[sl].get((lex,"v"),set()));ts=set(wn_data[tl].get((other,"v"),set()))
+  if not ss or not ss<=ts:
+   joint_counts[sl+"/missing_complete_lexical_cover"]+=1;continue
+  common=role_forms[sl].get(lex,{}).keys()&role_forms[tl].get(other,{}).keys()
+  if not common:continue
+  slots=collections.defaultdict(list)
+  for kind,subject,obj,sources in joint_by_verb[sl,lex]:
+   pos="vi" if obj=="-" else "vt"
+   if kind=="pron":
+    ns=nt=target_subject=subject
+    required={pron_cells[subject]}
+   else:
+    edge=joint_noun(sl,subject)
+    if not edge:continue
+    ns,nt,target_subject=edge;required={("3","sg"),("3","pl")}
+   if obj=="-":os=ot=target_object="-"
+   else:
+    edge=joint_noun(sl,obj)
+    if not edge:continue
+    os,ot,target_object=edge
+    # No automatic transfer of personal-a or human specificity.
+    senses=wn_data[sl].get((obj,"n"),set())
+    if not senses or any(noun_classes.get(x) in {None,"person","animal"} for x in senses):continue
+   target_sources=joint_observed.get((tl,other,kind,target_subject,target_object))
+   if not target_sources:continue
+   cells=sorted(k for k in common if k[:2] in required)
+   if not cells:continue
+   slots[pos].append({"subject_kind":kind,"source_subject":ns,"target_subject":nt,
+    "source_object":os,"target_object":ot,"source_lemmas":[lex,subject,obj],
+    "target_lemmas":[other,target_subject,target_object],
+    "source_corpora":sorted(sources),"target_corpora":sorted(target_sources),"finite_cells":cells})
+  for pos,records in sorted(slots.items()):
+   pair=(lex,other) if sl=="es" else (other,lex)
+   identity=("framev_" if pos=="vi" else "framet_")+"joint_"+digest("|".join(pair).encode())[:20]
+   src=("es_" if sl=="es" else "pt_")+identity;tgt=("pt_" if sl=="es" else "es_")+identity
+   joint_plans.append((sl,src,tl,tgt,lex,other,pos,ss,ts,direct,witnesses,records))
+ # Global conflict check against previous and newly proposed verb
+ # identities, including person/number features. No first-hit ranking.
+ joint_claims=collections.defaultdict(set)
+ for l,i,p,person,n,g,t,surface in formset:
+  if p in {"vi","vt","vc","vp","vcl"} and t in {"present","past","imperfect","future","conditional"}:
+   joint_claims[l,p,person,n,surface].add(i)
+ for sl,src,tl,tgt,lex,other,pos,ss,ts,direct,witnesses,records in joint_plans:
+  for k in sorted({tuple(cell) for record in records for cell in record["finite_cells"]}):
+   p,n,t=k
+   for l,i,word in ((sl,src,lex),(tl,tgt,other)):
+    for surface in role_forms[l][word][k]:joint_claims[l,pos,p,n,surface].add(i)
+ joint_rows=set();joint_evidence=[]
+ for sl,src,tl,tgt,lex,other,pos,ss,ts,direct,witnesses,records in joint_plans:
+  usable={}
+  for k in sorted({tuple(cell) for record in records for cell in record["finite_cells"]}):
+   p,n,t=k
+   sv=role_forms[sl][lex][k];tv=role_forms[tl][other][k]
+   if len(sv)!=1 or len(tv)!=1:continue
+   a1,b1=next(iter(sv)),next(iter(tv))
+   if joint_claims[sl,pos,p,n,a1]!={src} or joint_claims[tl,pos,p,n,b1]!={tgt}:continue
+   usable[k]=(a1,b1)
+  accepted=[record for record in records if any(tuple(k) in usable for k in record["finite_cells"])]
+  if not accepted:continue
+  for (p,n,t),(sv,tv) in sorted(usable.items()):
+   for l,i,word,surface in ((sl,src,lex,sv),(tl,tgt,other,tv)):
+    origin="UD_independently_attested_joint_cell" if (l,word,p,n,t) in role_cell_sources else "PortiLexicon_attested_joint_cell" if l=="pt-BR" else "UniMorph_historical_joint_cell" if (word,p,n,t) in historical_cells else "UniMorph_attested_joint_cell"
+    add(l,i,pos,p,n,"-",t,surface,origin)
+  objects=sorted({record["source_object"][3:] for record in accepted if record["source_object"]!="-"})
+  kept.append((sl,src,tl,tgt,pos,pos,",".join(objects) if objects else "-"))
+  ev={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lex,"target_lemma":other,
+    "shared_synsets":sorted(ss),"target_documented_synsets":sorted(ts),"direct_corroboration":direct,
+    "dictionary_witnesses":witnesses,"scope":"complete lexical directional cover and independent JOINT core dependency role evidence; UNREVIEWED"}
+  evidence.append(ev)
+  for record in accepted:
+   row=(sl,src,record["subject_kind"],record["source_subject"],record["source_object"],tgt,record["target_subject"],record["target_object"])
+   if row in joint_rows:continue
+   joint_rows.add(row)
+   joint_evidence.append({"row":list(row),**record,"quality":"UNREVIEWED"})
+   if record["subject_kind"]=="noun":
+    role_subject_rows.add((sl,src,record["source_subject"],tgt,record["target_subject"]))
+  joint_counts[sl+"/"+pos+"/admitted_predicates"]+=1
+ joint_counts.update(collections.Counter(row[0]+"/joint_slots" for row in joint_rows))
+ morph_stats["joint_bilingual_core_frames"]=dict(joint_counts)
  # Admit a semantic class only for a unique shared noun synset. A
  # missing class or conflicting transfer never permits an arbitrary object.
  class_rows=set()
@@ -4364,6 +4521,8 @@ def main():
  write("nominal-subject-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(subject_rows)))
  write("speaker-role-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(role_speaker_rows)))
  write("speaker-role-evidence.json",json.dumps(role_speaker_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("joint-core-frames.tsv","".join("\t".join(row)+"\n" for row in sorted(joint_rows)))
+ write("joint-core-evidence.json",json.dumps(joint_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("prenominal-lexical-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(pre_frames)))
  write("prenominal-lexical-evidence.json",json.dumps(pre_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("nominal-de-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(de_frames)))
