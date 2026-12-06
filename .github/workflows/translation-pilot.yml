@@ -150,7 +150,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: stage-b-iberian-research-evidence
-          run-id: 47624851112
+          run-id: 47627960141
           github-token: ${{ github.token }}
           path: incoming-stage-b
       - name: Verify source blobs and compile identical research packs twice
@@ -199,7 +199,7 @@ jobs:
       - name: Compare original, incoming and current frozen outcomes and prepare independent review
         run: |
           set -euo pipefail
-          python3 experiments/translation-engine/tools/compare_frozen.py --original prior-stage-b/stage-b/native-results.csv --incoming incoming-stage-b/stage-b/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit 12da02715188b096481ebdbb132402a8a567a5a8 --current-commit "$GITHUB_SHA" | tee evidence/comparison.log
+          python3 experiments/translation-engine/tools/compare_frozen.py --original prior-stage-b/stage-b/native-results.csv --incoming incoming-stage-b/stage-b/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit f3cb03a69454531b93624cf3e7bcd3363bf5957f --current-commit "$GITHUB_SHA" | tee evidence/comparison.log
       - name: Preserve failed development assertions as a failed job
         if: steps.dev.outcome == 'failure'
         run: exit 1
@@ -278,7 +278,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: stage-b-direct-bilingual-evidence
-          run-id: 47624851112
+          run-id: 47627960141
           github-token: ${{ github.token }}
           path: incoming
       - uses: actions/download-artifact@v4
@@ -292,7 +292,7 @@ jobs:
           set -euo pipefail
           mkdir -p evidence
           echo "6a680e2ff73115380ae0c692e025e47fad17c8f2f8da43230723b6513f75c51d  incoming/direct-lexicon.json" | sha256sum -c -
-          echo "e6de917355a4d9a7a0af286a8a4dbe08ebe9bdfc347440df0785df21ae72c87e  incoming/stage-b/native-results.csv" | sha256sum -c -
+          echo "2cbb9c1d0b4beb375007d65e680317060b621989d89d93a7e42d835d8041bccc  incoming/stage-b/native-results.csv" | sha256sum -c -
           (cd incoming/pack && sha256sum -c SHA256SUMS)
       - name: Extract explicit numbered-gloss and all-entry directional sense coverage
         id: expanded_lexical_extraction
@@ -327,7 +327,7 @@ jobs:
           dev_status=0
           python3 experiments/translation-engine/tools/test_stage_b.py --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/development.log || dev_status=$?
           python3 experiments/translation-engine/tools/evaluate_stage_b.py --historical frozen/human_review.csv --cli build-pilot/lexora_translate --pack evidence/pack --out evidence/stage-b | tee evidence/evaluation.log
-          python3 experiments/translation-engine/tools/compare_frozen.py --original original/stage-b/native-results.csv --incoming incoming/stage-b/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit 12da02715188b096481ebdbb132402a8a567a5a8 --current-commit "$GITHUB_SHA" | tee evidence/comparison.log
+          python3 experiments/translation-engine/tools/compare_frozen.py --original original/stage-b/native-results.csv --incoming incoming/stage-b/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit f3cb03a69454531b93624cf3e7bcd3363bf5957f --current-commit "$GITHUB_SHA" | tee evidence/comparison.log
           python3 experiments/translation-engine/tools/diagnose_flores.py --results evidence/stage-b/native-results.csv --pack evidence/pack --cache "$RUNNER_TEMP/linguistic-source" --commit "$GITHUB_SHA" --out evidence/flores
           python3 experiments/translation-engine/tools/evaluate_generalisation.py --cli build-pilot/lexora_translate --pack evidence/pack --cache "$RUNNER_TEMP/heldout" --out evidence/generalisation
           exit "$dev_status"

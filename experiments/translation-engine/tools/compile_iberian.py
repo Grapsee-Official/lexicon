@@ -1185,6 +1185,24 @@ def main():
  role_apertium={k:v for k,v in ap_edges.items() if k[2]=="v" and "!unsupported" not in v and len(v)==1}
  lexical_apertium={k:v for k,v in ap_edges.items() if k[2] in {"n","a"} and "!unsupported" not in v and len(v)==1}
  contextual_apertium={k:v for k,v in ap_edges.items() if k[2]=="n" and "!unsupported" not in v}
+ # Keep independent literal bilingual witnesses for the late contextual
+ # compiler. Unlike the earlier global-sense filters, these edges can
+ # only be used inside an already licensed directional argument domain.
+ contextual_consensus=collections.defaultdict(dict)
+ for (sl,lex,short),targets in sorted(contextual_apertium.items()):
+  if short!="n":continue
+  full=direct_index.get((sl,lex,short))
+  explicit=relation_index.get((sl,lex,short),{}).get("targets",{})
+  for other,indices in sorted(targets.items()):
+   if not other.isalpha():continue
+   if full and full["target_lemma"]!=other:continue
+   pair=(lex,other) if sl=="es" else (other,lex)
+   witnesses={"apertium_main_section_entries":sorted(indices)}
+   if pair in panlex:witnesses["panlex_entries"]=[list(v) for v in sorted(panlex[pair])]
+   if other in explicit:witnesses["dbnary_relation_entries"]=sorted(explicit[other])
+   if full and full["target_lemma"]==other:witnesses["dbnary_complete_source_entry"]=full
+   if len(witnesses)<2:continue
+   contextual_consensus[sl,lex][other]=witnesses
  del ap_edges
  del panlex
  # The old Portuguese dictionary alone cannot license contemporary
@@ -5027,6 +5045,150 @@ def main():
      add(sl,prefix+"speak_language","vt",*row[3:],"attested_speak_paradigm_language_valency")
     kept.append((sl,prefix+"speak_language",tl,dest+"speak_language","vt","vt",",".join(sorted(language_objects))))
  morph_stats["typed_language_domain"]={"names":len(language_records),"roles":sorted(admitted_roles)}
+ # Late directional argument-domain compilation. Independent dictionary
+ # evidence supplies the candidate target; semantic selection is a
+ # complete partition of ALL documented readings under BOTH existing
+ # predicate domains. Target-only generation identities never become
+ # reverse source readings. No frozen/test text enters this compiler.
+ generation_only=set();domain_records=[];domain_counts=collections.Counter()
+ policy={(l,i):set(classes.split(",")) for l,i,classes in class_policy}
+ active={(row[0],row[1]):row for row in kept}
+ lex_evidence={(ev["source_language"],ev["source_id"]):ev for ev in evidence}
+ original_surfaces={(l,surface.casefold()) for l,i,p,person,n,g,t,surface in formset}
+ blocked_nouns={(l,lemma.casefold()) for (l,ident),(lemma,pos) in specs.items() if pos=="noun"}
+ for (l,lex,pos),ids in inventory_ids.items():
+  if pos=="noun" and ids:blocked_nouns.add((l,lex))
+ for ev in evidence:
+  row=active.get((ev["source_language"],ev["source_id"]))
+  if row and row[4]=="noun" and ev.get("source_lemma"):
+   blocked_nouns.add((row[0],ev["source_lemma"]));blocked_nouns.add((row[2],ev["target_lemma"]))
+ domains=collections.defaultdict(list)
+ safe_domain={"artifact","food","plant","object","location","act","attribute","cognition","communication","event","feeling","motive","phenomenon","process","quantity","relation","shape","state","substance","time"}
+ for sl,src,tl,tgt,sp,tp,objects in kept:
+  if sp!=tp or sp!="vt" or (sl,src) not in policy or (tl,tgt) not in policy:continue
+  if any(k in src for k in ("udctx_","rolegraph_","joint_","synslot_")):continue
+  ev=lex_evidence.get((sl,src))
+  if not ev or not ev.get("source_lemma"):continue
+  lex,other=ev["source_lemma"],ev["target_lemma"]
+  left=policy[sl,src];right=policy[tl,tgt]
+  if not left or not right or not (left|right)<=safe_domain:continue
+  # Both independently attested grammatical domains must include a
+  # positive object use. Their class witnesses are computed from all
+  # documented noun senses, never from a frequency or best guess.
+  def domain_observations(l,v,allowed):
+   out=collections.defaultdict(list)
+   for noun in sorted(ud_objects[l][v]):
+    senses=supplemental_senses(l,noun,"n")
+    cls={noun_classes.get(s) for s in senses}
+    if len(cls)!=1 or not cls<=allowed:continue
+    for k in cls:
+     sources=ud_object_sources[l,v,noun]
+     if sources:out[k].append({"lemma":noun,"sources":sorted(sources),"synsets":sorted(senses)})
+   return out
+  so=domain_observations(sl,lex,left);to=domain_observations(tl,other,right)
+  common=so.keys()&to.keys()
+  if not common:continue
+  domains[sl].append((src,tgt,lex,other,left,right,so,to,set(common)))
+ def domain_partition(senses,allowed):
+  if not senses or any(noun_classes.get(s) not in safe_domain for s in senses):return set()
+  return {s for s in senses if noun_classes[s] in allowed}
+ # Positive, negative, and ambiguous partition tests are independent of
+ # actual resource entries: a known class may exclude incompatible
+ # readings, but unknown or unsupported types never become negative evidence.
+ def unique_domain_candidate(candidates):
+  return next(iter(candidates)) if len(candidates)==1 else None
+ assert unique_domain_candidate({"one"})=="one"
+ assert unique_domain_candidate({"one","two"}) is None
+ assert unique_domain_candidate(set()) is None
+ proposals=[]
+ for (sl,lex),targets in sorted(contextual_consensus.items()):
+  if (sl,lex) in blocked_nouns:continue
+  tl="pt-BR" if sl=="es" else "es"
+  ss=supplemental_senses(sl,lex,"n")
+  if not ss or any(noun_classes.get(x) not in safe_domain for x in ss):continue
+  sc=inventory_paradigms[sl].get((lex,"noun"),{})
+  if not sc or len({g for g,n in sc})!=1 or not inventory_citation(lex,"noun",sc):continue
+  # New source readings never alter a pre-existing analysis lattice.
+  # At least one source cell must genuinely be previously unknown.
+  sc={k:v for k,v in sc.items() if len(v)==1 and all((sl,x.casefold()) not in original_surfaces for x in v)}
+  if not sc:continue
+  lexical_targets={}
+  for other,witnesses in sorted(targets.items()):
+   ts=supplemental_senses(tl,other,"n")
+   if not ts or any(noun_classes.get(x) not in safe_domain for x in ts):continue
+   tc=inventory_paradigms[tl].get((other,"noun"),{})
+   if not tc or len({g for g,n in tc})!=1 or not inventory_citation(other,"noun",tc):continue
+   shared=nominal_cell_compatibility(sc,tc,"noun")
+   if not shared:continue
+   lexical_targets[other]=(ts,tc,shared,witnesses)
+  if not lexical_targets:continue
+  for src,tgt,verb,target_verb,left,right,so,to,common in domains[sl]:
+   selected=domain_partition(ss,left)
+   if not selected or not {noun_classes[x] for x in selected}<=common:continue
+   possible=[]
+   # Exact independently observed noun use on at least one side plus
+   # independently attested same-class object roles on the other.
+   for other,(ts,tc,shared,witnesses) in lexical_targets.items():
+    dest=domain_partition(ts,right)
+    if not selected<=dest:continue
+    # No target-only domain sense may contradict the source class.
+    if {noun_classes[x] for x in dest}!={noun_classes[x] for x in selected}:continue
+    observed_left=sorted(ud_object_sources[sl,verb,lex])
+    observed_right=sorted(ud_object_sources[tl,target_verb,other])
+    if not observed_left and not observed_right:continue
+    possible.append((other,tc,shared,witnesses,dest,observed_left,observed_right))
+   if len(possible)!=1:
+    if possible:domain_counts[sl+"/ambiguous_context"]+=1
+    continue
+   other,tc,shared,witnesses,dest,ol,orr=possible[0]
+   proposals.append((sl,lex,tl,other,src,tgt,sc,tc,shared,selected,dest,witnesses,ol,orr,so,to))
+ # Multiple proposed source lemmas may share an unknown surface; do
+ # not silently choose one. Different senses of the SAME source lemma
+ # remain explicit context-scoped candidates.
+ source_claims=collections.defaultdict(set)
+ for sl,lex,tl,other,src,tgt,sc,tc,shared,*_ in proposals:
+  for (g,n),values in sc.items():
+   if n in shared:
+    for surface in values:source_claims[sl,surface].add(lex)
+ grouped=collections.defaultdict(list)
+ for row in proposals:grouped[row[:4]].append(row)
+ for (sl,lex,tl,other),plans in sorted(grouped.items()):
+  src=("es_" if sl=="es" else "pt_")+"wnobjctx_domain_"+digest((sl+"|"+lex+"|"+other).encode())[:20]
+  tgt=("es_" if tl=="es" else "pt_")+"target_domain_"+digest((tl+"|"+other).encode())[:20]
+  used=set()
+  for row in plans:
+   _,_,_,_,verb,target_verb,sc,tc,shared,selected,dest,witnesses,ol,orr,so,to=row
+   usable={n for (g,n),v in sc.items() if n in shared and all(source_claims[sl,s]=={lex} for s in v)}
+   if not usable:continue
+   # Target forms are generation-only and a stable ID can be reused
+   # by distinct source lemmas. Canonical morphology cannot change.
+   if (sl,src) not in active and len(formset)+len(sc)+len(tc)>=95000:continue
+   for (g,n),values in sorted(sc.items()):
+    if n in usable:
+     for surface in sorted(values):add(sl,src,"noun","-",n,g,"-",surface,"attested_contextual_domain_source_cell")
+   for (g,n),values in sorted(tc.items()):
+    if n in usable:
+     for surface in sorted(values):add(tl,tgt,"noun","-",n,g,"-",surface,"attested_contextual_domain_target_cell")
+   generation_only.add((tl,tgt))
+   frame=(sl,src,verb,tgt,target_verb)
+   if frame in exact_object_rows:continue
+   exact_object_rows.add(frame);used.update(selected)
+   domain_records.append({"row":list(frame),"source_lemma":lex,"target_lemma":other,
+    "covered_synsets":sorted(selected),"target_context_synsets":sorted(dest),
+    "source_documented_synsets":sorted(supplemental_senses(sl,lex,"n")),
+    "target_documented_synsets":sorted(supplemental_senses(tl,other,"n")),
+    "source_exact_object_corpora":ol,"target_exact_object_corpora":orr,
+    "source_class_witnesses":{k:so[k][:16] for k in sorted({noun_classes[x] for x in selected})},
+    "target_class_witnesses":{k:to[k][:16] for k in sorted({noun_classes[x] for x in selected})},
+    "dictionary_witnesses":witnesses,"shared_number_cells":sorted(usable),"quality":"UNREVIEWED"})
+  if used:
+   row=(sl,src,tl,tgt,"noun","noun","-")
+   kept.append(row);active[sl,src]=row
+   evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lex,"target_lemma":other,
+    "shared_synsets":sorted(used),"scope":"directional predicate-domain partition; independent dictionaries and bilingual grammatical role witnesses; UNREVIEWED"})
+   domain_counts[sl+"/new_source_identities"]+=1
+ morph_stats["contextual_argument_domain"]={"selection":dict(domain_counts),"frames":len(domain_records),"generation_only_identities":len(generation_only)}
+ assert not any(key in active for key in generation_only)
  # Verify every mapping again after expansion, uniqueness and shape.
  seen_maps=set();available={(r[0],r[1],r[2]) for r in formset}
  for sl,src,tl,tgt,sp,tp,objects in kept:
@@ -5154,6 +5316,8 @@ def main():
  assert all((sl,src,semantic_class) in class_rows for sl,src,semantic_class,_ in scoped_context_rows)
  write("scoped-noun-senses.tsv","".join("\t".join(r)+"\n" for r in sorted(scoped_context_rows)))
  write("scoped-object-nouns.tsv","".join("\t".join(r)+"\n" for r in sorted(exact_object_rows)))
+ write("contextual-domain-evidence.json",json.dumps(domain_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("generation-only-identities.tsv","".join("\t".join(r)+"\n" for r in sorted(generation_only)))
  write("scoped-object-evidence.json",json.dumps(sorted(exact_object_evidence,key=lambda ev:ev["row"]),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("lexical-alias-evidence.json",json.dumps(sorted(alias_records,key=lambda ev:(ev["source_language"],ev["source_id"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("animal-kind-evidence.json",json.dumps(sorted(animal_records,key=lambda ev:(ev["source_language"],ev["source_id"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")

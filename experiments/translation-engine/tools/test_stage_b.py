@@ -1766,6 +1766,45 @@ if (a.pack/"language-domain-evidence.json").exists():
                 ("es","pt-BR","Yo como "+es+".",None),
                 ("pt-BR","es","Eu como "+pt+".",None)])
  print("TYPED_LANGUAGE_DOMAIN_FIXTURES",len(domain["names"]),domain["roles"])
+domain_file=a.pack/"contextual-domain-evidence.json"
+if domain_file.exists():
+ domain=json.loads(domain_file.read_text(encoding="utf-8"))
+ cells=collections.defaultdict(set);source_readings=collections.defaultdict(set)
+ generated_only={tuple(x.split("\t")) for x in (a.pack/"generation-only-identities.tsv").read_text(encoding="utf-8").splitlines()}
+ for line in (a.pack/"forms.tsv").read_text(encoding="utf-8").splitlines():
+  l,i,p,person,n,g,tense,surface=line.split("\t")
+  cells[l,i,p,person,n,g,tense].add(surface)
+  if (l,i) not in generated_only:source_readings[l,p,surface].add((i,person,n,g,tense))
+ def exact_cell(l,i,p,person,n,g,tense,source=False):
+  v=cells[l,i,p,person,n,g,tense]
+  if len(v)!=1:return None
+  surface=next(iter(v))
+  if source and source_readings[l,p,surface]!={(i,person,n,g,tense)}:return None
+  return surface
+ def domain_np(l,i,source=False,n="sg"):
+  found=[(g,s) for g in ("m","f") if (s:=exact_cell(l,i,"noun","-",n,g,"-",source))]
+  if len(found)!=1:return None
+  g,s=found[0]
+  det={("es","m","sg"):"el",("es","f","sg"):"la",("pt-BR","m","sg"):"o",("pt-BR","f","sg"):"a",
+       ("es","m","pl"):"los",("es","f","pl"):"las",("pt-BR","m","pl"):"os",("pt-BR","f","pl"):"as"}[l,g,n]
+  return det+" "+s
+ checked=collections.Counter()
+ for e in domain:
+  sl,src,verb,tgt,target_verb=e["row"];tl="pt-BR" if sl=="es" else "es"
+  assert (tl,tgt) in generated_only and e["covered_synsets"] and set(e["covered_synsets"])<=set(e["target_context_synsets"])
+  if checked[sl]>=16:continue
+  if any(k in verb for k in ("rolegraph_","joint_","udctx_","synslot_")):continue
+  sv=exact_cell(sl,verb,"vt","1","sg","-","present",True);tv=exact_cell(tl,target_verb,"vt","1","sg","-","present")
+  if not sv or not tv:continue
+  p,q=("Yo","Eu") if sl=="es" else ("Eu","Yo")
+  for n in ("sg","pl"):
+   left,right=domain_np(sl,src,True,n),domain_np(tl,tgt,False,n)
+   if not left or not right:continue
+   cases.extend([(sl,tl,p+" "+sv+" "+left+".",q+" "+tv+" "+right+"."),
+                 (sl,tl,p+(" no " if sl=="es" else " não ")+sv+" "+left+".",q+(" não " if tl=="pt-BR" else " no ")+tv+" "+right+"."),
+                 (sl,tl,left.capitalize()+(" duerme." if sl=="es" else " dorme."),None)])
+   checked[sl]+=1
+ print("CONTEXTUAL_ARGUMENT_DOMAIN_FIXTURES",len(domain),dict(checked))
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]

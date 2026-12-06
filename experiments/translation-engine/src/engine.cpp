@@ -325,6 +325,17 @@ struct Engine::Impl {
      (!research&&(manifest["format"]!="1"||manifest["scope"]!="development-fixture"||manifest["algorithm"]!="explicit-unweighted-forms-v1"))||
      (research&&(manifest["scope"]!="research-linguistic-data"||manifest["algorithm"]!="explicit-unweighted-forms-v2"||manifest["provenance"]!="provenance.json")))throw std::runtime_error("unsupported_resource_contract");
   id=manifest["resource_id"];std::set<std::string> duplicates;std::set<Language> languages;
+  // Directional target-only identities are valid realizations, not
+  // source analyses. This contract is opt-in and cannot hide an active
+  // directional mapping. Older packs retain their original lattice.
+  std::set<std::pair<Language,std::string>> generation_only;
+  if(research&&std::filesystem::exists(root/"generation-only-identities.tsv")){
+   read_rows(root/"generation-only-identities.tsv",[&](const auto& r){
+    if(r.size()!=2||concept(r[1]).rfind("target_domain_",0)!=0||
+       !generation_only.emplace(language(r[0]),r[1]).second)
+     throw std::runtime_error("invalid_generation_only_identity");
+   });
+  }
   read_rows(root/"forms.tsv",[&](const auto& r){
    if(r.size()!=8||r[1].empty()||r[1].size()>128||forms.size()>=max_forms)throw std::runtime_error("invalid_form_row");
    if(!std::all_of(r[1].begin(),r[1].end(),[](unsigned char c){return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_';}))throw std::runtime_error("invalid_sense_id");
@@ -360,7 +371,10 @@ struct Engine::Impl {
    std::vector<std::string> words;for(auto& t:tokens){auto cps=u::utf8_to_utf32(t.key);if(cps.empty()||!letter(static_cast<int>(cps.front())))throw std::runtime_error("nonlexical_form");words.push_back(t.key);}
    std::string signature;for(auto& x:r){signature+=x;signature+='\t';}
    if(!duplicates.insert(signature).second)throw std::runtime_error("duplicate_form");
-   auto i=forms.size();forms.push_back({l,r[1],pos,f,r[7],words});analysis[{l,words.front()}].push_back(i);generation[{l,r[1]}].push_back(i);languages.insert(l);
+   auto i=forms.size();forms.push_back({l,r[1],pos,f,r[7],words});
+   if(!generation_only.count({l,r[1]}))analysis[{l,words.front()}].push_back(i);
+   else if(pos!=Pos::Noun||words.size()!=1)throw std::runtime_error("invalid_generation_only_form");
+   generation[{l,r[1]}].push_back(i);languages.insert(l);
   });
   if(languages.size()!=2||forms.empty())throw std::runtime_error("missing_language_forms");
   if(research){
@@ -385,6 +399,13 @@ struct Engine::Impl {
      ++count;
     });
     if(!count||manifest[l==Language::Spanish?"es_mapping_count":"pt_mapping_count"]!=std::to_string(count))throw std::runtime_error("mapping_count_mismatch");
+   }
+   for(const auto& key:generation_only){
+    if(transfers.count(key)||!has(key.first,key.second,Pos::Noun))throw std::runtime_error("generation_only_source_conflict");
+    auto other=key.first==Language::Spanish?Language::BrazilianPortuguese:Language::Spanish;
+    bool used=false;
+    for(const auto& tr:transfers)if(tr.first.first==other&&tr.second.target==key.second&&tr.second.target_pos==Pos::Noun)used=true;
+    if(!used)throw std::runtime_error("orphan_generation_only_identity");
    }
    if(std::filesystem::exists(root/"governed-prepositions.tsv")){
     std::set<std::pair<Language,std::string>> seen;
