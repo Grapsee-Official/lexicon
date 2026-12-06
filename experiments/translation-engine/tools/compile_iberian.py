@@ -3862,7 +3862,15 @@ def main():
   for pos in ("vi","vt"):
    ss=set(wn_data[sl].get((lex,"v"),set()));ts=set(wn_data[tl].get((other,"v"),set()))
    sp=simple_role_partition(ss,simple_role_frames,pos);tp=simple_role_partition(ts,simple_role_frames,pos)
-   if admissible_roles(sl,tl,lex,other,pos):
+   sig=frame_signature(ss);target_sig=frame_signature(ts)
+   # Complete simple-valency signatures are an independent lexical
+   # semantic contract. A unique typed dictionary edge may select a
+   # full directional sense cover, including a target with additional
+   # senses of the identical grammatical and semantic signature.
+   pure=bool(ss and ss<=ts and sig and sig==target_sig and sig[0]==pos)
+   if pure:
+    compatible={s:({2} if pos=="vi" else {8}) for s in ss};partitioned=False
+   elif admissible_roles(sl,tl,lex,other,pos):
     compatible={s:({2} if pos=="vi" else {8}) for s in ss}
     partitioned=False
    elif sp and tp and all(tp.get(k)==v for k,v in sp.items()) and (
@@ -3896,19 +3904,61 @@ def main():
       speakers.append({"pronoun":pron,"source_role_witnesses":left,"target_role_witnesses":right,
        "source_corpora":sorted({s for w in left for s in w["sources"]}),
        "target_corpora":sorted({s for w in right for s in w["sources"]})})
+   # Pure generic WordNet signatures explicitly distinguish human
+   # subjects, and complete ordinary uses of the same directional
+   # valency must independently occur in each language. Subject
+   # lexical identity is not a grammatical frame. Do not require the
+   # same overt pronoun or noun to recur in two unrelated corpora.
+   class_witnesses={}
+   pure_witness={}
+   if pure:
+    if pos=="vi":
+     left=sorted(ud_iv_sources[sl,lex]);right=sorted(ud_iv_sources[tl,other])
+     if left and right:pure_witness={"source_corpora":left,"target_corpora":right,"role":"complete_intransitive"}
+    else:
+     def physical_objects(lang,verb):
+      out=collections.defaultdict(dict)
+      for noun in sorted(ud_objects[lang][verb]):
+       senses=wn_data[lang].get((noun,"n"),set());classes={noun_classes.get(s) for s in senses}
+       if not senses or len(classes)!=1:continue
+       cls=next(iter(classes))
+       if cls not in sig[2]:continue
+       sources=ud_object_sources[lang,verb,noun]
+       if sources:out[cls][noun]={"synsets":sorted(senses),"sources":sorted(sources)}
+      return out
+     left=physical_objects(sl,lex);right=physical_objects(tl,other)
+     for cls in sorted(left.keys()&right.keys()):
+      # Require distinct observed argument meanings, not spelling
+      # variants of one noun, on both sides of the same predicate.
+      if len({tuple(x["synsets"]) for x in left[cls].values()})<2 or len({tuple(x["synsets"]) for x in right[cls].values()})<2:continue
+      class_witnesses[cls]={"source":left[cls],"target":right[cls]}
+     if class_witnesses:
+      pure_witness={"source_corpora":sorted({k for w in class_witnesses.values() for n in w["source"].values() for k in n["sources"]}),
+       "target_corpora":sorted({k for w in class_witnesses.values() for n in w["target"].values() for k in n["sources"]}),
+       "role":"complete_generic_transitive_physical_object","classes":class_witnesses}
+    if pure_witness:
+     prior={(q["source_id"],q["target_id"]) for q in subjects}
+     for q in human_subject_inventory[sl]:
+      if (q["source_id"],q["target_id"]) in prior:continue
+      subjects.append({**q,"license":"complete_generic_human_valency_with_independent_bilingual_corpus_evidence",
+       "source_witnesses":pure_witness["source_corpora"],"target_witnesses":pure_witness["target_corpora"]})
+     for pron in ("i","we"):
+      if any(q["pronoun"]==pron for q in speakers) or not any(k[:2]==("1","sg" if pron=="i" else "pl") for k in common):continue
+      speakers.append({"pronoun":pron,"source_corpora":pure_witness["source_corpora"],
+       "target_corpora":pure_witness["target_corpora"],"valency_evidence":pure_witness})
    if not subjects and not speakers:
     role_funnel[sl+"/"+pos+"/no_subject_witness"]+=1;continue
    objects=[q for q in graph_slots(sl,tl,lex,other,"obj",pos) if all(noun_classes.get(s)!="person" for s in q["shared_synsets"])] if pos=="vt" else []
-   if pos=="vt" and not objects:
+   if pos=="vt" and not objects and not class_witnesses:
     role_funnel[sl+"/"+pos+"/no_object_witness"]+=1;continue
-   role_candidates[sl,lex,pos]=(tl,other,common,subjects,objects,direct,witnesses,compatible,partitioned,speakers)
+   role_candidates[sl,lex,pos]=(tl,other,common,subjects,objects,direct,witnesses,compatible,partitioned,speakers,class_witnesses,pure_witness)
    role_funnel[sl+"/"+pos+"/candidate"]+=1
  # If the same target lemma would acquire competing identities in
  # either direction, withhold both. Reuse an identity for the exact
  # same bilingual pair, but never infer a reverse mapping.
  incoming_roles=collections.defaultdict(set)
  for (sl,lex,pos),(tl,other,*_) in role_candidates.items():incoming_roles[tl,other,pos].add(lex)
- for (sl,lex,pos),(tl,other,common,subjects,objects,direct,witnesses,compatible,partitioned,speakers) in sorted(role_candidates.items()):
+ for (sl,lex,pos),(tl,other,common,subjects,objects,direct,witnesses,compatible,partitioned,speakers,class_witnesses,pure_witness) in sorted(role_candidates.items()):
   if len(incoming_roles[tl,other,pos])!=1 or ((tl,other,pos) in role_candidates and role_candidates[tl,other,pos][1]!=lex):
    role_graph_counts[sl+"/competing_predicate_identity"]+=1;continue
   pair=(lex,other) if sl=="es" else (other,lex)
@@ -3925,11 +3975,15 @@ def main():
      add(lang,ident,pos,p,n,"-",tense,surface,origin)
   # No infinitive or auxiliary form is inferred for a restricted
   # finite dependency graph. Such constructions remain unsupported.
-  row=(sl,src,tl,tgt,pos,pos,",".join(sorted({q["source_id"][3:] for q in objects})) if objects else "-")
+  row=(sl,src,tl,tgt,pos,pos,",".join(sorted({q["source_id"][3:] for q in objects})) if objects else "__class_only__" if class_witnesses else "-")
   kept.append(row)
+  if class_witnesses:
+   auto_class_policy.append((sl,src,",".join(sorted(class_witnesses))))
+   role_graph_counts[sl+"/productive_physical_object_classes"]+=len(class_witnesses)
   ev={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lex,"target_lemma":other,
       "shared_synsets":sorted(compatible),"source_documented_synsets":sorted(wn_data[sl][lex,"v"]),"target_documented_synsets":sorted(wn_data[tl][other,"v"]),
       "explicit_role_partition":partitioned,"compatible_generic_frames":{k:sorted(v) for k,v in sorted(compatible.items())},
+      "pure_generic_valency_evidence":pure_witness,"physical_object_class_witnesses":class_witnesses,
       "direct_corroboration":direct,"independent_dictionary_witnesses":witnesses,
       "shared_finite_cells":common,"supplemented_finite_cells":[{"language":l,"lemma":lexeme,"cell":[p,n,t],"sources":keys} for (l,lexeme,p,n,t),keys in sorted(role_cell_sources.items()) if (l,lexeme) in {(sl,lex),(tl,other)}],"scope":"finite, explicit nominal subject and independently witnessed argument roles; UNREVIEWED"}
   evidence.append(ev);predicate_evidence[sl,src]=ev
