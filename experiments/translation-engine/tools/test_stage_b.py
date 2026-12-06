@@ -1570,6 +1570,47 @@ if subject_path.exists():
   cases.extend([(sl,tl,left+" "+sv+".",right+" "+tv+"."),(sl,tl,left+" "+wrong+".",None)])
   counts[sl]+=1
  print("PRODUCTIVE_HUMAN_SUBJECT_FIXTURES",len(records),dict(counts))
+# Cross-compose new role frames with independent overt subjects and
+# agreement cells. No frozen sentence is loaded here.
+if (a.pack/"joint-core-evidence.json").exists():
+ joint_records=[e for e in json.loads((a.pack/"joint-core-evidence.json").read_text(encoding="utf-8")) if e.get("scope")=="typed_joint_core"]
+ cells=collections.defaultdict(set);surfaces=collections.defaultdict(set)
+ for line in (a.pack/"forms.tsv").read_text(encoding="utf-8").splitlines():
+  l,i,p,person,n,g,tense,surface=line.split("\t")
+  cells[l,i,p,person,n,g,tense].add(surface);surfaces[l,p,surface].add(i)
+ def joint_cell(l,i,p,person,n,g,tense):
+  v=cells[l,i,p,person,n,g,tense]
+  if len(v)!=1:return None
+  surface=next(iter(v))
+  return surface if surfaces[l,p,surface]=={i} else None
+ def joint_np(l,i):
+  noun=[(g,s) for g in ("m","f") if (s:=joint_cell(l,i,"noun","-","sg",g,"-"))]
+  if len(noun)!=1:return None
+  g,s=noun[0];return (("el" if g=="m" else "la") if l=="es" else ("o" if g=="m" else "a"))+" "+s
+ tested=collections.Counter();seen=set()
+ for e in joint_records:
+  sl,src,kind,sub,obj,tgt,tsub,tobj=e["row"];tl="pt-BR" if sl=="es" else "es"
+  pos="vi" if obj=="-" else "vt"
+  if tested[sl,pos]>=12 or (sl,src) in seen:continue
+  if kind=="noun":
+   left,right=joint_np(sl,sub),joint_np(tl,tsub);person,num="3","sg"
+  elif sub=="i":
+   left,right=("yo","eu") if sl=="es" else ("eu","yo");person,num="1","sg"
+  else:continue
+  if not left or not right:continue
+  sv=joint_cell(sl,src,pos,person,num,"-","past");tv=joint_cell(tl,tgt,pos,person,num,"-","past")
+  if not sv or not tv:continue
+  left=left.capitalize()+" "+sv;right=right.capitalize()+" "+tv
+  if obj!="-":
+   a1,b1=joint_np(sl,obj),joint_np(tl,tobj)
+   if not a1 or not b1:continue
+   cases.append((sl,tl,left+".",None))
+   left+=" "+a1;right+=" "+b1
+  cases.append((sl,tl,left+".",right+"."))
+  wrong=joint_cell(sl,src,pos,"3","pl","-","past")
+  if wrong and wrong!=sv:cases.append((sl,tl,left.replace(" "+sv," "+wrong,1)+".",None))
+  tested[sl,pos]+=1;seen.add((sl,src))
+ print("TYPED_JOINT_CORE_FIXTURES",len(joint_records),dict(tested))
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]

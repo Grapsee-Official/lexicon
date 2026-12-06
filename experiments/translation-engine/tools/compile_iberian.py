@@ -4407,6 +4407,181 @@ def main():
    if record["subject_kind"]=="noun":
     role_subject_rows.add((sl,src,record["source_subject"],tgt,record["target_subject"]))
   joint_counts[sl+"/"+pos+"/admitted_predicates"]+=1
+
+ # Generalize a COMPLETE directional lexical cover through typed joint
+ # core arguments. The older graph required the identical subject and
+ # object lemmas in two unrelated corpora. That intersection is empty.
+ # Here actual joint dependency roles must agree in semantic type, and
+ # each nonhuman nominal argument must be independently witnessed in
+ # at least one language. Both languages still attest the full role
+ # shape. All documented source senses map to the same target lemma;
+ # a WordNet positive generic frame checks compatibility without
+ # treating an absent English frame as a negative Iberian assertion.
+ typed_counts=collections.Counter();typed_evidence=[]
+ thing_iv=wordnet_generic_subject_frames(a.cache/"princeton-wn30",1)
+ thing_vt=wordnet_generic_subject_frames(a.cache/"princeton-wn30",11)
+ human_ids={"person","friend","friend_f","child","girl","boy","teacher","teacher_f","doctor","doctor_f","student","mother","father","sister","brother","baby","man","woman"}
+ qualified_ids={(q[0],q[1]) for q in human_role_rows}
+ typed_human_lemmas=collections.defaultdict(set);typed_humans=collections.defaultdict(set)
+ active_rows={(row[0],row[1]):row for row in kept}
+ ev_by_id={(e["source_language"],e["source_id"]):e for e in evidence}
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  if sp!=tp or sp!="noun":continue
+  if (src[3:] in human_ids and tgt[3:] in human_ids) or (sl,src) in qualified_ids:
+   typed_humans[sl].add((src,tgt))
+   ev=ev_by_id.get((sl,src),{})
+   if ev.get("source_lemma"):typed_human_lemmas[sl].add(ev["source_lemma"])
+   if ev.get("target_lemma"):typed_human_lemmas[tl].add(ev["target_lemma"])
+ def typed_noun_class(lang,lemma):
+  if lemma in typed_human_lemmas[lang]:return "person"
+  senses=supplemental_senses(lang,lemma,"n")
+  classes={noun_classes.get(s) for s in senses}
+  if len(classes)==1:
+   value=next(iter(classes))
+   if value is not None:return value
+  return None
+ typed_noun_edges=collections.defaultdict(set);typed_reverse_edges=collections.defaultdict(set)
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  if sp!=tp or sp!="noun" or any(k in src or k in tgt for k in ("_wnctx_","_wnobjctx_","_wnanimal_")):continue
+  ev=ev_by_id.get((sl,src),{})
+  lex,other=ev.get("source_lemma"),ev.get("target_lemma")
+  if not lex or not other:continue
+  cls=typed_noun_class(sl,lex)
+  if not cls or cls in {"person","animal","body"} or cls!=typed_noun_class(tl,other):continue
+  ss=supplemental_senses(sl,lex,"n");ts=supplemental_senses(tl,other,"n")
+  curated=(sl,src) in specs and (tl,tgt) in specs
+  if not curated and (not ss or not ss<=ts or set(ev.get("shared_synsets",[]))!=ss):continue
+  edge=(src,tgt,lex,other,cls)
+  typed_noun_edges[sl,lex].add(edge);typed_reverse_edges[sl,other].add(edge)
+ def source_noun_edges(l,lex,cls):
+  edges=typed_noun_edges[l,lex]
+  return {e for e in edges if e[4]==cls} if len(edges)==1 else set()
+ def target_noun_edges(l,lex,cls):
+  # Different source synonyms may translate to the same target. Each
+  # must have its own complete directional evidence and unique source ID.
+  return {e for e in typed_reverse_edges[l,lex] if e[4]==cls and len(typed_noun_edges[l,e[2]])==1}
+ typed_profiles=collections.defaultdict(lambda:collections.defaultdict(list))
+ for (l,verb,kind,subject,obj),sources in sorted(joint_observed.items()):
+  # An overt first-person speaker is an independently identified human.
+  # Third-person pronouns alone do not prove an animate role.
+  sc="person" if kind=="pron" and subject in {"i","we"} else typed_noun_class(l,subject) if kind=="noun" else None
+  oc="none" if obj=="-" else typed_noun_class(l,obj)
+  if not sc or not oc or sc in {"animal","body"} or oc in {"person","animal","body"}:continue
+  typed_profiles[l,verb][sc,oc].append({"kind":kind,"subject":subject,"object":obj,"sources":sorted(sources)})
+ typed_identity=collections.defaultdict(set);typed_identity_senses=collections.defaultdict(set)
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  if sp not in {"vi","vt","vc","vp","vcl"}:continue
+  ev=ev_by_id.get((sl,src),{})
+  if not ev.get("source_lemma"):continue
+  typed_identity[sl,ev["source_lemma"],sp].add(src)
+  typed_identity[tl,ev["target_lemma"],tp].add(tgt)
+  typed_identity_senses[sl,src].update(ev.get("shared_synsets",[]))
+  typed_identity_senses[tl,tgt].update(ev.get("shared_synsets",[]))
+ for (l,i),(lemma,pos) in specs.items():
+  if pos in {"vi","vt","vc","vp","vcl"}:typed_identity[l,lemma.casefold(),pos].add(i)
+ typed_cells=collections.defaultdict(lambda:collections.defaultdict(set));typed_surface_claims=collections.defaultdict(set)
+ for l,i,pos,p,n,g,t,surface in formset:
+  if pos in {"vi","vt","vc","vp","vcl"} and t in {"present","past","imperfect","future","conditional"}:
+   typed_cells[l,i,pos][p,n,t].add(surface);typed_surface_claims[l,pos,p,n,surface].add(i)
+ def typed_id(l,lex,pos):
+  return ("es_" if l=="es" else "pt_")+("framev_" if pos=="vi" else "framet_")+"joint_type_"+digest((l+"|"+lex+"|"+pos).encode())[:20]
+ typed_plans=[]
+ for (sl,lex),(other,direct,witnesses) in sorted(role_dictionaries.items()):
+  tl="pt-BR" if sl=="es" else "es"
+  # Never introduce a competing analysis for an already loaded lemma.
+  if any(typed_identity[sl,lex,p] for p in ("vi","vt","vc","vp","vcl")):continue
+  ss=supplemental_senses(sl,lex,"v");ts=supplemental_senses(tl,other,"v")
+  if not ss or not ss<=ts:
+   typed_counts[sl+"/no_complete_source_cover"]+=1;continue
+  source_profiles=typed_profiles[sl,lex];target_profiles=typed_profiles[tl,other]
+  common_profiles=source_profiles.keys()&target_profiles.keys()
+  if not common_profiles:
+   typed_counts[sl+"/no_common_joint_role_type"]+=1;continue
+  slots=collections.defaultdict(list)
+  for sc,oc in sorted(common_profiles):
+   pos="vi" if oc=="none" else "vt"
+   eligible=(possible_iv if sc=="person" else thing_iv) if pos=="vi" else (possible_vt if sc=="person" else thing_vt)
+   compatible=ss&eligible
+   if not compatible:
+    typed_counts[sl+"/"+pos+"/no_positive_generic_frame"]+=1;continue
+   left=source_profiles[sc,oc];right=target_profiles[sc,oc]
+   role_pairs=set()
+   # Exact nominal witnesses originate in either corpus, but must
+   # transfer through a unique admitted lexical identity. Human
+   # subjects can be substituted by the certified semantic type,
+   # while nonhuman subject-object pairs are never cross-multiplied.
+   if sc=="person":
+    subjects={("noun",n,nt) for n,nt in typed_humans[sl]}
+    subjects.update(("pron",p,p) for p in pron_cells)
+    if oc=="none":objects={("-","-")}
+    else:
+     objects={(x[0],x[1]) for w in left for x in source_noun_edges(sl,w["object"],oc)}
+     objects.update((x[0],x[1]) for w in right for x in target_noun_edges(sl,w["object"],oc))
+    role_pairs.update((k,sub,tsub,obj,tobj) for k,sub,tsub in subjects for obj,tobj in objects)
+   else:
+    for records,from_source in ((left,True),(right,False)):
+     for w in records:
+      if w["kind"]!="noun":continue
+      edges=source_noun_edges if from_source else target_noun_edges
+      subs=edges(sl,w["subject"],sc)
+      objects={("-","-")} if oc=="none" else {(x[0],x[1]) for x in edges(sl,w["object"],oc)}
+      role_pairs.update(("noun",x[0],x[1],obj,tobj) for x in subs for obj,tobj in objects)
+   for kind,sub,tsub,obj,tobj in sorted(role_pairs):
+    required={pron_cells[sub]} if kind=="pron" else {("3","sg"),("3","pl")}
+    slots[pos].append({"subject_kind":kind,"source_subject":sub,"target_subject":tsub,
+     "source_object":obj,"target_object":tobj,"subject_type":sc,"object_type":oc,
+     "source_type_witnesses":left[:16],"target_type_witnesses":right[:16],
+     "compatible_generic_synsets":sorted(compatible),"required":required})
+  for pos,records in sorted(slots.items()):
+   if not records:continue
+   src=typed_id(sl,lex,pos)
+   targets=typed_identity[tl,other,pos]
+   if len(targets)>1:continue
+   tgt=next(iter(targets)) if targets else typed_id(tl,other,pos)
+   if targets and not ss<=typed_identity_senses[tl,tgt]:continue
+   source=role_forms[sl].get(lex,{})
+   target=typed_cells[tl,tgt,pos] if targets else role_forms[tl].get(other,{})
+   usable=[]
+   for p,n,t in sorted(source.keys()&target.keys()):
+    if not any((p,n) in rec["required"] for rec in records):continue
+    sv,tv=source[p,n,t],target[p,n,t]
+    if len(sv)!=1 or len(tv)!=1:continue
+    a1,b1=next(iter(sv)),next(iter(tv))
+    if typed_surface_claims[sl,pos,p,n,a1] or typed_surface_claims[tl,pos,p,n,b1]-{tgt}:continue
+    usable.append((p,n,t,a1,b1))
+   if not usable:
+    typed_counts[sl+"/"+pos+"/no_shared_finite_cell"]+=1;continue
+   typed_plans.append((sl,src,tl,tgt,lex,other,pos,ss,ts,direct,witnesses,records,usable,bool(targets)))
+ proposals=collections.defaultdict(set)
+ for sl,src,tl,tgt,lex,other,pos,ss,ts,direct,witnesses,records,usable,reuse in typed_plans:
+  for p,n,t,sv,tv in usable:
+   proposals[sl,pos,p,n,sv].add(src);proposals[tl,pos,p,n,tv].add(tgt)
+ for sl,src,tl,tgt,lex,other,pos,ss,ts,direct,witnesses,records,usable,reuse in typed_plans:
+  usable=[cell for cell in usable if proposals[sl,pos,cell[0],cell[1],cell[3]]=={src} and proposals[tl,pos,cell[0],cell[1],cell[4]]=={tgt}]
+  records=[rec for rec in records if any(cell[:2] in rec["required"] for cell in usable)]
+  if not records or (sl,src) in active_rows:continue
+  for p,n,t,sv,tv in usable:
+   for l,i,word,surface in ((sl,src,lex,sv),(tl,tgt,other,tv)):
+    if l==tl and reuse:continue
+    origin="UD_corroborated_typed_core_cell" if (l,word,p,n,t) in role_cell_sources else "PortiLexicon_typed_core_cell" if l=="pt-BR" else "UniMorph_historical_typed_core_cell" if (word,p,n,t) in historical_cells else "UniMorph_typed_core_cell"
+    add(l,i,pos,p,n,"-",t,surface,origin)
+  objects=sorted({rec["source_object"][3:] for rec in records if rec["source_object"]!="-"})
+  row=(sl,src,tl,tgt,pos,pos,",".join(objects) if objects else "-")
+  kept.append(row);active_rows[sl,src]=row
+  ev={"source_language":sl,"source_id":src,"target_language":tl,"target_id":tgt,"source_lemma":lex,"target_lemma":other,
+   "shared_synsets":sorted(ss),"target_documented_synsets":sorted(ts),"direct_corroboration":direct,"dictionary_witnesses":witnesses,
+   "finite_cells":usable,"scope":"complete directional lexical cover; independently attested joint semantic role types and exact nominal witnesses; UNREVIEWED"}
+  evidence.append(ev)
+  for rec in records:
+   frame=(sl,src,rec["subject_kind"],rec["source_subject"],rec["source_object"],tgt,rec["target_subject"],rec["target_object"])
+   if frame in joint_rows:continue
+   joint_rows.add(frame)
+   entry={"row":list(frame),**{k:v for k,v in rec.items() if k!="required"},"quality":"UNREVIEWED","scope":"typed_joint_core"}
+   typed_evidence.append(entry);joint_evidence.append(entry)
+   if rec["subject_kind"]=="noun":role_subject_rows.add((sl,src,rec["source_subject"],tgt,rec["target_subject"]))
+  typed_counts[sl+"/"+pos+"/admitted_predicates"]+=1
+ typed_counts.update(collections.Counter(ev["row"][0]+"/joint_slots" for ev in typed_evidence))
+ morph_stats["typed_joint_core_frames"]=dict(typed_counts)
  joint_counts.update(collections.Counter(row[0]+"/joint_slots" for row in joint_rows))
  morph_stats["joint_bilingual_core_frames"]=dict(joint_counts)
  # Admit a semantic class only for a unique shared noun synset. A
