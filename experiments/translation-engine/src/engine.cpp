@@ -262,7 +262,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,std::string> copular,noun_classes;
  std::set<std::pair<Language,std::string>> subjunctive_matrix,negative_subjunctive_matrix,imperative_homographs,recipient_frames;
  std::map<std::pair<Language,std::string>,std::string> indicative_pro_drop;
- std::map<std::pair<Language,std::string>,std::set<std::string>> nominal_subject_frames, scoped_adverb_frames;
+ std::map<std::pair<Language,std::string>,std::set<std::string>> nominal_subject_frames, scoped_adverb_frames, speaker_role_frames;
  std::set<std::tuple<Language,std::string,std::string>> prenominal_lexical_frames;
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
@@ -384,6 +384,15 @@ struct Engine::Impl {
         realize(l,r[1],Pos::Adverb,{}).size()!=1||realize(tl,r[1],Pos::Adverb,{}).size()!=1||
         !scoped_adverb_frames[{l,r[1]}].insert(r[2]).second)
       throw std::runtime_error("invalid_scoped_adverb_frame");
+    });
+   }
+   if(std::filesystem::exists(root/"speaker-role-frames.tsv")){
+    read_rows(root/"speaker-role-frames.tsv",[&](const auto& r){
+     if(r.size()!=4||(r[2]!="i"&&r[2]!="we"))throw std::runtime_error("invalid_speaker_role_row");
+     auto l=language(r[0]);auto m=mapping(l,r[1]);auto k=concept(r[1]);
+     if(!m||m->source_pos!=m->target_pos||(m->source_pos!=Pos::VerbIntransitive&&m->source_pos!=Pos::VerbTransitive)||
+        k.find("rolegraph_")==std::string::npos||m->target!=r[3]||
+        !speaker_role_frames[{l,r[1]}].insert(r[2]).second)throw std::runtime_error("invalid_speaker_role_frame");
     });
    }
    if(std::filesystem::exists(root/"nominal-subject-frames.tsv")){
@@ -1919,10 +1928,15 @@ struct Engine::Impl {
        if(concept(v.form->sense).rfind("framev_",0)==0||concept(v.form->sense).rfind("framet_",0)==0){
         if(subject.c.implicit_subject)continue;
         if(concept(v.form->sense).find("rolegraph_")!=std::string::npos&&
-           (!subject.c.nominal_subject||subject.c.shared_subject||!v.modality.empty()||
+           (subject.c.shared_subject||!v.modality.empty()||
             !cl.first.empty()||object_gap||relative_object||object_question||location_question||
             !admits_mood(vf.tense,Tense::None))){
          reject("role_graph_requires_explicit_finite_argument_structure");continue;
+        }
+        if(concept(v.form->sense).find("rolegraph_")!=std::string::npos&&!subject.c.nominal_subject){
+         auto witnessed=speaker_role_frames.find({l,v.form->sense});
+         if(witnessed==speaker_role_frames.end()||!witnessed->second.count(subject.c.subject)||
+            sf.person!=Person::First){reject("speaker_role_unresolved");continue;}
         }
         if(subject.c.nominal_subject){
          auto witnessed=nominal_subject_frames.find({l,v.form->sense});

@@ -547,6 +547,41 @@ def ud_nominal_subject_annotations(lines):
  collect(nodes)
  return result
 
+def ud_explicit_first_person_frames(lines,lang):
+ """Independent overt first-person finite core clauses.
+
+ A first-person pronoun denotes a speaker, not a guessed animate
+ nominal. Retain only ordinary active finite predicates, with no
+ extra argument, reflexive, passive, control or inferred subject.
+ """
+ result=collections.defaultdict(set);nodes={}
+ pronouns={"es":{"yo":"i","nosotros":"we","nosotras":"we"},
+           "pt-BR":{"eu":"i","nós":"we"}}[lang]
+ def collect():
+  children=collections.defaultdict(list)
+  for row in nodes.values():
+   if row[6].isdigit():children[int(row[6])].append(row)
+  for i,v in nodes.items():
+   if v[3]!="VERB":continue
+   fs=dict(x.split("=",1) for x in v[5].split("|") if "=" in x)
+   if fs.get("VerbForm")!="Fin" or fs.get("Person")!="1" or fs.get("Mood")!="Ind" or fs.get("Voice") not in {None,"Act"}:continue
+   deps=children[i]
+   if any(d[7].split(":")[0] in {"expl","iobj","ccomp","xcomp","aux","cop","obl","advcl","conj"} or d[7].startswith("nsubj:") for d in deps):continue
+   subjects=[d for d in deps if d[7]=="nsubj"]
+   objects=[d for d in deps if d[7]=="obj"]
+   if len(subjects)!=1 or subjects[0][3]!="PRON" or len(objects)>1:continue
+   subject=subjects[0];pron=pronouns.get(norm(subject[2]).casefold())
+   if not pron or fs.get("Number")!=("Sing" if pron=="i" else "Plur"):continue
+   if objects and objects[0][3]!="NOUN":continue
+   lex=norm(v[2]).casefold()
+   if lex.isalpha():result[lex,"vt" if objects else "vi"].add(pron)
+ for line in lines:
+  if not line.strip():collect();nodes={};continue
+  if line.startswith("#"):continue
+  row=line.rstrip("\r\n").split("\t")
+  if len(row)==10 and row[0].isdigit():nodes[int(row[0])]=row
+ collect();return result
+
 def ud_prenominal_adjective_pairs(lines):
  """Positive contiguous prenominal amod dependencies with overt determiner.
  Keep only literal source lemma pairs, not original sentences."""
@@ -1078,11 +1113,17 @@ def main():
  ud_object_sources=collections.defaultdict(set);ud_iv_sources=collections.defaultdict(set)
  ud_subject_sources=collections.defaultdict(set)
  ud_subjects={l:collections.defaultdict(set) for l in ("es","pt-BR")}
+ ud_speaker_sources=collections.defaultdict(set)
+ ud_speakers={l:collections.defaultdict(set) for l in ("es","pt-BR")}
  ud_corpus_stats={}
  for l,key in (("es","ud-es-train"),("es","ud-es-ancora-train"),("pt-BR","ud-pt-train"),("pt-BR","ud-pt-porttinari-train")):
   with (a.cache/key).open(encoding="utf-8") as source:objects=ud_object_annotations(source)
   with (a.cache/key).open(encoding="utf-8") as source:intransitives=ud_intransitive_annotations(source)
   with (a.cache/key).open(encoding="utf-8") as source:subjects=ud_nominal_subject_annotations(source)
+  with (a.cache/key).open(encoding="utf-8") as source:speakers=ud_explicit_first_person_frames(source,l)
+  for (verb,pos),pronouns in speakers.items():
+   ud_speakers[l][verb,pos].update(pronouns)
+   for pron in pronouns:ud_speaker_sources[l,verb,pos,pron].add(key)
   for (verb,pos),nouns in subjects.items():
    ud_subjects[l][verb,pos].update(nouns)
    for noun in nouns:ud_subject_sources[l,verb,pos,noun].add(key)
@@ -3613,7 +3654,7 @@ def main():
   generic=possible_iv if sp=="vi" else possible_vt
   if not ss or not ss<=ts or not ss<=generic or not ts<=generic:return False
   return ss==ts or bool(complete)
- role_graph=[];role_graph_counts=collections.Counter();role_subject_rows=set()
+ role_graph=[];role_graph_counts=collections.Counter();role_subject_rows=set();role_speaker_rows=set();role_speaker_evidence=[]
  # Expand grammatical slots of already certified unscoped automatic
  # predicates without replacing their source/target lexical identities.
  changed_rows=[]
@@ -3689,7 +3730,7 @@ def main():
    role_funnel[sl+"/occupied_identity"]+=1;continue
   forms=role_forms[sl].get(lex,{});target_forms=role_forms[tl].get(other,{})
   common=sorted(forms.keys()&target_forms.keys())
-  if not any(k[:2]==("3","sg") or k[:2]==("3","pl") for k in common):
+  if not any(k[0] in {"1","3"} for k in common):
    role_funnel[sl+"/no_shared_finite_cell"]+=1;continue
   for pos in ("vi","vt"):
    ss=set(wn_data[sl].get((lex,"v"),set()));ts=set(wn_data[tl].get((other,"v"),set()))
@@ -3711,19 +3752,28 @@ def main():
     if classes=={"person"}:return (2 if pos=="vi" else 8) in common_frames
     return bool(classes and "person" not in classes and (1 if pos=="vi" else 11) in common_frames)
    subjects=[q for q in graph_slots(sl,tl,lex,other,"subj",pos) if subject_ok(q)]
-   if not subjects:
+   # Separate, explicitly witnessed speaker role. Every surviving
+   # predicate sense must admit a human subject and both languages
+   # must have the same overt speaker pronoun/valency observation.
+   speakers=[]
+   if (2 if pos=="vi" else 8) in common_frames:
+    for pron in sorted(ud_speakers[sl][lex,pos]&ud_speakers[tl][other,pos]):
+     if not any(k[:2]==("1","sg" if pron=="i" else "pl") for k in common):continue
+     speakers.append({"pronoun":pron,"source_corpora":sorted(ud_speaker_sources[sl,lex,pos,pron]),
+      "target_corpora":sorted(ud_speaker_sources[tl,other,pos,pron])})
+   if not subjects and not speakers:
     role_funnel[sl+"/"+pos+"/no_subject_witness"]+=1;continue
    objects=[q for q in graph_slots(sl,tl,lex,other,"obj",pos) if all(noun_classes.get(s)!="person" for s in q["shared_synsets"])] if pos=="vt" else []
    if pos=="vt" and not objects:
     role_funnel[sl+"/"+pos+"/no_object_witness"]+=1;continue
-   role_candidates[sl,lex,pos]=(tl,other,common,subjects,objects,direct,witnesses,compatible,partitioned)
+   role_candidates[sl,lex,pos]=(tl,other,common,subjects,objects,direct,witnesses,compatible,partitioned,speakers)
    role_funnel[sl+"/"+pos+"/candidate"]+=1
  # If the same target lemma would acquire competing identities in
  # either direction, withhold both. Reuse an identity for the exact
  # same bilingual pair, but never infer a reverse mapping.
  incoming_roles=collections.defaultdict(set)
  for (sl,lex,pos),(tl,other,*_) in role_candidates.items():incoming_roles[tl,other,pos].add(lex)
- for (sl,lex,pos),(tl,other,common,subjects,objects,direct,witnesses,compatible,partitioned) in sorted(role_candidates.items()):
+ for (sl,lex,pos),(tl,other,common,subjects,objects,direct,witnesses,compatible,partitioned,speakers) in sorted(role_candidates.items()):
   if len(incoming_roles[tl,other,pos])!=1 or ((tl,other,pos) in role_candidates and role_candidates[tl,other,pos][1]!=lex):
    role_graph_counts[sl+"/competing_predicate_identity"]+=1;continue
   pair=(lex,other) if sl=="es" else (other,lex)
@@ -3753,7 +3803,12 @@ def main():
     entry=(sl,src,q["source_id"],tgt,q["target_id"])
     if role=="subj":role_subject_rows.add(entry)
     role_graph.append({"row":list(entry),"role":role,"source_verb":lex,"target_verb":other,**q})
+  for speaker in speakers:
+   entry=(sl,src,speaker["pronoun"],tgt)
+   role_speaker_rows.add(entry)
+   role_speaker_evidence.append({"row":list(entry),"source_verb":lex,"target_verb":other,**speaker,"quality":"UNREVIEWED"})
   role_graph_counts[sl+"/new_predicates"]+=1
+  role_graph_counts[sl+"/speaker_roles"]+=len(speakers)
  role_graph_counts.update(collections.Counter(r["row"][0]+"/"+r["role"]+"/"+r["license"] for r in role_graph))
  morph_stats["directional_dependency_role_graph"]={"admitted":dict(role_graph_counts),"candidate_predicate_frames":len(role_candidates),"selection_funnel":dict(role_funnel)}
  # Admit a semantic class only for a unique shared noun synset. A
@@ -3913,6 +3968,8 @@ def main():
  write("event-adjunct-chart.tsv","independent_event_modifier_composition\t1\n")
  write("passive-agents.tsv","explicit_eventive_passive_agent\t1\n")
  write("nominal-subject-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(subject_rows)))
+ write("speaker-role-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(role_speaker_rows)))
+ write("speaker-role-evidence.json",json.dumps(role_speaker_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("prenominal-lexical-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(pre_frames)))
  write("prenominal-lexical-evidence.json",json.dumps(pre_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("nominal-subject-evidence.json",json.dumps(sorted(subject_evidence,key=lambda ev:ev["row"]),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
