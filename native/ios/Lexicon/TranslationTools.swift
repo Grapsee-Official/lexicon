@@ -848,14 +848,6 @@ func boundedEditorText(_ text: String, limit: Int) -> String {
     return result
 }
 
-private final class LexiconManuscriptTextView: UITextView {
-    override func caretRect(for position: UITextPosition) -> CGRect {
-        let rect = super.caretRect(for: position)
-        guard rect.height > 0 else { return rect }
-        return rect.insetBy(dx: 0, dy: -rect.height * 0.125)
-    }
-}
-
 struct ScanManuscriptEditor: UIViewRepresentable {
     @Binding var text: String
     @Binding var selection: NSRange
@@ -865,7 +857,7 @@ struct ScanManuscriptEditor: UIViewRepresentable {
     var allowsAutocorrection = false
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
     func makeUIView(context: Context) -> UITextView {
-        let view = LexiconManuscriptTextView()
+        let view = UITextView()
         view.backgroundColor = .clear
         view.textColor = ink
         view.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: UIFont(name: "Lora-Regular", size: 18) ?? UIFont.systemFont(ofSize: 18))
