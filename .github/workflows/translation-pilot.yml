@@ -157,6 +157,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p evidence/pack evidence/stage-b
+          echo "8f4c5a50d136b6f36b5c41233b5fcff6e30b9c8d8a9e3e1b21f92631f495f5d5  incoming-stage-b/stage-b/native-results.csv" | sha256sum -c -
+          (cd incoming-stage-b/pack && sha256sum -c SHA256SUMS)
           python3 experiments/translation-engine/tools/compile_iberian.py --download --cache "$RUNNER_TEMP/linguistic-source" --out evidence/pack | tee evidence/compiler.log
           python3 experiments/translation-engine/tools/compile_iberian.py --cache "$RUNNER_TEMP/linguistic-source" --out "$RUNNER_TEMP/second-pack"
           diff -r evidence/pack "$RUNNER_TEMP/second-pack"

@@ -400,6 +400,28 @@ struct Engine::Impl {
     });
     if(!count||manifest[l==Language::Spanish?"es_mapping_count":"pt_mapping_count"]!=std::to_string(count))throw std::runtime_error("mapping_count_mismatch");
    }
+   if(std::filesystem::exists(root/"analysis-only-forms.tsv")){
+    read_rows(root/"analysis-only-forms.tsv",[&](const auto& r){
+     if(r.size()!=9||forms.size()>=max_forms)throw std::runtime_error("invalid_analysis_only_row");
+     auto l=language(r[0]);auto pos=parse_pos(r[2]);auto m=mapping(l,r[1]);
+     auto f=features(r);
+     if(!m||m->source_pos!=pos||generation_only.count({l,r[1]})||
+        (pos!=Pos::Noun&&pos!=Pos::Adjective&&!is_verb(pos)))throw std::runtime_error("analysis_only_mapping_missing");
+     auto canon=realize(l,r[1],pos,f);
+     if(canon.size()!=1||canon.front()->surface!=r[8]||
+        canon.front()->features.person!=f.person||canon.front()->features.number!=f.number||
+        canon.front()->features.gender!=f.gender||canon.front()->features.tense!=f.tense)
+      throw std::runtime_error("analysis_only_canonical_cell_mismatch");
+     auto tokens=tokenize(r[7]);if(tokens.size()!=1||u::normalize_nfc(r[7])!=r[7]||
+        !letter(static_cast<int>(u::utf8_to_utf32(tokens[0].key).front()))||
+        analysis.count({l,tokens[0].key}))throw std::runtime_error("analysis_only_surface_conflict");
+     auto index=forms.size();
+     forms.push_back({l,r[1],pos,f,r[7],{tokens[0].key}});
+     analysis[{l,tokens[0].key}].push_back(index);
+     // Intentionally no generation entry: this is a source spelling,
+     // not an alternative target realization.
+    });
+   }
    for(const auto& key:generation_only){
     if(transfers.count(key)||!has(key.first,key.second,Pos::Noun))throw std::runtime_error("generation_only_source_conflict");
     auto other=key.first==Language::Spanish?Language::BrazilianPortuguese:Language::Spanish;

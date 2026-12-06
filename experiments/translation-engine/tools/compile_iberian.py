@@ -5189,6 +5189,125 @@ def main():
    domain_counts[sl+"/new_source_identities"]+=1
  morph_stats["contextual_argument_domain"]={"selection":dict(domain_counts),"frames":len(domain_records),"generation_only_identities":len(generation_only)}
  assert not any(key in active for key in generation_only)
+ # Complete independently attested feature cells of EXISTING directional
+ # identities. Distinguish canonical generation from analysis-only
+ # variants. An alternative source spelling must never make a formerly
+ # unique target realization ambiguous.
+ closure_cells=collections.defaultdict(lambda:collections.defaultdict(set))
+ closure_surface=collections.defaultdict(set)
+ for l,i,pos,p,n,g,t,surface in formset:
+  closure_cells[l,i,pos][p,n,g,t].add(surface)
+  if (l,i) not in generation_only:closure_surface[l,surface.casefold()].add((i,pos,p,n,g,t))
+ closure_lemmas=collections.defaultdict(set);closure_ids=collections.defaultdict(set)
+ for ev in evidence:
+  row=active.get((ev["source_language"],ev["source_id"]))
+  if not row or not ev.get("source_lemma") or not ev.get("target_lemma"):continue
+  for l,i,pos,lemma in ((row[0],row[1],row[4],ev["source_lemma"]),(row[2],row[3],row[5],ev["target_lemma"])):
+   closure_lemmas[l,i,pos].add(lemma);closure_ids[l,lemma,pos].add(i)
+ scoped_markers=("wnobjctx_","wnctx_","rolegraph_","joint_","udctx_","synslot_","language_name_","target_domain_")
+ closure_proposals=[];closure_counts=collections.Counter()
+ # Build evidence indices once, rather than scanning the resource for
+ # every compiled identity. All source records retain their feature keys.
+ feature_index=collections.defaultdict(lambda:collections.defaultdict(lambda:collections.defaultdict(set)))
+ for l in ("es","pt-BR"):
+  for (lex,p,n,t),(surface,indices) in ap_morph[l]["finite"].items():
+   if t in {"present","past","imperfect","future","conditional","subj_present"} and surface in verb_forms[l].get((lex,p,n,t),set()):
+    feature_index[l,lex,"verb"][p,n,"-",t][surface].update(("Apertium_literal_finite_path","PortiLexicon-UD" if l=="pt-BR" else "UniMorph"))
+  for (lex,pos,g,n),(surface,indices) in ap_morph[l]["nominal"].items():
+   if surface in all_cells[l].get((lex,pos),{}).get((g,n),set()):
+    feature_index[l,lex,pos]["-",n,g,"-"][surface].update(("Apertium_literal_nominal_path","PortiLexicon-UD" if l=="pt-BR" else "UniMorph"))
+ for (l,lex,p,n,t),(surface,keys) in ud_finite_support.items():
+  if t in {"present","past","imperfect","future","conditional","subj_present"}:
+   feature_index[l,lex,"verb"][p,n,"-",t][surface].update(keys)
+ for (l,lex,pos,g,n),(surface,keys) in ud_nominal_support.items():
+  feature_index[l,lex,pos]["-",n,g,"-"][surface].update(keys)
+ for sl,src,tl,tgt,sp,tp,_ in kept:
+  if sp!=tp or sp not in {"noun","adj","vi","vt","vc","vp","vcl"} or any(x in src for x in scoped_markers):continue
+  lemmas=closure_lemmas[sl,src,sp]
+  if len(lemmas)!=1:continue
+  lemma=next(iter(lemmas))
+  if len(closure_ids[sl,lemma,sp])!=1:continue
+  kind="verb" if sp.startswith("v") else sp
+  for (p,n,g,tense),values in sorted(feature_index[sl,lemma,kind].items()):
+   if len(values)!=1:continue
+   surface,witnesses=next(iter(values.items()))
+   if len(witnesses)<2 or not surface.isalpha() or closure_surface[sl,surface.casefold()]:continue
+   cell=(p,n,g,tense);current=closure_cells[sl,src,sp][cell]
+   if len(current)>1:continue
+   # Finite person transfer uses subject identity. Brazilian third
+   # person singular/plural may denote a formal second-person subject.
+   # Require both target options when the source can express them.
+   if kind=="verb":
+    if p=="2" or (sl=="pt-BR" and p=="3" and n=="sg"):continue
+    target_cells=[(p,n,"-",tense)]
+   elif sp=="noun":
+    # Common gender must not be inferred from an ambiguous paradigm.
+    source_genders={k[2] for k,v in closure_cells[sl,src,sp].items() if v}
+    target_genders={k[2] for k,v in closure_cells[tl,tgt,tp].items() if v}
+    if source_genders!={g} or len(target_genders)!=1:continue
+    target_cells=[("-",n,next(iter(target_genders)),"-")]
+   else:target_cells=[cell]
+   if any(len(closure_cells[tl,tgt,tp][k])!=1 for k in target_cells):continue
+   if kind=="verb" and surface in imperatives[sl]:continue
+   closure_proposals.append((sl,src,sp,lemma,cell,surface,sorted(witnesses),next(iter(current)) if current else "",tl,tgt))
+ # The independent morphology inventory can contain other analyses of a
+ # new spelling. Check the entire pinned source evidence, not only the
+ # already-selected runtime lemmas. A different lemma or feature reading
+ # vetoes admission; no first-match ordering is allowed.
+ proposed_surfaces=collections.defaultdict(set)
+ for l,i,pos,lemma,cell,surface,witnesses,canonical,tl,tgt in closure_proposals:
+  proposed_surfaces[l,surface].add((lemma,"verb" if pos.startswith("v") else pos,cell))
+ closure_conflicts=set()
+ def raw_reading(kind,fields):
+  if kind=="uni":
+   lemma,surface,tags=fields;fs=set(tags.split(";"))
+   if "N" in fs or "ADJ" in fs:
+    pos="noun" if "N" in fs else "adj"
+    gender=fs&{"MASC","FEM"};num=fs&{"SG","PL"}
+    if len(gender)!=1 or len(num)!=1:return lemma,surface,pos,None
+    return lemma,surface,pos,("-",next(iter(num)).lower(),"m" if "MASC" in gender else "f","-")
+   if "V" not in fs or fs&{"IMP","NFIN","V.PTCP","V.CVB","PRF","FORM"}:return lemma,surface,"other",None
+   p=fs&{"1","2","3"};n=fs&{"SG","PL"}
+   if len(p)!=1 or len(n)!=1:return lemma,surface,"verb",None
+   t="conditional" if "COND" in fs and not fs&{"IND","SBJV"} else "subj_present" if {"SBJV","PRS"}<=fs and not fs&{"IND","PST","FUT"} else "present" if {"IND","PRS"}<=fs and not fs&{"SBJV","PST","FUT"} else "past" if {"IND","PST","PFV"}<=fs and "IPFV" not in fs else "imperfect" if {"IND","PST","IPFV"}<=fs and "PFV" not in fs else "future" if {"IND","FUT"}<=fs and "PST" not in fs else None
+   return lemma,surface,"verb",(next(iter(p)),next(iter(n)).lower(),"-",t) if t else None
+  surface,lemma,tags=fields
+  try:fs=dict(x.split("=",1) for x in tags.split("|"))
+  except ValueError:return lemma,surface,kind,None
+  n={"Sing":"sg","Plur":"pl"}.get(fs.get("Number"))
+  if kind in {"noun","adj"}:
+   g={"Masc":"m","Fem":"f"}.get(fs.get("Gender"))
+   return lemma,surface,kind,("-",n,g,"-") if n and g and set(fs)=={"Gender","Number"} else None
+  p=fs.get("Person");m=fs.get("Mood");tt=fs.get("Tense")
+  t="conditional" if m=="Cnd" else "subj_present" if m=="Sub" and tt=="Pres" else {"Pres":"present","Past":"past","Imp":"imperfect","Fut":"future"}.get(tt) if m=="Ind" else None
+  return lemma,surface,"verb",(p,n,"-",t) if fs.get("VerbForm")=="Fin" and p and n and t else None
+ for l,key,kind in (("es","spa","uni"),("es","spa-historical","uni"),("pt-BR","por","uni"),("pt-BR","portilex-verbs","verb"),("pt-BR","portilex-aux","verb"),("pt-BR","portilex-nouns","noun"),("pt-BR","portilex-adjectives","adj")):
+  with (a.cache/key).open(encoding="utf-8") as source:
+   for line in source:
+    fields=line.rstrip("\r\n").split("\t")
+    if len(fields)!=3:continue
+    surface=norm(fields[1 if kind=="uni" else 0]).casefold()
+    if (l,surface) not in proposed_surfaces:continue
+    lemma,_,pos,cell=raw_reading(kind,fields)
+    if proposed_surfaces[l,surface]!={(norm(lemma).casefold(),pos,cell)}:closure_conflicts.add((l,surface))
+ closure_claims=collections.defaultdict(set)
+ for l,i,pos,lemma,cell,surface,witnesses,canonical,tl,tgt in closure_proposals:
+  closure_claims[l,surface].add((i,pos,cell))
+ alias_records=[];closure_records=[]
+ for l,i,pos,lemma,cell,surface,witnesses,canonical,tl,tgt in sorted(closure_proposals):
+  if (l,surface) in closure_conflicts or len(closure_claims[l,surface])!=1 or len(proposed_surfaces[l,surface])!=1:
+   closure_counts[l+"/ambiguous_surface"]+=1;continue
+  p,n,g,t=cell
+  if len(formset)+len(alias_records)>=99000:break
+  row=(l,i,pos,p,n,g,t,surface)
+  ev={"row":list(row),"lemma":lemma,"target_language":tl,"target_id":tgt,"sources":witnesses,
+      "canonical":canonical or surface,"quality":"UNREVIEWED"}
+  if canonical:
+   alias_records.append(ev);closure_counts[l+"/analysis_only_variant"]+=1
+  else:
+   add(*row,"independently_corroborated_directional_feature_closure")
+   closure_records.append(ev);closure_counts[l+"/missing_cell"]+=1
+ morph_stats["directional_feature_closure"]=dict(closure_counts)
  # Verify every mapping again after expansion, uniqueness and shape.
  seen_maps=set();available={(r[0],r[1],r[2]) for r in formset}
  for sl,src,tl,tgt,sp,tp,objects in kept:
@@ -5318,6 +5437,8 @@ def main():
  write("scoped-object-nouns.tsv","".join("\t".join(r)+"\n" for r in sorted(exact_object_rows)))
  write("contextual-domain-evidence.json",json.dumps(domain_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("generation-only-identities.tsv","".join("\t".join(r)+"\n" for r in sorted(generation_only)))
+ write("analysis-only-forms.tsv","".join("\t".join((*e["row"],e["canonical"]))+"\n" for e in alias_records))
+ write("directional-feature-closure-evidence.json",json.dumps({"analysis_only":alias_records,"canonical_cells":closure_records},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("scoped-object-evidence.json",json.dumps(sorted(exact_object_evidence,key=lambda ev:ev["row"]),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("lexical-alias-evidence.json",json.dumps(sorted(alias_records,key=lambda ev:(ev["source_language"],ev["source_id"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("animal-kind-evidence.json",json.dumps(sorted(animal_records,key=lambda ev:(ev["source_language"],ev["source_id"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")

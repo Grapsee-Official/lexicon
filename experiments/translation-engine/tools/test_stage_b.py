@@ -1805,6 +1805,24 @@ if domain_file.exists():
                  (sl,tl,left.capitalize()+(" duerme." if sl=="es" else " dorme."),None)])
    checked[sl]+=1
  print("CONTEXTUAL_ARGUMENT_DOMAIN_FIXTURES",len(domain),dict(checked))
+closure_file=a.pack/"directional-feature-closure-evidence.json"
+if closure_file.exists():
+ closure=json.loads(closure_file.read_text(encoding="utf-8"))
+ import re
+ expanded=[];seen={(sl,tl,src) for sl,tl,src,_ in cases}
+ for e in closure["analysis_only"]:
+  sl,ident,pos,p,n,g,tense,alias=e["row"];canonical=e["canonical"]
+  assert canonical!=alias and len(set(e["sources"]))>=2
+  for source,target,src,expected in cases:
+   if source!=sl or expected is None:continue
+   pattern=r"(?<!\w)"+re.escape(canonical)+r"(?!\w)"
+   def replacement(m):
+    return alias.capitalize() if m.group(0)[0].isupper() else alias
+   changed,nsubs=re.subn(pattern,replacement,src,count=1,flags=re.IGNORECASE)
+   if nsubs and (source,target,changed) not in seen:
+    expanded.append((source,target,changed,expected));seen.add((source,target,changed));break
+ cases.extend(expanded)
+ print("DIRECTIONAL_FEATURE_CLOSURE_FIXTURES",len(closure["analysis_only"]),len(closure["canonical_cells"]),len(expanded))
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]

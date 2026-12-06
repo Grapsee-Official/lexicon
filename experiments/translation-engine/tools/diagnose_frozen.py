@@ -39,9 +39,17 @@ def pack_index(path):
   for p in mapped_by_id.get((l,sense),()):
    coarse="verb" if p.startswith("v") else p
    lemma_mapped[l,key(e["source_lemma"])].add(coarse)
+ # Mirror the runtime's separate analysis and generation indices.
+ generation_only=set()
+ if (path/"generation-only-identities.tsv").exists():
+  generation_only={tuple(row.split("\t")) for row in (path/"generation-only-identities.tsv").read_text(encoding="utf-8").splitlines()}
+ rows=(path/"forms.tsv").read_text(encoding="utf-8").splitlines()
+ if (path/"analysis-only-forms.tsv").exists():
+  rows.extend("\t".join(row.split("\t")[:8]) for row in (path/"analysis-only-forms.tsv").read_text(encoding="utf-8").splitlines())
  # Full multiword exact span recognition only across whitespace.
- for line in (path/"forms.tsv").read_text(encoding="utf-8").splitlines():
+ for line in rows:
   l,sense,pos,p,n,g,t,surface=line.split("\t")
+  if (l,sense) in generation_only:continue
   words=tuple(key(w) for w in surface.split())
   idx[l,words[0]].append((words,sense,pos,p,n,g,t))
  return idx,mapped,lemma_mapped
