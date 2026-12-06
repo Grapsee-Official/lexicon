@@ -309,6 +309,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
+ bool inflected_locative_subject_support=false;
  bool event_adjunct_chart_support=false, predicate_coordination_support=false, discourse_clitic_support=false, demonstrative_composition_support=false, language_domain_support=false;
  bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false, spatial_relation_support=false, written_large_cardinal_support=false, composed_passive_support=false, threshold_quantity_support=false, multiword_linkage_support=false, postposed_subject_support=false;
  std::vector<Form> forms;
@@ -735,6 +736,14 @@ struct Engine::Impl {
     });
     if(count!=1||!path_support)throw std::runtime_error("incomplete_adjunct_location_contract");
     adjunct_location_support=true;
+   }
+   if(std::filesystem::exists(root/"inflected-locative-subject.tsv")){
+    std::size_t count=0;read_rows(root/"inflected-locative-subject.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="unambiguous_first_person_locative"||r[1]!="1"||++count!=1)
+      throw std::runtime_error("invalid_inflected_locative_subject_contract");
+    });
+    if(count!=1||!path_support)throw std::runtime_error("incomplete_inflected_locative_subject_contract");
+    inflected_locative_subject_support=true;
    }
    if(std::filesystem::exists(root/"event-adjunct-chart.tsv")){
     std::size_t count=0;read_rows(root/"event-adjunct-chart.tsv",[&](const auto& r){
@@ -1777,7 +1786,11 @@ struct Engine::Impl {
      }
      bool figure=x.existential?spatial_physical(l,x.object,false):
        x.nominal_subject?spatial_physical(l,x.subject_np,false):
-       (!x.subject.empty()&&!x.implicit_subject&&!indefinite_pronoun(x.subject));
+       (!x.subject.empty()&&(!x.implicit_subject||
+        (inflected_locative_subject_support&&pos==Pos::VerbCopular&&concept(x.predicate)=="be_state"&&
+         x.subject_features.person==Person::First&&
+         (x.verb_features.tense==Tense::Present||x.verb_features.tense==Tense::Past||x.verb_features.tense==Tense::Future)))&&
+        !indefinite_pronoun(x.subject));
      if(!figure){reject("spatial_figure_unresolved");return;}
     }
     if(concept(x.predicate)=="exist"&&(!postposed_subject_support||!x.nominal_subject||
@@ -2413,7 +2426,22 @@ struct Engine::Impl {
         if(c.modality=="perfect"&&!perfect_copula){reject("perfect_copular_scope_unresolved");continue;}
         // Deictic place is a locative complement of estar, not an
         // optional adjective or a statement with a missing predicate.
-        if(concept(c.predicate)=="be_state"&&(c.modality.empty()||perfect_copula)&&!c.implicit_subject){
+        // First-person finite inflection identifies the discourse
+        // participant without a gender guess. Reject syncretic forms,
+        // including another tense/person/verb identity at this span.
+        bool inflected_locative=false;
+        if(inflected_locative_subject_support&&c.implicit_subject&&sf.person==Person::First&&
+           c.modality.empty()&&c.clitic.empty()&&!c.shared_subject&&!controlled_infinitive&&
+           (vf.tense==Tense::Present||vf.tense==Tense::Past||vf.tense==Tense::Future)&&
+           v.end==cl.second+1&&!imperative_homographs.count({l,ts[cl.second].key})){
+         inflected_locative=true;
+         for(auto pp:{Pos::VerbCopular,Pos::VerbIntransitive,Pos::VerbTransitive,Pos::VerbPrepositional,Pos::VerbComplement,Pos::Auxiliary})
+          for(auto alt:analyze(l,ts,cl.second,end,pp,budget))
+           if(alt.end==v.end&&(pp!=p||alt.form->sense!=v.form->sense||
+              alt.form->features.person!=vf.person||alt.form->features.number!=vf.number||
+              alt.form->features.tense!=vf.tense))inflected_locative=false;
+        }
+        if(concept(c.predicate)=="be_state"&&(c.modality.empty()||perfect_copula)&&(!c.implicit_subject||inflected_locative)){
          if(deictic_place(c.temporal))add(c,p,v.end);
          else if(c.temporal.empty())for(auto adv:analyze(l,ts,v.end,end,Pos::Adverb,budget))
           if(deictic_place(adv.form->sense)){auto loc=c;loc.temporal=adv.form->sense;add(loc,p,adv.end);}
@@ -2472,7 +2500,7 @@ struct Engine::Impl {
          }
         }
         if(spatial_relation_support&&concept(c.predicate)=="be_state"&&c.modality.empty()&&
-           !location_question&&!c.implicit_subject){
+           !location_question&&(!c.implicit_subject||inflected_locative)){
          for(auto m:spatial_phrases(l,ts,v.end,end,budget,diagnostics)){
           auto loc=c;loc.has_location=true;loc.location=std::move(m.ground);
           loc.spatial_relation=m.relation;loc.second_landmark=std::move(m.second);add(loc,p,m.end);

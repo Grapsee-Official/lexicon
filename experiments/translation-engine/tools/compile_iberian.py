@@ -5348,6 +5348,7 @@ def main():
  write("fronted-location.tsv","comma_delimited_event_location\t1\n")
  write("adjunct-location.tsv","typed_location_and_adjunct_v1\t1\n")
  write("event-adjunct-chart.tsv","independent_event_modifier_composition\t1\n")
+ write("inflected-locative-subject.tsv","unambiguous_first_person_locative\t1\n")
  write("passive-agents.tsv","explicit_eventive_passive_agent\t1\n")
  write("nominal-subject-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(subject_rows)))
  write("speaker-role-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(role_speaker_rows)))
@@ -5492,7 +5493,16 @@ def main():
   lemma,target=record["source_lemma"],record["target_lemma"]
   senses=wn_data[sl].get((lemma,"a"),set())
   target_senses=wn_data[tl].get((target,"a"),set())
-  if not senses or not senses<=target_senses or set(record.get("shared_synsets",[]))!=senses:continue
+  # Preserve already accepted modes. For newly admitted inventory
+  # identities, use their complete supplemental WordNet inventory,
+  # rather than rechecking a different, narrower source inventory.
+  mode_basis="original_wordnet"
+  if not senses or not senses<=target_senses or set(record.get("shared_synsets",[]))!=senses:
+   if "_inventory_" not in src:continue
+   senses=supplemental_senses(sl,lemma,"a");target_senses=supplemental_senses(tl,target,"a")
+   if not senses or not senses<=target_senses or set(record.get("shared_synsets",[]))!=senses:continue
+   if set(record.get("source_documented_synsets",[]))!=senses or set(record.get("target_documented_synsets",[]))!=target_senses:continue
+   mode_basis="complete_supplemental_directional_inventory"
   # The complete documented directional mapping is already admitted.
   # Copula compatibility is a separate positive bilingual usage
   # constraint; equality of unrelated additional target senses is
@@ -5504,7 +5514,7 @@ def main():
   copular[sl,src]="both" if len(modes)==2 else "identity" if "ser" in modes else "state"
   copular_evidence.append({"source_language":sl,"source_id":src,"target_id":tgt,
                            "source_lemma":lemma,"target_lemma":target,"shared_synsets":sorted(senses),
-                           "target_documented_synsets":sorted(target_senses),
+                           "target_documented_synsets":sorted(target_senses),"inventory_basis":mode_basis,
                            "evidence":{mode:{"source":sorted(source_modes[mode]),"target":sorted(target_modes[mode])}
                                        for mode in sorted(modes)},"quality":"UNREVIEWED"})
  write("copular.tsv","".join("\t".join((l,ident,mode))+"\n" for (l,ident),mode in sorted(copular.items())))

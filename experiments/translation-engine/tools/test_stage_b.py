@@ -1856,6 +1856,21 @@ if closure_file.exists():
   assert len(set(e["sources"]))>=2
  cases.extend(expanded)
  print("DIRECTIONAL_FEATURE_CLOSURE_FIXTURES",len(closure["analysis_only"]),len(closure["canonical_cells"]),len(expanded))
+if (a.pack/"inflected-locative-subject.tsv").exists():
+ # Independent finite-subject, tense and locative composition tests.
+ # The frozen sentences are not used as fixtures.
+ cases.extend([
+  ("es","pt-BR","Estoy allí.","Eu estou lá."),
+  ("pt-BR","es","Estou lá.","Yo estoy allí."),
+  ("es","pt-BR","Estaremos aquí.","Nós estaremos aqui."),
+  ("pt-BR","es","Estaremos aqui.","Nosotros estaremos aquí."),
+  ("es","pt-BR","Estoy cerca del hospital.","Eu estou perto do hospital."),
+  ("pt-BR","es","Estou perto do hospital.","Yo estoy cerca del hospital."),
+  ("es","pt-BR","Estaba aquí.",None),
+  ("pt-BR","es","Estava aqui.",None),
+  ("es","pt-BR","Esté allí.",None),
+  ("pt-BR","es","Esteja lá.",None),
+ ])
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]
