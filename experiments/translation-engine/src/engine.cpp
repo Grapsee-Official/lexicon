@@ -1959,10 +1959,15 @@ struct Engine::Impl {
     if(ordinary_adjunct(x.temporal)){
      // These adjuncts are not frequency or degree operators. Their
      // admissible predicate class is explicit, with no scope inference.
-     if(!adjunct_frame(x.temporal,x.predicate,pos)||x.has_location||
+     // A deictic place can locate an existential pivot, but is not
+     // a subject or an additional argument. Other existential adverbs
+     // retain the existing constraints.
+     bool existential_place=inflected_locative_subject_support&&x.existential&&
+       pos==Pos::Auxiliary&&deictic_place(x.temporal)&&x.has_object;
+     if((!existential_place&&!adjunct_frame(x.temporal,x.predicate,pos))||x.has_location||
         !x.path_role.empty()||x.temporal_interval||x.experiencer_construction||
         x.passive||x.shared_subject||!x.modality.empty()||complement_head||
-        x.existential||x.recipient){
+        (x.existential&&!existential_place)||x.recipient){
       reject("adjunct_scope_or_predicate_constraint");return;
      }
      if(x.temporal=="time_recently"&&x.verb_features.tense!=Tense::Past&&
@@ -2435,11 +2440,13 @@ struct Engine::Impl {
            (vf.tense==Tense::Present||vf.tense==Tense::Past||vf.tense==Tense::Future)&&
            v.end==cl.second+1&&!imperative_homographs.count({l,ts[cl.second].key})){
          inflected_locative=true;
-         for(auto pp:{Pos::VerbCopular,Pos::VerbIntransitive,Pos::VerbTransitive,Pos::VerbPrepositional,Pos::VerbComplement,Pos::Auxiliary})
-          for(auto alt:analyze(l,ts,cl.second,end,pp,budget))
+         // An auxiliary token alone is not an alternative predicate.
+         // Its governed nonfinite complement must actually be present.
+         for(auto pp:{Pos::VerbCopular,Pos::VerbIntransitive,Pos::VerbTransitive,Pos::VerbPrepositional,Pos::VerbComplement})
+          for(auto alt:finite_verbs(l,ts,cl.second,end,pp,budget))
            if(alt.end==v.end&&(pp!=p||alt.form->sense!=v.form->sense||
-              alt.form->features.person!=vf.person||alt.form->features.number!=vf.number||
-              alt.form->features.tense!=vf.tense))inflected_locative=false;
+              alt.finite_features.person!=vf.person||alt.finite_features.number!=vf.number||
+              alt.finite_features.tense!=vf.tense))inflected_locative=false;
         }
         if(concept(c.predicate)=="be_state"&&(c.modality.empty()||perfect_copula)&&(!c.implicit_subject||inflected_locative)){
          if(deictic_place(c.temporal))add(c,p,v.end);

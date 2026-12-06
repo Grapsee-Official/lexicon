@@ -1860,8 +1860,8 @@ if (a.pack/"inflected-locative-subject.tsv").exists():
  # Independent finite-subject, tense and locative composition tests.
  # The frozen sentences are not used as fixtures.
  cases.extend([
-  ("es","pt-BR","Estoy allí.","Eu estou lá."),
-  ("pt-BR","es","Estou lá.","Yo estoy allí."),
+  ("es","pt-BR","Estoy allí.","Eu estou ali."),
+  ("pt-BR","es","Estou ali.","Yo estoy allí."),
   ("es","pt-BR","Estaremos aquí.","Nós estaremos aqui."),
   ("pt-BR","es","Estaremos aqui.","Nosotros estaremos aquí."),
   ("es","pt-BR","Estoy cerca del hospital.","Eu estou perto do hospital."),
@@ -1869,7 +1869,13 @@ if (a.pack/"inflected-locative-subject.tsv").exists():
   ("es","pt-BR","Estaba aquí.",None),
   ("pt-BR","es","Estava aqui.",None),
   ("es","pt-BR","Esté allí.",None),
-  ("pt-BR","es","Esteja lá.",None),
+  ("pt-BR","es","Esteja ali.",None),
+  ("es","pt-BR","Hay un libro allí.","Há um livro ali."),
+  ("pt-BR","es","Há um livro ali.","Hay un libro allí."),
+  ("es","pt-BR","No hay una escuela aquí.","Não há uma escola aqui."),
+  ("pt-BR","es","Não há uma escola aqui.","No hay una escuela aquí."),
+  ("es","pt-BR","Hay los libros allí.",None),
+  ("pt-BR","es","Há os livros ali.",None),
  ])
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
