@@ -2586,11 +2586,11 @@ def main():
     if not nominal_cell_compatibility(nominal_cells[sl][noun,"noun"],nominal_cells[tl][target,"noun"],"noun"):continue
     object_choices[sl,src,noun].append((target,coverage,relation,verb,target_verb,tgt))
  grouped=collections.defaultdict(list);scoped_object_withheld=collections.Counter()
- for (sl,verb_id,noun),choices in sorted(object_choices.items()):
+ for (sl,governing_verb_id,noun),choices in sorted(object_choices.items()):
   if len(choices)!=1:
    scoped_object_withheld[sl+"/competing_context_targets"]+=1;continue
   target,coverage,relation,verb,target_verb,target_verb_id=choices[0]
-  grouped[sl,noun,target].append((verb_id,target_verb_id,verb,target_verb,coverage,relation))
+  grouped[sl,noun,target].append((governing_verb_id,target_verb_id,verb,target_verb,coverage,relation))
  def object_context_id(l,lemma,other):
   pair=(lemma,other) if l=="es" else (other,lemma)
   return ("es_" if l=="es" else "pt_")+"wnobjctx_"+digest("|".join(pair).encode())[:20]
@@ -2604,9 +2604,9 @@ def main():
      add(lang,ident,"noun","-",n,g,"-",surface,origin)
   kept.append((sl,src,tl,tgt,"noun","noun","-"))
   senses=set()
-  for verb_id,target_verb_id,verb,target_verb,coverage,relation in frames:
+  for governing_verb_id,target_verb_id,verb,target_verb,coverage,relation in frames:
    senses.update(coverage)
-   row=(sl,src,verb_id,tgt,target_verb_id)
+   row=(sl,src,governing_verb_id,tgt,target_verb_id)
    exact_object_rows.add(row)
    exact_object_evidence.append({"row":list(row),"source_lemma":noun,"target_lemma":target,
      "source_verb":verb,"target_verb":target_verb,"covered_synsets":sorted(coverage),
