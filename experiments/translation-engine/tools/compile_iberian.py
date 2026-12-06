@@ -5349,6 +5349,42 @@ def main():
  write("adjunct-location.tsv","typed_location_and_adjunct_v1\t1\n")
  write("event-adjunct-chart.tsv","independent_event_modifier_composition\t1\n")
  write("inflected-locative-subject.tsv","unambiguous_first_person_locative\t1\n")
+ # Original typed grammatical transformation. Published grammar
+ # licenses the syntactic relation; pinned UD training evidence
+ # records its independently annotated occurrences without text.
+ def activity_witnesses(lines,lang):
+  result=set();nodes={}
+  def collect():
+   children=collections.defaultdict(list)
+   for row in nodes.values():
+    if row[6].isdigit():children[int(row[6])].append(row)
+   for i,head in nodes.items():
+    if head[3]!="VERB" or norm(head[2]).casefold()!=("gustar" if lang=="es" else "gostar"):continue
+    for dep in children[i]:
+     if dep[3]!="VERB" or "VerbForm=Inf" not in dep[5]:continue
+     if lang=="es" and dep[7].split(":")[0] in {"csubj","xcomp"}:
+      result.add((dep[7],norm(dep[2]).casefold()))
+     elif lang=="pt-BR" and dep[7].split(":")[0] in {"xcomp","ccomp","obl"}:
+      if any(x[2]=="de" and x[7].split(":")[0] in {"mark","case"} for x in children[int(dep[0])]):
+       result.add((dep[7],norm(dep[2]).casefold()))
+  for line in lines:
+   if not line.strip():collect();nodes={};continue
+   if line.startswith("#"):continue
+   row=line.rstrip("\r\n").split("\t")
+   if len(row)==10 and row[0].isdigit():nodes[int(row[0])]=row
+  collect();return result
+ activity_evidence={}
+ for lang,keys in (("es",("ud-es-train","ud-es-ancora-train")),("pt-BR",("ud-pt-train","ud-pt-porttinari-train"))):
+  observations={}
+  for key in keys:
+   with (a.cache/key).open(encoding="utf-8") as f:observed=activity_witnesses(f,lang)
+   if observed:observations[key]=[list(x) for x in sorted(observed)]
+  activity_evidence[lang]=observations
+ write("activity-complement.tsv","first_person_experiencer_controlled_activity\t1\n")
+ write("activity-complement-evidence.json",json.dumps({"witnesses":activity_evidence,
+  "sources":[{"title":"RAE/ASALE Nueva gramática, clases sintácticas de perífrasis","url":"https://temporalweb.asale.org/gramática/sintaxis/definición-características-fundamentales-de-las-perífrasis-verbales-clases-sintácticas-de-perífrasis","scope":"infinitival subject and dative experiencer"},
+             {"title":"Ciberdúvidas, Gostar de fazer","url":"https://ciberduvidas.iscte-iul.pt/consultorio/perguntas/gostar-de-fazer/8443","scope":"de-governed infinitival complement"}],
+  "scope":"first-person gustar dative experiencer with singular infinitival theme; gostar de subject-controlled infinitive; preserve embedded argument structure; UNREVIEWED"},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("passive-agents.tsv","explicit_eventive_passive_agent\t1\n")
  write("nominal-subject-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(subject_rows)))
  write("speaker-role-frames.tsv","".join("\t".join(r)+"\n" for r in sorted(role_speaker_rows)))

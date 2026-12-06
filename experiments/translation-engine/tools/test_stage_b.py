@@ -1877,6 +1877,19 @@ if (a.pack/"inflected-locative-subject.tsv").exists():
   ("es","pt-BR","Hay los libros allí.",None),
   ("pt-BR","es","Há os livros ali.",None),
  ])
+if (a.pack/"activity-complement.tsv").exists():
+ cases.extend([
+  ("es","pt-BR","Me gusta nadar.","Eu gosto de nadar."),
+  ("pt-BR","es","Eu gosto de nadar.","Me gusta nadar."),
+  ("es","pt-BR","Nos gusta leer los libros.","Nós gostamos de ler os livros."),
+  ("pt-BR","es","Nós gostamos de ler os livros.","Nos gusta leer los libros."),
+  ("es","pt-BR","No me gusta escribir la carta.","Eu não gosto de escrever a carta."),
+  ("pt-BR","es","Eu não gosto de escrever a carta.","No me gusta escribir la carta."),
+  ("es","pt-BR","Me gustan nadar.",None),
+  ("pt-BR","es","Eu gosto nadar.",None),
+  ("es","pt-BR","Me gusta él nadar.",None),
+  ("pt-BR","es","Nós gosto de nadar.",None),
+ ])
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]
