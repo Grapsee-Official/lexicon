@@ -3521,41 +3521,41 @@ def main():
   if short not in {"n","a"} or not record.get("source_senses") or (sl,lex,short) not in cross_dictionary_edges:continue
   other=record["target_lemma"];key=(sl,lex,short)
   if key in inventory_candidates and inventory_candidates[key][0]!=other:
-   inventory_candidates.pop(key);inventory_funnel[sl+"/dictionary_conflict"]+=1;continue
+   inventory_candidates.pop(key);nominal_inventory_funnel[sl+"/dictionary_conflict"]+=1;continue
   inventory_candidates.setdefault(key,(other,{"cross_dictionary_witnesses":cross_dictionary_edges[key]}))
  nonhuman_inventory={"artifact","food","plant","object","location","act","attribute","cognition","communication","event","feeling","motive","phenomenon","process","quantity","relation","shape","state","substance","time"}
  for (sl,lex,short),(other,dictionary) in sorted(inventory_candidates.items()):
   tl="pt-BR" if sl=="es" else "es";pos="noun" if short=="n" else "adj"
-  inventory_funnel[sl+"/"+pos+"/considered"]+=1
+  nominal_inventory_funnel[sl+"/"+pos+"/considered"]+=1
   sk,tk=(sl,lex,pos),(tl,other,pos)
   si,ti=inventory_ids[sk],inventory_ids[tk]
   if sk in curated_nom or tk in curated_nom or len(si)>1 or len(ti)>1 or any((sl,i) in inventory_maps for i in si):
-   inventory_funnel[sl+"/"+pos+"/existing_identity"]+=1;continue
+   nominal_inventory_funnel[sl+"/"+pos+"/existing_identity"]+=1;continue
   if any("_wnctx_" in i or "_wnobjctx_" in i for i in si|ti):continue
   ss=set(wn_data[sl].get((lex,short),set()));ts=set(wn_data[tl].get((other,short),set()))
   direct=direct_index.get((sl,lex,short))
   if direct and direct["target_lemma"]!=other:
-   inventory_funnel[sl+"/"+pos+"/dictionary_conflict"]+=1;continue
+   nominal_inventory_funnel[sl+"/"+pos+"/dictionary_conflict"]+=1;continue
   complete_direct=bool(direct and direct.get("source_senses") and (sl,lex,short) in cross_dictionary_edges)
   if ss and ts:
    if not ss<=ts:
-    inventory_funnel[sl+"/"+pos+"/incomplete_sense_cover"]+=1;continue
+    nominal_inventory_funnel[sl+"/"+pos+"/incomplete_sense_cover"]+=1;continue
   elif not complete_direct or not (ss or ts):
-   inventory_funnel[sl+"/"+pos+"/missing_independent_senses"]+=1;continue
+   nominal_inventory_funnel[sl+"/"+pos+"/missing_independent_senses"]+=1;continue
   sc=inventory_paradigm(sl,lex,pos,si);tc=inventory_paradigm(tl,other,pos,ti)
   if not sc or not tc or not inventory_citation(lex,pos,sc) or not inventory_citation(other,pos,tc):
-   inventory_funnel[sl+"/"+pos+"/missing_morphology"]+=1;continue
+   nominal_inventory_funnel[sl+"/"+pos+"/missing_morphology"]+=1;continue
   shared=nominal_cell_compatibility(sc,tc,pos)
-  if not shared:inventory_funnel[sl+"/"+pos+"/incompatible_cells"]+=1;continue
+  if not shared:nominal_inventory_funnel[sl+"/"+pos+"/incompatible_cells"]+=1;continue
   classes={noun_classes.get(s) for s in ss|ts}
   if pos=="noun":
    if not classes or not classes<=nonhuman_inventory:
-    inventory_funnel[sl+"/"+pos+"/semantic_gender_unresolved"]+=1;continue
+    nominal_inventory_funnel[sl+"/"+pos+"/semantic_gender_unresolved"]+=1;continue
    if (not ss or not ts) and {g for g,n in sc}!={g for g,n in tc}:continue
   elif (not ss or not ts) and (len(tc)!=4 or any(len(v)!=1 for v in tc.values())):continue
   src=next(iter(si)) if si else inventory_id(sl,lex,pos);tgt=next(iter(ti)) if ti else inventory_id(tl,other,pos)
   if (not si and inventory_conflict(sl,pos,src,sc)) or (not ti and inventory_conflict(tl,pos,tgt,tc)):
-   inventory_funnel[sl+"/"+pos+"/competing_surface_identity"]+=1;continue
+   nominal_inventory_funnel[sl+"/"+pos+"/competing_surface_identity"]+=1;continue
   inventory_emit(sl,lex,pos,src,sc);inventory_emit(tl,other,pos,tgt,tc)
   row=(sl,src,tl,tgt,pos,pos,"-")
   kept.append(row);inventory_maps[sl,src]=row;si.add(src);ti.add(tgt)
@@ -3566,8 +3566,8 @@ def main():
       "scope":"complete directional documented lexical sense cover; unique explicit dictionary edge and attested nominal cells; UNREVIEWED"}
   if pos=="noun" and ss and ts and len(classes)==1:ev["exact_abstract_class"]=next(iter(classes))
   evidence.append(ev);nominal_inventory_records.append(ev)
-  inventory_funnel[sl+"/"+pos+"/admitted"]+=1
- morph_stats["directional_nominal_inventory"]=dict(inventory_funnel)
+  nominal_inventory_funnel[sl+"/"+pos+"/admitted"]+=1
+ morph_stats["directional_nominal_inventory"]=dict(nominal_inventory_funnel)
  # Directional dependency-frame graph. Join lexical and grammatical
  # evidence AFTER all nominal resources have been compiled; earlier
  # passes required the same literal argument lemma in both languages
