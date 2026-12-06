@@ -4496,26 +4496,39 @@ def main():
  human_core_ids={"person","friend","friend_f","child","girl","boy","teacher","teacher_f","doctor","doctor_f","student","mother","father","sister","brother","baby","man","woman"}
  class_subject_evidence=[]
  qualified={(row[0],row[1]) for row in human_role_rows}
+ # Type-level grammatical evidence is independent of the lexical verb.
+ # Requiring an identical rare verb+subject pair in each unrelated UD
+ # treebank prevents the generic argument rule from ever being used.
+ # Verify human nominal subjects in complete active finite core clauses
+ # in each language, separately for intransitives and transitives.
+ subject_type_witnesses=collections.defaultdict(list)
+ for (l,v,kind,noun,obj),corpora in sorted(joint_observed.items()):
+  if kind!="noun":continue
+  senses=supplemental_senses(l,noun,"n")
+  if not senses or {noun_classes.get(x) for x in senses}!={"person"}:continue
+  pos="vi" if obj=="-" else "vt"
+  subject_type_witnesses[l,pos].append({"verb":v,"subject":noun,"object":obj,"corpora":sorted(corpora)})
+ def human_type_support(l,pos):
+  ev=subject_type_witnesses[l,pos]
+  if len({x["verb"] for x in ev})<2 or len({x["subject"] for x in ev})<2:return []
+  # Stable evidence sample, never a translation ranking.
+  return ev[:32]
  for sl,src,tl,tgt,sp,tp,_ in kept:
   if sp!=tp or sp not in {"vi","vt"} or not src[3:].startswith(("framev_","framet_")) or any(k in src for k in ("udctx_","rolegraph_","joint_")):continue
   ev=by_id.get((sl,src))
   if not ev:continue
   lex,other=ev["source_lemma"],ev["target_lemma"]
-  ss=set(ev.get("shared_synsets",[]));ts=set(ev.get("target_documented_synsets",wn_data[tl].get((other,"v"),())))
-  sig=frame_signature(ss)
-  if not ss or not ss<=ts or not sig or sig!=frame_signature(ts) or sig[0]!=sp:continue
-  # The admitted pure frame is explicit generic Somebody verbs /
-  # Somebody verbs something. A lexical human noun is a subtype of
-  # the subject already admitted for a personal pronoun.
-  # Require independently observed complete Iberian uses of this
-  # valency, including source and target corpus provenance.
+  ss=set(ev.get("shared_synsets",[]))
+  source_documented=set(wn_data[sl].get((lex,"v"),()))
+  target_documented=set(wn_data[tl].get((other,"v"),()))
+  # Do not promote context-scoped predicates or partial source sense
+  # covers. Existing explicit personal-pronoun valency is preserved.
+  # Additional target senses cannot alter the admitted source meaning.
+  if not ss or ss!=source_documented or not ss<=target_documented:continue
   if sp=="vi":
-   left=sorted(ud_iv_sources[sl,lex]);right=sorted(ud_iv_sources[tl,other])
-  else:
-   allowed=set(sig[2])
-   def witnesses(l,v):
-    return sorted({k for n in ud_objects[l][v] if wn_data[l].get((n,"n")) and {noun_classes.get(s) for s in wn_data[l][n,"n"]}<=allowed for k in ud_object_sources[l,v,n]})
-   left=witnesses(sl,lex);right=witnesses(tl,other)
+   if not all(s in verb_frames and 2 in verb_frames[s] for s in ss):continue
+  elif not all(s in transitive_frames for s in ss):continue
+  left=human_type_support(sl,sp);right=human_type_support(tl,tp)
   if not left or not right:continue
   for l,ns,dest,nt,np,npt,_ in kept:
    if l!=sl or dest!=tl or np!=npt or np!="noun":continue
@@ -4523,7 +4536,7 @@ def main():
    row=(sl,src,ns,tgt,nt)
    if row in subject_rows:continue
    subject_rows.add(row)
-   class_subject_evidence.append({"row":list(row),"source_verb":lex,"target_verb":other,"source_corpora":left,"target_corpora":right,"shared_synsets":sorted(ss),"scope":"productive generic human subject; pure predicate valency with independent bilingual witnesses; UNREVIEWED"})
+   class_subject_evidence.append({"row":list(row),"source_verb":lex,"target_verb":other,"source_type_witnesses":left,"target_type_witnesses":right,"shared_synsets":sorted(ss),"scope":"productive generic human subject; full source lexical cover, existing pure predicate frame, independently attested grammatical type substitution; UNREVIEWED"})
  subject_evidence.extend(class_subject_evidence)
  morph_stats["productive_human_subject_permissions"]=dict(collections.Counter(e["row"][0] for e in class_subject_evidence))
  morph_stats["independent_nominal_subject_frames"]=dict(collections.Counter(r[0]+"/"+mapped[r[0],r[1]][4] for r in subject_rows))
