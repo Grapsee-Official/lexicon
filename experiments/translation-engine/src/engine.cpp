@@ -186,6 +186,7 @@ std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"d
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
  if(c.recipient)j+=",\"recipient\":"+np_json(*c.recipient);
+ if(c.clitic_antecedent)j+=",\"clitic_antecedent\":"+np_json(*c.clitic_antecedent);
  if(!c.additional_adjectives.empty()){
   j+=",\"adjective_coordination\":"+quote(c.adjective_coordination)+",\"additional_adjectives\":[";
   bool first=true;
@@ -276,7 +277,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
- bool event_adjunct_chart_support=false, predicate_coordination_support=false;
+ bool event_adjunct_chart_support=false, predicate_coordination_support=false, discourse_clitic_support=false;
  bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false, spatial_relation_support=false, written_large_cardinal_support=false, composed_passive_support=false, threshold_quantity_support=false, multiword_linkage_support=false, postposed_subject_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
@@ -416,6 +417,16 @@ struct Engine::Impl {
         !nominal_subject_frames[{l,r[1]}].insert(r[2]).second)
       throw std::runtime_error("invalid_nominal_subject_frame");
     });
+   }
+   if(std::filesystem::exists(root/"discourse-clitics.tsv")){
+    std::size_t count=0;read_rows(root/"discourse-clitics.tsv",[&](const auto& row){
+     if(row.size()!=2||row[0]!="adjacent_explicit_object_antecedent"||row[1]!="1"||++count!=1)throw std::runtime_error("invalid_discourse_clitic_contract");
+    });
+    if(count!=1)throw std::runtime_error("incomplete_discourse_clitic_contract");
+    for(auto l:{Language::Spanish,Language::BrazilianPortuguese})
+     for(const auto& id:{"acc3_m_sg","acc3_f_sg","acc3_m_pl","acc3_f_pl"})
+      if(!has(l,id,Pos::Clitic))throw std::runtime_error("incomplete_discourse_clitic_forms");
+    discourse_clitic_support=true;
    }
    if(std::filesystem::exists(root/"predicate-coordination.tsv")){
     std::size_t count=0;read_rows(root/"predicate-coordination.tsv",[&](const auto& row){
@@ -1228,6 +1239,29 @@ struct Engine::Impl {
   if(subject.subject=="you")return clitic==(l==Language::Spanish?"refl_2":"refl_3");
   return (subject.subject=="he"||subject.subject=="she")&&clitic=="refl_3";
  }
+ std::string accusative_identity(const Features& f) const{
+  if((f.gender!=Gender::Masculine&&f.gender!=Gender::Feminine)||
+     (f.number!=Number::Singular&&f.number!=Number::Plural))return "";
+  return std::string("acc3_")+(f.gender==Gender::Feminine?"f_":"m_")+(f.number==Number::Plural?"pl":"sg");
+ }
+ // Only one explicitly mentioned, nonhuman object in the immediately
+ // preceding affirmative clause. No inference across a sentence
+ // boundary, a relative clause, quantifier or competing nominal role.
+ bool discourse_antecedent(Language l,const Clause& c,Pos p) const{
+  if(!discourse_clitic_support||p!=Pos::VerbTransitive||!c.has_object||c.negative||
+     c.implicit_subject||c.shared_subject||c.passive||c.existential||
+     c.experiencer_construction||!c.clitic.empty()||!c.modality.empty()||
+     c.recipient||c.has_location||c.temporal_interval||!c.path_role.empty()||
+     c.relative_clause||c.object_relative_clause||c.purpose_clause||
+     !c.event_adjuncts.empty()||!c.temporal.empty()||c.personal_object)return false;
+  if(c.nominal_subject){
+   if(!human_object(l,c.subject_np.noun)||c.subject_np.coordinate||c.subject_np.possessor||has_scoped_noun(l,c.subject_np))return false;
+  }else if(c.subject!="i"&&c.subject!="we"&&c.subject!="you"&&c.subject!="you_pl")return false;
+  const auto& obj=c.object;
+  return (obj.determiner=="def"||obj.determiner=="indef")&&!obj.coordinate&&!obj.possessor&&
+   obj.pronoun_possessor.empty()&&!obj.proper_person&&!obj.proper_place&&
+   !human_object(l,obj.noun)&&!has_scoped_noun(l,obj)&&!accusative_identity(obj.source_features).empty();
+ }
  bool nonreflexive_clitic(const std::string& clitic,const Clause& c,Pos p) const{
   static const std::set<std::string> frames={"see","hear","find","visit","assist","love","hate","know_person"};
   if(p!=Pos::VerbTransitive||!(concept(c.predicate)=="see"||(extended&&frames.count(concept(c.predicate)))))return false;
@@ -1572,7 +1606,7 @@ struct Engine::Impl {
   };
   walk(start);return out;
  }
- std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question,std::map<std::string,std::size_t>* diagnostics=nullptr,bool complement_head=false,Tense required_mood=Tense::None,const Clause* inherited=nullptr,bool object_question=false,const NounPhrase* relative_object=nullptr,bool location_question=false,bool controlled_infinitive=false) const{
+ std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question,std::map<std::string,std::size_t>* diagnostics=nullptr,bool complement_head=false,Tense required_mood=Tense::None,const Clause* inherited=nullptr,bool object_question=false,const NounPhrase* relative_object=nullptr,bool location_question=false,bool controlled_infinitive=false,const NounPhrase* discourse_object=nullptr) const{
   const bool object_gap=object_question||relative_object;
   auto reject=[&](const char* why){if(diagnostics)++(*diagnostics)[why];};
   auto observe=[&](const char* name){if(diagnostics)++(*diagnostics)[std::string("@trace/")+name];};
@@ -2131,8 +2165,15 @@ struct Engine::Impl {
         }
        }
        if(!cl.first.empty()){
-        // Reflexive ambiguity is not silently resolved.
-        if(nonreflexive_clitic(cl.first,c,p))add(c,p,v.end);
+        // A third-person accusative must be bound to the unique
+        // explicitly licensed discourse object. It is not a guessed
+        // translation of the source grammatical gender.
+        if(discourse_clitic_support&&discourse_object&&p==Pos::VerbTransitive&&m->target_pos==Pos::VerbTransitive&&
+           cl.first==accusative_identity(discourse_object->source_features)&&!c.implicit_subject&&!c.shared_subject&&
+           !question&&!object_gap&&!location_question&&!complement_head&&c.modality.empty()&&c.temporal.empty()&&
+           !personal_a(l,c.predicate,discourse_object->noun)&&allows_object(l,c.predicate,*m,discourse_object->noun)){
+         auto x=c;x.clitic_antecedent=*discourse_object;add(x,p,v.end);
+        }else if(nonreflexive_clitic(cl.first,c,p))add(c,p,v.end);
         else reject("unsupported_or_reflexive_clitic");
         continue;
        }
@@ -2617,6 +2658,18 @@ struct Engine::Impl {
   std::string clitic=c.clitic;
   if(c.reflexive_object)
    clitic=c.subject=="i"?"me":tl==Language::Spanish&&c.subject=="you"?"refl_2":"refl_3";
+  if(c.clitic_antecedent){
+   if(!discourse_clitic_support||c.has_object||c.reflexive_object||c.infinitival_clitic||c.implicit_subject||
+      c.clitic!=accusative_identity(c.clitic_antecedent->source_features)||p!=Pos::VerbTransitive)
+    abstain("discourse_clitic_generation_integrity");
+   auto m=mapping(sl,c.predicate);
+   if(!m||m->target_pos!=Pos::VerbTransitive||!allows_object(sl,c.predicate,*m,c.clitic_antecedent->noun))
+    abstain("discourse_clitic_argument_integrity");
+   Features target_features;
+   realize_np(sl,tl,*c.clitic_antecedent,false,&target_features);
+   clitic=accusative_identity(target_features);
+   if(clitic.empty())abstain("discourse_clitic_target_agreement");
+  }
   if(!clitic.empty())clitic=one(tl,clitic,Pos::Clitic,{}).surface;
   if(!clitic.empty()&&!c.infinitival_clitic)words.push_back(clitic);
   auto& vm=require_mapping(sl,c.predicate,p);Features vf=c.verb_features;vf.person=sf.person;vf.number=sf.number;
@@ -3311,6 +3364,14 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      CandidateChain candidate;auto a=begin;bool valid=true,ambiguous=false;
      auto take=[&](std::size_t b){
       auto p=impl_->parse_research(sl,ts,a,b,budget,false,&r.rejected_branches);
+      if(impl_->discourse_clitic_support&&joins.size()==1&&!ambiguous&&candidate.clauses.size()==1&&
+         !candidate.commas.empty()&&!candidate.commas.back()){
+       const auto& previous=candidate.clauses.back();
+       if(impl_->discourse_antecedent(sl,previous.first,previous.second)){
+        auto bound=impl_->parse_research(sl,ts,a,b,budget,false,&r.rejected_branches,false,Tense::None,nullptr,false,nullptr,false,false,&previous.first.object);
+        for(auto& kv:bound)if(kv.second.first.clitic_antecedent)p.emplace(kv.first,std::move(kv.second));
+       }
+      }
       // A contiguous and-conjunct may share the explicit subject of the
       // preceding complete proposition. Do not replace an already
       // admitted independent clause, cross a comma, inherit an implicit

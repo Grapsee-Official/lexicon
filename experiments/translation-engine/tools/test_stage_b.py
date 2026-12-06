@@ -1611,6 +1611,27 @@ if (a.pack/"joint-core-evidence.json").exists():
   if wrong and wrong!=sv:cases.append((sl,tl,left.replace(" "+sv," "+wrong,1)+".",None))
   tested[sl,pos]+=1;seen.add((sl,src))
  print("TYPED_JOINT_CORE_FIXTURES",len(joint_records),dict(tested))
+if (a.pack/"discourse-clitics.tsv").exists():
+ # Independent examples exercise gender-changing lexical transfer,
+ # number, overt subject, negative second proposition and ambiguity.
+ cases.extend([
+  ("es","pt-BR","Yo compré la leche y ella la bebió.","Eu comprei o leite e ela o bebeu."),
+  ("pt-BR","es","Eu comprei o leite e ela o bebeu.","Yo compré la leche y ella la bebió."),
+  ("es","pt-BR","Yo escribí una carta y él la leyó.","Eu escrevi uma carta e ele a leu."),
+  ("pt-BR","es","Eu escrevi uma carta e ele a leu.","Yo escribí una carta y él la leyó."),
+  ("es","pt-BR","Yo compré los libros y ella los leyó.","Eu comprei os livros e ela os leu."),
+  ("pt-BR","es","Eu comprei os livros e ela os leu.","Yo compré los libros y ella los leyó."),
+  ("es","pt-BR","Yo compré la leche y ella no la bebió.","Eu comprei o leite e ela não o bebeu."),
+  ("pt-BR","es","Eu comprei o leite e ela não o bebeu.","Yo compré la leche y ella no la bebió."),
+  ("es","pt-BR","Yo compré la leche y ella lo bebió.",None),
+  ("pt-BR","es","Eu comprei o leite e ela a bebeu.",None),
+  ("es","pt-BR","Yo no compré la leche y ella la bebió.",None),
+  ("pt-BR","es","Eu não comprei o leite e ela o bebeu.",None),
+  ("es","pt-BR","Ella la bebió.",None),
+  ("pt-BR","es","Ela o bebeu.",None),
+  ("es","pt-BR","Yo compré la leche y ella la leyó.",None),
+  ("pt-BR","es","Eu comprei o leite e ela o leu.",None),
+ ])
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]

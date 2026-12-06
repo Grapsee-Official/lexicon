@@ -1551,6 +1551,13 @@ def main():
   grammar(l,"refl_3","clitic","-","-","-","se")
   if l=="es":grammar(l,"refl_2","clitic","-","-","-","te")
   grammar(l,"object_you","clitic","-","-","-","te")
+  # Authored accusative morphology; no antecedent is inferred from
+  # the surface. Source gender/number must match a typed local object.
+  # RAE/ASALE NGLE, Sustitutos pronominales del complemento directo:
+  # https://temporalweb.asale.org/gramática/sintaxis/sustitutos-pronominales-del-complemento-directo
+  # BR written accusative forms: https://www.portugues.com.br/gramatica/pronomes-obliquos-atonos.html
+  for ident,es,pt in (("acc3_m_sg","lo","o"),("acc3_f_sg","la","a"),("acc3_m_pl","los","os"),("acc3_f_pl","las","as")):
+   grammar(l,ident,"clitic","-","-","-",es if l=="es" else pt)
   for i,v in zip(("de","in","to","to_m","de_m"),preps):grammar(l,i,"prep","-","-","-",v)
   owners=("de él","de ella","de ellos","de ellas") if l=="es" else ("dele","dela","deles","delas")
   for owner,surface in zip(("possessor_he","possessor_she","possessor_they_m","possessor_they_f"),owners):
@@ -4838,6 +4845,7 @@ def main():
  write("purpose-clauses.tsv","subject_controlled_purpose_infinitive\t1\n")
  write("nominal-coordination.tsv","explicit_binary_and\t1\n")
  write("predicate-coordination.tsv","typed_associative_adjective_predication\t1\n")
+ write("discourse-clitics.tsv","adjacent_explicit_object_antecedent\t1\n")
  # Audit excluded imperative homographs, including lemmas not loaded
  # into the translation inventory. Only active finite surfaces are
  # retained, so this is not an extra dictionary or translation model.
