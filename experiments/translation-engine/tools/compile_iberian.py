@@ -3917,6 +3917,80 @@ def main():
    role_funnel[sl+"/dictionary_conflict"]+=1;continue
   witness={"apertium_main_section_entries":sorted(targets[other]),"source_revision":"0a678afe063cc7243d2fab0495867d719d497efb","locale":"pt-BR"}
   role_dictionaries[sl,lex]=(other,{"source":"Apertium","target_lemma":other},[witness])
+ # Apply the already established pure WordNet frame contract at
+ # feature-cell granularity. The earlier complete-paradigm gate
+ # required every present-tense person even for a usable first-person
+ # cell. A unique typed dictionary edge and complete source-sense
+ # cover license the same frame as the previous automatic compiler,
+ # with the same human-subject and physical-object restrictions.
+ # This is not the contextual role-graph gate: no nominal subject,
+ # extra argument or missing finite cell is inferred from a corpus.
+ partial_valency_records=[];partial_valency_counts=collections.Counter()
+ verb_ids=collections.defaultdict(set);verb_cells=collections.defaultdict(lambda:collections.defaultdict(set))
+ verb_surface_ids=collections.defaultdict(set);active_verbs={(r[0],r[1]) for r in kept if r[4] in {"vi","vt","vp","vc","vcl"}}
+ for row in kept:
+  sl,src,tl,tgt,sp,tp,_=row;ev=role_records.get((sl,src))
+  if not ev or sp not in {"vi","vt","vp","vc","vcl"}:continue
+  verb_ids[sl,ev["source_lemma"],sp].add(src);verb_ids[tl,ev["target_lemma"],tp].add(tgt)
+ for l,i,pos,p,n,g,t,surface in formset:
+  if pos in {"vi","vt","vp","vc","vcl"} and t in {"present","past","imperfect","future","conditional"}:
+   verb_cells[l,i,pos][p,n,t].add(surface)
+   verb_surface_ids[l,pos,p,n,surface].add(i)
+ partial_plans=[]
+ for (sl,lex),(other,direct,witnesses) in sorted(role_dictionaries.items()):
+  tl="pt-BR" if sl=="es" else "es"
+  ss=frozenset(wn_data[sl].get((lex,"v"),set()));ts=frozenset(wn_data[tl].get((other,"v"),set()))
+  signature=frame_signature(ss);target_signature=frame_signature(ts)
+  if not ss or not ss<=ts or not signature or signature!=target_signature:continue
+  pos,lexfile,classes=signature
+  if any((l,word) in {(lang,lemma.casefold()) for (lang,_),(lemma,p) in specs.items() if p.startswith("v")} for l,word in ((sl,lex),(tl,other))):continue
+  src=cv_id(sl,lex,ss,pos);tgt=cv_id(tl,other,ts,pos)
+  if (sl,src) in active_verbs or any((sl,i) in active_verbs for i in verb_ids[sl,lex,pos]):continue
+  if verb_ids[sl,lex,pos]-{src} or verb_ids[tl,other,pos]-{tgt}:continue
+  source=role_forms[sl].get(lex,{});target=role_forms[tl].get(other,{})
+  cells=[]
+  for p,n,t in sorted(source.keys()&target.keys()):
+   if p not in {"1","3"}:continue
+   sv,tv=source[p,n,t],target[p,n,t]
+   if len(sv)!=1 or len(tv)!=1:continue
+   if any(verb_cells[l,i,pos].get((p,n,t),set()) not in (set(),values) for l,i,values in ((sl,src,sv),(tl,tgt,tv))):continue
+   if any(verb_surface_ids[l,pos,p,n,next(iter(values))]-{i} for l,i,values in ((sl,src,sv),(tl,tgt,tv))):continue
+   cells.append((p,n,t,next(iter(sv)),next(iter(tv))))
+  if not cells:
+   partial_valency_counts[sl+"/no_nonconflicting_shared_cell"]+=1;continue
+  partial_plans.append((sl,src,tl,tgt,lex,other,pos,ss,ts,lexfile,classes,cells,direct,witnesses))
+ # Proposals are resolved globally, not by lexical traversal order.
+ # Repeated use of the same target ID is legitimate; conflicting
+ # identities for an identical finite reading are withheld.
+ partial_claims=collections.defaultdict(set)
+ for sl,src,tl,tgt,lex,other,pos,ss,ts,lexfile,classes,cells,direct,witnesses in partial_plans:
+  for p,n,t,sv,tv in cells:
+   partial_claims[sl,pos,p,n,sv].add(src);partial_claims[tl,pos,p,n,tv].add(tgt)
+ for sl,src,tl,tgt,lex,other,pos,ss,ts,lexfile,classes,cells,direct,witnesses in partial_plans:
+  usable=[(p,n,t,sv,tv) for p,n,t,sv,tv in cells
+    if partial_claims[sl,pos,p,n,sv]=={src} and partial_claims[tl,pos,p,n,tv]=={tgt}]
+  if not usable:continue
+  if (sl,src) in active_verbs:continue
+  for p,n,t,sv,tv in usable:
+   for l,i,word,surface in ((sl,src,lex,sv),(tl,tgt,other,tv)):
+    if (l,word,p,n,t) in role_cell_sources:origin="UD_independent_partial_valency_cell"
+    elif l=="pt-BR":origin="PortiLexicon_attested_partial_valency_cell"
+    elif (word,p,n,t) in historical_cells:origin="UniMorph_historical_partial_valency_cell"
+    else:origin="UniMorph_attested_partial_valency_cell"
+    add(l,i,pos,p,n,"-",t,surface,origin)
+    verb_cells[l,i,pos][p,n,t].add(surface);verb_surface_ids[l,pos,p,n,surface].add(i)
+  row=(sl,src,tl,tgt,pos,pos,"__class_only__" if pos=="vt" else "-")
+  kept.append(row);active_verbs.add((sl,src))
+  occupied_roles[sl].add(lex);occupied_roles[tl].add(other)
+  if pos=="vt":auto_class_policy.append((sl,src,",".join(sorted(classes))))
+  ev={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lex,"target_lemma":other,
+      "shared_synsets":sorted(ss),"target_documented_synsets":sorted(ts),"verb_lexfile":lexfile,
+      "generic_english_frames":[1,2] if pos=="vi" else [8],"argument_classes":list(classes),
+      "direct_corroboration":direct,"dictionary_witnesses":witnesses,"attested_shared_finite_cells":[list(x) for x in usable],
+      "scope":"existing complete-sense pure valency contract; explicit subject, attested finite cells only; UNREVIEWED"}
+  evidence.append(ev);partial_valency_records.append(ev);predicate_evidence[sl,src]=ev
+  partial_valency_counts[sl+"/"+pos]+=1
+ morph_stats["partial_pure_valency_inventory"]=dict(partial_valency_counts)
  role_candidates={}
  for (sl,lex),(other,direct,witnesses) in sorted(role_dictionaries.items()):
   tl="pt-BR" if sl=="es" else "es"
@@ -4314,6 +4388,7 @@ def main():
  write("directional-nominal-inventory-evidence.json",json.dumps(nominal_inventory_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("contextual-directional-inventory-evidence.json",json.dumps(contextual_inventory,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("nominal-inventory-morphology-evidence.json",json.dumps(inventory_morph_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("partial-pure-valency-evidence.json",json.dumps(partial_valency_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("directional-role-graph-evidence.json",json.dumps(sorted(role_graph,key=lambda r:(r["row"],r["role"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("nominal-expression-evidence.json",json.dumps(mwe_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("argument-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_policy)))
