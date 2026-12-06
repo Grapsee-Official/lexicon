@@ -295,6 +295,7 @@ jobs:
           github-token: ${{ github.token }}
           path: original
       - name: Verify independently reproduced direct lexical input and exact incoming outcomes
+        id: incoming_direct_verified
         run: |
           set -euo pipefail
           mkdir -p evidence
@@ -302,12 +303,15 @@ jobs:
           echo "2cbb9c1d0b4beb375007d65e680317060b621989d89d93a7e42d835d8041bccc  incoming/stage-b/native-results.csv" | sha256sum -c -
           (cd incoming/pack && sha256sum -c SHA256SUMS)
       - uses: actions/download-artifact@v4
-        if: needs.dbnary-publisher-core-recovery.result == 'success'
+        if: needs.dbnary-publisher-core-recovery.result == 'success' && steps.incoming_direct_verified.outcome == 'success'
+        id: publisher_artifact
+        continue-on-error: true
         with:
           name: dbnary-publisher-core-recovery
           path: recovery
       - name: Verify locked and independently reproduced publisher core extraction
         id: expanded_lexical_extraction
+        if: steps.publisher_artifact.outcome == 'success'
         continue-on-error: true
         run: |
           set -euo pipefail
@@ -329,13 +333,14 @@ jobs:
           cp recovery/extraction.log evidence/extraction.log
           echo locked-publisher-core-expanded-reproduced > evidence/extraction-status.txt
       - name: Preserve pinned input for independent runtime validation if expansion fails
-        if: steps.expanded_lexical_extraction.outcome == 'failure'
+        if: steps.incoming_direct_verified.outcome == 'success' && steps.expanded_lexical_extraction.outcome != 'success'
         run: |
           set -euo pipefail
           cp incoming/direct-lexicon.json evidence/direct-lexicon.json
           echo "6a680e2ff73115380ae0c692e025e47fad17c8f2f8da43230723b6513f75c51d  evidence/direct-lexicon.json" | sha256sum -c -
           echo pinned-incoming-only-expansion-failed > evidence/extraction-status.txt
       - name: Compile reproducible direct-bilingual research pack
+        id: compile_direct_pack
         run: |
           set -euo pipefail
           python3 experiments/translation-engine/tools/compile_iberian.py --download --cache "$RUNNER_TEMP/linguistic-source" --direct-lexicon evidence/direct-lexicon.json --out evidence/pack | tee evidence/compiler.log
@@ -357,10 +362,12 @@ jobs:
           python3 experiments/translation-engine/tools/test_stage_b.py --cli build-pilot/lexora_translate --pack evidence/pinned-direct/pack --out evidence/pinned-direct/stage-b | tee evidence/pinned-direct/development.log || dev_status=$?
           python3 experiments/translation-engine/tools/evaluate_stage_b.py --historical frozen/human_review.csv --cli build-pilot/lexora_translate --pack evidence/pinned-direct/pack --out evidence/pinned-direct/stage-b | tee evidence/pinned-direct/evaluation.log
           python3 experiments/translation-engine/tools/compare_frozen.py --original original/stage-b/native-results.csv --incoming incoming/stage-b/native-results.csv --current evidence/pinned-direct/stage-b/native-results.csv --out evidence/pinned-direct/comparison --original-commit f7a6cb7d4f5dcbdc9aba3226c7668c3f0dbb2f2f --incoming-commit f3cb03a69454531b93624cf3e7bcd3363bf5957f --current-commit "$GITHUB_SHA" --require-preserved-candidates | tee evidence/pinned-direct/comparison.log
+          python3 experiments/translation-engine/tools/diagnose_flores.py --results evidence/pinned-direct/stage-b/native-results.csv --pack evidence/pinned-direct/pack --cache "$RUNNER_TEMP/linguistic-source" --commit "$GITHUB_SHA" --out evidence/pinned-direct/flores
+          python3 experiments/translation-engine/tools/diagnose_flores.py --dataset short-tatoeba --results evidence/pinned-direct/stage-b/native-results.csv --pack evidence/pinned-direct/pack --cache "$RUNNER_TEMP/linguistic-source" --commit "$GITHUB_SHA" --out evidence/pinned-direct/tatoeba
           python3 experiments/translation-engine/tools/evaluate_generalisation.py --cli build-pilot/lexora_translate --pack evidence/pinned-direct/pack --cache "$RUNNER_TEMP/heldout" --out evidence/pinned-direct/generalisation
           exit "$dev_status"
       - name: Build and evaluate same native engine with direct lexical pack
-        if: always() && (steps.expanded_lexical_extraction.outcome == 'success' || steps.expanded_lexical_extraction.outcome == 'failure')
+        if: always() && steps.compile_direct_pack.outcome == 'success'
         run: |
           set -euo pipefail
           cmake -S experiments/translation-engine -B build-pilot -DCMAKE_BUILD_TYPE=Release
@@ -374,6 +381,13 @@ jobs:
           python3 experiments/translation-engine/tools/diagnose_flores.py --dataset short-tatoeba --results evidence/stage-b/native-results.csv --pack evidence/pack --cache "$RUNNER_TEMP/linguistic-source" --commit "$GITHUB_SHA" --out evidence/tatoeba
           python3 experiments/translation-engine/tools/evaluate_generalisation.py --cli build-pilot/lexora_translate --pack evidence/pack --cache "$RUNNER_TEMP/heldout" --out evidence/generalisation
           exit "$dev_status"
+      - name: Compare resource-only changes with unchanged-input results at the identical HEAD
+        if: always() && steps.expanded_lexical_extraction.outcome == 'success'
+        run: |
+          set -euo pipefail
+          test -s evidence/pinned-direct/stage-b/native-results.csv
+          test -s evidence/stage-b/native-results.csv
+          python3 experiments/translation-engine/tools/compare_frozen.py --original incoming/stage-b/native-results.csv --incoming evidence/pinned-direct/stage-b/native-results.csv --current evidence/stage-b/native-results.csv --out evidence/resource-only-comparison --original-commit f3cb03a69454531b93624cf3e7bcd3363bf5957f --incoming-commit "$GITHUB_SHA" --current-commit "$GITHUB_SHA" --require-preserved-candidates | tee evidence/resource-only-comparison.log
       - name: Require successful expanded lexical extraction
         if: always()
         run: test "${{ steps.expanded_lexical_extraction.outcome }}" = success

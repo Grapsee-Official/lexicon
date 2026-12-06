@@ -1766,15 +1766,52 @@ if (a.pack/"language-domain-evidence.json").exists():
                 ("es","pt-BR","Yo como "+es+".",None),
                 ("pt-BR","es","Eu como "+pt+".",None)])
  print("TYPED_LANGUAGE_DOMAIN_FIXTURES",len(domain["names"]),domain["roles"])
+generation_only_cases=set()
 domain_file=a.pack/"contextual-domain-evidence.json"
 if domain_file.exists():
  domain=json.loads(domain_file.read_text(encoding="utf-8"))
  cells=collections.defaultdict(set);source_readings=collections.defaultdict(set)
  generated_only={tuple(x.split("\t")) for x in (a.pack/"generation-only-identities.tsv").read_text(encoding="utf-8").splitlines()}
+ active_source_tokens=collections.defaultdict(set);target_only_forms=[]
+ import unicodedata
+ def normalized_token(s):return unicodedata.normalize("NFC",s).casefold()
  for line in (a.pack/"forms.tsv").read_text(encoding="utf-8").splitlines():
   l,i,p,person,n,g,tense,surface=line.split("\t")
   cells[l,i,p,person,n,g,tense].add(surface)
-  if (l,i) not in generated_only:source_readings[l,p,surface].add((i,person,n,g,tense))
+  if (l,i) not in generated_only:
+   source_readings[l,p,surface].add((i,person,n,g,tense))
+   active_source_tokens[l].update(normalized_token(surface).split())
+  else:
+   assert p=="noun" and surface.isalpha()
+   target_only_forms.append((l,i,n,g,surface))
+ alias_path=a.pack/"analysis-only-forms.tsv"
+ if alias_path.exists():
+  for line in alias_path.read_text(encoding="utf-8").splitlines():
+   l,i,p,person,n,g,tense,surface,canonical=line.split("\t")
+   assert (l,i) not in generated_only
+   active_source_tokens[l].update(normalized_token(surface).split())
+   source_readings[l,p,surface].add((i,person,n,g,tense))
+ mapped_source=set();mapped_target=set()
+ for filename in ("es-ptBR.tsv","ptBR-es.tsv"):
+  for line in (a.pack/filename).read_text(encoding="utf-8").splitlines():
+   sl,src,tl,tgt,sp,tp,_=line.split("\t")
+   mapped_source.add((sl,src));mapped_target.add((tl,tgt))
+ assert not (generated_only&mapped_source) and generated_only<=mapped_target
+ # Exercise the actual native analysis index, not just TSV membership.
+ # A spelling with an independent source reading is intentionally not
+ # tested as unknown: directional isolation must not suppress that reading.
+ articles={("es","m","sg"):"el",("es","f","sg"):"la",("es","m","pl"):"los",("es","f","pl"):"las",
+           ("pt-BR","m","sg"):"o",("pt-BR","f","sg"):"a",("pt-BR","m","pl"):"os",("pt-BR","f","pl"):"as"}
+ for l,i,n,g,surface in sorted(set(target_only_forms)):
+  if normalized_token(surface) in active_source_tokens[l]:continue
+  assert (l,g,n) in articles
+  tl="pt-BR" if l=="es" else "es"
+  sentence=("Yo leo " if l=="es" else "Eu leio ")+articles[l,g,n]+" "+surface+"."
+  case=(l,sentence)
+  if case in generation_only_cases:continue
+  generation_only_cases.add(case)
+  cases.append((l,tl,sentence,None))
+ print("GENERATION_ONLY_REVERSE_ISOLATION_FIXTURES",len(generation_only_cases))
  def exact_cell(l,i,p,person,n,g,tense,source=False):
   v=cells[l,i,p,person,n,g,tense]
   if len(v)!=1:return None
@@ -1912,6 +1949,7 @@ for sl,tl,src,expect in cases:
  d=json.loads(outputs[sl,tl,src])
  ok=(d["status"]==0 and d["text"]==expect) if expect is not None else d["status"]==1 and not d["text"]
  if (sl,src) in context_cases:ok=ok and d["reason"]=="unresolved_source_ambiguity"
+ if (sl,src) in generation_only_cases:ok=ok and d["reason"]=="unknown_lexical_form"
  results.append({"source":sl,"target":tl,"input":src,"expected":expect,"actual":d,"pass":ok})
  print(("PASS" if ok else "FAIL"),sl,src,"=>",d["text"] or d["reason"])
 a.out.mkdir(parents=True,exist_ok=True)
