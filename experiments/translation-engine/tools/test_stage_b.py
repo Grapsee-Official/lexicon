@@ -1425,6 +1425,59 @@ if role_path.exists():
    cases.append((sl,tl,left+".",right+"."))
    counts[sl]=counts.get(sl,0)+1;break
  print("DIRECTIONAL_ROLE_GRAPH_GENERALISATION_FIXTURES",len(records),counts)
+ # Independently extracted lexical and morphology evidence is exercised
+ # through the actual native parser and target generator. No frozen
+ # sentence or reference is loaded by this test program.
+ inventory_path=a.pack/"directional-nominal-inventory-evidence.json"
+ if inventory_path.exists():
+  inventory=json.loads(inventory_path.read_text(encoding="utf-8"))
+  mappings={}
+  for name in ("es-ptBR.tsv","ptBR-es.tsv"):
+   for line in (a.pack/name).read_text(encoding="utf-8").splitlines():
+    row=line.split("\t")
+    if len(row)==7:mappings[row[0],row[1]]=row
+  # Only concrete, countable nominal identities with an attested
+  # singular cell and unambiguous noun analysis on both sides.
+  countable={"artifact","object","plant"}
+  counts={}
+  for ev in inventory:
+   sl,src,tgt=ev["source_language"],ev["source_id"],ev["target_id"]
+   tl="pt-BR" if sl=="es" else "es"
+   if counts.get(sl,0)>=12 or ev.get("exact_abstract_class") not in countable:continue
+   ss=nominal_cell(sl,src);ts=nominal_cell(tl,tgt)
+   if not ss or not ts:continue
+   def indef(l,g):return ("un" if g=="m" else "una") if l=="es" else ("um" if g=="m" else "uma")
+   left=("Hay" if sl=="es" else "Há")+" "+indef(sl,ss[0])+" "+ss[1]+"."
+   right=("Hay" if tl=="es" else "Há")+" "+indef(tl,ts[0])+" "+ts[1]+"."
+   cases.append((sl,tl,left,right));counts[sl]=counts.get(sl,0)+1
+  print("DIRECTIONAL_NOMINAL_INVENTORY_FIXTURES",len(inventory),counts)
+ speaker_path=a.pack/"speaker-role-evidence.json"
+ if speaker_path.exists():
+  speakers=json.loads(speaker_path.read_text(encoding="utf-8"))
+  counts={}
+  for ev in speakers:
+   sl,src,pron,tgt=ev["row"];tl="pt-BR" if sl=="es" else "es"
+   pos="vt" if src.startswith(("es_framet_","pt_framet_")) else "vi"
+   n="sg" if pron=="i" else "pl"
+   def speaker_cell(l,i):
+    v=cells.get((l,i,pos,"1",n,"-","present"),set())
+    return next(iter(v)) if len(v)==1 and len(readings[l,pos,next(iter(v))])==1 else None
+   sv=speaker_cell(sl,src);tv=speaker_cell(tl,tgt)
+   if not sv or not tv:continue
+   def subject(l):return ("Yo" if pron=="i" else "Nosotros") if l=="es" else ("Eu" if pron=="i" else "Nós")
+   left=subject(sl)+" "+sv;right=subject(tl)+" "+tv
+   if pos=="vt":
+    options=[]
+    for ob in by_verb.get((sl,src),{}).get("obj",[]):
+     ss=nominal_cell(sl,ob["source_id"]);ts=nominal_cell(tl,ob["target_id"])
+     if ss and ts:options.append((ss,ts))
+    if not options:continue
+    ss,ts=options[0]
+    def article(l,g):return ("el" if g=="m" else "la") if l=="es" else ("o" if g=="m" else "a")
+    cases.append((sl,tl,left+".",None))
+    left+=" "+article(sl,ss[0])+" "+ss[1];right+=" "+article(tl,ts[0])+" "+ts[1]
+   cases.append((sl,tl,left+".",right+"."));counts[sl]=counts.get(sl,0)+1
+  print("DIRECTIONAL_SPEAKER_ROLE_FIXTURES",len(speakers),counts)
 # Independent compositional matrix: same semantic roles in different
 # orders, with varying lexical cores and adversarial competing roles.
 if (a.pack/"event-adjunct-chart.tsv").exists():

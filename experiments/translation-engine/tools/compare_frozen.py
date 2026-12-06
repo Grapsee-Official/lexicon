@@ -52,6 +52,17 @@ for k in keys:
  if z["status"]=="0":
   reviews.append({"id":"/".join(map(str,k)),"source_language":k[1],"target_language":k[2],"source":z["source_text"],"candidate":z["output"],"reference":z["reference"],"new_relative_to_incoming":str(y["status"]!="0"),"changed_existing_candidate":str(y["status"]=="0" and y["output"]!=z["output"]),"reviewer_id":"","meaning_1_to_5":"","grammar_1_to_5":"","naturalness_1_to_5":"","lexical_accuracy_1_to_5":"","omission":"","insertion":"","critical_semantic_error":"","notes":""})
 report={"rows_verified":4024,"source_and_reference_unchanged":True,"original_commit":a.original_commit,"incoming_commit":a.incoming_commit,"current_commit":a.current_commit,"frozen_source_reference_sha256":hashlib.sha256(json.dumps([[list(k),new[k]["source_text"],new[k]["reference"]] for k in keys],ensure_ascii=False,separators=(",",":")).encode("utf-8")).hexdigest(),"input_sha256":{n:hashlib.sha256(getattr(a,n).read_bytes()).hexdigest() for n in ("original","incoming","current")},"groups":summary,"incoming_new_candidates":sum(x["incoming_status"]!="0" and x["current_status"]=="0" for x in changes),"incoming_lost_candidates":sum(x["incoming_status"]=="0" and x["current_status"]!="0" for x in changes),"incoming_changed_candidates":sum(x["incoming_status"]=="0" and x["current_status"]=="0" for x in changes),"review_rows":len(reviews),"human_review":"PENDING"}
+report["recognition_changes"]={}
+for group,ks in sorted(groups.items()):
+ before=sum(int(inc[k]["recognized_tokens"]) for k in ks);after=sum(int(new[k]["recognized_tokens"]) for k in ks)
+ total_before=sum(int(inc[k]["lexical_tokens"]) for k in ks);total_after=sum(int(new[k]["lexical_tokens"]) for k in ks)
+ report["recognition_changes"][group]={"incoming_recognized_tokens":before,"current_recognized_tokens":after,
+  "incoming_lexical_tokens":total_before,"current_lexical_tokens":total_after,
+  "incoming_token_recognition":before/total_before if total_before else None,
+  "current_token_recognition":after/total_after if total_after else None,
+  "net_recognized_token_change":after-before,
+  "new_fully_recognized_sentences":sum(int(inc[k]["recognized_tokens"])<int(inc[k]["lexical_tokens"]) and int(new[k]["recognized_tokens"])==int(new[k]["lexical_tokens"]) for k in ks),
+  "lost_fully_recognized_sentences":sum(int(inc[k]["recognized_tokens"])==int(inc[k]["lexical_tokens"]) and int(new[k]["recognized_tokens"])<int(new[k]["lexical_tokens"]) for k in ks)}
 (a.out/"comparison.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 (a.out/"changed-outcomes.json").write_text(json.dumps(changes,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 for label in ("A","B"):
