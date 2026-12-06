@@ -1632,6 +1632,39 @@ if (a.pack/"discourse-clitics.tsv").exists():
   ("es","pt-BR","Yo compré la leche y ella la leyó.",None),
   ("pt-BR","es","Eu comprei o leite e ela o leu.",None),
  ])
+# Exercise the admitted bilingual role with separately compiled finite
+# and nominal cells, not a sentence copied from the evidence corpus.
+role_path=a.pack/"curated-object-extension-evidence.json"
+if role_path.exists():
+ records=json.loads(role_path.read_text(encoding="utf-8"))
+ cells=collections.defaultdict(set); analyses=collections.defaultdict(set)
+ for line in (a.pack/"forms.tsv").read_text(encoding="utf-8").splitlines():
+  l,i,p,person,n,g,tense,surface=line.split("\t")
+  cells[l,i,p,person,n,g,tense].add(surface)
+  analyses[l,p,surface].add((i,person,n,g,tense))
+ def role_cell(l,i,p,person,n,g,tense):
+  v=cells[l,i,p,person,n,g,tense]
+  if len(v)!=1:return None
+  surface=next(iter(v))
+  return surface if analyses[l,p,surface]=={(i,person,n,g,tense)} else None
+ def role_np(l,i):
+  nouns=[(g,s) for g in ("m","f") if (s:=role_cell(l,i,"noun","-","sg",g,"-"))]
+  if len(nouns)!=1:return None
+  g,s=nouns[0]
+  return (("el" if g=="m" else "la") if l=="es" else ("o" if g=="m" else "a"))+" "+s
+ checked=collections.Counter()
+ for e in records:
+  sl,src,ns,tgt,nt=e["row"];tl="pt-BR" if sl=="es" else "es"
+  if checked[sl]>=24:continue
+  sn,tn=role_np(sl,ns),role_np(tl,nt)
+  sv,tv=role_cell(sl,src,"vt","1","sg","-","past"),role_cell(tl,tgt,"vt","1","sg","-","past")
+  wrong=role_cell(sl,src,"vt","3","sg","-","past")
+  if not sn or not tn or not sv or not tv or not wrong or wrong==sv:continue
+  subject,dest=("Yo","Eu") if sl=="es" else ("Eu","Yo")
+  cases.extend([(sl,tl,subject+" "+sv+" "+sn+".",dest+" "+tv+" "+tn+"."),
+                (sl,tl,subject+" "+wrong+" "+sn+".",None)])
+  checked[sl]+=1
+ print("CURATED_OBJECT_EXTENSION_FIXTURES",len(records),dict(checked))
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]

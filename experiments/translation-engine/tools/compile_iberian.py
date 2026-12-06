@@ -4591,6 +4591,47 @@ def main():
  morph_stats["typed_joint_core_frames"]=dict(typed_counts)
  joint_counts.update(collections.Counter(row[0]+"/joint_slots" for row in joint_rows))
  morph_stats["joint_bilingual_core_frames"]=dict(joint_counts)
+ # Extend existing authored literal transitive frames with independently
+ # attested object identities. Do not introduce an unconstrained verb
+ # sense or relax source agreement. Both languages must attest the
+ # same lexical object and the directional noun must have a complete
+ # compatible sense cover. Limit new slots to the semantic domains of
+ # the authored object inventory, excluding animate objects.
+ literal_frames={"buy","sell","eat","drink","read","write","open","close","carry","repair","build","lose","bring","keep","paint","prepare","wash","clean","cut"}
+ curated_object_evidence=[]
+ for idx,row in enumerate(kept):
+  sl,src,tl,tgt,sp,tp,objects=row
+  if sp!=tp or sp!="vt" or src[3:] not in literal_frames or (sl,src) not in specs or (tl,tgt) not in specs:continue
+  verb,other=specs[sl,src][0],specs[tl,tgt][0]
+  initial=set(objects.split(","))
+  allowed_classes=set()
+  for name in initial:
+   nid=src[:3]+name
+   if (sl,nid) not in specs:continue
+   noun=specs[sl,nid][0]
+   cl=typed_noun_class(sl,noun)
+   if cl and cl not in {"person","animal","body"}:allowed_classes.add(cl)
+  if not allowed_classes:continue
+  accepted=set(initial)
+  for noun in sorted(ud_objects[sl][verb]):
+   edges=typed_noun_edges[sl,noun]
+   if len(edges)!=1:continue
+   ns,nt,_,translated,cl=next(iter(edges))
+   if ns[3:] in accepted or cl not in allowed_classes:continue
+   if translated not in ud_objects[tl][other]:continue
+   # Require complete semantic coverage even for a previously curated
+   # nominal: the new combination itself is not manually reviewed.
+   ss=supplemental_senses(sl,noun,"n");ts=supplemental_senses(tl,translated,"n")
+   if not ss or not ss<=ts:continue
+   if {noun_classes.get(x) for x in ss|ts}!={cl}:continue
+   left=sorted(ud_object_sources[sl,verb,noun]);right=sorted(ud_object_sources[tl,other,translated])
+   if not left or not right:continue
+   accepted.add(ns[3:])
+   curated_object_evidence.append({"row":[sl,src,ns,tgt,nt],"source_verb":verb,"target_verb":other,
+     "source_noun":noun,"target_noun":translated,"shared_synsets":sorted(ss),"semantic_class":cl,
+     "source_corpora":left,"target_corpora":right,"scope":"authored literal predicate with exact bilingual object evidence","quality":"UNREVIEWED"})
+  if accepted!=initial:kept[idx]=(sl,src,tl,tgt,sp,tp,",".join(sorted(accepted)))
+ morph_stats["curated_literal_object_extensions"]=dict(collections.Counter(x["row"][0] for x in curated_object_evidence))
  # Admit a semantic class only for a unique shared noun synset. A
  # missing class or conflicting transfer never permits an arbitrary object.
  class_rows=set()
@@ -4902,6 +4943,7 @@ def main():
  mood_rows=[(sl,src,tgt,"subj_present") for sl,src,tl,tgt,sp,tp,_ in kept if sp=="vcl" and src.split("_",1)[1] in sub_frames]
  write("complement-moods.tsv","".join("\t".join(r)+"\n" for r in sorted(mood_rows)))
  if a.direct_lexicon:write("dbnary-direct-evidence.json",json.dumps({"records":direct_evidence,"sources":direct_document["sources"],"stats":direct_document["stats"]},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("curated-object-extension-evidence.json",json.dumps(curated_object_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("ud-valency-evidence.json",json.dumps(ud_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("proper-person-evidence.json",json.dumps(proper_people,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("geographical-location-evidence.json",json.dumps(territory_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
