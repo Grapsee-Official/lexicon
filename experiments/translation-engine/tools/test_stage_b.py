@@ -1478,6 +1478,24 @@ if role_path.exists():
     left+=" "+article(sl,ss[0])+" "+ss[1];right+=" "+article(tl,ts[0])+" "+ts[1]
    cases.append((sl,tl,left+".",right+"."));counts[sl]=counts.get(sl,0)+1
   print("DIRECTIONAL_SPEAKER_ROLE_FIXTURES",len(speakers),counts)
+# Exercise feature-cell admission independently from frozen sentences.
+partial_path=a.pack/"partial-pure-valency-evidence.json"
+if partial_path.exists():
+ records=json.loads(partial_path.read_text(encoding="utf-8"))
+ by_lex={(r["source_language"],r["source_lemma"]):r for r in records}
+ fixture_count=0
+ for sl,tl,lemma,left,right,object_left,object_right in [
+  ("es","pt-BR","almorzar","Yo almorcé","Eu almocei","",""),
+  ("pt-BR","es","almoçar","Eu almocei","Yo almorcé","",""),
+  ("es","pt-BR","reabrir","Yo reabrí","Eu reabri"," la puerta"," a porta"),
+  ("pt-BR","es","reabrir","Eu reabri","Yo reabrí"," a porta"," la puerta"),
+ ]:
+  ev=by_lex.get((sl,lemma))
+  if not ev or ["1","sg","past",left.split()[-1],right.split()[-1]] not in ev["attested_shared_finite_cells"]:continue
+  cases.append((sl,tl,left+object_left+".",right+object_right+"."))
+  if object_left:cases.append((sl,tl,left+".",None))
+  fixture_count+=1
+ print("PARTIAL_PURE_VALENCY_FIXTURES",len(records),fixture_count)
 # Independent compositional matrix: same semantic roles in different
 # orders, with varying lexical cores and adversarial competing roles.
 if (a.pack/"event-adjunct-chart.tsv").exists():
