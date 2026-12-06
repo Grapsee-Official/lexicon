@@ -232,6 +232,15 @@ bool spanish_or_before_o(std::string_view word){
 bool prenominal_modifier(const std::string& id){return id.rfind("ordinal_",0)==0||id=="pre_great"||id=="pre_same";}
 bool degree(const std::string& id){return id=="degree_very"||id=="degree_too"||id=="degree_little";}
 bool indefinite_pronoun(const std::string& id){return id=="indef_someone"||id=="indef_nobody"||id=="indef_something"||id=="indef_nothing"||id=="indef_everything";}
+bool named_language(const std::string& id){return concept(id).rfind("language_name_",0)==0;}
+bool has_named_language(const NounPhrase& np){
+ return named_language(np.noun)||(np.possessor&&has_named_language(*np.possessor))||(np.coordinate&&has_named_language(*np.coordinate));
+}
+bool plain_named_language(const NounPhrase& np){
+ return named_language(np.noun)&&(np.determiner.empty()||np.determiner=="def")&&np.source_features.number==Number::Singular&&
+  np.source_features.gender==Gender::Masculine&&!np.possessor&&!np.coordinate&&np.adjective.empty()&&
+  np.pronoun_possessor.empty()&&np.prenominal_modifier.empty()&&np.lexical_prenominal.empty()&&np.quantity_bound.empty();
+}
 bool deictic_pronoun(const std::string& id){return id=="deictic_proximal"||id=="deictic_medial"||id=="deictic_distal";}
 bool demonstrative_determiner(const std::string& id){return id=="proximal"||id=="medial"||id=="distal";}
 std::string demonstrative_fusion(const std::string& prep){
@@ -300,7 +309,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
- bool event_adjunct_chart_support=false, predicate_coordination_support=false, discourse_clitic_support=false, demonstrative_composition_support=false;
+ bool event_adjunct_chart_support=false, predicate_coordination_support=false, discourse_clitic_support=false, demonstrative_composition_support=false, language_domain_support=false;
  bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false, spatial_relation_support=false, written_large_cardinal_support=false, composed_passive_support=false, threshold_quantity_support=false, multiword_linkage_support=false, postposed_subject_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
@@ -655,6 +664,13 @@ struct Engine::Impl {
     });
     if(count!=1)throw std::runtime_error("incomplete_passive_agent_contract");
     passive_agent_support=true;
+   }
+   if(std::filesystem::exists(root/"language-domain.tsv")){
+    std::size_t count=0;read_rows(root/"language-domain.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="typed_named_language_objects"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_language_domain_contract");
+    });
+    if(count!=1)throw std::runtime_error("incomplete_language_domain_contract");
+    language_domain_support=true;
    }
    if(std::filesystem::exists(root/"demonstrative-composition.tsv")){
     std::size_t count=0;read_rows(root/"demonstrative-composition.tsv",[&](const auto& r){
@@ -1159,7 +1175,7 @@ struct Engine::Impl {
    if((d.first=="many"||d.first=="few"||d.first=="several"||d.first=="some"||d.first=="all_def")&&f.number!=Number::Plural){reject("quantifier_number");continue;}
    if((d.first=="each"||d.first=="every"||d.first=="negative_indef")&&f.number!=Number::Singular){reject("quantifier_number");continue;}
    if((d.first=="quantity_more"||d.first=="quantity_less")&&f.number==Number::Singular&&!mass.count(concept(n.form->sense))){reject("quantity_requires_mass_or_plural");continue;}
-   if(d.first.empty()&&f.number==Number::Singular&&!mass.count(concept(n.form->sense))){reject("unsupported_bare_singular");continue;}
+   if(d.first.empty()&&f.number==Number::Singular&&!mass.count(concept(n.form->sense))&&!(language_domain_support&&named_language(n.form->sense))){reject("unsupported_bare_singular");continue;}
    if(!mapping(l,n.form->sense)){reject("missing_directional_noun");continue;}
    NounPhrase np{n.form->sense,d.first,"",f};
    if(d.first=="cardinal"){
@@ -1778,6 +1794,24 @@ struct Engine::Impl {
     // Do not interpret invariant demonstratives as personal pronouns.
     // Their referent stays unresolved, so admit only explicitly licensed
     // nonhuman/propositional predicate slots with no referent inference.
+    if((x.nominal_subject&&has_named_language(x.subject_np))||
+       (x.has_nominal_complement&&has_named_language(x.nominal_complement))||
+       (x.has_location&&has_named_language(x.location))||
+       (!x.path_role.empty()&&has_named_language(x.path_place))||
+       (x.temporal_interval&&has_named_language(*x.temporal_interval))||
+       (x.recipient&&has_named_language(*x.recipient))||
+       (x.passive_agent&&has_named_language(*x.passive_agent))){
+      reject("named_language_requires_language_object");return;
+    }
+    if(x.has_object&&has_named_language(x.object)){
+     auto frame=mapping(l,x.predicate);
+     static const std::set<std::string> roles={"speak_language","learn","study_obj"};
+     if(!language_domain_support||pos!=Pos::VerbTransitive||!roles.count(concept(x.predicate))||!frame||
+        !plain_named_language(x.object)||!allows_object(l,x.predicate,*frame,x.object.noun)||x.personal_object||
+        x.passive||x.existential||x.experiencer_construction||!x.clitic.empty()||x.object_relative_clause){
+      reject("named_language_object_unresolved");return;
+     }
+    }
     if(deictic_pronoun(x.subject)){
      static const std::set<std::string> attributes={"important","necessary","possible","impossible","easy","difficult","interesting","different","expensive","cheap","large","small","beautiful","long","short"};
      if(!demonstrative_composition_support||pos!=Pos::VerbCopular||concept(x.predicate)!="be_identity"||

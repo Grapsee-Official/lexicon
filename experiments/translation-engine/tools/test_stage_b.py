@@ -1725,7 +1725,7 @@ if (a.pack/"demonstrative-composition.tsv").exists():
  pairs=[
   ("Yo vivo en esta ciudad.","Eu vivo nesta cidade."),
   ("Ella trabaja en ese hospital.","Ela trabalha nesse hospital."),
-  ("Nosotros vivimos en aquellas ciudades.","Nós vivemos naquelas cidades."),
+  ("Nosotros viviremos en aquellas ciudades.","Nós viveremos naquelas cidades."),
   ("Ella está en aquel hotel.","Ela está naquele hotel."),
   ("Ella llegó a aquella escuela.","Ela chegou àquela escola."),
   ("Ella salió de ese hospital.","Ela saiu desse hospital."),
@@ -1737,6 +1737,10 @@ if (a.pack/"demonstrative-composition.tsv").exists():
  ]
  for es,pt in pairs:cases.extend([("es","pt-BR",es,pt),("pt-BR","es",pt,es)])
  cases.extend([
+  # First-person plural present/past is syncretic in both languages.
+  # Preserve the ambiguity instead of choosing a tense to pass.
+  ("es","pt-BR","Nosotros vivimos en aquellas ciudades.",None),
+  ("pt-BR","es","Nós vivemos naquelas cidades.",None),
   ("pt-BR","es","Eu vivo nesta hospital.",None),
   ("pt-BR","es","Ela trabalha em esse hospital.",None),
   ("pt-BR","es","Ela saiu de esse hospital.",None),
@@ -1747,6 +1751,21 @@ if (a.pack/"demonstrative-composition.tsv").exists():
   ("pt-BR","es","Aquilo dorme.",None),
   ("es","pt-BR","Ella visitó a eso.",None),
  ])
+if (a.pack/"language-domain-evidence.json").exists():
+ domain=json.loads((a.pack/"language-domain-evidence.json").read_text(encoding="utf-8"))
+ for record in domain["names"][:12]:
+  es=record["labels"]["es"];pt=record["labels"]["pt-BR"]
+  for role,ev,pv in (("speak_language","hablo","falo"),("learn","aprendo","aprendo"),("study_obj","estudio","estudo")):
+   if role not in domain["roles"]:continue
+   cases.extend([("es","pt-BR","Yo "+ev+" "+es+".","Eu "+pv+" "+pt+"."),
+                 ("pt-BR","es","Eu "+pv+" "+pt+".","Yo "+ev+" "+es+".")])
+  # Inanimate language identity cannot be promoted to a sleeping agent
+  # or physically consumed object, nor can a verb take wrong agreement.
+  cases.extend([("es","pt-BR","El "+es+" duerme.",None),
+                ("pt-BR","es","O "+pt+" dorme.",None),
+                ("es","pt-BR","Yo como "+es+".",None),
+                ("pt-BR","es","Eu como "+pt+".",None)])
+ print("TYPED_LANGUAGE_DOMAIN_FIXTURES",len(domain["names"]),domain["roles"])
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]

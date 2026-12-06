@@ -295,12 +295,22 @@ jobs:
           echo "e6de917355a4d9a7a0af286a8a4dbe08ebe9bdfc347440df0785df21ae72c87e  incoming/stage-b/native-results.csv" | sha256sum -c -
           (cd incoming/pack && sha256sum -c SHA256SUMS)
       - name: Extract explicit numbered-gloss and all-entry directional sense coverage
+        id: expanded_lexical_extraction
+        continue-on-error: true
         run: |
           set -euo pipefail
           python3 -m pip install --disable-pip-version-check rdflib==7.1.4 pyparsing==3.2.3
           python3 experiments/translation-engine/tools/dbnary_direct.py --download --cache "$RUNNER_TEMP/dbnary" --baseline incoming/direct-lexicon.json --out evidence/direct-lexicon.json | tee evidence/extraction.log
           python3 experiments/translation-engine/tools/dbnary_direct.py --cache "$RUNNER_TEMP/dbnary" --baseline incoming/direct-lexicon.json --out "$RUNNER_TEMP/repeat-direct.json"
           cmp evidence/direct-lexicon.json "$RUNNER_TEMP/repeat-direct.json"
+          echo expanded-reproduced > evidence/extraction-status.txt
+      - name: Preserve pinned input for independent runtime validation if expansion fails
+        if: steps.expanded_lexical_extraction.outcome == 'failure'
+        run: |
+          set -euo pipefail
+          cp incoming/direct-lexicon.json evidence/direct-lexicon.json
+          echo "6a680e2ff73115380ae0c692e025e47fad17c8f2f8da43230723b6513f75c51d  evidence/direct-lexicon.json" | sha256sum -c -
+          echo pinned-incoming-only-expansion-failed > evidence/extraction-status.txt
       - name: Compile reproducible direct-bilingual research pack
         run: |
           set -euo pipefail
@@ -321,6 +331,9 @@ jobs:
           python3 experiments/translation-engine/tools/diagnose_flores.py --results evidence/stage-b/native-results.csv --pack evidence/pack --cache "$RUNNER_TEMP/linguistic-source" --commit "$GITHUB_SHA" --out evidence/flores
           python3 experiments/translation-engine/tools/evaluate_generalisation.py --cli build-pilot/lexora_translate --pack evidence/pack --cache "$RUNNER_TEMP/heldout" --out evidence/generalisation
           exit "$dev_status"
+      - name: Require successful expanded lexical extraction
+        if: always()
+        run: test "${{ steps.expanded_lexical_extraction.outcome }}" = success
       - uses: actions/upload-artifact@v4
         if: always()
         with:

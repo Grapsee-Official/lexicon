@@ -981,6 +981,42 @@ def singular_imperatives(path,lang):
    if surface.isalpha():forms[norm(lemma).casefold()][person].add(norm(surface).casefold())
  return forms
 
+def language_names(path):
+ """Single-word CLDR language labels, not nationality adjectives.
+ Language codes supply the cross-locale identity; no fuzzy pairing."""
+ labels={}
+ for entry in ElementTree.parse(path).findall("./localeDisplayNames/languages/language"):
+  code=entry.get("type","");name=norm(entry.text or "")
+  if entry.get("alt") or len(code) not in (2,3) or not code.isascii() or not code.islower() or not code.isalpha():continue
+  if name.isalpha() and name==name.casefold():labels[code]=name
+ counts=collections.Counter(labels.values())
+ return {code:name for code,name in labels.items() if counts[name]==1}
+
+def language_object_evidence(lines,lang,labels):
+ """Attested object of a language-selecting verb with no ambiguous
+ personal a, modifiers or non-language semantic head."""
+ verbs={"hablar":"speak_language","aprender":"learn","estudiar":"study_obj"} if lang=="es" else {"falar":"speak_language","aprender":"learn","estudar":"study_obj"}
+ observed=set();nodes={}
+ def collect():
+  children=collections.defaultdict(list)
+  for row in nodes.values():
+   if row[6].isdigit():children[int(row[6])].append(row)
+  for i,n in nodes.items():
+   label=norm(n[1]).casefold()
+   if label not in labels or norm(n[2]).casefold()!=label or n[7]!="obj" or n[3]!="NOUN" or not n[6].isdigit():continue
+   feats=set(n[5].split("|"))
+   if not {"Gender=Masc","Number=Sing"}<=feats:continue
+   v=nodes.get(int(n[6]))
+   if not v or v[3]!="VERB" or norm(v[2]).casefold() not in verbs:continue
+   if any(d[7]!="det" or d[3]!="DET" or norm(d[1]).casefold()!=("el" if lang=="es" else "o") for d in children[i]):continue
+   observed.add((label,verbs[norm(v[2]).casefold()]))
+ for line in lines:
+  if not line.strip():collect();nodes={};continue
+  if line.startswith("#"):continue
+  row=line.rstrip("\r\n").split("\t")
+  if len(row)==10 and row[0].isdigit():nodes[int(row[0])]=row
+ collect();return observed
+
 def territory_names(path):
  labels={}
  for entry in ElementTree.parse(path).findall("./localeDisplayNames/territories/territory"):
@@ -4951,6 +4987,46 @@ def main():
    "scope":"complete pure human valency; first person indicative; no conflicting attested morphology; UNREVIEWED"})
   first_person_counts[sl+"/admitted"]+=1
  morph_stats["certified_automatic_first_person"]=dict(first_person_counts)
+ # Named languages are a typed lexical domain. CLDR supplies exact
+ # language-code equivalence. Both training corpora must independently
+ # attest the noun in a language-object role with masculine agreement.
+ # Never infer a noun sense from an adjective alone.
+ language_labels={l:language_names(a.cache/key) for l,key in (("es","cldr-es"),("pt-BR","cldr-pt"))}
+ language_witnesses=collections.defaultdict(set)
+ for l,key in (("es","ud-es-train"),("es","ud-es-ancora-train"),("pt-BR","ud-pt-train"),("pt-BR","ud-pt-porttinari-train")):
+  with (a.cache/key).open(encoding="utf-8") as source:
+   for label,role in language_object_evidence(source,l,set(language_labels[l].values())):language_witnesses[l,label,role].add(key)
+ # Evidence is a product of language identity and typed grammatical
+ # role, not corpus sentence templates. All admitted language names
+ # have the same explicit object category, so a separately witnessed
+ # language-selecting role may compose with any admitted name.
+ language_records=[];roles=("speak_language","learn","study_obj")
+ available_names={(r[0],r[-1].casefold()) for r in formset if r[2]=="noun"}
+ for code in sorted(language_labels["es"].keys()&language_labels["pt-BR"].keys()):
+  labels={l:language_labels[l][code] for l in language_labels}
+  if any((l,label) in available_names for l,label in labels.items()):continue
+  witnesses={l:{role:sorted(language_witnesses[l,label,role]) for role in roles if language_witnesses[l,label,role]} for l,label in labels.items()}
+  if not all(witnesses.values()):continue
+  ident="language_name_"+code
+  add("es","es_"+ident,"noun","-","sg","m","-",labels["es"],"CLDR_language_code_and_UD_language_object")
+  add("pt-BR","pt_"+ident,"noun","-","sg","m","-",labels["pt-BR"],"CLDR_language_code_and_UD_language_object")
+  kept.extend([("es","es_"+ident,"pt-BR","pt_"+ident,"noun","noun","-"),("pt-BR","pt_"+ident,"es","es_"+ident,"noun","noun","-")])
+  language_records.append({"id":ident,"language_code":code,"labels":labels,"role_witnesses":witnesses,"quality":"UNREVIEWED"})
+ admitted_roles={role for role in roles if all(any(e["role_witnesses"][l].get(role) for e in language_records) for l in ("es","pt-BR"))}
+ language_objects={e["id"] for e in language_records}
+ if language_objects:
+  for i,row in enumerate(kept):
+   sl,src,tl,tgt,sp,tp,objects=row
+   if sp==tp=="vt" and src[3:] in admitted_roles:
+    kept[i]=(*row[:6],",".join(sorted(language_objects|({x for x in objects.split(",") if x!="-"}))))
+  if "speak_language" in admitted_roles:
+   for sl,tl,prefix,dest in (("es","pt-BR","es_","pt_"),("pt-BR","es","pt_","es_")):
+    assert any(row[:6]==(sl,prefix+"speak",tl,dest+"speak","vi","vi") for row in kept)
+    for row in sorted(formset):
+     if row[0:3]!=(sl,prefix+"speak","vi"):continue
+     add(sl,prefix+"speak_language","vt",*row[3:],"attested_speak_paradigm_language_valency")
+    kept.append((sl,prefix+"speak_language",tl,dest+"speak_language","vt","vt",",".join(sorted(language_objects))))
+ morph_stats["typed_language_domain"]={"names":len(language_records),"roles":sorted(admitted_roles)}
  # Verify every mapping again after expansion, uniqueness and shape.
  seen_maps=set();available={(r[0],r[1],r[2]) for r in formset}
  for sl,src,tl,tgt,sp,tp,objects in kept:
@@ -4977,6 +5053,8 @@ def main():
  write("exact-numeric.tsv","exact_locale_decimal_and_grouped_integer\t1\n")
  write("indefinite-pronouns.tsv","typed_indefinite_quantification\t1\n")
  write("demonstrative-composition.tsv","typed_deictic_reference_and_fused_prepositions\t1\n")
+ write("language-domain.tsv","typed_named_language_objects\t1\n")
+ write("language-domain-evidence.json",json.dumps({"names":language_records,"roles":sorted(admitted_roles)},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("demonstrative-composition-evidence.json",json.dumps({"method":"original closed-class grammar, no imported sentence examples or learned parameters","sources":[{"title":"RAE Nueva gramática de la lengua española (2009)","url":"https://www.rae.es/sites/default/files/Sala_prensa_Dosier_Gramatica_2009.pdf","scope":"neuter demonstratives"},{"title":"FUNAG Manual de Revisão","url":"https://funag.gov.br/manual/index.php?title=Pronomes_demonstrativos","scope":"Portuguese demonstrative reference"},{"title":"Acordo Ortográfico, Decreto 6.583/2008","url":"https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2008/decreto/d6583.htm","scope":"Base XVIII de/em contractions"},{"title":"Centro Paula Souza, Crase","url":"https://etecibitinga.cps.sp.gov.br/crase/","scope":"a + aquele/aquela"}],"policy":"preserve written deictic distinctions, no inferred antecedents, no corpus examples reproduced"},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("clause-composition.tsv","explicit_temporal_conditional_nested\t1\n")
  write("clause-chart.tsv","bounded_complete_scope_chart\t1\n")
