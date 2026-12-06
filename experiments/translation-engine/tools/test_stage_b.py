@@ -1719,6 +1719,34 @@ if role_path.exists():
                 (sl,tl,subject+" "+wrong+" "+sn+".",None)])
   checked[sl]+=1
  print("CURATED_OBJECT_EXTENSION_FIXTURES",len(records),dict(checked))
+if (a.pack/"demonstrative-composition.tsv").exists():
+ # Independent compositional cases: gender-changing nouns, number,
+ # semantic distance, direct objects, predication and agreement.
+ pairs=[
+  ("Yo vivo en esta ciudad.","Eu vivo nesta cidade."),
+  ("Ella trabaja en ese hospital.","Ela trabalha nesse hospital."),
+  ("Nosotros vivimos en aquellas ciudades.","Nós vivemos naquelas cidades."),
+  ("Ella está en aquel hotel.","Ela está naquele hotel."),
+  ("Ella llegó a aquella escuela.","Ela chegou àquela escola."),
+  ("Ella salió de ese hospital.","Ela saiu desse hospital."),
+  ("Esto es importante.","Isto é importante."),
+  ("Eso no es difícil.","Isso não é difícil."),
+  ("Aquello es pequeño.","Aquilo é pequeno."),
+  ("Yo vi eso.","Eu vi isso."),
+  ("Ella no leyó esto.","Ela não leu isto."),
+ ]
+ for es,pt in pairs:cases.extend([("es","pt-BR",es,pt),("pt-BR","es",pt,es)])
+ cases.extend([
+  ("pt-BR","es","Eu vivo nesta hospital.",None),
+  ("pt-BR","es","Ela trabalha em esse hospital.",None),
+  ("pt-BR","es","Ela saiu de esse hospital.",None),
+  ("pt-BR","es","Ela chegou àquele escola.",None),
+  ("es","pt-BR","Esto son importantes.",None),
+  ("pt-BR","es","Isso é pequena.",None),
+  ("es","pt-BR","Esto duerme.",None),
+  ("pt-BR","es","Aquilo dorme.",None),
+  ("es","pt-BR","Ella visitó a eso.",None),
+ ])
 outputs={}
 for sl,tl in sorted({(sl,tl) for sl,tl,_,_ in cases}):
  inputs=[src for source,target,src,_ in cases if (source,target)==(sl,tl)]

@@ -232,6 +232,27 @@ bool spanish_or_before_o(std::string_view word){
 bool prenominal_modifier(const std::string& id){return id.rfind("ordinal_",0)==0||id=="pre_great"||id=="pre_same";}
 bool degree(const std::string& id){return id=="degree_very"||id=="degree_too"||id=="degree_little";}
 bool indefinite_pronoun(const std::string& id){return id=="indef_someone"||id=="indef_nobody"||id=="indef_something"||id=="indef_nothing"||id=="indef_everything";}
+bool deictic_pronoun(const std::string& id){return id=="deictic_proximal"||id=="deictic_medial"||id=="deictic_distal";}
+bool demonstrative_determiner(const std::string& id){return id=="proximal"||id=="medial"||id=="distal";}
+std::string demonstrative_fusion(const std::string& prep){
+ for(const auto* base:{"de","in","to"})for(const auto* det:{"proximal","medial","distal"}){
+  if(std::string(base)=="to"&&std::string(det)!="distal")continue;
+  const auto prefix=std::string(base)+"_"+det+"_";
+  if(prep.rfind(prefix,0)!=0)continue;
+  const auto suffix=prep.substr(prefix.size());
+  if(suffix=="m"||suffix=="f"||suffix=="mp"||suffix=="fp")return det;
+ }
+ return "";
+}
+bool requires_demonstrative_fusion(const std::string& prep,const std::string& det){
+ return demonstrative_determiner(det)&&(prep=="de"||prep=="in"||(prep=="to"&&det=="distal"));
+}
+bool fused_demo_for(const std::string& key,const std::string& prep){
+ return key.rfind(prep+"_",0)==0&&!demonstrative_fusion(key).empty();
+}
+std::string agreement_suffix(const Features& f){
+ return f.number==Number::Plural?(f.gender==Gender::Feminine?"_fp":"_mp"):(f.gender==Gender::Feminine?"_f":"_m");
+}
 bool negative_pronoun(const std::string& id){return id=="indef_nobody"||id=="indef_nothing";}
 bool person_pronoun(const std::string& id){return id=="indef_someone"||id=="indef_nobody";}
 bool frequency(const std::string& id){
@@ -279,7 +300,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> common_gender_nouns, qualified_human_roles;
  std::map<std::pair<Language,std::string>,std::set<std::string>> argument_classes;
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
- bool event_adjunct_chart_support=false, predicate_coordination_support=false, discourse_clitic_support=false;
+ bool event_adjunct_chart_support=false, predicate_coordination_support=false, discourse_clitic_support=false, demonstrative_composition_support=false;
  bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false, spatial_relation_support=false, written_large_cardinal_support=false, composed_passive_support=false, threshold_quantity_support=false, multiword_linkage_support=false, postposed_subject_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
@@ -634,6 +655,13 @@ struct Engine::Impl {
     });
     if(count!=1)throw std::runtime_error("incomplete_passive_agent_contract");
     passive_agent_support=true;
+   }
+   if(std::filesystem::exists(root/"demonstrative-composition.tsv")){
+    std::size_t count=0;read_rows(root/"demonstrative-composition.tsv",[&](const auto& r){
+     if(r.size()!=2||r[0]!="typed_deictic_reference_and_fused_prepositions"||r[1]!="1"||++count!=1)throw std::runtime_error("invalid_demonstrative_composition_contract");
+    });
+    if(count!=1)throw std::runtime_error("incomplete_demonstrative_composition_contract");
+    demonstrative_composition_support=true;
    }
    if(std::filesystem::exists(root/"indefinite-pronouns.tsv")){
     std::size_t count=0;read_rows(root/"indefinite-pronouns.tsv",[&](const auto& r){
@@ -1350,6 +1378,12 @@ struct Engine::Impl {
   return out;
  }
  std::vector<NPMatch> path_nominal(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,const std::string& prep,std::map<std::string,std::size_t>* diagnostics) const{
+  if(demonstrative_composition_support&&l==Language::BrazilianPortuguese&&!demonstrative_fusion(prep).empty()){
+   auto result=contracted_nominal(l,ts,i,end,budget,prep);
+   result.erase(std::remove_if(result.begin(),result.end(),[&](const auto& n){
+    return !path_place_allowed(n.np.noun)||n.np.possessor||n.np.coordinate;
+   }),result.end());return result;
+  }
   auto out=geographical_nominal(l,ts,i,end,budget,prep);
   bool fused=prep=="to_m"||prep=="to_f"||prep=="to_mp"||prep=="to_fp"||prep=="de_m"||prep=="de_f"||prep=="de_mp"||prep=="de_fp"||prep=="in_m"||prep=="in_f"||prep=="in_mp"||prep=="in_fp";
   if(fused){
@@ -1368,6 +1402,7 @@ struct Engine::Impl {
    for(auto np:nominal(l,ts,i,end,budget,false,diagnostics)){
     if(!path_place_allowed(np.np.noun))continue;
     auto f=np.np.source_features;
+    if(demonstrative_composition_support&&l==Language::BrazilianPortuguese&&requires_demonstrative_fusion(prep,np.np.determiner))continue;
     if(np.np.determiner=="def"&&((l==Language::BrazilianPortuguese&&prep!="destination")||(l==Language::Spanish&&prep!="in"&&f.gender==Gender::Masculine&&f.number==Number::Singular)))continue;
     out.push_back(np);
    }
@@ -1430,15 +1465,19 @@ struct Engine::Impl {
  }
  std::vector<NPMatch> contracted_nominal(Language l,const std::vector<Token>& ts,std::size_t start,
                                          std::size_t end,std::size_t& budget,const std::string& prep,unsigned de_depth=2) const{
-  auto suffix=prep.substr(prep.find('_')+1);
+  auto demo=demonstrative_fusion(prep);
+  if(!demo.empty()&&(!demonstrative_composition_support||l!=Language::BrazilianPortuguese))return {};
+  auto suffix=prep.substr(prep.rfind('_')+1);
+  if(suffix!="m"&&suffix!="f"&&suffix!="mp"&&suffix!="fp")return {};
   auto number=suffix=="mp"||suffix=="fp"?Number::Plural:Number::Singular;
   auto gender=suffix=="f"||suffix=="fp"?Gender::Feminine:Gender::Masculine;
+  auto det=demo.empty()?"def":demo;
   Features required;required.gender=gender;required.number=number;
-  auto matches=prenominal(l,ts,start,end,budget,"def",required);
+  auto matches=prenominal(l,ts,start,end,budget,det,required);
   for(auto nm:analyze(l,ts,start,end,Pos::Noun,budget)){
    auto f=nm.form->features;
    if(f.number!=number||f.gender!=gender||!mapping(l,nm.form->sense))continue;
-   NounPhrase np{nm.form->sense,"def","",f};
+   NounPhrase np{nm.form->sense,det,"",f};
    matches.push_back({np,nm.end});
    for(auto a:analyze(l,ts,nm.end,end,Pos::Adjective,budget))
     if(mapping(l,a.form->sense)&&agrees(a.form->features.gender,f.gender)&&agrees(a.form->features.number,f.number)){
@@ -1472,13 +1511,14 @@ struct Engine::Impl {
   std::vector<SpatialMatch> out;if(!spatial_relation_support)return out;
   auto grounds=[&](std::size_t a,const std::string& prep){
    std::vector<NPMatch> result;
-   bool fused=prep=="de_m"||prep=="de_f"||prep=="de_mp"||prep=="de_fp";
+   bool fused=prep=="de_m"||prep=="de_f"||prep=="de_mp"||prep=="de_fp"||(demonstrative_composition_support&&l==Language::BrazilianPortuguese&&fused_demo_for(prep,"de"));
    if(fused)result=contracted_nominal(l,ts,a,end,budget,prep);
    else{
     result=nominal(l,ts,a,end,budget,false,diagnostics,false);
     if(prep=="de")result.erase(std::remove_if(result.begin(),result.end(),[&](const NPMatch& n){
-     return n.np.determiner=="def"&&(l==Language::BrazilianPortuguese||
-       (n.np.source_features.gender==Gender::Masculine&&n.np.source_features.number==Number::Singular));
+     return (n.np.determiner=="def"&&(l==Language::BrazilianPortuguese||
+       (n.np.source_features.gender==Gender::Masculine&&n.np.source_features.number==Number::Singular)))||
+       (demonstrative_composition_support&&l==Language::BrazilianPortuguese&&requires_demonstrative_fusion(prep,n.np.determiner));
     }),result.end());
    }
    if(prep=="de"||fused||prep.empty()){
@@ -1509,7 +1549,7 @@ struct Engine::Impl {
             key=="spatial_below"||key=="spatial_above"||key=="spatial_behind"||key=="spatial_front"){
     for(auto pr:analyze(l,ts,m.end,end,Pos::Preposition,budget)){
      auto k=pr.form->sense;
-     if(k!="de"&&k!="de_m"&&!(l==Language::BrazilianPortuguese&&(k=="de_f"||k=="de_mp"||k=="de_fp")))continue;
+     if(k!="de"&&k!="de_m"&&!(l==Language::BrazilianPortuguese&&(k=="de_f"||k=="de_mp"||k=="de_fp"||(demonstrative_composition_support&&fused_demo_for(k,"de")))))continue;
      for(auto n:grounds(pr.end,k))out.push_back({key,n.np,std::nullopt,n.end});
     }
    }
@@ -1608,7 +1648,7 @@ struct Engine::Impl {
    static const std::set<std::string> time_units={"year","month","week","day","hour","minute","winter","summer","spring","autumn"};
    for(auto pr:analyze(l,ts,i,end,Pos::Preposition,budget)){
     auto k=pr.form->sense;
-    if(place_allowed&&(k=="in"||(l==Language::BrazilianPortuguese&&(k=="in_m"||k=="in_f"||k=="in_mp"||k=="in_fp")))){
+    if(place_allowed&&(k=="in"||(l==Language::BrazilianPortuguese&&(k=="in_m"||k=="in_f"||k=="in_mp"||k=="in_fp"||(demonstrative_composition_support&&fused_demo_for(k,"in")))))){
      for(auto np:path_nominal(l,ts,pr.end,end,budget,k,diagnostics)){
       if(np.np.coordinate||np.np.possessor||has_scoped_noun(l,np.np))continue;
       add("place","in",np.np,np.end);
@@ -1735,6 +1775,27 @@ struct Engine::Impl {
     // preverbal negative subject licenses a negative object without
     // verbal no/não. Otherwise a postverbal negative indefinite requires
     // an overt verbal negator. Do not erase any of these operators.
+    // Do not interpret invariant demonstratives as personal pronouns.
+    // Their referent stays unresolved, so admit only explicitly licensed
+    // nonhuman/propositional predicate slots with no referent inference.
+    if(deictic_pronoun(x.subject)){
+     static const std::set<std::string> attributes={"important","necessary","possible","impossible","easy","difficult","interesting","different","expensive","cheap","large","small","beautiful","long","short"};
+     if(!demonstrative_composition_support||pos!=Pos::VerbCopular||concept(x.predicate)!="be_identity"||
+        x.subject_features.number!=Number::Singular||!attributes.count(concept(x.complement_adjective))||
+        x.has_nominal_complement||x.has_location||x.has_object||x.passive||x.shared_subject||
+        !x.modality.empty()||!x.additional_adjectives.empty()||!x.clitic.empty()){
+      reject("deictic_reference_scope_unresolved");return;
+     }
+    }
+    if(x.has_object&&deictic_pronoun(x.object.noun)){
+     static const std::set<std::string> predicates={"see","hear","find","read","write","learn"};
+     if(!demonstrative_composition_support||pos!=Pos::VerbTransitive||!predicates.count(concept(x.predicate))||
+        x.personal_object||x.shared_subject||x.passive||x.experiencer_construction||
+        !x.modality.empty()||!x.clitic.empty()||x.recipient||x.object.coordinate||
+        x.object.possessor||x.object_relative_clause){
+      reject("deictic_object_scope_unresolved");return;
+     }
+    }
     bool is=indefinite_pronoun(x.subject),io=x.has_object&&indefinite_pronoun(x.object.noun);
     if(is||io){
      // An indefinite pronoun denotes a quantified argument, not an
@@ -1853,7 +1914,7 @@ struct Engine::Impl {
         !c.object.possessor&&!c.object.coordinate&&!path_place_allowed(c.object.noun)))){
      for(auto pr:analyze(l,ts,stop,end,Pos::Preposition,budget)){
       auto k=pr.form->sense;
-      if(k!="in"&&!(l==Language::BrazilianPortuguese&&(k=="in_m"||k=="in_f"||k=="in_mp"||k=="in_fp")))continue;
+      if(k!="in"&&!(l==Language::BrazilianPortuguese&&(k=="in_m"||k=="in_f"||k=="in_mp"||k=="in_fp"||(demonstrative_composition_support&&fused_demo_for(k,"in")))))continue;
       for(auto np:path_nominal(l,ts,pr.end,end,budget,k,diagnostics)){
        if(np.end!=end||np.np.coordinate||np.np.possessor)continue;
        auto loc=c;loc.has_location=true;loc.location=np.np;store(std::move(loc));
@@ -1907,11 +1968,11 @@ struct Engine::Impl {
   if(fronted_location_support&&!question&&!inherited&&!complement_head&&required_mood==Tense::None){
    for(auto pr:analyze(l,ts,begin,end,Pos::Preposition,budget)){
     const auto& key=pr.form->sense;
-    if(key!="in"&&key!="in_m"&&key!="in_f"&&key!="in_mp"&&key!="in_fp")continue;
+    if(key!="in"&&key!="in_m"&&key!="in_f"&&key!="in_mp"&&key!="in_fp"&&!(demonstrative_composition_support&&l==Language::BrazilianPortuguese&&fused_demo_for(key,"in")))continue;
     for(auto place:path_nominal(l,ts,pr.end,end,budget,key,diagnostics)){
      const auto& det=place.np.determiner;
      if(place.end>=end||ts[place.end].surface!=","||place.np.possessor||
-        (!det.empty()&&det!="def"&&det!="indef"))continue;
+        (!det.empty()&&det!="def"&&det!="indef"&&!(demonstrative_composition_support&&demonstrative_determiner(det))))continue;
      starts.push_back({"",place.end+1,std::move(place.np)});
     }
    }
@@ -2005,8 +2066,8 @@ struct Engine::Impl {
       if(path_support&&(verb=="arrive"||verb=="leave"||verb=="return")){
        for(auto pr:analyze(l,ts,np.end,end,Pos::Preposition,budget)){
         auto k=pr.form->sense;
-        bool dest=k=="to"||k=="to_m"||(l==Language::BrazilianPortuguese&&(k=="to_f"||k=="to_mp"||k=="to_fp"||k=="destination"));
-        bool origin=k=="de"||k=="de_m"||(l==Language::BrazilianPortuguese&&(k=="de_f"||k=="de_mp"||k=="de_fp"));
+        bool dest=k=="to"||k=="to_m"||(l==Language::BrazilianPortuguese&&(k=="to_f"||k=="to_mp"||k=="to_fp"||k=="destination"||(demonstrative_composition_support&&fused_demo_for(k,"to"))));
+        bool origin=k=="de"||k=="de_m"||(l==Language::BrazilianPortuguese&&(k=="de_f"||k=="de_mp"||k=="de_fp"||(demonstrative_composition_support&&fused_demo_for(k,"de"))));
         if((dest&&(verb=="leave"||(verb=="arrive"&&k=="destination")))||(!dest&&!origin))continue;
         for(auto place:path_nominal(l,ts,pr.end,end,budget,k,diagnostics)){
          auto path=c;path.path_role=dest?"destination":"origin";path.path_place=place.np;
@@ -2237,8 +2298,8 @@ struct Engine::Impl {
          const std::set<std::string> origin_verbs={"leave","return","arrive"};
          for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget)){
           auto k=pr.form->sense;
-          bool destination=(k=="to"||k=="to_m"||(l==Language::BrazilianPortuguese&&(k=="to_f"||k=="to_mp"||k=="to_fp"||k=="destination")));
-          bool origin=(k=="de"||k=="de_m"||(l==Language::BrazilianPortuguese&&(k=="de_f"||k=="de_mp"||k=="de_fp")));
+          bool destination=(k=="to"||k=="to_m"||(l==Language::BrazilianPortuguese&&(k=="to_f"||k=="to_mp"||k=="to_fp"||k=="destination"||(demonstrative_composition_support&&fused_demo_for(k,"to")))));
+          bool origin=(k=="de"||k=="de_m"||(l==Language::BrazilianPortuguese&&(k=="de_f"||k=="de_mp"||k=="de_fp"||(demonstrative_composition_support&&fused_demo_for(k,"de")))));
           if(destination&&(!destination_verbs.count(verb)||(verb=="arrive"&&k=="destination")))continue;
           if(origin&&!origin_verbs.count(verb))continue;
           if(!destination&&!origin)continue;
@@ -2254,8 +2315,8 @@ struct Engine::Impl {
          auto key=pr.form->sense;std::vector<NPMatch> nps;
          if(key=="in"){
           nps=nominal(l,ts,pr.end,end,budget,false,diagnostics);
-          if(l==Language::BrazilianPortuguese)nps.erase(std::remove_if(nps.begin(),nps.end(),[](const auto& np){return np.np.determiner=="def";}),nps.end());
-         }else if(l==Language::BrazilianPortuguese&&(key=="in_m"||key=="in_f"||key=="in_mp"||key=="in_fp")){
+          if(l==Language::BrazilianPortuguese)nps.erase(std::remove_if(nps.begin(),nps.end(),[&](const auto& np){return np.np.determiner=="def"||(demonstrative_composition_support&&requires_demonstrative_fusion("in",np.np.determiner));}),nps.end());
+         }else if(l==Language::BrazilianPortuguese&&(key=="in_m"||key=="in_f"||key=="in_mp"||key=="in_fp"||(demonstrative_composition_support&&fused_demo_for(key,"in")))){
           nps=contracted_nominal(l,ts,pr.end,end,budget,key);
          }
          if(key=="in"||key=="in_m"||key=="in_f"){
@@ -2328,7 +2389,7 @@ struct Engine::Impl {
         // identity. Restrict to explicit places and the estar frame.
         if(path_support&&concept(c.predicate)=="be_state")for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget)){
          auto k=pr.form->sense;
-         if(k!="in"&&!(l==Language::BrazilianPortuguese&&(k=="in_m"||k=="in_f"||k=="in_mp"||k=="in_fp")))continue;
+         if(k!="in"&&!(l==Language::BrazilianPortuguese&&(k=="in_m"||k=="in_f"||k=="in_mp"||k=="in_fp"||(demonstrative_composition_support&&fused_demo_for(k,"in")))))continue;
          for(auto np:path_nominal(l,ts,pr.end,end,budget,k,diagnostics)){
           Clause loc=c;loc.has_location=true;loc.location=np.np;add(loc,p,np.end);
          }
@@ -2440,7 +2501,7 @@ struct Engine::Impl {
          static const std::set<std::string> thing_frames={"see","hear","find","read","write","buy","eat","drink","sell","prepare","carry","learn"};
          for(auto q:analyze(l,ts,obj.second,end,Pos::Pronoun,budget)){
           const auto id=q.form->sense;
-          if(!indefinite_pronoun(id))continue;
+          if(!indefinite_pronoun(id)&&!(demonstrative_composition_support&&deictic_pronoun(id)))continue;
           bool human=person_pronoun(id);
           if(human?!human_frames.count(concept(c.predicate)):!thing_frames.count(concept(c.predicate)))continue;
           if(l==Language::Spanish?(human?obj.first!="to":!obj.first.empty()):!obj.first.empty())continue;
@@ -2454,6 +2515,7 @@ struct Engine::Impl {
           nominal(l,ts,obj.second,end,budget,true,diagnostics);
         if(!contraction&&p==Pos::VerbPrepositional){
          candidates.erase(std::remove_if(candidates.begin(),candidates.end(),[&](const auto& np){
+          if(l==Language::BrazilianPortuguese&&demonstrative_composition_support&&requires_demonstrative_fusion(m->source_prep,np.np.determiner))return true;
           if(np.np.determiner!="def")return false;
           if(l==Language::BrazilianPortuguese)return m->source_prep=="de"||m->source_prep=="in";
           return m->source_prep=="de"&&np.np.source_features.gender==Gender::Masculine&&
@@ -2512,8 +2574,8 @@ struct Engine::Impl {
  std::vector<std::string> realize_np(Language sl,Language tl,const NounPhrase& np,bool prep,Features* features_out=nullptr,bool location=false,bool personal=false,const std::string& path_role="",bool arrival=false,const std::string& governed="de") const{
   // A railway station shares a lexical form with temporal seasons. Require an explicit motion path.
   if(concept(np.noun)=="station"&&path_role.empty())abstain("station_requires_motion_path");
-  if(indefinite_pronoun(np.noun)){
-   if(!indefinite_pronoun_support||prep||location||!path_role.empty()||np.possessor||np.coordinate||
+  if(indefinite_pronoun(np.noun)||deictic_pronoun(np.noun)){
+   if((deictic_pronoun(np.noun)?(!demonstrative_composition_support||personal):!indefinite_pronoun_support)||prep||location||!path_role.empty()||np.possessor||np.coordinate||
       !np.determiner.empty()||!np.adjective.empty()||!np.pronoun_possessor.empty())abstain("indefinite_pronoun_generation_integrity");
    Features f;f.person=Person::Third;f.number=Number::Singular;
    const auto& q=one(tl,np.noun,Pos::Pronoun,f);
@@ -2550,7 +2612,9 @@ struct Engine::Impl {
   bool governed_contraction=false;
   if(prep){
    auto k=governed;
-   if(determiner=="def"){
+   if(demonstrative_composition_support&&tl==Language::BrazilianPortuguese&&requires_demonstrative_fusion(k,determiner)){
+    k+="_"+determiner+agreement_suffix(af);governed_contraction=true;
+   }else if(determiner=="def"){
     if(tl==Language::BrazilianPortuguese&&(k=="de"||k=="in"||k=="agent")){
      k+=af.number==Number::Plural?(af.gender==Gender::Feminine?"_fp":"_mp"):(af.gender==Gender::Feminine?"_f":"_m");
      governed_contraction=true;
@@ -2560,8 +2624,12 @@ struct Engine::Impl {
    }
    out.push_back(one(tl,k,Pos::Preposition,{}).surface);
   }
+  bool location_contraction=false;
   if(location){
    if(tl==Language::Spanish)out.push_back(one(tl,"in",Pos::Preposition,{}).surface);
+   else if(demonstrative_composition_support&&requires_demonstrative_fusion("in",determiner)){
+    out.push_back(one(tl,"in_"+determiner+agreement_suffix(af),Pos::Preposition,{}).surface);location_contraction=true;
+   }
    else if(determiner=="def"){
     auto k=af.number==Number::Plural?(af.gender==Gender::Feminine?"in_fp":"in_mp"):(af.gender==Gender::Feminine?"in_f":"in_m");
     out.push_back(one(tl,k,Pos::Preposition,{}).surface);
@@ -2570,7 +2638,9 @@ struct Engine::Impl {
   bool path_contraction=false;
   if(!path_role.empty()){
    std::string k=path_role=="origin"?"de":tl==Language::Spanish||arrival?"to":"destination";
-   if(determiner=="def"){
+   if(demonstrative_composition_support&&tl==Language::BrazilianPortuguese&&requires_demonstrative_fusion(k,determiner)){
+    k+="_"+determiner+agreement_suffix(af);path_contraction=true;
+   }else if(determiner=="def"){
     if(tl==Language::Spanish&&af.gender==Gender::Masculine&&af.number==Number::Singular){k+="_m";path_contraction=true;}
     else if(tl==Language::BrazilianPortuguese&&k!="destination"){
      k+=af.number==Number::Plural?(af.gender==Gender::Feminine?"_fp":"_mp"):(af.gender==Gender::Feminine?"_f":"_m");path_contraction=true;
@@ -2593,7 +2663,7 @@ struct Engine::Impl {
   }else if(written_large_cardinal_support&&number_id(determiner,"number_")>=100){
    if(af.number!=Number::Plural)abstain("written_cardinal_generation_integrity");
    out.push_back(render_large_written(tl,number_id(determiner,"number_"),af.gender));
-  }else if(!determiner.empty()&&!path_contraction&&!personal_contraction&&!governed_contraction&&!(location&&tl==Language::BrazilianPortuguese&&determiner=="def"))out.push_back(one(tl,determiner,Pos::Determiner,af).surface);
+  }else if(!determiner.empty()&&!path_contraction&&!personal_contraction&&!governed_contraction&&!location_contraction&&!(location&&tl==Language::BrazilianPortuguese&&determiner=="def"))out.push_back(one(tl,determiner,Pos::Determiner,af).surface);
   if(!np.prenominal_modifier.empty()){
    if(!prenominal_modifier(np.prenominal_modifier))abstain("prenominal_generation_integrity");
    out.push_back(one(tl,np.prenominal_modifier,Pos::Adjective,af).surface);

@@ -1437,6 +1437,12 @@ def main():
       ("indef_something","algo","algo"),("indef_nothing","nada","nada"),("indef_everything","todo","tudo"))
   for ident,es,pt in indefinite:
    grammar(l,ident,"pron","3","sg","-",es if l=="es" else pt)
+  # Invariant neuter demonstratives denote a thing, proposition or
+  # discourse reference; masculine singular is predicate agreement,
+  # not a claim about the referent's gender. RAE Nueva gramática (2009),
+  # FUNAG Manual de Revisão, Pronomes demonstrativos.
+  for ident,es,pt in (("deictic_proximal","esto","isto"),("deictic_medial","eso","isso"),("deictic_distal","aquello","aquilo")):
+   grammar(l,ident,"pron","3","sg","m",es if l=="es" else pt)
   for j in range(4):
    n="sg" if j<2 else "pl";g="m" if j%2==0 else "f"
    grammar(l,"def","det","-",n,g,det[j]);grammar(l,"indef","det","-",n,g,indef[j])
@@ -1449,6 +1455,14 @@ def main():
                   ("distal",("aquel","aquella","aquellos","aquellas") if l=="es" else ("aquele","aquela","aqueles","aquelas")))
   for ident,surfaces in possessives+demonstratives:
    for j,surface in enumerate(surfaces):grammar(l,ident,"det","-","sg" if j<2 else "pl","m" if j%2==0 else "f",surface)
+  # Orthographic Agreement, Base XVIII; explicit preposition/demonstrative
+  # combination. Keep semantic distance and noun agreement separate.
+  if l=="pt-BR":
+   for ident,surfaces in demonstratives:
+    for suffix,surface in zip(("m","f","mp","fp"),surfaces):
+     for prep,realized in (("de","d"+surface),("in","n"+surface)):
+      grammar(l,prep+"_"+ident+"_"+suffix,"prep","-","-","-",realized)
+     if ident=="distal":grammar(l,"to_"+ident+"_"+suffix,"prep","-","-","-","à"+surface[1:])
   quantifiers=(("many",("muchos","muchas")),("few",("pocos","pocas")),("several",("varios","varias")),("some",("algunos","algunas"))) if l=="es" else (("many",("muitos","muitas")),("few",("poucos","poucas")),("several",("vários","várias")),("some",("alguns","algumas")))
   for ident,surfaces in quantifiers:
    for g,surface in zip(("m","f"),surfaces):grammar(l,ident,"det","-","pl",g,surface)
@@ -4962,6 +4976,8 @@ def main():
   for (es,pt),v in sorted(linkage_witnesses.items())],ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("exact-numeric.tsv","exact_locale_decimal_and_grouped_integer\t1\n")
  write("indefinite-pronouns.tsv","typed_indefinite_quantification\t1\n")
+ write("demonstrative-composition.tsv","typed_deictic_reference_and_fused_prepositions\t1\n")
+ write("demonstrative-composition-evidence.json",json.dumps({"method":"original closed-class grammar, no imported sentence examples or learned parameters","sources":[{"title":"RAE Nueva gramática de la lengua española (2009)","url":"https://www.rae.es/sites/default/files/Sala_prensa_Dosier_Gramatica_2009.pdf","scope":"neuter demonstratives"},{"title":"FUNAG Manual de Revisão","url":"https://funag.gov.br/manual/index.php?title=Pronomes_demonstrativos","scope":"Portuguese demonstrative reference"},{"title":"Acordo Ortográfico, Decreto 6.583/2008","url":"https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2008/decreto/d6583.htm","scope":"Base XVIII de/em contractions"},{"title":"Centro Paula Souza, Crase","url":"https://etecibitinga.cps.sp.gov.br/crase/","scope":"a + aquele/aquela"}],"policy":"preserve written deictic distinctions, no inferred antecedents, no corpus examples reproduced"},ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("clause-composition.tsv","explicit_temporal_conditional_nested\t1\n")
  write("clause-chart.tsv","bounded_complete_scope_chart\t1\n")
  write("temporal-relations.tsv","typed_nominal_temporal_landmark\t1\n")
