@@ -1461,6 +1461,8 @@ struct Engine::Impl {
  std::map<std::string,std::pair<Clause,Pos>> parse_research(Language l,const std::vector<Token>& ts,std::size_t begin,std::size_t end,std::size_t& budget,bool question,std::map<std::string,std::size_t>* diagnostics=nullptr,bool complement_head=false,Tense required_mood=Tense::None,const Clause* inherited=nullptr,bool object_question=false,const NounPhrase* relative_object=nullptr,bool location_question=false,bool controlled_infinitive=false) const{
   const bool object_gap=object_question||relative_object;
   auto reject=[&](const char* why){if(diagnostics)++(*diagnostics)[why];};
+  auto observe=[&](const char* name){if(diagnostics)++(*diagnostics)[std::string("@trace/")+name];};
+  observe("constituent_search");
   std::map<std::string,std::pair<Clause,Pos>> parses;
   auto add_candidate=[&](Clause c,Pos pos,std::size_t stop,const NounPhrase* front_location){
    auto store=[&](Clause x){
@@ -1618,7 +1620,9 @@ struct Engine::Impl {
     if(x.temporal=="tomorrow"&&x.verb_features.tense!=Tense::Future&&
        !(x.modality=="prospective"&&x.verb_features.tense==Tense::Present)){reject("temporal_tense_conflict");return;}
     if(x.temporal=="now"&&x.verb_features.tense!=Tense::Present){reject("temporal_tense_conflict");return;}
-    x.question=question;parses.emplace(extended_json(x,pos),std::make_pair(x,pos));
+    x.question=question;
+    observe("complete_clause_analysis");
+    parses.emplace(extended_json(x,pos),std::make_pair(x,pos));
     if(parses.size()>128)abstain("parse_budget");
    };
    if(stop==end)store(c);
@@ -1858,6 +1862,7 @@ struct Engine::Impl {
     subjects.insert(subjects.end(),medial.begin(),medial.end());
    }
    for(auto& subject:subjects){
+    observe("subject_constituent");
     auto sf=subject.c.subject_features;
     subject.c.fronted_temporal=extended&&!st.temporal.empty()&&st.next>begin&&ts[st.next-1].surface==",";
     std::vector<std::pair<bool,std::size_t>> neg{{false,subject.end}};
@@ -1948,6 +1953,7 @@ struct Engine::Impl {
         }
        }
        if(concept(v.form->sense)=="like"&&(l==Language::Spanish||sf.person!=Person::First||subject.c.nominal_subject))continue;
+       observe("finite_predicate_with_subject_agreement");
        Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;c.negative=n.first;c.clitic=cl.first;c.modality=v.modality;
        c.controlled_infinitive=controlled_infinitive;
        if(!v.embedded_clitic.empty()&&!cl.first.empty()){reject("multiple_object_clitics");continue;}
@@ -2207,6 +2213,7 @@ struct Engine::Impl {
          // Specificity is not known for a bare or indefinite Brazilian
          // human object. Do not invent Spanish personal-a marking.
          if(human&&l==Language::BrazilianPortuguese&&(np.np.determiner.empty()||np.np.determiner=="indef")){reject("human_specificity_unresolved");continue;}
+         observe("licensed_direct_object");
          c.personal_object=human;c.has_object=true;c.object=np.np;add(c,p,np.end);
          if(!marked&&p==Pos::VerbTransitive&&!c.implicit_subject&&!c.object.coordinate&&
             !human_object(l,c.object.noun)&&recipient_frames.count({l,c.predicate})){
@@ -2745,6 +2752,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    if(!letter(static_cast<int>(u::utf8_to_utf32(ts[i].key).front())))abstain("multiple_sentences_or_internal_punctuation");
   }
   if(comma_count>2)abstain("unsupported_comma_boundary");
+  r.stages.push_back("accepted_written_boundary");
   std::set<std::size_t> recognized;
   r.lexical_tokens=end-begin-comma_count-hyphen_count-cardinal_count;
   for(std::size_t i=begin;i<end;++i){
@@ -2760,11 +2768,13 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    if(readings>1)++r.ambiguous_tokens;
   }
   r.recognized_tokens=recognized.size();r.morphology_tokens=recognized.size();
+  r.stages.push_back("lexical_morphology_pos_scan_executed");
   if(recognized.size()!=r.lexical_tokens){
    for(std::size_t i=begin;i<end;++i)if(ts[i].surface!=","&&ts[i].surface!="-"&&!(impl_->cardinal_support&&exact_numeric_token(ts[i].surface,impl_->exact_numeric_support))&&!recognized.count(i))r.unknown_tokens.push_back(i);
    abstain("unknown_lexical_form");
   }
   r.stages.push_back("lexical_lattice_including_multiword_forms");
+  r.stages.push_back("constituent_and_clause_search_started");
   if(impl_->research){
    // One basic finite subordinate clause, or two coordinated finite
    // clauses. Both sides must independently resolve without guessing.
@@ -3285,7 +3295,11 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
       }
       l.insert(l.end(),rr.begin(),rr.end());return l;
      };
-     chart_words=generate(root);chart_representation=root->json;r.parse_count=root->leaves;handled=true;
+     chart_representation=root->json;r.parse_count=root->leaves;
+     r.representation_json=chart_representation;
+     r.stages.push_back("complete_clause_chart_analysis");
+     r.stages.push_back("target_generation_started");
+     chart_words=generate(root);handled=true;
     }
    }
    if(handled){}
@@ -3343,6 +3357,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     r.representation_json+="]}";
    }
    r.stages.push_back("typed_clause_representation");
+   if(std::find(r.stages.begin(),r.stages.end(),"target_generation_started")==r.stages.end())r.stages.push_back("target_generation_started");
    std::vector<std::string> words=std::move(chart_words);
    for(std::size_t i=0;i<clauses.size();++i){
     auto w=impl_->generate_research(sl,tl,clauses[i].first,clauses[i].second);
@@ -3374,6 +3389,8 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    r.stages.push_back("directional_lexical_transfer_and_target_morphology");
    std::string output;for(auto& w:words){if(!output.empty()&&w!=",")output+=' ';output+=w;}
    output=capitalize(output);if(tl==Language::Spanish){if(punct=="?")output="¿"+output;else if(punct=="!")output="¡"+output;}output+=punct;
+   r.stages.push_back("target_word_order_reconstructed");
+   r.stages.push_back("candidate_validation_started");
    if(output.size()>max_input||tokenize(output,impl_->extended,false,impl_->cardinal_support,false,false,impl_->exact_numeric_support).empty())abstain("output_integrity");
    r.stages.push_back("reconstruction_and_structural_output_validation");
    r.status=LEXORA_LINGUISTIC_CANDIDATE;r.reason="research_pack_unreviewed_candidate";r.text=std::move(output);return r;
@@ -3406,6 +3423,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
   r.stages.push_back("contextual_constraints_subject_verb_and_nominal_agreement");
   auto [c,verbpos]=parses.begin()->second;r.representation_json=clause_json(c);
   r.stages.push_back("typed_clause_representation");
+  r.stages.push_back("target_generation_started");
   auto& subject=impl_->one(tl,c.subject,Pos::Pronoun,c.subject_features);
   // Target agreement is driven by the target pronoun's grammatical person,
   // not by the source conjugation. This permits locale-specific feature maps.
@@ -3427,6 +3445,8 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
   output+=punct;
   // Validate generated lexical form, punctuation and bounded output; this is
   // not an automatic semantic-quality guarantee.
+  r.stages.push_back("target_word_order_reconstructed");
+  r.stages.push_back("candidate_validation_started");
   if(output.size()>max_input||tokenize(output).empty())abstain("output_integrity");
   r.stages.push_back("reconstruction_and_structural_output_validation");
   r.status=LEXORA_LINGUISTIC_CANDIDATE;r.reason="development_fixture_unreviewed_candidate";r.text=std::move(output);
@@ -3437,7 +3457,9 @@ std::string Result::json() const{
  std::string s="{\"abi\":1,\"status\":"+std::to_string(static_cast<int>(status))+",\"resource_id\":"+quote(resource_id)+",\"quality\":\"UNREVIEWED\",\"reason\":"+quote(reason)+",\"text\":"+quote(text)+",\"stages\":"+array(stages)+",\"representation\":"+representation_json+",\"parse_count\":"+std::to_string(parse_count)+",\"lexical_tokens\":"+std::to_string(lexical_tokens)+",\"recognized_tokens\":"+std::to_string(recognized_tokens)+",\"morphology_tokens\":"+std::to_string(morphology_tokens)+",\"ambiguous_tokens\":"+std::to_string(ambiguous_tokens)+",\"resolved_ambiguous_tokens\":"+std::to_string(resolved_ambiguous_tokens)+",\"alternatives\":"+array(alternatives)+",\"unknown_token_indices\":[";
  bool unknown_first=true;for(auto i:unknown_tokens){if(!unknown_first)s+=",";unknown_first=false;s+=std::to_string(i);}
  s+="],\"rejected_branches\":{";bool rejection_first=true;
- for(auto& kv:rejected_branches){if(!rejection_first)s+=",";rejection_first=false;s+=quote(kv.first)+":"+std::to_string(kv.second);}
+ for(auto& kv:rejected_branches){if(kv.first.rfind("@trace/",0)==0)continue;if(!rejection_first)s+=",";rejection_first=false;s+=quote(kv.first)+":"+std::to_string(kv.second);}
+ s+="},\"pipeline_events\":{";
+ bool event_first=true;for(auto& kv:rejected_branches){if(kv.first.rfind("@trace/",0)!=0)continue;if(!event_first)s+=",";event_first=false;s+=quote(kv.first.substr(7))+":"+std::to_string(kv.second);}
  s+="},\"tokens\":[";
  bool first=true;for(auto& t:tokens){if(!first)s+=",";first=false;s+="{\"surface\":"+quote(t.surface)+",\"key\":"+quote(t.key)+",\"begin\":"+std::to_string(t.begin)+",\"end\":"+std::to_string(t.end)+"}";}return s+"]}";
 }
