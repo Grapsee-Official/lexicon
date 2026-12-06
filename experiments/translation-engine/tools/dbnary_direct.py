@@ -3,7 +3,7 @@
 No enhancement graphs, pivot translations, ranking or sentence text are used.
 rdflib is a build-time RDF parser only. The resulting file is data, not code.
 """
-import argparse,bz2,collections,hashlib,json,re,tarfile,unicodedata,urllib.request
+import argparse,bz2,collections,hashlib,json,re,tarfile,unicodedata,urllib.request,urllib.error,time
 from pathlib import Path
 
 RECORD="https://zenodo.org/records/17686806"
@@ -18,10 +18,28 @@ def fetch(cache,lang,allow):
  url=f"{RECORD}/files/{name}?download=1"
  if not path.exists():
   if not allow:raise FileNotFoundError(path)
-  with urllib.request.urlopen(url,timeout=120) as response:data=response.read(80_000_001)
-  if len(data)>80_000_000:raise ValueError("archive limit")
-  if hashlib.md5(data).hexdigest()!=md5:raise ValueError("published archive checksum mismatch")
-  path.write_bytes(data)
+  # Alternate official Zenodo routes address the same immutable record.
+  # Never substitute a different dump or accept unchecked bytes.
+  urls=(url,f"https://zenodo.org/api/records/17686806/files/{name}/content",f"{RECORD}/files/{name}")
+  failures=[]
+  for attempt in range(6):
+   candidate=urls[attempt%len(urls)]
+   try:
+    request=urllib.request.Request(candidate,headers={"User-Agent":"Lexora-reproducible-resource-builder/1.0","Accept":"application/octet-stream"})
+    with urllib.request.urlopen(request,timeout=120) as response:data=response.read(80_000_001)
+   except (urllib.error.URLError,TimeoutError,ConnectionError) as exc:
+    failures.append(f"{candidate}: {exc}")
+    print(f"DBNARY_FETCH_RETRY {lang} {attempt+1}: {exc}",flush=True)
+    time.sleep(min(2**attempt,16))
+    continue
+   if len(data)>80_000_000:raise ValueError("archive limit")
+   if hashlib.md5(data).hexdigest()!=md5:
+    failures.append(f"{candidate}: checksum mismatch")
+    continue
+   temporary=path.with_suffix(path.suffix+".part")
+   temporary.write_bytes(data);temporary.replace(path)
+   break
+  else:raise RuntimeError("pinned DBnary archive unavailable: "+"; ".join(failures))
  data=path.read_bytes()
  if hashlib.md5(data).hexdigest()!=md5:raise ValueError("published archive checksum mismatch")
  return path,{"id":"dbnary-"+lang,"url":url,"record":RECORD,"revision":"20250801","published_md5":md5,"sha256":hashlib.sha256(data).hexdigest(),"bytes":len(data),"license":"Zenodo CC BY 4.0 metadata; Wiktionary contributors' CC BY-SA terms retained in adaptation"}
@@ -135,7 +153,7 @@ def lexical_entries(graph,lang):
     if not selected or any(len(available[n])!=1 for n in selected):
      gloss_stats["unresolved_gloss_numbers"]+=1;continue
     senses={next(iter(available[n])) for n in selected}
-    explicit=linked&set(sense_owners)
+    explicit={x for x in linked if x in sense_owners}
     if explicit and explicit!=senses:
      gloss_stats["conflicting_explicit_sense_link"]+=1;continue
     for n in sorted(selected):
