@@ -1018,6 +1018,7 @@ def main():
  # Keep explicitly typed directional verb witnesses; no lexical entries
  # are created from this table without an independent sense partition.
  role_apertium={k:v for k,v in ap_edges.items() if k[2]=="v" and "!unsupported" not in v and len(v)==1}
+ lexical_apertium={k:v for k,v in ap_edges.items() if k[2] in {"n","a"} and "!unsupported" not in v and len(v)==1}
  del ap_edges
  del panlex
  # The old Portuguese dictionary alone cannot license contemporary
@@ -1096,6 +1097,14 @@ def main():
  # Load the morphology of additional actually observed intransitive
  # lemmas without widening any of the older admission selectors.
  role_iv_candidates={l:{v for v in ud_intransitives[l] if v.endswith(("ar","er","ir")) and wn_data[l].get((v,"v"))} for l in ("es","pt-BR")}
+ role_requested={l:set() for l in ("es","pt-BR")}
+ for (sl,lex,short),targets in sorted(role_apertium.items()):
+  tl="pt-BR" if sl=="es" else "es";other=next(iter(targets))
+  if wn_data[sl].get((lex,"v")) and wn_data[tl].get((other,"v")):
+   role_requested[sl].add(lex);role_requested[tl].add(other)
+ for (sl,lex,short),record in sorted(direct_index.items()):
+  if short=="v" and (sl,lex,short) in cross_dictionary_edges:
+   role_requested[sl].add(lex);role_requested[record["target_language"]].add(record["target_lemma"])
  # Synthetic structural fixture: an ordinary direct object is recorded;
  # an indirect object or a reflexive/passive marker is not.
  sample=["1\tX\tx\tPRON\t_\t_\t2\tnsubj\t_\t_","2\tY\ty\tVERB\t_\t_\t0\troot\t_\t_","3\tZ\tz\tNOUN\t_\t_\t2\tobj\t_\t_"]
@@ -1131,6 +1140,7 @@ def main():
   requested.update(ud_candidates[l])
   requested.update(ud_iv_candidates[l])
   requested.update(role_iv_candidates[l])
+  requested.update(role_requested[l])
   verb_forms[l],nom_forms[l],morph_stats[l]=unimorph(a.cache/key,requested,l,imperatives[l])
  pt_nom,pt_nom_stats=portilex(a.cache/"portilex-nouns","noun")
  pt_adj,pt_adj_stats=portilex(a.cache/"portilex-adjectives","adj")
@@ -1146,7 +1156,7 @@ def main():
  # Example discovered in an audit: concatenated "estamosestámos".
  requested_pt={lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="pt-BR" and pos.startswith("v")}|{"ir","querer","poder"}|set(auto_verb_lemmas["pt-BR"])|set(auto_transitive_lemmas["pt-BR"])|set(covered_verbs["pt-BR"])|ud_candidates["pt-BR"]|ud_iv_candidates["pt-BR"]
 
- requested_pt.update(extra_aux_lemmas["pt-BR"]|{"ter"}|role_iv_candidates["pt-BR"])
+ requested_pt.update(extra_aux_lemmas["pt-BR"]|{"ter"}|role_iv_candidates["pt-BR"]|role_requested["pt-BR"])
  pt_general,pt_finite_stats=portilex_finite((a.cache/"portilex-verbs",),requested_pt,imperatives["pt-BR"])
  pt_aux,pt_aux_stats=portilex_finite((a.cache/"portilex-aux",),requested_pt,imperatives["pt-BR"])
  original=verb_forms["pt-BR"];pt_finite={};pt_conflicts=[]
@@ -1178,7 +1188,7 @@ def main():
  morph_stats["pt_BR_PortiLexicon_aux"]=pt_aux_stats
  # Historical source supplements missing *cells* only, never overrides a
  # currently attested form. No generated paradigm is masqueraded as data.
- historical,historical_nom,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"}|{"ir","querer","poder"}|set(auto_verb_lemmas["es"])|set(auto_transitive_lemmas["es"])|set(covered_verbs["es"])|ud_candidates["es"]|ud_iv_candidates["es"]|extra_aux_lemmas["es"],"es",imperatives["es"])
+ historical,historical_nom,historical_stats=unimorph(a.cache/"spa-historical",{lemma.casefold() for (l,i),(lemma,pos) in specs.items() if l=="es"}|{"ir","querer","poder"}|set(auto_verb_lemmas["es"])|set(auto_transitive_lemmas["es"])|set(covered_verbs["es"])|ud_candidates["es"]|ud_iv_candidates["es"]|extra_aux_lemmas["es"]|role_requested["es"],"es",imperatives["es"])
  historical_cells=set()
  for cell,values in sorted(historical.items()):
   if cell not in verb_forms["es"]:
@@ -3402,6 +3412,121 @@ def main():
       "quality":"UNREVIEWED","scope":"postverbal affirmative finite event adjunct"})
    adv_counts[sl]+=1
  morph_stats["independent_postverbal_adverb_frames"]=dict(adv_counts)
+ # Broad directional nominal inventory. A unique typed Apertium
+ # relation selects an independently documented full source-sense cover.
+ # Different target inventories are allowed only if they include EVERY
+ # source sense. A positive conflicting complete DBnary entry vetoes.
+ # A missing WordNet inventory is handled separately: require complete
+ # DBnary source coverage and a second dictionary, with no class guessing.
+ # Use the existing native source identities and immutable forms whenever
+ # possible; only introduce unmapped lexemes and attested missing cells.
+ nominal_inventory_records=[];nominal_inventory_funnel=collections.Counter()
+ inventory_ids=collections.defaultdict(set);inventory_cells=collections.defaultdict(lambda:collections.defaultdict(set))
+ occupied_surfaces=collections.defaultdict(set);inventory_maps={(r[0],r[1]):r for r in kept}
+ for l,i,pos,p,n,g,t,surface in formset:
+  if pos in {"noun","adj"}:
+   inventory_cells[l,i,pos][g,n].add(surface);occupied_surfaces[l,pos,surface].add(i)
+ for ev in evidence:
+  row=inventory_maps.get((ev["source_language"],ev["source_id"]))
+  if not row or row[4] not in {"noun","adj"} or "source_lemma" not in ev:continue
+  inventory_ids[row[0],ev["source_lemma"].casefold(),row[4]].add(row[1])
+  inventory_ids[row[2],ev["target_lemma"].casefold(),row[5]].add(row[3])
+ inventory_paradigms={l:collections.defaultdict(dict) for l in ("es","pt-BR")}
+ inventory_origins={}
+ for l in inventory_paradigms:
+  # Existing attested nominal cells, including previously added UD
+  # cells, retain precedence. The pinned finite-state morphological
+  # dictionary supplies literal feature paths, not predicted endings.
+  for (lex,pos),cells in all_cells[l].items():
+   for (g,n),values in cells.items():
+    if len(values)==1:inventory_paradigms[l][lex,pos][g,n]=set(values)
+  for (lex,pos,g,n),(surface,witnesses) in sorted(ap_morph[l]["nominal"].items()):
+   prior=all_cells[l].get((lex,pos),{}).get((g,n),set())
+   if prior:continue
+   # Spanish dictionary paths are standard-form attestations; Brazilian
+   # paths require a positive independent local corpus/morphology witness.
+   if l=="pt-BR" and (l,lex,pos,g,n) not in ud_nominal_support:continue
+   if l=="pt-BR" and ud_nominal_support[l,lex,pos,g,n][0]!=surface:continue
+   inventory_paradigms[l][lex,pos][g,n]={surface}
+   inventory_origins[l,lex,pos,g,n]=witnesses
+ def inventory_id(l,lex,pos):
+  return ("es_" if l=="es" else "pt_")+"inventory_"+digest((pos+"|"+lex).encode())[:20]
+ def inventory_citation(lex,pos,cells):
+  citation={s for (g,n),v in cells.items() if n=="sg" and (pos=="noun" or g=="m") for s in v}
+  return not citation or lex in citation
+ def inventory_paradigm(l,lex,pos,ids):
+  if ids:return inventory_cells[l,next(iter(ids)),pos]
+  return inventory_paradigms[l].get((lex,pos),{})
+ def inventory_emit(l,lex,pos,ident,cells):
+  if (l,ident,pos) in inventory_cells and inventory_cells[l,ident,pos]:return
+  for (g,n),values in sorted(cells.items()):
+   for surface in sorted(values):
+    witnesses=inventory_origins.get((l,lex,pos,g,n))
+    if witnesses:origin="Apertium_literal_nominal_path"
+    elif l=="pt-BR":origin="PortiLexicon_attested_inventory"
+    elif surface in nom_forms["es"].get((lex,pos,g,n),set()):origin=noun_origin(l,lex,g,n,"UniMorph_attested_inventory") if pos=="noun" else "UniMorph_attested_inventory"
+    elif surface in historical_nom.get((lex,pos,g,n),set()):origin="UniMorph_historical_attested_inventory"
+    else:origin="UD_independently_corroborated_inventory"
+    add(l,ident,pos,"-",n,g,"-",surface,origin)
+    inventory_cells[l,ident,pos][g,n].add(surface)
+    occupied_surfaces[l,pos,surface].add(ident)
+ def inventory_conflict(l,pos,ident,cells):
+  return any(occupied_surfaces[l,pos,surface]-{ident} for values in cells.values() for surface in values)
+ inventory_candidates={}
+ for (sl,lex,short),targets in sorted(lexical_apertium.items()):
+  other=next(iter(targets))
+  inventory_candidates[sl,lex,short]=(other,{"apertium_main_section_entries":sorted(targets[other]),"locale":"pt-BR"})
+ for (sl,lex,short),record in sorted(direct_index.items()):
+  if short not in {"n","a"} or not record.get("source_senses") or (sl,lex,short) not in cross_dictionary_edges:continue
+  other=record["target_lemma"];key=(sl,lex,short)
+  if key in inventory_candidates and inventory_candidates[key][0]!=other:
+   inventory_candidates.pop(key);inventory_funnel[sl+"/dictionary_conflict"]+=1;continue
+  inventory_candidates.setdefault(key,(other,{"cross_dictionary_witnesses":cross_dictionary_edges[key]}))
+ nonhuman_inventory={"artifact","food","plant","object","location","act","attribute","cognition","communication","event","feeling","motive","phenomenon","process","quantity","relation","shape","state","substance","time"}
+ for (sl,lex,short),(other,dictionary) in sorted(inventory_candidates.items()):
+  tl="pt-BR" if sl=="es" else "es";pos="noun" if short=="n" else "adj"
+  inventory_funnel[sl+"/"+pos+"/considered"]+=1
+  sk,tk=(sl,lex,pos),(tl,other,pos)
+  si,ti=inventory_ids[sk],inventory_ids[tk]
+  if sk in curated_nom or tk in curated_nom or len(si)>1 or len(ti)>1 or any((sl,i) in inventory_maps for i in si):
+   inventory_funnel[sl+"/"+pos+"/existing_identity"]+=1;continue
+  if any("_wnctx_" in i or "_wnobjctx_" in i for i in si|ti):continue
+  ss=set(wn_data[sl].get((lex,short),set()));ts=set(wn_data[tl].get((other,short),set()))
+  direct=direct_index.get((sl,lex,short))
+  if direct and direct["target_lemma"]!=other:
+   inventory_funnel[sl+"/"+pos+"/dictionary_conflict"]+=1;continue
+  complete_direct=bool(direct and direct.get("source_senses") and (sl,lex,short) in cross_dictionary_edges)
+  if ss and ts:
+   if not ss<=ts:
+    inventory_funnel[sl+"/"+pos+"/incomplete_sense_cover"]+=1;continue
+  elif not complete_direct or not (ss or ts):
+   inventory_funnel[sl+"/"+pos+"/missing_independent_senses"]+=1;continue
+  sc=inventory_paradigm(sl,lex,pos,si);tc=inventory_paradigm(tl,other,pos,ti)
+  if not sc or not tc or not inventory_citation(lex,pos,sc) or not inventory_citation(other,pos,tc):
+   inventory_funnel[sl+"/"+pos+"/missing_morphology"]+=1;continue
+  shared=nominal_cell_compatibility(sc,tc,pos)
+  if not shared:inventory_funnel[sl+"/"+pos+"/incompatible_cells"]+=1;continue
+  classes={noun_classes.get(s) for s in ss|ts}
+  if pos=="noun":
+   if not classes or not classes<=nonhuman_inventory:
+    inventory_funnel[sl+"/"+pos+"/semantic_gender_unresolved"]+=1;continue
+   if (not ss or not ts) and {g for g,n in sc}!={g for g,n in tc}:continue
+  elif (not ss or not ts) and (len(tc)!=4 or any(len(v)!=1 for v in tc.values())):continue
+  src=next(iter(si)) if si else inventory_id(sl,lex,pos);tgt=next(iter(ti)) if ti else inventory_id(tl,other,pos)
+  if (not si and inventory_conflict(sl,pos,src,sc)) or (not ti and inventory_conflict(tl,pos,tgt,tc)):
+   inventory_funnel[sl+"/"+pos+"/competing_surface_identity"]+=1;continue
+  inventory_emit(sl,lex,pos,src,sc);inventory_emit(tl,other,pos,tgt,tc)
+  row=(sl,src,tl,tgt,pos,pos,"-")
+  kept.append(row);inventory_maps[sl,src]=row;si.add(src);ti.add(tgt)
+  ev={"source_language":sl,"source_id":src,"target_id":tgt,"source_lemma":lex,"target_lemma":other,
+      "shared_synsets":sorted(ss&ts),"source_documented_synsets":sorted(ss),"target_documented_synsets":sorted(ts),
+      "dictionary":dictionary,"direct_corroboration":direct,"shared_generation_cells":sorted(shared),
+      "morphological_paths":[{"language":l,"lemma":word,"cell":[g,n],"apertium_rows":inventory_origins[l,word,pos,g,n]} for l,word,cells in ((sl,lex,sc),(tl,other,tc)) for g,n in sorted(cells) if (l,word,pos,g,n) in inventory_origins],
+      "scope":"complete directional documented lexical sense cover; unique explicit dictionary edge and attested nominal cells; UNREVIEWED"}
+  if pos=="noun" and ss and ts and len(classes)==1:ev["exact_abstract_class"]=next(iter(classes))
+  evidence.append(ev);nominal_inventory_records.append(ev)
+  inventory_funnel[sl+"/"+pos+"/admitted"]+=1
+ morph_stats["directional_nominal_inventory"]=dict(inventory_funnel)
  # Directional dependency-frame graph. Join lexical and grammatical
  # evidence AFTER all nominal resources have been compiled; earlier
  # passes required the same literal argument lemma in both languages
@@ -3525,6 +3650,11 @@ def main():
   for (lex,p,n,t),values in verb_forms[l].items():
    if len(values)==1 and t in {"present","past","imperfect","future","conditional"}:
     role_forms[l][lex][p,n,t]=values
+ role_cell_sources={}
+ for (l,lex,p,n,t),(surface,keys) in sorted(ud_finite_support.items()):
+  if t not in {"present","past","imperfect","future","conditional"} or (lex,p,n,t) in verb_forms[l]:continue
+  role_forms[l][lex][p,n,t]={surface}
+  role_cell_sources[l,lex,p,n,t]=list(keys)
  occupied_roles=collections.defaultdict(set)
  for (l,ident),(lex,pos) in specs.items():
   if pos.startswith("v"):occupied_roles[l].add(lex.casefold())
@@ -3606,6 +3736,7 @@ def main():
    for (p,n,tense),values in sorted(role_forms[lang][lemma].items()):
     for surface in sorted(values):
      origin="PortiLexicon-UD_role_graph" if lang=="pt-BR" else "UniMorph_historical_role_graph" if (lemma,p,n,tense) in historical_cells else "UniMorph_role_graph"
+     if (lang,lemma,p,n,tense) in role_cell_sources:origin="independently_corroborated_role_graph_cell"
      add(lang,ident,pos,p,n,"-",tense,surface,origin)
   # No infinitive or auxiliary form is inferred for a restricted
   # finite dependency graph. Such constructions remain unsupported.
@@ -3615,7 +3746,7 @@ def main():
       "shared_synsets":sorted(compatible),"source_documented_synsets":sorted(wn_data[sl][lex,"v"]),"target_documented_synsets":sorted(wn_data[tl][other,"v"]),
       "explicit_role_partition":partitioned,"compatible_generic_frames":{k:sorted(v) for k,v in sorted(compatible.items())},
       "direct_corroboration":direct,"independent_dictionary_witnesses":witnesses,
-      "shared_finite_cells":common,"scope":"finite, explicit nominal subject and independently witnessed argument roles; UNREVIEWED"}
+      "shared_finite_cells":common,"supplemented_finite_cells":[{"language":l,"lemma":lexeme,"cell":[p,n,t],"sources":keys} for (l,lexeme,p,n,t),keys in sorted(role_cell_sources.items()) if (l,lexeme) in {(sl,lex),(tl,other)}],"scope":"finite, explicit nominal subject and independently witnessed argument roles; UNREVIEWED"}
   evidence.append(ev);predicate_evidence[sl,src]=ev
   for role,slots in (("subj",subjects),("obj",objects)):
    for q in slots:
@@ -3866,6 +3997,7 @@ def main():
  write("qualified-human-roles.tsv","".join("\t".join(r)+"\n" for r in sorted(human_role_rows)))
  write("qualified-human-role-evidence.json",json.dumps(human_role_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("exact-sense-argument-evidence.json",json.dumps(slot_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("directional-nominal-inventory-evidence.json",json.dumps(nominal_inventory_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("directional-role-graph-evidence.json",json.dumps(sorted(role_graph,key=lambda r:(r["row"],r["role"])),ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("nominal-expression-evidence.json",json.dumps(mwe_records,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
  write("argument-classes.tsv","".join("\t".join(r)+"\n" for r in sorted(class_policy)))
