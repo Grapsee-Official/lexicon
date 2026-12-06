@@ -3002,6 +3002,36 @@ def main():
    for surface in sorted(surfaces):
     origin="authored_perfect_auxiliary_from_UniMorph" if lang=="es" else "authored_perfect_auxiliary_from_PortiLexicon"
     add(lang,"perfect","aux",p,n,"-",t,surface,origin)
+ # An invariant participial copula composes with the already licensed
+ # past-anterior / conditional perfect. This is distinct from present
+ # perfect (whose temporal semantics differ across the two languages).
+ # Recover literal invariant or masculine-singular participial cells
+ # from pinned sources; reject competing surface variants.
+ copular_participles=collections.defaultdict(lambda:collections.defaultdict(set))
+ for lang,key in (("es","spa"),("es","spa-historical"),("pt-BR","portilex-verbs"),("pt-BR","portilex-aux")):
+  with (a.cache/key).open(encoding="utf-8") as source:
+   for line in source:
+    fields=line.rstrip("\r\n").split("\t")
+    if len(fields)!=3:continue
+    lemma,surface,tags=fields if lang=="es" else (fields[1],fields[0],fields[2])
+    lemma=norm(lemma).casefold();surface=norm(surface).casefold()
+    if lemma not in {"ser","estar"} or not surface.isalpha():continue
+    fs=set(tags.split(";" if lang=="es" else "|"))
+    if lang=="es":
+     valid=fs in ({"V","V.PTCP","PST","MASC","SG"},{"V.PTCP","PST","MASC","SG"},{"V","V.PTCP","PST"},{"V.PTCP","PST"})
+    else:valid=fs in ({"VerbForm=Part"},{"VerbForm=Part","Gender=Masc","Number=Sing"})
+    if valid:copular_participles[lang,lemma][surface].add(key)
+ perfect_copula_evidence=[]
+ for lemma,identity in (("ser","be_identity"),("estar","be_state")):
+  left=copular_participles["es",lemma];right=copular_participles["pt-BR",lemma]
+  if len(left)!=1 or len(right)!=1:continue
+  if not any(row[:6]==("es","es_"+identity,"pt-BR","pt_"+identity,"vc","vc") for row in kept):continue
+  if not any(row[:6]==("pt-BR","pt_"+identity,"es","es_"+identity,"vc","vc") for row in kept):continue
+  for lang,ident,observed in (("es","es_"+identity,left),("pt-BR","pt_"+identity,right)):
+   surface,keys=next(iter(observed.items()))
+   add(lang,ident,"vc","-","-","-","participle",surface,"attested_invariant_copular_participle")
+   perfect_copula_evidence.append({"language":lang,"identity":ident,"lemma":lemma,"surface":surface,"sources":sorted(keys),"scope":"invariant past-anterior and conditional-perfect copular constituent"})
+ morph_stats["perfect_copular_participles"]=len(perfect_copula_evidence)
  morph_stats["compound_perfect_directional_predicates"]=dict(perfect_counts)
  morph_stats["agreeing_passive_directional_predicates"]=dict(passive_counts)
  # CLDR territory identity supplies the lexical equivalence. Independently
@@ -4921,6 +4951,8 @@ def main():
  write("cardinal-phrases.tsv","ascii_integer_nominal\t1\n")
  write("written-large-cardinals.tsv","compositional_hundreds_thousands\t1\n")
  write("composed-passives.tsv","modal_ser_passive\t1\n")
+ write("perfect-copular-evidence.json",json.dumps(perfect_copula_evidence,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
+ write("perfect-copular.tsv","".join("\t".join((e["language"],e["identity"],e["surface"]))+"\n" for e in sorted(perfect_copula_evidence,key=lambda e:(e["language"],e["identity"]))))
  write("threshold-quantities.tsv","strict_integer_bound_nominal\t1\n")
  write("multiword-linkage.tsv","typed_causal_and_concessive_spans\t1\n")
  write("postposed-subjects.tsv","explicit_intransitive_postposed_nominal\t1\n")

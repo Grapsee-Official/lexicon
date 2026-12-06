@@ -1524,6 +1524,33 @@ if first_person_path.exists():
   sl,src,tl,tgt,p,n,tense,surface,target=record["row"]
   if maps[sl,src][4]=="vt":cases.append((sl,tl,surface.capitalize()+".",None))
  print("CERTIFIED_AUTOMATIC_FIRST_PERSON_FIXTURES",len(records),dict(tested))
+# Past-anterior and conditional perfect compose with copular
+# predication and agreeing passives without collapsing aspect or voice.
+copular_path=a.pack/"perfect-copular-evidence.json"
+if copular_path.exists():
+ observed={(e["language"],e["identity"]) for e in json.loads(copular_path.read_text(encoding="utf-8"))}
+ if {("es","es_be_identity"),("pt-BR","pt_be_identity")}<=observed:
+  cases.extend([
+   ("es","pt-BR","La leche había sido comprada.","O leite tinha sido comprado."),
+   ("pt-BR","es","O leite tinha sido comprado.","La leche había sido comprada."),
+   ("es","pt-BR","Las puertas habrían sido abiertas.","As portas teriam sido abertas."),
+   ("pt-BR","es","As portas teriam sido abertas.","Las puertas habrían sido abiertas."),
+   ("es","pt-BR","La leche no había sido comprada por la profesora.","O leite não tinha sido comprado pela professora."),
+   ("pt-BR","es","O leite não tinha sido comprado pela professora.","La leche no había sido comprada por la profesora."),
+   ("es","pt-BR","La leche había sido comprado.",None),
+   ("pt-BR","es","O leite tinha sido comprada.",None),
+   ("es","pt-BR","La leche ha sido comprada.",None),
+   ("pt-BR","es","O leite tem sido comprado.",None),
+  ])
+ if {("es","es_be_state"),("pt-BR","pt_be_state")}<=observed:
+  cases.extend([
+   ("es","pt-BR","Ella había estado cansada.","Ela tinha estado cansada."),
+   ("pt-BR","es","Ela tinha estado cansada.","Ella había estado cansada."),
+   ("es","pt-BR","Ella habría estado muy cansada.","Ela teria estado muito cansada."),
+   ("pt-BR","es","Ela teria estado muito cansada.","Ella habría estado muy cansada."),
+   ("es","pt-BR","Ella había estado cansado.",None),
+   ("pt-BR","es","Ela tinha estado cansado.",None),
+  ])
 # Independent compositional matrix: same semantic roles in different
 # orders, with varying lexical cores and adversarial competing roles.
 if (a.pack/"event-adjunct-chart.tsv").exists():

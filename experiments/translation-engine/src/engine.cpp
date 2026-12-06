@@ -270,6 +270,7 @@ struct Engine::Impl {
  std::set<std::pair<Language,std::string>> subjunctive_matrix,negative_subjunctive_matrix,imperative_homographs,recipient_frames;
  std::map<std::pair<Language,std::string>,std::string> indicative_pro_drop;
  std::set<std::tuple<Language,std::string,std::string>> automatic_first_person;
+ std::set<std::pair<Language,std::string>> perfect_copular;
  std::map<std::pair<Language,std::string>,std::set<std::string>> nominal_subject_frames, scoped_adverb_frames, speaker_role_frames;
  std::set<std::tuple<Language,std::string,std::string>> prenominal_lexical_frames;
  std::set<std::tuple<Language,std::string,std::string,std::string>> nominal_de_frames;
@@ -675,6 +676,18 @@ struct Engine::Impl {
     });
     if(count!=1||!cardinal_support)throw std::runtime_error("missing_written_large_cardinal_contract");
     written_large_cardinal_support=true;
+   }
+   if(std::filesystem::exists(root/"perfect-copular.tsv")){
+    read_rows(root/"perfect-copular.tsv",[&](const auto& r){
+     if(r.size()!=3)throw std::runtime_error("invalid_perfect_copular_row");
+     auto l=language(r[0]);auto m=mapping(l,r[1]);
+     Features f;f.tense=Tense::Participle;
+     auto cells=realize(l,r[1],Pos::VerbCopular,f);
+     if(!m||m->source_pos!=Pos::VerbCopular||m->target_pos!=Pos::VerbCopular||
+        (concept(r[1])!="be_identity"&&concept(r[1])!="be_state")||
+        cells.size()!=1||cells.front()->surface!=r[2]||
+        !perfect_copular.emplace(l,r[1]).second)throw std::runtime_error("invalid_perfect_copular_cell");
+    });
    }
    if(std::filesystem::exists(root/"composed-passives.tsv")){
     std::size_t count=0;read_rows(root/"composed-passives.tsv",[&](const auto& r){
@@ -2256,9 +2269,13 @@ struct Engine::Impl {
         continue;
        }
        if(p==Pos::VerbCopular){
+        bool perfect_copula=c.modality=="perfect"&&perfect_copular.count({l,c.predicate})&&
+          (vf.tense==Tense::Imperfect||vf.tense==Tense::Conditional)&&
+          !c.implicit_subject&&!c.shared_subject&&c.clitic.empty();
+        if(c.modality=="perfect"&&!perfect_copula){reject("perfect_copular_scope_unresolved");continue;}
         // Deictic place is a locative complement of estar, not an
         // optional adjective or a statement with a missing predicate.
-        if(concept(c.predicate)=="be_state"&&c.modality.empty()&&!c.implicit_subject){
+        if(concept(c.predicate)=="be_state"&&(c.modality.empty()||perfect_copula)&&!c.implicit_subject){
          if(deictic_place(c.temporal))add(c,p,v.end);
          else if(c.temporal.empty())for(auto adv:analyze(l,ts,v.end,end,Pos::Adverb,budget))
           if(deictic_place(adv.form->sense)){auto loc=c;loc.temporal=adv.form->sense;add(loc,p,adv.end);}
@@ -2277,7 +2294,7 @@ struct Engine::Impl {
            (vf.tense==Tense::Present||vf.tense==Tense::Past||vf.tense==Tense::Future||vf.tense==Tense::Imperfect||vf.tense==Tense::Conditional);
         if(concept(c.predicate)=="be_identity"&&c.nominal_subject&&
            !c.subject_np.coordinate&&c.clitic.empty()&&
-           (modal_passive||(c.modality.empty()&&(vf.tense==Tense::Past||(passive_agent_support&&
+           (modal_passive||perfect_copula||(c.modality.empty()&&(vf.tense==Tense::Past||(passive_agent_support&&
             (vf.tense==Tense::Present||vf.tense==Tense::Future||vf.tense==Tense::Imperfect||vf.tense==Tense::Conditional)))))){
          for(auto part:analyze(l,ts,v.end,end,Pos::VerbTransitive,budget)){
           const auto& f=part.form->features;
@@ -2289,7 +2306,7 @@ struct Engine::Impl {
            reject("passive_patient_valency");continue;
           }
           Clause passive=c;passive.passive=true;passive.predicate=part.form->sense;
-          if(modal_passive||vf.tense==Tense::Past)add(passive,Pos::VerbTransitive,part.end);
+          if(modal_passive||perfect_copula||vf.tense==Tense::Past)add(passive,Pos::VerbTransitive,part.end);
           if(passive_agent_support)for(auto pr:analyze(l,ts,part.end,end,Pos::Preposition,budget)){
            const auto& key=pr.form->sense;
            bool fused=key=="agent_m"||key=="agent_f"||key=="agent_mp"||key=="agent_fp";
@@ -2325,7 +2342,7 @@ struct Engine::Impl {
         }
         // Nominal classification/identity is distinct from adjectival
         // predication. No inference of an unexpressed subject or article.
-        if(extended&&concept(c.predicate)=="be_identity"&&c.modality.empty())
+        if(extended&&concept(c.predicate)=="be_identity"&&(c.modality.empty()||perfect_copula))
          for(auto np:nominal(l,ts,v.end,end,budget,false,diagnostics)){
           if(np.np.source_features.number!=sf.number){reject("nominal_predicate_number");continue;}
           Clause x=c;x.has_nominal_complement=true;x.nominal_complement=np.np;add(x,p,np.end);
@@ -2339,7 +2356,7 @@ struct Engine::Impl {
          if((it->second=="state"&&concept(c.predicate)!="be_state")||(it->second=="identity"&&concept(c.predicate)!="be_identity"))continue;
          // Degree requires a scalar adjective and unambiguous scope.
          static const std::set<std::string> scalar={"small","large","beautiful","happy","sad","tired","sick","cold","expensive","cheap","interesting","easy","difficult","important","necessary","different","clean_adj","dirty","long","short","young","busy"};
-         if(!d.first.empty()&&(!scalar.count(concept(a.form->sense))||!c.modality.empty()))continue;
+         if(!d.first.empty()&&(!scalar.count(concept(a.form->sense))||(!c.modality.empty()&&!perfect_copula)))continue;
          c.adjective_degree=d.first;
          c.complement_adjective=a.form->sense;c.complement_features=af;
          if(sf.gender==Gender::None){
@@ -2356,7 +2373,7 @@ struct Engine::Impl {
           if(map&&same(l,a.form->sense)&&same(other,map->target))c.complement_features.gender=Gender::None;
          }
          add(c,p,a.end);
-         if(!predicate_coordination_support||!c.modality.empty()||c.negative||!c.clitic.empty())continue;
+         if(!predicate_coordination_support||(!c.modality.empty()&&!perfect_copula)||c.negative||!c.clitic.empty())continue;
          // One copula and subject, multiple independently licensed
          // predicates. Associate only homogeneous conjunctions; never
          // discard an independently viable finite-clause interpretation.
@@ -2719,13 +2736,16 @@ struct Engine::Impl {
    words.push_back(one(tl,vm.target,vm.target_pos,nonfinite).surface);
   }else if(c.passive){
    bool modal=composed_passive_support&&(c.modality=="ability"||c.modality=="obligation"||c.modality=="prospective");
-   if(!c.nominal_subject||p!=Pos::VerbTransitive||vm.target_pos!=Pos::VerbTransitive||
-      (!c.modality.empty()&&!modal)||c.has_object||(!modal&&vf.tense!=Tense::Past&&!c.passive_agent))abstain("passive_generation_integrity");
    auto auxiliary=tl==Language::Spanish?"es_be_identity":"pt_be_identity";
-   if(modal){
+   auto source_aux=sl==Language::Spanish?"es_be_identity":"pt_be_identity";
+   bool perfect=c.modality=="perfect"&&perfect_copular.count({sl,source_aux})&&perfect_copular.count({tl,auxiliary})&&
+     (vf.tense==Tense::Imperfect||vf.tense==Tense::Conditional);
+   if(!c.nominal_subject||p!=Pos::VerbTransitive||vm.target_pos!=Pos::VerbTransitive||
+      (!c.modality.empty()&&!modal&&!perfect)||c.has_object||(!modal&&!perfect&&vf.tense!=Tense::Past&&!c.passive_agent))abstain("passive_generation_integrity");
+   if(modal||perfect){
     words.push_back(one(tl,c.modality,Pos::Auxiliary,vf).surface);
-    Features infinitive;infinitive.tense=Tense::Infinitive;
-    words.push_back(one(tl,auxiliary,Pos::VerbCopular,infinitive).surface);
+    Features nonfinite;nonfinite.tense=perfect?Tense::Participle:Tense::Infinitive;
+    words.push_back(one(tl,auxiliary,Pos::VerbCopular,nonfinite).surface);
    }else words.push_back(one(tl,auxiliary,Pos::VerbCopular,vf).surface);
    Features participle;participle.tense=Tense::PassiveParticiple;participle.gender=sf.gender;participle.number=sf.number;
    words.push_back(one(tl,vm.target,vm.target_pos,participle).surface);
