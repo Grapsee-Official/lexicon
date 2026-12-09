@@ -851,6 +851,13 @@ cases=[
 ("pt-BR","es","É importante ler o livro.","Es importante leer el libro."),
 ("es","pt-BR","Es difícil hablar inglés y comer.",None),
 ("es","pt-BR","Es rojo hablar.",None),
+# Additional authored copular adjectives: gorgeous and secret.
+("es","pt-BR","La mujer es hermosa.","A mulher é formosa."),
+("pt-BR","es","A mulher é formosa.","La mujer es hermosa."),
+("es","pt-BR","La mujer hermosa lee.","A mulher formosa lê."),
+("pt-BR","es","A mulher formosa lê.","La mujer hermosa lee."),
+("es","pt-BR","Es secreto.","É secreto."),
+("pt-BR","es","É secreto.","Es secreto."),
 ]
 # The UD-attested hacer pair exists only in the direct pack.
 if (a.pack/"dbnary-direct-evidence.json").exists():
