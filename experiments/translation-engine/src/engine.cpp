@@ -2675,17 +2675,19 @@ struct Engine::Impl {
          for(auto np:nominal(l,ts,v.end,end,budget,false,diagnostics)){
           if(np.np.source_features.number!=sf.number){reject("nominal_predicate_number");continue;}
           Clause x=c;x.has_nominal_complement=true;x.nominal_complement=np.np;add(x,p,np.end);
-           // Bare predicate nominals are licensed only in this copular
-           // complement slot, where both languages omit the article for
-           // role/class predication (es estudiante, ser amigos).
-           if(extended&&concept(c.predicate)=="be_identity"&&(c.modality.empty()||perfect_copula||c.modality=="desire"||c.modality=="ability"||c.modality=="prospective"||c.modality=="obligation"||c.modality=="know_how"))
-            for(auto bp:nominal(l,ts,v.end,end,budget,true,diagnostics,true,true)){
-             if(!bp.np.determiner.empty()||bp.np.possessor||bp.np.coordinate)continue;
-             if(bp.np.source_features.number!=sf.number){reject("nominal_predicate_number");continue;}
-             Clause bx=c;bx.has_nominal_complement=true;bx.nominal_complement=bp.np;add(bx,p,bp.end);
-            }
          }
-        std::vector<std::pair<std::string,std::size_t>> degree_starts{{"",v.end}};
+        // Bare predicate nominals are licensed only in this copular
+         // complement slot, where both languages omit the article for
+         // role/class predication (es estudiante, ser amigos).
+         if(extended&&concept(c.predicate)=="be_identity"&&(c.modality.empty()||perfect_copula||
+            c.modality=="desire"||c.modality=="ability"||c.modality=="prospective"||
+            c.modality=="obligation"||c.modality=="know_how"))
+          for(auto bp:nominal(l,ts,v.end,end,budget,true,diagnostics,true,true)){
+           if(!bp.np.determiner.empty()||bp.np.possessor||bp.np.coordinate)continue;
+           if(bp.np.source_features.number!=sf.number){reject("nominal_predicate_number");continue;}
+           Clause bx=c;bx.has_nominal_complement=true;bx.nominal_complement=bp.np;add(bx,p,bp.end);
+          }
+         std::vector<std::pair<std::string,std::size_t>> degree_starts{{"",v.end}};
         for(auto d:analyze(l,ts,v.end,end,Pos::Adverb,budget))if(degree(d.form->sense))degree_starts.emplace_back(d.form->sense,d.end);
         for(auto& d:degree_starts)for(auto a:analyze(l,ts,d.second,end,Pos::Adjective,budget)){
          auto af=a.form->features;auto it=copular.find({l,a.form->sense});
