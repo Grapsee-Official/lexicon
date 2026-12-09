@@ -223,6 +223,7 @@ std::string extended_json(const Clause& c,Pos p){
  if(c.purpose_clause)j+=",\"purpose_clause\":"+extended_json(c.purpose_clause->clause,c.purpose_clause->predicate_pos);
  if(c.activity_complement)j+=",\"activity_complement\":"+extended_json(c.activity_complement->clause,c.activity_complement->predicate_pos);
  if(c.coordinated_infinitive)j+=",\"coordinated_infinitive\":"+extended_json(c.coordinated_infinitive->clause,c.coordinated_infinitive->predicate_pos);
+ if(c.subject_infinitive)j+=",\"subject_infinitive\":"+extended_json(c.subject_infinitive->clause,c.subject_infinitive->predicate_pos);
  if(c.controlled_infinitive)j+=",\"controlled_infinitive\":true";
  if(c.postposed_subject)j+=",\"postposed_subject\":true";
  if(!c.event_adjuncts.empty()){
@@ -2282,7 +2283,7 @@ struct Engine::Impl {
    std::vector<SubjectMatch> subjects;
    if(inherited){
     Clause c;c.subject=inherited->subject;c.subject_features=inherited->subject_features;
-    c.nominal_subject=inherited->nominal_subject;c.subject_np=inherited->subject_np;
+    c.nominal_subject=inherited->nominal_subject;c.subject_np=inherited->subject_np;c.implicit_subject=inherited->implicit_subject;
     c.shared_subject=true;subjects.push_back({std::move(c),st.next});
    }else{
    for(auto p:analyze(l,ts,st.next,end,Pos::Pronoun,budget)){
@@ -2691,6 +2692,24 @@ struct Engine::Impl {
           if(map&&same(l,a.form->sense)&&same(other,map->target))c.complement_features.gender=Gender::None;
          }
          add(c,p,a.end);
+         // Impersonal evaluative with an infinitival subject clause:
+         // the matrix subject is the dummy third person and the
+         // embedded predicate is a subject-controlled generic clause.
+         if(a.end<end&&concept(c.predicate)=="be_identity"&&c.implicit_subject&&!c.shared_subject&&!object_gap){
+          static const std::set<std::string> evaluative={"important","necessary","possible","impossible","easy","difficult","interesting","different","expensive","cheap","large","small","beautiful","long","short"};
+          if(evaluative.count(concept(a.form->sense))){
+           auto subordinate=parse_research(l,ts,a.end,end,budget,false,diagnostics,false,Tense::None,&c,false,nullptr,false,true);
+           if(subordinate.size()==1){
+            auto rel=subordinate.begin()->second;
+            if(rel.first.controlled_infinitive&&rel.first.shared_subject&&!rel.first.recipient&&
+               !rel.first.passive&&!rel.first.experiencer_construction&&!rel.first.subject_infinitive){
+             auto with_infinitive=c;
+             with_infinitive.subject_infinitive=std::make_shared<const RelativeClause>(RelativeClause{rel.first,rel.second,false,false});
+             add(with_infinitive,p,end);
+            }
+           }
+          }
+         }
          if(!predicate_coordination_support||(!c.modality.empty()&&!perfect_copula)||c.negative||!c.clitic.empty())continue;
          // One copula and subject, multiple independently licensed
          // predicates. Associate only homogeneous conjunctions; never
@@ -3167,6 +3186,14 @@ struct Engine::Impl {
     words.push_back(surface);words.insert(words.end(),constituent.begin(),constituent.end());
    }
   }else if(!c.additional_adjectives.empty())abstain("missing_coordinated_predicate_head");
+  if(c.subject_infinitive){
+   const auto& subj=*c.subject_infinitive;
+   if(concept(c.predicate)!="be_identity"||!c.implicit_subject||!subj.clause.controlled_infinitive||!subj.clause.shared_subject||
+      subj.clause.purpose_clause||subj.clause.activity_complement||subj.clause.coordinated_infinitive)
+    abstain("subject_infinitive_integrity");
+   auto sub=generate_research(sl,tl,subj.clause,subj.predicate_pos);
+   words.insert(words.end(),sub.begin(),sub.end());
+  }
   if(c.has_location){
    auto loc=realize_location(sl,tl,c);
    if(c.fronted_location)loc.push_back(",");

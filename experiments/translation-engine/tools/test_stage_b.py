@@ -840,6 +840,17 @@ cases=[
 ("es","pt-BR","Él sabe leer y escribir.","Ele sabe ler e escrever."),
 ("pt-BR","es","Ele sabe ler e escrever.","Él sabe leer y escribir."),
 ("es","pt-BR","Ella sabe leer el libro y escribir.",None),
+# Impersonal evaluatives with an infinitival subject clause. The
+# matrix subject is dummy third person; non-evaluative predicative
+# adjectives and coordinated infinitives keep abstaining.
+("es","pt-BR","Es difícil hablar.","É difícil falar."),
+("pt-BR","es","É difícil falar.","Es difícil hablar."),
+("es","pt-BR","Es difícil hablar bien inglés.","É difícil falar bem inglês."),
+("pt-BR","es","É difícil falar bem inglês.","Es difícil hablar bien inglés."),
+("es","pt-BR","Es importante leer el libro.","É importante ler o livro."),
+("pt-BR","es","É importante ler o livro.","Es importante leer el libro."),
+("es","pt-BR","Es difícil hablar inglés y comer.",None),
+("es","pt-BR","Es rojo hablar.",None),
 ]
 # The UD-attested hacer pair exists only in the direct pack.
 if (a.pack/"dbnary-direct-evidence.json").exists():
