@@ -1747,12 +1747,16 @@ struct SelectedTextCompanionForm: View {
                         if entry.definitions.isEmpty { Text("No definition recorded.") }
                         ForEach(Array(entry.definitions.enumerated()),id:\.offset) { _, definition in Text(definition).font(.lexiconLong(16)).textSelection(.enabled) }
                     } else if session.mode == "Synonyms" {
-                        Text(entry.synonyms.isEmpty ? "No synonyms recorded." : entry.synonyms.joined(separator:", ")).font(.lexiconLong(16)).textSelection(.enabled)
+                        if entry.synonyms.isEmpty { Text("No synonyms recorded.") }
+                        ForEach(entry.synonyms, id: \.self) { synonym in
+                            Button(synonym) { change(synonym) }.buttonStyle(.borderless)
+                        }
                     } else {
                         Text(entry.phonetic.isEmpty ? "Phonetic notation not recorded." : entry.phonetic).font(.lexiconLong(16))
                         Button("Speak this word") { vm.pronounce(entry.word,language:entry.language) }
                     }
                     Button("Read complete dictionary entry") { persist(); vm.openWord(entry) }
+                    Button("Keep this word") { persist(); vm.openChild(ChildPage(kind:.wordActions,index:0), word:entry) }
                 }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
                     .background(p.card,in:RoundedRectangle(cornerRadius:12))
                     .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))

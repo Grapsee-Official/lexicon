@@ -1536,7 +1536,9 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
                         }
                         "Synonyms" -> {
                             if (entry.synonyms.isEmpty()) ChildParagraph("No synonyms recorded.",ink)
-                            else SelectionContainer { ChildParagraph(entry.synonyms.joinToString(", "),ink) }
+                            else entry.synonyms.forEach { synonym ->
+                                TextButton(onClick = { change(androidx.compose.ui.text.input.TextFieldValue(synonym)) }) { Text(synonym) }
+                            }
                         }
                         "Pronunciation" -> {
                             ChildParagraph(entry.phonetic.ifBlank { "Phonetic notation not recorded." },ink)
@@ -1544,6 +1546,7 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
                         }
                     }
                     TextButton(onClick = { vm.openWord(entry) }) { Text("Read complete dictionary entry") }
+                    TextButton(onClick = { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS, index = 0), entry) }) { Text("Keep this word") }
                 }
             }
             if (exact.size > limit) TextButton(onClick = { limit += 12 }) { Text("More dictionary entries") }

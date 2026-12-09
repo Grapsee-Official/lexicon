@@ -93,8 +93,8 @@ struct ContentView: View {
                 if !hidesBottomNav {
                     BottomNav(docked: true)
                         .frame(maxWidth: 640)
+                        .background(isHome && scheme == .dark ? Color(hex: "08111A") : (isHome || scheme == .dark ? lexiconPalette(scheme).background : Color(hex: "F3EBDD")))
                 }
-                    .background(isHome && scheme == .dark ? Color(hex: "08111A") : (isHome || scheme == .dark ? lexiconPalette(scheme).background : Color(hex: "F3EBDD")))
             }
 
             if vm.menuOpen {
