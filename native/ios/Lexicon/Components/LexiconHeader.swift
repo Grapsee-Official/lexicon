@@ -218,6 +218,7 @@ struct LexiconSidebar: View {
                 row(icon: "eye", label: "Accessibility & reading controls") { goSettings(7) }
                 row(icon: "bell", label: "Notifications & reminders") { goSettings(6) }
                 row(icon: "questionmark.circle", label: "Help & support") { goSettings(8) }
+                row(icon: "leaf", label: "Welcome & setup") { go(ChildPage(kind: .onboarding, index: 0)) }
 
                 Text("No account needed. Your words stay on this device.")
                     .font(.lexiconBody(9))

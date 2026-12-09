@@ -1668,7 +1668,7 @@ struct SelectedTextCompanionForm: View {
             }.buttonStyle(.borderedProminent).disabled(term.isEmpty || term.utf16.count > 512)
             Button("Translate passage on device") { vm.openChild(ChildPage(kind: .translationStudio, key: term, index: 9, sourceCode: session.source)) }.buttonStyle(.bordered).disabled(term.isEmpty)
             if term.utf16.count > 512 { Text("Select a shorter word or phrase within the passage for dictionary translation.").font(.lexiconLong(15)) }
-            ForEach(["Definitions","Synonyms","Antonyms","Pronunciation"],id: \.self) { action in
+            ForEach(["Definitions","Synonyms","Antonyms","Examples","Pronunciation"],id: \.self) { action in
                 Button(action) { session.mode = action; limit = 12; status = "" }
                     .buttonStyle(.bordered).disabled(term.isEmpty || term.utf16.count > 512)
             }
@@ -1757,6 +1757,12 @@ struct SelectedTextCompanionForm: View {
                         if entry.synonyms.isEmpty { Text("No synonyms recorded.") }
                         ForEach(Array(entry.synonyms.enumerated()), id: \.offset) { _, synonym in
                             Button(synonym) { change(synonym) }.buttonStyle(.borderless)
+                        }
+                    } else if session.mode == "Examples" {
+                        if entry.examples.isEmpty { Text("No examples recorded for this entry.") }
+                        ForEach(Array(entry.examples.enumerated()), id: \.offset) { _, example in
+                            Text(example).font(.lexiconLong(16)).textSelection(.enabled)
+                            Button("Hear this example") { vm.pronounce(example, language: entry.language) }
                         }
                     } else {
                         Text(entry.phonetic.isEmpty ? "Phonetic notation not recorded." : entry.phonetic).font(.lexiconLong(16))

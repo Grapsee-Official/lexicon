@@ -1519,7 +1519,7 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
         },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Translate a word or recorded phrase") }
         OutlinedButton(enabled = term.isNotBlank(), onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, term, 9, sourceCode = source)) }, modifier = Modifier.fillMaxWidth()) { Text("Translate passage on device") }
         if (term.length > 512) ChildParagraph("Select a shorter word or phrase within the passage for dictionary translation.",ink)
-        listOf("Definitions","Synonyms","Antonyms","Pronunciation").forEach { action ->
+        listOf("Definitions","Synonyms","Antonyms","Examples","Pronunciation").forEach { action ->
             OutlinedButton(enabled = term.isNotBlank() && term.length <= 512,onClick = { mode = action; limit = 12; status = "" },
                 modifier = Modifier.fillMaxWidth()) { Text(action) }
         }
@@ -1549,6 +1549,13 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
                             if (entry.antonyms.isEmpty()) ChildParagraph("No antonyms recorded.",ink)
                             else entry.antonyms.forEach { antonym ->
                                 TextButton(onClick = { change(androidx.compose.ui.text.input.TextFieldValue(antonym)) }) { Text(antonym) }
+                            }
+                        }
+                        "Examples" -> {
+                            if (entry.examples.isEmpty()) ChildParagraph("No examples recorded for this entry.",ink)
+                            entry.examples.forEach { example ->
+                                SelectionContainer { ChildParagraph(example,ink) }
+                                TextButton(onClick = { vm.pronounce(example, entry.language) }) { Text("Hear this example") }
                             }
                         }
                         "Pronunciation" -> {

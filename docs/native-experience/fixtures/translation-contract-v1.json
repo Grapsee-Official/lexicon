@@ -1,0 +1,156 @@
+{
+  "contract": "lexicon.translation-result-fixtures",
+  "version": 1,
+  "note": "UI-validation fixtures only. Mock results must never be presented as production translations. Forbidden fields anywhere in a result: confidence, score, probability, modelConfidence. Candidate order is catalog order, not a ranking.",
+  "fixtures": [
+    {
+      "fixtureId": "word-exact-success-001",
+      "input": { "text": "Solitude", "textUnits": 8, "unitKind": "utf16", "truncated": false,
+                 "sourceCode": "en", "targetCode": "bn", "classification": "word", "context": null,
+                 "origin": { "kind": "android-process-text", "writable": true } },
+      "status": "success",
+      "provenance": { "kind": "recorded-dictionary",
+                      "resource": { "catalogKind": "bundled-catalog", "schemaVersion": 2, "sha256": null },
+                      "entryIds": ["w_solitude"], "translationIdentities": ["t_solitude_bn"] },
+      "candidates": [ { "text": "নির্জনতা", "languageCode": "bn", "languageName": "Bengali",
+                        "sense": null, "variant": null, "transliteration": null,
+                        "entryId": "w_solitude", "translationIdentity": "t_solitude_bn" } ],
+      "segments": null, "diagnostics": [],
+      "handoff": { "mode": "writable-replaceable", "originalExactMatch": true }
+    },
+    {
+      "fixtureId": "word-ambiguous-source-001",
+      "input": { "text": "serendipity", "textUnits": 11, "unitKind": "utf16", "truncated": false,
+                 "sourceCode": null, "targetCode": "fr", "classification": "word", "context": null,
+                 "origin": { "kind": "in-app", "writable": false } },
+      "status": "partial-ambiguous",
+      "provenance": { "kind": "recorded-dictionary",
+                      "resource": { "catalogKind": "starter", "schemaVersion": 2, "sha256": null },
+                      "entryIds": ["w_serendipity_en"], "translationIdentities": [] },
+      "candidates": [],
+      "segments": null,
+      "diagnostics": [ { "code": "ambiguous-source-language", "messageKey": "choose-source-language" } ],
+      "handoff": { "mode": "copy-share", "originalExactMatch": false }
+    },
+    {
+      "fixtureId": "word-ambiguous-senses-001",
+      "input": { "text": "light", "textUnits": 5, "unitKind": "utf16", "truncated": false,
+                 "sourceCode": "en", "targetCode": "de", "classification": "word", "context": null,
+                 "origin": { "kind": "in-app", "writable": false } },
+      "status": "partial-ambiguous",
+      "provenance": { "kind": "recorded-dictionary",
+                      "resource": { "catalogKind": "bundled-catalog", "schemaVersion": 2, "sha256": null },
+                      "entryIds": ["w_light"], "translationIdentities": ["t_light_de_1", "t_light_de_2"] },
+      "candidates": [
+        { "text": "Licht", "languageCode": "de", "languageName": "German", "sense": "illumination",
+          "variant": null, "transliteration": null, "entryId": "w_light", "translationIdentity": "t_light_de_1" },
+        { "text": "leicht", "languageCode": "de", "languageName": "German", "sense": "not heavy",
+          "variant": null, "transliteration": null, "entryId": "w_light", "translationIdentity": "t_light_de_2" }
+      ],
+      "segments": null,
+      "diagnostics": [ { "code": "multiple-senses", "messageKey": "choose-sense" } ],
+      "handoff": { "mode": "copy-share", "originalExactMatch": false }
+    },
+    {
+      "fixtureId": "word-no-defensible-001",
+      "input": { "text": "floccinaucinihilipilification", "textUnits": 29, "unitKind": "utf16", "truncated": false,
+                 "sourceCode": "en", "targetCode": "bn", "classification": "word", "context": null,
+                 "origin": { "kind": "ios-edit-menu", "writable": false } },
+      "status": "no-defensible-translation",
+      "provenance": { "kind": "recorded-dictionary",
+                      "resource": { "catalogKind": "bundled-catalog", "schemaVersion": 2, "sha256": null },
+                      "entryIds": [], "translationIdentities": [] },
+      "candidates": [], "segments": null,
+      "diagnostics": [ { "code": "no-exact-record", "messageKey": "no-recorded-equivalent" } ],
+      "handoff": { "mode": "copy-share", "originalExactMatch": false }
+    },
+    {
+      "fixtureId": "passage-device-success-001",
+      "input": { "text": "Bonjour, comment allez-vous aujourd'hui ?", "textUnits": 39, "unitKind": "utf16",
+                 "truncated": false, "sourceCode": "fr", "targetCode": "en",
+                 "classification": "passage", "context": null,
+                 "origin": { "kind": "android-process-text", "writable": true } },
+      "status": "success",
+      "provenance": { "kind": "device-passage", "provider": "android-on-device", "availability": "installed" },
+      "candidates": [ { "text": "Hello, how are you today?", "languageCode": "en", "languageName": "English",
+                        "sense": null, "variant": null, "transliteration": null,
+                        "entryId": null, "translationIdentity": null } ],
+      "segments": null, "diagnostics": [],
+      "handoff": { "mode": "writable-replaceable", "originalExactMatch": true }
+    },
+    {
+      "fixtureId": "passage-missing-resource-001",
+      "input": { "text": "Guten Morgen, wie geht es dir?", "textUnits": 30, "unitKind": "utf16",
+                 "truncated": false, "sourceCode": "de", "targetCode": "en",
+                 "classification": "passage", "context": null,
+                 "origin": { "kind": "in-app", "writable": false } },
+      "status": "missing-resource",
+      "provenance": { "kind": "device-passage", "provider": "apple-translation", "availability": "needs-prepare" },
+      "candidates": [], "segments": null,
+      "diagnostics": [ { "code": "language-resource-not-prepared", "messageKey": "prepare-language-on-device" } ],
+      "handoff": { "mode": "copy-share", "originalExactMatch": false }
+    },
+    {
+      "fixtureId": "passage-unsupported-pair-001",
+      "input": { "text": "Sveiki atvykę", "textUnits": 12, "unitKind": "utf16", "truncated": false,
+                 "sourceCode": "lt", "targetCode": "bn", "classification": "passage", "context": null,
+                 "origin": { "kind": "in-app", "writable": false } },
+      "status": "unsupported",
+      "provenance": { "kind": "device-passage", "provider": "android-on-device", "availability": "unsupported" },
+      "candidates": [], "segments": null,
+      "diagnostics": [ { "code": "unsupported-pair", "messageKey": "pair-not-supported-on-device" } ],
+      "handoff": { "mode": "copy-share", "originalExactMatch": false }
+    },
+    {
+      "fixtureId": "passage-processing-failure-001",
+      "input": { "text": "…", "textUnits": 1, "unitKind": "utf16", "truncated": false,
+                 "sourceCode": "en", "targetCode": "es", "classification": "passage", "context": null,
+                 "origin": { "kind": "in-app", "writable": false } },
+      "status": "processing-failure",
+      "provenance": { "kind": "device-passage", "provider": "apple-translation", "availability": "installed" },
+      "candidates": [], "segments": null,
+      "diagnostics": [ { "code": "provider-error", "messageKey": "device-could-not-translate" } ],
+      "handoff": { "mode": "copy-share", "originalExactMatch": false }
+    },
+    {
+      "fixtureId": "passage-words-partial-001",
+      "input": { "text": "The old bridge was quiet", "textUnits": 24, "unitKind": "utf16", "truncated": false,
+                 "sourceCode": "en", "targetCode": "bn", "classification": "passage", "context": null,
+                 "origin": { "kind": "shared-text", "writable": false } },
+      "status": "partial-ambiguous",
+      "provenance": { "kind": "passage-words",
+                      "resource": { "catalogKind": "bundled-catalog", "schemaVersion": 2, "sha256": null },
+                      "entryIds": [], "translationIdentities": [] },
+      "candidates": [],
+      "segments": [
+        { "token": "old", "candidateEntryIds": ["w_old"], "uncovered": false },
+        { "token": "bridge", "candidateEntryIds": ["w_bridge"], "uncovered": false },
+        { "token": "quiet", "candidateEntryIds": [], "uncovered": true }
+      ],
+      "diagnostics": [ { "code": "partial-coverage", "messageKey": "some-words-uncovered" } ],
+      "handoff": { "mode": "copy-share", "originalExactMatch": false }
+    },
+    {
+      "fixtureId": "handoff-readonly-001",
+      "input": { "text": "Solitude", "textUnits": 8, "unitKind": "utf16", "truncated": false,
+                 "sourceCode": "en", "targetCode": "bn", "classification": "word", "context": null,
+                 "origin": { "kind": "android-process-text", "writable": false } },
+      "status": "success",
+      "provenance": { "kind": "recorded-dictionary",
+                      "resource": { "catalogKind": "bundled-catalog", "schemaVersion": 2, "sha256": null },
+                      "entryIds": ["w_solitude"], "translationIdentities": ["t_solitude_bn"] },
+      "candidates": [ { "text": "নির্জনতা", "languageCode": "bn", "languageName": "Bengali",
+                        "sense": null, "variant": null, "transliteration": null,
+                        "entryId": "w_solitude", "translationIdentity": "t_solitude_bn" } ],
+      "segments": null, "diagnostics": [],
+      "handoff": { "mode": "read-only", "originalExactMatch": true }
+    }
+  ],
+  "assertions": [
+    "exactly one status per fixture",
+    "candidates empty iff status in unsupported|missing-resource|no-defensible-translation|processing-failure",
+    "partial-ambiguous carries an explicit diagnostics code; no candidate is preselected",
+    "no confidence/score/probability/modelConfidence field anywhere",
+    "provenance.kind is never deterministic-engine in fixtures (Stage B not integrated)"
+  ]
+}

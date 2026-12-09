@@ -300,6 +300,7 @@ fun LexiconSidebar(viewModel: LexiconViewModel) {
         SidebarRow(Icons.Outlined.Visibility, "Accessibility & reading controls") { goSettings(7) }
         SidebarRow(Icons.Outlined.Notifications, "Notifications & reminders") { goSettings(6) }
         SidebarRow(Icons.Outlined.Info, "Help & support") { goSettings(8) }
+        SidebarRow(Icons.Outlined.Info, "Welcome & setup") { go(ChildPage(ChildKind.ONBOARDING, index = 0)) }
         Spacer(Modifier.height(10.dp))
         Text("No account needed. Your words stay on this device.", color = muted, style = LexiconTextStyles.BrandTagline)
         Spacer(Modifier.height(24.dp))
