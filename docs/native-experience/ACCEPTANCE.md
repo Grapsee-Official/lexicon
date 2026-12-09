@@ -70,6 +70,15 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   failing screen — infra race confirmed. CI harness hardened in `6c042bb4`
   (5 launch attempts, 5s settle, recovery on attempts 3+5; quality gate
   unchanged) and re-dispatched as run `48395994022`.
+- Run `48395994022` (commit `6c042bb4`, copy-actions + hardened 5-launch
+  harness): C++ ✅, Android ✅, iOS compile ✅; iOS capture ❌ at
+  `dark/profile` after 5 launches (with simulator recovery). Across six
+  feature runs the failing screen rotates (`dark/profile` 3×,
+  `dark/translation_studio` 3× incl. pre-change main); `dark/profile` passed
+  outright in runs 48323778438/48378659432/48389859541. No fatal/crash lines
+  in the iOS failure log. Watch item: `dark/translation_studio` is 0-for-4
+  attempts (light + Android-dark pass; first-frame/foreground race family,
+  no crash evidence) — not claimed as proven infra for that one screen.
 - Final-HEAD verification run `48372257360` (commit `bbba9e17`, all functional
   increments): C++ ✅, Android ✅ 50/50, iOS compile ✅; iOS capture ❌ at
   `dark/profile` blank-white (all 3 launches) — the rotating simulator paint-race
