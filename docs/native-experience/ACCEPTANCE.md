@@ -11,7 +11,7 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 | 3 | Revised information architecture | ✅ | 5 principal destinations; Sidebar (management) + Profile (identity); 67-directory link removed from user IA |
 | 4 | Native navigation (More→Explore) | ✅ Android+iOS | Compass heritage icon (new vector/SVG/Swift path), MORE kept as deprecated route/tab alias; back/history preserved |
 | 5 | Explore / Sidebar / Profile | ✅ Android+iOS | Explore: 5 curated sections over existing child pages. Sidebar: hamburger → `menuOpen` panel incl. direct Theme toggle + Welcome & setup. Profile: avatar → `ChildKind.PROFILE` reusing `WelcomeForm(mode 5)` + summary. No sign-in fabricated. Collections hub gains a clear “Create collection” entry. |
-| 6 | Shared contextual presentation | ⚠️ Partial (benchmark step) | Selected Text Companion: auto-opens Definitions on arrival, Explain mode (recorded definitions/examples/etymology only), tappable Synonyms/Antonyms, Examples mode with hear-example, destination picker threading targetCode into Translation Studio initialTarget, Examples mode with hear-example, Share selection, Draft-a-reply handoff into Writing Studio, Keep-this-word linked save, Hear-selection, Android return-without-replacing; dock hidden on handoff pages (Studio idx 5/6/9, Translation idx 2). Full unified result panel deferred to Stage E per `SERVICE_CONTRACT.md`. |
+| 6 | Shared contextual presentation | ⚠️ Partial (benchmark step) | Selected Text Companion: auto-opens Definitions on arrival, Explain mode (recorded definitions/examples/etymology only), tappable Synonyms/Antonyms, Examples mode with hear-example, destination picker threading targetCode into Translation Studio initialTarget, Examples mode with hear-example, Share selection, Draft-a-reply handoff into Writing Studio, Keep-this-word linked save, Hear-selection, Android return-without-replacing; dock hidden on handoff pages (Studio idx 5/6/9, Translation idx 2). Unified status taxonomy now rendered in companion results and passage coverage; full single-panel refactor across Studio/Result/Handoff remains Stage E follow-up per `SERVICE_CONTRACT.md`. |
 | 7 | Artwork registry | ✅ | `ARTWORK_REGISTRY.md` — interim allocations + 8 commissioning briefs; no geometric substitutes introduced |
 | 8 | Design-system components | ✅ | Existing tokens/typography untouched; new compass joins heritage icon family; Sidebar uses `LeafSprig/BotanicalSprig` micro-ornament only |
 | 9 | Versioned service-contract proposal | ✅ (proposal) | `SERVICE_CONTRACT.md` v1 — statuses, provenance, forbidden confidence fields, fixtures list |
@@ -107,6 +107,11 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Stage E status-line run `48425347901` (commit `b821d6d5`): **completed
+  success** — C++ ✅, Android ✅, iOS ✅ (sync capture full pass again,
+  incl. quality/bookplate/diversity gates). Companion contract status
+  banner verified compiling+capturing on both platforms. Passage
+  coverage line (`86cadc7f`) dispatched next for verification.
 - Final-HEAD verification run `48372257360` (commit `bbba9e17`, all functional
   increments): C++ ✅, Android ✅ 50/50, iOS compile ✅; iOS capture ❌ at
   `dark/profile` blank-white (all 3 launches) — the rotating simulator paint-race
