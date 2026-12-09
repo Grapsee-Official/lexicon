@@ -903,6 +903,13 @@ cases=[
 ("pt-BR","es","Estou procurando trabalho.","Yo estoy buscando trabajo."),
 ("es","pt-BR","Ella busca trabajo.","Ela procura trabalho."),
 ("es","pt-BR","Pescado es bueno.",None),
+# Medial frequency and additive operators under progressive aspect.
+("es","pt-BR","Yo también estoy buscando trabajo.","Eu também estou procurando trabalho."),
+("pt-BR","es","Eu também estou procurando trabalho.","Yo también estoy buscando trabajo."),
+("es","pt-BR","Ella también está leyendo el libro.","Ela também está lendo o livro."),
+("pt-BR","es","Ela também está lendo o livro.","Ella también está leyendo el libro."),
+("es","pt-BR","Ella siempre está leyendo el libro.","Ela sempre está lendo o livro."),
+("pt-BR","es","Ela sempre está lendo o livro.","Ella siempre está leyendo el libro."),
 # Lovely/asleep copular paradigms and mucho degree on comparatives.
 ("es","pt-BR","La mujer es bella.","A mulher é bela."),
 ("pt-BR","es","A mulher é bela.","La mujer es bella."),

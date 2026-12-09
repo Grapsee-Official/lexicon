@@ -1970,7 +1970,7 @@ struct Engine::Impl {
     // Scope is a linguistic constraint, not a word-order preference.
     // Keep simple, unnegated finite propositions and standalone nunca;
     // competing negation, modal, question and experiencer scopes abstain.
-    if(frequency(x.temporal)&&(x.negative||!x.modality.empty()||question||x.experiencer_construction||complement_head)){reject("frequency_scope_unresolved");return;}
+    if(frequency(x.temporal)&&(x.negative||!(x.modality.empty()||x.modality=="progressive")||question||x.experiencer_construction||complement_head)){reject("frequency_scope_unresolved");return;}
     // Phase and additive operators have an overt preverbal position.
     // Preserve that position across transfer, rather than turning an
     // aspectual presupposition into a final time adjunct. Negative
@@ -1978,7 +1978,7 @@ struct Engine::Impl {
     // operators, with no inference of the omitted prior state.
     if(medial_operator(x.temporal)){
      if(x.existential||x.experiencer_construction||x.shared_subject||x.passive||
-        question||complement_head||!x.modality.empty()||x.subject=="implicit3"||
+        question||complement_head||!(x.modality.empty()||x.modality=="progressive")||x.subject=="implicit3"||
         ns||no||x.temporal_interval||x.fronted_location){
       reject("phase_or_additive_scope_unresolved");return;
      }
