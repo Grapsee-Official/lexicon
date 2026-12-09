@@ -62,7 +62,7 @@ Dispositions: **Principal** = one of 5 dock positions · **Nested** = inside a p
 | 32 | Language Pair Manager | Relocate: Sidebar → Language preferences | Language Pair Manager (LANGUAGES 1) |
 | 33 | Offline Language Pack Detail | Relocate: Sidebar → Language and device | Offline Pack Detail |
 | 34 | Download Manager | Relocate: Sidebar → Offline language library | Offline Library & Downloads (LANGUAGES 2) |
-| 35 | Pronunciation Studio | Component of Word Detail | Pronunciation Studio (WORD_ACTIONS 1) |
+| 35 | Pronunciation Studio | Component of Word Detail; linked from Explore §E | Pronunciation Studio (WORD_ACTIONS 1, featured-word seed) |
 | 36 | Phrase & Idiom Explorer | Nested destination | Explore §B → Phrase & Idiom Explorer |
 | 37 | Phrase & Idiom Detail | Nested destination | Phrase & Idiom Detail |
 | 38 | Word Builder | Component of Word Detail; linked from Explore §B | Word Builder (WORD_ACTIONS 2, featured-word seed) |
