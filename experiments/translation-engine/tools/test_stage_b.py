@@ -798,6 +798,14 @@ cases=[
 ("es","pt-BR","Ella durmió dos veces.","Ela dormiu duas vezes."),
 ("pt-BR","es","Ela dormiu duas vezes.","Ella durmió dos veces."),
 ("es","pt-BR","No como carne una vez por semana.",None),
+# Bare mass objects: authored salt frame for usar and the authored
+# alcohol noun with an exact drink frame.
+("es","pt-BR","Ella usa sal.","Ela usa sal."),
+("pt-BR","es","Ela usa sal.","Ella usa sal."),
+("es","pt-BR","Ella no usa sal.","Ela não usa sal."),
+("pt-BR","es","Ela não usa sal.","Ella no usa sal."),
+("es","pt-BR","Yo bebo alcohol.","Eu bebo álcool."),
+("pt-BR","es","Eu bebo álcool.","Yo bebo alcohol."),
 ]
 # The UD-attested hacer pair exists only in the direct pack.
 if (a.pack/"dbnary-direct-evidence.json").exists():
