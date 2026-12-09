@@ -168,9 +168,9 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
         Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(title,{ title = draftPrefix(it,160) },label = { Text("Manuscript title") },singleLine = true,
-                modifier = Modifier.fillMaxWidth(),textStyle = TextStyle(fontFamily = DisplayFontFamily,fontSize = 23.sp,color = ink))
+                modifier = Modifier.fillMaxWidth(),textStyle = TextStyle(fontFamily = DisplayFontFamily,fontSize = 23.sp,color = ink,lineHeight = 34.sp,lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)))
             OutlinedTextField(field,::change,label = { Text("Your own words") },minLines = 9,maxLines = 22,
-                modifier = Modifier.fillMaxWidth(),textStyle = TextStyle(fontFamily = LongFontFamily,fontSize = 18.sp,lineHeight = 28.sp,color = ink))
+                modifier = Modifier.fillMaxWidth(),textStyle = TextStyle(fontFamily = LongFontFamily,fontSize = 18.sp,lineHeight = 34.sp,color = ink,lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)))
             Text("$wordCount whitespace-delimited words · " + field.text.length + " / 16,000 text units",color = accent,fontSize = 12.sp)
             Row {
                 TextButton(enabled = undo.isNotEmpty(),onClick = {
@@ -453,7 +453,7 @@ internal fun WritingRevisionForm(vm: LexiconViewModel, page: ChildPage, ink: Col
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Original manuscript",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
             OutlinedTextField(original,::change,label = { Text("Original") },minLines = 5,maxLines = 15,modifier = Modifier.fillMaxWidth(),
-                textStyle = TextStyle(fontFamily = LongFontFamily,fontSize = 18.sp,color = ink))
+                textStyle = TextStyle(fontFamily = LongFontFamily,fontSize = 18.sp,color = ink,lineHeight = 30.sp,lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)))
             TextButton(onClick = { clipboard.getText()?.text?.let(::change) }) { Text("Paste manuscript") }
             Text(original.length.toString() + " / 16,000 text units",color = accent,fontSize = 12.sp)
         }
@@ -597,7 +597,7 @@ internal fun GuidedWritingForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
                     Text("The incoming letter",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
                     StudioLanguagePicker("Incoming language",name(source),languages,"",ink,accent) { source = it }
                     OutlinedTextField(original,{ update(it,true) },label = { Text("Original text") },minLines = 4,maxLines = 12,modifier = Modifier.fillMaxWidth(),
-                        textStyle = TextStyle(fontFamily = LongFontFamily,fontSize = 17.sp,color = ink))
+                        textStyle = TextStyle(fontFamily = LongFontFamily,fontSize = 17.sp,color = ink,lineHeight = 29.sp,lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)))
                     TextButton(onClick = { paste(original,true) }) { Text("Paste incoming text") }
                     OutlinedButton(enabled = original.text.isNotBlank(),onClick = { explore(original,source) },modifier = Modifier.fillMaxWidth()) { Text("Understand selected words") }
                     ChildParagraph("Select a difficult word to find recorded meanings or translations. The original remains separate.",ink)
@@ -629,7 +629,7 @@ internal fun GuidedWritingForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
         Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(draft,{ update(it,false) },label = { Text("Manuscript") },minLines = 7,maxLines = 18,modifier = Modifier.fillMaxWidth(),
-                textStyle = TextStyle(fontFamily = LongFontFamily,fontSize = 18.sp,lineHeight = 28.sp,color = ink))
+                textStyle = TextStyle(fontFamily = LongFontFamily,fontSize = 18.sp,lineHeight = 34.sp,color = ink,lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)))
             Text(draft.text.length.toString() + " / 16,000 text units",color = accent,fontSize = 12.sp)
             TextButton(onClick = { paste(draft,false) }) { Text("Paste into manuscript") }
             OutlinedButton(enabled = selected(draft).isNotBlank(),onClick = { explore(draft,language) },modifier = Modifier.fillMaxWidth()) { Text("Explore selected expression") }
