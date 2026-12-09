@@ -2503,7 +2503,7 @@ struct Engine::Impl {
        }
        if(object_question){
         if(!question||p!=Pos::VerbTransitive||m->target_pos!=Pos::VerbTransitive||
-           c.experiencer_construction||c.subject=="implicit3"||!cl.first.empty()||!c.modality.empty())continue;
+           c.experiencer_construction||c.subject=="implicit3"||!cl.first.empty()||!(c.modality.empty()||c.modality=="progressive"))continue;
         if(concept(c.predicate).rfind("framet_udctx_",0)==0){reject("contextual_object_gap_unresolved");continue;}
         if(m->objects.empty()&&argument_classes.find({l,c.predicate})==argument_classes.end())continue;
         c.interrogative="what_object";add(c,p,v.end);continue;
@@ -2804,7 +2804,7 @@ struct Engine::Impl {
           objects.emplace_back("",""+adv.form->sense,adv.end);
        for(auto& obj:objects){
         bool marked=std::get<0>(obj)=="to"||std::get<0>(obj)=="to_m";
-        if(indefinite_pronoun_support&&p==Pos::VerbTransitive&&!object_gap&&c.modality.empty()&&c.clitic.empty()){
+        if(indefinite_pronoun_support&&p==Pos::VerbTransitive&&!object_gap&&(c.modality.empty()||c.modality=="progressive")&&c.clitic.empty()){
          static const std::set<std::string> human_frames={"see","hear","find","search","visit","call","assist","love","hate"};
          static const std::set<std::string> thing_frames={"see","hear","find","read","write","buy","eat","drink","sell","prepare","carry","learn","know_answer","do"};
          for(auto q:analyze(l,ts,std::get<2>(obj),end,Pos::Pronoun,budget)){
