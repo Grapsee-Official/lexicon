@@ -873,7 +873,11 @@ cases=[
 ("pt-BR","es","Ele faz isso.","Él hace eso."),
 ("es","pt-BR","Ella hace música.","Ela faz música."),
 ("pt-BR","es","Ela faz música.","Ella hace música."),
-("es","pt-BR","¿Qué estabas haciendo esta mañana?",None),
+("es","pt-BR","¿Qué estabas haciendo esta mañana?","O que você estava fazendo esta manhã?"),
+("es","pt-BR","¿Qué estabas haciendo?","O que você estava fazendo?"),
+("pt-BR","es","O que você estava fazendo?","¿Qué estabas haciendo?"),
+("es","pt-BR","Ella estaba haciendo esto esta mañana.","Ela estava fazendo isto esta manhã."),
+("pt-BR","es","Ela estava fazendo isto esta manhã.","Ella estaba haciendo esto esta mañana."),
 ("pt-BR","es","Eu estou melhor.","Yo estoy mejor."),
 # Modal plus copular nominal complement: desire/ability auxiliaries
 # followed by ser/se infinitive and a predicate nominal.
