@@ -774,6 +774,14 @@ cases=[
 ("pt-BR","es","Ela dormiu durante a tarde.","Ella durmió durante la tarde."),
 ("es","pt-BR","Llegó tarde.","Chegou tarde."),
 ("pt-BR","es","Chegou tarde.","Llegó tarde."),
+# Demonstrative morning phrases with the authored morning noun.
+# The adverbial mañana (tomorrow) reading is unchanged.
+("es","pt-BR","Voy a salir esta mañana.","Eu vou sair esta manhã."),
+("pt-BR","es","Vou sair esta manhã.","Yo voy a salir esta mañana."),
+("es","pt-BR","Ella durmió durante la mañana.","Ela dormiu durante a manhã."),
+("pt-BR","es","Ela dormiu durante a manhã.","Ella durmió durante la mañana."),
+("es","pt-BR","Voy a salir mañana.","Eu vou sair amanhã."),
+("pt-BR","es","Vou sair amanhã.","Yo voy a salir mañana."),
 ]
 cases.extend([
  ("es","pt-BR","Ella habla del proyecto.","Ela fala sobre o projeto."),

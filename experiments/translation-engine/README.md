@@ -199,4 +199,7 @@ A single first-person object clitic attached to the infinitive is admitted under
 ### Authored afternoon noun and demonstrative time phrases
 The time-of-day noun tarde/tarde enters as an authored nominal paradigm with independent directional rows, admitted through the existing shared-synset gate. Its curated status replaces the split equal-sense-set inventory senses that previously left Spanish without a Portuguese transfer and without a time-class row, which blocked demonstrative phrases such as esta tarde in both directions. The engine landmark and time-unit inventories gain the afternoon concept, so bare demonstrative durations and durante phrases compose; the adverbial tarde (late) reading is unchanged. No frozen candidate used the replaced inventory senses. Development cases are original grammatical combinations, not chosen from the frozen inputs.
 
+### Authored morning noun
+The morning noun enters through the same authored paradigm path as afternoon: complete forms in both languages, independent directional rows admitted by shared synsets, and the morning concept in the engine landmark and time-unit inventories. This replaces the split inventory senses that left Spanish without a Portuguese transfer for demonstrative phrases such as esta mañana. The adverbial mañana (tomorrow) and PT amanhã readings are unchanged. Development cases are original grammatical combinations, not chosen from the frozen inputs.
+
 

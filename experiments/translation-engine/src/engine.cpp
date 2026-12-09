@@ -1646,7 +1646,7 @@ struct Engine::Impl {
  struct TemporalMatch{std::string relation;NounPhrase landmark;std::size_t end;};
  bool temporal_landmark(Language l,const NounPhrase& np) const{
   if(np.possessor||np.coordinate||np.proper_person||np.proper_place||has_scoped_noun(l,np))return false;
-  static const std::set<std::string> landmarks={"year","month","week","day","hour","minute","winter","summer","spring","autumn","afternoon","meeting","lesson","match","election"};
+  static const std::set<std::string> landmarks={"year","month","week","day","hour","minute","winter","summer","spring","autumn","afternoon","morning","meeting","lesson","match","election"};
   if(landmarks.count(concept(np.noun)))return true;
   auto m=mapping(l,np.noun);if(!m)return false;
   auto tl=l==Language::Spanish?Language::BrazilianPortuguese:Language::Spanish;
@@ -1732,7 +1732,7 @@ struct Engine::Impl {
    bool place_allowed=(pos==Pos::VerbIntransitive&&iv_locations.count(concept(c.predicate)))||
     (pos==Pos::VerbTransitive&&tv_locations.count(concept(c.predicate))&&
      !c.object.possessor&&!c.object.coordinate&&!path_place_allowed(c.object.noun));
-   static const std::set<std::string> time_units={"year","month","week","day","hour","minute","winter","summer","spring","autumn","afternoon"};
+   static const std::set<std::string> time_units={"year","month","week","day","hour","minute","winter","summer","spring","autumn","afternoon","morning"};
    for(auto pr:analyze(l,ts,i,end,Pos::Preposition,budget)){
     auto k=pr.form->sense;
     if(place_allowed&&(k=="in"||(l==Language::BrazilianPortuguese&&(k=="in_m"||k=="in_f"||k=="in_mp"||k=="in_fp"||(demonstrative_composition_support&&fused_demo_for(k,"in")))))){
@@ -2072,7 +2072,7 @@ struct Engine::Impl {
     if(!question&&!complement_head&&c.temporal.empty()&&!c.negative&&!c.temporal_interval&&
        c.modality.empty()&&!c.existential&&!c.experiencer_construction&&!c.shared_subject&&
        (pos==Pos::VerbTransitive||pos==Pos::VerbIntransitive)){
-     static const std::set<std::string> time_units={"year","month","week","day","hour","minute","winter","summer","spring","autumn","afternoon"};
+     static const std::set<std::string> time_units={"year","month","week","day","hour","minute","winter","summer","spring","autumn","afternoon","morning"};
      for(auto prep:analyze(l,ts,stop,end,Pos::Preposition,budget)){
       if(prep.form->sense!="during")continue;
       for(auto np:nominal(l,ts,prep.end,end,budget,false,diagnostics)){
@@ -2091,7 +2091,7 @@ struct Engine::Impl {
     if(temporal_relation_support&&!question&&!complement_head&&c.temporal.empty()&&!c.negative&&!c.temporal_interval&&
        !c.existential&&!c.experiencer_construction&&!c.shared_subject&&
        (pos==Pos::VerbTransitive||pos==Pos::VerbIntransitive)){
-     static const std::set<std::string> time_units={"year","month","week","day","hour","minute","winter","summer","spring","autumn","afternoon"};
+     static const std::set<std::string> time_units={"year","month","week","day","hour","minute","winter","summer","spring","autumn","afternoon","morning"};
      for(auto np:nominal(l,ts,stop,end,budget,false,diagnostics)){
       if(np.end!=end||np.np.possessor||np.np.coordinate||!time_units.count(concept(np.np.noun)))continue;
       const auto& det=np.np.determiner;
