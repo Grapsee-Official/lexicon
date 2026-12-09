@@ -867,6 +867,13 @@ cases=[
 ("es","pt-BR","¿El servicio está disponible?","O serviço está disponível?"),
 ("pt-BR","es","O serviço está disponível?","¿El servicio está disponible?"),
 ("es","pt-BR","Estoy mejor.","Eu estou melhor."),
+# Authored Spanish-to-Portuguese hacer transfer from UD-attested
+# joint pairs; the reverse direction keeps the udctx pair sense.
+("es","pt-BR","Él hace esto.","Ele faz isso."),
+("pt-BR","es","Ele faz isso.","Él hace eso."),
+("es","pt-BR","Ella hace música.","Ela faz música."),
+("pt-BR","es","Ela faz música.","Ella hace música."),
+("es","pt-BR","¿Qué estabas haciendo esta mañana?","O que você estava fazendo esta manhã?"),
 ("pt-BR","es","Eu estou melhor.","Yo estoy mejor."),
 # Modal plus copular nominal complement: desire/ability auxiliaries
 # followed by ser/se infinitive and a predicate nominal.

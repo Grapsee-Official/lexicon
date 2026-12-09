@@ -365,5 +365,6 @@ es_secret	pt_secret	secreto	secreto	adj	adj	-	authored copular adjective identit
 es_lake	pt_lake	lago	lago	noun	noun	-	authored common noun; shared synset for the lake
 es_cup	pt_cup	taza	xícara	noun	noun	-	authored common noun; shared synset for the cup
 es_bowl	pt_bowl	tazón	tigela	noun	noun	-	authored common noun; shared synset for the bowl
+es_do	pt_do	hacer	fazer	vt	vt	music,wnobjctx_171c66c068a2954de8b3,wnobjctx_1dc856bb4381ff2c1d07,wnobjctx_7533071fa396f15c764e,wnobjctx_c678f18b5e4a7a3a566f,wnobjctx_fd99ca25e21742807b80,wnp_00d0fa76892be407e8f9	authored directional transfer from UD-attested joint pairs; reverse direction remains the udctx pair sense
 es_lovely	pt_lovely	bello	belo	adj	adj	-	authored copular adjective identity
 es_available	pt_available	disponible	disponível	adj	adj	-	authored copular adjective both
