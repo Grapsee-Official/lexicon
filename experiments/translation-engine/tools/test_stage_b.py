@@ -871,10 +871,12 @@ cases=[
 # Modal plus copular nominal complement: desire/ability auxiliaries
 # followed by ser/se infinitive and a predicate nominal.
 ("es","pt-BR","¿Quieres ser mi mujer?","Você quer ser minha mulher?"),
-("pt-BR","es","Você quer ser minha mulher?","¿Quieres ser mi mujer?"),
+("pt-BR","es","Você quer ser minha mulher?","¿Tú quieres ser mi mujer?"),
 ("es","pt-BR","Él quiere ser estudiante.","Ele quer ser estudante."),
 ("pt-BR","es","Ele quer ser estudante.","Él quiere ser estudiante."),
 ("es","pt-BR","Quieren ser amigos.","Querem ser amigos."),
+("es","pt-BR","Él es estudiante.","Ele é estudante."),
+("pt-BR","es","Ele é estudante.","Él es estudiante."),
 ]
 # The UD-attested hacer pair exists only in the direct pack.
 if (a.pack/"dbnary-direct-evidence.json").exists():
