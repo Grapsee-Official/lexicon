@@ -883,6 +883,7 @@ cases=[
 ("es","pt-BR","Tiene un libro.","Tem um livro."),
 ("es","pt-BR","Tiene poco dinero.","Tem pouco dinheiro."),
 ("pt-BR","es","Tem um livro.",None),
+("pt-BR","es","Tem pouco dinheiro.",None),
 ]
 # The UD-attested hacer pair exists only in the direct pack.
 if (a.pack/"dbnary-direct-evidence.json").exists():

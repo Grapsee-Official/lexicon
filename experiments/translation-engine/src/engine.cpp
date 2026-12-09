@@ -1247,7 +1247,7 @@ struct Engine::Impl {
    // agreement. These closed-class senses are not interchangeable.
    if((d.first=="many"||d.first=="few"||d.first=="several"||d.first=="some"||d.first=="all_def")&&f.number!=Number::Plural){reject("quantifier_number");continue;}
    if((d.first=="each"||d.first=="every"||d.first=="negative_indef")&&f.number!=Number::Singular){reject("quantifier_number");continue;}
-   if((d.first=="quantity_more"||d.first=="quantity_less")&&f.number==Number::Singular&&!mass.count(concept(n.form->sense))){reject("quantity_requires_mass_or_plural");continue;}
+   if((d.first=="quantity_more"||d.first=="quantity_less"||d.first=="little_amount")&&f.number==Number::Singular&&!mass.count(concept(n.form->sense))){reject("quantity_requires_mass_or_plural");continue;}
    if(d.first.empty()&&f.number==Number::Singular&&!predicate_nominal&&!mass.count(concept(n.form->sense))&&!(language_domain_support&&named_language(n.form->sense))){reject("unsupported_bare_singular");continue;}
    if(!mapping(l,n.form->sense)){reject("missing_directional_noun");continue;}
    NounPhrase np{n.form->sense,d.first,"",f};
