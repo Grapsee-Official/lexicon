@@ -354,3 +354,4 @@ es_ugly	pt_ugly	feo	feio	adj	adj	-	authored copular adjective identity
 es_pregnant	pt_pregnant	embarazado	grávido	adj	adj	-	authored copular adjective state
 es_italian	pt_italian	italiano	italiano	adj	adj	-	authored copular adjective identity
 es_better	pt_better	mejor	melhor	adj	adj	-	authored copular adjective identity
+es_afternoon	pt_afternoon	tarde	tarde	noun	noun	-	authored time-of-day noun; shared synsets include afternoon period

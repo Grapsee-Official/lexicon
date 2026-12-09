@@ -766,6 +766,14 @@ cases=[
 ("es","pt-BR","Deja de llamarme.",None),
 ("pt-BR","es","Deixa de me chamar.",None),
 ("es","pt-BR","Me deja de llamar.",None),
+# Demonstrative time-of-day phrases with the authored afternoon noun.
+# The adverbial tarde (late) reading is unchanged.
+("es","pt-BR","Voy a salir esta tarde.","Vou sair esta tarde."),
+("pt-BR","es","Vou sair esta tarde.","Voy a salir esta tarde."),
+("es","pt-BR","Ella durmió durante la tarde.","Ela dormiu durante a tarde."),
+("pt-BR","es","Ela dormiu durante a tarde.","Ella durmió durante la tarde."),
+("es","pt-BR","Llegó tarde.","Chegou tarde."),
+("pt-BR","es","Chegou tarde.","Llegó tarde."),
 ]
 cases.extend([
  ("es","pt-BR","Ella habla del proyecto.","Ela fala sobre o projeto."),
