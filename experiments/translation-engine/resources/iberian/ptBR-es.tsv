@@ -6,7 +6,7 @@ pt_sell	es_sell	vender	vender	vt	vt	book,car,house,food,fruit,apple,shirt,phone,
 pt_open	es_open	abrir	abrir	vt	vt	door,window,book,box,letter,store	reverse: physical opening
 pt_close	es_close	fechar	cerrar	vt	vt	door,window,book,box,store	reverse: physical closing
 pt_eat	es_eat	comer	comer	vt	vt	bread,food,fruit,apple,meat,rice,cheese	reverse: ingestion
-pt_drink	es_drink	beber	beber	vt	vt	water,milk,coffee,tea,juice,wine	reverse: drink liquid
+pt_drink	es_drink	beber	beber	vt	vt	water,milk,coffee,tea,juice,wine,alcohol	reverse: drink liquid
 pt_sleep	es_sleep	dormir	dormir	vi	vi	-	reverse: sleep
 pt_work	es_work	trabalhar	trabajar	vi	vi	-	reverse: work intransitive
 pt_live	es_live	viver	vivir	vi	vi	-	reverse: live intransitive
@@ -38,7 +38,7 @@ pt_understand	es_understand	entender	entender	vt	vt	text,message,letter,story,qu
 pt_learn	es_learn	aprender	aprender	vt	vt	word,language,lesson	reverse: learn
 pt_teach	es_teach	ensinar	enseñar	vt	vt	language,lesson	reverse: teach subject matter
 pt_pay	es_pay	pagar	pagar	vt	vt	bill	reverse: pay bill
-pt_use	es_use	usar	usar	vt	vt	phone,computer,key,word,language,chair,table	reverse: use object
+pt_use	es_use	usar	usar	vt	vt	phone,computer,key,word,language,chair,table,salt	reverse: use object
 pt_have	es_have	ter	tener	vt	vt	book,key,car,house,phone,computer,bag,box,dog,cat,child,friend,money,question,contract,autonomy,duration,importance	reverse: possession; added exact lemma pairs supported by both UD language corpora
 pt_be_identity	es_be_identity	ser	ser	vc	vc	-	reverse: copular property; no existential sense
 pt_be_state	es_be_state	estar	estar	vc	vc	-	reverse: copular state; no existential sense
@@ -357,3 +357,4 @@ pt_better	es_better	melhor	mejor	adj	adj	-	reverse authored copular adjective id
 pt_afternoon	es_afternoon	tarde	tarde	noun	noun	-	reverse authored time-of-day noun; shared synsets include afternoon period
 pt_morning	es_morning	manhã	mañana	noun	noun	-	reverse authored time-of-day noun; shared synsets include morning period
 pt_occurrence	es_occurrence	vez	vez	noun	noun	-	reverse authored frequency noun; shared synsets include repeated occurrence
+pt_alcohol	es_alcohol	álcool	alcohol	noun	noun	-	reverse authored mass noun; shared synset for the substance

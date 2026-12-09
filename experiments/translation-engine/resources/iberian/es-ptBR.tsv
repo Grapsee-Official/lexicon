@@ -6,7 +6,7 @@ es_sell	pt_sell	vender	vender	vt	vt	book,car,house,food,fruit,apple,shirt,phone,
 es_open	pt_open	abrir	abrir	vt	vt	door,window,book,box,letter,store	physical opening
 es_close	pt_close	cerrar	fechar	vt	vt	door,window,book,box,store	physical closing
 es_eat	pt_eat	comer	comer	vt	vt	bread,food,fruit,apple,meat,rice,cheese	ingestion
-es_drink	pt_drink	beber	beber	vt	vt	water,milk,coffee,tea,juice,wine	drink liquid
+es_drink	pt_drink	beber	beber	vt	vt	water,milk,coffee,tea,juice,wine,alcohol	drink liquid
 es_sleep	pt_sleep	dormir	dormir	vi	vi	-	sleep
 es_work	pt_work	trabajar	trabalhar	vi	vi	-	work intransitive
 es_live	pt_live	vivir	viver	vi	vi	-	live intransitive
@@ -38,7 +38,7 @@ es_understand	pt_understand	entender	entender	vt	vt	text,message,letter,story,qu
 es_learn	pt_learn	aprender	aprender	vt	vt	word,language,lesson	learn
 es_teach	pt_teach	enseñar	ensinar	vt	vt	language,lesson	teach subject matter
 es_pay	pt_pay	pagar	pagar	vt	vt	bill	pay bill
-es_use	pt_use	usar	usar	vt	vt	phone,computer,key,word,language,chair,table	use object
+es_use	pt_use	usar	usar	vt	vt	phone,computer,key,word,language,chair,table,salt	use object
 es_have	pt_have	tener	ter	vt	vt	book,key,car,house,phone,computer,bag,box,dog,cat,child,friend,money,question,contract,autonomy,duration,importance	possession; added exact lemma pairs supported by both UD language corpora
 es_be_identity	pt_be_identity	ser	ser	vc	vc	-	copular property; no existential sense
 es_be_state	pt_be_state	estar	estar	vc	vc	-	copular state; no existential sense
@@ -357,3 +357,4 @@ es_better	pt_better	mejor	melhor	adj	adj	-	authored copular adjective identity
 es_afternoon	pt_afternoon	tarde	tarde	noun	noun	-	authored time-of-day noun; shared synsets include afternoon period
 es_morning	pt_morning	mañana	manhã	noun	noun	-	authored time-of-day noun; shared synsets include morning period
 es_occurrence	pt_occurrence	vez	vez	noun	noun	-	authored frequency noun; shared synsets include repeated occurrence
+es_alcohol	pt_alcohol	alcohol	álcool	noun	noun	-	authored mass noun; shared synset for the substance

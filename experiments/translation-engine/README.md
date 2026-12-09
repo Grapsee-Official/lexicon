@@ -208,4 +208,7 @@ Explicit demonstrative pronoun objects (esto/eso, isto/isso) are admitted with t
 ### Frequency phrases
 An occurrence quantity over the authored vez/vez(es) noun may follow a complete clause, optionally followed by a per-unit time phrase (una vez por semana, duas vezes). The occurrence noun enters as an authored nominal paradigm with independent directional rows admitted by shared synsets, and por gains an explicit per-frequency preposition sense in the authored closed class. Both constituents are typed event adjuncts realized in surface order in both languages; negation keeps abstaining because frequency scope under negation is not resolved. Development cases are original grammatical combinations, not chosen from the frozen inputs.
 
+### Bare mass objects: salt and alcohol
+The bare-singular mass inventory gains salt and alcohol. Salt already had authored senses and bidirectional transfers; its exact use frame is now listed for usar/usar. Alcohol enters as an authored nominal paradigm with independent directional rows admitted by the shared substance synset, replacing the split inventory senses (Spanish lacked the Portuguese transfer), and joins the exact drink frame. Bare singular count nouns outside the mass inventory keep abstaining. Development cases are original grammatical combinations, not chosen from the frozen inputs.
+
 
