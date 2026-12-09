@@ -172,7 +172,7 @@ struct LexiconSidebar: View {
                         Image(systemName: "xmark")
                             .font(.system(size: 15, weight: .regular))
                             .foregroundStyle(lexiconPalette(scheme).foreground)
-                            .frame(width: 40, height: 40)
+                            .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
