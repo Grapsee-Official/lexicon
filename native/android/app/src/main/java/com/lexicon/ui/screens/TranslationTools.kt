@@ -1450,6 +1450,7 @@ internal fun TranslationHistoryForm(vm: LexiconViewModel, ink: Color, accent: Co
 @Composable
 internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: Color, accent: Color, card: Color, rule: Color) {
     val state by vm.uiState.collectAsState()
+    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val shared = route.index == 6
     val languages = remember(state.catalogInfo) {
@@ -1590,9 +1591,9 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
             modifier = Modifier.fillMaxWidth()) { Text("Hear the selection") }
         OutlinedButton(enabled = term.isNotBlank(),onClick = {
             val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, term) }
-            LocalContext.current.startActivity(Intent.createChooser(shareIntent, "Share selection"))
+            context.startActivity(Intent.createChooser(shareIntent, "Share selection"))
         },modifier = Modifier.fillMaxWidth()) { Text("Share selection") }
-        val handoffActivity = findHandoffActivity(LocalContext.current)
+        val handoffActivity = findHandoffActivity(context)
         if (handoffActivity?.hasOriginalTextCaller() == true) {
             OutlinedButton(onClick = { handoffActivity.returnToTextCaller() },
                 modifier = Modifier.fillMaxWidth()) { Text("Return to source app without replacing") }
