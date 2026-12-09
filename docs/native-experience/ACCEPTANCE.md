@@ -40,6 +40,12 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   captures verified visually 25/25 (Explore, Profile, Sidebar, dock-free
   Selected Text all render); Android light contact sheet verified visually.
   Gate not lowered; re-dispatched as run `48321894661` (commit `32a63c8c`).
+- Runs `48321894661`/`48323484098` were superseded/cancelled by workflow concurrency
+  when newer dispatches were queued (dispatch only one visual-QA run at a time).
+  Run `48323778438` covers `cce02855`. Commits after `640f4fcf` (companion
+  auto-definitions/antonyms/examples/share/reply/target-picker, sidebar
+  theme/welcome, collections create entry, Explore links) await a final-HEAD
+  visual-QA dispatch; nothing is claimed verified until that run completes.
 
 ## Known pre-existing failures (not introduced here)
 
