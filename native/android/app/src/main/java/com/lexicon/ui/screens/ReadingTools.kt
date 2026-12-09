@@ -609,6 +609,7 @@ internal fun PassageForm(vm: LexiconViewModel, initial: String, ink: Color, acce
         if (submitted.isNotBlank()) {
             Text("Words in the passage",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
             ChildParagraph("Up to 100 distinct word segments; up to five dictionary entries per segment. Segmentation and coverage vary by language.",ink)
+            ChildParagraph(entries.count { it.second.isNotEmpty() }.toString() + " of " + entries.size.toString() + " shown word segments have recorded entries.",accent)
             OutlinedTextField(termQuery,{ termQuery = it.take(128); shown = 10 },label = { Text("Find a word in this passage") },singleLine = true,modifier = Modifier.fillMaxWidth())
             if (entries.isEmpty()) ChildParagraph("No word segments match this filter.",ink)
             entries.forEach { (token,matches) ->

@@ -868,6 +868,7 @@ struct PassageForm: View {
             if !submitted.isEmpty {
                 Text("Words in the passage").font(.lexiconDisplay(23))
                 Text("Up to 100 distinct word segments; up to five dictionary entries per segment. Segmentation and coverage vary by language.").font(.lexiconLong(14))
+                Text(coverageSummary).font(.lexiconLong(14)).foregroundStyle(p.accent)
                 TextField("Find a word in this passage",text:$query).textFieldStyle(.roundedBorder).onChange(of:query) { _ in shown = 10 }
                 if visible.isEmpty { Text("No word segments match this filter.").font(.lexiconLong(15)) }
                 ForEach(Array(visible.prefix(shown)),id:\.self) { token in wordCard(token) }
@@ -884,6 +885,11 @@ struct PassageForm: View {
             Text("Not specified").tag("")
             ForEach(languages) { item in Text(item.name).tag(item.code) }
         }.pickerStyle(.menu)
+    }
+    private var coverageSummary: String {
+        let shownTokens = Array(visible.prefix(shown))
+        let covered = shownTokens.filter { !vm.translationEntries($0,sourceName:languages.first { $0.code == source }?.name).isEmpty }.count
+        return "\(covered) of \(shownTokens.count) shown word segments have recorded entries."
     }
     private func wordCard(_ token:String) -> some View {
         let entries = vm.translationEntries(token,sourceName:languages.first { $0.code == source }?.name).prefix(5)
