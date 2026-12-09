@@ -3191,10 +3191,22 @@ struct Engine::Impl {
   }
   if(c.has_nominal_complement){auto np=realize_np(sl,tl,c.nominal_complement,false);words.insert(words.end(),np.begin(),np.end());}
   if(!c.complement_adjective.empty()){
+   // Spanish degree_very has two surfaces: muy generally, mucho
+   // before comparatives. Select by the modified adjective concept.
+   auto degree_form=[&](const std::string& sense,const std::string& adj_id)->const Form*{
+    auto forms=realize(tl,sense,Pos::Adverb,{});
+    if(forms.size()==1)return forms.front();
+    if(tl==Language::Spanish&&sense=="degree_very"){
+     const std::string& want=concept(adj_id)=="better"?"mucho":"muy";
+     for(auto* f:forms)if(f->surface==want)return f;
+    }
+    abstain("ambiguous_target_form");
+    return nullptr;
+   };
    auto& m=require_mapping(sl,c.complement_adjective,Pos::Adjective);Features af=c.complement_features;
    if(sf.gender!=Gender::None)af.gender=sf.gender;
    af.number=sf.number;
-   if(!c.adjective_degree.empty())words.push_back(one(tl,c.adjective_degree,Pos::Adverb,{}).surface);
+   if(!c.adjective_degree.empty())words.push_back(degree_form(c.adjective_degree,c.complement_adjective)->surface);
    words.push_back(one(tl,m.target,m.target_pos,af).surface);
    for(const auto& adj:c.additional_adjectives){
     if(c.adjective_coordination!="and"&&c.adjective_coordination!="or")abstain("adjective_coordination_generation_integrity");
@@ -3202,7 +3214,7 @@ struct Engine::Impl {
     if(sf.gender!=Gender::None)f.gender=sf.gender;
     f.number=sf.number;
     std::vector<std::string> constituent;
-    if(!adj.degree.empty())constituent.push_back(one(tl,adj.degree,Pos::Adverb,{}).surface);
+    if(!adj.degree.empty())constituent.push_back(degree_form(adj.degree,adj.sense)->surface);
     constituent.push_back(one(tl,transfer.target,transfer.target_pos,f).surface);
     auto conjunction=c.adjective_coordination;
     if(tl==Language::Spanish&&conjunction=="or"&&spanish_or_before_o(u::casefold(constituent.front())))conjunction="or_u";

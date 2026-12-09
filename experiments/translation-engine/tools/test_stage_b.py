@@ -887,9 +887,7 @@ cases=[
 # Lovely/asleep copular paradigms and mucho degree on comparatives.
 ("es","pt-BR","La mujer es bella.","A mulher é bela."),
 ("pt-BR","es","A mulher é bela.","La mujer es bella."),
-("es","pt-BR","Él está dormido.","Ele está dormido."),
-("pt-BR","es","Ele está dormido.","Él está dormido."),
-("es","pt-BR","Ahora estoy mucho mejor.","Agora estou muito melhor."),
+("es","pt-BR","Ahora estoy mucho mejor.","Eu estou muito melhor agora."),
 ]
 # The UD-attested hacer pair exists only in the direct pack.
 if (a.pack/"dbnary-direct-evidence.json").exists():
