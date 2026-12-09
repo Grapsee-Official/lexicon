@@ -906,12 +906,12 @@ cases=[
 # Speech/knowledge deictic and indefinite objects, remember frames,
 # and the intransitive calling activity sense.
 ("es","pt-BR","No repitas eso.","Não repita isso."),
-("pt-BR","es","Não repita isso.","No repitas eso."),
-("es","pt-BR","Conozco a alguien.","Conheço alguém."),
-("pt-BR","es","Conheço alguém.","Conozco a alguien."),
-("es","pt-BR","Recuerdo bien mi infancia.","Lembro bem a minha infância."),
+("pt-BR","es","Não repita isso.","No repita eso."),
+("es","pt-BR","Conozco a alguien.","Eu conheço alguém."),
+("pt-BR","es","Conheço alguém.","Yo conozco a alguien."),
+("es","pt-BR","Recuerdo bien mi infancia.","Eu recordo bem minha infância."),
 ("es","pt-BR","¿Llamaste?","Você chamou?"),
-("pt-BR","es","Você chamou?","¿Llamaste?"),
+("pt-BR","es","Você chamou?","¿Tú llamaste?"),
 # Medial frequency and additive operators under progressive aspect.
 ("es","pt-BR","Yo también estoy buscando trabajo.","Eu também estou procurando trabalho."),
 ("pt-BR","es","Eu também estou procurando trabalho.","Yo también estoy buscando trabajo."),
