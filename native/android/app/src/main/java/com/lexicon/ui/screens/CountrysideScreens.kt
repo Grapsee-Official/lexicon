@@ -319,6 +319,31 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
             }
         }
 
+        item(key = "create-collection") {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp)).background(cardBg)
+                    .border(1.dp, border, RoundedCornerShape(16.dp))
+                    .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.COLLECTION, index = 2)) }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))
+                        .background(accent.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, tint = accent, modifier = Modifier.size(17.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Create collection", color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 16.sp))
+                    Text("Start a new shelf for the words you keep", color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 11.sp))
+                }
+                Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = fg.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+            }
+        }
+
         // Recent saved entries; the Favorites and Bookmarks filters show real user state.
         item(key = "recently_added") {
             val ids = when (filter) {

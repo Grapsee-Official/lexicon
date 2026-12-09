@@ -103,6 +103,41 @@ struct CollectionsHubScreen: View {
                     .padding(.horizontal, 16)
                 }
 
+                // Create a personal collection (clear label, existing create/edit flow)
+                Button {
+                    vm.openChild(ChildPage(kind: .collection, index: 2))
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 15, weight: .regular))
+                            .foregroundStyle(p.primary)
+                            .frame(width: 32, height: 32)
+                            .background(p.primary.opacity(0.10))
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Create collection")
+                                .font(.lexiconDisplay(16))
+                                .foregroundStyle(p.foreground)
+                            Text("Start a new shelf for the words you keep")
+                                .font(.lexiconBody(11))
+                                .foregroundStyle(p.mutedForeground)
+                        }
+                        Spacer()
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 13, weight: .regular))
+                            .foregroundStyle(p.mutedForeground.opacity(0.7))
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(p.card)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(p.border, lineWidth: 1))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Create collection"))
+                .padding(.horizontal, 16)
+
                 // Recently Added
                 VStack(spacing: 8) {
                     BotanicalSectionTitle(
