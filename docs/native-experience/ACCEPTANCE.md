@@ -15,7 +15,7 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 | 7 | Artwork registry | ✅ | `ARTWORK_REGISTRY.md` — interim allocations + 8 commissioning briefs; no geometric substitutes introduced |
 | 8 | Design-system components | ✅ | Existing tokens/typography untouched; new compass joins heritage icon family; Sidebar uses `LeafSprig/BotanicalSprig` micro-ornament only |
 | 9 | Versioned service-contract proposal | ✅ (proposal) | `SERVICE_CONTRACT.md` v1 — statuses, provenance, forbidden confidence fields, fixtures list |
-| 10 | Screenshots both themes/platforms | ⚠️ CI evidence gathered; owner approval pending | Android 50/50 ✅ and iOS light 25/25 ✅ visually verified (run 48315459350 artifacts); iOS dark stopped at `dark/profile` blank-frame race (see CI evidence). Benchmark contact sheets are the evidence for owner artistic approval before Stage D roll-out. |
+| 10 | Screenshots both themes/platforms | ⚠️ CI evidence gathered; owner approval pending | Android 50/50 ✅ and iOS light 25/25 ✅ visually verified in runs 48315459350 and 48372257360 (final HEAD incl. all new rows/pickers); iOS dark capture intermittently stops at a blank-frame race on a rotating screen (`dark/profile` or `dark/translation_studio`; see CI evidence). Benchmark contact sheets are the evidence for owner artistic approval before Stage D roll-out. |
 | 11 | Functional/accessibility/nav tests | ✅ partial | Android `testDebugUnitTest assembleDebug` ✅ locally (after fixing Sidebar imports). iOS: no local compiler — CI simulator compile is the gate. Nav-logic harness stub updated for `menuOpen`. No existing tests referenced MORE (verified by audit). |
 | 12 | Performance/resource comparison | ⚠️ Partial | No new raster assets added (vector icon only: +1 XML drawable, +1 SVG). CI artifact sizes run 48315459350: Android 46-screen evidence 73,154,673 B, iOS 86,922,802 B, Android visual-review gallery 1,133,004 B — same order as pre-change runs (48310926142 Android ✅). Startup/scroll/memory re-benchmark still deferred (no physical-device data; simulator captures are not device perf evidence). |
 | 13 | Remaining limitations | ✅ documented | Cloud sync deferred; iOS extensions experimental-only (`experiments/phase1/ios`); Android IME absent; sentence translation awaits Stage B; Private Focus Mode not implemented (Quiet Artwork ≠ Focus Mode); landscape Explore hero + section paintings missing (briefs in registry); web bottom-nav untouched (native-only assignment) |
@@ -48,10 +48,17 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   runs (different failing screen each time); gate not lowered.
 - Runs `48321894661`/`48323484098` were superseded/cancelled by workflow concurrency
   when newer dispatches were queued (dispatch only one visual-QA run at a time).
-  Run `48323778438` covers `cce02855`. Commits after `640f4fcf` (companion
-  auto-definitions/antonyms/examples/share/reply/target-picker, sidebar
-  theme/welcome, collections create entry, Explore links) await a final-HEAD
-  visual-QA dispatch; nothing is claimed verified until that run completes.
+  Run `48323778438` covers `cce02855`.
+- Final-HEAD verification run `48372257360` (commit `bbba9e17`, all functional
+  increments): C++ ✅, Android ✅ 50/50, iOS compile ✅; iOS capture ❌ at
+  `dark/profile` blank-white (all 3 launches) — the rotating simulator paint-race
+  (`dark/profile` passed in run 48323778438). Visually verified from this run's
+  artifacts: Android light+dark 25/25 and iOS light 25/25, including the
+  Create-collection row, Explore Selected-Text row, Profile Appearance shortcut,
+  companion Destination picker, and Sidebar Storage/Theme rows. iOS dark partial
+  gallery likewise shows Collections/Explore rendering; only the Profile tile
+  is blank. Gate not lowered; re-dispatch is the remedy for the race.
+  Docs-only commits after `bbba9e17` do not affect builds.
 
 ## Known pre-existing failures (not introduced here)
 
