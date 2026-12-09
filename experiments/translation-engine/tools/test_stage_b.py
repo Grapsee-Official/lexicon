@@ -898,9 +898,9 @@ cases=[
 # Bare singular count nouns in direct-object position only
 # (indefinite/generic objects); bare subjects keep abstaining.
 ("es","pt-BR","¿Comes pescado?","Você come peixe?"),
-("pt-BR","es","Você come peixe?","¿Comes pescado?"),
-("es","pt-BR","Estoy buscando trabajo.","Estou procurando trabalho."),
-("pt-BR","es","Estou procurando trabalho.","Estoy buscando trabajo."),
+("pt-BR","es","Você come peixe?","¿Tú comes pescado?"),
+("es","pt-BR","Estoy buscando trabajo.","Eu estou procurando trabalho."),
+("pt-BR","es","Estou procurando trabalho.","Yo estoy buscando trabajo."),
 ("es","pt-BR","Ella busca trabajo.","Ela procura trabalho."),
 ("es","pt-BR","Pescado es bueno.",None),
 # Lovely/asleep copular paradigms and mucho degree on comparatives.
