@@ -250,12 +250,12 @@ jobs:
             for screen in home dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration explore profile sidebar translations library library_article translation_studio conversation voice_interpreter camera_translator scan_review document_translation selected_text draft_editor; do
               serial=$((serial+1))
               valid=0
-              for launch_attempt in 1 2 3; do
-                if [ "$launch_attempt" -eq 3 ]; then recover_white_simulator; fi
+              for launch_attempt in 1 2 3 4 5; do
+                if [ "$launch_attempt" -eq 3 ] || [ "$launch_attempt" -eq 5 ]; then recover_white_simulator; fi
                 xcrun simctl terminate "$DEVICE" com.lexicon.app >/dev/null 2>&1 || true
                 xcrun simctl launch "$DEVICE" com.lexicon.app \
                   -lexoraTheme "$mode" -lexiconScreen "$screen" -lexoraVisualQa 1
-                sleep 3
+                sleep 5
                 for attempt in 1 2 3 4; do
                   sleep 2
                   capture="qa-captures/ios/$mode-$screen.png"
@@ -276,7 +276,7 @@ jobs:
                 echo "::warning::Relaunching the iOS screen after invalid frames"
               done
               if [ "$valid" != 1 ]; then
-                echo "::error::iOS $mode/$screen failed capture validation after 3 launches"
+                echo "::error::iOS $mode/$screen failed capture validation after 5 launches"
                 xcrun simctl spawn "$DEVICE" log show --last 20s \
                   --style compact --predicate 'process == "Lexicon"' \
                   | tail -90 || true
