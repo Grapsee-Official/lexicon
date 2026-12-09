@@ -79,6 +79,15 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   in the iOS failure log. Watch item: `dark/translation_studio` is 0-for-4
   attempts (light + Android-dark pass; first-frame/foreground race family,
   no crash evidence) — not claimed as proven infra for that one screen.
+- Run `48401795445` (commit `28020cdb`, docs-only diff from the verified
+  `6c042bb4` code): C++ ✅; Android ❌ at dependency resolution —
+  Maven Central HTTP 429 for `junit-4.13.2.pom` (same code passed Android
+  in the previous run; network flake); iOS compile ✅; iOS capture ❌ at
+  `dark/profile` after 5 launches. Tally for `dark/profile`: passed in
+  48323778438/48378659432/48389859541, failed in 48315459350/48372257360/
+  48395994022/48401795445 — a coin-flip simulator foreground race, with
+  SpringBoard tiles (`profile` tile = Home Screen) in two partial galleries
+  and no crash lines in any failure log.
 - Final-HEAD verification run `48372257360` (commit `bbba9e17`, all functional
   increments): C++ ✅, Android ✅ 50/50, iOS compile ✅; iOS capture ❌ at
   `dark/profile` blank-white (all 3 launches) — the rotating simulator paint-race
