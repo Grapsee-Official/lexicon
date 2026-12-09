@@ -1,6 +1,6 @@
 # source_id	target_id	source_lemma	target_lemma	source_pos	target_pos	allowed_object_concepts	note
 pt_read	es_read	ler	leer	vt	vt	book,newspaper,letter,message,document,story,text,magazine	reverse: same act of reading
-pt_write	es_write	escrever	escribir	vt	vt	book,letter,message,document,story,text	reverse: writing text
+pt_write	es_write	escrever	escribir	vt	vt	book,letter,message,document,story,text,song	reverse: writing text; added exact lemma pairs supported by both UD language corpora
 pt_buy	es_buy	comprar	comprar	vt	vt	book,key,milk,coffee,bread,water,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,medicine,meat,rice,cheese,shoe,newspaper,magazine	reverse: purchase
 pt_sell	es_sell	vender	vender	vt	vt	book,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,meat,rice,cheese,shoe	reverse: sell goods
 pt_open	es_open	abrir	abrir	vt	vt	door,window,book,box,letter,store	reverse: physical opening
@@ -23,10 +23,10 @@ pt_laugh	es_laugh	rir	reír	vi	vi	-	reverse: laugh
 pt_cry	es_cry	chorar	llorar	vi	vi	-	reverse: cry
 pt_smile	es_smile	sorrir	sonreír	vi	vi	-	reverse: smile
 pt_study	es_study	estudar	estudiar	vi	vi	-	reverse: study intransitive
-pt_see	es_see	ver	ver	vt	vt	book,car,house,door,window,flower,person,friend,child,dog,cat,train,film,city,teacher,tree	reverse: visual perception
+pt_see	es_see	ver	ver	vt	vt	book,car,house,door,window,flower,person,friend,child,dog,cat,train,film,city,teacher,tree,student,artist,journalist,dentist,athlete,specialist,analyst,patient,shareholder	reverse: visual perception
 pt_hear	es_hear	ouvir	oír	vt	vt	music,voice,noise,song	reverse: auditory perception
 pt_listen	es_listen	escutar	escuchar	vt	vt	music,voice,noise,song	reverse: intentional listening
-pt_find	es_find	encontrar	encontrar	vt	vt	book,key,phone,document,friend,person,dog,cat,house,car,letter,shoe	reverse: find concrete entity
+pt_find	es_find	encontrar	encontrar	vt	vt	book,key,phone,document,friend,person,dog,cat,house,car,letter,shoe,student,artist,journalist,dentist,athlete,specialist,analyst,patient,shareholder	reverse: find concrete entity
 pt_lose	es_lose	perder	perder	vt	vt	book,key,phone,document,letter,shoe,money	reverse: lose possession
 pt_bring	es_bring	trazer	traer	vt	vt	book,key,phone,document,bag,box,letter,food,water,coffee,bread	reverse: bring physical thing
 pt_wash	es_wash	lavar	lavar	vt	vt	car,shirt,shoe,apple,fruit,hand	reverse: wash physical thing
@@ -39,7 +39,7 @@ pt_learn	es_learn	aprender	aprender	vt	vt	word,language,lesson	reverse: learn
 pt_teach	es_teach	ensinar	enseñar	vt	vt	language,lesson	reverse: teach subject matter
 pt_pay	es_pay	pagar	pagar	vt	vt	bill	reverse: pay bill
 pt_use	es_use	usar	usar	vt	vt	phone,computer,key,word,language,chair,table	reverse: use object
-pt_have	es_have	ter	tener	vt	vt	book,key,car,house,phone,computer,bag,box,dog,cat,child,friend,money,question	reverse: possession
+pt_have	es_have	ter	tener	vt	vt	book,key,car,house,phone,computer,bag,box,dog,cat,child,friend,money,question,contract,autonomy,duration,importance	reverse: possession; added exact lemma pairs supported by both UD language corpora
 pt_be_identity	es_be_identity	ser	ser	vc	vc	-	reverse: copular property; no existential sense
 pt_be_state	es_be_state	estar	estar	vc	vc	-	reverse: copular state; no existential sense
 pt_start	es_start	começar	empezar	vi	vi	-	reverse: begin intransitive
@@ -133,3 +133,217 @@ pt_hotel	es_hotel	hotel	hotel	noun	noun	-	physical place; lexical evidence requi
 pt_library	es_library	biblioteca	biblioteca	noun	noun	-	physical place; lexical evidence required
 pt_garden	es_garden	jardim	jardín	noun	noun	-	physical place; lexical evidence required
 pt_like	es_like	gostar	gustar	vp	vt	book,music,film,coffee,tea,bread,food,fruit,city,house,car,flower,language,story,word,song	first-person subject and de-complement; reverse experiencer reordering
+pt_want	es_want	querer	querer	vt	vt	water,coffee,tea,food,bread,book,help,money,car,house,phone	desire for concrete item; reverse directional candidate
+pt_forget	es_forget	esquecer	olvidar	vt	vt	book,key,phone,document,bag,letter,word,name,address	forget item or information; reverse directional candidate
+pt_remember	es_remember	recordar	recordar	vt	vt	name,address,word,story,question,answer,lesson	remember information; reverse directional candidate
+pt_visit	es_visit	visitar	visitar	vt	vt	city,country,school,hospital,park,university,restaurant,hotel,library,garden,friend,person,mother,father	visit place or person; reverse directional candidate
+pt_choose	es_choose	escolher	elegir	vt	vt	book,car,house,shirt,phone,flower,chair,table,plan,word,language,food	select item; reverse directional candidate
+pt_cut	es_cut	cortar	cortar	vt	vt	bread,meat,fruit,apple,cheese,paper,hair	cut material; reverse directional candidate
+pt_break	es_break	quebrar	romper	vt	vt	door,window,chair,table,box,glass,plate,bottle,key	break object; reverse directional candidate
+pt_touch	es_touch	tocar	tocar	vt	vt	door,window,table,hand,flower,tree	physical contact; reverse directional candidate
+pt_search	es_search	procurar	buscar	vt	vt	book,key,phone,document,bag,letter,shoe,house,car,person,friend	seek concrete item/person; reverse directional candidate
+pt_start_obj	es_start_obj	começar	empezar	vt	vt	work_noun,lesson,story,book	begin task; reverse directional candidate
+pt_finish_obj	es_finish_obj	terminar	terminar	vt	vt	work_noun,lesson,story,book,document	complete task; reverse directional candidate
+pt_speak	es_speak	falar	hablar	vi	vi	-	speech intransitive; reverse directional candidate
+pt_think	es_think	pensar	pensar	vi	vi	-	think intransitive; reverse directional candidate
+pt_study_obj	es_study_obj	estudar	estudiar	vt	vt	language,lesson,text,document	study material; reverse directional candidate
+pt_read_activity	es_read_activity	ler	leer	vi	vi	-	read intransitive; reverse directional candidate
+pt_write_activity	es_write_activity	escrever	escribir	vi	vi	-	write intransitive; reverse directional candidate
+pt_eat_activity	es_eat_activity	comer	comer	vi	vi	-	eat intransitive; reverse directional candidate
+pt_sing_obj	es_sing_obj	cantar	cantar	vt	vt	song	sing song; reverse directional candidate
+pt_send	es_send	enviar	enviar	vt	vt	letter,message,document,book,box,photo	send item; reverse directional candidate
+pt_receive	es_receive	receber	recibir	vt	vt	letter,message,document,book,box,photo,money,news_item,complaint_report	receive item; reverse directional candidate; added exact lemma pairs supported by both UD language corpora
+pt_wait_obj	es_wait_obj	esperar	esperar	vt	vt	train,answer,letter,message	wait for train or communication; reverse directional candidate
+pt_love	es_love	amar	amar	vt	vt	person,friend,mother,father,child,city,country,music	love; reverse directional candidate
+pt_hate	es_hate	odiar	odiar	vt	vt	person,friend,music,noise	hate; reverse directional candidate
+pt_call	es_call	chamar	llamar	vt	vt	person,friend,mother,father,child,teacher	call person; reverse directional candidate
+pt_assist	es_assist	ajudar	ayudar	vt	vt	person,friend,mother,father,child,teacher,student,artist,journalist,dentist,athlete,specialist,analyst,patient,shareholder	help person; reverse directional candidate
+pt_know_person	es_know_person	conhecer	conocer	vt	vt	person,friend,mother,father,child,teacher,city,country	be acquainted with person or place; reverse directional candidate
+pt_know_answer	es_know_answer	saber	saber	vt	vt	answer,name,address	know information; reverse directional candidate
+pt_name	es_name	nome	nombre	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_address	es_address	endereço	dirección	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_paper	es_paper	papel	papel	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_hair	es_hair	cabelo	pelo	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_glass	es_glass	copo	vaso	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_plate	es_plate	prato	plato	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_bottle	es_bottle	garrafa	botella	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_photo	es_photo	foto	foto	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_mother	es_mother	mãe	madre	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_father	es_father	pai	padre	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_sister	es_sister	irmã	hermana	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_brother	es_brother	irmão	hermano	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_family	es_family	família	familia	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_baby	es_baby	bebê	bebé	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_bicycle	es_bicycle	bicicleta	bicicleta	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_bus	es_bus	ônibus	autobús	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_airplane	es_airplane	avião	avión	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_road	es_road	estrada	carretera	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_street	es_street	rua	calle	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_bridge	es_bridge	ponte	puente	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_bed	es_bed	cama	cama	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_kitchen	es_kitchen	cozinha	cocina	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_bathroom	es_bathroom	banheiro	baño	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_clock	es_clock	relógio	reloj	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_suitcase	es_suitcase	mala	maleta	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_jacket	es_jacket	jaqueta	chaqueta	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_egg	es_egg	ovo	huevo	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_soup	es_soup	sopa	sopa	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_salt	es_salt	sal	sal	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_banana	es_banana	banana	plátano	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_orange	es_orange	laranja	naranja	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_potato	es_potato	batata	patata	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_tomato	es_tomato	tomate	tomate	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_doctor	es_doctor	médico	médico	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_doctor_f	es_doctor_f	médica	médica	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_teacher_f	es_teacher_f	professora	profesora	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_friend_f	es_friend_f	amiga	amiga	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_girl	es_girl	menina	niña	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_boy	es_boy	garoto	chico	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_man	es_man	homem	hombre	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_woman	es_woman	mulher	mujer	noun	noun	-	nominal sense candidate; shared WordNet evidence required
+pt_easy	es_easy	fácil	fácil	adj	adj	-	adjective identity
+pt_difficult	es_difficult	difícil	difícil	adj	adj	-	adjective identity
+pt_important	es_important	importante	importante	adj	adj	-	adjective identity
+pt_necessary	es_necessary	necessário	necesario	adj	adj	-	adjective identity
+pt_possible	es_possible	possível	posible	adj	adj	-	adjective identity
+pt_impossible	es_impossible	impossível	imposible	adj	adj	-	adjective identity
+pt_different	es_different	diferente	diferente	adj	adj	-	adjective identity
+pt_clean_adj	es_clean_adj	limpo	limpio	adj	adj	-	adjective state
+pt_dirty	es_dirty	sujo	sucio	adj	adj	-	adjective state
+pt_long	es_long	comprido	largo	adj	adj	-	adjective identity
+pt_short	es_short	curto	corto	adj	adj	-	adjective identity
+pt_young	es_young	jovem	joven	adj	adj	-	adjective identity
+pt_free	es_free	livre	libre	adj	adj	-	adjective both
+pt_full	es_full	cheio	lleno	adj	adj	-	adjective state
+pt_empty	es_empty	vazio	vacío	adj	adj	-	adjective state
+pt_busy	es_busy	ocupado	ocupado	adj	adj	-	adjective state
+pt_think_clause	es_think_clause	pensar	pensar	vcl	vcl	-	affirmative propositional belief; independently specified indicative finite complement
+pt_believe_clause	es_believe_clause	acreditar	creer	vcl	vcl	-	affirmative propositional belief; independently specified indicative finite complement
+pt_know_clause	es_know_clause	saber	saber	vcl	vcl	-	affirmative knowledge of proposition; independently specified indicative finite complement
+pt_say_clause	es_say_clause	dizer	decir	vcl	vcl	-	affirmative reported proposition; independently specified indicative finite complement
+pt_assert_clause	es_assert_clause	afirmar	afirmar	vcl	vcl	-	affirmative assertion; independently specified indicative finite complement
+pt_imagine_clause	es_imagine_clause	imaginar	imaginar	vcl	vcl	-	affirmative imagination of proposition; independently specified indicative finite complement
+pt_go_path	es_go_path	ir	ir	vi	vi	-	reverse: directed locomotion, requires an overt path in runtime
+pt_paint	es_paint	pintar	pintar	vt	vt	door,window,house,room,table,chair,paper	reverse: apply paint to physical object
+pt_repair	es_repair	consertar	reparar	vt	vt	car,bicycle,computer,phone,clock,door,window	reverse: restore functioning physical object, not notice
+pt_build	es_build	construir	construir	vt	vt	house,bridge,school,hospital,road	reverse: physical construction
+pt_destroy	es_destroy	destruir	destruir	vt	vt	house,bridge,document,car,box	reverse: physical destruction
+pt_carry	es_carry	levar	llevar	vt	vt	book,box,bag,suitcase,letter,document	reverse: carry away physical theme, not bring or wear
+pt_keep	es_keep	guardar	guardar	vt	vt	book,key,document,letter,photo,money	reverse: keep or store physical theme
+pt_show	es_show	mostrar	mostrar	vt	vt	book,letter,document,photo,film,house,car	reverse: show visible theme, no inferred recipient
+pt_sign	es_sign	assinar	firmar	vt	vt	letter,document,contract	reverse: sign written document, not subscribe; added exact lemma pairs supported by both UD language corpora
+pt_explain	es_explain	explicar	explicar	vt	vt	lesson,question,answer,word,plan,text	reverse: explain content
+pt_repeat	es_repeat	repetir	repetir	vt	vt	word,question,answer,lesson	reverse: repeat utterance or lesson
+pt_translate	es_translate	traduzir	traducir	vt	vt	word,letter,document,text,book,message	reverse: linguistic translation
+pt_die	es_die	morrer	morir	vi	vi	-	reverse: intransitive death
+pt_grow	es_grow	crescer	crecer	vi	vi	-	reverse: intransitive growth
+pt_fall	es_fall	cair	caer	vi	vi	-	reverse: intransitive fall
+pt_fly	es_fly	voar	volar	vi	vi	-	reverse: intransitive flight
+pt_cough	es_cough	tossir	toser	vi	vi	-	reverse: cough
+pt_rest	es_rest	descansar	descansar	vi	vi	-	reverse: rest
+pt_understand_clause	es_understand_clause	entender	entender	vcl	vcl	-	reverse: affirmative propositional comprehension
+pt_discover_clause	es_discover_clause	descobrir	descubrir	vcl	vcl	-	reverse: affirmative discovery of a proposition
+pt_remember_clause	es_remember_clause	recordar	recordar	vcl	vcl	-	reverse: affirmative memory of a proposition
+pt_forget_clause	es_forget_clause	esquecer	olvidar	vcl	vcl	-	reverse: affirmative forget a proposition
+pt_observe_clause	es_observe_clause	observar	observar	vcl	vcl	-	reverse: affirmative observation of a proposition
+pt_airport	es_airport	aeroporto	aeropuerto	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_beach	es_beach	praia	playa	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_museum	es_museum	museu	museo	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_market	es_market	mercado	mercado	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_church	es_church	igreja	iglesia	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_village	es_village	aldeia	aldea	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_island	es_island	ilha	isla	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_factory	es_factory	fábrica	fábrica	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_theater	es_theater	teatro	teatro	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_cinema	es_cinema	cinema	cine	noun	noun	-	reverse place sense; shared WordNet evidence required
+pt_comb	es_comb	pentear	peinar	vt	vt	hair	reverse: groom hair or reflexively groom oneself
+pt_dress	es_dress	vestir	vestir	vt	vt	shirt	reverse: put clothing on; explicit self-binding separately checked
+pt_dry	es_dry	secar	secar	vt	vt	shirt,hand,hair	reverse: dry a concrete object or oneself
+pt_want_clause	es_want_clause	querer	querer	vcl	vcl	-	reverse: volitional desire for a proposition; present subjunctive
+pt_prefer_clause	es_prefer_clause	preferir	preferir	vcl	vcl	-	reverse: preference for proposition; present subjunctive
+pt_request_clause	es_request_clause	pedir	pedir	vcl	vcl	-	reverse: request proposition; present subjunctive
+pt_doubt_clause	es_doubt_clause	duvidar	dudar	vcl	vcl	-	reverse: doubt proposition; present subjunctive
+pt_contract	es_contract	contrato	contrato	noun	noun	-	curated directional noun; shared WordNet sense required
+pt_news_item	es_news_item	notícia	noticia	noun	noun	-	curated directional noun; shared WordNet sense required
+pt_complaint_report	es_complaint_report	denúncia	denuncia	noun	noun	-	curated directional noun; shared WordNet sense required
+pt_autonomy	es_autonomy	autonomia	autonomía	noun	noun	-	curated directional noun; shared WordNet sense required
+pt_duration	es_duration	duração	duración	noun	noun	-	curated directional noun; shared WordNet sense required
+pt_importance	es_importance	importância	importancia	noun	noun	-	curated directional noun; shared WordNet sense required
+pt_year	es_year	ano	año	noun	noun	-	curated nominal candidate with required common synset
+pt_month	es_month	mês	mes	noun	noun	-	curated nominal candidate with required common synset
+pt_week	es_week	semana	semana	noun	noun	-	curated nominal candidate with required common synset
+pt_day	es_day	dia	día	noun	noun	-	curated nominal candidate with required common synset
+pt_hour	es_hour	hora	hora	noun	noun	-	curated nominal candidate with required common synset
+pt_minute	es_minute	minuto	minuto	noun	noun	-	curated nominal candidate with required common synset
+pt_winter	es_winter	inverno	invierno	noun	noun	-	curated nominal candidate with required common synset
+pt_summer	es_summer	verão	verano	noun	noun	-	curated nominal candidate with required common synset
+pt_spring	es_spring	primavera	primavera	noun	noun	-	curated nominal candidate with required common synset
+pt_autumn	es_autumn	outono	otoño	noun	noun	-	curated nominal candidate with required common synset
+pt_report	es_report	relatório	informe	noun	noun	-	curated nominal candidate with required common synset
+pt_proposal	es_proposal	proposta	propuesta	noun	noun	-	curated nominal candidate with required common synset
+pt_project	es_project	projeto	proyecto	noun	noun	-	curated nominal candidate with required common synset
+pt_agreement	es_agreement	acordo	acuerdo	noun	noun	-	curated nominal candidate with required common synset
+pt_contact	es_contact	contato	contacto	noun	noun	-	curated nominal candidate with required common synset
+pt_election	es_election	eleição	elección	noun	noun	-	curated nominal candidate with required common synset
+pt_prize	es_prize	prêmio	premio	noun	noun	-	curated nominal candidate with required common synset
+pt_match	es_match	partida	partido	noun	noun	-	curated nominal candidate with required common synset
+pt_publish	es_publish	publicar	publicar	vt	vt	book,newspaper,article,report,magazine,text	publish written material
+pt_submit	es_submit	apresentar	presentar	vt	vt	proposal,report,plan,project,document	present a document or proposal
+pt_approve	es_approve	aprovar	aprobar	vt	vt	proposal,plan,project,report,agreement	approve a plan, document or agreement
+pt_reject	es_reject	rejeitar	rechazar	vt	vt	proposal,plan,project,agreement	reject a proposed plan or agreement
+pt_maintain	es_maintain	manter	mantener	vt	vt	contact,agreement,contract	maintain specified relationship or agreement
+pt_win	es_win	ganhar	ganar	vt	vt	election,match,prize	win a competition or prize
+pt_student	es_student	estudante	estudiante	noun	noun	-	human role with common gender and shared WordNet evidence
+pt_artist	es_artist	artista	artista	noun	noun	-	human role with common gender and shared WordNet evidence
+pt_journalist	es_journalist	jornalista	periodista	noun	noun	-	human role with common gender and shared WordNet evidence
+pt_dentist	es_dentist	dentista	dentista	noun	noun	-	human role with common gender and shared WordNet evidence
+pt_athlete	es_athlete	atleta	atleta	noun	noun	-	human role with common gender and shared WordNet evidence
+pt_specialist	es_specialist	especialista	especialista	noun	noun	-	human role with common gender and shared WordNet evidence
+pt_analyst	es_analyst	analista	analista	noun	noun	-	human role with common gender and shared WordNet evidence
+pt_patient	es_patient	paciente	paciente	noun	noun	-	human role with common gender and shared WordNet evidence
+pt_shareholder	es_shareholder	acionista	accionista	noun	noun	-	human role with common gender and shared WordNet evidence
+pt_speak_topic	es_speak_topic	falar	hablar	vp	vp	book,project,proposal,plan,contract,report,news_item,story,work_noun,music	discuss a topic
+pt_speak_partner	es_speak_partner	falar	hablar	vp	vp	person,friend,friend_f,doctor,doctor_f,teacher,teacher_f,student,journalist	speak with a person
+pt_think_about	es_think_about	pensar	pensar	vp	vp	plan,project,proposal,work_noun,contract,agreement,book,person,friend,friend_f	think about a topic or person
+pt_depend_on	es_depend_on	depender	depender	vp	vp	contract,project,agreement,plan,work_noun,money,person,friend,friend_f	depend on an explicitly mapped entity
+pt_trust_in	es_trust_in	confiar	confiar	vp	vp	person,friend,friend_f,doctor,doctor_f,teacher,teacher_f,student	trust a person
+pt_dream_of	es_dream_of	sonhar	soñar	vp	vp	house,book,work_noun,person,friend,friend_f,travel	dream about an entity
+pt_consist_in	es_consist_in	consistir	consistir	vp	vp	work_noun,activity,proposal,plan	consist in an activity or plan
+pt_government	es_government	governo	gobierno	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_company	es_company	empresa	empresa	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_result	es_result	resultado	resultado	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_problem	es_problem	problema	problema	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_decision	es_decision	decisão	decisión	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_meeting	es_meeting	reunião	reunión	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_law	es_law	lei	ley	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_organization	es_organization	organização	organización	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_information	es_information	informação	información	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_service	es_service	serviço	servicio	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_public_program	es_public_program	programa	programa	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_group	es_group	grupo	grupo	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_region	es_region	região	región	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_population	es_population	população	población	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_economy	es_economy	economia	economía	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_education	es_education	educação	educación	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_health	es_health	saúde	salud	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_budget	es_budget	orçamento	presupuesto	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_measure	es_measure	medida	medida	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_evidence	es_evidence	evidência	evidencia	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_president_m	es_president_m	presidente	presidente	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_minister_m	es_minister_m	ministro	ministro	noun	noun	-	civic or informational nominal with shared WordNet evidence
+pt_announce	es_announce	anunciar	anunciar	vt	vt	result,decision,meeting,public_program,measure,project	publicly announce a known event or result
+pt_confirm	es_confirm	confirmar	confirmar	vt	vt	result,decision,meeting,information,agreement,report	confirm a known proposition or arrangement
+pt_examine	es_examine	examinar	examinar	vt	vt	result,report,problem,document,proposal,evidence	examine material or a specified issue
+pt_discuss	es_discuss	discutir	discutir	vt	vt	problem,project,proposal,measure,budget,decision,report	discuss a topic
+pt_organize	es_organize	organizar	organizar	vt	vt	meeting,public_program,service,group,project	arrange or structure an activity
+pt_solve	es_solve	resolver	resolver	vt	vt	problem,question	solve an explicitly named problem
+pt_apply	es_apply	aplicar	aplicar	vt	vt	law,measure,method	apply a legal provision or measure
+pt_finance	es_finance	financiar	financiar	vt	vt	project,public_program,service,education	finance work or services
+pt_announce_clause	es_announce_clause	anunciar	anunciar	vcl	vcl	-	announce an indicative proposition
+pt_confirm_clause	es_confirm_clause	confirmar	confirmar	vcl	vcl	-	confirm an indicative proposition
+pt_report_clause	es_report_clause	informar	informar	vcl	vcl	-	report an indicative proposition
+pt_explain_clause	es_explain_clause	explicar	explicar	vcl	vcl	-	explain an indicative proposition
+pt_deliver	es_deliver	entregar	entregar	vt	vt	letter,message,document,book,box,report	overt theme with optional definite human recipient
+pt_offer	es_offer	oferecer	ofrecer	vt	vt	book,water,food,help,service,proposal	overt theme with optional definite human recipient
+pt_exist	es_exist	existir	existir	vi	vi	-	explicit nominal existence; not an impersonal haver construction
+pt_station	es_station	estação	estación	noun	noun	-	WordNet 04049098-n railway station; restricted to explicit motion path

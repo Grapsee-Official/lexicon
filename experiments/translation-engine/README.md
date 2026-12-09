@@ -48,3 +48,135 @@ Pinned Princeton WordNet 3.0 generic English frames 1 and 2 provide a strict fil
 Finite estar plus an attested lexical gerund is a separate typed construction, not a simple present paraphrase. Spanish gerund cells use UniMorph present converb annotations; Brazilian gerunds use the PortiLexicon-UD Ger annotation. Target generation preserves both finite auxiliary tense/person and nonfinite gerund. Infinitives cannot satisfy the progressive slot and gerunds cannot satisfy other modal or standalone finite slots. Present prospective ir can coexist with tomorrow without converting it to a simple future. These constructions remain limited to the supported argument frames and independently unreviewed lexical mappings.
 
 UniMorph Spanish converb rows include attached clitics. The compiler admits only bare -ndo gerunds and counts withheld attached forms; it does not delete a clitic and silently translate a changed meaning. The failed pre-correction regression run 47318285296 remains evidence of the ambiguity.
+
+### Compound perfect and partial bilingual paradigms
+
+Past anterior and conditional perfect pair finite Spanish haber or Brazilian ter with an invariant lexical participle. The compiler reads masculine singular participles from the pinned UniMorph and PortiLexicon-UD verb resources and records per-form provenance. The runtime keeps these participles separate from finite verbs, gerunds, infinitives, and agreeing adjectives. Present perfect transfer remains withheld because the Spanish and Brazilian constructions have different aspectual readings.
+
+Directional DBnary entries with incomplete nominal paradigms can use an independently attested feature cell when both languages document the same complete WordNet sense inventory and target realization is unique for that cell. Complete directional entries take precedence. Missing forms remain missing, and no new reverse dictionary relation is inferred.
+
+### Detached event location and exact valency
+
+A comma-delimited fronted en/em phrase over an admitted place can modify a complete event clause with an overt subject and an explicit event predicate. The parser retains the locative constituent and its position. Generation preserves the comma and reconstructs Portuguese article contractions from the target noun. The independent object slot still requires its own verb frame. Separate direction files add exact object concepts for writing songs, signing contracts, receiving reports and other attested combinations from the pinned dependency training sources.
+
+### Single object clitics inside controlled infinitives
+
+The parser recognizes Spanish attachment and climbing and Brazilian pre-infinitival and hyphenated attachment for a single first-person, second-person or bound reflexive object. The finite auxiliary and lexical infinitive are analyzed separately. Existing predicate and reflexive binding constraints apply to the infinitive, and generation realizes Spanish attachment or Brazilian pre-infinitival placement. Ambiguous binding, additional objects, clitic clusters, and unsupported auxiliary constructions abstain. Attached surface analysis matches an attested infinitive, including accented dictionary forms such as oír.
+
+### Geographical arguments
+
+The compiler aligns single-token territory names through pinned Unicode CLDR territory identifiers. Spanish and Brazilian dependency training corpora supply independent article observations. Conflicting or absent observations withhold the entry. The runtime accepts capitalized names in typed location or motion arguments and generates target articles and contractions from target-language evidence. Common-noun readings remain separate. The pack includes the Unicode license and the source evidence for each admitted territory.
+
+### Eventive passive agreement
+
+The parser distinguishes a finite past ser passive from adjectival predication. An overt nominal subject must be an admitted patient of the corresponding transitive predicate. Agreement is checked against the source subject and regenerated from the target subject, including gender changes such as la leche fue comprada → o leite foi comprado. Participial cells come from pinned UniMorph and PortiLexicon-UD rows. This construction does not infer, drop or add an agent.
+
+### Temporal intervals and disjunction
+
+A typed durante phrase attaches to a resolved event and admits a time unit with its own determiner or numeric cardinal. Generation preserves the interval and target nominal agreement. Binary o/u and ou link two complete clauses with overt subjects, and Spanish realization applies the o/u spelling rule. The same pack adds separate directional entries for civic predicates with explicit document, proposal, agreement, and competition objects.
+
+### Context-specific verbal transfer and future temporal clauses
+
+The optional direct bilingual pack can license a contextual verb reading for an exact object pair. A unique directional DBnary target, a shared generic transitive WordNet sense, and independent Spanish and Brazilian object attestations are required. The object pair keeps its mapped lexical identities and is never broadened to its semantic class. Missing unrelated finite cells do not invalidate the directly attested reading. Interrogative object gaps abstain when the overt argument would supply the lexical evidence.
+
+A temporal clause with cuando or quando and a resolved simple-future main clause preserves the time relation. The source must use the Spanish present subjunctive or the Brazilian future subjunctive. Generation selects the corresponding target mood and agrees with the overt subordinate subject. Both fronted and trailing subordinate clauses retain their original order.
+
+### Common-gender human nouns and explicit possessors
+
+The curated common-gender inventory admits masculine and feminine agreement on the same human role noun in both languages. The target carries the source gender for this inventory, while ordinary lexical gender continues to be selected from the target noun. Spanish personal a still applies to the explicitly admitted human-object frames. Third-person genitive pronouns such as de él and de ellas are separate typed nominal modifiers, realized as dele and delas in Brazilian Portuguese. No antecedent is inferred for su or seu.
+
+### Continued Stage B: compositional nominal and object frames
+The new packs include independently specified direction files for additional common predicate, noun and adjective candidates, admitted by the existing shared-synset and paradigm checks. First-person possessives and demonstratives are explicit determiner senses; target gender follows the possessed/modified noun. Ambiguous su/seu is intentionally not added. Additional object frames are allowed only by the explicit per-direction class policy and a noun's unique shared Princeton WordNet 3.0 synset/lexicographer class; these classes are broad linguistic evidence, not an independent quality guarantee. No arbitrary noun substitution is permitted. Spanish specifically human direct objects in selected frames require a/al; target Portuguese uses the unmarked object. Reverse transfer does not guess specificity for indefinite or bare human objects. First-person clitic transfer is bounded to explicit non-reflexive subjects and selected frames. Nominal ser complements preserve the noun phrase. Commas are admitted only at a supported fronted temporal adjunct or clause connector; other punctuation remains unsupported. Runtime diagnostic JSON reports actual rejected parser branches (not gold-standard error classifications). Old packs remain loadable, with expanded class/structural rules disabled when class files are absent.
+
+The continued Stage B diagnostic tool compares the immutable baseline artifact from run 47318648419 against the full new evaluation, verifies all 4,024 source/reference rows match, and inspects the exact pinned source morphology and WordNet data for unrecognized surfaces. Its JSONL gives one record per prior or current noncandidate, the actual exclusive first failure, overlapping evidence, source attestations and new runtime rejection counters. Baseline per-branch counts were never instrumented and cannot be reconstructed as factual parser events. Candidate reviewer sheets contain no fabricated scores. The newly added developer regression sentences are original authored grammar combinations, never selected from the frozen reference corpus; no final locked corpus has been supplied.
+
+For more precise baseline diagnosis, CI also replays all frozen inputs with the original research pack and the instrumented runtime. It must match every historical source/reference, output, status and terminal reason before attributing per-branch counters to the baseline replay. The extra class resources gate the new grammar, so the historical pack remains compatible. The replay is a diagnostic reconstruction with identical observed outcomes, not a claim that the original run logged its internal branches.
+
+### Lexical safety gate for automatic human-role mappings
+A pre-gate evaluation (run 47331946617, artifact 15837864798) exposed a directional WordNet lexical error: the unique observed synset 10366966-n linked Spanish enfermera to Portuguese aia. The shared synset did not establish the modern occupational sense. The new runtime withholds all automatically aligned person-class nouns in both source and target noun-phrase realization until the mapping has explicit directional curation. No special-case mapping, input sentence, or reference translation was added. The old resource replay still uses its historical policy. The new gate is a conservative quality control, not evidence that the remaining candidates are semantically correct. Independent bilingual review is pending.
+
+### Finite propositional complements
+A distinct directional vcl valency frame selects an indicative proposition introduced by que, rather than treating que as ordinary coordination. The compiler admits each curated predicate mapping only with shared WordNet sense evidence and actual finite forms from the pinned morphology sources. Both clauses must resolve independently, with overt embedded subject; an ambiguous omitted matrix subject, matrix negation, modality, comma before que, recursion and unsupported subjunctive constructions abstain. No complete sentence is a resource entry. The development cases are original grammatical combinations, not chosen from the frozen inputs. Historical pack replay is preserved. The rule is deliberately limited to affirmative declarative matrix clauses and does not claim general subordinate syntax or independently reviewed quality.
+
+### Frequency-adverb scope and question boundaries
+The closed-class resource now has explicit always, never, sometimes, often and rarely senses. A bounded frequency constituent can precede the subject, appear between subject and predicate, or follow a complete proposition (except never). It is realized before the target finite verb. Combined negation, modality, interrogatives and experiencer frequency scope abstain rather than dropping or inverting a semantic operator. The multiword Portuguese interrogative por que is recognized as a constituent before searching for a clausal que boundary. All original tests and the frozen corpus remain unchanged.
+
+### Directional paths and expanded lexical frames
+Motion clauses now encode destination and origin as distinct typed roles. The path grammar requires an explicit directional preposition and curated place noun; Spanish a/al, de/del and Brazilian para, a/ao/à and de contractions are generated from target gender and number. A bare casa is a bounded conventional home path. Lexical ir is admitted only with a path, separate from prospective ir + infinitive. Destination/arrival and origin/departure frames are not interchangeable; unsupported paths and unresolved readings abstain. The compiler adds independently listed directional predicate and place candidates with explicit argument constraints, shared WordNet evidence and attested paradigms; no automatic new sense equivalences or frozen reference tuning. The adversative pero/mas connector retains two complete propositions. These are research candidates, not independently reviewed translations.
+
+The comparison tool checks every frozen source and reference against both the original and incoming CI artifacts and reports per-direction and per-dataset first failure counts, lexical/morphological recognition, latency, new/lost/changed outputs and unscored review sheets. Existing candidate changes are explicit, not silently included as improvements.
+
+### Locative predication and quantifiers
+Estar can take an explicit locative PP in the same typed location slot as supported event locations. The source preposition and fused article must agree with the noun; the generated PP uses target gender and number. Ser plus location (event location) is not generalized from estar. Plural determiners many, few, several and some and singular distributive each are explicit semantic identities, independently realized in each language. They require noun/verb agreement and remain distinct from degree modifiers and negative quantification. No new unbounded syntax or probabilistic selection is introduced.
+
+### Bound reflexive objects and Brazilian finite enclisis
+The explicit singular animate subject determines a separate reflexive argument for a small independently curated physical-grooming verb class. Spanish tú/te and Brazilian você/se use different grammatical person but preserve the subject-bound object. Finite Brazilian enclisis is admitted only for a contiguous verb-hyphen-clitic sequence and a complete bound-reflexive parse; output uses ordinary Brazilian subject-proclisis or Spanish proclisis. Negated enclisis, plural reciprocity, omitted subjects, lexicalized compounds, unbound third-person clitics, middle/passive readings and extra unparsed arguments abstain. The historical pack does not enable hyphen recognition. Lexical verb paradigms continue to require pinned sources and shared synset evidence.
+
+### Source-attested executable adjective and transitive inventories
+The compiler aligns complete, unique four-cell adjective paradigms through a shared single WordNet synset (Spanish historical cells supplement missing current cells); the runtime admits these only in attributive positions and does not invent copular restrictions. Generic WordNet frame 8 restricted to physical consumption/contact/creation/possession lexfiles can seed additional transitive candidates with explicit artifact/object or food constraints. Both languages need unique present cells and a unique target lemma, and runtime requires an overt personal pronoun and nonhuman object with an explicit determiner. These are independent English frame and morphological evidence, not reviewed Iberian valency or translation quality. No new executable or dependency is downloaded. See Princeton frame documentation https://wordnet.princeton.edu/documentation/wninput5wn .
+
+### Compositional nominal modifiers and clause chains
+A versioned nominal modifier contract enables bounded noun-attached de possession for a concrete possessed head and overt definite curated human possessor. The typed noun phrase retains the possessor and its agreement; output contracts de according to the target noun's own gender and number. Ambiguous material/content/source uses and deeper attachment remain unsupported. Up to four full explicit-subject finite clauses can be joined by associative and, preserving every clause and comma. Mixed causal/complement/adversative scopes remain abstentions, not flattened. Historical resource replay remains gated by its original capability contract.
+
+UniMorph Spanish adjective records frequently omit the citation headword (e.g. the pinned source has cachetón's feminine singular and both plurals). The compiler records the explicitly identified lemma as masculine singular only when all other cells are unique, and separately permits transparent invariant -e / -es paradigms with attested shared plural. Derived headword rows have separate provenance; no fabricated feminine or plural surface. Equal-sense-set nominal expansion requires exact equality of all documented WordNet senses, a single shared nonhuman semantic class, a unique target lemma and complete attested gender/number. These are conservative resource candidates, not proof of sense equivalence in natural discourse.
+
+### Conditional and present subjunctive
+The source compiler admits explicit Spanish COND / SBJV;PRS and Brazilian PortiLexicon Mood=Cnd / Mood=Sub;Tense=Pres finite cells. Conditional is retained through agreement and realization. Subjunctive is not a standalone declarative option; a checked directional complement-mood resource licenses present matrix and present-subjunctive embedded clause for specific volition/request/doubt frames. Both clauses must resolve, embedded subject must be overt, and mismatched mood or unsupported sequence of tense abstains. Original negative indicative-complement regressions remain in place. No wider subjunctive or conditional-clause syntax is claimed.
+
+### Constituent-level conjunction resolution
+Binary coordinated noun phrases preserve two independently parsed explicit-determiner noun heads and their features. Subject agreement is plural; both object argument restrictions must hold, and human/personal-a or prepositional coordinated objects are withheld. For up to three and boundaries, the runtime enumerates all bounded splits into complete clauses, including the unsplit nominal parse; it abstains if multiple constituent scopes or an ambiguous complete parse survive. No arbitrary first-match selection, shared-head elision or mixed connector scope is admitted. The historical pack retains its previous parser contract.
+
+### Underspecified third-person subjects and mood homographs
+The resource compiler retains a separate active-surface imperative homograph index from pinned Spanish UniMorph and Brazilian PortiLexicon sources, including otherwise excluded imperative readings. The runtime preserves an omitted third-person referent as a typed underspecified subject and emits no invented pronoun. Present singular requires explicit question/negation evidence; unresolved imperative overlaps and singular first/third imperfect or conditional syncretism abstain. Embedded omitted subjects, unbound reflexives and modal pro-drop remain withheld. The earlier purchase-letter development assertions failed because the object was not licensed by the purchase frame; those exact sentences are now explicitly tested for abstention, and independently supported book/apple purchases test positive coordination. No earlier passing assertions or frozen references changed.
+
+### Directional lexical sense coverage
+
+The compiler admits additional attested noun paradigms only when a unique target lemma covers every documented source synset and both sense sets belong to the same Princeton lexical file. This is a directional rule, not an inferred reverse mapping. Existing lexical IDs are reused; partial intersections, multiple covering targets, unknown categories and person/group terms are withheld. Abstract nouns do not acquire physical argument-frame permissions. Selector assertions use synthetic sense sets independent of frozen evaluation data. WordNet completeness and equivalence remain unverified by independent bilingual reviewers.
+
+### Atomic sentence segmentation
+
+For research packs with the explicit passage contract, up to four independent sentences under the existing total input/token limit can be translated together. A terminal boundary requires whitespace and a capitalized or Spanish opening-punctuation next sentence. All constituent sentences must independently translate, otherwise no output is returned. Abbreviation-like boundaries, punctuation runs and lowercase boundary continuations abstain. Cross-sentence coreference is not inferred. The earlier single-sentence-only negative fixture is intentionally now a supported positive, with malformed and partially unsupported passages retained as negatives. Legacy packs preserve their original behavior.
+
+### Expanded nominal paradigms and impersonal/degree semantics
+Pinned historical Spanish nominal morphology fills missing cells without overriding the current source. A literal citation singular is admitted only with a unique gender, unique attested plural and documented WordNet noun lemma; every supplemented cell has distinct per-form provenance. Existential haber/haver uses an explicit impersonal finite paradigm and typed pivot (indefinite, bare plural/mass or positive quantified NP). The pivot never controls verb agreement, and possession/perfect auxiliaries are separate. Scalar copular adjective degree has an explicit typed scope, agreement and target operator; degree forms cannot be used as temporal adjuncts. These rules are independent of the frozen sentences; lexical and semantic acceptance remain subject to bilingual review.
+
+### Typed integer cardinal phrases
+A versioned cardinal contract permits ASCII nonnegative integers (one to six digits, no leading zeros) as explicit NP determiners. The numeral is preserved verbatim, controls noun number and participates in subject agreement. Decimal/grouped/signed/ordinal/identifier syntax, attached digits and standalone numeric expressions are not normalized or translated. Numeric grammar tokens do not enter lexical-recognition denominators. Historical packs retain their original restrictions. The formerly unsupported five-book fixture is now a positive with both directions and explicit malformed-number negatives. The existential paradigm is excluded from the modal auxiliary slot.
+
+### Directional complete-sense verb expansion
+The second verb alignment pass retains a complete documented sense set rather than forcing a monosemous lookup. It requires a single WordNet lexical file, homogeneous admitted argument-frame signature for all source and target senses, unique target covering every source sense, and unique present paradigm cells in each language. Existing single-sense IDs and their mappings are preserved. Multi-sense IDs use a deterministic hash of lemma and ordered synsets. Automatic verb frames retain explicit personal-pronoun and physical-object restrictions. The synthetic selector tests include partial overlap, competing targets and frame conflicts. WordNet English frames are evidence, not an independent Iberian valency or quality assessment.
+### Governed arguments and verbal operators
+
+Direction-specific verb entries record the selected preposition on both sides and the permitted nominal arguments. The parser distinguishes topic, interlocutor, and other selected complements even when they share a finite verb. Generation realizes the target preposition and fuses the article when required by the target noun. The compiler packages finite obligation, cessation, recent-past, and continuation constructions from the pinned morphological sources. Each construction admits only the corresponding infinitive or gerund and retains the embedded predicate's argument requirements.
+
+### Relative clauses with a subject gap
+
+A definite human noun phrase can supply the grammatical subject of a restrictive or comma-delimited relative clause. Both the relative clause and the main clause must resolve independently with the shared subject's agreement. The runtime preserves the relative clause and its punctuation in the target. Multiple complete splits or a competing finite-complement interpretation cause abstention.
+
+### Corpus-corroborated predication and person names
+
+The compiler admits an additional ser or estar reading for a mapped adjective only when both WordNet inventories agree and both dependency corpora types attest the same copula with an overt subject. Authored restrictions retain precedence. The compiler reports the source annotations used to license each direction.
+
+Multi-token names marked as people in AnCora can enter the subject slot when the complete spelling also occurs as a proper-name span in a Brazilian treebank. The parser requires the corroborated spelling and singular agreement. The target retains the name, without inferring gender from spelling or carrying an unmatched name through the engine.
+
+### Noun readings selected by exclusive object frames
+
+An incomplete contextual noun lattice can contribute a reading only when the target covers the entire selected semantic class and DBnary independently attests that directional pair. A governing verb must admit that class and exclude every competing class in the source inventory. The same reading abstains as an ungoverned subject or existential pivot and under an object frame that licenses competing classes.
+
+### Relative clauses with a direct-object gap
+
+A definite nonhuman head can be the unspoken direct object of a finite relative clause with an overt subject. The head must satisfy the embedded predicate's lexical valency, and both relative-clause and matrix agreement are checked independently. Generation keeps the gap and preserves restrictive or comma-delimited scope. Missing subjects, doubled objects, and unsupported animacy or predicate readings abstain.
+
+### Punctuated clause sequences and civic vocabulary
+
+A colon or semicolon can join independently resolved declarative clauses. The runtime preserves the separator and abstains on fragments, mixed separators, or unresolved clauses. Directional civic resources add nouns, reporting predicates, and exact object frames for announcements, decisions, budgets, laws, and other institutional topics.
+
+### Negative complement selection and explicit recipients
+
+The present-tense belief frames for creer/acreditar and pensar select a present subjunctive complement under overt matrix negation. The negation stays in the matrix and both subjects are explicit. The recipient resource licenses an additional definite human argument after an independently validated theme for sending, showing, delivering, and offering. Recipient contractions and agreement are generated independently of the theme.
+
+### Direct speech and exact nonhuman nominal transfer
+
+An expressly licensed reporting predicate can introduce a balanced quoted utterance. The report and the quotation are transferred separately, retaining the speaker's person and tense, the quotation marks, and the stated punctuation. Unsupported quotation shapes and unresolved quoted clauses abstain.
+
+Explicit directional DBnary noun relations can also supply conceptual and material nouns when the entire independently documented WordNet inventories match and belong to one supported nonhuman semantic class. The compiler preserves attested feature cells and records the shared class and direction.

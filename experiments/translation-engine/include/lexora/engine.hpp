@@ -2,15 +2,17 @@
 #include "lexora/linguistic.h"
 #include <cstddef>
 #include <memory>
+#include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 namespace lexora::linguistic {
 enum class Language { Spanish, BrazilianPortuguese };
-enum class Pos { Pronoun, Determiner, Noun, VerbTransitive, VerbIntransitive, Adjective, Negation, VerbCopular, VerbPrepositional, Adverb, Clitic, Preposition, Conjunction, Auxiliary, Interrogative };
+enum class Pos { Pronoun, Determiner, Noun, VerbTransitive, VerbIntransitive, Adjective, Negation, VerbCopular, VerbPrepositional, Adverb, Clitic, Preposition, Conjunction, Auxiliary, Interrogative, VerbComplement, ProperPlace, ProperPerson };
 enum class Number { None, Singular, Plural };
 enum class Gender { None, Masculine, Feminine };
-enum class Tense { None, Present, Past, Future, Imperfect, Infinitive, Gerund };
+enum class Tense { None, Present, Past, Future, Imperfect, Infinitive, Gerund, Conditional, SubjunctivePresent, Participle, PassiveParticiple, SubjunctiveFuture };
 enum class Person { None, First, Second, Third };
 struct Features {
     Person person=Person::None; Number number=Number::None;
@@ -18,7 +20,15 @@ struct Features {
 };
 struct Token { std::string surface, key; std::size_t begin=0,end=0; };
 struct Form { Language language; std::string sense; Pos pos; Features features; std::string surface; std::vector<std::string> keys; };
-struct NounPhrase { std::string noun, determiner, adjective; Features source_features; };
+struct NounPhrase { std::string noun, determiner, adjective; Features source_features; std::shared_ptr<const NounPhrase> possessor, coordinate; std::string cardinal; bool proper_place=false, proper_person=false; std::string pronoun_possessor{}, genitive_relation{}, prenominal_modifier{}, quantity_bound{}, lexical_prenominal{}; };
+// An event modifier has an independent semantic role and an overt
+// source span. It is never used as a substitute for a missing argument.
+struct EventAdjunct {
+    std::string kind, sense;
+    std::optional<NounPhrase> nominal;
+};
+struct RelativeClause;
+struct AdjectivePredicate { std::string sense, degree; Features features; };
 struct Clause {
     std::string subject, predicate;
     Features subject_features, verb_features;
@@ -26,11 +36,39 @@ struct Clause {
     bool has_object=false; NounPhrase object;
     bool nominal_subject=false; NounPhrase subject_np;
     std::string temporal, clitic, complement_adjective;
+    std::optional<NounPhrase> temporal_interval, recipient, passive_agent, clitic_antecedent;
     Features complement_features;
     bool implicit_subject=false;
-    bool has_location=false; NounPhrase location;
+    bool has_location=false, fronted_location=false; NounPhrase location;
     bool experiencer_construction=false;
     std::string modality, interrogative;
+    bool has_nominal_complement=false, personal_object=false, fronted_temporal=false;
+    NounPhrase nominal_complement;
+    std::string path_role; NounPhrase path_place;
+    bool reflexive_object=false, infinitival_clitic=false;
+    bool existential=false;
+    bool shared_subject=false, postposed_subject=false;
+    std::shared_ptr<const RelativeClause> relative_clause, object_relative_clause, purpose_clause;
+    std::shared_ptr<const RelativeClause> activity_complement;
+    bool controlled_infinitive=false;
+    bool passive=false;
+    bool future_temporal_subordinate=false;
+    std::string adjective_degree;
+    // Temporal relation over an overt nominal landmark. The existing
+    // temporal_interval remains the ordinary duration construction.
+    std::string temporal_relation;
+    bool fronted_interval=false;
+    std::string spatial_relation;
+    std::optional<NounPhrase> second_landmark;
+    std::vector<EventAdjunct> event_adjuncts;
+    std::string adjective_coordination;
+    std::vector<AdjectivePredicate> additional_adjectives;
+};
+struct RelativeClause {
+    Clause clause;
+    Pos predicate_pos;
+    bool nonrestrictive;
+    bool object_gap;
 };
 struct Result {
     lexora_linguistic_status status=LEXORA_LINGUISTIC_ABSTAIN;
@@ -40,6 +78,7 @@ struct Result {
     std::vector<std::string> alternatives;
     std::vector<std::size_t> unknown_tokens;
     std::size_t parse_count=0;
+    std::map<std::string,std::size_t> rejected_branches;
     std::size_t lexical_tokens=0, recognized_tokens=0, ambiguous_tokens=0;
     std::size_t morphology_tokens=0, resolved_ambiguous_tokens=0;
     std::string representation_json="null";
