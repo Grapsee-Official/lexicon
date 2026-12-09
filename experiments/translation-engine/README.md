@@ -221,4 +221,7 @@ Saber/saber plus a same-subject infinitive (know how to) enters as a governed au
 ### Impersonal evaluatives with infinitival subjects
 An evaluative predicative adjective (important, necessary, possible, impossible, easy, difficult, interesting, expensive, cheap, large, small, beautiful, long, short, different) under an identity copula with a dummy third-person subject may take an infinitival subject clause. The embedded clause parses as a subject-controlled generic clause with the existing nominal, manner and valency machinery, and realization preserves the copula-adjective-infinitive order in both languages. Non-evaluative adjectives and coordinated infinitives in this position keep abstaining. Inherited subjects now propagate the implicit-subject flag so controlled clauses under dummy subjects realize correctly. Development cases are original grammatical combinations, not chosen from the frozen inputs.
 
+### Deictic subjects with nominal complements
+A demonstrative subject (esto/eso, isto/isso) with an identity copula may also take a concrete nominal complement, in addition to the existing closed-set predicative adjectives. Neither shape invents an antecedent for the deictic subject: the complement supplies the predicate nominal or adjective directly. Coordinated or possessed nominal complements keep abstaining. Development cases are original grammatical combinations, not chosen from the frozen inputs.
+
 

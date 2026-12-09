@@ -1904,10 +1904,18 @@ struct Engine::Impl {
     }
     if(deictic_pronoun(x.subject)){
      static const std::set<std::string> attributes={"important","necessary","possible","impossible","easy","difficult","interesting","different","expensive","cheap","large","small","beautiful","long","short"};
+     // Two licensed shapes, neither of which invents an antecedent for
+     // the deictic subject: a closed-set predicative adjective, or a
+     // concrete nominal complement supplying the predicate nominal.
+     bool adjective_ok=attributes.count(concept(x.complement_adjective))&&!x.has_nominal_complement&&
+        !x.has_location&&!x.has_object&&!x.passive&&!x.shared_subject&&x.modality.empty()&&
+        x.additional_adjectives.empty()&&x.clitic.empty();
+     bool nominal_ok=x.has_nominal_complement&&x.complement_adjective.empty()&&
+        !x.nominal_complement.coordinate&&!x.nominal_complement.possessor&&
+        !x.has_location&&!x.has_object&&!x.passive&&!x.shared_subject&&x.modality.empty()&&
+        x.additional_adjectives.empty()&&x.clitic.empty();
      if(!demonstrative_composition_support||pos!=Pos::VerbCopular||concept(x.predicate)!="be_identity"||
-        x.subject_features.number!=Number::Singular||!attributes.count(concept(x.complement_adjective))||
-        x.has_nominal_complement||x.has_location||x.has_object||x.passive||x.shared_subject||
-        !x.modality.empty()||!x.additional_adjectives.empty()||!x.clitic.empty()){
+        x.subject_features.number!=Number::Singular||!(adjective_ok||nominal_ok)){
       reject("deictic_reference_scope_unresolved");return;
      }
     }
