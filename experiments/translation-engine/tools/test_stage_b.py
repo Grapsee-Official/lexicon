@@ -751,6 +751,21 @@ cases=[
 ("es","pt-BR","Ella durmió en el hotel ocho horas.","Ela dormiu no hotel oito horas."),
 ("pt-BR","es","Ela dormiu no hotel oito horas.","Ella durmió en el hotel ocho horas."),
 ("es","pt-BR","No dormí ocho horas.",None),
+# Embedded clitics under cessative and recent-past auxiliaries.
+# Clitic climbing to the finite auxiliary is not admitted for these
+# hosts, and an omitted third-person subject requires negation or a
+# question as mood evidence against the imperative homograph.
+("es","pt-BR","Ella deja de llamarme.","Ela deixa de me chamar."),
+("pt-BR","es","Ela deixa de me chamar.","Ella deja de llamarme."),
+("pt-BR","es","Ela deixa de chamar-me.","Ella deja de llamarme."),
+("es","pt-BR","No deja de llamarme.","Não deixa de me chamar."),
+("pt-BR","es","Não deixa de me chamar.","No deja de llamarme."),
+("es","pt-BR","Ella acaba de llamarme.","Ela acaba de me chamar."),
+("pt-BR","es","Ela acaba de me chamar.","Ella acaba de llamarme."),
+("es","pt-BR","Ella deja de verme.","Ela deixa de me ver."),
+("es","pt-BR","Deja de llamarme.",None),
+("pt-BR","es","Deixa de me chamar.",None),
+("es","pt-BR","Me deja de llamar.",None),
 ]
 cases.extend([
  ("es","pt-BR","Ella habla del proyecto.","Ela fala sobre o projeto."),

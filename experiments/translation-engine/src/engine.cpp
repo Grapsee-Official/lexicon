@@ -182,6 +182,14 @@ struct VerbMatch {
 bool infinitival_control(const std::string& auxiliary){
  return auxiliary=="desire"||auxiliary=="ability"||auxiliary=="prospective"||auxiliary=="obligation";
 }
+// Embedded infinitive clitics attach locally under subject-controlled
+// infinitive auxiliaries, including cessative and recent-past.
+// Clitic climbing to the finite auxiliary remains limited to the
+// control set above: a preverbal clitic before dejar de/acabar de is
+// not admitted.
+bool infinitival_clitic_host(const std::string& auxiliary){
+ return infinitival_control(auxiliary)||auxiliary=="cessative"||auxiliary=="recent";
+}
 std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_person?",\"proper_person\":true":"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+(n.genitive_relation.empty()?"":",\"genitive_relation\":"+quote(n.genitive_relation))+(n.prenominal_modifier.empty()?"":",\"prenominal_modifier\":"+quote(n.prenominal_modifier))+(n.quantity_bound.empty()?"":",\"quantity_bound\":"+quote(n.quantity_bound))+(n.lexical_prenominal.empty()?"":",\"lexical_prenominal\":"+quote(n.lexical_prenominal))+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
@@ -1414,7 +1422,7 @@ struct Engine::Impl {
    !human_object(l,obj.noun)&&!has_scoped_noun(l,obj)&&!accusative_identity(obj.source_features).empty();
  }
  bool nonreflexive_clitic(const std::string& clitic,const Clause& c,Pos p) const{
-  static const std::set<std::string> frames={"see","hear","find","visit","assist","love","hate","know_person"};
+  static const std::set<std::string> frames={"see","hear","find","visit","assist","love","hate","call","know_person"};
   if(p!=Pos::VerbTransitive||!(concept(c.predicate)=="see"||(extended&&frames.count(concept(c.predicate)))))return false;
   if(clitic=="object_you"){
    // A distinct addressee object needs an identified, non-addressee subject.
@@ -1523,7 +1531,7 @@ struct Engine::Impl {
     if(v.form->features.tense!=expected)continue;
     out.push_back({v.form,v.end,a.form->features,a.form->sense});
    }
-   if(!infinitival_clitic_support||p!=Pos::VerbTransitive||a.end>=end||!infinitival_control(a.form->sense))continue;
+   if(!infinitival_clitic_support||p!=Pos::VerbTransitive||a.end>=end||!infinitival_clitic_host(a.form->sense))continue;
    if(l==Language::Spanish){
     for(const auto& reading:spanish_infinitival_objects(ts[a.end],budget))
      out.push_back({reading.first,a.end+1,a.form->features,a.form->sense,reading.second});
@@ -2324,7 +2332,11 @@ struct Engine::Impl {
         if(sf.number==Number::Singular&&(sf.person==Person::First||sf.person==Person::Third)&&
            (vf.tense==Tense::Imperfect||vf.tense==Tense::Conditional)){reject("implicit_subject_person_ambiguity");continue;}
         if(subject.c.subject=="implicit3"){
-         if(!v.modality.empty()||(vf.tense==Tense::SubjunctivePresent&&!imperative)){reject("implicit_subject_modal_scope");continue;}
+         // Cessative/recent auxiliaries compose with an omitted third-person
+         // subject only when negation or a question supplies the mood
+         // evidence that distinguishes them from imperative homographs.
+         bool cessative_recent_ok=(v.modality=="cessative"||v.modality=="recent")&&(n.first||question);
+         if((!v.modality.empty()&&!cessative_recent_ok)||(vf.tense==Tense::SubjunctivePresent&&!imperative)){reject("implicit_subject_modal_scope");continue;}
          // A question, explicit negation, or attested imperative contrast supplies mood evidence.
          if(vf.tense==Tense::Present&&sf.number==Number::Singular&&!question&&!n.first){
           auto contrast=indicative_pro_drop.find({l,v.form->sense});
@@ -2399,7 +2411,7 @@ struct Engine::Impl {
        if(!c.modality.empty()&&!c.clitic.empty()){
         bool climbing=infinitival_clitic_support&&l==Language::Spanish&&infinitival_control(c.modality);
         if((v.embedded_clitic.empty()&&!climbing)||p!=Pos::VerbTransitive||
-           m->target_pos!=Pos::VerbTransitive||c.implicit_subject||c.shared_subject||object_gap){
+           m->target_pos!=Pos::VerbTransitive||(c.implicit_subject&&v.embedded_clitic.empty())||c.shared_subject||object_gap){
          reject("infinitival_object_binding_unresolved");continue;
         }
         c.reflexive_object=bound_reflexive(l,c,c.clitic,c.predicate);
