@@ -54,6 +54,7 @@ struct ExploreScreen: View {
                     SettingsRowSpec(icon:"character.book.closed",label:"Words in other languages",value:"Recorded translations",action:{ vm.navigate(to:.expandedExploration) }),
                     SettingsRowSpec(icon:"calendar",label:"Word of the Day",value:"",action:{ vm.navigate(to:.wordOfTheDay) }),
                     SettingsRowSpec(icon:"square.grid.2x2",label:"Explore by category",value:"",action:{ vm.navigate(to:.categoryDirectory) }),
+                    SettingsRowSpec(icon:"puzzlepiece.extension",label:"Word Builder",value:"Try a word",action:{ vm.openChild(ChildPage(kind:.wordActions,index:2), word:LexiconData.featuredWord()) }),
                 ])
                 SettingsGroup(title:"Writing & Expression",rows:[
                     SettingsRowSpec(icon:"pencil.and.outline",label:"Writing Studio",value:"Drafts",action:{ vm.openChild(ChildPage(kind:.writingStudio,index:0)) }),
