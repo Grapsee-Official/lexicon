@@ -5,7 +5,7 @@ pt_buy	es_buy	comprar	comprar	vt	vt	book,key,milk,coffee,bread,water,car,house,f
 pt_sell	es_sell	vender	vender	vt	vt	book,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,meat,rice,cheese,shoe	reverse: sell goods
 pt_open	es_open	abrir	abrir	vt	vt	door,window,book,box,letter,store	reverse: physical opening
 pt_close	es_close	fechar	cerrar	vt	vt	door,window,book,box,store	reverse: physical closing
-pt_eat	es_eat	comer	comer	vt	vt	bread,food,fruit,apple,meat,rice,cheese	reverse: ingestion
+pt_eat	es_eat	comer	comer	vt	vt	bread,food,fruit,apple,meat,rice,cheese,fish	reverse: ingestion
 pt_drink	es_drink	beber	beber	vt	vt	water,milk,coffee,tea,juice,wine,alcohol	reverse: drink liquid
 pt_sleep	es_sleep	dormir	dormir	vi	vi	-	reverse: sleep
 pt_work	es_work	trabalhar	trabajar	vi	vi	-	reverse: work intransitive
@@ -141,7 +141,7 @@ pt_choose	es_choose	escolher	elegir	vt	vt	book,car,house,shirt,phone,flower,chai
 pt_cut	es_cut	cortar	cortar	vt	vt	bread,meat,fruit,apple,cheese,paper,hair	cut material; reverse directional candidate
 pt_break	es_break	quebrar	romper	vt	vt	door,window,chair,table,box,glass,plate,bottle,key	break object; reverse directional candidate
 pt_touch	es_touch	tocar	tocar	vt	vt	door,window,table,hand,flower,tree	physical contact; reverse directional candidate
-pt_search	es_search	procurar	buscar	vt	vt	book,key,phone,document,bag,letter,shoe,house,car,person,friend	seek concrete item/person; reverse directional candidate
+pt_search	es_search	procurar	buscar	vt	vt	book,key,phone,document,bag,letter,shoe,house,car,person,friend,work_noun	seek concrete item/person; reverse directional candidate
 pt_start_obj	es_start_obj	começar	empezar	vt	vt	work_noun,lesson,story,book	begin task; reverse directional candidate
 pt_finish_obj	es_finish_obj	terminar	terminar	vt	vt	work_noun,lesson,story,book,document	complete task; reverse directional candidate
 pt_speak	es_speak	falar	hablar	vi	vi	-	speech intransitive; reverse directional candidate
@@ -365,6 +365,7 @@ pt_secret	es_secret	secreto	secreto	adj	adj	-	reverse authored copular adjective
 pt_lake	es_lake	lago	lago	noun	noun	-	reverse authored common noun; shared synset for the lake
 pt_cup	es_cup	xícara	taza	noun	noun	-	reverse authored common noun; shared synset for the cup
 pt_bowl	es_bowl	tigela	tazón	noun	noun	-	reverse authored common noun; shared synset for the bowl
+pt_fish	es_fish	peixe	pescado	noun	noun	-	reverse authored common noun; shared synset for the fish
 pt_do	es_do	fazer	hacer	vt	vt	music,wnobjctx_171c66c068a2954de8b3,wnobjctx_1dc856bb4381ff2c1d07,wnobjctx_7533071fa396f15c764e,wnobjctx_c678f18b5e4a7a3a566f,wnobjctx_fd99ca25e21742807b80,wnp_00d0fa76892be407e8f9	reverse authored directional transfer from UD-attested joint pairs
 pt_lovely	es_lovely	belo	bello	adj	adj	-	reverse authored copular adjective identity
 pt_available	es_available	disponível	disponible	adj	adj	-	reverse authored copular adjective both

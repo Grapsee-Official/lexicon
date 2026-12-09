@@ -5,7 +5,7 @@ es_buy	pt_buy	comprar	comprar	vt	vt	book,key,milk,coffee,bread,water,car,house,f
 es_sell	pt_sell	vender	vender	vt	vt	book,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,meat,rice,cheese,shoe	sell goods
 es_open	pt_open	abrir	abrir	vt	vt	door,window,book,box,letter,store	physical opening
 es_close	pt_close	cerrar	fechar	vt	vt	door,window,book,box,store	physical closing
-es_eat	pt_eat	comer	comer	vt	vt	bread,food,fruit,apple,meat,rice,cheese	ingestion
+es_eat	pt_eat	comer	comer	vt	vt	bread,food,fruit,apple,meat,rice,cheese,fish	ingestion
 es_drink	pt_drink	beber	beber	vt	vt	water,milk,coffee,tea,juice,wine,alcohol	drink liquid
 es_sleep	pt_sleep	dormir	dormir	vi	vi	-	sleep
 es_work	pt_work	trabajar	trabalhar	vi	vi	-	work intransitive
@@ -141,7 +141,7 @@ es_choose	pt_choose	elegir	escolher	vt	vt	book,car,house,shirt,phone,flower,chai
 es_cut	pt_cut	cortar	cortar	vt	vt	bread,meat,fruit,apple,cheese,paper,hair	cut material
 es_break	pt_break	romper	quebrar	vt	vt	door,window,chair,table,box,glass,plate,bottle,key	break object
 es_touch	pt_touch	tocar	tocar	vt	vt	door,window,table,hand,flower,tree	physical contact
-es_search	pt_search	buscar	procurar	vt	vt	book,key,phone,document,bag,letter,shoe,house,car,person,friend	seek concrete item/person
+es_search	pt_search	buscar	procurar	vt	vt	book,key,phone,document,bag,letter,shoe,house,car,person,friend,work_noun	seek concrete item/person
 es_start_obj	pt_start_obj	empezar	começar	vt	vt	work_noun,lesson,story,book	begin task
 es_finish_obj	pt_finish_obj	terminar	terminar	vt	vt	work_noun,lesson,story,book,document	complete task
 es_speak	pt_speak	hablar	falar	vi	vi	-	speech intransitive
@@ -365,6 +365,7 @@ es_secret	pt_secret	secreto	secreto	adj	adj	-	authored copular adjective identit
 es_lake	pt_lake	lago	lago	noun	noun	-	authored common noun; shared synset for the lake
 es_cup	pt_cup	taza	xícara	noun	noun	-	authored common noun; shared synset for the cup
 es_bowl	pt_bowl	tazón	tigela	noun	noun	-	authored common noun; shared synset for the bowl
+es_fish	pt_fish	pescado	peixe	noun	noun	-	authored common noun; shared synset for the fish
 es_do	pt_do	hacer	fazer	vt	vt	music,wnobjctx_171c66c068a2954de8b3,wnobjctx_1dc856bb4381ff2c1d07,wnobjctx_7533071fa396f15c764e,wnobjctx_c678f18b5e4a7a3a566f,wnobjctx_fd99ca25e21742807b80,wnp_00d0fa76892be407e8f9	authored directional transfer from UD-attested joint pairs; reverse direction remains the udctx pair sense
 es_lovely	pt_lovely	bello	belo	adj	adj	-	authored copular adjective identity
 es_available	pt_available	disponible	disponível	adj	adj	-	authored copular adjective both
