@@ -719,6 +719,24 @@ cases=[
 ("pt-BR","es","Você fala bem inglês.","Tú hablas bien inglés."),
 ("es","pt-BR","Ella lee siempre el libro.",None),
 ("es","pt-BR","Ella lee muy el libro.",None),
+# Authored copular adjective paradigms admitted through the shared
+# synset gate, in both directions, with explicit ser/estar class.
+("es","pt-BR","Soy flaca.","Eu sou magra."),
+("pt-BR","es","Sou magra.","Soy flaca."),
+("es","pt-BR","Él es flaco.","Ele é magro."),
+("pt-BR","es","Ele é magro.","Él es flaco."),
+("es","pt-BR","Este lago es profundo.","Este lago é profundo."),
+("pt-BR","es","Este lago é profundo.","Este lago es profundo."),
+("es","pt-BR","Él es orgulloso.","Ele é orgulhoso."),
+("pt-BR","es","Ele é orgulhoso.","Él es orgulloso."),
+("es","pt-BR","No soy feo.","Não sou feio."),
+("pt-BR","es","Não sou feio.","No soy feo."),
+("es","pt-BR","Estoy embarazada.","Eu estou grávida."),
+("pt-BR","es","Eu estou grávida.","Yo estoy embarazada."),
+("es","pt-BR","Él es italiano.","Ele é italiano."),
+("pt-BR","es","Ele é italiano.","Él es italiano."),
+("es","pt-BR","Él es mejor.","Ele é melhor."),
+("pt-BR","es","Ele é melhor.","Él es mejor."),
 ]
 cases.extend([
  ("es","pt-BR","Ella habla del proyecto.","Ela fala sobre o projeto."),

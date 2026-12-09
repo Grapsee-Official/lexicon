@@ -187,4 +187,7 @@ A standalone present-subjunctive clause is admitted only as a negative imperativ
 ### Post-verbal manner adverbs
 A closed-class manner adverb (well, badly, calmly, carefully, quickly, slowly) may intervene between a finite transitive verb and its object, including inside a modal complement and before a named-language object. Admission reuses the same explicit predicate frame gate as trailing manner adjuncts; frequency and degree adverbs in this position abstain. The manner constituent is typed separately from the object, so a missing or competing object still abstains, and realization preserves the verb-adverb-object order in both languages. Development cases are original grammatical combinations, not chosen from the frozen inputs.
 
+### Authored copular adjective paradigms
+Seven additional predicative adjective concepts (thin, deep, proud, ugly, pregnant, Italian, better) enter through the existing authored paradigm path: complete four-cell forms in `adjectives.tsv`, independent directional rows in `es-ptBR.tsv` and `ptBR-es.tsv`, and the compiler's shared-synset admission gate, which withholds any pair without shared WordNet evidence. Each concept carries an explicit ser/estar class (identity, state, or both) used by the copular branch; no copula class is inferred from morphology. These are curated research candidates, not independently reviewed translations.
+
 

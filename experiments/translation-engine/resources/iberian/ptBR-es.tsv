@@ -347,3 +347,10 @@ pt_deliver	es_deliver	entregar	entregar	vt	vt	letter,message,document,book,box,r
 pt_offer	es_offer	oferecer	ofrecer	vt	vt	book,water,food,help,service,proposal	overt theme with optional definite human recipient
 pt_exist	es_exist	existir	existir	vi	vi	-	explicit nominal existence; not an impersonal haver construction
 pt_station	es_station	estação	estación	noun	noun	-	WordNet 04049098-n railway station; restricted to explicit motion path
+pt_thin	es_thin	magro	flaco	adj	adj	-	reverse authored copular adjective both
+pt_deep	es_deep	profundo	profundo	adj	adj	-	reverse authored copular adjective identity
+pt_proud	es_proud	orgulhoso	orgulloso	adj	adj	-	reverse authored copular adjective both
+pt_ugly	es_ugly	feio	feo	adj	adj	-	reverse authored copular adjective identity
+pt_pregnant	es_pregnant	grávido	embarazado	adj	adj	-	reverse authored copular adjective state
+pt_italian	es_italian	italiano	italiano	adj	adj	-	reverse authored copular adjective identity
+pt_better	es_better	melhor	mejor	adj	adj	-	reverse authored copular adjective identity

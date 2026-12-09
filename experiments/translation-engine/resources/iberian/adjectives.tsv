@@ -31,3 +31,10 @@ free	libre	libre	libres	libres	livre	livre	livres	livres	both
 full	lleno	llena	llenos	llenas	cheio	cheia	cheios	cheias	state
 empty	vacío	vacía	vacíos	vacías	vazio	vazia	vazios	vazias	state
 busy	ocupado	ocupada	ocupados	ocupadas	ocupado	ocupada	ocupados	ocupadas	state
+thin	flaco	flaca	flacos	flacas	magro	magra	magros	magras	both
+deep	profundo	profunda	profundos	profundas	profundo	profunda	profundos	profundas	identity
+proud	orgulloso	orgullosa	orgullosos	orgullosas	orgulhoso	orgulhosa	orgulhosos	orgulhosas	both
+ugly	feo	fea	feos	feas	feio	feia	feios	feias	identity
+pregnant	embarazado	embarazada	embarazados	embarazadas	grávido	grávida	grávidos	grávidas	state
+italian	italiano	italiana	italianos	italianas	italiano	italiana	italianos	italianas	identity
+better	mejor	mejor	mejores	mejores	melhor	melhor	melhores	melhores	identity
