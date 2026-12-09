@@ -58,6 +58,18 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Collections/Explore/Sidebar render correctly in that gallery, and
   `dark/profile` passed outright in run `48323778438`. Infra race, not
   app rendering; gate not lowered.
+- Run `48378659432` (commit `f9553576`): C++ ✅, Android ✅, iOS compile ✅;
+  iOS capture ❌ at `dark/translation_studio`. Its partial dark gallery shows
+  the `dark/profile` tile is actually the iOS Home Screen (SpringBoard icons) —
+  the simulator intermittently fails to foreground the app before capture;
+  blank-white frames are the same race. Dark Collections/Explore/Sidebar
+  render correctly in that gallery.
+- Run `48389859541` (commit `c4360a39`, copy-definition/example actions):
+  C++ ✅, Android ✅, iOS compile ✅; iOS capture ❌ at
+  `dark/translation_studio` (dark/profile passed this run). Five runs, rotating
+  failing screen — infra race confirmed. CI harness hardened in `6c042bb4`
+  (5 launch attempts, 5s settle, recovery on attempts 3+5; quality gate
+  unchanged) and re-dispatched as run `48395994022`.
 - Final-HEAD verification run `48372257360` (commit `bbba9e17`, all functional
   increments): C++ ✅, Android ✅ 50/50, iOS compile ✅; iOS capture ❌ at
   `dark/profile` blank-white (all 3 launches) — the rotating simulator paint-race
