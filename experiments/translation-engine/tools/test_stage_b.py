@@ -806,6 +806,18 @@ cases=[
 ("pt-BR","es","Ela não usa sal.","Ella no usa sal."),
 ("es","pt-BR","Yo bebo alcohol.","Eu bebo álcool."),
 ("pt-BR","es","Eu bebo álcool.","Yo bebo alcohol."),
+# Purpose infinitives after transitive agentive matrices. An
+# objectless purpose infinitive composes with any agentive matrix,
+# including negated ones; an objectful purpose infinitive with an
+# objectful matrix outside sell/study keeps abstaining.
+("es","pt-BR","Ella usa sal para cocinar.","Ela usa sal para cozinhar."),
+("pt-BR","es","Ela usa sal para cozinhar.","Ella usa sal para cocinar."),
+("es","pt-BR","Ella no usa sal para cocinar.","Ela não usa sal para cozinhar."),
+("pt-BR","es","Ela não usa sal para cozinhar.","Ella no usa sal para cocinar."),
+("es","pt-BR","Ella cocina bien.","Ela cozinha bem."),
+("pt-BR","es","Ela cozinha bem.","Ella cocina bien."),
+("es","pt-BR","Ella cocina el arroz.","Ela cozinha o arroz."),
+("es","pt-BR","Ella usa sal para cocinar la carne.",None),
 ]
 # The UD-attested hacer pair exists only in the direct pack.
 if (a.pack/"dbnary-direct-evidence.json").exists():

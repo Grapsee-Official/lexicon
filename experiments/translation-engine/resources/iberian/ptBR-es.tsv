@@ -358,3 +358,4 @@ pt_afternoon	es_afternoon	tarde	tarde	noun	noun	-	reverse authored time-of-day n
 pt_morning	es_morning	manhã	mañana	noun	noun	-	reverse authored time-of-day noun; shared synsets include morning period
 pt_occurrence	es_occurrence	vez	vez	noun	noun	-	reverse authored frequency noun; shared synsets include repeated occurrence
 pt_alcohol	es_alcohol	álcool	alcohol	noun	noun	-	reverse authored mass noun; shared synset for the substance
+pt_cook_activity	es_cook_activity	cozinhar	cocinar	vi	vi	-	reverse authored intransitive cooking activity

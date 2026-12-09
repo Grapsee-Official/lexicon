@@ -211,4 +211,7 @@ An occurrence quantity over the authored vez/vez(es) noun may follow a complete 
 ### Bare mass objects: salt and alcohol
 The bare-singular mass inventory gains salt and alcohol. Salt already had authored senses and bidirectional transfers; its exact use frame is now listed for usar/usar. Alcohol enters as an authored nominal paradigm with independent directional rows admitted by the shared substance synset, replacing the split inventory senses (Spanish lacked the Portuguese transfer), and joins the exact drink frame. Bare singular count nouns outside the mass inventory keep abstaining. Development cases are original grammatical combinations, not chosen from the frozen inputs.
 
+### Purpose infinitives after transitive and negated matrices
+Objectless purpose infinitives now compose with any agentive matrix predicate, including transitive matrices with a direct object and negated matrices, whose preverbal negation scope order is identical in both languages. An objectful purpose infinitive with an objectful matrix remains restricted to the previously admitted sale/study frames, where nominal attachment ambiguity is resolved by the overt action. Cocinar/cozinhar gains an authored intransitive activity sense alongside the transitive cooking sense, following the existing read/write activity pattern, so objectless purpose infinitives parse without weakening transitive valency. Development cases are original grammatical combinations, not chosen from the frozen inputs.
+
 

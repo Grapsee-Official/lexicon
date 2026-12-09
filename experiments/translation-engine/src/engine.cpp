@@ -3611,22 +3611,27 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
       auto matrices=impl_->parse_research(sl,ts,begin,i,budget,false,&r.rejected_branches);
       for(const auto& entry:matrices){
        auto matrix=entry.second;auto& head=matrix.first;
-       static const std::set<std::string> agentive={"work","study","travel","walk","run","leave","return","go","arrive","study_obj","sell","save_money"};
+       static const std::set<std::string> agentive={"work","study","travel","walk","run","leave","return","go","arrive","study_obj","sell","save_money","use"};
        if(!agentive.count(concept(head.predicate))||
           (matrix.second!=Pos::VerbIntransitive&&matrix.second!=Pos::VerbTransitive)||
-          head.subject=="implicit3"||head.passive||head.negative||head.experiencer_construction||
+          head.subject=="implicit3"||head.passive||head.experiencer_construction||
           !head.modality.empty()||!head.temporal.empty()||head.recipient||head.temporal_interval||
           (head.nominal_subject&&!impl_->human_object(sl,head.subject_np.noun)&&!head.subject_np.proper_person))continue;
        // A direct-object purpose modifier could modify the noun rather
-       // than the agentive event. Allow only sale of a concrete item
-       // and study of a subject, where the overt action supplies scope.
-       if(head.has_object&&concept(head.predicate)!="sell"&&concept(head.predicate)!="study_obj")continue;
+       // than the agentive event. An objectful purpose infinitive is
+       // therefore admitted with an objectful matrix only for sale of
+       // a concrete item and study of a subject, where the overt
+       // action supplies scope. An objectless purpose infinitive has
+       // no nominal attachment site and composes with any agentive
+       // matrix, including negated matrices whose scope order is
+       // identical in both languages.
        auto subordinate=impl_->parse_research(sl,ts,marker.end,end,budget,false,&r.rejected_branches,false,Tense::None,&head,false,nullptr,false,true);
        if(subordinate.size()>1)abstain("unresolved_purpose_clause");
        if(subordinate.empty())continue;
        auto rel=subordinate.begin()->second;
        if(!rel.first.controlled_infinitive||!rel.first.shared_subject||
           rel.first.recipient||rel.first.passive||rel.first.experiencer_construction)continue;
+       if(head.has_object&&concept(head.predicate)!="sell"&&concept(head.predicate)!="study_obj"&&rel.first.has_object)continue;
        head.purpose_clause=std::make_shared<const RelativeClause>(RelativeClause{rel.first,rel.second,false,false});
        purpose_parses.emplace(extended_json(head,matrix.second),std::move(matrix));
       }
