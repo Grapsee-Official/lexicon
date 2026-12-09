@@ -1819,7 +1819,7 @@ struct Engine::Impl {
     if(!x.temporal_relation.empty()){
      if(!temporal_relation_support||!x.temporal_interval||!temporal_landmark(l,*x.temporal_interval)||
         x.negative||question||complement_head||x.shared_subject||x.existential||x.passive||
-        x.experiencer_construction||!x.modality.empty()||!x.temporal.empty()||x.recipient||
+        x.experiencer_construction||(!x.modality.empty()&&x.temporal_relation!="bare_duration")||!x.temporal.empty()||x.recipient||
         (pos!=Pos::VerbIntransitive&&pos!=Pos::VerbTransitive)){
       reject("temporal_relation_scope_unresolved");return;
      }
@@ -2073,6 +2073,22 @@ struct Engine::Impl {
        if(det!="def"&&det!="indef"&&det!="cardinal"&&det.rfind("number_",0)!=0)continue;
        auto timed=c;timed.temporal_interval=std::move(np.np);store(std::move(timed));
       }
+     }
+    }
+    // Bare duration and anchored demonstrative time phrases carry no
+    // preposition in either language. Keep the same landmark, scope
+    // and event-predicate gates as the durante construction; modality
+    // is admitted because the duration scopes over the whole event,
+    // while negation keeps the existing conservative rejection.
+    if(temporal_relation_support&&!question&&!complement_head&&c.temporal.empty()&&!c.negative&&!c.temporal_interval&&
+       !c.existential&&!c.experiencer_construction&&!c.shared_subject&&
+       (pos==Pos::VerbTransitive||pos==Pos::VerbIntransitive)){
+     static const std::set<std::string> time_units={"year","month","week","day","hour","minute","winter","summer","spring","autumn"};
+     for(auto np:nominal(l,ts,stop,end,budget,false,diagnostics)){
+      if(np.end!=end||np.np.possessor||np.np.coordinate||!time_units.count(concept(np.np.noun)))continue;
+      const auto& det=np.np.determiner;
+      if(det!="cardinal"&&det.rfind("number_",0)!=0&&det!="proximal"&&det!="medial"&&det!="distal")continue;
+      auto timed=c;timed.temporal_relation="bare_duration";timed.temporal_interval=std::move(np.np);store(std::move(timed));
      }
     }
    }
@@ -3094,7 +3110,9 @@ struct Engine::Impl {
     auto np=realize_np(sl,tl,*c.temporal_interval,false);span.insert(span.end(),np.begin(),np.end());
    }else{
     if(!temporal_relation_support||!temporal_landmark(sl,*c.temporal_interval))abstain("temporal_generation_integrity");
-    if(c.temporal_relation=="before"||c.temporal_relation=="after"){
+    if(c.temporal_relation=="bare_duration"){
+     auto np=realize_np(sl,tl,*c.temporal_interval,false);span.insert(span.end(),np.begin(),np.end());
+    }else if(c.temporal_relation=="before"||c.temporal_relation=="after"){
      span.push_back(one(tl,c.temporal_relation+"_marker",Pos::Preposition,{}).surface);
      auto np=realize_np(sl,tl,*c.temporal_interval,true,nullptr,false,false,"",false,"de");
      span.insert(span.end(),np.begin(),np.end());

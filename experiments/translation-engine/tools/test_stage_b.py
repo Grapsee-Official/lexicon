@@ -738,6 +738,19 @@ cases=[
 ("pt-BR","es","Ele é italiano.","Él es italiano."),
 ("es","pt-BR","Él es mejor.","Ele é melhor."),
 ("pt-BR","es","Ele é melhor.","Él es mejor."),
+# Bare duration phrases and anchored time quantities without a
+# preposition. Negated duration scope keeps abstaining.
+("es","pt-BR","Dormí ocho horas.","Eu dormi oito horas."),
+("pt-BR","es","Eu dormi oito horas.","Yo dormí ocho horas."),
+("es","pt-BR","Dormí 8 horas.","Eu dormi 8 horas."),
+("pt-BR","es","Eu dormi 8 horas.","Yo dormí 8 horas."),
+("es","pt-BR","Voy a dormir ocho horas.","Eu vou dormir oito horas."),
+("pt-BR","es","Eu vou dormir oito horas.","Yo voy a dormir ocho horas."),
+("es","pt-BR","Trabajó dos días.","Trabalhou dois dias."),
+("pt-BR","es","Trabalhou dois dias.","Trabajó dos días."),
+("es","pt-BR","Ella durmió en el hotel ocho horas.","Ela dormiu no hotel oito horas."),
+("pt-BR","es","Ela dormiu no hotel oito horas.","Ella durmió en el hotel ocho horas."),
+("es","pt-BR","No dormí ocho horas.",None),
 ]
 cases.extend([
  ("es","pt-BR","Ella habla del proyecto.","Ela fala sobre o projeto."),

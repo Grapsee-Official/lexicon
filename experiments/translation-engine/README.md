@@ -190,4 +190,7 @@ A closed-class manner adverb (well, badly, calmly, carefully, quickly, slowly) m
 ### Authored copular adjective paradigms
 Seven additional predicative adjective concepts (thin, deep, proud, ugly, pregnant, Italian, better) enter through the existing authored paradigm path: complete four-cell forms in `adjectives.tsv`, independent directional rows in `es-ptBR.tsv` and `ptBR-es.tsv`, and the compiler's shared-synset admission gate, which withholds any pair without shared WordNet evidence. Each concept carries an explicit ser/estar class (identity, state, or both) used by the copular branch; no copula class is inferred from morphology. These are curated research candidates, not independently reviewed translations.
 
+### Bare duration phrases
+A cardinal quantity over an explicit time-unit noun (written or ASCII numerals) may follow a complete event clause as a bare duration, with no preposition in either language. The typed landmark gate is shared with the durante construction; realization emits the quantity phrase directly in target word order and agreement. Modality scopes over the event normally, while negated duration keeps abstaining because its scope is genuinely ambiguous. Demonstrative time phrases such as esta tarde remain unsupported until the pinned pack carries the corresponding noun-class evidence in both languages. Development cases are original grammatical combinations, not chosen from the frozen inputs.
+
 
