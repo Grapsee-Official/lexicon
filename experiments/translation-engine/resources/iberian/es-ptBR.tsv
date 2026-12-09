@@ -362,3 +362,7 @@ es_cook_activity	pt_cook_activity	cocinar	cozinhar	vi	vi	-	authored intransitive
 es_listen_activity	pt_listen_activity	escuchar	escutar	vi	vi	-	authored intransitive listening activity
 es_gorgeous	pt_gorgeous	hermoso	formoso	adj	adj	-	authored copular adjective identity
 es_secret	pt_secret	secreto	secreto	adj	adj	-	authored copular adjective identity
+es_lake	pt_lake	lago	lago	noun	noun	-	authored common noun; shared synset for the lake
+es_cup	pt_cup	taza	xícara	noun	noun	-	authored common noun; shared synset for the cup
+es_bowl	pt_bowl	tazón	tigela	noun	noun	-	authored common noun; shared synset for the bowl
+es_available	pt_available	disponible	disponível	adj	adj	-	authored copular adjective both

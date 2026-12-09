@@ -858,6 +858,16 @@ cases=[
 ("pt-BR","es","A mulher formosa lê.","La mujer hermosa lee."),
 ("es","pt-BR","Es secreto.","É secreto."),
 ("pt-BR","es","É secreto.","Es secreto."),
+# Authored lake/cup/bowl nouns and the available copular adjective.
+("pt-BR","es","Este lago é profundo.","Este lago es profundo."),
+("es","pt-BR","La taza está sobre la mesa.","A xícara está sobre a mesa."),
+("pt-BR","es","A xícara está sobre a mesa.","La taza está sobre la mesa."),
+("es","pt-BR","Esto es un tazón.","Isto é uma tigela."),
+("pt-BR","es","Isto é uma tigela.","Esto es un tazón."),
+("es","pt-BR","¿El servicio está disponible?","O serviço está disponível?"),
+("pt-BR","es","O serviço está disponível?","¿El servicio está disponible?"),
+("es","pt-BR","Estoy mejor.","Eu estou melhor."),
+("pt-BR","es","Eu estou melhor.","Yo estoy mejor."),
 ]
 # The UD-attested hacer pair exists only in the direct pack.
 if (a.pack/"dbnary-direct-evidence.json").exists():
