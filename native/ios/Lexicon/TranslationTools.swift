@@ -1797,6 +1797,7 @@ struct SelectedTextCompanionForm: View {
                         Text(entry.phonetic.isEmpty ? "Phonetic notation not recorded." : entry.phonetic).font(.lexiconLong(16))
                         Button("Speak this word") { vm.pronounce(entry.word,language:entry.language) }
                     }
+                    if !entry.definitions.isEmpty { Button("Copy first definition") { UIPasteboard.general.string = entry.definitions.first; status = "Definition copied." } }
                     Button("Read complete dictionary entry") { persist(); vm.openWord(entry) }
                     Button("Keep this word") { persist(); vm.openChild(ChildPage(kind:.wordActions,index:0), word:entry) }
                 }.padding(12).frame(maxWidth:.infinity,alignment:.leading)

@@ -1583,6 +1583,7 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
                             TextButton(onClick = { vm.pronounce(entry.word,entry.language) }) { Text("Speak this word") }
                         }
                     }
+                    if (entry.definitions.isNotEmpty()) TextButton(onClick = { clipboard.setText(AnnotatedString(entry.definitions.first())); status = "Definition copied." }) { Text("Copy first definition") }
                     TextButton(onClick = { vm.openWord(entry) }) { Text("Read complete dictionary entry") }
                     TextButton(onClick = { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS, index = 0), entry) }) { Text("Keep this word") }
                 }
