@@ -731,7 +731,7 @@ private struct ChildReadingScreen: View {
         case .conversation:
             if page.index == 3 { KeptCorrespondence(id:page.key) } else if page.index == 2 { CorrespondenceArchive() } else { ConversationTranslatorForm(voice: page.index == 1) }
         case .translationStudio:
-            if page.index == 0 { TranslationStudioForm(initialText: page.key, pageId: pageId, initialSource: page.sourceCode) }
+            if page.index == 0 { TranslationStudioForm(initialText: page.key, pageId: pageId, initialSource: page.sourceCode, initialTarget: page.targetCode) }
             else if page.index == 11 { VoiceSearchForm() }
             else if page.index == 3 { DocumentTranslationForm(route: page) }
             else if page.index == 9 { DevicePassageTranslationPage(route: page) }

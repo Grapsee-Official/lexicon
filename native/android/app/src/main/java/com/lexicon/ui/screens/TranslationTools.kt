@@ -121,7 +121,7 @@ import com.lexicon.data.LexiconViewModel
 
 
 @Composable
-internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, ink: Color, accent: Color, card: Color, rule: Color, initialSource: String? = null) {
+internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, ink: Color, accent: Color, card: Color, rule: Color, initialSource: String? = null, initialTarget: String? = null) {
     val state by vm.uiState.collectAsState()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -136,7 +136,8 @@ internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, in
     var draft by rememberSaveable { mutableStateOf(initialText.take(512)) }
     var source by rememberSaveable { mutableStateOf(initialSource?.let { code -> code.takeIf { languages.any { it.code == code } }.orEmpty() }
         ?: studioLanguageCode(preferences.getString("sourceName", "").orEmpty(), languages).orEmpty()) }
-    var target by rememberSaveable { mutableStateOf(preferences.getString("target", "").orEmpty().takeIf { code -> code != source && languages.any { it.code == code } } ?: "") }
+    var target by rememberSaveable { mutableStateOf(initialTarget?.takeIf { code -> code.isNotBlank() && code != source && languages.any { it.code == code } }
+        ?: preferences.getString("target", "").orEmpty().takeIf { code -> code != source && languages.any { it.code == code } } ?: "") }
     var submitted by rememberSaveable { mutableStateOf("") }
     var recentEncoded by rememberSaveable { mutableStateOf(preferences.getString("studioRecentPairs", "").orEmpty()) }
     val recent = recentEncoded.split(',').mapNotNull { StudioPair.decode(it) }.filter { pair ->
@@ -1461,6 +1462,7 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
     }
     var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(bounded(route.key))) }
     var source by rememberSaveable { mutableStateOf(route.sourceCode.orEmpty()) }
+    var target by rememberSaveable { mutableStateOf(route.targetCode.orEmpty()) }
     var surrounding by rememberSaveable { mutableStateOf("") }
     var contextOpen by rememberSaveable { mutableStateOf(false) }
     var truncated by rememberSaveable { mutableStateOf(route.inputTruncated || route.key.length > 4096) }
@@ -1472,6 +1474,7 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
     val chosen = field.text.substring(from,to).trim()
     val term = chosen.ifBlank { field.text.trim() }
     val sourceName = languages.firstOrNull { it.code == source }?.name
+    val targetName = languages.firstOrNull { it.code == target }?.name
     val exact = remember(term,sourceName,state.catalogInfo,mode) {
         if (term.isEmpty() || mode.isEmpty() || term.length > 512) emptyList()
         else vm.translationEntries(term,sourceName)
@@ -1507,6 +1510,9 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
             StudioLanguagePicker("Source language",sourceName ?: "Not specified",languages,"Not specified",ink,accent) {
                 source = it; mode = ""; limit = 12
             }
+            StudioLanguagePicker("Destination language",targetName ?: "All destinations",languages,"All destinations",ink,accent) {
+                target = it; mode = ""; limit = 12
+            }
             TextButton(onClick = { contextOpen = !contextOpen }) { Text(if (contextOpen) "Hide surrounding context" else "Add surrounding context") }
             if (contextOpen) {
                 ChildParagraph("The source app supplies only the selected text. Add context yourself if needed; it is not used to guess a meaning.",ink)
@@ -1515,9 +1521,9 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
             }
         }
         Button(enabled = term.isNotBlank() && term.length <= 512,onClick = {
-            vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = term,sourceCode = source))
+            vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = term,sourceCode = source,targetCode = target.ifBlank { null }))
         },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Translate a word or recorded phrase") }
-        OutlinedButton(enabled = term.isNotBlank(), onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, term, 9, sourceCode = source)) }, modifier = Modifier.fillMaxWidth()) { Text("Translate passage on device") }
+        OutlinedButton(enabled = term.isNotBlank(), onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, term, 9, sourceCode = source, targetCode = target.ifBlank { null })) }, modifier = Modifier.fillMaxWidth()) { Text("Translate passage on device") }
         if (term.length > 512) ChildParagraph("Select a shorter word or phrase within the passage for dictionary translation.",ink)
         listOf("Definitions","Synonyms","Antonyms","Examples","Pronunciation").forEach { action ->
             OutlinedButton(enabled = term.isNotBlank() && term.length <= 512,onClick = { mode = action; limit = 12; status = "" },

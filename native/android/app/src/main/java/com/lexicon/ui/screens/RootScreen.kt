@@ -1113,7 +1113,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             } else if (page.index != 0) {
                 item { ScanTranslationForm(vm, page, ink, accent, card, rule) }
             } else {
-                item { TranslationStudioForm(vm, page.key, ink, accent, card, rule, initialSource = page.sourceCode) }
+                item { TranslationStudioForm(vm, page.key, ink, accent, card, rule, initialSource = page.sourceCode, initialTarget = page.targetCode) }
             }
             ChildKind.TRANSLATION -> {
                 if (translation == null) item { ChildParagraph("No offline translation is available.", ink) }

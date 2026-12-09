@@ -23,10 +23,12 @@ struct TranslationStudioForm: View {
     @AppStorage("lexora.studio.recentPairs") private var recentEncoded = ""
     let pageId: UUID
     let initialSource: String?
+    let initialTarget: String?
 
-    init(initialText: String, pageId: UUID, initialSource: String? = nil) {
+    init(initialText: String, pageId: UUID, initialSource: String? = nil, initialTarget: String? = nil) {
         self.pageId = pageId
         self.initialSource = initialSource
+        self.initialTarget = initialTarget
         _session = State(initialValue: StudioSession(draft: String(initialText.prefix(512))))
     }
 
@@ -177,7 +179,7 @@ struct TranslationStudioForm: View {
             if let saved = vm.studioSession(for: pageId) { session = saved }
             else {
                 session.source = initialSource.map { code in languages.contains { $0.code == code } ? code : "" } ?? studioLanguageCode(defaultSource, languages: languages) ?? ""
-                session.target = languages.contains { $0.code == defaultTarget } ? defaultTarget : ""
+                session.target = initialTarget.map { code in languages.contains { $0.code == code } ? code : "" } ?? (languages.contains { $0.code == defaultTarget } ? defaultTarget : "")
                 if session.source == session.target { session.target = "" }
             }
             refreshLookup()
@@ -1630,11 +1632,13 @@ struct SelectedTextCompanionForm: View {
     @State private var contextOpen = false
     @State private var status = ""
     @State private var limit = 12
+    @State private var target = ""
 
     init(route: ChildPage, pageId: UUID) {
         self.route = route; self.pageId = pageId
         _session = State(initialValue: CompanionSession(text: String(route.key.prefix(4096)), source: route.sourceCode ?? "",
             truncated: route.inputTruncated || route.key.count > 4096))
+        _target = State(initialValue: route.targetCode ?? "")
     }
     private var p: LexiconPalette { lexiconPalette(scheme) }
     private var languages: [StudioLanguage] {
@@ -1644,6 +1648,7 @@ struct SelectedTextCompanionForm: View {
         return all.filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
     }
     private var sourceName: String? { languages.first { $0.code == session.source }?.name }
+    private var targetName: String? { languages.first { $0.code == target }?.name }
     private var chosen: String {
         let value = session.text as NSString
         let range = session.selection
@@ -1664,9 +1669,9 @@ struct SelectedTextCompanionForm: View {
             manuscript
             Button("Translate a word or recorded phrase") {
                 persist()
-                vm.openChild(ChildPage(kind: .translationStudio,key: term,sourceCode: session.source))
+                vm.openChild(ChildPage(kind: .translationStudio,key: term,sourceCode: session.source,targetCode: target.isEmpty ? nil : target))
             }.buttonStyle(.borderedProminent).disabled(term.isEmpty || term.utf16.count > 512)
-            Button("Translate passage on device") { vm.openChild(ChildPage(kind: .translationStudio, key: term, index: 9, sourceCode: session.source)) }.buttonStyle(.bordered).disabled(term.isEmpty)
+            Button("Translate passage on device") { vm.openChild(ChildPage(kind: .translationStudio, key: term, index: 9, sourceCode: session.source, targetCode: target.isEmpty ? nil : target)) }.buttonStyle(.bordered).disabled(term.isEmpty)
             if term.utf16.count > 512 { Text("Select a shorter word or phrase within the passage for dictionary translation.").font(.lexiconLong(15)) }
             ForEach(["Definitions","Synonyms","Antonyms","Examples","Pronunciation"],id: \.self) { action in
                 Button(action) { session.mode = action; limit = 12; status = "" }
@@ -1723,6 +1728,15 @@ struct SelectedTextCompanionForm: View {
             } label: {
                 HStack {
                     Text("Source language · " + (sourceName ?? "Not specified")).font(.lexiconDisplay(17))
+                    Spacer(); Image(systemName:"chevron.down")
+                }.padding(10).frame(minHeight:44).background(p.background,in:RoundedRectangle(cornerRadius:9))
+            }
+            Menu {
+                Button("All destinations") { target = ""; session.mode = "" }
+                ForEach(languages) { item in Button(item.name) { target = item.code; session.mode = ""; limit = 12 } }
+            } label: {
+                HStack {
+                    Text("Destination language · " + (targetName ?? "All destinations")).font(.lexiconDisplay(17))
                     Spacer(); Image(systemName:"chevron.down")
                 }.padding(10).frame(minHeight:44).background(p.background,in:RoundedRectangle(cornerRadius:9))
             }
