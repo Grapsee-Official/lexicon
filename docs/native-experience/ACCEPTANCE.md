@@ -15,7 +15,7 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 | 7 | Artwork registry | ✅ | `ARTWORK_REGISTRY.md` — interim allocations + 8 commissioning briefs; no geometric substitutes introduced |
 | 8 | Design-system components | ✅ | Existing tokens/typography untouched; new compass joins heritage icon family; Sidebar uses `LeafSprig/BotanicalSprig` micro-ornament only |
 | 9 | Versioned service-contract proposal | ✅ (proposal) | `SERVICE_CONTRACT.md` v1 — statuses, provenance, forbidden confidence fields, fixtures list |
-| 10 | Screenshots both themes/platforms | ⏳ CI | Capture lists extended 23→25/theme (explore/profile/sidebar), 46→50 total; awaiting `native-visual-qa` dispatch on this branch. Owner artistic approval of the 4 benchmarks (Explore/Sidebar/Profile/SelectedText) still required before Stage D roll-out. |
+| 10 | Screenshots both themes/platforms | ⚠️ CI evidence gathered; owner approval pending | Android 50/50 ✅ and iOS light 25/25 ✅ visually verified (run 48315459350 artifacts); iOS dark stopped at `dark/profile` blank-frame race (see CI evidence). Benchmark contact sheets are the evidence for owner artistic approval before Stage D roll-out. |
 | 11 | Functional/accessibility/nav tests | ✅ partial | Android `testDebugUnitTest assembleDebug` ✅ locally (after fixing Sidebar imports). iOS: no local compiler — CI simulator compile is the gate. Nav-logic harness stub updated for `menuOpen`. No existing tests referenced MORE (verified by audit). |
 | 12 | Performance/resource comparison | ⏳ | No new raster assets added (vector icon only); installed-size delta = 1 XML vector + 1 SVG. Startup/scroll/memory re-benchmark deferred to CI visual QA environment. |
 | 13 | Remaining limitations | ✅ documented | Cloud sync deferred; iOS extensions experimental-only (`experiments/phase1/ios`); Android IME absent; sentence translation awaits Stage B; Private Focus Mode not implemented (Quiet Artwork ≠ Focus Mode); landscape Explore hero + section paintings missing (briefs in registry); web bottom-nav untouched (native-only assignment) |
@@ -33,7 +33,13 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 
 - Run `48310926142` (commit `46bfab94`): Android ✅, C++ ✅, iOS ❌ one compile error
   (`ContentView.swift:97` orphaned `.background`) — fixed in `640f4fcf`.
-- Run `48315459350` (commit `640f4fcf`): dispatched for re-verification.
+- Run `48315459350` (commit `640f4fcf`): Android ✅ (50/50 captures incl. explore/
+  profile/sidebar), C++ ✅, iOS compile ✅; iOS capture ❌ at `dark/profile`
+  (blank-white frame on all 3 launches — same simulator paint-race signature as
+  the pre-existing `dark/translation_studio` failure on `main`). iOS light
+  captures verified visually 25/25 (Explore, Profile, Sidebar, dock-free
+  Selected Text all render); Android light contact sheet verified visually.
+  Gate not lowered; re-dispatched as run `48321894661` (commit `32a63c8c`).
 
 ## Known pre-existing failures (not introduced here)
 

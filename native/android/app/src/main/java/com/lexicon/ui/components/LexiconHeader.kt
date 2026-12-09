@@ -295,6 +295,7 @@ fun LexiconSidebar(viewModel: LexiconViewModel) {
         SidebarRow(Icons.Outlined.Lock, "Permissions") { goSettings(4) }
         SidebarGroup("Application preferences", ink, accent)
         SidebarRow(Icons.Outlined.Settings, "Settings") { goSettings(0) }
+        SidebarRow(Icons.Outlined.Visibility, "Theme: " + if (isDark) "Dark" else "Light") { viewModel.toggleTheme() }
         SidebarRow(Icons.Outlined.Visibility, "Appearance & themes") { goSettings(1) }
         SidebarRow(Icons.Outlined.Visibility, "Accessibility & reading controls") { goSettings(7) }
         SidebarRow(Icons.Outlined.Notifications, "Notifications & reminders") { goSettings(6) }

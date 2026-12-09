@@ -145,6 +145,7 @@ struct LexiconHeader: View {
 // no scenic illustration panel.
 struct LexiconSidebar: View {
     @EnvironmentObject private var vm: LexiconViewModel
+    @EnvironmentObject private var theme: LexiconThemeState
     @Environment(\.colorScheme) private var scheme
     @AppStorage("lexora.profile.name") private var profileName = ""
 
@@ -212,6 +213,7 @@ struct LexiconSidebar: View {
 
                 groupTitle("Application preferences")
                 row(icon: "gearshape", label: "Settings") { goSettings(0) }
+                row(icon: isDark ? "moon" : "sun.max", label: "Theme: " + (isDark ? "Dark" : "Light")) { theme.toggle() }
                 row(icon: isDark ? "moon" : "sun.max", label: "Appearance & themes") { goSettings(1) }
                 row(icon: "eye", label: "Accessibility & reading controls") { goSettings(7) }
                 row(icon: "bell", label: "Notifications & reminders") { goSettings(6) }
