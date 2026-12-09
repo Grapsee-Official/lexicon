@@ -1224,7 +1224,7 @@ struct Engine::Impl {
    }
   }
  }
- std::vector<NPMatch> nominal(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,bool bare,std::map<std::string,std::size_t>* diagnostics=nullptr,bool genitive=true,bool predicate_nominal=false) const{
+ std::vector<NPMatch> nominal(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,bool bare,std::map<std::string,std::size_t>* diagnostics=nullptr,bool genitive=true,bool predicate_nominal=false,bool bare_object=false) const{
   auto reject=[&](const char* why){if(diagnostics)++(*diagnostics)[why];};
   std::vector<NPMatch> out;
   std::vector<std::pair<std::string,std::pair<Features,std::size_t>>> starts;
@@ -1248,7 +1248,7 @@ struct Engine::Impl {
    if((d.first=="many"||d.first=="few"||d.first=="several"||d.first=="some"||d.first=="all_def")&&f.number!=Number::Plural){reject("quantifier_number");continue;}
    if((d.first=="each"||d.first=="every"||d.first=="negative_indef")&&f.number!=Number::Singular){reject("quantifier_number");continue;}
    if((d.first=="quantity_more"||d.first=="quantity_less"||d.first=="little_amount")&&f.number==Number::Singular&&!mass.count(concept(n.form->sense))){reject("quantity_requires_mass_or_plural");continue;}
-   if(d.first.empty()&&f.number==Number::Singular&&!predicate_nominal&&!mass.count(concept(n.form->sense))&&!(language_domain_support&&named_language(n.form->sense))){reject("unsupported_bare_singular");continue;}
+   if(d.first.empty()&&f.number==Number::Singular&&!predicate_nominal&&!bare_object&&!mass.count(concept(n.form->sense))&&!(language_domain_support&&named_language(n.form->sense))){reject("unsupported_bare_singular");continue;}
    if(!mapping(l,n.form->sense)){reject("missing_directional_noun");continue;}
    NounPhrase np{n.form->sense,d.first,"",f};
    if(d.first=="cardinal"){
@@ -2820,7 +2820,7 @@ struct Engine::Impl {
         }
         auto contraction=std::get<0>(obj).find('_')!=std::string::npos;
         auto candidates=contraction?contracted_nominal(l,ts,std::get<2>(obj),end,budget,std::get<0>(obj)):
-          nominal(l,ts,std::get<2>(obj),end,budget,true,diagnostics);
+          nominal(l,ts,std::get<2>(obj),end,budget,true,diagnostics,true,false,true);
         if(!contraction&&p==Pos::VerbPrepositional){
          candidates.erase(std::remove_if(candidates.begin(),candidates.end(),[&](const auto& np){
           if(l==Language::BrazilianPortuguese&&demonstrative_composition_support&&requires_demonstrative_fusion(m->source_prep,np.np.determiner))return true;
