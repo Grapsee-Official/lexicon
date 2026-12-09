@@ -42,7 +42,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Gate not lowered; re-dispatched as run `48321894661` (commit `32a63c8c`).
 - Run `48323778438` (commit `cce02855`): C++ ✅, Android ✅ (50/50 captures incl.
   explore/profile/sidebar in both themes; dark contact sheet visually verified),
-  iOS compile ✅, iOS captures in progress at time of writing.
+  iOS compile ✅; iOS capture ❌ at `dark/translation_studio` — the same screen
+  that failed on unmodified `main` (48237307016) — while dark explore/profile/
+  sidebar passed this run. Rotating simulator paint-race confirmed across three
+  runs (different failing screen each time); gate not lowered.
 - Runs `48321894661`/`48323484098` were superseded/cancelled by workflow concurrency
   when newer dispatches were queued (dispatch only one visual-QA run at a time).
   Run `48323778438` covers `cce02855`. Commits after `640f4fcf` (companion
