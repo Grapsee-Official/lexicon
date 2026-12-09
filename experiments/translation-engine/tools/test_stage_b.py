@@ -910,6 +910,12 @@ cases=[
 ("pt-BR","es","Ela também está lendo o livro.","Ella también está leyendo el libro."),
 ("es","pt-BR","Ella siempre está leyendo el libro.","Ela sempre está lendo o livro."),
 ("pt-BR","es","Ela sempre está lendo o livro.","Ella siempre está leyendo el libro."),
+# Trailing phase operators after modal infinitives normalize to the
+# preverbal medial position in both languages.
+("es","pt-BR","No puedo morir todavía.","Não posso morrer ainda."),
+("pt-BR","es","Não posso morrer ainda.","Todavía no puedo morir."),
+("es","pt-BR","Ella puede leer el libro ya.","Ela já pode ler o livro."),
+("es","pt-BR","Ella pudo morir todavía.",None),
 # Lovely/asleep copular paradigms and mucho degree on comparatives.
 ("es","pt-BR","La mujer es bella.","A mulher é bela."),
 ("pt-BR","es","A mulher é bela.","La mujer es bella."),

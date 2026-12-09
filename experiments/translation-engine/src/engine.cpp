@@ -1978,7 +1978,7 @@ struct Engine::Impl {
     // operators, with no inference of the omitted prior state.
     if(medial_operator(x.temporal)){
      if(x.existential||x.experiencer_construction||x.shared_subject||x.passive||
-        question||complement_head||!(x.modality.empty()||x.modality=="progressive")||x.subject=="implicit3"||
+        question||complement_head||!(x.modality.empty()||x.modality=="progressive"||phase_operator(x.temporal))||x.subject=="implicit3"||
         ns||no||x.temporal_interval||x.fronted_location){
       reject("phase_or_additive_scope_unresolved");return;
      }
@@ -2038,7 +2038,7 @@ struct Engine::Impl {
       auto composed=c;composed.event_adjuncts=std::move(modifiers);store(std::move(composed));
      }
     }
-    if(c.temporal.empty())for(auto adv:analyze(l,ts,stop,end,Pos::Adverb,budget))if(adv.end==end&&!degree(adv.form->sense)&&!medial_operator(adv.form->sense)){
+    if(c.temporal.empty())for(auto adv:analyze(l,ts,stop,end,Pos::Adverb,budget))if(adv.end==end&&!degree(adv.form->sense)&&(!medial_operator(adv.form->sense)||(phase_operator(adv.form->sense)&&!c.modality.empty()))){
      // Postverbal nunca without negative concord is not admitted.
      if(adv.form->sense=="never"){reject("postverbal_negative_frequency");continue;}
      auto timed=c;timed.temporal=adv.form->sense;store(std::move(timed));
