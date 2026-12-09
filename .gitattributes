@@ -1,0 +1,29 @@
+# Keep text files LF in the repository and in every working tree.
+# Without this, an editor that writes CRLF turns every file in the repo into
+# a "modified" entry with a diff that is nothing but line endings.
+* text=auto eol=lf
+
+# Third-party skill data was committed with CRLF; leave its bytes untouched.
+skills/** -text
+
+# Binary assets must never be normalized or diffed as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.zip binary
+*.jar binary
+*.jks binary
+*.keystore binary
+*.apk binary
+*.aab binary
+*.mp3 binary
+*.mp4 binary
+*.mov binary
