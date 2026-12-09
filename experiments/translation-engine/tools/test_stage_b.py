@@ -702,7 +702,6 @@ cases=[
 ("pt-BR","es","Não durma.","No duerma."),
 ("pt-BR","es","Não leiam o livro.","No lean el libro."),
 ("es","pt-BR","No hagas eso.",None),
-("es","pt-BR","Lea el libro.",None),
 ("es","pt-BR","No leas tú el libro.",None),
 ("es","pt-BR","No lo compres.",None),
 ("pt-BR","es","Não leias o livro.",None),
@@ -818,6 +817,19 @@ cases=[
 ("pt-BR","es","Ela cozinha bem.","Ella cocina bien."),
 ("es","pt-BR","Ella cocina el arroz.","Ela cozinha o arroz."),
 ("es","pt-BR","Ella usa sal para cocinar la carne.",None),
+# Affirmative imperatives in morphologically distinct persons:
+# third-person and first-person-plural hortative subjunctives.
+# Second-person affirmative subjunctives are not imperatives.
+("es","pt-BR","¡Escuchen!","Escutem!"),
+("pt-BR","es","Escutem!","¡Escuchen!"),
+("es","pt-BR","Hable.","Fale."),
+("pt-BR","es","Fale.","Hable."),
+("es","pt-BR","¡Hablemos!","Falemos!"),
+("pt-BR","es","Falemos!","¡Hablemos!"),
+("pt-BR","es","Durma oito horas.","Duerma ocho horas."),
+("es","pt-BR","Lea el libro.","Leia o livro."),
+("es","pt-BR","Hables.",None),
+("pt-BR","es","Fales.",None),
 ]
 # The UD-attested hacer pair exists only in the direct pack.
 if (a.pack/"dbnary-direct-evidence.json").exists():

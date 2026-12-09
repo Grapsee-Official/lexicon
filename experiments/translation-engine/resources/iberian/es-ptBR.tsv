@@ -359,3 +359,4 @@ es_morning	pt_morning	mañana	manhã	noun	noun	-	authored time-of-day noun; shar
 es_occurrence	pt_occurrence	vez	vez	noun	noun	-	authored frequency noun; shared synsets include repeated occurrence
 es_alcohol	pt_alcohol	alcohol	álcool	noun	noun	-	authored mass noun; shared synset for the substance
 es_cook_activity	pt_cook_activity	cocinar	cozinhar	vi	vi	-	authored intransitive cooking activity
+es_listen_activity	pt_listen_activity	escuchar	escutar	vi	vi	-	authored intransitive listening activity

@@ -2353,16 +2353,21 @@ struct Engine::Impl {
       if(finite.empty())reject("no_finite_predicate_for_slot_pos");
       for(auto v:finite){
        auto vf=v.finite_features;
-       // Negative imperative is the only standalone present-subjunctive
-       // clause type: clause-initial negation, an omitted second/third
-       // person subject, and no modality or fronted/medial operator.
-       // Affirmative imperatives stay indistinguishable from pro-drop
-       // indicatives in these resources and continue to abstain.
+       // Standalone present-subjunctive clauses are admitted only as
+       // imperatives. With negation, every second/third-person form
+       // qualifies. Without negation, only morphologically distinct
+       // imperative persons qualify: third-person (usted/você) and
+       // first-person plural hortatives. Second-person affirmative
+       // subjunctives and first-person singular subjunctives are not
+       // imperatives in either language and keep abstaining, as do
+       // second-person affirmative indicatives (homophonous with the
+       // tú/você imperative) which never reach this gate.
        bool imperative=!controlled_infinitive&&!complement_head&&!inherited&&!object_gap&&
-        required_mood==Tense::None&&!question&&subject.c.implicit_subject&&n.first&&
+        required_mood==Tense::None&&!question&&subject.c.implicit_subject&&
         subject.c.temporal.empty()&&st.temporal.empty()&&v.modality.empty()&&
         vf.tense==Tense::SubjunctivePresent&&
-        (sf.person==Person::Second||sf.person==Person::Third);
+        (n.first?(sf.person==Person::Second||sf.person==Person::Third)
+                :(sf.person==Person::Third||(sf.person==Person::First&&sf.number==Number::Plural)));
        if(subject.c.implicit_subject&&!imperative&&sf.person==Person::Second&&
           ((l==Language::BrazilianPortuguese&&subject.c.subject=="you")||
            (l==Language::Spanish&&subject.c.subject=="you_pl"))){
@@ -2386,7 +2391,7 @@ struct Engine::Impl {
           auto contrast=indicative_pro_drop.find({l,v.form->sense});
           if(contrast==indicative_pro_drop.end()||contrast->second!=ts[cl.second].key){reject("implicit_subject_mood_ambiguity");continue;}
          }
-         if(!question&&!n.first&&imperative_homographs.count({l,ts[cl.second].key})){reject("implicit_subject_mood_ambiguity");continue;}
+         if(!question&&!n.first&&!imperative&&imperative_homographs.count({l,ts[cl.second].key})){reject("implicit_subject_mood_ambiguity");continue;}
         }
        }
        auto m=mapping(l,v.form->sense);if(!m||m->source_pos!=p){reject("missing_directional_predicate");continue;}
@@ -2974,7 +2979,9 @@ struct Engine::Impl {
  }
  std::vector<std::string> generate_research(Language sl,Language tl,const Clause& c,Pos p) const{
   std::vector<std::string> words;Features sf=c.subject_features;
-   if(c.imperative&&(!c.negative||!c.implicit_subject||c.question||!c.modality.empty()||c.verb_features.tense!=Tense::SubjunctivePresent))abstain("imperative_generation_integrity");
+   if(c.imperative&&(!c.implicit_subject||c.question||!c.modality.empty()||c.verb_features.tense!=Tense::SubjunctivePresent||
+     (!c.negative&&c.subject_features.person==Person::Second)||
+     (!c.negative&&c.subject_features.person==Person::First&&c.subject_features.number==Number::Singular)))abstain("imperative_generation_integrity");
   if(c.existential){
    if(p!=Pos::Auxiliary||!c.has_object||!c.subject.empty()||c.verb_features.person!=Person::Third||c.verb_features.number!=Number::Singular||!c.modality.empty()||frequency(c.temporal))abstain("existential_integrity");
    if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
