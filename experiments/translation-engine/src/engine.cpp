@@ -2669,7 +2669,9 @@ struct Engine::Impl {
         }
         // Nominal classification/identity is distinct from adjectival
         // predication. No inference of an unexpressed subject or article.
-        if(extended&&concept(c.predicate)=="be_identity"&&(c.modality.empty()||perfect_copula))
+        if(extended&&concept(c.predicate)=="be_identity"&&(c.modality.empty()||perfect_copula||
+            c.modality=="desire"||c.modality=="ability"||c.modality=="prospective"||
+            c.modality=="obligation"||c.modality=="know_how"))
          for(auto np:nominal(l,ts,v.end,end,budget,false,diagnostics)){
           if(np.np.source_features.number!=sf.number){reject("nominal_predicate_number");continue;}
           Clause x=c;x.has_nominal_complement=true;x.nominal_complement=np.np;add(x,p,np.end);
