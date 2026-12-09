@@ -686,6 +686,26 @@ cases=[
 ("pt-BR","es","Ele encontra as chaves delas.","Él encuentra las llaves de ellas."),
 ("es","pt-BR","Ella lee mi libro de él.",None),
 ("pt-BR","es","Ela lê o livro de ela.",None),
+# Negative imperatives: clause-initial negation + present subjunctive
+# with an omitted second/third-person subject. Person is preserved
+# morphologically (ES tu -> PT voce, PT voce -> ES usted); affirmative
+# imperatives remain indistinguishable from pro-drop indicatives.
+("es","pt-BR","No leas el libro.","Não leia o livro."),
+("pt-BR","es","Não leia o livro.","No lea el libro."),
+("es","pt-BR","No lea el libro.","Não leia o livro."),
+("pt-BR","es","Não leia isso.","No lea eso."),
+("es","pt-BR","No compres la leche.","Não compre o leite."),
+("pt-BR","es","Não compre o leite.","No compre la leche."),
+("es","pt-BR","No abras la puerta.","Não abra a porta."),
+("pt-BR","es","Não abra a porta.","No abra la puerta."),
+("es","pt-BR","No duermas.","Não durma."),
+("pt-BR","es","Não durma.","No duerma."),
+("pt-BR","es","Não leiam o livro.","No lean el libro."),
+("es","pt-BR","No hagas eso.",None),
+("es","pt-BR","Lea el libro.",None),
+("es","pt-BR","No leas tú el libro.",None),
+("es","pt-BR","No lo compres.",None),
+("pt-BR","es","Não leias o livro.",None),
 ]
 cases.extend([
  ("es","pt-BR","Ella habla del proyecto.","Ela fala sobre o projeto."),

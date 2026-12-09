@@ -52,6 +52,7 @@ struct Clause {
     std::shared_ptr<const RelativeClause> activity_complement;
     bool controlled_infinitive=false;
     bool passive=false;
+    bool imperative=false;
     bool future_temporal_subordinate=false;
     std::string adjective_degree;
     // Temporal relation over an overt nominal landmark. The existing

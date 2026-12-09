@@ -185,6 +185,7 @@ bool infinitival_control(const std::string& auxiliary){
 std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_person?",\"proper_person\":true":"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+(n.genitive_relation.empty()?"":",\"genitive_relation\":"+quote(n.genitive_relation))+(n.prenominal_modifier.empty()?"":",\"prenominal_modifier\":"+quote(n.prenominal_modifier))+(n.quantity_bound.empty()?"":",\"quantity_bound\":"+quote(n.quantity_bound))+(n.lexical_prenominal.empty()?"":",\"lexical_prenominal\":"+quote(n.lexical_prenominal))+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
+ if(c.imperative)j+=",\"imperative\":true";
  if(c.recipient)j+=",\"recipient\":"+np_json(*c.recipient);
  if(c.clitic_antecedent)j+=",\"clitic_antecedent\":"+np_json(*c.clitic_antecedent);
  if(!c.additional_adjectives.empty()){
@@ -2242,6 +2243,8 @@ struct Engine::Impl {
      Clause c;c.subject=n==Number::Singular?"i":"we";c.subject_features.person=Person::First;c.subject_features.number=n;c.implicit_subject=true;c.temporal=st.temporal;subjects.push_back({c,st.next});
     }
     if(l==Language::Spanish){Clause c;c.subject="you";c.subject_features.person=Person::Second;c.subject_features.number=Number::Singular;c.implicit_subject=true;c.temporal=st.temporal;subjects.push_back({c,st.next});}
+    if(l==Language::Spanish){Clause c;c.subject="you_pl";c.subject_features.person=Person::Second;c.subject_features.number=Number::Plural;c.implicit_subject=true;c.temporal=st.temporal;subjects.push_back({c,st.next});}
+    if(l==Language::BrazilianPortuguese){Clause c;c.subject="you";c.subject_features.person=Person::Second;c.subject_features.number=Number::Singular;c.implicit_subject=true;c.temporal=st.temporal;subjects.push_back({c,st.next});}
     if(implicit_third_support&&!complement_head&&required_mood==Tense::None)for(auto n:{Number::Singular,Number::Plural}){
      Clause c;c.subject="implicit3";c.subject_features.person=Person::Third;c.subject_features.number=n;c.implicit_subject=true;c.temporal=st.temporal;subjects.push_back({c,st.next});
     }
@@ -2281,7 +2284,22 @@ struct Engine::Impl {
       if(finite.empty())reject("no_finite_predicate_for_slot_pos");
       for(auto v:finite){
        auto vf=v.finite_features;
-       if(!controlled_infinitive&&!admits_mood(vf.tense,required_mood)){reject("complement_mood_constraint");continue;}
+       // Negative imperative is the only standalone present-subjunctive
+       // clause type: clause-initial negation, an omitted second/third
+       // person subject, and no modality or fronted/medial operator.
+       // Affirmative imperatives stay indistinguishable from pro-drop
+       // indicatives in these resources and continue to abstain.
+       bool imperative=!controlled_infinitive&&!complement_head&&!inherited&&!object_gap&&
+        required_mood==Tense::None&&!question&&subject.c.implicit_subject&&n.first&&
+        subject.c.temporal.empty()&&st.temporal.empty()&&v.modality.empty()&&
+        vf.tense==Tense::SubjunctivePresent&&
+        (sf.person==Person::Second||sf.person==Person::Third);
+       if(subject.c.implicit_subject&&!imperative&&sf.person==Person::Second&&
+          ((l==Language::BrazilianPortuguese&&subject.c.subject=="you")||
+           (l==Language::Spanish&&subject.c.subject=="you_pl"))){
+        reject("implicit_second_person_unlicensed");continue;
+       }
+       if(!controlled_infinitive&&!imperative&&!admits_mood(vf.tense,required_mood)){reject("complement_mood_constraint");continue;}
        if(vf.person!=sf.person||vf.number!=sf.number){reject("subject_verb_agreement");continue;}
        if(implicit_third_support&&subject.c.implicit_subject){
         // First/third singular imperfect and conditional are syncretic
@@ -2289,7 +2307,7 @@ struct Engine::Impl {
         if(sf.number==Number::Singular&&(sf.person==Person::First||sf.person==Person::Third)&&
            (vf.tense==Tense::Imperfect||vf.tense==Tense::Conditional)){reject("implicit_subject_person_ambiguity");continue;}
         if(subject.c.subject=="implicit3"){
-         if(!v.modality.empty()||vf.tense==Tense::SubjunctivePresent){reject("implicit_subject_modal_scope");continue;}
+         if(!v.modality.empty()||(vf.tense==Tense::SubjunctivePresent&&!imperative)){reject("implicit_subject_modal_scope");continue;}
          // A question, explicit negation, or attested imperative contrast supplies mood evidence.
          if(vf.tense==Tense::Present&&sf.number==Number::Singular&&!question&&!n.first){
           auto contrast=indicative_pro_drop.find({l,v.form->sense});
@@ -2356,7 +2374,7 @@ struct Engine::Impl {
        }
        if(concept(v.form->sense)=="like"&&(l==Language::Spanish||sf.person!=Person::First||subject.c.nominal_subject))continue;
        observe("finite_predicate_with_subject_agreement");
-       Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;c.negative=n.first;c.clitic=cl.first;c.modality=v.modality;
+       Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;c.negative=n.first;c.clitic=cl.first;c.modality=v.modality;c.imperative=imperative;
        c.controlled_infinitive=controlled_infinitive;
        if(!v.embedded_clitic.empty()&&!cl.first.empty()){reject("multiple_object_clitics");continue;}
        if(!v.embedded_clitic.empty())c.clitic=v.embedded_clitic;
@@ -2876,6 +2894,7 @@ struct Engine::Impl {
  }
  std::vector<std::string> generate_research(Language sl,Language tl,const Clause& c,Pos p) const{
   std::vector<std::string> words;Features sf=c.subject_features;
+   if(c.imperative&&(!c.negative||!c.implicit_subject||c.question||!c.modality.empty()||c.verb_features.tense!=Tense::SubjunctivePresent))abstain("imperative_generation_integrity");
   if(c.existential){
    if(p!=Pos::Auxiliary||!c.has_object||!c.subject.empty()||c.verb_features.person!=Person::Third||c.verb_features.number!=Number::Singular||!c.modality.empty()||frequency(c.temporal))abstain("existential_integrity");
    if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
@@ -2938,7 +2957,7 @@ struct Engine::Impl {
    auto& pron=one(tl,c.subject,Pos::Pronoun,req);sf=pron.features;
    // Explicit pronoun insertion for first-person Spanish pro-drop is
    // a grammatical realization, not a gender or register inference.
-   if(!c.shared_subject&&!(tl==Language::Spanish&&!c.interrogative.empty()&&c.subject=="you"))words.push_back(pron.surface);
+   if(!c.shared_subject&&!c.imperative&&!(tl==Language::Spanish&&!c.interrogative.empty()&&c.subject=="you"))words.push_back(pron.surface);
   }
   std::vector<std::string> postposed;
   if(c.postposed_subject){
