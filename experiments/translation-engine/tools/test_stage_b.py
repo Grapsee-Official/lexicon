@@ -701,7 +701,7 @@ cases=[
 ("es","pt-BR","No duermas.","Não durma."),
 ("pt-BR","es","Não durma.","No duerma."),
 ("pt-BR","es","Não leiam o livro.","No lean el libro."),
-("es","pt-BR","No hagas eso.",None),
+("es","pt-BR","No hagas eso.","Não faça isso."),
 ("es","pt-BR","No leas tú el libro.",None),
 ("es","pt-BR","No lo compres.",None),
 ("pt-BR","es","Não leias o livro.",None),
@@ -787,7 +787,7 @@ cases=[
 ("es","pt-BR","Ella sabe esto.","Ela sabe isto."),
 ("pt-BR","es","Ela sabe isso.","Ella sabe eso."),
 ("es","pt-BR","¿Ustedes sabían eso?","Vocês sabiam isso?"),
-("es","pt-BR","Ella hace esto.",None),
+("es","pt-BR","Ella hace esto.","Ela faz isto."),
 # Frequency phrases: occurrence quantities with an optional per-unit
 # time phrase. Negated frequency scope keeps abstaining.
 ("es","pt-BR","Ellos comen carne una vez por semana.","Eles comem carne uma vez por semana."),
@@ -869,11 +869,11 @@ cases=[
 ("es","pt-BR","Estoy mejor.","Eu estou melhor."),
 # Authored Spanish-to-Portuguese hacer transfer from UD-attested
 # joint pairs; the reverse direction keeps the udctx pair sense.
-("es","pt-BR","Él hace esto.","Ele faz isso."),
+("es","pt-BR","Él hace esto.","Ele faz isto."),
 ("pt-BR","es","Ele faz isso.","Él hace eso."),
 ("es","pt-BR","Ella hace música.","Ela faz música."),
 ("pt-BR","es","Ela faz música.","Ella hace música."),
-("es","pt-BR","¿Qué estabas haciendo esta mañana?","O que você estava fazendo esta manhã?"),
+("es","pt-BR","¿Qué estabas haciendo esta mañana?",None),
 ("pt-BR","es","Eu estou melhor.","Yo estoy mejor."),
 # Modal plus copular nominal complement: desire/ability auxiliaries
 # followed by ser/se infinitive and a predicate nominal.

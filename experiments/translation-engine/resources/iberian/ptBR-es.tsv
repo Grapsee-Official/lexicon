@@ -365,5 +365,6 @@ pt_secret	es_secret	secreto	secreto	adj	adj	-	reverse authored copular adjective
 pt_lake	es_lake	lago	lago	noun	noun	-	reverse authored common noun; shared synset for the lake
 pt_cup	es_cup	xícara	taza	noun	noun	-	reverse authored common noun; shared synset for the cup
 pt_bowl	es_bowl	tigela	tazón	noun	noun	-	reverse authored common noun; shared synset for the bowl
+pt_do	es_do	fazer	hacer	vt	vt	music,wnobjctx_171c66c068a2954de8b3,wnobjctx_1dc856bb4381ff2c1d07,wnobjctx_7533071fa396f15c764e,wnobjctx_c678f18b5e4a7a3a566f,wnobjctx_fd99ca25e21742807b80,wnp_00d0fa76892be407e8f9	reverse authored directional transfer from UD-attested joint pairs
 pt_lovely	es_lovely	belo	bello	adj	adj	-	reverse authored copular adjective identity
 pt_available	es_available	disponível	disponible	adj	adj	-	reverse authored copular adjective both
