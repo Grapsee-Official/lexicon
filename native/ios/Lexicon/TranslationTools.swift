@@ -1681,6 +1681,10 @@ struct SelectedTextCompanionForm: View {
                 persist()
                 vm.openChild(ChildPage(kind: .readingLibrary,key: term,index: 4,sourceCode: session.source))
             }.buttonStyle(.bordered).disabled(term.isEmpty)
+            Button("Draft a reply in Writing Studio") {
+                persist()
+                vm.openChild(ChildPage(kind: .writingStudio,key: term,index: 4,sourceCode: session.source))
+            }.buttonStyle(.bordered).disabled(term.isEmpty)
             if !session.mode.isEmpty { results }
             Text("Keep the discovery").font(.lexiconDisplay(22))
             Button("Keep selection in Notes") {

@@ -150,7 +150,8 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
                 SettingsRow(Icons.Outlined.Language, "Camera Translator", "Camera Translator", "On this device", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 1)) })
                 SettingsRow(Icons.Outlined.Description, "Document Translation", "Document Translation", "", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 3)) })
                 SettingsRow(Icons.Outlined.Language, "Language Explorer", "Language Explorer", "", { viewModel.openChild(ChildPage(ChildKind.LANGUAGES, index = 0)) })
-                SettingsRow(Icons.Outlined.Language, "Preferred language pairs", "Preferred language pairs", "", { viewModel.openChild(ChildPage(ChildKind.LANGUAGES, index = 1)) }, isLast = true)
+                SettingsRow(Icons.Outlined.Language, "Preferred language pairs", "Preferred language pairs", "", { viewModel.openChild(ChildPage(ChildKind.LANGUAGES, index = 1)) })
+                SettingsRow(Icons.Outlined.Description, "Selected Text Companion", "Selected Text Companion", "Paste or select text", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 5)) }, isLast = true)
             }
         }
         item(key = "explore-words") {

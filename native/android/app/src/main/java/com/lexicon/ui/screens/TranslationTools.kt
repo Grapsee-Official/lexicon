@@ -1532,6 +1532,9 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
         OutlinedButton(enabled = term.isNotBlank(),onClick = {
             vm.openChild(ChildPage(ChildKind.READING_LIBRARY,key = term,index = 4,sourceCode = source))
         },modifier = Modifier.fillMaxWidth()) { Text("Explore passage meanings") }
+        OutlinedButton(enabled = term.isNotBlank(),onClick = {
+            vm.openChild(ChildPage(ChildKind.WRITING_STUDIO,key = term,index = 4,sourceCode = source))
+        },modifier = Modifier.fillMaxWidth()) { Text("Draft a reply in Writing Studio") }
         if (mode.isNotEmpty()) {
             Text(mode,color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
             if (exact.isEmpty()) ChildParagraph("No exact dictionary record for this selection and language. Try a shorter word or a different language.",ink)
