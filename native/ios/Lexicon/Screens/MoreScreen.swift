@@ -70,6 +70,7 @@ struct ExploreScreen: View {
                     SettingsRowSpec(icon:"list.bullet",label:"Study Lists",value:"",action:{ vm.navigate(to:.studyLists) }),
                     SettingsRowSpec(icon:"chart.bar",label:"Learning Progress",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:2)) }),
                     SettingsRowSpec(icon:"calendar",label:"Personal Study Plan",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:3)) }),
+                    SettingsRowSpec(icon:"speaker.wave.2",label:"Pronunciation Studio",value:"Hear a word",action:{ vm.openChild(ChildPage(kind:.wordActions,index:1), word:LexiconData.featuredWord()) }),
                 ])
                 footer
             }

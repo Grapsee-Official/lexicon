@@ -181,7 +181,8 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
                 SettingsRow(Icons.Outlined.Description, "Flashcards & Practice", "Flashcards & Practice", "", { viewModel.openChild(ChildPage(ChildKind.PRACTICE, index = 0)) })
                 SettingsRow(Icons.Outlined.Description, "Study Lists", "Study Lists", "", { viewModel.navigate(ScreenRoute.STUDY_LISTS) })
                 SettingsRow(Icons.Outlined.Description, "Learning Progress", "Learning Progress", "", { viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, index = 2)) })
-                SettingsRow(Icons.Outlined.Description, "Personal Study Plan", "Personal Study Plan", "", { viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, index = 3)) }, isLast = true)
+                SettingsRow(Icons.Outlined.Description, "Personal Study Plan", "Personal Study Plan", "", { viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, index = 3)) })
+                SettingsRow(Icons.Outlined.Info, "Pronunciation Studio", "Pronunciation Studio", "Hear a word", { viewModel.openChild(ChildPage(ChildKind.WORD_ACTIONS, index = 1), LexiconData.featuredWord()) }, isLast = true)
             }
         }
         item(key = "footer") { MoreFooter() }
