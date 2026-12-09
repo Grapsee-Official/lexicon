@@ -2699,7 +2699,7 @@ struct Engine::Impl {
          if(!agrees(af.gender,sf.gender)||!agrees(af.number,sf.number)){reject("copular_agreement");continue;}
          if((it->second=="state"&&concept(c.predicate)!="be_state")||(it->second=="identity"&&concept(c.predicate)!="be_identity"))continue;
          // Degree requires a scalar adjective and unambiguous scope.
-         static const std::set<std::string> scalar={"small","large","beautiful","happy","sad","tired","sick","cold","expensive","cheap","interesting","easy","difficult","important","necessary","different","clean_adj","dirty","long","short","young","busy"};
+         static const std::set<std::string> scalar={"small","large","beautiful","happy","sad","tired","sick","cold","expensive","cheap","interesting","easy","difficult","important","necessary","different","clean_adj","dirty","long","short","young","busy","better"};
          if(!d.first.empty()&&(!scalar.count(concept(a.form->sense))||(!c.modality.empty()&&!perfect_copula)))continue;
          c.adjective_degree=d.first;
          c.complement_adjective=a.form->sense;c.complement_features=af;
