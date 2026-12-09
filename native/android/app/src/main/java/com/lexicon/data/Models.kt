@@ -192,11 +192,12 @@ enum class ScreenRoute {
     EXPANDED_EXPLORATION,   // Page 10: Dictionary Lookup Hub + Expanded 36-Language Word Exploration
     CATEGORY_DIRECTORY,
     CATEGORY_DETAIL,
-    MORE,                   // Settings & Appearance
+    EXPLORE,                // Curated gateway (replaces More as a primary destination)
+    MORE,                   // Legacy alias for EXPLORE; retained so persisted/history routes keep resolving
 }
 
 
-enum class ChildKind { WORD_SECTION, WORD_PASSAGE, NOTE, NOTE_EDITOR, STUDY_LIST, PRACTICE, TEMPLATE, TEMPLATE_DRAFT, HISTORY, TRANSLATION_STUDIO, CONVERSATION, SETTINGS, ONBOARDING, READING_LIBRARY, WRITING_STUDIO, DRAFT_EDITOR, TRANSLATION, LANGUAGES, LANGUAGE, COLLECTION, IDIOM, IDIOM_PASSAGE, NEW_NOTE, NEW_STUDY_LIST, NEW_TEMPLATE, WORD_ACTIONS, ADD_TO_STUDY, EDIT_STUDY_LIST, EDIT_TEMPLATE, SOURCES }
+enum class ChildKind { WORD_SECTION, WORD_PASSAGE, NOTE, NOTE_EDITOR, STUDY_LIST, PRACTICE, TEMPLATE, TEMPLATE_DRAFT, HISTORY, TRANSLATION_STUDIO, CONVERSATION, SETTINGS, ONBOARDING, READING_LIBRARY, WRITING_STUDIO, DRAFT_EDITOR, TRANSLATION, LANGUAGES, LANGUAGE, COLLECTION, IDIOM, IDIOM_PASSAGE, NEW_NOTE, NEW_STUDY_LIST, NEW_TEMPLATE, WORD_ACTIONS, ADD_TO_STUDY, EDIT_STUDY_LIST, EDIT_TEMPLATE, SOURCES, PROFILE }
 data class ChildPage(val kind: ChildKind, val key: String = "", val index: Int = 0, val sourceCode: String? = null, val inputTruncated: Boolean = false, val shareKind: String? = null, val targetCode: String? = null, val manuscriptId: String? = null, val manuscriptLeaf: Int? = null, val conversationSpeaker: Int? = null, val conversationCount: Int? = null, val attachmentId: String? = null)
 
 fun WordEntry.sectionItems(section: String): List<String> = when (section) {

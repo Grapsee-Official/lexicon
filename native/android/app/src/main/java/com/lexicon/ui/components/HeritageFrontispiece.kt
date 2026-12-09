@@ -887,6 +887,7 @@ internal fun heritageScene(page: ChildPage): Int = when (page.kind) {
         first + if(page.kind == ChildKind.WORD_PASSAGE) 1 else 0
     }
     ChildKind.SOURCES -> 101
+    ChildKind.PROFILE -> 57
     ChildKind.PRACTICE -> when(page.index) { 1 -> 43; 2 -> 102; 3 -> 111; else -> 42 }
     ChildKind.STUDY_LIST -> when (page.index) { 1 -> 44; 2 -> 45; 3 -> 46; else -> 50 }
     ChildKind.COLLECTION -> when (page.index) { 2 -> 48; 1 -> 75; 3 -> 104; 4 -> 87; else -> if(page.key == "Favorites") 103 else 47 }

@@ -79,7 +79,7 @@ struct BottomNav: View {
             .frame(maxWidth: .infinity)
 
             navItem(.collections, label: "Collections", symbol: .collections)
-            navItem(.more, label: "More", symbol: .more)
+            navItem(.explore, label: "Explore", symbol: .explore)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, homeNight ? 4 : 7)
@@ -143,7 +143,7 @@ struct BottomNav: View {
 // Canonical 24×24 paths match public/icons/heritage/*.svg and Android vectors.
 // No bitmap scaling or SF Symbols; ink color follows the existing theme.
 private enum HeritageNavSymbol {
-    case home, dictionary, search, collections, more
+    case home, dictionary, search, collections, explore, more
 }
 
 private struct HeritageNavIcon: View {
@@ -264,6 +264,19 @@ private struct HeritageNavShape: Shape {
             path.addQuadCurve(to: point(12, 11.2), control: point(12.2, 9.4))
             path.move(to: point(10.1, 14.2))
             path.addQuadCurve(to: point(13.9, 14.2), control: point(12, 14.8))
+        case .explore:
+            // Compass: circle with needle diamond, heritage stroke family.
+            path.addEllipse(in: CGRect(x: rect.minX + rect.width * 3.4 / 24, y: rect.minY + rect.height * 3.4 / 24, width: rect.width * 17.2 / 24, height: rect.height * 17.2 / 24))
+            path.move(to: point(15.8, 8.2))
+            path.addLine(to: point(13.4, 13.4))
+            path.addLine(to: point(8.2, 15.8))
+            path.addLine(to: point(10.6, 10.6))
+            path.closeSubpath()
+            path.addEllipse(in: CGRect(x: rect.minX + rect.width * 11.1 / 24, y: rect.minY + rect.height * 11.1 / 24, width: rect.width * 1.8 / 24, height: rect.height * 1.8 / 24))
+            path.move(to: point(12, 1.8)); path.addLine(to: point(12, 3.4))
+            path.move(to: point(12, 20.6)); path.addLine(to: point(12, 22.2))
+            path.move(to: point(1.8, 12)); path.addLine(to: point(3.4, 12))
+            path.move(to: point(20.6, 12)); path.addLine(to: point(22.2, 12))
         case .more:
             // Four-pane leaded window: Appearance, Dictionary, Privacy & Data, About.
             path.move(to: point(4.5, 20.2))

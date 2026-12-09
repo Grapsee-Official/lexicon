@@ -42,7 +42,7 @@ struct LexiconHeader: View {
 
     var body: some View {
         HStack(spacing: gap) {
-            button(action: { vm.setActiveTab(.more) }, label: LexiconAccessibilityLabels.menu) {
+            button(action: { vm.setSidebarOpen(true) }, label: LexiconAccessibilityLabels.menu) {
                 Image(systemName: "line.3.horizontal")
                     .font(.system(size: symbolSize, weight: .light))
                     .foregroundStyle(iconTint)
@@ -96,7 +96,7 @@ struct LexiconHeader: View {
                 }
             }
 
-            button(action: { vm.setActiveTab(.more) }, label: LexiconAccessibilityLabels.avatar) {
+            button(action: { vm.openProfile() }, label: LexiconAccessibilityLabels.avatar) {
                 Image(homeNight ? "ref-home-avatar" : (isDark ? "avatar-dark" : "avatar-default"))
                     .resizable()
                     .scaledToFill()
@@ -135,6 +135,127 @@ struct LexiconHeader: View {
         }
         .accessibilityLabel(Text(label))
         .accessibilityAddTraits(.isButton)
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Sidebar (application management, opened by the header hamburger)
+// Language/device, privacy and preferences only: discovery lives in Explore
+// and is deliberately not duplicated here. Restrained botanical ornament,
+// no scenic illustration panel.
+struct LexiconSidebar: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    @AppStorage("lexora.profile.name") private var profileName = ""
+
+    private var isDark: Bool { scheme == .dark }
+    private func go(_ page: ChildPage) { vm.setSidebarOpen(false); vm.openChild(page) }
+    private func goSettings(_ index: Int) { vm.openSettingsPage(index) }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Lexora")
+                            .font(.lexiconDisplay(21, weight: .regular))
+                            .foregroundStyle(lexiconPalette(scheme).foreground)
+                        Text("Your quiet corners")
+                            .font(.lexiconBody(9))
+                            .foregroundStyle(lexiconPalette(scheme).mutedForeground)
+                    }
+                    Spacer()
+                    BotanicalSprig(color: lexiconPalette(scheme).highlight)
+                        .frame(width: 22, height: 22)
+                    Button { vm.setSidebarOpen(false) } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 15, weight: .regular))
+                            .foregroundStyle(lexiconPalette(scheme).foreground)
+                            .frame(width: 40, height: 40)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Close menu"))
+                }
+                .padding(.bottom, 8)
+
+                Button { vm.openProfile() } label: {
+                    HStack(spacing: 10) {
+                        Image(isDark ? "avatar-dark" : "avatar-default")
+                            .resizable().scaledToFill()
+                            .frame(width: 44, height: 44)
+                            .clipShape(Circle())
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(profileName.isEmpty ? "Curious Soul" : profileName)
+                                .font(.lexiconBody(14, weight: .semibold))
+                                .foregroundStyle(lexiconPalette(scheme).foreground)
+                            Text("\(vm.savedWordIds.count) saved words · On this device")
+                                .font(.lexiconBody(9))
+                                .foregroundStyle(lexiconPalette(scheme).mutedForeground)
+                        }
+                        Spacer()
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                groupTitle("Language and device")
+                row(icon: "externaldrive", label: "Offline language library") { go(ChildPage(kind: .languages, index: 2)) }
+                row(icon: "globe", label: "Language preferences") { goSettings(2) }
+                row(icon: "arrow.left.arrow.right", label: "Preferred language pairs") { go(ChildPage(kind: .languages, index: 1)) }
+                row(icon: "text.viewfinder", label: "Text selection & sharing") { go(ChildPage(kind: .onboarding, index: 4)) }
+
+                groupTitle("Privacy and personal control")
+                row(icon: "lock.shield", label: "Privacy & data controls") { goSettings(4) }
+                row(icon: "clock.arrow.circlepath", label: "Activity history") { go(ChildPage(kind: .history, index: 1)) }
+                row(icon: "lock", label: "Permissions") { goSettings(4) }
+
+                groupTitle("Application preferences")
+                row(icon: "gearshape", label: "Settings") { goSettings(0) }
+                row(icon: isDark ? "moon" : "sun.max", label: "Appearance & themes") { goSettings(1) }
+                row(icon: "eye", label: "Accessibility & reading controls") { goSettings(7) }
+                row(icon: "bell", label: "Notifications & reminders") { goSettings(6) }
+                row(icon: "questionmark.circle", label: "Help & support") { goSettings(8) }
+
+                Text("No account needed. Your words stay on this device.")
+                    .font(.lexiconBody(9))
+                    .foregroundStyle(lexiconPalette(scheme).mutedForeground)
+                    .padding(.top, 10)
+                Spacer(minLength: 24)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
+        }
+        .frame(width: 300)
+        .frame(maxHeight: .infinity)
+        .background(lexiconPalette(scheme).card)
+    }
+
+    private func groupTitle(_ title: String) -> some View {
+        Text(title.uppercased())
+            .font(.lexiconBody(8.5, weight: .medium))
+            .tracking(1.2)
+            .foregroundStyle(lexiconPalette(scheme).primary)
+            .padding(.top, 14)
+            .padding(.bottom, 4)
+    }
+
+    private func row(icon: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundStyle(lexiconPalette(scheme).primary)
+                    .frame(width: 19, alignment: .center)
+                Text(label)
+                    .font(.lexiconBody(14))
+                    .foregroundStyle(lexiconPalette(scheme).foreground)
+                    .lineLimit(1)
+                Spacer()
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
         .buttonStyle(.plain)
     }
 }

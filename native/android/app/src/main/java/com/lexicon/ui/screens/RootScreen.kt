@@ -110,9 +110,18 @@ fun RootScreen(viewModel: LexiconViewModel) {
         retainedPages = livePages
     }
 
+    BackHandler(enabled = state.menuOpen) {
+        viewModel.setSidebarOpen(false)
+    }
     BackHandler(enabled = state.routeHistory.isNotEmpty()) {
         viewModel.navigateBack()
     }
+    // Focused external-app handoffs (Selected Text, Share Inbox, device passage,
+    // text handoff) are tasks, not browsing: hide the dock there.
+    val focusedHandoff = state.childPage?.let { child ->
+        (child.kind == ChildKind.TRANSLATION_STUDIO && child.index in setOf(5, 6, 9)) ||
+            (child.kind == ChildKind.TRANSLATION && child.index == 2)
+    } == true
 
     Box(
         modifier = Modifier
@@ -146,12 +155,12 @@ fun RootScreen(viewModel: LexiconViewModel) {
                 ScreenRoute.SEARCH_DISCOVERY -> SearchDiscoveryScreen(viewModel = viewModel)
                 ScreenRoute.SEARCH_RESULTS -> SearchResultsScreen(viewModel = viewModel)
                 ScreenRoute.EXPANDED_EXPLORATION -> ExpandedExplorationScreen(viewModel = viewModel)
-                ScreenRoute.MORE -> NonHomeTab(
-                    title = "More",
-                    subtitle = "Your quiet corners",
+                ScreenRoute.MORE, ScreenRoute.EXPLORE -> NonHomeTab(
+                    title = "Explore",
+                    subtitle = "Paths worth discovering",
                     viewModel = viewModel,
                 ) {
-                    MoreScreen(viewModel = viewModel)
+                    ExploreScreen(viewModel = viewModel)
                 }
             }
             }
@@ -159,9 +168,24 @@ fun RootScreen(viewModel: LexiconViewModel) {
 
         // All non-Home destinations reserve the dock's actual measured height.
         // Home owns its own dock; no duplicate navigation while scrolling.
-        if (!isHome) {
+        if (!isHome && !focusedHandoff) {
             BottomNav(viewModel = viewModel, modifier = Modifier.widthIn(max = 640.dp))
         }
+        }
+
+        if (state.menuOpen) {
+            Box(
+                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))
+                    .clickable { viewModel.setSidebarOpen(false) },
+            ) {
+                Box(
+                    modifier = Modifier.align(Alignment.CenterStart)
+                        .clickable(enabled = false) { }
+                        .widthIn(max = 320.dp),
+                ) {
+                    com.lexicon.ui.components.LexiconSidebar(viewModel = viewModel)
+                }
+            }
         }
 
         WordDetailSheet(viewModel = viewModel)
@@ -331,6 +355,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         }
         ChildKind.LANGUAGE -> if (page.index < 0) "Offline Pack Detail" else catalogLanguage?.name ?: LexiconData.thirtySixLanguages.firstOrNull { it.second == page.key }?.first ?: if (page.key == "en") "English" else entries.firstOrNull { it.second.code == page.key }?.second?.language ?: "Language"
         ChildKind.SOURCES -> "Word sources"
+        ChildKind.PROFILE -> "Profile"
     }
     val subtitle = when (page.kind) {
         ChildKind.TRANSLATION -> if (page.index == 0 && translation != null) word.language + " → " + translation.language else word.word
@@ -1049,6 +1074,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     vm.resolveWord(id)?.let { entry -> row(entry.word, "Word profile", true) { vm.openWord(entry) } }
                 } }
             }
+            ChildKind.PROFILE -> item { ProfileScreen(vm, ink, accent, card, rule) }
             ChildKind.SETTINGS -> item { SettingsTools(vm, page.index, ink,page.key) }
             ChildKind.ONBOARDING -> item { WelcomeForm(vm, page.index, ink, accent, card, rule) }
             ChildKind.READING_LIBRARY -> item {

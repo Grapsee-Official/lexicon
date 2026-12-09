@@ -26,9 +26,9 @@ trap 'kill "$logcat_pid" 2>/dev/null || true' EXIT
 
 for theme in "${themes[@]}"; do
   if [ "$theme" = dark ]; then
-    screens=(dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration more translations library library_article translation_studio conversation voice_interpreter camera_translator scan_review document_translation selected_text draft_editor home)
+    screens=(dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration explore profile sidebar translations library library_article translation_studio conversation voice_interpreter camera_translator scan_review document_translation selected_text draft_editor home)
   else
-    screens=(home dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration more translations library library_article translation_studio conversation voice_interpreter camera_translator scan_review document_translation selected_text draft_editor)
+    screens=(home dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration explore profile sidebar translations library library_article translation_studio conversation voice_interpreter camera_translator scan_review document_translation selected_text draft_editor)
   fi
   for screen in "${screens[@]}"; do
     output="qa-captures/android/$theme-$screen.png"
@@ -69,6 +69,6 @@ for theme in "${themes[@]}"; do
 done
 for theme in "${themes[@]}"; do
   count=$(find qa-captures/android -maxdepth 1 -type f -name "$theme-*.png" | wc -l)
-  test "$count" -eq 23
+  test "$count" -eq 25
   echo "Captured $count validated native Android $theme screens."
 done

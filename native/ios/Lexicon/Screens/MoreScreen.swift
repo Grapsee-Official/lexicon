@@ -18,11 +18,12 @@
 import SwiftUI
 import UserNotifications
 
-struct MoreScreen: View {
+/// Explore — curated gateway replacing More as a primary destination.
+/// Five editorial sections only; settings/privacy/profile live in the Sidebar
+/// and Profile, and the internal 67-entry registry is no longer exposed here.
+struct ExploreScreen: View {
     @EnvironmentObject private var vm: LexiconViewModel
-    @EnvironmentObject private var theme: LexiconThemeState
     @Environment(\.colorScheme) private var scheme
-    @AppStorage("lexora.profile.name") private var profileName = ""
     @AppStorage("lexora.profile.interests") private var interests = ""
     private var shortcuts:[SettingsRowSpec] {
         let chosen = Set(interests.split(separator:"|").map(String.init))
@@ -33,161 +34,100 @@ struct MoreScreen: View {
             ("Study",SettingsRowSpec(icon:"list.bullet",label:"Personal study plan",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:3)) }))]
         return all.filter { chosen.contains($0.0) }.map { $0.1 }
     }
-    @State private var reminderScheduled = false
-    @State private var reminderAllowed = false
-    private let reminderID = "lexora.daily-word"
 
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
                 HeritageFrontispiece(scene:58).frame(height:148)
-                profileHeader
-                SettingsGroup(title:"Explore the whole library",rows:[SettingsRowSpec(icon:"books.vertical",label:"Complete Library Directory",value:"67 rooms",action:{vm.openChild(ChildPage(kind:.settings,index:17))})])
-
-                SettingsGroup(title: "Your Lexora", rows: [
-                    SettingsRowSpec(icon: "gearshape", label: "Settings", value: "",
-                                    action: { vm.openChild(ChildPage(kind: .settings)) }),
-                    SettingsRowSpec(icon: "leaf", label: "Welcome & setup", value: "",
-                                    action: { vm.openChild(ChildPage(kind: .onboarding)) }),
-                    SettingsRowSpec(icon: "person.crop.circle", label: "Profile", value: "On device",
-                                    action: { vm.openChild(ChildPage(kind: .onboarding, index: 5)) }),
-                ])
                 if !shortcuts.isEmpty { SettingsGroup(title:"Your favourite corners",rows:shortcuts) }
-                SettingsGroup(title: "Appearance", rows: [
-                    SettingsRowSpec(
-                        icon: isDark ? "moon" : "sun.max",
-                        label: "Theme",
-                        value: themeValueText,
-                        action: {
-                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                            theme.toggle()
-                        }
-                    ),
-                    SettingsRowSpec(
-                        icon: "eye",
-                        label: "Text size",
-                        value: "Device",
-                        action: { vm.openChild(ChildPage(kind: .settings, index: 7)) }
-                    ),
-                    SettingsRowSpec(
-                        icon: "bell",
-                        label: "Notifications",
-                        value: !reminderScheduled ? "Not scheduled" : (reminderAllowed ? "Daily · 9 AM" : "Blocked"),
-                        action: { vm.openChild(ChildPage(kind: .settings, index: 6)) }
-                    ),
-                ])
-
-                SettingsGroup(title:"The reading room",rows:[
-                    SettingsRowSpec(icon:"books.vertical",label:"Reading Library",value:"Books",action:{ vm.openChild(ChildPage(kind:.readingLibrary,index:0)) }),
-                    SettingsRowSpec(icon:"textformat.size",label:"Reading preferences",value:"Typography",action:{ vm.openChild(ChildPage(kind:.readingLibrary,index:7)) })
-                ])
-
-                SettingsGroup(title:"The writing desk",rows:[
-                    SettingsRowSpec(icon:"pencil.and.outline",label:"Writing Studio",value:"Drafts",action:{ vm.openChild(ChildPage(kind:.writingStudio,index:0)) })
-                ])
-
-                SettingsGroup(title:"The correspondence room",rows:[
+                SettingsGroup(title:"Language & Communication",rows:[
                     SettingsRowSpec(icon:"character.bubble",label:"Translation Studio",value:"Local words",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:0)) }),
                     SettingsRowSpec(icon:"bubble.left.and.bubble.right",label:"Conversation Translator",value:"",action:{ vm.openChild(ChildPage(kind:.conversation,index:0)) }),
-                    SettingsRowSpec(icon:"mic",label:"Voice interpreter",value:"",action:{ vm.openChild(ChildPage(kind:.conversation,index:1)) }),
-                    SettingsRowSpec(icon:"text.viewfinder",label:"Selected Text Companion",value:"",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:5)) }),
-                    SettingsRowSpec(icon:"camera",label:"Camera & scan",value:"",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:1)) })
-                ])
-
-                SettingsGroup(title:"The language atlas",rows:[
+                    SettingsRowSpec(icon:"camera",label:"Camera Translator",value:"On this device",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:1)) }),
+                    SettingsRowSpec(icon:"doc.text",label:"Document Translation",value:"",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:3)) }),
                     SettingsRowSpec(icon:"globe",label:"Language Explorer",value:"",action:{ vm.openChild(ChildPage(kind:.languages,index:0)) }),
-                    SettingsRowSpec(icon:"arrow.left.arrow.right",label:"Preferred pairs",value:"",action:{ vm.openChild(ChildPage(kind:.languages,index:1)) }),
-                    SettingsRowSpec(icon:"quote.bubble",label:"Phrases & idioms",value:"",action:{ vm.openChild(ChildPage(kind:.idiom,index:0)) }),
-                    SettingsRowSpec(icon:"arrow.down.circle",label:"Offline library",value:"",action:{ vm.openChild(ChildPage(kind:.languages,index:2)) })
+                    SettingsRowSpec(icon:"arrow.left.arrow.right",label:"Preferred language pairs",value:"",action:{ vm.openChild(ChildPage(kind:.languages,index:1)) }),
                 ])
-
-                SettingsGroup(title:"The scholar's study",rows:[
-                    SettingsRowSpec(icon:"calendar",label:"Learning goals",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:1)) }),
-                    SettingsRowSpec(icon:"chart.bar",label:"Learning progress",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:2)) }),
-                    SettingsRowSpec(icon:"list.bullet",label:"Personal study plan",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:3)) })
+                SettingsGroup(title:"Words & Expressions",rows:[
+                    SettingsRowSpec(icon:"quote.bubble",label:"Phrases & Idioms",value:"",action:{ vm.openChild(ChildPage(kind:.idiom,index:0)) }),
+                    SettingsRowSpec(icon:"character.book.closed",label:"Words in other languages",value:"Recorded translations",action:{ vm.navigate(to:.expandedExploration) }),
+                    SettingsRowSpec(icon:"calendar",label:"Word of the Day",value:"",action:{ vm.navigate(to:.wordOfTheDay) }),
+                    SettingsRowSpec(icon:"square.grid.2x2",label:"Explore by category",value:"",action:{ vm.navigate(to:.categoryDirectory) }),
                 ])
-
-                SettingsGroup(title:"Your personal shelves",rows:[
-                    SettingsRowSpec(icon:"books.vertical",label:"Personal collections",value:"",action:{ vm.openChild(ChildPage(kind:.collection,index:1)) }),
-                    SettingsRowSpec(icon:"clock",label:"Activity journal",value:"",action:{ vm.openChild(ChildPage(kind:.history,index:1)) })
+                SettingsGroup(title:"Writing & Expression",rows:[
+                    SettingsRowSpec(icon:"pencil.and.outline",label:"Writing Studio",value:"Drafts",action:{ vm.openChild(ChildPage(kind:.writingStudio,index:0)) }),
+                    SettingsRowSpec(icon:"pencil",label:"Draft Editor",value:"",action:{ vm.openChild(ChildPage(kind:.draftEditor,index:0)) }),
                 ])
-                SettingsGroup(title: "Privacy & Data", rows: [
-                    SettingsRowSpec(
-                        icon: "doc.text",
-                        label: "Clear recent searches",
-                        value: vm.recentSearches.count > 0 ? "\(vm.recentSearches.count) items" : "Empty",
-                        action: { vm.openChild(ChildPage(kind:.settings,index:4)) }
-                    ),
-                    SettingsRowSpec(
-                        icon: "externaldrive",
-                        label: "Clear cache",
-                        value: "Temporary files",
-                        action: { vm.openChild(ChildPage(kind:.settings,index:19)) }
-                    ),
+                SettingsGroup(title:"Reading & Literature",rows:[
+                    SettingsRowSpec(icon:"books.vertical",label:"Reading Library",value:"Books",action:{ vm.openChild(ChildPage(kind:.readingLibrary,index:0)) }),
+                    SettingsRowSpec(icon:"building.columns",label:"Stories from the Library",value:"",action:{ vm.setActiveTab(.home) }),
+                    SettingsRowSpec(icon:"textformat.size",label:"Reading Preferences",value:"Typography",action:{ vm.openChild(ChildPage(kind:.readingLibrary,index:7)) }),
                 ])
-
-                SettingsGroup(title: "About", rows: [
-                    SettingsRowSpec(
-                        icon: "info.circle",
-                        label: "About Lexora",
-                        value: "",
-                        action: { vm.openChild(ChildPage(kind:.settings,index:8)) }
-                    ),
-                    SettingsRowSpec(
-                        icon: "doc.text",
-                        label: "Privacy & storage",
-                        value: "",
-                        action: { vm.openChild(ChildPage(kind: .settings, index: 4)) }
-                    ),
-                    SettingsRowSpec(
-                        icon: "chevron.left.slash.chevron.right",
-                        label: "Open source licences",
-                        value: "",
-                        action: { vm.openChild(ChildPage(kind:.settings,index:20)) }
-                    ),
+                SettingsGroup(title:"Learning & Practice",rows:[
+                    SettingsRowSpec(icon:"rectangle.on.rectangle",label:"Flashcards & Practice",value:"",action:{ vm.openChild(ChildPage(kind:.practice,index:0)) }),
+                    SettingsRowSpec(icon:"list.bullet",label:"Study Lists",value:"",action:{ vm.navigate(to:.studyLists) }),
+                    SettingsRowSpec(icon:"chart.bar",label:"Learning Progress",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:2)) }),
+                    SettingsRowSpec(icon:"calendar",label:"Personal Study Plan",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:3)) }),
                 ])
-
                 footer
             }
             .padding(.horizontal, 16)
             .padding(.top, 12)
-            .padding(.bottom, 160) // reveal content above floating bottom nav
+            .padding(.bottom, 160)
         }
         .background(lexiconPalette(scheme).background)
-        .task { await refreshReminder() }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            Task { await refreshReminder() }
+    }
+
+    private var footer: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: "heart.fill")
+                    .font(.system(size: 11, weight: .regular))
+                    .foregroundStyle(lexiconPalette(scheme).accent)
+                Text("Crafted in the spirit of the Cotswolds")
+                    .font(.lexiconBody(11))
+                    .foregroundStyle(lexiconPalette(scheme).mutedForeground)
+            }
+            Text("Lexora · Words. Wisdom. Worlds.")
+                .font(.lexiconBody(10))
+                .foregroundStyle(lexiconPalette(scheme).mutedForeground.opacity(0.6))
         }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 24)
+        .padding(.bottom, 16)
     }
+}
 
-    @MainActor
-    private func refreshReminder() async {
-        let center = UNUserNotificationCenter.current()
-        let settings = await center.notificationSettings()
-        reminderAllowed = [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus)
-        reminderScheduled = await center.pendingNotificationRequests().contains { $0.identifier == reminderID }
-    }
+/// Legacy alias retained so any existing caller keeps resolving.
+struct MoreScreen: View {
+    var body: some View { ExploreScreen() }
+}
 
+/// Profile — local, offline identity (avatar destination).
+/// Summary over existing ViewModel state; editing reuses WelcomeForm mode 5
+/// (display name, languages, interests, discoveries) rather than duplicating it.
+struct ProfileView: View {
+    @EnvironmentObject private var vm: LexiconViewModel
+    @Environment(\.colorScheme) private var scheme
+    @AppStorage("lexora.profile.name") private var profileName = ""
+    private var isDark: Bool { scheme == .dark }
 
-    private var isDark: Bool {
-        switch theme.theme {
-        case "dark":  return true
-        case "light": return false
-        default:      return scheme == .dark
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            profileHeader
+            Text("\(vm.favoriteWordIds.count) favourites · \(vm.notes.count) notes · \(vm.studyLists.count) study lists · \(vm.todayStudiedWords)/\(vm.todayGoalWords) studied today · \(vm.dayStreak)-day streak")
+                .font(.lexiconBody(12))
+                .foregroundStyle(lexiconPalette(scheme).foreground)
+            Text("A local profile, not an online account. Nothing leaves this device.")
+                .font(.lexiconBody(12))
+                .foregroundStyle(lexiconPalette(scheme).primary)
+            WelcomeForm(mode: 5)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
-
-    private var themeValueText: String {
-        // Web shows "Dark"/"Light" once mounted; SwiftUI has no hydration mismatch
-        // so we always show the resolved value.
-        isDark ? "Dark" : "Light"
-    }
-
-    // MARK: - Profile header
 
     private var profileHeader: some View {
         HStack(spacing: 16) {
-            // Avatar (circular, 64pt, primary ring)
             Image(isDark ? "avatar-dark" : "avatar-default")
                 .resizable()
                 .scaledToFill()
@@ -197,7 +137,6 @@ struct MoreScreen: View {
                     Circle().stroke(lexiconPalette(scheme).primary.opacity(0.30), lineWidth: 2)
                 )
                 .accessibilityHidden(true)
-
             VStack(alignment: .leading, spacing: 4) {
                 Text(profileName.isEmpty ? "Curious Soul" : profileName)
                     .font(.lexiconDisplay(18, weight: .semibold))
@@ -234,26 +173,6 @@ struct MoreScreen: View {
         }
     }
 
-    // MARK: - Footer
-
-    private var footer: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 6) {
-                Image(systemName: "heart.fill")
-                    .font(.system(size: 11, weight: .regular))
-                    .foregroundStyle(lexiconPalette(scheme).accent)
-                Text("Crafted in the spirit of the Cotswolds")
-                    .font(.lexiconBody(11))
-                    .foregroundStyle(lexiconPalette(scheme).mutedForeground)
-            }
-            Text("Lexora · Words. Wisdom. Worlds.")
-                .font(.lexiconBody(10))
-                .foregroundStyle(lexiconPalette(scheme).mutedForeground.opacity(0.6))
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 24)
-        .padding(.bottom, 16)
-    }
 }
 
 // MARK: - SettingsGroup

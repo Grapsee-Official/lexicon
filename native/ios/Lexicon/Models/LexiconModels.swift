@@ -73,7 +73,8 @@ struct TrendingTag: Codable, Identifiable, Hashable {
 }
 
 enum LexiconTab: String, CaseIterable, Codable {
-    case home, dictionary, search, collections, more
+    case home, dictionary, search, collections, explore
+    case more // legacy alias retained for persisted values; maps to Explore
 }
 
 enum NoteCategory: String, Codable, CaseIterable {
@@ -227,12 +228,13 @@ enum ScreenRoute: String, CaseIterable, Codable {
     case expandedExploration = "expanded_exploration" // Page 10
     case categoryDirectory   = "category_directory"
     case categoryDetail      = "category_detail"
-    case more                = "more"
+    case explore             = "explore"
+    case more                = "more" // legacy alias; routes to Explore
 }
 
 
 enum ChildKind: String, Codable, Hashable {
-    case wordSection, wordPassage, note, noteEditor, studyList, practice, template, templateDraft, history, translationStudio, conversation, settings, onboarding, readingLibrary, writingStudio, draftEditor, translation, languages, language, collection, idiom, idiomPassage, newNote, newStudyList, newTemplate, wordActions, addToStudy, editStudyList, editTemplate, sources
+    case wordSection, wordPassage, note, noteEditor, studyList, practice, template, templateDraft, history, translationStudio, conversation, settings, onboarding, readingLibrary, writingStudio, draftEditor, translation, languages, language, collection, idiom, idiomPassage, newNote, newStudyList, newTemplate, wordActions, addToStudy, editStudyList, editTemplate, sources, profile
 }
 struct ChildPage: Hashable {
     let kind: ChildKind

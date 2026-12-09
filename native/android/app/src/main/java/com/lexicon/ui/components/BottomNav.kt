@@ -163,16 +163,16 @@ fun BottomNav(
             }
 
             BottomNavItem(
-                label = "More",
+                label = "Explore",
                 modifier = Modifier.weight(1f),
-                iconRes = R.drawable.heritage_nav_more,
-                isActive = activeTab == TabKey.MORE,
+                iconRes = R.drawable.heritage_nav_explore,
+                isActive = activeTab == TabKey.EXPLORE,
                 activeColor = activeColor,
                 inactiveColor = inactiveColor,
                 dotColor = if (isDark) DarkHighlight else BrandGreen,
                 compact = compactLabels,
             ) {
-                viewModel.setActiveTab(TabKey.MORE)
+                viewModel.setActiveTab(TabKey.EXPLORE)
             }
         }
 

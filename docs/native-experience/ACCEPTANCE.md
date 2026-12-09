@@ -1,0 +1,36 @@
+# Lexora — Native Experience Reconstruction: Acceptance Matrix
+
+Branch: `feature/native-experience-reconstruction` (from `main` `dddb0dc2`).
+Protected branches untouched: `pilot/iberian-deterministic`, `phase1/controlled-validation`.
+No C++ engine, ETL, schema, signing, or intent-semantics changes.
+
+| # | Deliverable | Status | Evidence |
+|---|---|---|---|
+| 1 | Repository & build baseline | ✅ | Audit on `main` `dddb0dc2`; CI run 48237307016 (Android ✅, iOS compile ✅ / capture ⚠️, C++ ✅). Local Android SDK misconfigured in env (`ANDROID_HOME` → missing path; real SDK `/home/arafat/android-sdk`). |
+| 2 | Route migration matrix | ✅ | `MIGRATION_MATRIX.md` (all 67 FamilyEntry IDs + 15 routes) |
+| 3 | Revised information architecture | ✅ | 5 principal destinations; Sidebar (management) + Profile (identity); 67-directory link removed from user IA |
+| 4 | Native navigation (More→Explore) | ✅ Android+iOS | Compass heritage icon (new vector/SVG/Swift path), MORE kept as deprecated route/tab alias; back/history preserved |
+| 5 | Explore / Sidebar / Profile | ✅ Android+iOS | Explore: 5 curated sections over existing child pages. Sidebar: header hamburger → `menuOpen` panel. Profile: avatar → `ChildKind.PROFILE` reusing `WelcomeForm(mode 5)` + summary. No sign-in fabricated. |
+| 6 | Shared contextual presentation | ⚠️ Partial (benchmark step) | Selected Text Companion gains Hear-selection + Android return-without-replacing; dock hidden on handoff pages (Studio idx 5/6/9, Translation idx 2). Full unified panel + auto-run deferred to Stage E per `SERVICE_CONTRACT.md`. |
+| 7 | Artwork registry | ✅ | `ARTWORK_REGISTRY.md` — interim allocations + 8 commissioning briefs; no geometric substitutes introduced |
+| 8 | Design-system components | ✅ | Existing tokens/typography untouched; new compass joins heritage icon family; Sidebar uses `LeafSprig/BotanicalSprig` micro-ornament only |
+| 9 | Versioned service-contract proposal | ✅ (proposal) | `SERVICE_CONTRACT.md` v1 — statuses, provenance, forbidden confidence fields, fixtures list |
+| 10 | Screenshots both themes/platforms | ⏳ CI | Capture lists extended 23→25/theme (explore/profile/sidebar), 46→50 total; awaiting `native-visual-qa` dispatch on this branch. Owner artistic approval of the 4 benchmarks (Explore/Sidebar/Profile/SelectedText) still required before Stage D roll-out. |
+| 11 | Functional/accessibility/nav tests | ✅ partial | Android `testDebugUnitTest assembleDebug` ✅ locally (after fixing Sidebar imports). iOS: no local compiler — CI simulator compile is the gate. Nav-logic harness stub updated for `menuOpen`. No existing tests referenced MORE (verified by audit). |
+| 12 | Performance/resource comparison | ⏳ | No new raster assets added (vector icon only); installed-size delta = 1 XML vector + 1 SVG. Startup/scroll/memory re-benchmark deferred to CI visual QA environment. |
+| 13 | Remaining limitations | ✅ documented | Cloud sync deferred; iOS extensions experimental-only (`experiments/phase1/ios`); Android IME absent; sentence translation awaits Stage B; Private Focus Mode not implemented (Quiet Artwork ≠ Focus Mode); landscape Explore hero + section paintings missing (briefs in registry); web bottom-nav untouched (native-only assignment) |
+| 14 | Modified-file inventory | ✅ | See commit on this branch (`git diff main...HEAD --stat`); 23 files + 5 new files |
+| 15 | Final acceptance matrix | ✅ this file | — |
+
+## Resulting counts (actual, not targets)
+
+- Principal destinations: **5** (Home, Dictionary, Search, Collections, Explore)
+- Top-level routes in code: **15** (14 previous − MORE-as-destination + EXPLORE, with MORE retained as legacy alias)
+- Nested logical destinations: the existing child-page system (30 kinds + PROFILE), catalogued by the internal 67-entry registry
+- Contextual interfaces: Selected Text Companion · Share Inbox · Text Handoff · Device Passage Translation · Passage Explanation · Android PROCESS_TEXT contract · iOS in-app edit-menu lookup
+
+## Known pre-existing failures (not introduced here)
+
+- iOS visual QA `dark/translation_studio` blank-frame validation failure on `main`
+  (run 48237307016) — simulator foreground-paint race; gate not lowered.
+- Contaminated screenshot-crop assets listed in `ARTWORK_REGISTRY.md`.

@@ -33,6 +33,7 @@ final class NavigationHarness {
     var selectedWord: WordEntry? = nil
     var detailExpanded36 = false
     var searchOpen = false
+    var menuOpen = false
     var libraryOpen = false
     var libraryArticleId: String? = nil
     var searchQuery = "initial"

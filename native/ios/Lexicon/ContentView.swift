@@ -21,6 +21,13 @@ struct ContentView: View {
 
     private var isHome: Bool { vm.route == .home && !vm.libraryOpen && vm.childPage == nil }
 
+    // Focused external-app handoffs are tasks, not browsing: hide the dock there.
+    private var hidesBottomNav: Bool {
+        guard let c = vm.childPage else { return false }
+        return (c.kind == .translationStudio && [5, 6, 9].contains(c.index))
+            || (c.kind == .translation && c.index == 2)
+    }
+
     private var selectedWordBinding: Binding<WordEntry?> {
         Binding(
             get: { vm.selectedWord },
@@ -58,7 +65,7 @@ struct ContentView: View {
             }
 
             VStack(spacing: 0) {
-                if !vm.libraryOpen && vm.childPage == nil && (vm.route == .home || vm.route == .more) {
+                if !vm.libraryOpen && vm.childPage == nil && (vm.route == .home || vm.route == .more || vm.route == .explore) {
                     LexiconHeader()
                         .frame(maxWidth: isHome ? 640 : .infinity)
                         .background {
@@ -83,9 +90,24 @@ struct ContentView: View {
                         .clipped().lexiconEditMenu(engine: vm.engine)
                 }
 
-                BottomNav(docked: true)
-                    .frame(maxWidth: 640)
+                if !hidesBottomNav {
+                    BottomNav(docked: true)
+                        .frame(maxWidth: 640)
+                }
                     .background(isHome && scheme == .dark ? Color(hex: "08111A") : (isHome || scheme == .dark ? lexiconPalette(scheme).background : Color(hex: "F3EBDD")))
+            }
+
+            if vm.menuOpen {
+                ZStack(alignment: .leading) {
+                    Color.black.opacity(0.32)
+                        .ignoresSafeArea()
+                        .onTapGesture { vm.setSidebarOpen(false) }
+                    LexiconSidebar()
+                        .environmentObject(vm)
+                        .environmentObject(theme)
+                }
+                .zIndex(15)
+                .transition(.move(edge: .leading))
             }
 
             if vm.searchOpen {
@@ -242,13 +264,13 @@ struct ContentView: View {
             SearchResultsScreen()
         case .expandedExploration:
             ExpandedExplorationScreen()
-        case .more:
+        case .more, .explore:
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("More")
+                    Text("Explore")
                         .font(.lexiconDisplay(20, weight: .semibold))
                         .foregroundStyle(lexiconPalette(scheme).foreground)
-                    Text("Make Lexora yours")
+                    Text("Paths worth discovering")
                         .font(.lexiconBody(11))
                         .foregroundStyle(lexiconPalette(scheme).mutedForeground)
                 }
@@ -257,7 +279,7 @@ struct ContentView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 4)
 
-                MoreScreen()
+                ExploreScreen()
             }
             }
         }
@@ -430,6 +452,7 @@ private struct ChildReadingScreen: View {
             return page.index == 2 ? "Offline Library & Downloads" : "Language Explorer"
         case .language: return page.index < 0 ? "Offline Pack Detail" : (catalogLanguage?.name ?? LexiconData.thirtySixLanguages.first { $0.1 == page.key }?.0 ?? (page.key == "en" ? "English" : entries.first { $0.1.code == page.key }?.1.language ?? "Language"))
         case .sources: return "Word sources"
+        case .profile: return "Profile"
         }
     }
     private var subtitle: String {
@@ -691,6 +714,7 @@ private struct ChildReadingScreen: View {
         case .template: templateContent
         case .history:
             if page.index == 1 { ActivityHistoryForm() } else { historyContent }
+        case .profile: ProfileView()
         case .settings: SettingsTools(mode: page.index,key:page.key)
         case .onboarding: WelcomeForm(mode: page.index)
         case .readingLibrary:

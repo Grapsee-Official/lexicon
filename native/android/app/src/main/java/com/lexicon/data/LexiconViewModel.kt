@@ -23,7 +23,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class TabKey { HOME, DICTIONARY, SEARCH, COLLECTIONS, MORE }
+enum class TabKey { HOME, DICTIONARY, SEARCH, COLLECTIONS, EXPLORE, MORE }
 
 // Preserve the reading context, not just the route name. A related word
 // or second search must not overwrite the page behind it.
@@ -300,7 +300,7 @@ class LexiconViewModel : ViewModel() {
                 pageId = java.util.UUID.randomUUID().toString(),
                 routeHistory = s.routeHistory + s.route,
                 readingHistory = s.readingHistory + s.readingContext(),
-                searchOpen = false, selectedWord = null,
+                searchOpen = false, selectedWord = null, menuOpen = false,
             )
         }
     }
@@ -322,7 +322,7 @@ class LexiconViewModel : ViewModel() {
                 ScreenRoute.MY_NOTES,
                 ScreenRoute.STUDY_LISTS,
                 ScreenRoute.QUICK_TEMPLATES -> TabKey.COLLECTIONS
-                ScreenRoute.MORE -> TabKey.MORE
+                ScreenRoute.MORE, ScreenRoute.EXPLORE -> TabKey.EXPLORE
             }
             val resolvedWord = word ?: if (to == ScreenRoute.WORD_OF_THE_DAY) LexiconData.featuredWord() else s.detailWord
             val viewedWord = if (!s.recordsViewedHistory) null else word ?: if (to == ScreenRoute.WORD_OF_THE_DAY) resolvedWord else null
@@ -347,6 +347,7 @@ class LexiconViewModel : ViewModel() {
                 recentlyViewedDates = nextViewedDates,
                 searchOpen = false,
                 selectedWord = null,
+                menuOpen = false,
             )
         }
         if (word != null || to == ScreenRoute.WORD_OF_THE_DAY) {
@@ -367,7 +368,7 @@ class LexiconViewModel : ViewModel() {
                 ScreenRoute.SEARCH_DISCOVERY -> TabKey.SEARCH
                 ScreenRoute.COLLECTIONS, ScreenRoute.MY_NOTES, ScreenRoute.STUDY_LISTS,
                 ScreenRoute.QUICK_TEMPLATES -> TabKey.COLLECTIONS
-                ScreenRoute.MORE -> TabKey.MORE
+                ScreenRoute.MORE, ScreenRoute.EXPLORE -> TabKey.EXPLORE
             }
             s.copy(
                 route = prev,
@@ -392,6 +393,21 @@ class LexiconViewModel : ViewModel() {
                 detailExpanded36 = reading?.expanded ?: (prev == ScreenRoute.EXPANDED_EXPLORATION),
             )
         }
+    }
+
+    fun setSidebarOpen(open: Boolean) {
+        _uiState.update { it.copy(menuOpen = open) }
+    }
+
+    /** Avatar entry point: local (offline) profile, never a sign-in wall. */
+    fun openProfile() {
+        setSidebarOpen(false)
+        openChild(ChildPage(ChildKind.PROFILE))
+    }
+
+    fun openSettingsPage(index: Int) {
+        setSidebarOpen(false)
+        openChild(ChildPage(ChildKind.SETTINGS, index = index))
     }
 
     fun setQuietArtwork(quiet:Boolean) {
@@ -422,7 +438,7 @@ class LexiconViewModel : ViewModel() {
             TabKey.DICTIONARY -> ScreenRoute.DICTIONARY_HOME
             TabKey.SEARCH -> ScreenRoute.SEARCH_DISCOVERY
             TabKey.COLLECTIONS -> ScreenRoute.COLLECTIONS
-            TabKey.MORE -> ScreenRoute.MORE
+            TabKey.EXPLORE, TabKey.MORE -> ScreenRoute.EXPLORE
         }
         _uiState.update {
             it.copy(
@@ -433,6 +449,7 @@ class LexiconViewModel : ViewModel() {
                 routeHistory = emptyList(),
                 readingHistory = emptyList(),
                 searchOpen = false,
+                menuOpen = false,
             )
         }
     }

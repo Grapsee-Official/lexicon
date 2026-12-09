@@ -139,7 +139,9 @@ class MainActivity : ComponentActivity() {
                     "dictionary" -> viewModel.setActiveTab(TabKey.DICTIONARY)
                     "search" -> viewModel.setActiveTab(TabKey.SEARCH)
                     "collections" -> viewModel.setActiveTab(TabKey.COLLECTIONS)
-                    "more" -> viewModel.setActiveTab(TabKey.MORE)
+                    "more", "explore" -> viewModel.setActiveTab(TabKey.EXPLORE)
+                    "profile" -> viewModel.openProfile()
+                    "sidebar" -> viewModel.setSidebarOpen(true)
                 }
             }
             args.getString("lexicon_screen")?.lowercase()?.let { scr ->
@@ -167,7 +169,9 @@ class MainActivity : ComponentActivity() {
                     "selected_text" -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = "serendipity", index = 5))
                     "draft_editor" -> viewModel.openChild(ChildPage(ChildKind.DRAFT_EDITOR, key = "", index = 0))
                     "home", "library", "library_article" -> viewModel.setActiveTab(TabKey.HOME)
-                    "more" -> viewModel.setActiveTab(TabKey.MORE)
+                    "more", "explore" -> viewModel.setActiveTab(TabKey.EXPLORE)
+                    "profile" -> viewModel.openProfile()
+                    "sidebar" -> viewModel.setSidebarOpen(true)
                 }
             }
         }

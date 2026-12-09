@@ -350,7 +350,7 @@ final class LexiconViewModel: ObservableObject {
             case "dictionary": setActiveTab(.dictionary)
             case "search": setActiveTab(.search)
             case "collections": setActiveTab(.collections)
-            case "more": setActiveTab(.more)
+            case "more", "explore": setActiveTab(.explore)
             default: break
             }
         }
@@ -420,8 +420,12 @@ final class LexiconViewModel: ObservableObject {
             openChild(ChildPage(kind: .translationStudio, key: "serendipity", index: 5))
         case "draft_editor":
             openChild(ChildPage(kind: .draftEditor, key: "", index: 0))
-        case "more":
-            setActiveTab(.more)
+        case "more", "explore":
+            setActiveTab(.explore)
+        case "profile":
+            openProfile()
+        case "sidebar":
+            setSidebarOpen(true)
         default:
             break
         }
@@ -476,6 +480,7 @@ final class LexiconViewModel: ObservableObject {
         routeHistory.append(route)
         readingHistory.append(readingContext())
         if let word { detailWord = word }
+        menuOpen = false
         childPage = page
         pageId = UUID()
         selectedWord = nil
@@ -495,8 +500,8 @@ final class LexiconViewModel: ObservableObject {
             nextTab = .search
         case .collections, .myNotes, .studyLists, .quickTemplates:
             nextTab = .collections
-        case .more:
-            nextTab = .more
+        case .more, .explore:
+            nextTab = .explore
         }
         routeHistory.append(route)
         let reading = readingContext()
@@ -518,6 +523,7 @@ final class LexiconViewModel: ObservableObject {
         detailExpanded36 = expand36
         activeTab = nextTab
         route = target
+        menuOpen = false
         searchOpen = false
         selectedWord = nil
     }
@@ -551,7 +557,7 @@ final class LexiconViewModel: ObservableObject {
             activeTab = .dictionary
         case .searchDiscovery: activeTab = .search
         case .collections, .myNotes, .studyLists, .quickTemplates: activeTab = .collections
-        case .more: activeTab = .more
+        case .more, .explore: activeTab = .explore
         }
         searchOpen = false
         selectedWord = nil
@@ -591,14 +597,29 @@ final class LexiconViewModel: ObservableObject {
         parallelReadingSessions.removeAll()
         pageId = UUID()
         childPage = nil
+        menuOpen = false
         searchOpen = false
         switch tab {
         case .home: route = .home
         case .dictionary: route = .dictionaryHome
         case .search: route = .searchDiscovery
         case .collections: route = .collections
-        case .more: route = .more
+        case .more, .explore: route = .explore
         }
+    }
+
+    /// Sidebar (application management) overlay; orthogonal to route/history.
+    func setSidebarOpen(_ open: Bool) { menuOpen = open }
+
+    /// Avatar entry point: local (offline) profile, never a sign-in wall.
+    func openProfile() {
+        menuOpen = false
+        openChild(ChildPage(kind: .profile))
+    }
+
+    func openSettingsPage(_ index: Int) {
+        menuOpen = false
+        openChild(ChildPage(kind: .settings, index: index))
     }
 
     func studioSession(for id: UUID) -> StudioSession? { studioSessions[id] }

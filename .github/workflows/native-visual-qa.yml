@@ -140,7 +140,7 @@ jobs:
           retention-days: 7
       - name: Reject blank or missing Android visual evidence
         run: |
-          "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py qa-captures/android --expected-count 46
+          "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py qa-captures/android --expected-count 50
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_home_bookplate_geometry.py qa-captures/android/light-home.png
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_screen_diversity.py qa-captures/android
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py qa-captures/android-adaptive/compact --expected-count 26
@@ -247,7 +247,7 @@ jobs:
           # snapshot-sync task disguising a navigation regression as a PNG.
           serial=0
           for mode in light dark; do
-            for screen in home dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration more translations library library_article translation_studio conversation voice_interpreter camera_translator scan_review document_translation selected_text draft_editor; do
+            for screen in home dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration explore profile sidebar translations library library_article translation_studio conversation voice_interpreter camera_translator scan_review document_translation selected_text draft_editor; do
               serial=$((serial+1))
               valid=0
               for launch_attempt in 1 2 3; do
@@ -285,8 +285,8 @@ jobs:
               echo "CAPTURE $serial: native iOS $mode/$screen"
             done
           done
-          test "$(find qa-captures/ios -type f -name '*.png' | wc -l)" -eq 46
-          "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py qa-captures/ios --expected-count 46
+          test "$(find qa-captures/ios -type f -name '*.png' | wc -l)" -eq 50
+          "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py qa-captures/ios --expected-count 50
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_home_bookplate_geometry.py qa-captures/ios/light-home.png
           "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_screen_diversity.py qa-captures/ios
           find qa-captures/ios -type f -name '*.png' | sort

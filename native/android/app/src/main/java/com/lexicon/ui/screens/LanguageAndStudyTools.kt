@@ -2355,7 +2355,7 @@ private val familyEntries=listOf(
     FamilyEntry(55,7,"Personalisation","Choose interests and activities.",ChildPage(ChildKind.ONBOARDING,index=3),null,-1,"Open"),
     FamilyEntry(56,7,"System Integration Introduction","Understand platform text-selection capabilities.",ChildPage(ChildKind.ONBOARDING,index=4),null,-1,"Open"),
     FamilyEntry(57,7,"Profile & Account","Manage local profile and preferences.",ChildPage(ChildKind.ONBOARDING,index=5),null,-1,"Open"),
-    FamilyEntry(58,7,"More Hub","Return to the central collection of tools.",null,com.lexicon.data.ScreenRoute.MORE,-1,"Open"),
+    FamilyEntry(58,7,"Explore Hub","Return to the curated gateway of tools.",null,com.lexicon.data.ScreenRoute.EXPLORE,-1,"Open"),
     FamilyEntry(59,8,"Settings Home","Browse application preferences.",ChildPage(ChildKind.SETTINGS,index=0),null,-1,"Open"),
     FamilyEntry(60,8,"Appearance & Themes","Change daylight, midnight and illustration preferences.",ChildPage(ChildKind.SETTINGS,index=1),null,-1,"Open"),
     FamilyEntry(61,8,"Language & Input Preferences","Manage language and input settings.",ChildPage(ChildKind.SETTINGS,index=2),null,-1,"Open"),

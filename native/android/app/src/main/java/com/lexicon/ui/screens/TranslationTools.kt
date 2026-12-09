@@ -1556,6 +1556,13 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
         },modifier = Modifier.fillMaxWidth()) { Text("Keep selection in Notes") }
         OutlinedButton(enabled = term.isNotBlank(),onClick = { clipboard.setText(AnnotatedString(term)); status = "Selection copied." },
             modifier = Modifier.fillMaxWidth()) { Text("Copy selection") }
+        OutlinedButton(enabled = term.isNotBlank() && term.length <= 512,onClick = { vm.pronounce(term, sourceName ?: "English") },
+            modifier = Modifier.fillMaxWidth()) { Text("Hear the selection") }
+        val handoffActivity = findHandoffActivity(LocalContext.current)
+        if (handoffActivity?.hasOriginalTextCaller() == true) {
+            OutlinedButton(onClick = { handoffActivity.returnToTextCaller() },
+                modifier = Modifier.fillMaxWidth()) { Text("Return to source app without replacing") }
+        }
         if (status.isNotBlank()) ChildParagraph(status,ink)
     }
 }

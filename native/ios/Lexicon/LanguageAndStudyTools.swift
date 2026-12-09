@@ -2644,7 +2644,7 @@ private let familyEntries:[FamilyEntry]=[
     FamilyEntry(id:55,group:7,title:"Personalisation",detail:"Choose interests and activities.",page:ChildPage(kind:.onboarding,index:3),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:56,group:7,title:"System Integration Introduction",detail:"Understand platform text-selection capabilities.",page:ChildPage(kind:.onboarding,index:4),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:57,group:7,title:"Profile & Account",detail:"Manage local profile and preferences.",page:ChildPage(kind:.onboarding,index:5),route:nil,context:-1,action:"Open"),
-    FamilyEntry(id:58,group:7,title:"More Hub",detail:"Return to the central collection of tools.",page:nil,route:.more,context:-1,action:"Open"),
+    FamilyEntry(id:58,group:7,title:"Explore Hub",detail:"Return to the curated gateway of tools.",page:nil,route:.explore,context:-1,action:"Open"),
     FamilyEntry(id:59,group:8,title:"Settings Home",detail:"Browse application preferences.",page:ChildPage(kind:.settings,index:0),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:60,group:8,title:"Appearance & Themes",detail:"Change daylight, midnight and illustration preferences.",page:ChildPage(kind:.settings,index:1),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:61,group:8,title:"Language & Input Preferences",detail:"Manage language and input settings.",page:ChildPage(kind:.settings,index:2),route:nil,context:-1,action:"Open"),

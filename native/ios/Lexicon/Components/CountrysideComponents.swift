@@ -1458,6 +1458,7 @@ func heritageScene(_ page: ChildPage) -> Int {
         }
         return first + (page.kind == .wordPassage ? 1 : 0)
     case .sources:return 101
+    case .profile:return 57
     case .practice:return page.index == 3 ? 111 : page.index == 2 ? 102 : page.index == 1 ? 43 : 42
     case .studyList:
         switch page.index { case 1:return 44; case 2:return 45; case 3:return 46; default:return 50 }
