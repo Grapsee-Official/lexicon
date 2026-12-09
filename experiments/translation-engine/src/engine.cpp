@@ -1910,8 +1910,12 @@ struct Engine::Impl {
      }
     }
     if(x.has_object&&deictic_pronoun(x.object.noun)){
-     static const std::set<std::string> predicates={"see","hear","find","read","write","learn"};
-     if(!demonstrative_composition_support||pos!=Pos::VerbTransitive||!predicates.count(concept(x.predicate))||
+     static const std::set<std::string> predicates={"see","hear","find","read","write","learn","know_answer"};
+     // UD-attested transitive pair senses carry their own bilingual
+     // object evidence; an explicit deictic pronoun object is not an
+     // inferred argument, so the same admission applies to them.
+     bool deictic_predicate=predicates.count(concept(x.predicate))||concept(x.predicate).rfind("framet_",0)==0;
+     if(!demonstrative_composition_support||pos!=Pos::VerbTransitive||!deictic_predicate||
         x.personal_object||x.shared_subject||x.passive||x.experiencer_construction||
         !x.modality.empty()||!x.clitic.empty()||x.recipient||x.object.coordinate||
         x.object.possessor||x.object_relative_clause){
@@ -2712,12 +2716,12 @@ struct Engine::Impl {
         bool marked=std::get<0>(obj)=="to"||std::get<0>(obj)=="to_m";
         if(indefinite_pronoun_support&&p==Pos::VerbTransitive&&!object_gap&&c.modality.empty()&&c.clitic.empty()){
          static const std::set<std::string> human_frames={"see","hear","find","search","visit","call","assist","love","hate"};
-         static const std::set<std::string> thing_frames={"see","hear","find","read","write","buy","eat","drink","sell","prepare","carry","learn"};
+         static const std::set<std::string> thing_frames={"see","hear","find","read","write","buy","eat","drink","sell","prepare","carry","learn","know_answer"};
          for(auto q:analyze(l,ts,std::get<2>(obj),end,Pos::Pronoun,budget)){
           const auto id=q.form->sense;
           if(!indefinite_pronoun(id)&&!(demonstrative_composition_support&&deictic_pronoun(id)))continue;
           bool human=person_pronoun(id);
-          if(human?!human_frames.count(concept(c.predicate)):!thing_frames.count(concept(c.predicate)))continue;
+          if(human?!human_frames.count(concept(c.predicate)):!(thing_frames.count(concept(c.predicate))||concept(c.predicate).rfind("framet_",0)==0))continue;
           if(l==Language::Spanish?(human?std::get<0>(obj)!="to":!std::get<0>(obj).empty()):!std::get<0>(obj).empty())continue;
           auto quantified=c;quantified.has_object=true;quantified.personal_object=human;
           quantified.object=NounPhrase{id,"","",q.form->features};quantified.postverbal_manner=std::get<1>(obj);

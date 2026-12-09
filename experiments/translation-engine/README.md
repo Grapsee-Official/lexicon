@@ -202,4 +202,7 @@ The time-of-day noun tarde/tarde enters as an authored nominal paradigm with ind
 ### Authored morning noun
 The morning noun enters through the same authored paradigm path as afternoon: complete forms in both languages, independent directional rows admitted by shared synsets, and the morning concept in the engine landmark and time-unit inventories. This replaces the split inventory senses that left Spanish without a Portuguese transfer for demonstrative phrases such as esta mañana. The adverbial mañana (tomorrow) and PT amanhã readings are unchanged. Development cases are original grammatical combinations, not chosen from the frozen inputs.
 
+### Deictic objects with knowledge and UD-attested predicates
+Explicit demonstrative pronoun objects (esto/eso, isto/isso) are admitted with the knowledge predicate in addition to the existing perception and literacy frames, and with UD-attested transitive pair predicates whose directional transfers carry independent bilingual object evidence. The pronoun remains an overt argument in the quantified-object path; no antecedent is inferred and the store scope guard is unchanged. Spanish-to-Portuguese hacer remains blocked by a missing directional transfer in the pinned packs and keeps abstaining in that direction. Development cases are original grammatical combinations, not chosen from the frozen inputs.
+
 

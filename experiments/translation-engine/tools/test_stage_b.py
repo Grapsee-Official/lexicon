@@ -782,6 +782,14 @@ cases=[
 ("pt-BR","es","Ela dormiu durante a manhã.","Ella durmió durante la mañana."),
 ("es","pt-BR","Voy a salir mañana.","Eu vou sair amanhã."),
 ("pt-BR","es","Vou sair amanhã.","Yo voy a salir mañana."),
+# Deictic pronoun objects with knowledge and UD-attested transitive
+# predicates. The Spanish-to-Portuguese hacer transfer is absent from
+# the pinned packs, so that direction keeps abstaining.
+("es","pt-BR","Ella sabe esto.","Ela sabe isto."),
+("pt-BR","es","Ela sabe isso.","Ella sabe eso."),
+("es","pt-BR","¿Ustedes sabían eso?","Vocês sabiam isso?"),
+("pt-BR","es","Ela faz isso.","Ella hace eso."),
+("es","pt-BR","Ella hace esto.",None),
 ]
 cases.extend([
  ("es","pt-BR","Ella habla del proyecto.","Ela fala sobre o projeto."),
