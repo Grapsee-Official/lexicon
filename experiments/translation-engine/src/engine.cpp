@@ -1224,7 +1224,7 @@ struct Engine::Impl {
    }
   }
  }
- std::vector<NPMatch> nominal(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,bool bare,std::map<std::string,std::size_t>* diagnostics=nullptr,bool genitive=true) const{
+ std::vector<NPMatch> nominal(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,bool bare,std::map<std::string,std::size_t>* diagnostics=nullptr,bool genitive=true,bool predicate_nominal=false) const{
   auto reject=[&](const char* why){if(diagnostics)++(*diagnostics)[why];};
   std::vector<NPMatch> out;
   std::vector<std::pair<std::string,std::pair<Features,std::size_t>>> starts;
@@ -1248,7 +1248,7 @@ struct Engine::Impl {
    if((d.first=="many"||d.first=="few"||d.first=="several"||d.first=="some"||d.first=="all_def")&&f.number!=Number::Plural){reject("quantifier_number");continue;}
    if((d.first=="each"||d.first=="every"||d.first=="negative_indef")&&f.number!=Number::Singular){reject("quantifier_number");continue;}
    if((d.first=="quantity_more"||d.first=="quantity_less")&&f.number==Number::Singular&&!mass.count(concept(n.form->sense))){reject("quantity_requires_mass_or_plural");continue;}
-   if(d.first.empty()&&f.number==Number::Singular&&!mass.count(concept(n.form->sense))&&!(language_domain_support&&named_language(n.form->sense))){reject("unsupported_bare_singular");continue;}
+   if(d.first.empty()&&f.number==Number::Singular&&!predicate_nominal&&!mass.count(concept(n.form->sense))&&!(language_domain_support&&named_language(n.form->sense))){reject("unsupported_bare_singular");continue;}
    if(!mapping(l,n.form->sense)){reject("missing_directional_noun");continue;}
    NounPhrase np{n.form->sense,d.first,"",f};
    if(d.first=="cardinal"){
@@ -2679,7 +2679,7 @@ struct Engine::Impl {
            // complement slot, where both languages omit the article for
            // role/class predication (es estudiante, ser amigos).
            if(extended&&concept(c.predicate)=="be_identity"&&(c.modality.empty()||perfect_copula||c.modality=="desire"||c.modality=="ability"||c.modality=="prospective"||c.modality=="obligation"||c.modality=="know_how"))
-            for(auto bp:nominal(l,ts,v.end,end,budget,true,diagnostics)){
+            for(auto bp:nominal(l,ts,v.end,end,budget,true,diagnostics,true,true)){
              if(!bp.np.determiner.empty()||bp.np.possessor||bp.np.coordinate)continue;
              if(bp.np.source_features.number!=sf.number){reject("nominal_predicate_number");continue;}
              Clause bx=c;bx.has_nominal_complement=true;bx.nominal_complement=bp.np;add(bx,p,bp.end);
