@@ -360,3 +360,5 @@ es_occurrence	pt_occurrence	vez	vez	noun	noun	-	authored frequency noun; shared 
 es_alcohol	pt_alcohol	alcohol	álcool	noun	noun	-	authored mass noun; shared synset for the substance
 es_cook_activity	pt_cook_activity	cocinar	cozinhar	vi	vi	-	authored intransitive cooking activity
 es_listen_activity	pt_listen_activity	escuchar	escutar	vi	vi	-	authored intransitive listening activity
+es_gorgeous	pt_gorgeous	hermoso	formoso	adj	adj	-	authored copular adjective identity
+es_secret	pt_secret	secreto	secreto	adj	adj	-	authored copular adjective identity
