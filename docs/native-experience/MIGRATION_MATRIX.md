@@ -38,7 +38,7 @@ Dispositions: **Principal** = one of 5 dock positions · **Nested** = inside a p
 | 8 | Document Translation Import | Nested destination | Document Translation Import inside Translation Studio |
 | 9 | Bilingual Document Reader | Nested destination | Bilingual Document Reader (reading/translation) |
 | 10 | Translation History | Nested destination | Translation History inside Translation Studio |
-| 11 | Selected Text Companion | Contextual interaction | Selected Text Companion — benchmark; no dock in handoff |
+| 11 | Selected Text Companion | Contextual interaction; linked from Explore §A | Selected Text Companion — benchmark; no dock in handoff |
 | 12 | Share to Lexora | Contextual interaction | Share to Lexora inbox (share/open-in) |
 | 13 | Text Handoff & Return | Contextual interaction | Text Handoff & Return (copy/share/replace-return) |
 | 14 | Writing Studio | Nested destination | Explore §C → Writing Studio workspace |
@@ -65,7 +65,7 @@ Dispositions: **Principal** = one of 5 dock positions · **Nested** = inside a p
 | 35 | Pronunciation Studio | Component of Word Detail | Pronunciation Studio (WORD_ACTIONS 1) |
 | 36 | Phrase & Idiom Explorer | Nested destination | Explore §B → Phrase & Idiom Explorer |
 | 37 | Phrase & Idiom Detail | Nested destination | Phrase & Idiom Detail |
-| 38 | Word Builder | Component of Word Detail | Word Builder (WORD_ACTIONS 2) |
+| 38 | Word Builder | Component of Word Detail; linked from Explore §B | Word Builder (WORD_ACTIONS 2, featured-word seed) |
 | 39 | Word Relationships Explorer | Component/section of Word Detail | Word Relationships (WORD_ACTIONS 3) |
 | 40 | Etymology Journey | Expandable section of Word Detail | Etymology Journey (WORD_ACTIONS 4) |
 | 41 | Usage & Context Explorer | Section of Word Detail | Usage & Context (WORD_ACTIONS 5) |
