@@ -887,6 +887,8 @@ struct PassageForm: View {
         }.pickerStyle(.menu)
     }
     private var coverageSummary: String {
+        let tokens = passageTerms(submitted,code:source)
+        let visible = tokens.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
         let shownTokens = Array(visible.prefix(shown))
         let covered = shownTokens.filter { !vm.translationEntries($0,sourceName:languages.first { $0.code == source }?.name).isEmpty }.count
         return "\(covered) of \(shownTokens.count) shown word segments have recorded entries."
