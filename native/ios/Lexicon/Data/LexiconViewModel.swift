@@ -374,6 +374,10 @@ final class LexiconViewModel: ObservableObject {
     }
 
     func applyScreenName(_ scr: String) {
+        // QA snapshot-sync drives screens sequentially in one process: reset
+        // library state first so child pages are not masked by an earlier
+        // library_article capture (library/library_article cases re-open it).
+        closeLibrary()
         switch scr {
         case "1", "dictionary_home", "dict_home":
             navigate(to: .dictionaryHome)
