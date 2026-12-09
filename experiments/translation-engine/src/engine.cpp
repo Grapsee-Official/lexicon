@@ -1828,7 +1828,7 @@ struct Engine::Impl {
     }
     if(!x.temporal_relation.empty()){
      if(!temporal_relation_support||!x.temporal_interval||!temporal_landmark(l,*x.temporal_interval)||
-        x.negative||question||complement_head||x.shared_subject||x.existential||x.passive||
+        x.negative||(question&&x.temporal_relation!="bare_duration")||complement_head||x.shared_subject||x.existential||x.passive||
         x.experiencer_construction||(!x.modality.empty()&&x.temporal_relation!="bare_duration")||!x.temporal.empty()||x.recipient||
         (pos!=Pos::VerbIntransitive&&pos!=Pos::VerbTransitive)){
       reject("temporal_relation_scope_unresolved");return;
@@ -1927,7 +1927,7 @@ struct Engine::Impl {
      bool deictic_predicate=predicates.count(concept(x.predicate))||concept(x.predicate).rfind("framet_",0)==0;
      if(!demonstrative_composition_support||pos!=Pos::VerbTransitive||!deictic_predicate||
         x.personal_object||x.shared_subject||x.passive||x.experiencer_construction||
-        !x.modality.empty()||!x.clitic.empty()||x.recipient||x.object.coordinate||
+        !(x.modality.empty()||x.modality=="progressive")||!x.clitic.empty()||x.recipient||x.object.coordinate||
         x.object.possessor||x.object_relative_clause){
       reject("deictic_object_scope_unresolved");return;
      }
@@ -2102,7 +2102,7 @@ struct Engine::Impl {
     // and event-predicate gates as the durante construction; modality
     // is admitted because the duration scopes over the whole event,
     // while negation keeps the existing conservative rejection.
-    if(temporal_relation_support&&!question&&!complement_head&&c.temporal.empty()&&!c.negative&&!c.temporal_interval&&
+    if(temporal_relation_support&&!complement_head&&c.temporal.empty()&&!c.negative&&!c.temporal_interval&&
        !c.existential&&!c.experiencer_construction&&!c.shared_subject&&
        (pos==Pos::VerbTransitive||pos==Pos::VerbIntransitive)){
      static const std::set<std::string> time_units={"year","month","week","day","hour","minute","winter","summer","spring","autumn","afternoon","morning"};
@@ -2116,7 +2116,7 @@ struct Engine::Impl {
     // Frequency phrases: an occurrence quantity, optionally followed
     // by a per-unit time phrase. Both constituents keep their surface
     // order as typed event adjuncts; negation keeps abstaining.
-    if(temporal_relation_support&&!question&&!complement_head&&c.temporal.empty()&&!c.negative&&!c.temporal_interval&&
+    if(temporal_relation_support&&!complement_head&&c.temporal.empty()&&!c.negative&&!c.temporal_interval&&
        c.temporal_relation.empty()&&!c.existential&&!c.experiencer_construction&&!c.shared_subject&&
        (pos==Pos::VerbTransitive||pos==Pos::VerbIntransitive)){
      static const std::set<std::string> time_units={"year","month","week","day","hour","minute","winter","summer","spring","autumn","afternoon","morning"};
