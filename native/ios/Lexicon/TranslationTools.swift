@@ -1760,7 +1760,8 @@ struct SelectedTextCompanionForm: View {
         let entries = exact
         return VStack(alignment:.leading,spacing:9) {
             Text(session.mode).font(.lexiconDisplay(23))
-            if entries.isEmpty { Text("No exact dictionary record for this selection and language. Try a shorter word or a different language.").font(.lexiconLong(15)) }
+            Text(entries.isEmpty ? "No exact dictionary record for this selection and language. Try a shorter word or a different language." : entries.count > 1 ? "Multiple recorded entries — catalog order, not a ranking. Open an entry to choose a sense." : "Recorded dictionary equivalent — not a generated sentence.")
+                .font(.lexiconLong(14)).foregroundStyle(p.accent)
             ForEach(Array(entries.prefix(limit))) { entry in
                 VStack(alignment:.leading,spacing:5) {
                     Text(entry.word).font(.lexiconDisplay(23))

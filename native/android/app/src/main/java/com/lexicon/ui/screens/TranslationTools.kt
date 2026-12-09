@@ -1538,7 +1538,11 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
         },modifier = Modifier.fillMaxWidth()) { Text("Draft a reply in Writing Studio") }
         if (mode.isNotEmpty()) {
             Text(mode,color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
-            if (exact.isEmpty()) ChildParagraph("No exact dictionary record for this selection and language. Try a shorter word or a different language.",ink)
+            ChildParagraph(when {
+                exact.isEmpty() -> "No exact dictionary record for this selection and language. Try a shorter word or a different language."
+                exact.size > 1 -> "Multiple recorded entries — catalog order, not a ranking. Open an entry to choose a sense."
+                else -> "Recorded dictionary equivalent — not a generated sentence."
+            },accent)
             exact.take(limit).forEach { entry ->
                 Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)) {
