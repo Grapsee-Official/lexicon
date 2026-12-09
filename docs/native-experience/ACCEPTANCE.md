@@ -49,6 +49,15 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 - Runs `48321894661`/`48323484098` were superseded/cancelled by workflow concurrency
   when newer dispatches were queued (dispatch only one visual-QA run at a time).
   Run `48323778438` covers `cce02855`.
+- Re-dispatch run `48378659432` (commit `f9553576`, docs-only diff from
+  `bbba9e17`): C++ ✅, Android ✅, iOS compile ✅; iOS capture ❌ at
+  `dark/translation_studio`. Its partial dark gallery is decisive: the
+  `dark/profile` tile shows the iOS Home Screen (SpringBoard app icons) —
+  the simulator intermittently fails to foreground the app at capture
+  time (blank-white frames are the same race in another form). Dark
+  Collections/Explore/Sidebar render correctly in that gallery, and
+  `dark/profile` passed outright in run `48323778438`. Infra race, not
+  app rendering; gate not lowered.
 - Final-HEAD verification run `48372257360` (commit `bbba9e17`, all functional
   increments): C++ ✅, Android ✅ 50/50, iOS compile ✅; iOS capture ❌ at
   `dark/profile` blank-white (all 3 launches) — the rotating simulator paint-race
