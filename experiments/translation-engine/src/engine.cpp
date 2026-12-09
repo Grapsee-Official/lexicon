@@ -222,6 +222,7 @@ std::string extended_json(const Clause& c,Pos p){
  }
  if(c.purpose_clause)j+=",\"purpose_clause\":"+extended_json(c.purpose_clause->clause,c.purpose_clause->predicate_pos);
  if(c.activity_complement)j+=",\"activity_complement\":"+extended_json(c.activity_complement->clause,c.activity_complement->predicate_pos);
+ if(c.coordinated_infinitive)j+=",\"coordinated_infinitive\":"+extended_json(c.coordinated_infinitive->clause,c.coordinated_infinitive->predicate_pos);
  if(c.controlled_infinitive)j+=",\"controlled_infinitive\":true";
  if(c.postposed_subject)j+=",\"postposed_subject\":true";
  if(!c.event_adjuncts.empty()){
@@ -3110,6 +3111,15 @@ struct Engine::Impl {
    if(!manner(c.postverbal_manner))abstain("postverbal_manner_integrity");
    words.push_back(one(tl,c.postverbal_manner,Pos::Adverb,{}).surface);
   }
+  if(c.coordinated_infinitive){
+   const auto& coord=*c.coordinated_infinitive;
+   if(c.modality!="know_how"||!coord.clause.controlled_infinitive||!coord.clause.shared_subject||
+      coord.clause.purpose_clause||coord.clause.activity_complement)
+    abstain("coordinated_infinitive_integrity");
+   words.push_back(one(tl,"and",Pos::Conjunction,{}).surface);
+   auto sub=generate_research(sl,tl,coord.clause,coord.predicate_pos);
+   words.insert(words.end(),sub.begin(),sub.end());
+  }
   if(c.has_object){
    auto np=realize_np(sl,tl,c.object,vm.target_pos==Pos::VerbPrepositional,nullptr,false,c.personal_object,"",false,vm.target_prep);
    words.insert(words.end(),np.begin(),np.end());
@@ -3648,6 +3658,33 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      if(purpose_parses.size()!=1||!impl_->parse_research(sl,ts,begin,end,budget,false,&r.rejected_branches).empty())
       abstain("unresolved_purpose_attachment");
      clauses.push_back(std::move(purpose_parses.begin()->second));r.parse_count+=2;handled=true;
+    }
+   }
+   // Coordinated infinitives under know_how share the matrix subject.
+   // The second infinitive parses as a controlled clause. An overt
+   // object on the first infinitive would make coordination scope
+   // ambiguous and keeps abstaining. The know_how sense is absent
+   // from historical packs, so this handler cannot alter replay.
+   if(!handled&&punct!="?"&&joins.size()==1&&joins[0].second=="and"){
+    std::map<std::string,std::pair<Clause,Pos>> coordination_parses;
+    auto matrices=impl_->parse_research(sl,ts,begin,joins[0].first,budget,false,&r.rejected_branches);
+    for(const auto& entry:matrices){
+     auto matrix=entry.second;auto& head=matrix.first;
+     if(head.modality!="know_how"||head.has_object||head.subject=="implicit3"||head.passive||
+        head.shared_subject||head.recipient||head.experiencer_construction)continue;
+     auto subordinate=impl_->parse_research(sl,ts,joins[0].end,end,budget,false,&r.rejected_branches,false,Tense::None,&head,false,nullptr,false,true);
+     if(subordinate.size()>1)abstain("unresolved_coordinated_infinitive");
+     if(subordinate.empty())continue;
+     auto rel=subordinate.begin()->second;
+     if(!rel.first.controlled_infinitive||!rel.first.shared_subject||
+        rel.first.recipient||rel.first.passive||rel.first.experiencer_construction)continue;
+     head.coordinated_infinitive=std::make_shared<const RelativeClause>(RelativeClause{rel.first,rel.second,false,false});
+     coordination_parses.emplace(extended_json(head,matrix.second),std::move(matrix));
+    }
+    if(!coordination_parses.empty()){
+     if(coordination_parses.size()!=1||!impl_->parse_research(sl,ts,begin,end,budget,false,&r.rejected_branches).empty())
+      abstain("unresolved_infinitive_coordination");
+     clauses.push_back(std::move(coordination_parses.begin()->second));r.parse_count+=2;handled=true;
     }
    }
    if(!handled&&impl_->subject_relative_support&&punct!="?"&&joins.size()==1&&joins[0].second=="that"){

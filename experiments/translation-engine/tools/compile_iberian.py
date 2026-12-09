@@ -1314,8 +1314,8 @@ def main():
  # Finite, same-subject auxiliary constructions. Their fixed lexical
  # components are authored, and the finite surface comes from the sources.
  extended_aux={
-  "es":(("obligation","tener"," que"),("cessative","dejar"," de"),("recent","acabar"," de"),("continuative","seguir","")),
-  "pt-BR":(("obligation","ter"," que"),("cessative","deixar"," de"),("recent","acabar"," de"),("continuative","continuar","")),
+  "es":(("obligation","tener"," que"),("cessative","dejar"," de"),("recent","acabar"," de"),("continuative","seguir",""),("know_how","saber","")),
+  "pt-BR":(("obligation","ter"," que"),("cessative","deixar"," de"),("recent","acabar"," de"),("continuative","continuar",""),("know_how","saber","")),
  }
  extra_aux_lemmas={lang:{lemma for _,lemma,_ in entries} for lang,entries in extended_aux.items()}
  verb_forms={};nom_forms={};morph_stats={"independent_ud_corpora":ud_corpus_stats}

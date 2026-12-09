@@ -830,6 +830,16 @@ cases=[
 ("es","pt-BR","Lea el libro.","Leia o livro."),
 ("es","pt-BR","Hables.",None),
 ("pt-BR","es","Fales.",None),
+# Saber/conhecer plus a controlled infinitive (know-how), including
+# coordinated infinitives sharing the matrix subject. An overt
+# object on the first infinitive keeps coordination scope ambiguous.
+("es","pt-BR","Ella sabe leer.","Ela sabe ler."),
+("pt-BR","es","Ela sabe ler.","Ella sabe leer."),
+("es","pt-BR","Ella sabe leer el libro.","Ela sabe ler o livro."),
+("pt-BR","es","Ela sabe ler o livro.","Ella sabe leer el libro."),
+("es","pt-BR","Él sabe leer y escribir.","Ele sabe ler e escrever."),
+("pt-BR","es","Ele sabe ler e escrever.","Él sabe leer y escribir."),
+("es","pt-BR","Ella sabe leer el libro y escribir.",None),
 ]
 # The UD-attested hacer pair exists only in the direct pack.
 if (a.pack/"dbnary-direct-evidence.json").exists():

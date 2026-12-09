@@ -214,4 +214,7 @@ The bare-singular mass inventory gains salt and alcohol. Salt already had author
 ### Purpose infinitives after transitive and negated matrices
 Objectless purpose infinitives now compose with any agentive matrix predicate, including transitive matrices with a direct object and negated matrices, whose preverbal negation scope order is identical in both languages. An objectful purpose infinitive with an objectful matrix remains restricted to the previously admitted sale/study frames, where nominal attachment ambiguity is resolved by the overt action. Cocinar/cozinhar gains an authored intransitive activity sense alongside the transitive cooking sense, following the existing read/write activity pattern, so objectless purpose infinitives parse without weakening transitive valency. Development cases are original grammatical combinations, not chosen from the frozen inputs.
 
+### Saber plus controlled infinitives
+Saber/saber plus a same-subject infinitive (know how to) enters as a governed auxiliary paradigm compiled from the pinned finite morphology, alongside the existing obligation, cessative, recent and continuative constructions. Coordination of a second objectless-or-controlled infinitive under know-how shares the matrix subject and parses as a controlled clause; an overt object on the first infinitive keeps coordination scope ambiguous and abstains. The know-how sense is absent from historical packs, so historical replay is unchanged. Development cases are original grammatical combinations, not chosen from the frozen inputs.
+
 

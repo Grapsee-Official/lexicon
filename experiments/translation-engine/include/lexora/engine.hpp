@@ -50,6 +50,7 @@ struct Clause {
     bool shared_subject=false, postposed_subject=false;
     std::shared_ptr<const RelativeClause> relative_clause, object_relative_clause, purpose_clause;
     std::shared_ptr<const RelativeClause> activity_complement;
+    std::shared_ptr<const RelativeClause> coordinated_infinitive;
     bool controlled_infinitive=false;
     bool passive=false;
     bool imperative=false;
