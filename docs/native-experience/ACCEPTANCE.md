@@ -107,6 +107,11 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Coverage-line run `48429434764` (commit `caa82437`): C++ ✅, Android ✅
+  (coverage line compiles/captures), iOS ❌ compile —
+  `ReadingTools.swift:890:33: cannot find 'visible' in scope`
+  (`visible` is body-local). Fixed in `62e8c342` by recomputing
+  tokens/visible from struct state; verification dispatched.
 - Stage E status-line run `48425347901` (commit `b821d6d5`): **completed
   success** — C++ ✅, Android ✅, iOS ✅ (sync capture full pass again,
   incl. quality/bookplate/diversity gates). Companion contract status
