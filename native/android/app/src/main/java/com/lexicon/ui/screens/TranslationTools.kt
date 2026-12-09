@@ -1476,6 +1476,11 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
         if (term.isEmpty() || mode.isEmpty() || term.length > 512) emptyList()
         else vm.translationEntries(term,sourceName)
     }
+    // A selection arriving from another app (or the in-app edit menu) lands
+    // with its definitions showing, instead of an idle launcher.
+    LaunchedEffect(route.key, route.index) {
+        if (mode.isEmpty() && route.key.isNotBlank()) mode = "Definitions"
+    }
     fun change(value: TextFieldValue) {
         val text = bounded(value.text)
         truncated = value.text.length > text.length
@@ -1514,7 +1519,7 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
         },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Translate a word or recorded phrase") }
         OutlinedButton(enabled = term.isNotBlank(), onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, term, 9, sourceCode = source)) }, modifier = Modifier.fillMaxWidth()) { Text("Translate passage on device") }
         if (term.length > 512) ChildParagraph("Select a shorter word or phrase within the passage for dictionary translation.",ink)
-        listOf("Definitions","Synonyms","Pronunciation").forEach { action ->
+        listOf("Definitions","Synonyms","Antonyms","Pronunciation").forEach { action ->
             OutlinedButton(enabled = term.isNotBlank() && term.length <= 512,onClick = { mode = action; limit = 12; status = "" },
                 modifier = Modifier.fillMaxWidth()) { Text(action) }
         }
@@ -1538,6 +1543,12 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
                             if (entry.synonyms.isEmpty()) ChildParagraph("No synonyms recorded.",ink)
                             else entry.synonyms.forEach { synonym ->
                                 TextButton(onClick = { change(androidx.compose.ui.text.input.TextFieldValue(synonym)) }) { Text(synonym) }
+                            }
+                        }
+                        "Antonyms" -> {
+                            if (entry.antonyms.isEmpty()) ChildParagraph("No antonyms recorded.",ink)
+                            else entry.antonyms.forEach { antonym ->
+                                TextButton(onClick = { change(androidx.compose.ui.text.input.TextFieldValue(antonym)) }) { Text(antonym) }
                             }
                         }
                         "Pronunciation" -> {

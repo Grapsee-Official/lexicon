@@ -11,7 +11,7 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 | 3 | Revised information architecture | ✅ | 5 principal destinations; Sidebar (management) + Profile (identity); 67-directory link removed from user IA |
 | 4 | Native navigation (More→Explore) | ✅ Android+iOS | Compass heritage icon (new vector/SVG/Swift path), MORE kept as deprecated route/tab alias; back/history preserved |
 | 5 | Explore / Sidebar / Profile | ✅ Android+iOS | Explore: 5 curated sections over existing child pages. Sidebar: header hamburger → `menuOpen` panel. Profile: avatar → `ChildKind.PROFILE` reusing `WelcomeForm(mode 5)` + summary. No sign-in fabricated. |
-| 6 | Shared contextual presentation | ⚠️ Partial (benchmark step) | Selected Text Companion gains Hear-selection + Android return-without-replacing; dock hidden on handoff pages (Studio idx 5/6/9, Translation idx 2). Full unified panel + auto-run deferred to Stage E per `SERVICE_CONTRACT.md`. |
+| 6 | Shared contextual presentation | ⚠️ Partial (benchmark step) | Selected Text Companion: auto-opens Definitions on arrival, tappable Synonyms/Antonyms, Keep-this-word linked save, Hear-selection, Android return-without-replacing; dock hidden on handoff pages (Studio idx 5/6/9, Translation idx 2). Full unified panel (target picker in companion, result actions in one place) deferred to Stage E per `SERVICE_CONTRACT.md`. |
 | 7 | Artwork registry | ✅ | `ARTWORK_REGISTRY.md` — interim allocations + 8 commissioning briefs; no geometric substitutes introduced |
 | 8 | Design-system components | ✅ | Existing tokens/typography untouched; new compass joins heritage icon family; Sidebar uses `LeafSprig/BotanicalSprig` micro-ornament only |
 | 9 | Versioned service-contract proposal | ✅ (proposal) | `SERVICE_CONTRACT.md` v1 — statuses, provenance, forbidden confidence fields, fixtures list |
@@ -28,6 +28,12 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 - Top-level routes in code: **15** (14 previous − MORE-as-destination + EXPLORE, with MORE retained as legacy alias)
 - Nested logical destinations: the existing child-page system (30 kinds + PROFILE), catalogued by the internal 67-entry registry
 - Contextual interfaces: Selected Text Companion · Share Inbox · Text Handoff · Device Passage Translation · Passage Explanation · Android PROCESS_TEXT contract · iOS in-app edit-menu lookup
+
+## CI evidence
+
+- Run `48310926142` (commit `46bfab94`): Android ✅, C++ ✅, iOS ❌ one compile error
+  (`ContentView.swift:97` orphaned `.background`) — fixed in `640f4fcf`.
+- Run `48315459350` (commit `640f4fcf`): dispatched for re-verification.
 
 ## Known pre-existing failures (not introduced here)
 

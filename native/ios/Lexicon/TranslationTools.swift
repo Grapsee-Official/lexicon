@@ -1668,7 +1668,7 @@ struct SelectedTextCompanionForm: View {
             }.buttonStyle(.borderedProminent).disabled(term.isEmpty || term.utf16.count > 512)
             Button("Translate passage on device") { vm.openChild(ChildPage(kind: .translationStudio, key: term, index: 9, sourceCode: session.source)) }.buttonStyle(.bordered).disabled(term.isEmpty)
             if term.utf16.count > 512 { Text("Select a shorter word or phrase within the passage for dictionary translation.").font(.lexiconLong(15)) }
-            ForEach(["Definitions","Synonyms","Pronunciation"],id: \.self) { action in
+            ForEach(["Definitions","Synonyms","Antonyms","Pronunciation"],id: \.self) { action in
                 Button(action) { session.mode = action; limit = 12; status = "" }
                     .buttonStyle(.bordered).disabled(term.isEmpty || term.utf16.count > 512)
             }
@@ -1700,6 +1700,8 @@ struct SelectedTextCompanionForm: View {
                 guard !restored else { return }
                 if let stored = vm.companionSession(for:pageId) { session = stored; contextOpen = !stored.context.isEmpty }
                 restored = true
+                // A selection arriving from the edit menu / share lands with definitions showing.
+                if session.mode.isEmpty && !term.isEmpty && term.utf16.count <= 512 { session.mode = "Definitions" }
             }
             .onChange(of: session) { _ in if restored { persist() } }
     }
@@ -1746,9 +1748,14 @@ struct SelectedTextCompanionForm: View {
                     if session.mode == "Definitions" {
                         if entry.definitions.isEmpty { Text("No definition recorded.") }
                         ForEach(Array(entry.definitions.enumerated()),id:\.offset) { _, definition in Text(definition).font(.lexiconLong(16)).textSelection(.enabled) }
+                    } else if session.mode == "Antonyms" {
+                        if entry.antonyms.isEmpty { Text("No antonyms recorded.") }
+                        ForEach(Array(entry.antonyms.enumerated()), id: \.offset) { _, antonym in
+                            Button(antonym) { change(antonym) }.buttonStyle(.borderless)
+                        }
                     } else if session.mode == "Synonyms" {
                         if entry.synonyms.isEmpty { Text("No synonyms recorded.") }
-                        ForEach(entry.synonyms, id: \.self) { synonym in
+                        ForEach(Array(entry.synonyms.enumerated()), id: \.offset) { _, synonym in
                             Button(synonym) { change(synonym) }.buttonStyle(.borderless)
                         }
                     } else {
