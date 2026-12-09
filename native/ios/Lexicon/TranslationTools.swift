@@ -1673,7 +1673,7 @@ struct SelectedTextCompanionForm: View {
             }.buttonStyle(.borderedProminent).disabled(term.isEmpty || term.utf16.count > 512)
             Button("Translate passage on device") { vm.openChild(ChildPage(kind: .translationStudio, key: term, index: 9, sourceCode: session.source, targetCode: target.isEmpty ? nil : target)) }.buttonStyle(.bordered).disabled(term.isEmpty)
             if term.utf16.count > 512 { Text("Select a shorter word or phrase within the passage for dictionary translation.").font(.lexiconLong(15)) }
-            ForEach(["Definitions","Synonyms","Antonyms","Examples","Pronunciation"],id: \.self) { action in
+            ForEach(["Definitions","Explain","Synonyms","Antonyms","Examples","Pronunciation"],id: \.self) { action in
                 Button(action) { session.mode = action; limit = 12; status = "" }
                     .buttonStyle(.bordered).disabled(term.isEmpty || term.utf16.count > 512)
             }
@@ -1778,6 +1778,15 @@ struct SelectedTextCompanionForm: View {
                         ForEach(Array(entry.synonyms.enumerated()), id: \.offset) { _, synonym in
                             Button(synonym) { change(synonym) }.buttonStyle(.borderless)
                         }
+                    } else if session.mode == "Explain" {
+                        Text("Recorded explanation from the dictionary entry — not a generated interpretation.").font(.lexiconLong(14))
+                        if entry.definitions.isEmpty { Text("No definition recorded.") }
+                        ForEach(Array(entry.definitions.enumerated()),id:\.offset) { _, definition in Text(definition).font(.lexiconLong(16)).textSelection(.enabled) }
+                        if !entry.examples.isEmpty {
+                            Text("In use:").font(.lexiconLong(14))
+                            ForEach(Array(entry.examples.enumerated()),id:\.offset) { _, example in Text(example).font(.lexiconLong(16)).textSelection(.enabled) }
+                        }
+                        Text(entry.etymology.isEmpty ? "No origin is recorded for this entry." : entry.etymology).font(.lexiconLong(16)).textSelection(.enabled)
                     } else if session.mode == "Examples" {
                         if entry.examples.isEmpty { Text("No examples recorded for this entry.") }
                         ForEach(Array(entry.examples.enumerated()), id: \.offset) { _, example in

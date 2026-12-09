@@ -1526,7 +1526,7 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
         },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Translate a word or recorded phrase") }
         OutlinedButton(enabled = term.isNotBlank(), onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, term, 9, sourceCode = source, targetCode = target.ifBlank { null })) }, modifier = Modifier.fillMaxWidth()) { Text("Translate passage on device") }
         if (term.length > 512) ChildParagraph("Select a shorter word or phrase within the passage for dictionary translation.",ink)
-        listOf("Definitions","Synonyms","Antonyms","Examples","Pronunciation").forEach { action ->
+        listOf("Definitions","Explain","Synonyms","Antonyms","Examples","Pronunciation").forEach { action ->
             OutlinedButton(enabled = term.isNotBlank() && term.length <= 512,onClick = { mode = action; limit = 12; status = "" },
                 modifier = Modifier.fillMaxWidth()) { Text(action) }
         }
@@ -1560,6 +1560,16 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
                             else entry.antonyms.forEach { antonym ->
                                 TextButton(onClick = { change(androidx.compose.ui.text.input.TextFieldValue(antonym)) }) { Text(antonym) }
                             }
+                        }
+                        "Explain" -> {
+                            ChildParagraph("Recorded explanation from the dictionary entry — not a generated interpretation.",ink)
+                            if (entry.definitions.isEmpty()) ChildParagraph("No definition recorded.",ink)
+                            entry.definitions.forEach { SelectionContainer { ChildParagraph(it,ink) } }
+                            if (entry.examples.isNotEmpty()) {
+                                ChildParagraph("In use:",ink)
+                                entry.examples.forEach { SelectionContainer { ChildParagraph(it,ink) } }
+                            }
+                            ChildParagraph(entry.etymology.ifBlank { "No origin is recorded for this entry." },ink)
                         }
                         "Examples" -> {
                             if (entry.examples.isEmpty()) ChildParagraph("No examples recorded for this entry.",ink)
