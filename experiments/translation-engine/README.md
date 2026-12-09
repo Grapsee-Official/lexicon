@@ -205,4 +205,7 @@ The morning noun enters through the same authored paradigm path as afternoon: co
 ### Deictic objects with knowledge and UD-attested predicates
 Explicit demonstrative pronoun objects (esto/eso, isto/isso) are admitted with the knowledge predicate in addition to the existing perception and literacy frames, and with UD-attested transitive pair predicates whose directional transfers carry independent bilingual object evidence. The pronoun remains an overt argument in the quantified-object path; no antecedent is inferred and the store scope guard is unchanged. Spanish-to-Portuguese hacer remains blocked by a missing directional transfer in the pinned packs and keeps abstaining in that direction. Development cases are original grammatical combinations, not chosen from the frozen inputs.
 
+### Frequency phrases
+An occurrence quantity over the authored vez/vez(es) noun may follow a complete clause, optionally followed by a per-unit time phrase (una vez por semana, duas vezes). The occurrence noun enters as an authored nominal paradigm with independent directional rows admitted by shared synsets, and por gains an explicit per-frequency preposition sense in the authored closed class. Both constituents are typed event adjuncts realized in surface order in both languages; negation keeps abstaining because frequency scope under negation is not resolved. Development cases are original grammatical combinations, not chosen from the frozen inputs.
+
 

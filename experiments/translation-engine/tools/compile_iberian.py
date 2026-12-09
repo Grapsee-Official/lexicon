@@ -1481,8 +1481,8 @@ def main():
  def grammar(l,id,pos,p,n,g,surface):
   add(l,id,pos,p,n,g,"-",surface,"authored_closed_class")
  for l,pron,det,indef,neg,adv,cl,preps,conj in (
- ("es",[("i","1","sg","-","yo"),("you","2","sg","-","tú"),("he","3","sg","m","él"),("she","3","sg","f","ella"),("we","1","pl","-","nosotros"),("they_m","3","pl","m","ellos"),("they_f","3","pl","f","ellas"),("you_pl","3","pl","-","ustedes")],["el","la","los","las"],["un","una","unos","unas"],"no",["ayer","hoy","mañana","ahora"],["me","nos"],["de","en","a","al","del"],["porque","y"]),
- ("pt-BR",[("i","1","sg","-","eu"),("you","3","sg","-","você"),("he","3","sg","m","ele"),("she","3","sg","f","ela"),("we","1","pl","-","nós"),("they_m","3","pl","m","eles"),("they_f","3","pl","f","elas"),("you_pl","3","pl","-","vocês")],["o","a","os","as"],["um","uma","uns","umas"],"não",["ontem","hoje","amanhã","agora"],["me","nos"],["de","em","a","ao","do"],["porque","e"])):
+ ("es",[("i","1","sg","-","yo"),("you","2","sg","-","tú"),("he","3","sg","m","él"),("she","3","sg","f","ella"),("we","1","pl","-","nosotros"),("they_m","3","pl","m","ellos"),("they_f","3","pl","f","ellas"),("you_pl","3","pl","-","ustedes")],["el","la","los","las"],["un","una","unos","unas"],"no",["ayer","hoy","mañana","ahora"],["me","nos"],["de","en","a","al","del","por"],["porque","y"]),
+ ("pt-BR",[("i","1","sg","-","eu"),("you","3","sg","-","você"),("he","3","sg","m","ele"),("she","3","sg","f","ela"),("we","1","pl","-","nós"),("they_m","3","pl","m","eles"),("they_f","3","pl","f","elas"),("you_pl","3","pl","-","vocês")],["o","a","os","as"],["um","uma","uns","umas"],"não",["ontem","hoje","amanhã","agora"],["me","nos"],["de","em","a","ao","do","por"],["porque","e"])):
   for i,p,n,g,surface in pron:grammar(l,i,"pron",p,n,g,surface)
   # Authored closed-class equivalences. Grammatical negative concord:
   # RAE DPD, negación/doble negación; Ciberdúvidas 10307 and 36676.
@@ -1626,7 +1626,7 @@ def main():
   # BR written accusative forms: https://www.portugues.com.br/gramatica/pronomes-obliquos-atonos.html
   for ident,es,pt in (("acc3_m_sg","lo","o"),("acc3_f_sg","la","a"),("acc3_m_pl","los","os"),("acc3_f_pl","las","as")):
    grammar(l,ident,"clitic","-","-","-",es if l=="es" else pt)
-  for i,v in zip(("de","in","to","to_m","de_m"),preps):grammar(l,i,"prep","-","-","-",v)
+  for i,v in zip(("de","in","to","to_m","de_m","per_frequency"),preps):grammar(l,i,"prep","-","-","-",v)
   owners=("de él","de ella","de ellos","de ellas") if l=="es" else ("dele","dela","deles","delas")
   for owner,surface in zip(("possessor_he","possessor_she","possessor_they_m","possessor_they_f"),owners):
    grammar(l,owner,"prep","-","-","-",surface)

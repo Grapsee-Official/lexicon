@@ -789,6 +789,15 @@ cases=[
 ("pt-BR","es","Ela sabe isso.","Ella sabe eso."),
 ("es","pt-BR","¿Ustedes sabían eso?","Vocês sabiam isso?"),
 ("es","pt-BR","Ella hace esto.",None),
+# Frequency phrases: occurrence quantities with an optional per-unit
+# time phrase. Negated frequency scope keeps abstaining.
+("es","pt-BR","Ellos comen carne una vez por semana.","Eles comem carne uma vez por semana."),
+("pt-BR","es","Eles comem carne uma vez por semana.","Ellos comen carne una vez por semana."),
+("es","pt-BR","Ella lee el libro una vez.","Ela lê o livro uma vez."),
+("pt-BR","es","Ela lê o livro uma vez.","Ella lee el libro una vez."),
+("es","pt-BR","Ella durmió dos veces.","Ela dormiu duas vezes."),
+("pt-BR","es","Ela dormiu duas vezes.","Ella durmió dos veces."),
+("es","pt-BR","No como carne una vez por semana.",None),
 ]
 # The UD-attested hacer pair exists only in the direct pack.
 if (a.pack/"dbnary-direct-evidence.json").exists():

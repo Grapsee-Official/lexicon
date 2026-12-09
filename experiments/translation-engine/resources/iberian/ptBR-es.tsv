@@ -356,3 +356,4 @@ pt_italian	es_italian	italiano	italiano	adj	adj	-	reverse authored copular adjec
 pt_better	es_better	melhor	mejor	adj	adj	-	reverse authored copular adjective identity
 pt_afternoon	es_afternoon	tarde	tarde	noun	noun	-	reverse authored time-of-day noun; shared synsets include afternoon period
 pt_morning	es_morning	manhã	mañana	noun	noun	-	reverse authored time-of-day noun; shared synsets include morning period
+pt_occurrence	es_occurrence	vez	vez	noun	noun	-	reverse authored frequency noun; shared synsets include repeated occurrence

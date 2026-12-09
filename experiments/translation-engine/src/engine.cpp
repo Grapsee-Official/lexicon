@@ -2103,6 +2103,35 @@ struct Engine::Impl {
       auto timed=c;timed.temporal_relation="bare_duration";timed.temporal_interval=std::move(np.np);store(std::move(timed));
      }
     }
+    // Frequency phrases: an occurrence quantity, optionally followed
+    // by a per-unit time phrase. Both constituents keep their surface
+    // order as typed event adjuncts; negation keeps abstaining.
+    if(temporal_relation_support&&!question&&!complement_head&&c.temporal.empty()&&!c.negative&&!c.temporal_interval&&
+       c.temporal_relation.empty()&&!c.existential&&!c.experiencer_construction&&!c.shared_subject&&
+       (pos==Pos::VerbTransitive||pos==Pos::VerbIntransitive)){
+     static const std::set<std::string> time_units={"year","month","week","day","hour","minute","winter","summer","spring","autumn","afternoon","morning"};
+     for(auto np:nominal(l,ts,stop,end,budget,false,diagnostics)){
+      if(np.np.possessor||np.np.coordinate||concept(np.np.noun)!="occurrence")continue;
+      const auto& det=np.np.determiner;
+      if(det!="indef"&&det!="cardinal"&&det.rfind("number_",0)!=0)continue;
+      if(np.end==end){
+       auto timed=c;timed.event_adjuncts.push_back({"frequency","times",np.np});store(std::move(timed));
+       continue;
+      }
+      for(auto pr:analyze(l,ts,np.end,end,Pos::Preposition,budget)){
+       if(pr.form->sense!="per_frequency")continue;
+       for(auto unit:nominal(l,ts,pr.end,end,budget,false,diagnostics)){
+        if(unit.end!=end||unit.np.possessor||unit.np.coordinate||!time_units.count(concept(unit.np.noun)))continue;
+        const auto& udet=unit.np.determiner;
+        if(udet!="def"&&udet!="indef"&&udet!="cardinal"&&udet.rfind("number_",0)!=0)continue;
+        auto timed=c;
+        timed.event_adjuncts.push_back({"frequency","times",np.np});
+        timed.event_adjuncts.push_back({"frequency_per","per",unit.np});
+        store(std::move(timed));
+       }
+      }
+     }
+    }
    }
   };
   struct ClauseStart{std::string temporal;std::size_t next;std::optional<NounPhrase> location;std::optional<TemporalMatch> landmark{};};
@@ -3148,6 +3177,11 @@ struct Engine::Impl {
     span=realize_location(sl,tl,loc);
    }else if(a.kind=="duration"&&a.sense=="during"){
     span.push_back(one(tl,"during",Pos::Preposition,{}).surface);
+    auto np=realize_np(sl,tl,*a.nominal,false);span.insert(span.end(),np.begin(),np.end());
+   }else if(a.kind=="frequency"){
+    span=realize_np(sl,tl,*a.nominal,false);
+   }else if(a.kind=="frequency_per"){
+    span.push_back(one(tl,"per_frequency",Pos::Preposition,{}).surface);
     auto np=realize_np(sl,tl,*a.nominal,false);span.insert(span.end(),np.begin(),np.end());
    }else if(a.kind=="time"&&(a.sense=="before"||a.sense=="after")){
     span.push_back(one(tl,a.sense+"_marker",Pos::Preposition,{}).surface);
