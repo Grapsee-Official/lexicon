@@ -124,6 +124,8 @@ struct ProfileView: View {
             Text("A local profile, not an online account. Nothing leaves this device.")
                 .font(.lexiconBody(12))
                 .foregroundStyle(lexiconPalette(scheme).primary)
+            Button("Appearance & themes") { vm.openSettingsPage(1) }
+                .buttonStyle(.bordered)
             WelcomeForm(mode: 5)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

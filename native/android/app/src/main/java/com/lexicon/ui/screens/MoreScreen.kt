@@ -215,6 +215,7 @@ fun ProfileScreen(viewModel: LexiconViewModel, ink: Color, accent: Color, card: 
             color = ink, fontSize = 12.sp,
         )
         Text("A local profile, not an online account. Nothing leaves this device.", color = accent, fontSize = 12.sp)
+        TextButton(onClick = { viewModel.openSettingsPage(1) }) { Text("Appearance & themes") }
         WelcomeForm(viewModel, 5, ink, accent, card, rule)
     }
 }
