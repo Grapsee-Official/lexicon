@@ -5451,7 +5451,7 @@ def main():
     # morphologically distinct from the present indicative by
     # paradigm. Certification therefore requires an attested
     # second-person imperative distinct from the present surface.
-    clean=bool(imperative.get("2")) and (l,surface) not in imp_rows and not any(surface in options for options in imperative.values())
+   clean=bool(imperative.get("2")) and (l,surface) not in imp_rows and not any(surface in options for options in imperative.values())
    contrasts.append({"language":l,"lemma":lemma,"indicative":surface,"source_clean":clean,
                      "imperatives":{k:sorted(v) for k,v in sorted(imperative.items())}})
   if len(contrasts)==2 and contrasts[0]["source_clean"]:
