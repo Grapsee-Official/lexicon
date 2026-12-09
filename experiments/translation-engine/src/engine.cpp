@@ -186,6 +186,7 @@ std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"d
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
  if(c.imperative)j+=",\"imperative\":true";
+ if(!c.postverbal_manner.empty())j+=",\"postverbal_manner\":"+quote(c.postverbal_manner);
  if(c.recipient)j+=",\"recipient\":"+np_json(*c.recipient);
  if(c.clitic_antecedent)j+=",\"clitic_antecedent\":"+np_json(*c.clitic_antecedent);
  if(!c.additional_adjectives.empty()){
@@ -287,7 +288,7 @@ bool adjunct_frame(const std::string& id,const std::string& predicate,Pos p){
   static const std::set<std::string> events={"arrive","leave","return","travel","sleep","work","start","finish","start_obj","finish_obj","wake","read","write","buy","eat","drink","read_activity","write_activity","eat_activity","study","study_obj"};
   return events.count(verb)&&(p==Pos::VerbTransitive||p==Pos::VerbIntransitive);
  }
- static const std::set<std::string> actions={"read","write","read_activity","write_activity","eat","eat_activity","drink","walk","run","swim","sing","sing_obj","dance","work","study","study_obj","speak","cook","prepare","wash","clean","paint","repair","build","translate","explain","repeat"};
+ static const std::set<std::string> actions={"read","write","read_activity","write_activity","eat","eat_activity","drink","walk","run","swim","sing","sing_obj","dance","work","study","study_obj","speak","speak_language","cook","prepare","wash","clean","paint","repair","build","translate","explain","repeat"};
  return manner(id)&&actions.count(verb)&&(p==Pos::VerbTransitive||p==Pos::VerbIntransitive);
 }
 struct Transfer {std::string target;Pos source_pos,target_pos;std::set<std::string> objects;std::string source_prep,target_prep;};
@@ -2661,36 +2662,43 @@ struct Engine::Impl {
         continue;
        }
        // Resolve the lexical frame before admitting its selected preposition.
-       std::vector<std::pair<std::string,std::size_t>> objects{{"",v.end}};
+       std::vector<std::tuple<std::string,std::string,std::size_t>> objects{{"", "",v.end}};
        if(p==Pos::VerbPrepositional){
         objects.clear();
         for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget)){
          auto k=pr.form->sense;
-         if(k==m->source_prep||k.rfind(m->source_prep+"_",0)==0)objects.emplace_back(k,pr.end);
+         if(k==m->source_prep||k.rfind(m->source_prep+"_",0)==0)objects.emplace_back(k,"",pr.end);
         }
        }
        if(extended&&l==Language::Spanish&&p==Pos::VerbTransitive)
         for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget))
-         if(pr.form->sense=="to"||pr.form->sense=="to_m")objects.emplace_back(pr.form->sense,pr.end);
+         if(pr.form->sense=="to"||pr.form->sense=="to_m")objects.emplace_back(pr.form->sense,"",pr.end);
+       // A manner adverb may intervene between the finite verb and its
+       // object. Admission reuses the closed manner inventory and the
+       // same predicate frame gate as trailing manner adjuncts.
+       if(p==Pos::VerbTransitive)
+        for(auto adv:analyze(l,ts,v.end,end,Pos::Adverb,budget))
+         if(manner(adv.form->sense)&&adjunct_frame(adv.form->sense,c.predicate,p))
+          objects.emplace_back("",""+adv.form->sense,adv.end);
        for(auto& obj:objects){
-        bool marked=obj.first=="to"||obj.first=="to_m";
+        bool marked=std::get<0>(obj)=="to"||std::get<0>(obj)=="to_m";
         if(indefinite_pronoun_support&&p==Pos::VerbTransitive&&!object_gap&&c.modality.empty()&&c.clitic.empty()){
          static const std::set<std::string> human_frames={"see","hear","find","search","visit","call","assist","love","hate"};
          static const std::set<std::string> thing_frames={"see","hear","find","read","write","buy","eat","drink","sell","prepare","carry","learn"};
-         for(auto q:analyze(l,ts,obj.second,end,Pos::Pronoun,budget)){
+         for(auto q:analyze(l,ts,std::get<2>(obj),end,Pos::Pronoun,budget)){
           const auto id=q.form->sense;
           if(!indefinite_pronoun(id)&&!(demonstrative_composition_support&&deictic_pronoun(id)))continue;
           bool human=person_pronoun(id);
           if(human?!human_frames.count(concept(c.predicate)):!thing_frames.count(concept(c.predicate)))continue;
-          if(l==Language::Spanish?(human?obj.first!="to":!obj.first.empty()):!obj.first.empty())continue;
+          if(l==Language::Spanish?(human?std::get<0>(obj)!="to":!std::get<0>(obj).empty()):!std::get<0>(obj).empty())continue;
           auto quantified=c;quantified.has_object=true;quantified.personal_object=human;
-          quantified.object=NounPhrase{id,"","",q.form->features};
+          quantified.object=NounPhrase{id,"","",q.form->features};quantified.postverbal_manner=std::get<1>(obj);
           add(quantified,p,q.end);
          }
         }
-        auto contraction=obj.first.find('_')!=std::string::npos;
-        auto candidates=contraction?contracted_nominal(l,ts,obj.second,end,budget,obj.first):
-          nominal(l,ts,obj.second,end,budget,true,diagnostics);
+        auto contraction=std::get<0>(obj).find('_')!=std::string::npos;
+        auto candidates=contraction?contracted_nominal(l,ts,std::get<2>(obj),end,budget,std::get<0>(obj)):
+          nominal(l,ts,std::get<2>(obj),end,budget,true,diagnostics);
         if(!contraction&&p==Pos::VerbPrepositional){
          candidates.erase(std::remove_if(candidates.begin(),candidates.end(),[&](const auto& np){
           if(l==Language::BrazilianPortuguese&&demonstrative_composition_support&&requires_demonstrative_fusion(m->source_prep,np.np.determiner))return true;
@@ -2700,8 +2708,8 @@ struct Engine::Impl {
              np.np.source_features.number==Number::Singular;
          }),candidates.end());
         }
-        if(p==Pos::VerbTransitive&&obj.first.empty()){
-         auto coordinated=coordinated_nominal(l,ts,obj.second,end,budget,diagnostics);
+        if(p==Pos::VerbTransitive&&std::get<0>(obj).empty()){
+         auto coordinated=coordinated_nominal(l,ts,std::get<2>(obj),end,budget,diagnostics);
          candidates.insert(candidates.end(),coordinated.begin(),coordinated.end());
         }
         if(candidates.empty())reject("missing_object_phrase");
@@ -2716,12 +2724,12 @@ struct Engine::Impl {
          if(np.np.coordinate&&(!allows_object(l,c.predicate,*m,np.np.coordinate->noun)||human_object(l,np.np.noun)||human_object(l,np.np.coordinate->noun)||p!=Pos::VerbTransitive||marked)){reject("coordinated_object_argument_constraint");continue;}
          bool human=p==Pos::VerbTransitive&&personal_a(l,c.predicate,np.np.noun);
          if(l==Language::Spanish&&human!=marked){reject("personal_a_constraint");continue;}
-         if(marked&&obj.first=="to"&&np.np.determiner=="def"&&np.np.source_features.gender==Gender::Masculine&&np.np.source_features.number==Number::Singular){reject("personal_a_contraction");continue;}
+         if(marked&&std::get<0>(obj)=="to"&&np.np.determiner=="def"&&np.np.source_features.gender==Gender::Masculine&&np.np.source_features.number==Number::Singular){reject("personal_a_contraction");continue;}
          // Specificity is not known for a bare or indefinite Brazilian
          // human object. Do not invent Spanish personal-a marking.
          if(human&&l==Language::BrazilianPortuguese&&(np.np.determiner.empty()||np.np.determiner=="indef")){reject("human_specificity_unresolved");continue;}
          observe("licensed_direct_object");
-         c.personal_object=human;c.has_object=true;c.object=np.np;add(c,p,np.end);
+         c.personal_object=human;c.has_object=true;c.object=np.np;c.postverbal_manner=std::get<1>(obj);add(c,p,np.end);
          if(!marked&&p==Pos::VerbTransitive&&!c.implicit_subject&&!c.object.coordinate&&
             !human_object(l,c.object.noun)&&recipient_frames.count({l,c.predicate})){
           for(auto prep:analyze(l,ts,np.end,end,Pos::Preposition,budget)){
@@ -3019,6 +3027,10 @@ struct Engine::Impl {
    words.push_back(c.infinitival_clitic&&tl==Language::Spanish?main.surface+clitic:main.surface);
   }else words.push_back(one(tl,vm.target,vm.target_pos,vf).surface);
   words.insert(words.end(),postposed.begin(),postposed.end());
+  if(!c.postverbal_manner.empty()){
+   if(!manner(c.postverbal_manner))abstain("postverbal_manner_integrity");
+   words.push_back(one(tl,c.postverbal_manner,Pos::Adverb,{}).surface);
+  }
   if(c.has_object){
    auto np=realize_np(sl,tl,c.object,vm.target_pos==Pos::VerbPrepositional,nullptr,false,c.personal_object,"",false,vm.target_prep);
    words.insert(words.end(),np.begin(),np.end());

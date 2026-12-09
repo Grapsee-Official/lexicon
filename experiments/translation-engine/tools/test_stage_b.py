@@ -706,6 +706,19 @@ cases=[
 ("es","pt-BR","No leas tú el libro.",None),
 ("es","pt-BR","No lo compres.",None),
 ("pt-BR","es","Não leias o livro.",None),
+# Post-verbal manner adverbs between a finite transitive verb and its
+# object. Admission reuses the closed manner inventory and predicate
+# frame gate; frequency and degree adverbs in this position abstain.
+("es","pt-BR","Ella lee bien el libro.","Ela lê bem o livro."),
+("pt-BR","es","Ela lê bem o livro.","Ella lee bien el libro."),
+("es","pt-BR","Yo leo bien el libro.","Eu leio bem o livro."),
+("pt-BR","es","Eu leio bem o livro.","Yo leo bien el libro."),
+("es","pt-BR","Ella lee rápidamente el libro.","Ela lê rapidamente o livro."),
+("pt-BR","es","Ela lê rapidamente o livro.","Ella lee rápidamente el libro."),
+("es","pt-BR","Hablas bien inglés.","Você fala bem inglês."),
+("pt-BR","es","Você fala bem inglês.","Tú hablas bien inglés."),
+("es","pt-BR","Ella lee siempre el libro.",None),
+("es","pt-BR","Ella lee muy el libro.",None),
 ]
 cases.extend([
  ("es","pt-BR","Ella habla del proyecto.","Ela fala sobre o projeto."),
