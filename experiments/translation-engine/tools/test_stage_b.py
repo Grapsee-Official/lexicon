@@ -903,6 +903,15 @@ cases=[
 ("pt-BR","es","Estou procurando trabalho.","Yo estoy buscando trabajo."),
 ("es","pt-BR","Ella busca trabajo.","Ela procura trabalho."),
 ("es","pt-BR","Pescado es bueno.",None),
+# Speech/knowledge deictic and indefinite objects, remember frames,
+# and the intransitive calling activity sense.
+("es","pt-BR","No repitas eso.","Não repita isso."),
+("pt-BR","es","Não repita isso.","No repitas eso."),
+("es","pt-BR","Conozco a alguien.","Conheço alguém."),
+("pt-BR","es","Conheço alguém.","Conozco a alguien."),
+("es","pt-BR","Recuerdo bien mi infancia.","Lembro bem a minha infância."),
+("es","pt-BR","¿Llamaste?","Você chamou?"),
+("pt-BR","es","Você chamou?","¿Llamaste?"),
 # Medial frequency and additive operators under progressive aspect.
 ("es","pt-BR","Yo también estoy buscando trabajo.","Eu também estou procurando trabalho."),
 ("pt-BR","es","Eu também estou procurando trabalho.","Yo también estoy buscando trabajo."),

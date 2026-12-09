@@ -135,7 +135,7 @@ pt_garden	es_garden	jardim	jardín	noun	noun	-	physical place; lexical evidence 
 pt_like	es_like	gostar	gustar	vp	vt	book,music,film,coffee,tea,bread,food,fruit,city,house,car,flower,language,story,word,song	first-person subject and de-complement; reverse experiencer reordering
 pt_want	es_want	querer	querer	vt	vt	water,coffee,tea,food,bread,book,help,money,car,house,phone	desire for concrete item; reverse directional candidate
 pt_forget	es_forget	esquecer	olvidar	vt	vt	book,key,phone,document,bag,letter,word,name,address	forget item or information; reverse directional candidate
-pt_remember	es_remember	recordar	recordar	vt	vt	name,address,word,story,question,answer,lesson	remember information; reverse directional candidate
+pt_remember	es_remember	recordar	recordar	vt	vt	name,address,word,story,question,answer,lesson,childhood	remember information; reverse directional candidate
 pt_visit	es_visit	visitar	visitar	vt	vt	city,country,school,hospital,park,university,restaurant,hotel,library,garden,friend,person,mother,father	visit place or person; reverse directional candidate
 pt_choose	es_choose	escolher	elegir	vt	vt	book,car,house,shirt,phone,flower,chair,table,plan,word,language,food	select item; reverse directional candidate
 pt_cut	es_cut	cortar	cortar	vt	vt	bread,meat,fruit,apple,cheese,paper,hair	cut material; reverse directional candidate
@@ -366,6 +366,8 @@ pt_lake	es_lake	lago	lago	noun	noun	-	reverse authored common noun; shared synse
 pt_cup	es_cup	xícara	taza	noun	noun	-	reverse authored common noun; shared synset for the cup
 pt_bowl	es_bowl	tigela	tazón	noun	noun	-	reverse authored common noun; shared synset for the bowl
 pt_fish	es_fish	peixe	pescado	noun	noun	-	reverse authored common noun; shared synset for the fish
+pt_childhood	es_childhood	infância	infancia	noun	noun	-	reverse authored common noun; shared synset for the childhood period
+pt_call_activity	es_call_activity	chamar	llamar	vi	vi	-	reverse authored intransitive calling activity
 pt_do	es_do	fazer	hacer	vt	vt	music,wnobjctx_171c66c068a2954de8b3,wnobjctx_1dc856bb4381ff2c1d07,wnobjctx_7533071fa396f15c764e,wnobjctx_c678f18b5e4a7a3a566f,wnobjctx_fd99ca25e21742807b80,wnp_00d0fa76892be407e8f9	reverse authored directional transfer from UD-attested joint pairs
 pt_lovely	es_lovely	belo	bello	adj	adj	-	reverse authored copular adjective identity
 pt_available	es_available	disponível	disponible	adj	adj	-	reverse authored copular adjective both

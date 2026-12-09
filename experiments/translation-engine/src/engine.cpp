@@ -298,7 +298,7 @@ bool adjunct_frame(const std::string& id,const std::string& predicate,Pos p){
   static const std::set<std::string> events={"arrive","leave","return","travel","sleep","work","start","finish","start_obj","finish_obj","wake","read","write","buy","eat","drink","read_activity","write_activity","eat_activity","study","study_obj"};
   return events.count(verb)&&(p==Pos::VerbTransitive||p==Pos::VerbIntransitive);
  }
- static const std::set<std::string> actions={"read","write","read_activity","write_activity","eat","eat_activity","drink","walk","run","swim","sing","sing_obj","dance","work","study","study_obj","speak","speak_language","cook","cook_activity","prepare","wash","clean","paint","repair","build","translate","explain","repeat"};
+ static const std::set<std::string> actions={"read","write","remember","read_activity","write_activity","eat","eat_activity","drink","walk","run","swim","sing","sing_obj","dance","work","study","study_obj","speak","speak_language","cook","cook_activity","prepare","wash","clean","paint","repair","build","translate","explain","repeat"};
  return manner(id)&&actions.count(verb)&&(p==Pos::VerbTransitive||p==Pos::VerbIntransitive);
 }
 struct Transfer {std::string target;Pos source_pos,target_pos;std::set<std::string> objects;std::string source_prep,target_prep;};
@@ -1920,7 +1920,7 @@ struct Engine::Impl {
      }
     }
     if(x.has_object&&deictic_pronoun(x.object.noun)){
-     static const std::set<std::string> predicates={"see","hear","find","read","write","learn","know_answer","do"};
+     static const std::set<std::string> predicates={"see","hear","find","read","write","learn","know_answer","do","repeat","know_person"};
      // UD-attested transitive pair senses carry their own bilingual
      // object evidence; an explicit deictic pronoun object is not an
      // inferred argument, so the same admission applies to them.
@@ -2805,8 +2805,8 @@ struct Engine::Impl {
        for(auto& obj:objects){
         bool marked=std::get<0>(obj)=="to"||std::get<0>(obj)=="to_m";
         if(indefinite_pronoun_support&&p==Pos::VerbTransitive&&!object_gap&&(c.modality.empty()||c.modality=="progressive")&&c.clitic.empty()){
-         static const std::set<std::string> human_frames={"see","hear","find","search","visit","call","assist","love","hate"};
-         static const std::set<std::string> thing_frames={"see","hear","find","read","write","buy","eat","drink","sell","prepare","carry","learn","know_answer","do"};
+         static const std::set<std::string> human_frames={"see","hear","find","search","visit","call","assist","love","hate","know_person"};
+         static const std::set<std::string> thing_frames={"see","hear","find","read","write","buy","eat","drink","sell","prepare","carry","learn","know_answer","do","repeat","know_person"};
          for(auto q:analyze(l,ts,std::get<2>(obj),end,Pos::Pronoun,budget)){
           const auto id=q.form->sense;
           if(!indefinite_pronoun(id)&&!(demonstrative_composition_support&&deictic_pronoun(id)))continue;
