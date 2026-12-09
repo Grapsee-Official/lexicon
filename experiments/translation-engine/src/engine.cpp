@@ -2682,13 +2682,14 @@ struct Engine::Impl {
          if(extended&&concept(c.predicate)=="be_identity"&&(c.modality.empty()||perfect_copula||
             c.modality=="desire"||c.modality=="ability"||c.modality=="prospective"||
             c.modality=="obligation"||c.modality=="know_how"))
-          bool adj_route=false;
+          { bool adj_route=false;
           for(auto a:analyze(l,ts,v.end,end,Pos::Adjective,budget))if(copular.find({l,a.form->sense})!=copular.end()&&mapping(l,a.form->sense))adj_route=true;
           if(!adj_route)for(auto bp:nominal(l,ts,v.end,end,budget,true,diagnostics,true,true)){
            if(!bp.np.determiner.empty()||bp.np.possessor||bp.np.coordinate)continue;
            if(!agrees(bp.np.source_features.gender,sf.gender))continue;
            if(bp.np.source_features.number!=sf.number){reject("nominal_predicate_number");continue;}
            Clause bx=c;bx.has_nominal_complement=true;bx.nominal_complement=bp.np;add(bx,p,bp.end);
+           }
           }
          std::vector<std::pair<std::string,std::size_t>> degree_starts{{"",v.end}};
         for(auto d:analyze(l,ts,v.end,end,Pos::Adverb,budget))if(degree(d.form->sense))degree_starts.emplace_back(d.form->sense,d.end);
