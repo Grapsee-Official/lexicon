@@ -2129,6 +2129,17 @@ struct Engine::Impl {
         timed.event_adjuncts.push_back({"frequency_per","per",unit.np});
         store(std::move(timed));
        }
+       // Bare singular time units are idiomatic after per_frequency
+       // (por semana, por dia) but nominal() rejects bare count nouns
+       // generally. Admit the bare form only in this typed slot.
+       for(auto nn:analyze(l,ts,pr.end,end,Pos::Noun,budget)){
+        if(nn.end!=end||nn.form->features.number!=Number::Singular||!time_units.count(concept(nn.form->sense)))continue;
+        if(!mapping(l,nn.form->sense))continue;
+        auto timed=c;
+        timed.event_adjuncts.push_back({"frequency","times",np.np});
+        timed.event_adjuncts.push_back({"frequency_per","per",NounPhrase{nn.form->sense,"","",nn.form->features}});
+        store(std::move(timed));
+       }
       }
      }
     }
