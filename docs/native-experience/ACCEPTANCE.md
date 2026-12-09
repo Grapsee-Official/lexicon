@@ -19,7 +19,7 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 | 11 | Functional/accessibility/nav tests | ✅ partial | Android `testDebugUnitTest assembleDebug` ✅ locally (after fixing Sidebar imports). iOS: no local compiler — CI simulator compile is the gate. Nav-logic harness stub updated for `menuOpen`. No existing tests referenced MORE (verified by audit). |
 | 12 | Performance/resource comparison | ⏳ | No new raster assets added (vector icon only); installed-size delta = 1 XML vector + 1 SVG. Startup/scroll/memory re-benchmark deferred to CI visual QA environment. |
 | 13 | Remaining limitations | ✅ documented | Cloud sync deferred; iOS extensions experimental-only (`experiments/phase1/ios`); Android IME absent; sentence translation awaits Stage B; Private Focus Mode not implemented (Quiet Artwork ≠ Focus Mode); landscape Explore hero + section paintings missing (briefs in registry); web bottom-nav untouched (native-only assignment) |
-| 14 | Modified-file inventory | ✅ | See commit on this branch (`git diff main...HEAD --stat`); 23 files + 5 new files |
+| 14 | Modified-file inventory | ✅ | See `git diff origin/main..HEAD --stat` on this branch (34 files at `fa7ba61d`, incl. 6 new files) |
 | 15 | Final acceptance matrix | ✅ this file | — |
 
 ## Resulting counts (actual, not targets)
