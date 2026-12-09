@@ -88,6 +88,15 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   48395994022/48401795445 — a coin-flip simulator foreground race, with
   SpringBoard tiles (`profile` tile = Home Screen) in two partial galleries
   and no crash lines in any failure log.
+- Run `48407663290` (commit `cddaccd4`): C++ ✅, Android ✅, iOS compile ✅;
+  iOS capture ❌ at `dark/profile` after 5 launches (hardened harness).
+  Tally across seven feature runs: `dark/profile` passed 3×, failed 4×;
+  `dark/translation_studio` failed all 4 attempts (never reached in
+  profile-fail runs). No full 50/50 iOS pass has ever been recorded,
+  including on unmodified `main`. Recommended harness fix (next CI task):
+  switch iOS capture from launch-per-screen to the in-app snapshot-sync
+  path (`-lexiconSnapshotSyncDir`, already in `ContentView`), which keeps
+  the app foregrounded and avoids 50 cold relaunches.
 - Final-HEAD verification run `48372257360` (commit `bbba9e17`, all functional
   increments): C++ ✅, Android ✅ 50/50, iOS compile ✅; iOS capture ❌ at
   `dark/profile` blank-white (all 3 launches) — the rotating simulator paint-race
