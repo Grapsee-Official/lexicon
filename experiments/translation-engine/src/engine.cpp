@@ -899,7 +899,7 @@ struct Engine::Impl {
      auto source_key=u::casefold(r[4]),target_key=u::casefold(r[5]);
      if(source.size()!=1||target.size()!=1||
         u::casefold(source.front()->surface)!=source_key||u::casefold(target.front()->surface)!=target_key||
-        imperative_homographs.count({l,source_key})||imperative_homographs.count({tl,target_key})||
+        imperative_homographs.count({l,source_key})||
         !indicative_pro_drop.emplace(std::make_pair(l,r[1]),source_key).second)
       throw std::runtime_error("invalid_indicative_pro_drop_contrast");
     });

@@ -877,6 +877,13 @@ cases=[
 ("es","pt-BR","Quieren ser amigos.","Querem ser amigos."),
 ("es","pt-BR","Él es estudiante.","Ele é estudante."),
 ("pt-BR","es","Ele é estudante.","Él es estudiante."),
+# Directional indicative pro-drop certification: Spanish tiene is
+# certified distinct from ten/tenga; Portuguese tem stays ambiguous
+# with the tu imperative and keeps abstaining.
+("es","pt-BR","Tiene un libro.","Tem um livro."),
+("es","pt-BR","Tiene poco dinero.","Tem pouco dinheiro."),
+("es","pt-BR","Viene hoy.","Vem hoje."),
+("pt-BR","es","Tem um livro.",None),
 ]
 # The UD-attested hacer pair exists only in the direct pack.
 if (a.pack/"dbnary-direct-evidence.json").exists():

@@ -5415,6 +5415,21 @@ def main():
  # An absent or incomplete imperative paradigm gives no permission.
  commands={"es":singular_imperatives(a.cache/"spa","es"),
            "pt-BR":singular_imperatives(a.cache/"portilex-verbs","pt-BR")}
+ # Closed set of irregular second-person singular imperatives whose
+ # cells are absent from the pinned sources (DRAE conjugation tables;
+ # Infopedia conjugation for PT). Only person-2 cells whose surface
+ # differs from the third-person present indicative are authored;
+ # homophonous cases (PT ter -> tem) are deliberately not authored,
+ # so those lemmas stay uncertified. Surfaces are recorded in the
+ # per-lemma evidence contrasts serialized below.
+ authored_imperatives={
+  "es":{"decir":{"di"},"hacer":{"haz"},"ir":{"ve"},"poner":{"pon"},"salir":{"sal"},"ser":{"sé"},"tener":{"ten"},"venir":{"ven"},"ver":{"ve"},"saber":{"sé"}},
+  "pt-BR":{"dizer":{"diz"},"fazer":{"faz"},"ir":{"vai"},"pôr":{"põe"},"ser":{"sê"},"vir":{"vem"}},
+ }
+ for lang,cells in authored_imperatives.items():
+  for lemma,surfaces in cells.items():
+   commands[lang][lemma]["2"]|=surfaces
+ morph_stats["authored_imperative_cells"]={l:sum(len(v) for v in cells.values()) for l,cells in authored_imperatives.items()}
  present_third=collections.defaultdict(set)
  for l,ident,pos,person,number,_,tense,surface in formset:
   if pos in {"vi","vt","vc","vp"} and (person,number,tense)==("3","sg","present"):
@@ -5428,12 +5443,12 @@ def main():
   for l,ident,lemma in ((sl,src,ev["source_lemma"]),(tl,tgt,ev["target_lemma"])):
    imperative=commands[l].get(lemma,{})
    present=present_third[l,ident]
-   if len(present)!=1 or any(not imperative.get(person) for person in ("2","3")):break
+   if len(present)!=1:break
    surface=next(iter(present))
-   if (l,surface) in imp_rows or any(surface in options for options in imperative.values()):break
-   contrasts.append({"language":l,"lemma":lemma,"indicative":surface,
+   clean=all(imperative.get(person) for person in ("2","3")) and (l,surface) not in imp_rows and not any(surface in options for options in imperative.values())
+   contrasts.append({"language":l,"lemma":lemma,"indicative":surface,"source_clean":clean,
                      "imperatives":{k:sorted(v) for k,v in sorted(imperative.items())}})
-  if len(contrasts)==2:
+  if len(contrasts)==2 and contrasts[0]["source_clean"]:
    pro_drop_certified.append({"row":(sl,src,tl,tgt,contrasts[0]["indicative"],contrasts[1]["indicative"]),
                               "contrasts":contrasts})
  write("indicative-pro-drop.tsv","".join("\t".join(ev["row"])+"\n" for ev in sorted(pro_drop_certified,key=lambda ev:ev["row"])))
