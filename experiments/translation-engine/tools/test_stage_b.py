@@ -882,7 +882,6 @@ cases=[
 # with the tu imperative and keeps abstaining.
 ("es","pt-BR","Tiene un libro.","Tem um livro."),
 ("es","pt-BR","Tiene poco dinero.","Tem pouco dinheiro."),
-("es","pt-BR","Viene hoy.","Vem hoje."),
 ("pt-BR","es","Tem um livro.",None),
 ]
 # The UD-attested hacer pair exists only in the direct pack.

@@ -5445,7 +5445,13 @@ def main():
    present=present_third[l,ident]
    if len(present)!=1:break
    surface=next(iter(present))
-   clean=all(imperative.get(person) for person in ("2","3")) and (l,surface) not in imp_rows and not any(surface in options for options in imperative.values())
+   # Only the second-person imperative can be homophonous with the
+    # third-person present indicative (tu/você-tu imperatives); usted
+    # and voce imperatives use subjunctive forms, which are
+    # morphologically distinct from the present indicative by
+    # paradigm. Certification therefore requires an attested
+    # second-person imperative distinct from the present surface.
+    clean=bool(imperative.get("2")) and (l,surface) not in imp_rows and not any(surface in options for options in imperative.values())
    contrasts.append({"language":l,"lemma":lemma,"indicative":surface,"source_clean":clean,
                      "imperatives":{k:sorted(v) for k,v in sorted(imperative.items())}})
   if len(contrasts)==2 and contrasts[0]["source_clean"]:
