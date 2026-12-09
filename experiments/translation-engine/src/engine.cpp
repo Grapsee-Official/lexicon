@@ -2395,7 +2395,7 @@ struct Engine::Impl {
          // subject only when negation or a question supplies the mood
          // evidence that distinguishes them from imperative homographs.
          bool cessative_recent_ok=(v.modality=="cessative"||v.modality=="recent")&&(n.first||question);
-         if((!v.modality.empty()&&!cessative_recent_ok)||(vf.tense==Tense::SubjunctivePresent&&!imperative)){reject("implicit_subject_modal_scope");continue;}
+         if((!v.modality.empty()&&!cessative_recent_ok&&sf.number!=Number::Plural)||(vf.tense==Tense::SubjunctivePresent&&!imperative)){reject("implicit_subject_modal_scope");continue;}
          // A question, explicit negation, or attested imperative contrast supplies mood evidence.
          if(vf.tense==Tense::Present&&sf.number==Number::Singular&&!question&&!n.first){
           auto contrast=indicative_pro_drop.find({l,v.form->sense});
@@ -2682,8 +2682,11 @@ struct Engine::Impl {
          if(extended&&concept(c.predicate)=="be_identity"&&(c.modality.empty()||perfect_copula||
             c.modality=="desire"||c.modality=="ability"||c.modality=="prospective"||
             c.modality=="obligation"||c.modality=="know_how"))
-          for(auto bp:nominal(l,ts,v.end,end,budget,true,diagnostics,true,true)){
+          bool adj_route=false;
+          for(auto a:analyze(l,ts,v.end,end,Pos::Adjective,budget))if(copular.find({l,a.form->sense})!=copular.end()&&mapping(l,a.form->sense))adj_route=true;
+          if(!adj_route)for(auto bp:nominal(l,ts,v.end,end,budget,true,diagnostics,true,true)){
            if(!bp.np.determiner.empty()||bp.np.possessor||bp.np.coordinate)continue;
+           if(!agrees(bp.np.source_features.gender,sf.gender))continue;
            if(bp.np.source_features.number!=sf.number){reject("nominal_predicate_number");continue;}
            Clause bx=c;bx.has_nominal_complement=true;bx.nominal_complement=bp.np;add(bx,p,bp.end);
           }
