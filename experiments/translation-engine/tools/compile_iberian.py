@@ -1521,7 +1521,7 @@ def main():
   for ident,surfaces in quantifiers:
    for g,surface in zip(("m","f"),surfaces):grammar(l,ident,"det","-","pl",g,surface)
   for g in ("m","f"):grammar(l,"each","det","-","sg",g,"cada")
-   for g,surface in (("m","poco"),("f","poca")) if l=="es" else (("m","pouco"),("f","pouca")):grammar(l,"little_amount","det","-","sg",g,surface)
+  for g,surface in (("m","poco"),("f","poca")) if l=="es" else (("m","pouco"),("f","pouca")):grammar(l,"little_amount","det","-","sg",g,surface)
   # Universal definite plural, distributive singular and negative
   # indefinite are distinct quantifier operators, not synonyms.
   universal=(("all_def","pl","m","todos los"),("all_def","pl","f","todas las"),("every","sg","m","todo"),("every","sg","f","toda"),("negative_indef","sg","m","ningún"),("negative_indef","sg","f","ninguna")) if l=="es" else (("all_def","pl","m","todos os"),("all_def","pl","f","todas as"),("every","sg","m","todo"),("every","sg","f","toda"),("negative_indef","sg","m","nenhum"),("negative_indef","sg","f","nenhuma"))
