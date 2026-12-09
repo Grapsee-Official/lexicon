@@ -40,6 +40,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   captures verified visually 25/25 (Explore, Profile, Sidebar, dock-free
   Selected Text all render); Android light contact sheet verified visually.
   Gate not lowered; re-dispatched as run `48321894661` (commit `32a63c8c`).
+- Run `48323778438` (commit `cce02855`): C++ ✅, Android ✅ (50/50 captures incl.
+  explore/profile/sidebar in both themes; dark contact sheet visually verified),
+  iOS compile ✅, iOS captures in progress at time of writing.
 - Runs `48321894661`/`48323484098` were superseded/cancelled by workflow concurrency
   when newer dispatches were queued (dispatch only one visual-QA run at a time).
   Run `48323778438` covers `cce02855`. Commits after `640f4fcf` (companion
