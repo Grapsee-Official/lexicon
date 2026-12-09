@@ -1576,6 +1576,7 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
                             entry.examples.forEach { example ->
                                 SelectionContainer { ChildParagraph(example,ink) }
                                 TextButton(onClick = { vm.pronounce(example, entry.language) }) { Text("Hear this example") }
+                                TextButton(onClick = { clipboard.setText(AnnotatedString(example)); status = "Example copied." }) { Text("Copy this example") }
                             }
                         }
                         "Pronunciation" -> {

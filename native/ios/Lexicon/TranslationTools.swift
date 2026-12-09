@@ -1792,6 +1792,7 @@ struct SelectedTextCompanionForm: View {
                         ForEach(Array(entry.examples.enumerated()), id: \.offset) { _, example in
                             Text(example).font(.lexiconLong(16)).textSelection(.enabled)
                             Button("Hear this example") { vm.pronounce(example, language: entry.language) }
+                            Button("Copy this example") { UIPasteboard.general.string = example; status = "Example copied." }
                         }
                     } else {
                         Text(entry.phonetic.isEmpty ? "Phonetic notation not recorded." : entry.phonetic).font(.lexiconLong(16))
