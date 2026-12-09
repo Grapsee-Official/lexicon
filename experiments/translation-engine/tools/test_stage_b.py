@@ -788,9 +788,11 @@ cases=[
 ("es","pt-BR","Ella sabe esto.","Ela sabe isto."),
 ("pt-BR","es","Ela sabe isso.","Ella sabe eso."),
 ("es","pt-BR","¿Ustedes sabían eso?","Vocês sabiam isso?"),
-("pt-BR","es","Ela faz isso.","Ella hace eso."),
 ("es","pt-BR","Ella hace esto.",None),
 ]
+# The UD-attested hacer pair exists only in the direct pack.
+if (a.pack/"dbnary-direct-evidence.json").exists():
+ cases.append(("pt-BR","es","Ela faz isso.","Ella hace eso."))
 cases.extend([
  ("es","pt-BR","Ella habla del proyecto.","Ela fala sobre o projeto."),
  ("pt-BR","es","Ela fala sobre o projeto.","Ella habla del proyecto."),
