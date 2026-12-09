@@ -1701,6 +1701,8 @@ struct SelectedTextCompanionForm: View {
                 .buttonStyle(.bordered).disabled(term.isEmpty)
             Button("Hear the selection") { vm.pronounce(term, language: sourceName ?? "English") }
                 .buttonStyle(.bordered).disabled(term.isEmpty || term.count > 512)
+            ShareLink(item: term) { Label("Share selection", systemImage: "square.and.arrow.up") }
+                .buttonStyle(.bordered).disabled(term.isEmpty)
             Text("To use a result in another app, copy it and switch back — Lexora cannot replace text inside another iOS app.")
                 .font(.lexiconLong(13))
             if !status.isEmpty { Text(status).font(.lexiconBody(13)) }

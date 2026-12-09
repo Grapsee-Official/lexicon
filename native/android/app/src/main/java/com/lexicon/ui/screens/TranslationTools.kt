@@ -1588,6 +1588,10 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
             modifier = Modifier.fillMaxWidth()) { Text("Copy selection") }
         OutlinedButton(enabled = term.isNotBlank() && term.length <= 512,onClick = { vm.pronounce(term, sourceName ?: "English") },
             modifier = Modifier.fillMaxWidth()) { Text("Hear the selection") }
+        OutlinedButton(enabled = term.isNotBlank(),onClick = {
+            val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, term) }
+            LocalContext.current.startActivity(Intent.createChooser(shareIntent, "Share selection"))
+        },modifier = Modifier.fillMaxWidth()) { Text("Share selection") }
         val handoffActivity = findHandoffActivity(LocalContext.current)
         if (handoffActivity?.hasOriginalTextCaller() == true) {
             OutlinedButton(onClick = { handoffActivity.returnToTextCaller() },
