@@ -107,6 +107,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Stage D icons run `48484703413` (commit `8e1a2cf4`): **completed success**
+  — ninth consecutive full pass. Explore rows use meaningful icons
+  (DateRange/StarOutline/VolumeUp ↔ calendar/star/speaker); Study
+  shortcut relabelled to “Study lists”.
 - Stage D library run `48481622646` (commit `c4fd27bc`): **completed success**
   — eighth consecutive full pass. Android library state hoisted to the
   ViewModel (mirrors iOS); Explore "Stories from the Library" opens the
