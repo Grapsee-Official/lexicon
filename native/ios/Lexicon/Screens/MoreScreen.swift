@@ -57,8 +57,8 @@ struct ExploreScreen: View {
                     SettingsRowSpec(icon:"puzzlepiece.extension",label:"Word Builder",value:"Try a word",action:{ vm.openChild(ChildPage(kind:.wordActions,index:2), word:LexiconData.featuredWord()) }),
                 ])
                 SettingsGroup(title:"Writing & Expression",rows:[
-                    SettingsRowSpec(icon:"pencil.and.outline",label:"Writing Studio",value:"Drafts",action:{ vm.openChild(ChildPage(kind:.writingStudio,index:0)) }),
-                    SettingsRowSpec(icon:"pencil",label:"Draft Editor",value:"",action:{ vm.openChild(ChildPage(kind:.draftEditor,index:0)) }),
+                    SettingsRowSpec(icon:"pencil.and.outline",label:"Writing Studio",value:"Your drafts",action:{ vm.openChild(ChildPage(kind:.writingStudio,index:0)) }),
+                    SettingsRowSpec(icon:"pencil",label:"Draft Editor",value:"Blank manuscript",action:{ vm.openChild(ChildPage(kind:.draftEditor,index:0)) }),
                 ])
                 SettingsGroup(title:"Reading & Literature",rows:[
                     SettingsRowSpec(icon:"books.vertical",label:"Reading Library",value:"Books",action:{ vm.openChild(ChildPage(kind:.readingLibrary,index:0)) }),

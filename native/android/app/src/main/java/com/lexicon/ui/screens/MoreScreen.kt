@@ -178,8 +178,8 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
         }
         item(key = "explore-writing") {
             SettingsGroup(title = "Writing & Expression") {
-                SettingsRow(Icons.Outlined.Description, "Writing Studio", "Writing Studio", "Drafts", { viewModel.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 0)) })
-                SettingsRow(Icons.Outlined.Description, "Draft Editor", "Draft Editor", "", { viewModel.openChild(ChildPage(ChildKind.DRAFT_EDITOR, index = 0)) }, isLast = true)
+                SettingsRow(Icons.Outlined.Description, "Writing Studio", "Writing Studio", "Your drafts", { viewModel.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 0)) })
+                SettingsRow(Icons.Outlined.Description, "Draft Editor", "Draft Editor", "Blank manuscript", { viewModel.openChild(ChildPage(ChildKind.DRAFT_EDITOR, index = 0)) }, isLast = true)
             }
         }
         item(key = "explore-reading") {
