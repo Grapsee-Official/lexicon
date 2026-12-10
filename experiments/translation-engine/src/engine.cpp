@@ -1905,7 +1905,7 @@ struct Engine::Impl {
         x.recipient||x.temporal_interval||!x.path_role.empty()||!a.controlled_infinitive||
         !a.shared_subject||a.activity_complement||a.purpose_clause||a.negative||
         a.passive||a.existential||a.experiencer_construction||a.recipient||!a.clitic.empty()||
-        !a.modality.empty()||!a.temporal.empty()||a.has_location||a.temporal_interval||
+        !a.modality.empty()&&a.modality!="progressive"||!a.temporal.empty()||a.has_location||a.temporal_interval||
         !a.path_role.empty()||a.relative_clause||a.object_relative_clause||!a.event_adjuncts.empty()){
       reject("activity_control_scope_unresolved");return;
      }
