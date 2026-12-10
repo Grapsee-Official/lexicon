@@ -1007,6 +1007,7 @@ struct WritingStudioDesk: View {
             action("Vocabulary & expression","Find exact meanings, synonyms and pronunciation") {
                 vm.openChild(ChildPage(kind:.translationStudio,index:5))
             }
+            action("Vocabulary Revision","Revise vocabulary in a draft") { open(7) }
             Text("Your manuscripts").font(.lexiconDisplay(23))
             Button("Carry your writing desk"){vm.openChild(ChildPage(kind:.settings,index:14))}.buttonStyle(.bordered)
             TextField("Find a draft",text:$query).textFieldStyle(.roundedBorder)

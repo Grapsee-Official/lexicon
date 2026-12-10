@@ -883,6 +883,7 @@ internal fun WritingStudioDesk(vm: LexiconViewModel, ink: Color, accent: Color, 
         WritingDeskAction("Vocabulary & expression","Find exact meanings, synonyms and pronunciation",ink,accent,card,rule) {
             vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 5))
         }
+        WritingDeskAction("Vocabulary Revision","Revise vocabulary in a draft",ink,accent,card,rule) { open(7) }
         Text("Your manuscripts",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
         OutlinedButton(onClick={vm.openChild(ChildPage(ChildKind.SETTINGS,index=14))},modifier=Modifier.fillMaxWidth()){Text("Carry your writing desk")}
         OutlinedTextField(query,{ query = it.take(160) },label = { Text("Find a draft") },singleLine = true,modifier = Modifier.fillMaxWidth())
