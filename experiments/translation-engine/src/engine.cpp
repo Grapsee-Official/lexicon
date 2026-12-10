@@ -1269,7 +1269,7 @@ struct Engine::Impl {
    // Prenominal attributive adjectives (un nuevo estudiante) share
    // the same agreement and mapping requirements as postnominal ones.
    for(auto a:analyze(l,ts,d.second.second,n.end,Pos::Adjective,budget)){
-    if(a.end!=n.end)continue;
+    if(a.end!=n.end-n.form->keys.size())continue;
     if(!agrees(a.form->features.gender,f.gender)||!agrees(a.form->features.number,f.number)){reject("prenominal_adjective_agreement");continue;}
     if(!mapping(l,a.form->sense)){reject("missing_directional_adjective");continue;}
     NounPhrase pn{n.form->sense,d.first,"",f};pn.lexical_prenominal=a.form->sense;out.push_back({pn,n.end});
