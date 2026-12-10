@@ -3231,6 +3231,9 @@ struct Engine::Impl {
     if(forms.size()==1)return forms.front();
     if(tl==Language::Spanish&&sense=="degree_very"){
      const std::string& want=concept(adj_id)=="better"?"mucho":"muy";
+     }
+     if(tl==Language::BrazilianPortuguese&&sense=="degree_very"){
+      for(auto* f:forms)if(f->surface=="muito")return f;
      for(auto* f:forms)if(f->surface==want)return f;
     }
     abstain("ambiguous_target_form");
