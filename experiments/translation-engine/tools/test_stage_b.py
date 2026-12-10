@@ -915,7 +915,7 @@ cases=[
 ("pt-BR","es","Podemos falar sobre isso mais tarde?","¿Podemos hablar de eso más tarde?"),
 ("pt-BR","es","Eu falo francês.","Yo hablo francés."),
 ("es","pt-BR","Yo hablo francés.","Eu falo francês."),
-("es","pt-BR","Estudio portugués.","Estudo português."),
+("es","pt-BR","Estudio portugués.","Eu estudo português."),
 ("pt-BR","es","Estudo português.","Yo estudio portugués."),
 ("es","pt-BR","Voy a estudiar alemán.","Eu vou estudar alemão."),
 ("pt-BR","es","Vou estudar alemão.","Yo voy a estudiar alemán."),
