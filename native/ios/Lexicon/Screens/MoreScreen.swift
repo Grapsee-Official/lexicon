@@ -45,8 +45,8 @@ struct ExploreScreen: View {
                     SettingsRowSpec(icon:"bubble.left.and.bubble.right",label:"Conversation Translator",value:"",action:{ vm.openChild(ChildPage(kind:.conversation,index:0)) }),
                     SettingsRowSpec(icon:"camera",label:"Camera Translator",value:"On this device",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:1)) }),
                     SettingsRowSpec(icon:"doc.text",label:"Document Translation",value:"",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:3)) }),
-                    SettingsRowSpec(icon:"globe",label:"Language Explorer",value:"",action:{ vm.openChild(ChildPage(kind:.languages,index:0)) }),
-                    SettingsRowSpec(icon:"arrow.left.arrow.right",label:"Preferred language pairs",value:"",action:{ vm.openChild(ChildPage(kind:.languages,index:1)) }),
+                    SettingsRowSpec(icon:"globe",label:"Language Explorer",value:"36 languages",action:{ vm.openChild(ChildPage(kind:.languages,index:0)) }),
+                    SettingsRowSpec(icon:"arrow.left.arrow.right",label:"Preferred language pairs",value:"Your directions",action:{ vm.openChild(ChildPage(kind:.languages,index:1)) }),
                     SettingsRowSpec(icon:"text.viewfinder",label:"Selected Text Companion",value:"Paste or select text",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:5)) }),
                 ])
                 SettingsGroup(title:"Words & Expressions",rows:[
