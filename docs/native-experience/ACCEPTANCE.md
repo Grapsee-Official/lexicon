@@ -107,6 +107,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Reading-title run `48596799415` (commit `0b238dd7`): **completed success**
+  — twenty-ninth consecutive full pass. Reading rooms buttons now use
+  destination titles (Parallel Reading / Reading Preferences).
 - Studio-footer run `48590354256` (commit `4eb45efb`): **completed success**
   — twenty-eighth consecutive full pass. Studio footer link now reads
   “Document Translation Import” (its destination title).
