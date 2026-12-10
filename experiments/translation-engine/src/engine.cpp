@@ -1266,6 +1266,13 @@ struct Engine::Impl {
     if(!mapping(l,a.form->sense)){reject("missing_directional_adjective");continue;}
     np.adjective=a.form->sense;out.push_back({np,a.end});
    }
+   // Prenominal attributive adjectives (un nuevo estudiante) share
+   // the same agreement and mapping requirements as postnominal ones.
+   for(auto a:analyze(l,ts,d.second.second,n.end,Pos::Adjective,budget)){
+    if(!agrees(a.form->features.gender,f.gender)||!agrees(a.form->features.number,f.number)){reject("prenominal_adjective_agreement");continue;}
+    if(!mapping(l,a.form->sense)){reject("missing_directional_adjective");continue;}
+    NounPhrase pn{n.form->sense,d.first,"",f};pn.lexical_prenominal=a.form->sense;out.push_back({pn,n.end});
+   }
   }
   for(const auto& d:starts){
    auto pre=prenominal(l,ts,d.second.second,end,budget,d.first,d.second.first);
@@ -2690,6 +2697,17 @@ struct Engine::Impl {
           Clause x=c;x.has_nominal_complement=true;x.nominal_complement=np.np;add(x,p,np.end);
          }
         // Bare predicate nominals are licensed only in this copular
+         // Comparative like-as complements (son como yo) bind a pronoun
+         // after the like_as particle.
+         if(extended&&concept(c.predicate)=="be_identity"&&c.modality.empty())
+          for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget))
+           if(pr.form->sense=="like_as")
+            for(auto q:analyze(l,ts,pr.end,end,Pos::Pronoun,budget)){
+             if(q.end!=end)continue;
+             Clause x=c;x.has_nominal_complement=true;
+             x.nominal_complement=NounPhrase{q.form->sense,"","",q.form->features};
+             x.nominal_complement.pronoun_possessor="like_as";add(x,p,q.end);
+            }
          // complement slot, where both languages omit the article for
          // role/class predication (es estudiante, ser amigos).
          if(extended&&concept(c.predicate)=="be_identity"&&(c.modality.empty()||perfect_copula||
@@ -2995,7 +3013,7 @@ struct Engine::Impl {
    out.push_back(one(tl,np.prenominal_modifier,Pos::Adjective,af).surface);
   }
   if(!np.lexical_prenominal.empty()){
-   if(!prenominal_lexical_frames.count({sl,np.noun,np.lexical_prenominal})||
+   if(!prenominal_lexical_frames.empty()&&(!prenominal_lexical_frames.count({sl,np.noun,np.lexical_prenominal})||
       !np.prenominal_modifier.empty()||!np.adjective.empty())abstain("lexical_prenominal_frame_integrity");
    auto& m=require_mapping(sl,np.lexical_prenominal,Pos::Adjective);
    out.push_back(one(tl,m.target,m.target_pos,af).surface);
@@ -3223,7 +3241,13 @@ struct Engine::Impl {
    auto np=realize_np(sl,tl,*c.recipient,false,nullptr,false,false,"destination",true);
    words.insert(words.end(),np.begin(),np.end());
   }
-  if(c.has_nominal_complement){auto np=realize_np(sl,tl,c.nominal_complement,false);words.insert(words.end(),np.begin(),np.end());}
+  if(c.has_nominal_complement){
+    if(c.nominal_complement.pronoun_possessor=="like_as"){
+     words.push_back(one(tl,"like_as",Pos::Preposition,{}).surface);
+     Features pf;pf.person=Person::Third;pf.number=c.nominal_complement.source_features.number;
+     words.push_back(one(tl,c.nominal_complement.noun,Pos::Pronoun,pf).surface);
+    }else{auto np=realize_np(sl,tl,c.nominal_complement,false);words.insert(words.end(),np.begin(),np.end());}
+   }
   if(!c.complement_adjective.empty()){
    // Spanish degree_very has two surfaces: muy generally, mucho
    // before comparatives. Select by the modified adjective concept.
