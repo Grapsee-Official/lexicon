@@ -3328,9 +3328,18 @@ struct Engine::Impl {
    words.insert(words.end(),adjunct.begin(),adjunct.end());
   }
   if(!c.temporal.empty()&&!frequency(c.temporal)&&!medial_operator(c.temporal)){
-   auto t=one(tl,c.temporal,Pos::Adverb,{}).surface;
-   if(c.fronted_temporal&&!c.question){words.insert(words.begin(),",");words.insert(words.begin(),t);}
-   else words.push_back(t);
+    auto t=one(tl,c.temporal,Pos::Adverb,{}).surface;
+    std::string deg;
+    if(!c.temporal_degree.empty()){
+     auto forms=realize(tl,c.temporal_degree,Pos::Adverb,{});
+     const Form* chosen=nullptr;
+     for(auto* f:forms)if(f->surface==(tl==Language::Spanish?"más":"mais"))chosen=f;
+     if(!chosen&&forms.size()==1)chosen=forms.front();
+     if(!chosen)abstain("ambiguous_target_form");
+     deg=chosen->surface;
+    }
+   if(c.fronted_temporal&&!c.question){words.insert(words.begin(),",");if(!deg.empty())words.insert(words.begin(),deg);words.insert(words.begin(),t);}
+   else{if(!deg.empty())words.push_back(deg);words.push_back(t);}
   }
   return words;
  }
