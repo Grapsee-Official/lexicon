@@ -202,7 +202,8 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                 isDark = isDark,
                 onSelect = { selected ->
                     when (selected) {
-                        "Notes" -> viewModel.navigate(ScreenRoute.MY_NOTES)
+                        // Study Lists has no in-place segment (its hub is a
+                        // destination); Notes filters Recently Added below.
                         "Study Lists" -> viewModel.navigate(ScreenRoute.STUDY_LISTS)
                         else -> viewModel.setCollectionFilter(selected)
                     }
@@ -344,8 +345,49 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
             }
         }
 
-        // Recent saved entries; the Favorites and Bookmarks filters show real user state.
+        // Recent saved entries; the Favorites, Bookmarks and Notes filters show real user state.
         item(key = "recently_added") {
+            if (filter == "Notes") {
+                val matchingNotes = state.notes.filter { note ->
+                    query.isBlank() || note.title.contains(query.trim(), ignoreCase = true) || note.body.contains(query.trim(), ignoreCase = true)
+                }
+                val shownNotes = if (showAllRecent || query.isNotBlank()) matchingNotes else matchingNotes.take(3)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BotanicalSectionTitle(
+                        title = "Recently Added",
+                        isDark = isDark,
+                        actionLabel = if (showAllRecent) "Show less" else "View all",
+                        onAction = { viewModel.updateBrowse { previous -> previous.copy(collectionShowAll = !showAllRecent) } },
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        if (matchingNotes.isEmpty()) Text(if (state.notes.isEmpty()) "No notes yet. Notes you write will appear here." else "No notes match your search.", color = muted,
+                            style = TextStyle(fontFamily = BodyFontFamily, fontSize = 11.5.sp), modifier = Modifier.padding(horizontal = 4.dp))
+                        shownNotes.forEach { note ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp)).background(cardBg)
+                                    .border(1.dp, border, RoundedCornerShape(14.dp))
+                                    .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.NOTE, note.id)) }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(Icons.Outlined.Description, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(note.title, color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 14.5.sp))
+                                    Text(note.body.take(80), color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 10.5.sp), maxLines = 1)
+                                }
+                                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = muted, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                        TextButton(onClick = { viewModel.navigate(ScreenRoute.MY_NOTES) }) { Text("Open all notes") }
+                    }
+                }
+            } else {
             val ids = when (filter) {
                 "Favorites" -> state.favoriteWordIds
                 "Bookmarks" -> state.savedWordIds
@@ -409,6 +451,7 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                         }
                     }
                 }
+            }
             }
         }
 

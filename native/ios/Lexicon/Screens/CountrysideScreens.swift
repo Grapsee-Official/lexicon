@@ -73,8 +73,9 @@ struct CollectionsHubScreen: View {
                     ],
                     selected: filter,
                     onSelect: { sel in
-                        if sel == "Notes" { vm.navigate(to: .myNotes) }
-                        else if sel == "Study Lists" { vm.navigate(to: .studyLists) }
+                        // Study Lists has no in-place segment (its hub is a
+                        // destination); Notes filters Recently Added below.
+                        if sel == "Study Lists" { vm.navigate(to: .studyLists) }
                         else { filter = sel }
                     }
                 )
@@ -139,6 +140,60 @@ struct CollectionsHubScreen: View {
                 .padding(.horizontal, 16)
 
                 // Recently Added
+                if filter == "Notes" {
+                    VStack(spacing: 8) {
+                        BotanicalSectionTitle(
+                            title: "Recently Added",
+                            actionLabel: showAllRecent ? "Show less" : "View all",
+                            onAction: { showAllRecent = !showAllRecent }
+                        )
+                        let matchingNotes = vm.notes.filter { note in
+                            query.isEmpty || note.title.localizedCaseInsensitiveContains(query) || note.body.localizedCaseInsensitiveContains(query)
+                        }
+                        let shownNotes = (showAllRecent || !query.isEmpty) ? matchingNotes : Array(matchingNotes.prefix(3))
+                        VStack(spacing: 7) {
+                            if matchingNotes.isEmpty {
+                                Text(vm.notes.isEmpty ? "No notes yet. Notes you write will appear here." : "No notes match your search.")
+                                    .font(.lexiconBody(11.5))
+                                    .foregroundStyle(p.mutedForeground)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            ForEach(shownNotes) { note in
+                                Button { vm.openChild(ChildPage(kind: .note, key: note.id)) } label: {
+                                    HStack(spacing: 10) {
+                                        Image(systemName: "doc.text")
+                                            .font(.system(size: 15))
+                                            .foregroundStyle(p.highlight)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(note.title)
+                                                .font(.lexiconDisplay(14.5))
+                                                .foregroundStyle(p.foreground)
+                                                .lineLimit(1)
+                                            Text(String(note.body.prefix(80)))
+                                                .font(.lexiconBody(10.5))
+                                                .foregroundStyle(p.mutedForeground)
+                                                .lineLimit(1)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 12))
+                                            .foregroundStyle(p.mutedForeground)
+                                    }
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 10)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(isDark ? p.card : Color(hex: "FFF8EA").opacity(0.17))
+                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(p.border, lineWidth: 1))
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            Button("Open all notes") { vm.navigate(to: .myNotes) }
+                                .buttonStyle(.bordered)
+                        }
+                    }
+                } else {
                 VStack(spacing: 8) {
                     BotanicalSectionTitle(
                         title: "Recently Added",
@@ -201,6 +256,7 @@ struct CollectionsHubScreen: View {
                         }
                     }
                     .padding(.horizontal, 16)
+                }
                 }
 
                 CountrysideQuoteBanner(
