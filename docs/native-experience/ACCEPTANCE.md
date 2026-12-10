@@ -107,6 +107,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Explore-values run `48535745226` (commit `dbcac7e8`): **completed success**
+  — eighteenth consecutive full pass. All Explore §A–E rows now carry
+  destination-true sub-labels (no empty values remain).
 - Conversation/Document-label run `48530901531` (commit `b226032c`):
   **completed success** — seventeenth consecutive full pass. Fixes the
   prior increment's first-match placement (iOS Explore Conversation row
