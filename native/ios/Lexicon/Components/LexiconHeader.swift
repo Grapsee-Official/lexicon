@@ -214,7 +214,7 @@ struct LexiconSidebar: View {
 
                 groupTitle("Application preferences")
                 row(icon: "gearshape", label: "Settings") { goSettings(0) }
-                row(icon: isDark ? "moon" : "sun.max", label: "Theme: " + (isDark ? "Dark" : "Light")) { theme.toggle() }
+                row(icon: isDark ? "moon" : "sun.max", label: "Switch to " + (isDark ? "Daylight" : "Moonlight")) { theme.toggle() }
                 row(icon: isDark ? "moon" : "sun.max", label: "Appearance & themes") { goSettings(1) }
                 row(icon: "eye", label: "Accessibility & reading controls") { goSettings(7) }
                 row(icon: "bell", label: "Notifications & reminders") { goSettings(6) }
