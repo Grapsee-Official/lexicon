@@ -378,8 +378,8 @@ struct ReadingLibraryForm: View {
             }
             Button("Reading volume backups"){vm.openChild(ChildPage(kind:.settings,index:15))}.buttonStyle(.bordered)
             Text("Reading rooms").font(.lexiconDisplay(22))
-            Button("Parallel reading") { vm.openChild(ChildPage(kind:.readingLibrary,index:5)) }.buttonStyle(.bordered)
-            Button("Reading preferences") { vm.openChild(ChildPage(kind:.readingLibrary,index:7)) }.buttonStyle(.bordered)
+            Button("Parallel Reading") { vm.openChild(ChildPage(kind:.readingLibrary,index:5)) }.buttonStyle(.bordered)
+            Button("Reading Preferences") { vm.openChild(ChildPage(kind:.readingLibrary,index:7)) }.buttonStyle(.bordered)
         }.foregroundStyle(p.foreground).tint(p.primary)
     }
 

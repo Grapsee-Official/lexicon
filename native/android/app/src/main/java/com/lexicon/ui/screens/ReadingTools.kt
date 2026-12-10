@@ -257,8 +257,8 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                         }
                     }
                     Text("Reading rooms",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
-                    OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 5)) },modifier = Modifier.fillMaxWidth()) { Text("Parallel reading") }
-                    OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 7)) },modifier = Modifier.fillMaxWidth()) { Text("Reading preferences") }
+                    OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 5)) },modifier = Modifier.fillMaxWidth()) { Text("Parallel Reading") }
+                    OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 7)) },modifier = Modifier.fillMaxWidth()) { Text("Reading Preferences") }
                 }
             }
             1 -> {
