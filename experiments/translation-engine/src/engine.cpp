@@ -2815,9 +2815,11 @@ struct Engine::Impl {
        for(auto& obj:objects){
         bool marked=std::get<0>(obj)=="to"||std::get<0>(obj)=="to_m";
         if(indefinite_pronoun_support&&(p==Pos::VerbTransitive||p==Pos::VerbPrepositional||concept(c.predicate)=="speak")&&!object_gap&&(c.modality.empty()||c.modality=="progressive"||c.modality=="ability")&&c.clitic.empty()){
+          if(p==Pos::VerbPrepositional)observe("vp_quantified_entered");
          static const std::set<std::string> human_frames={"see","hear","find","search","visit","call","assist","love","hate","know_person"};
          static const std::set<std::string> thing_frames={"see","hear","find","read","write","buy","eat","drink","sell","prepare","carry","learn","know_answer","do","repeat","know_person","speak","speak_topic"};
          for(auto q:analyze(l,ts,std::get<2>(obj),end,Pos::Pronoun,budget)){
+           if(p==Pos::VerbPrepositional)observe("vp_pronoun_seen");
           const auto id=q.form->sense;
           if(!indefinite_pronoun(id)&&!(demonstrative_composition_support&&deictic_pronoun(id)))continue;
           bool human=person_pronoun(id);
