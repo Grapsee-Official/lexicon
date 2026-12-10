@@ -393,7 +393,7 @@ struct ReadingLibraryForm: View {
             sectionNotes(book, position: position)
         } else if route.index == 2 {
             volumeRecord(book,position:position)
-            Button("Highlights and notes") { open(book, index: 6) }
+            Button("Highlights & Reading Notes") { open(book, index: 6) }
             Button("Back up this volume"){vm.openChild(ChildPage(kind:.settings,key:book.id.uuidString,index:15))}
             Button("Remove from library", role: .destructive) { confirmRemoval = true }
                 .inlineConfirmation("Remove this document?", isPresented: $confirmRemoval, titleVisibility: .visible) {
@@ -426,7 +426,7 @@ struct ReadingLibraryForm: View {
             }
             ProgressView(value:Double(position+1),total:Double(sections.count)).tint(p.primary)
             Button("Reading settings") { vm.openChild(ChildPage(kind:.readingLibrary,index:7)) }
-            Button("Search inside this volume"){open(book,index:8)}
+            Button("Search Within a Volume"){open(book,index:8)}
             let colors = readerColors(readerTheme,fallbackInk:p.foreground,fallbackPaper:.clear)
             VStack(alignment:.leading,spacing:8) {
                 if showLanguage {
@@ -463,7 +463,7 @@ struct ReadingLibraryForm: View {
                     save()
                 }
             }.buttonStyle(.bordered)
-            Button("Highlights and notes") { open(book,index:6) }.buttonStyle(.bordered)
+            Button("Highlights & Reading Notes") { open(book,index:6) }.buttonStyle(.bordered)
             Button("Explore this passage") { vm.openChild(ChildPage(kind:.readingLibrary,key:passage,index:4,sourceCode:book.language)) }.buttonStyle(.bordered)
             ViewThatFits {
                 HStack {
@@ -499,7 +499,7 @@ struct ReadingLibraryForm: View {
             Button("Open selected section") {
                 if let jump { update(book,position:jump-1); open(book,index:3) }
             }.buttonStyle(.bordered).disabled(jump == nil)
-            Button("Search inside this volume"){open(book,index:8)}.buttonStyle(.bordered)
+            Button("Search Within a Volume"){open(book,index:8)}.buttonStyle(.bordered)
             Text("Opening passage").font(.lexiconDisplay(22))
             Text(String(sections.first?.prefix(480) ?? "")).font(.lexiconLong(16)).textSelection(.enabled)
             Button(editingMetadata ? "Cancel metadata edits" : "Edit volume record") {

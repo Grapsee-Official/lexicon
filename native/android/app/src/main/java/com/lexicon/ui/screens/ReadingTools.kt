@@ -426,7 +426,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                         OutlinedTextField(jumpQuery,{ jumpQuery = it.filter { c -> c in '0'..'9' }.take(7) },label = { Text("Go to section (1–" + sections.size + ")") },singleLine = true,modifier = Modifier.fillMaxWidth())
                         val jump = jumpQuery.toIntOrNull()?.takeIf { it in 1..sections.size }
                         OutlinedButton(enabled = jump != null,onClick = { jump?.let { move(it-1); vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,3)) } },modifier = Modifier.fillMaxWidth()) { Text("Open selected section") }
-                        OutlinedButton(onClick={vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,8))},modifier=Modifier.fillMaxWidth()){Text("Search inside this volume")}
+                        OutlinedButton(onClick={vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,8))},modifier=Modifier.fillMaxWidth()){Text("Search Within a Volume")}
                         Text("Opening passage",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
                         SelectionContainer { ChildParagraph(sections.first().take(480),ink) }
                         TextButton(onClick = { importTitle = volumeTitle; importAuthor = author; importLanguage = bookLanguage; editingMetadata = !editingMetadata }) { Text(if (editingMetadata) "Cancel metadata edits" else "Edit volume record") }
@@ -442,7 +442,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                         }
                         ChildParagraph("Imported reading text has reading sections rather than verified chapter metadata. Language settings guide dictionary lookup.",ink)
                     }
-                    TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, id, 6)) }) { Text("Highlights and notes") }
+                    TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, id, 6)) }) { Text("Highlights & Reading Notes") }
                     TextButton(onClick = { vm.openChild(ChildPage(ChildKind.SETTINGS, id, 15)) }) { Text("Back up this volume") }
                     TextButton(onClick = { confirmRemoval = true }) { Text("Remove from library") }
                     if (message.isNotEmpty()) ChildParagraph(message, ink)
@@ -487,7 +487,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                                     fontSize = if (largeType) 23.sp else 18.sp,
                                     lineHeight = ((if (largeType) 34 else 28) + if (openLineSpacing) 6 else 0).sp))
                         }
-                        TextButton(onClick={vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,8))}){Text("Search inside this volume")}
+                        TextButton(onClick={vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,8))}){Text("Search Within a Volume")}
                         if (selected.isNotBlank()) {
                             Text("In the margin",color = accent,fontFamily = DisplayFontFamily,fontSize = 20.sp)
                             ChildParagraph(selected.take(120) + if (selected.length > 120) "…" else "",ink)
@@ -512,7 +512,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                             savedSections = if (key in savedSections) savedSections - key else savedSections + key
                             store.edit().putStringSet(id + ":marks",savedSections).apply()
                         },modifier = Modifier.fillMaxWidth()) { Text(if (position.toString() in savedSections) "Remove bookmark" else "Bookmark section") }
-                        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,6)) },modifier = Modifier.fillMaxWidth()) { Text("Highlights and notes") }
+                        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,6)) },modifier = Modifier.fillMaxWidth()) { Text("Highlights & Reading Notes") }
                         OutlinedButton(onClick = {
                             vm.openChild(ChildPage(ChildKind.READING_LIBRARY,passage,index = 4,sourceCode = bookLanguage))
                         },modifier = Modifier.fillMaxWidth()) { Text("Explore this passage") }
