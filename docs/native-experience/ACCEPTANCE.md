@@ -107,6 +107,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Stage D shortcuts run `48488015798` (commit `4f011170`): **completed success**
+  — tenth consecutive full pass. Favourite-corners shortcut rows use
+  meaningful per-interest icons (Android parity with iOS SF Symbols).
 - Stage D icons run `48484703413` (commit `8e1a2cf4`): **completed success**
   — ninth consecutive full pass. Explore rows use meaningful icons
   (DateRange/StarOutline/VolumeUp ↔ calendar/star/speaker); Study
