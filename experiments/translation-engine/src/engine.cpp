@@ -1292,8 +1292,6 @@ struct Engine::Impl {
      NounPhrase pn{n2.form->sense,d.first,"",f2};pn.lexical_prenominal=a.form->sense;out.push_back({pn,n2.end});
     }
    }
-   }
-  }
   for(const auto& d:starts){
    auto pre=prenominal(l,ts,d.second.second,end,budget,d.first,d.second.first);
    out.insert(out.end(),pre.begin(),pre.end());
