@@ -1574,7 +1574,7 @@ def main():
     add(l,"pre_same","adj","-",n,g,"-",surface,"authored_prenominal_coreference_operator")
   # Closed-class degree operators: no comparative or indefinite-quantity
   # inference. These are only licensed in an adjectival constituent.
-  for ident,surface in (("degree_very","muy"),("degree_very","mucho"),("degree_too","demasiado"),("degree_little","poco")) if l=="es" else (("degree_very","muito"),("degree_too","demasiado"),("degree_little","pouco")):
+  for ident,surface in (("degree_very","muy"),("degree_very","mucho"),("degree_very","más"),("degree_too","demasiado"),("degree_little","poco")) if l=="es" else (("degree_very","muito"),("degree_very","mais"),("degree_too","demasiado"),("degree_little","pouco")):
    grammar(l,ident,"adv","-","-","-",surface)
   # Impersonal existential haber/haver: explicit grammatical paradigm,
   # separate from possessive ter and perfect auxiliaries. These are

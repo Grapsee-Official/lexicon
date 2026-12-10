@@ -3057,7 +3057,14 @@ struct Engine::Impl {
     auto t=one(tl,c.temporal,Pos::Adverb,{}).surface;
     if(c.fronted_temporal&&!c.question){words.insert(words.begin(),",");words.insert(words.begin(),t);}
     else words.push_back(t);
-    if(!c.temporal_degree.empty())words.push_back(one(tl,c.temporal_degree,Pos::Adverb,{}).surface);
+    if(!c.temporal_degree.empty()){
+     auto forms=realize(tl,c.temporal_degree,Pos::Adverb,{});
+     const Form* chosen=nullptr;
+     for(auto* f:forms)if(f->surface==(tl==Language::Spanish?"más":"mais"))chosen=f;
+     if(!chosen&&forms.size()==1)chosen=forms.front();
+     if(!chosen)abstain("ambiguous_target_form");
+     words.push_back(chosen->surface);
+    }
    }
    return words;
   }
@@ -3080,7 +3087,14 @@ struct Engine::Impl {
     auto t=one(tl,c.temporal,Pos::Adverb,{}).surface;
     if(c.fronted_temporal&&!c.question){words.insert(words.begin(),",");words.insert(words.begin(),t);}
     else words.push_back(t);
-    if(!c.temporal_degree.empty())words.push_back(one(tl,c.temporal_degree,Pos::Adverb,{}).surface);
+    if(!c.temporal_degree.empty()){
+     auto forms=realize(tl,c.temporal_degree,Pos::Adverb,{});
+     const Form* chosen=nullptr;
+     for(auto* f:forms)if(f->surface==(tl==Language::Spanish?"más":"mais"))chosen=f;
+     if(!chosen&&forms.size()==1)chosen=forms.front();
+     if(!chosen)abstain("ambiguous_target_form");
+     words.push_back(chosen->surface);
+    }
    }
    return words;
   }
