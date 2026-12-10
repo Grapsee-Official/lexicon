@@ -1209,7 +1209,7 @@ struct WelcomeForm:View {
                 }
             }
             Button("Continue") { open(4) }.buttonStyle(.borderedProminent)
-            Text("Interests are local preferences and help organise the More hub. Nothing is locked away.").font(.lexiconLong(14))
+            Text("Interests are local preferences and help organise your Explore shortcuts. Nothing is locked away.").font(.lexiconLong(14))
         }
     }
     private var companion:some View {

@@ -1158,7 +1158,7 @@ internal fun WelcomeForm(vm:LexiconViewModel,mode:Int,ink:Color,accent:Color,car
                     }
                 }
                 Button(onClick = { open(4) },modifier = Modifier.fillMaxWidth()) { Text("Continue") }
-                ChildParagraph("Interests are local preferences and help organise the More hub. Nothing is locked away.",ink)
+                ChildParagraph("Interests are local preferences and help organise your Explore shortcuts. Nothing is locked away.",ink)
             }
             4 -> {
                 heading("A COMPANION BEYOND THE DOOR")
