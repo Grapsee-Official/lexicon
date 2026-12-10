@@ -2945,7 +2945,7 @@ struct Engine::Impl {
         if(candidates.empty()){
         // Objectless controlled infinitives (quiero aprender) store
         // directly: control supplies the subject, no object exists.
-        if(controlled_infinitive&&p==Pos::VerbTransitive){
+        if(controlled_infinitive&&p==Pos::VerbTransitive&&inherited&&(concept(inherited->predicate)=="want"||concept(inherited->predicate)=="hate"||concept(inherited->predicate)=="love")){
          Clause bare=c;bare.has_object=false;add(bare,p,v.end);
         }
         reject("missing_object_phrase");
