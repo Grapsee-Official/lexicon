@@ -2900,13 +2900,14 @@ struct Engine::Impl {
   // A railway station shares a lexical form with temporal seasons. Require an explicit motion path.
   if(concept(np.noun)=="station"&&path_role.empty())abstain("station_requires_motion_path");
   if(indefinite_pronoun(np.noun)||deictic_pronoun(np.noun)){
-   if((deictic_pronoun(np.noun)?(!demonstrative_composition_support||personal):!indefinite_pronoun_support)||prep||location||!path_role.empty()||np.possessor||np.coordinate||
+   if((deictic_pronoun(np.noun)?(!demonstrative_composition_support||personal):!indefinite_pronoun_support)||location||!path_role.empty()||np.possessor||np.coordinate||
       !np.determiner.empty()||!np.adjective.empty()||!np.pronoun_possessor.empty())abstain("indefinite_pronoun_generation_integrity");
    Features f;f.person=Person::Third;f.number=Number::Singular;
    const auto& q=one(tl,np.noun,Pos::Pronoun,f);
    if(features_out)*features_out=q.features;
    std::vector<std::string> result;
    if(personal&&tl==Language::Spanish)result.push_back(one(tl,"to",Pos::Preposition,{}).surface);
+    if(prep&&!personal)result.push_back(one(tl,governed,Pos::Preposition,{}).surface);
    result.push_back(q.surface);return result;
   }
   auto nominal_pos=np.proper_person?Pos::ProperPerson:np.proper_place?Pos::ProperPlace:Pos::Noun;
