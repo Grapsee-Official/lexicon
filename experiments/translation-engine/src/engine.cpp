@@ -2901,7 +2901,7 @@ struct Engine::Impl {
          for(auto q:analyze(l,ts,std::get<2>(obj),end,Pos::Pronoun,budget)){
            if(p==Pos::VerbPrepositional)observe("vp_pronoun_seen");
           const auto id=q.form->sense;
-          if(!indefinite_pronoun(id)&&!(demonstrative_composition_support&&deictic_pronoun(id))){if(p==Pos::VerbPrepositional)observe("vp_pronoun_filtered");continue;}
+          if(!indefinite_pronoun(id)&&!(demonstrative_composition_support&&deictic_pronoun(id))&&!(p==Pos::VerbPrepositional&&(id=="he"||id=="she"||id=="they_m"||id=="they_f"||id=="i"||id=="we"))){if(p==Pos::VerbPrepositional)observe("vp_pronoun_filtered");continue;}
           bool human=person_pronoun(id);
           if(human?!human_frames.count(concept(c.predicate)):!(thing_frames.count(concept(c.predicate))||concept(c.predicate).rfind("framet_",0)==0)){reject("vp_deictic_frame_unresolved");continue;}
           if(l==Language::Spanish?(human?std::get<0>(obj)!="to":!(std::get<0>(obj).empty()||p==Pos::VerbPrepositional||concept(c.predicate)=="speak")):!(std::get<0>(obj).empty()||p==Pos::VerbPrepositional)){reject("vp_deictic_preposition_unresolved");continue;}
