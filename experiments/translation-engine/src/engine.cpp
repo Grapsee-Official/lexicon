@@ -1291,7 +1291,10 @@ struct Engine::Impl {
      if(!agrees(f2.gender,d.second.first.gender)||!agrees(f2.number,d.second.first.number)){reject("prenominal_adjective_agreement");continue;}
      if(!agrees(a.form->features.gender,f2.gender)||!agrees(a.form->features.number,f2.number)){reject("prenominal_adjective_agreement");continue;}
      if(!mapping(l,a.form->sense)||!mapping(l,n2.form->sense))continue;
-     NounPhrase pn{n2.form->sense,d.first,"",f2};pn.lexical_prenominal=a.form->sense;out.push_back({pn,n2.end});
+     NounPhrase pn{n2.form->sense,d.first,"",f2};pn.lexical_prenominal=a.form->sense;
+      bool duplicate=false;
+      for(auto& existing:out)if(existing.end==n2.end&&existing.np.noun==pn.noun&&existing.np.determiner==pn.determiner)duplicate=true;
+      if(!duplicate)out.push_back({pn,n2.end});
     }
    }
   }
