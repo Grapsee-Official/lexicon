@@ -2052,7 +2052,7 @@ struct Engine::Impl {
       if(degree(dgr.form->sense)&&dgr.form->sense=="degree_very"&&dgr.end<end)
        for(auto adv:analyze(l,ts,dgr.end,end,Pos::Adverb,budget))
         if(adv.end==end&&temporal_adjunct(adv.form->sense)){
-         auto timed=c;timed.temporal=adv.form->sense;timed.temporal_degree=dgr.form->sense;store(std::move(timed));
+         auto timed=c;timed.temporal=adv.form->sense;timed.temporal_degree=dgr.form->sense;observe("two_adverb_chain_fired");store(std::move(timed));
         }
      // Event and existential locatives are independent of the core
     // argument frame. Reuse the same typed place parser and contraction
