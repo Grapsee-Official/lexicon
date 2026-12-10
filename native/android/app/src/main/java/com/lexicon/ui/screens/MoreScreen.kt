@@ -88,7 +88,6 @@ import com.lexicon.R
 import com.lexicon.data.LexiconViewModel
 import com.lexicon.data.LexiconData
 import com.lexicon.data.ScreenRoute
-import com.lexicon.data.TabKey
 import com.lexicon.ui.theme.BrandGreen
 import com.lexicon.ui.theme.DarkAccent
 import com.lexicon.ui.theme.DarkBackground
