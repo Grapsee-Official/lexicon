@@ -107,6 +107,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Import-cleanup runs `48495606186` (cancelled externally mid-iOS-capture;
+  Android ✅) and `48504697735` (Android ✅, iOS ❌ `light/home` bookplate
+  geometry after 3 sync attempts — first-screen settle). CI settle for
+  light/home raised to 4s in `a85d4ec0` (gate unchanged); re-dispatched.
 - Stage D onboarding-exit run `48491604917` (commit `d2b8c299`): **completed
   success** — eleventh consecutive full pass. Welcome/profile exits return
   via history when present, Home only on first-launch.
