@@ -649,7 +649,7 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
                                                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                                         DropdownMenuItem(text = { Text("Edit note") }, onClick = {
                                                             menuOpen = false
-                                                            viewModel.openChild(ChildPage(ChildKind.NOTE, note.id))
+                                                            // Editor directly; previously NOTE was pushed then buried under NOTE_EDITOR.
                                                             viewModel.openChild(ChildPage(ChildKind.NOTE_EDITOR, note.id))
                                                         })
                                                         DropdownMenuItem(text = { Text(if (note.bookmarked) "Remove bookmark" else "Bookmark note") },

@@ -453,7 +453,7 @@ struct MyNotesScreen: View {
                                         Spacer()
                                         Menu {
                                             Button("Edit note") {
-                                                vm.openChild(ChildPage(kind: .note, key: note.id))
+                                                // Editor directly; previously NOTE was pushed then buried under NOTE_EDITOR.
                                                 vm.openChild(ChildPage(kind: .noteEditor, key: note.id))
                                             }
                                             Button(note.bookmarked ? "Remove bookmark" : "Bookmark note") {
