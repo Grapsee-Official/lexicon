@@ -2431,11 +2431,11 @@ struct Engine::Impl {
        }
        // Progressive controlled complements: finite estar plus a
        // gerund shares the matrix subject with progressive aspect.
-       for(auto aux:analyze(l,ts,cl.second,end,Pos::Auxiliary,budget))
-        if(aux.form->sense=="progressive")
+       for(auto aux:analyze(l,ts,cl.second,end,Pos::VerbCopular,budget))
+        if(aux.form->sense=="be_state"&&aux.form->features.tense==Tense::Infinitive)
          for(auto v:analyze(l,ts,aux.end,end,p,budget))
           if(v.form->features.tense==Tense::Gerund)
-           finite.push_back({v.form,v.end,aux.form->features,"progressive"});
+           finite.push_back({v.form,v.end,[&]{auto x=sf;x.tense=Tense::Present;return x;}(),"progressive"});
       }else finite=finite_verbs(l,ts,cl.second,end,p,budget);
       if(finite.empty()){reject("no_finite_predicate_for_slot_pos");if(controlled_infinitive)observe("controlled_finite_empty");}
        else if(controlled_infinitive)observe("controlled_finite_nonempty");
