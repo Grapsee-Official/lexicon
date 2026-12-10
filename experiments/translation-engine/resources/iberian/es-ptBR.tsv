@@ -27,7 +27,7 @@ es_see	pt_see	ver	ver	vt	vt	book,car,house,door,window,flower,person,friend,chil
 es_hear	pt_hear	oír	ouvir	vt	vt	music,voice,noise,song	auditory perception
 es_listen	pt_listen	escuchar	escutar	vt	vt	music,voice,noise,song	intentional listening
 es_find	pt_find	encontrar	encontrar	vt	vt	book,key,phone,document,friend,person,dog,cat,house,car,letter,shoe,student,artist,journalist,dentist,athlete,specialist,analyst,patient,shareholder	find concrete entity
-es_lose	pt_lose	perder	perder	vt	vt	book,key,phone,document,letter,shoe,money	lose possession
+es_lose	pt_lose	perder	perder	vt	vt	book,key,phone,document,letter,shoe,money,train	lose possession
 es_bring	pt_bring	traer	trazer	vt	vt	book,key,phone,document,bag,box,letter,food,water,coffee,bread	bring physical thing
 es_wash	pt_wash	lavar	lavar	vt	vt	car,shirt,shoe,apple,fruit,hand	wash physical thing
 es_clean	pt_clean	limpiar	limpar	vt	vt	house,room,table,window,door,car	clean physical thing

@@ -918,7 +918,7 @@ cases=[
 ("pt-BR","es","Precisamos de um pouco de açúcar.",None),
 ("es","pt-BR","Necesito un poco de azúcar.","Eu preciso de um pouco de açúcar."),
 ("pt-BR","es","Preciso de um pouco de açúcar.","Yo necesito un poco de azúcar."),
-("es","pt-BR","Tengo hermanos.","Tenho irmãos."),
+("es","pt-BR","Tengo hermanos.","Eu tenho irmãos."),
 ("pt-BR","es","Tenho irmãos.","Yo tengo hermanos."),
 ("pt-BR","es","Perdi meu trem.","Perdí mi tren."),
 ("es","pt-BR","Perdí mi tren.","Perdi meu trem."),
