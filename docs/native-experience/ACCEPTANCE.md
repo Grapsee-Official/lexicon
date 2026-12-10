@@ -107,6 +107,11 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Writing-desk-title run `48615009985` (commit `7b97e1a3`):
+  **completed success** — thirtieth consecutive full pass (the
+  preceding dispatch `48602423659` was cancelled externally mid-iOS-
+  capture with Android/C++ passing; no code failure recorded).
+  Desk action titles now match destination titles.
 - Reading-title run `48596799415` (commit `0b238dd7`): **completed success**
   — twenty-ninth consecutive full pass. Reading rooms buttons now use
   destination titles (Parallel Reading / Reading Preferences).
