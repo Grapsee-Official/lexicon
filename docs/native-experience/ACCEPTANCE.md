@@ -107,6 +107,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Home-settle run `48509021841` (commit `a85d4ec0`): **completed success** —
+  twelfth consecutive full pass (excluding the cancelled run). light/home
+  bookplate geometry passes with the 4s settle.
 - Import-cleanup runs `48495606186` (cancelled externally mid-iOS-capture;
   Android ✅) and `48504697735` (Android ✅, iOS ❌ `light/home` bookplate
   geometry after 3 sync attempts — first-screen settle). CI settle for
