@@ -107,6 +107,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Result-wording run `48441201738` (commit `14173bf9`): **completed success**
+  — fifth consecutive full pass. Shared banner wording in Translation
+  Result (+ multiple-equivalents cue) verified on both platforms.
 - Studio status run `48437699506` (commit `c60e1bbf`): **completed success**
   — fourth consecutive full pass. Unified three-state contract banner now
   renders in Companion, Translation Studio, and (wording-aligned) Result;
