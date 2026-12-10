@@ -3014,7 +3014,7 @@ struct Engine::Impl {
   }
   if(!np.lexical_prenominal.empty()){
    if(!prenominal_lexical_frames.empty()&&(!prenominal_lexical_frames.count({sl,np.noun,np.lexical_prenominal})||
-      !np.prenominal_modifier.empty()||!np.adjective.empty())abstain("lexical_prenominal_frame_integrity");
+      !np.prenominal_modifier.empty()||!np.adjective.empty()))abstain("lexical_prenominal_frame_integrity");
    auto& m=require_mapping(sl,np.lexical_prenominal,Pos::Adjective);
    out.push_back(one(tl,m.target,m.target_pos,af).surface);
   }
