@@ -89,15 +89,21 @@ struct WordDetailProfileScreen: View {
                     ZStack(alignment: .bottomTrailing) {
 
                         VStack(spacing: 6) {
-                            ForEach(Array(word.examples.enumerated()), id: \.offset) { _, example in
-                                HStack(alignment: .top, spacing: 6) {
-                                    Text("“").font(.lexiconDisplay(22)).foregroundStyle(p.primary)
-                                    Text(example).font(.lexiconLong(13)).foregroundStyle(ink)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                }.padding(11).background(scheme == .dark ? p.card.opacity(0.45) : Color.clear)
-                                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(rule, lineWidth: 1))
+                            ForEach(Array(word.examples.enumerated()), id: \.offset) { index, example in
+                                Button {
+                                    vm.openChild(ChildPage(kind: .wordPassage, key: "Usage Examples", index: index), word: word)
+                                } label: {
+                                    HStack(alignment: .top, spacing: 6) {
+                                        Text("“").font(.lexiconDisplay(22)).foregroundStyle(p.primary)
+                                        Text(example).font(.lexiconLong(13)).foregroundStyle(ink)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                    }.padding(11).background(scheme == .dark ? p.card.opacity(0.45) : Color.clear)
+                                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(rule, lineWidth: 1))
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
                             }
                             if enlarged {
                                 Image(countrysideImageName("ill-books-daisies", isDark: scheme == .dark, scene: "study-books"))

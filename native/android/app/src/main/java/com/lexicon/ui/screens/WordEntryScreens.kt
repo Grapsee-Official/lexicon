@@ -225,7 +225,7 @@ fun WordDetailProfileScreen(viewModel: LexiconViewModel) {
                             word.examples.forEachIndexed { index, example ->
                                 Row(Modifier.fillMaxWidth().clip(shape).background(card).border(1.dp, rule, shape)
                                     .clickable(role = Role.Button) {
-                                        viewModel.openChild(ChildPage(ChildKind.WORD_SECTION, "Usage Examples"), word)
+                                        // Passage directly; previously WORD_SECTION was pushed then buried under WORD_PASSAGE.
                                         viewModel.openChild(ChildPage(ChildKind.WORD_PASSAGE, "Usage Examples", index), word)
                                     }.padding(11.dp),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
