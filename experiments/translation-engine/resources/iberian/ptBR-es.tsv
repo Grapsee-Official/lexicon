@@ -146,7 +146,7 @@ pt_start_obj	es_start_obj	começar	empezar	vt	vt	work_noun,lesson,story,book	beg
 pt_finish_obj	es_finish_obj	terminar	terminar	vt	vt	work_noun,lesson,story,book,document	complete task; reverse directional candidate
 pt_speak	es_speak	falar	hablar	vi	vi	-	speech intransitive; reverse directional candidate
 pt_think	es_think	pensar	pensar	vi	vi	-	think intransitive; reverse directional candidate
-pt_study_obj	es_study_obj	estudar	estudiar	vt	vt	language,lesson,text,document,language_name_de,language_name_ja	study material and named languages; reverse directional candidate
+pt_study_obj	es_study_obj	estudar	estudiar	vt	vt	language,lesson,text,document,language_name_de,language_name_ja,language_name_fr,language_name_pt	study material and named languages; reverse directional candidate
 pt_read_activity	es_read_activity	ler	leer	vi	vi	-	read intransitive; reverse directional candidate
 pt_write_activity	es_write_activity	escrever	escribir	vi	vi	-	write intransitive; reverse directional candidate
 pt_eat_activity	es_eat_activity	comer	comer	vi	vi	-	eat intransitive; reverse directional candidate
@@ -370,6 +370,8 @@ pt_german	es_german	alemão	alemán	noun	noun	-	reverse authored language noun; 
 pt_japanese	es_japanese	japonês	japonés	noun	noun	-	reverse authored language noun; shared synset for the Japanese language
 pt_language_name_de	es_language_name_de	alemão	alemán	noun	noun	-	reverse CLDR-named language domain sense for German
 pt_language_name_ja	es_language_name_ja	japonês	japonés	noun	noun	-	reverse CLDR-named language domain sense for Japanese
+pt_language_name_fr	es_language_name_fr	francês	francés	noun	noun	-	reverse CLDR-named language domain sense for French
+pt_language_name_pt	es_language_name_pt	português	portugués	noun	noun	-	reverse CLDR-named language domain sense for Portuguese
 pt_childhood	es_childhood	infância	infancia	noun	noun	-	reverse authored common noun; shared synset for the childhood period
 pt_call_activity	es_call_activity	chamar	llamar	vi	vi	-	reverse authored intransitive calling activity
 pt_do	es_do	fazer	hacer	vt	vt	music,wnobjctx_171c66c068a2954de8b3,wnobjctx_1dc856bb4381ff2c1d07,wnobjctx_7533071fa396f15c764e,wnobjctx_c678f18b5e4a7a3a566f,wnobjctx_fd99ca25e21742807b80,wnp_00d0fa76892be407e8f9	reverse authored directional transfer from UD-attested joint pairs

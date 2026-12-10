@@ -236,7 +236,7 @@ std::string extended_json(const Clause& c,Pos p){
   }
   j+="]";
  }
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+","+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 bool spanish_or_before_o(std::string_view word){
@@ -2043,7 +2043,16 @@ struct Engine::Impl {
      if(adv.form->sense=="never"){reject("postverbal_negative_frequency");continue;}
      auto timed=c;timed.temporal=adv.form->sense;store(std::move(timed));
     }
-    // Event and existential locatives are independent of the core
+    // Two-adverb trailing chains: a degree adverb modifying a
+     // trailing temporal adverb (mas tarde). Only degree_very plus
+     // ordinary temporal pairs compose.
+     if(c.temporal.empty())for(auto dgr:analyze(l,ts,stop,end,Pos::Adverb,budget))
+      if(degree(dgr.form->sense)&&dgr.form->sense=="degree_very"&&dgr.end<end)
+       for(auto adv:analyze(l,ts,dgr.end,end,Pos::Adverb,budget))
+        if(adv.end==end&&temporal_adjunct(adv.form->sense)){
+         auto timed=c;timed.temporal=adv.form->sense;timed.temporal_degree=dgr.form->sense;store(std::move(timed));
+        }
+     // Event and existential locatives are independent of the core
     // argument frame. Reuse the same typed place parser and contraction
     // checks as motion/stative predicates. Do not reinterpret an
     // object-internal PP or attach a place to an unlicensed predicate.
@@ -3040,6 +3049,7 @@ struct Engine::Impl {
     auto t=one(tl,c.temporal,Pos::Adverb,{}).surface;
     if(c.fronted_temporal&&!c.question){words.insert(words.begin(),",");words.insert(words.begin(),t);}
     else words.push_back(t);
+    if(!c.temporal_degree.empty())words.push_back(one(tl,c.temporal_degree,Pos::Adverb,{}).surface);
    }
    return words;
   }
@@ -3062,6 +3072,7 @@ struct Engine::Impl {
     auto t=one(tl,c.temporal,Pos::Adverb,{}).surface;
     if(c.fronted_temporal&&!c.question){words.insert(words.begin(),",");words.insert(words.begin(),t);}
     else words.push_back(t);
+    if(!c.temporal_degree.empty())words.push_back(one(tl,c.temporal_degree,Pos::Adverb,{}).surface);
    }
    return words;
   }

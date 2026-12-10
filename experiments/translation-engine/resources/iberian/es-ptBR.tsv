@@ -146,7 +146,7 @@ es_start_obj	pt_start_obj	empezar	começar	vt	vt	work_noun,lesson,story,book	beg
 es_finish_obj	pt_finish_obj	terminar	terminar	vt	vt	work_noun,lesson,story,book,document	complete task
 es_speak	pt_speak	hablar	falar	vi	vi	-	speech intransitive
 es_think	pt_think	pensar	pensar	vi	vi	-	think intransitive
-es_study_obj	pt_study_obj	estudiar	estudar	vt	vt	language,lesson,text,document,language_name_de,language_name_ja	study material and named languages
+es_study_obj	pt_study_obj	estudiar	estudar	vt	vt	language,lesson,text,document,language_name_de,language_name_ja,language_name_fr,language_name_pt	study material and named languages
 es_read_activity	pt_read_activity	leer	ler	vi	vi	-	read intransitive
 es_write_activity	pt_write_activity	escribir	escrever	vi	vi	-	write intransitive
 es_eat_activity	pt_eat_activity	comer	comer	vi	vi	-	eat intransitive
@@ -370,6 +370,8 @@ es_german	pt_german	alemán	alemão	noun	noun	-	authored language noun; shared s
 es_japanese	pt_japanese	japonés	japonês	noun	noun	-	authored language noun; shared synset for the Japanese language
 es_language_name_de	pt_language_name_de	alemán	alemão	noun	noun	-	CLDR-named language domain sense for German
 es_language_name_ja	pt_language_name_ja	japonés	japonês	noun	noun	-	CLDR-named language domain sense for Japanese
+es_language_name_fr	pt_language_name_fr	francés	francês	noun	noun	-	CLDR-named language domain sense for French
+es_language_name_pt	pt_language_name_pt	portugués	português	noun	noun	-	CLDR-named language domain sense for Portuguese
 es_childhood	pt_childhood	infancia	infância	noun	noun	-	authored common noun; shared synset for the childhood period
 es_call_activity	pt_call_activity	llamar	chamar	vi	vi	-	authored intransitive calling activity
 es_do	pt_do	hacer	fazer	vt	vt	music,wnobjctx_171c66c068a2954de8b3,wnobjctx_1dc856bb4381ff2c1d07,wnobjctx_7533071fa396f15c764e,wnobjctx_c678f18b5e4a7a3a566f,wnobjctx_fd99ca25e21742807b80,wnp_00d0fa76892be407e8f9	authored directional transfer from UD-attested joint pairs; reverse direction remains the udctx pair sense

@@ -57,6 +57,7 @@ struct Clause {
     bool imperative=false;
     bool future_temporal_subordinate=false;
     std::string adjective_degree;
+    std::string temporal_degree;
     std::string postverbal_manner;
     // Temporal relation over an overt nominal landmark. The existing
     // temporal_interval remains the ordinary duration construction.
