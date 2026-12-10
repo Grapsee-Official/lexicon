@@ -602,8 +602,9 @@ struct StudyListsScreen: View {
                             if let list = vm.studyLists.first(where: {
                                 !$0.wordIds.isEmpty && $0.completedWords < $0.wordIds.count
                             }) {
+                                // Details = list detail (its Continue practice row
+                                // opens Practice); avoid burying it under Practice.
                                 vm.openChild(ChildPage(kind: .studyList, key: list.id))
-                                vm.openChild(ChildPage(kind: .practice, key: list.id))
                             }
                         } label: {
                             HStack(spacing: 4) {

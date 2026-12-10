@@ -841,11 +841,13 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
                     isDark = isDark,
                     actionLabel = "View details",
                     onAction = {
+                        // Details = the first unfinished list's detail page (its
+                        // Continue practice row opens Practice). Previously two
+                        // openChild calls buried the detail under Practice.
                         state.studyLists.firstOrNull {
                             it.wordIds.isNotEmpty() && it.completedWords < it.wordIds.size
                         }?.let {
                             viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, it.id))
-                            viewModel.openChild(ChildPage(ChildKind.PRACTICE, it.id))
                         }
                     },
                 )
