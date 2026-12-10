@@ -107,6 +107,11 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Stage D library run `48481622646` (commit `c4fd27bc`): **completed success**
+  — eighth consecutive full pass. Android library state hoisted to the
+  ViewModel (mirrors iOS); Explore "Stories from the Library" opens the
+  reader directly on both platforms; Android library/library_article
+  captures pass with the VM-seeded fixture.
 - Stage D run `48478520481` (commit `990fa5dd`): **completed success** —
   seventh consecutive full pass. Dictionary Quick Access History tile now
   opens the real History page (both platforms).
