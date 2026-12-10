@@ -2430,6 +2430,7 @@ struct Engine::Impl {
        }
       }else finite=finite_verbs(l,ts,cl.second,end,p,budget);
       if(finite.empty()){reject("no_finite_predicate_for_slot_pos");if(controlled_infinitive)observe("controlled_finite_empty");}
+       else if(controlled_infinitive)observe("controlled_finite_nonempty");
       for(auto v:finite){
        auto vf=v.finite_features;
        // Standalone present-subjunctive clauses are admitted only as
