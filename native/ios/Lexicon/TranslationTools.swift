@@ -166,7 +166,7 @@ struct TranslationStudioForm: View {
             }
             Text("Letters & manuscripts").font(.lexiconDisplay(20))
             ForEach([3, 4, 5, 6], id: \.self) { index in
-                Button(["Import a text document", "Translation history", "Selected Text Companion", "Bring text from another app"][index - 3]) {
+                Button(["Document Translation Import", "Translation history", "Selected Text Companion", "Bring text from another app"][index - 3]) {
                     vm.rememberStudioSession(session, for: pageId)
                     vm.openChild(ChildPage(kind: .translationStudio, index: index))
                 }.buttonStyle(.bordered)

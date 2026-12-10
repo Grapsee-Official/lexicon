@@ -246,7 +246,7 @@ internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, in
             TextButton(onClick = { recentEncoded = ""; preferences.edit().remove("studioRecentPairs").apply() }) { Text("Clear recent pairs") }
         }
         Text("Letters & manuscripts", color = ink, fontFamily = DisplayFontFamily, fontSize = 20.sp)
-        listOf(3 to "Import a text document", 4 to "Translation history", 5 to "Selected Text Companion", 6 to "Bring text from another app").forEach { (index, title) ->
+        listOf(3 to "Document Translation Import", 4 to "Translation history", 5 to "Selected Text Companion", 6 to "Bring text from another app").forEach { (index, title) ->
             OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = index)) }, modifier = Modifier.fillMaxWidth()) { Text(title) }
         }
     }
