@@ -1267,7 +1267,19 @@ struct Engine::Impl {
     if(!mapping(l,a.form->sense)){reject("missing_directional_adjective");continue;}
     np.adjective=a.form->sense;out.push_back({np,a.end});
    }
-   // Prenominal attributive adjectives (un nuevo estudiante) share
+   // Partitive quantification: little_amount determiner plus de
+    // plus a mass noun (un poco de azucar). The quantity is typed on
+    // the nominal; no measure conversion is inferred.
+    if(false&&d.first=="little_amount")
+     for(auto pr:analyze(l,ts,n.end,end,Pos::Preposition,budget))
+      if(pr.form->sense=="de")
+       for(auto n2:analyze(l,ts,pr.end,end,Pos::Noun,budget)){
+        if(!mass.count(concept(n2.form->sense))){reject("partitive_requires_mass");continue;}
+        if(!mapping(l,n2.form->sense)){reject("missing_directional_noun");continue;}
+        NounPhrase pn{n2.form->sense,d.first,"",n2.form->features};
+        pn.quantity_bound="partitive";out.push_back({pn,n2.end});
+       }
+    // Prenominal attributive adjectives (un nuevo estudiante) share
    // the same agreement and mapping requirements as postnominal ones.
    for(auto a:analyze(l,ts,d.second.second,n.end,Pos::Adjective,budget)){
     if(a.end!=n.end-n.form->keys.size())continue;
@@ -1304,6 +1316,15 @@ struct Engine::Impl {
   }
   for(const auto& d:starts){
    auto pre=prenominal(l,ts,d.second.second,end,budget,d.first,d.second.first);
+   if(d.first=="little_amount")
+    for(auto pr:analyze(l,ts,d.second.second,end,Pos::Preposition,budget))
+     if(pr.form->sense=="de")
+      for(auto n2:analyze(l,ts,pr.end,end,Pos::Noun,budget)){
+       if(!mass.count(concept(n2.form->sense))){reject("partitive_requires_mass");continue;}
+       if(!mapping(l,n2.form->sense)){reject("missing_directional_noun");continue;}
+       NounPhrase pn{n2.form->sense,d.first,"",n2.form->features};
+       pn.quantity_bound="partitive";out.push_back({pn,n2.end});
+      }
    out.insert(out.end(),pre.begin(),pre.end());
   }
   // A typed possessive modifier attaches to the noun phrase, never to
