@@ -107,6 +107,11 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Conversation/Document-label run `48530901531` (commit `b226032c`):
+  **completed success** — seventeenth consecutive full pass. Fixes the
+  prior increment's first-match placement (iOS Explore Conversation row
+  now carries “Letter by letter”); Document Translation value
+  “Import a file”.
 - Language-values run `48526868543` (commit `6927a9e2`): **completed success**
   — sixteenth consecutive full pass. Explore Language Explorer
   (“36 languages”) and Preferred pairs (“Your directions”) values.
