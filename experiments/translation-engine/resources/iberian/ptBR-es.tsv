@@ -368,6 +368,8 @@ pt_bowl	es_bowl	tigela	tazón	noun	noun	-	reverse authored common noun; shared s
 pt_fish	es_fish	peixe	pescado	noun	noun	-	reverse authored common noun; shared synset for the fish
 pt_german	es_german	alemão	alemán	noun	noun	-	reverse authored language noun; shared synset for the German language
 pt_japanese	es_japanese	japonês	japonés	noun	noun	-	reverse authored language noun; shared synset for the Japanese language
+pt_language_name_de	es_language_name_de	alemão	alemán	noun	noun	-	reverse CLDR-named language domain sense for German
+pt_language_name_ja	es_language_name_ja	japonês	japonés	noun	noun	-	reverse CLDR-named language domain sense for Japanese
 pt_childhood	es_childhood	infância	infancia	noun	noun	-	reverse authored common noun; shared synset for the childhood period
 pt_call_activity	es_call_activity	chamar	llamar	vi	vi	-	reverse authored intransitive calling activity
 pt_do	es_do	fazer	hacer	vt	vt	music,wnobjctx_171c66c068a2954de8b3,wnobjctx_1dc856bb4381ff2c1d07,wnobjctx_7533071fa396f15c764e,wnobjctx_c678f18b5e4a7a3a566f,wnobjctx_fd99ca25e21742807b80,wnp_00d0fa76892be407e8f9	reverse authored directional transfer from UD-attested joint pairs
