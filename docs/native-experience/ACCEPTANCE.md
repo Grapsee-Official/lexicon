@@ -107,6 +107,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Sidebar-title run `48636091092` (commit `fb88cbc0`): **completed success**
+  — thirty-fourth consecutive full pass. Sidebar rows now use exact
+  settings page titles (Language & Input / Privacy & Data Control /
+  Appearance & Themes / Help & About).
 - Correspondence-title run `48631495346` (commit `900e2c85`):
   **completed success** — thirty-third consecutive full pass.
   Conversation button now “Correspondence Archive” (destination title).
