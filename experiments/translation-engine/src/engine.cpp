@@ -2420,6 +2420,7 @@ struct Engine::Impl {
       if((p==Pos::VerbComplement)!=complement_head)continue;
       std::vector<VerbMatch> finite;
       if(controlled_infinitive){
+        observe("controlled_entered");
        if(!inherited||question||complement_head||p==Pos::VerbComplement||
           p==Pos::VerbCopular||!cl.first.empty()||!subject.c.temporal.empty())continue;
        for(auto v:analyze(l,ts,cl.second,end,p,budget)){
@@ -2428,7 +2429,7 @@ struct Engine::Impl {
         finite.push_back({v.form,v.end,logical,""});
        }
       }else finite=finite_verbs(l,ts,cl.second,end,p,budget);
-      if(finite.empty())reject("no_finite_predicate_for_slot_pos");
+      if(finite.empty()){reject("no_finite_predicate_for_slot_pos");if(controlled_infinitive)observe("controlled_finite_empty");}
       for(auto v:finite){
        auto vf=v.finite_features;
        // Standalone present-subjunctive clauses are admitted only as
