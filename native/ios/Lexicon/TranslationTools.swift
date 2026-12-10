@@ -1895,7 +1895,7 @@ struct TranslationResultForm: View {
                 VStack(spacing: 8) { original; translated }
             }
             if !copied.isEmpty { Text(copied).font(.lexiconBody(13)).foregroundStyle(p.accent) }
-            Text("Recorded dictionary equivalent · not a generated sentence").font(.lexiconLong(13)).foregroundStyle(p.mutedForeground)
+            Text("Recorded dictionary equivalent — not a generated sentence.").font(.lexiconLong(13)).foregroundStyle(p.accent)
             if let sense = translation.sense, !sense.isEmpty {
                 Text("In this sense").font(.lexiconDisplay(21))
                 Text(sense).font(.lexiconLong(16)).textSelection(.enabled)
@@ -1914,6 +1914,7 @@ struct TranslationResultForm: View {
             Button("Copy both languages") { copy(noteBody, label: "Bilingual entry copied") }.buttonStyle(.bordered)
             Text("Other ways to say it").font(.lexiconDisplay(22))
             if alternatives.isEmpty { Text("No other equivalent in this language is recorded for this entry.").font(.lexiconLong(15)) }
+            else { Text("Multiple recorded equivalents — catalog order, not a ranking. Choose a sense.").font(.lexiconLong(14)).foregroundStyle(p.accent) }
             ForEach(Array(alternatives.prefix(5)), id: \.id) { alternative in
                 Button { vm.openChild(ChildPage(kind: .translation, key: alternative.id), word: word) } label: {
                     VStack(alignment: .leading, spacing: 5) {

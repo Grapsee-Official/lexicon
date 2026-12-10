@@ -1676,7 +1676,7 @@ internal fun TranslationResultForm(vm: LexiconViewModel, word: WordEntry, transl
             }
         }
         if (copied.isNotBlank()) Text(copied, color = accent, fontSize = 13.sp)
-        Text("Recorded dictionary equivalent · not a generated sentence", color = accent, fontFamily = LongFontFamily, fontSize = 13.sp)
+        Text("Recorded dictionary equivalent — not a generated sentence.", color = accent, fontFamily = LongFontFamily, fontSize = 13.sp)
         if (translation.sense.isNotBlank()) {
             Text("In this sense", color = ink, fontFamily = DisplayFontFamily, fontSize = 21.sp)
             SelectionContainer { ChildParagraph(translation.sense, ink) }
@@ -1693,6 +1693,7 @@ internal fun TranslationResultForm(vm: LexiconViewModel, word: WordEntry, transl
         OutlinedButton(onClick = { copy(noteBody, "Bilingual entry copied") }, modifier = Modifier.fillMaxWidth()) { Text("Copy both languages") }
         Text("Other ways to say it", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
         if (alternatives.isEmpty()) ChildParagraph("No other equivalent in this language is recorded for this entry.", ink)
+        else ChildParagraph("Multiple recorded equivalents — catalog order, not a ranking. Choose a sense.", accent)
         alternatives.take(5).forEach { alternative ->
             OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION, alternative.identity), word) },
                 modifier = Modifier.fillMaxWidth()) {
