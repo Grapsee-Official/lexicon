@@ -46,6 +46,10 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
@@ -134,7 +138,7 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
             Triple("Writing", "Writing Studio", ChildPage(ChildKind.WRITING_STUDIO, index = 0)),
             Triple("Translation", "Translation Studio", ChildPage(ChildKind.TRANSLATION_STUDIO, index = 0)),
             Triple("Communication", "Conversation Translator", ChildPage(ChildKind.CONVERSATION, index = 0)),
-            Triple("Study", "Personal study plan", ChildPage(ChildKind.STUDY_LIST, index = 3)),
+            Triple("Study", "Study lists", ChildPage(ChildKind.STUDY_LIST, index = 3)),
         ).filter { it.first in interests }
         if (shortcuts.isNotEmpty()) item(key = "chosen-interests") {
             SettingsGroup(title = "Your favourite corners") {
@@ -158,8 +162,8 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
             SettingsGroup(title = "Words & Expressions") {
                 SettingsRow(Icons.Outlined.Description, "Phrases & Idioms", "Phrases & Idioms", "", { viewModel.openChild(ChildPage(ChildKind.IDIOM, index = 0)) })
                 SettingsRow(Icons.Outlined.Description, "Expanded Exploration", "Words in other languages", "Recorded translations", { viewModel.navigate(ScreenRoute.EXPANDED_EXPLORATION) })
-                SettingsRow(Icons.Outlined.Info, "Word of the Day", "Word of the Day", "", { viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY) })
-                SettingsRow(Icons.Outlined.Info, "Category Directory", "Explore by category", "", { viewModel.navigate(ScreenRoute.CATEGORY_DIRECTORY) })
+                SettingsRow(Icons.Outlined.DateRange, "Word of the Day", "Word of the Day", "", { viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY) })
+                SettingsRow(Icons.Outlined.StarOutline, "Category Directory", "Explore by category", "", { viewModel.navigate(ScreenRoute.CATEGORY_DIRECTORY) })
                 SettingsRow(Icons.Outlined.Description, "Word Builder", "Word Builder", "Try a word", { viewModel.openChild(ChildPage(ChildKind.WORD_ACTIONS, index = 2), LexiconData.featuredWord()) }, isLast = true)
             }
         }
@@ -182,7 +186,7 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
                 SettingsRow(Icons.Outlined.Description, "Study Lists", "Study Lists", "", { viewModel.navigate(ScreenRoute.STUDY_LISTS) })
                 SettingsRow(Icons.Outlined.Description, "Learning Progress", "Learning Progress", "", { viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, index = 2)) })
                 SettingsRow(Icons.Outlined.Description, "Personal Study Plan", "Personal Study Plan", "", { viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, index = 3)) })
-                SettingsRow(Icons.Outlined.Info, "Pronunciation Studio", "Pronunciation Studio", "Hear a word", { viewModel.openChild(ChildPage(ChildKind.WORD_ACTIONS, index = 1), LexiconData.featuredWord()) }, isLast = true)
+                SettingsRow(Icons.Outlined.VolumeUp, "Pronunciation Studio", "Pronunciation Studio", "Hear a word", { viewModel.openChild(ChildPage(ChildKind.WORD_ACTIONS, index = 1), LexiconData.featuredWord()) }, isLast = true)
             }
         }
         item(key = "footer") { MoreFooter() }

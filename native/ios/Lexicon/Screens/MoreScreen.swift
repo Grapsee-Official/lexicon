@@ -31,7 +31,7 @@ struct ExploreScreen: View {
             ("Writing",SettingsRowSpec(icon:"pencil.and.outline",label:"Writing Studio",value:"Drafts",action:{ vm.openChild(ChildPage(kind:.writingStudio,index:0)) })),
             ("Translation",SettingsRowSpec(icon:"character.bubble",label:"Translation Studio",value:"Local words",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:0)) })),
             ("Communication",SettingsRowSpec(icon:"bubble.left.and.bubble.right",label:"Conversation Translator",value:"",action:{ vm.openChild(ChildPage(kind:.conversation,index:0)) })),
-            ("Study",SettingsRowSpec(icon:"list.bullet",label:"Personal study plan",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:3)) }))]
+            ("Study",SettingsRowSpec(icon:"list.bullet",label:"Study lists",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:3)) }))]
         return all.filter { chosen.contains($0.0) }.map { $0.1 }
     }
 
