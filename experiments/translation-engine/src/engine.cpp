@@ -3270,7 +3270,7 @@ struct Engine::Impl {
   if(c.has_nominal_complement){
     if(c.nominal_complement.pronoun_possessor=="like_as"){
      words.push_back(one(tl,"like_as",Pos::Preposition,{}).surface);
-     Features pf;pf.person=Person::Third;pf.number=c.nominal_complement.source_features.number;
+     Features pf=c.nominal_complement.source_features;
      words.push_back(one(tl,c.nominal_complement.noun,Pos::Pronoun,pf).surface);
     }else{auto np=realize_np(sl,tl,c.nominal_complement,false);words.insert(words.end(),np.begin(),np.end());}
    }
