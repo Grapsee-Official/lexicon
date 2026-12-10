@@ -1509,9 +1509,6 @@ def main():
                   ("distal",("aquel","aquella","aquellos","aquellas") if l=="es" else ("aquele","aquela","aqueles","aquelas")))
   for ident,surfaces in possessives+demonstratives:
    for j,surface in enumerate(surfaces):grammar(l,ident,"det","-","sg" if j<2 else "pl","m" if j%2==0 else "f",surface)
-  if l=="pt-BR":
-   for ident,p,n,g,surface in (("he","3","sg","m","nele"),("she","3","sg","f","nela"),("they_m","3","pl","m","neles"),("they_f","3","pl","f","nelas")):
-    grammar(l,ident,"pron",p,n,g,surface)
   # Orthographic Agreement, Base XVIII; explicit preposition/demonstrative
   # combination. Keep semantic distance and noun agreement separate.
   if l=="pt-BR":

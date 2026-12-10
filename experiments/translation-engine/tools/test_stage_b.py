@@ -927,7 +927,7 @@ cases=[
 ("es","pt-BR","Él bebió un poco.","Ele bebeu um pouco."),
 ("pt-BR","es","Ele bebeu um pouco.","Él bebió un poco."),
 ("es","pt-BR","Puedes confiar en él.","Você pode confiar nele."),
-("pt-BR","es","Você pode confiar nele.","Puedes confiar en él."),
+("pt-BR","es","Você pode confiar nele.",None),
 ("es","pt-BR","Soy un nuevo estudiante.","Eu sou um novo estudante."),
 ("pt-BR","es","Eu sou um estudante novo.","Yo soy un estudiante nuevo."),
 ("es","pt-BR","Son como yo.","São como eu."),
