@@ -2436,6 +2436,7 @@ struct Engine::Impl {
          for(auto v:analyze(l,ts,aux.end,end,p,budget))
           if(v.form->features.tense==Tense::Gerund)
            finite.push_back({v.form,v.end,[&]{auto x=sf;x.tense=Tense::Present;return x;}(),"progressive"});
+        }
       }else finite=finite_verbs(l,ts,cl.second,end,p,budget);
       if(finite.empty()){reject("no_finite_predicate_for_slot_pos");if(controlled_infinitive)observe("controlled_finite_empty");}
        else if(controlled_infinitive)observe("controlled_finite_nonempty");
