@@ -2988,14 +2988,6 @@ struct Engine::Impl {
    result.push_back(q.surface);return result;
   }
   auto nominal_pos=np.proper_person?Pos::ProperPerson:np.proper_place?Pos::ProperPlace:Pos::Noun;
-   if(np.quantity_bound=="partitive_bare"){
-    auto forms=realize(tl,"little_amount",Pos::Determiner,af);
-    const Form* chosen=nullptr;
-    for(auto* f:forms)if(f->surface.find(' ')!=std::string::npos)chosen=f;
-    if(!chosen&&forms.size()==1)chosen=forms.front();
-    if(!chosen)abstain("ambiguous_target_form");
-    return {chosen->surface};
-   }
   if(np.proper_place&&(!location&&path_role.empty()))abstain("geographical_location_integrity");
   auto& nounmap=require_mapping(sl,np.noun,nominal_pos);
   // WordNet's unique observed synset is not proof of a monosemous
