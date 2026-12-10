@@ -296,7 +296,7 @@ bool adjunct_frame(const std::string& id,const std::string& predicate,Pos p){
  }
  if(temporal_adjunct(id)){
   static const std::set<std::string> events={"arrive","leave","return","travel","sleep","work","start","finish","start_obj","finish_obj","wake","read","write","buy","eat","drink","read_activity","write_activity","eat_activity","study","study_obj","speak","speak_topic","speak_language","hablar"};
-  return events.count(verb)&&(p==Pos::VerbTransitive||p==Pos::VerbIntransitive);
+  return events.count(verb)&&(p==Pos::VerbTransitive||p==Pos::VerbIntransitive||p==Pos::VerbPrepositional);
  }
  static const std::set<std::string> actions={"read","write","remember","read_activity","write_activity","eat","eat_activity","drink","walk","run","swim","sing","sing_obj","dance","work","study","study_obj","speak","speak_language","cook","cook_activity","prepare","wash","clean","paint","repair","build","translate","explain","repeat"};
  return manner(id)&&actions.count(verb)&&(p==Pos::VerbTransitive||p==Pos::VerbIntransitive);
