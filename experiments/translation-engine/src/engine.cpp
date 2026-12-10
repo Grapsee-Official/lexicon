@@ -2946,8 +2946,7 @@ struct Engine::Impl {
         if((controlled_infinitive&&inherited&&(concept(inherited->predicate)=="want"||concept(inherited->predicate)=="hate"||concept(inherited->predicate)=="love")||c.modality=="desire")&&p==Pos::VerbTransitive&&candidates.empty()){
          Clause bare=c;bare.has_object=false;add(bare,p,v.end);
         }
-        reject("missing_object_phrase");
-       }
+        if(candidates.empty())reject("missing_object_phrase");
         for(auto& np:candidates){
          if(!allows_object(l,c.predicate,*m,np.np.noun)&&!(language_domain_support&&named_language(np.np.noun)&&p==Pos::VerbTransitive)){reject("object_argument_constraint");continue;}
          if(concept(c.predicate).rfind("framet_",0)==0){
