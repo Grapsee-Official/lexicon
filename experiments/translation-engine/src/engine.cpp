@@ -2804,7 +2804,7 @@ struct Engine::Impl {
           objects.emplace_back("",""+adv.form->sense,adv.end);
        for(auto& obj:objects){
         bool marked=std::get<0>(obj)=="to"||std::get<0>(obj)=="to_m";
-        if(indefinite_pronoun_support&&(p==Pos::VerbTransitive||p==Pos::VerbPrepositional)&&!object_gap&&(c.modality.empty()||c.modality=="progressive")&&c.clitic.empty()){
+        if(indefinite_pronoun_support&&(p==Pos::VerbTransitive||p==Pos::VerbPrepositional||concept(c.predicate)=="speak")&&!object_gap&&(c.modality.empty()||c.modality=="progressive")&&c.clitic.empty()){
          static const std::set<std::string> human_frames={"see","hear","find","search","visit","call","assist","love","hate","know_person"};
          static const std::set<std::string> thing_frames={"see","hear","find","read","write","buy","eat","drink","sell","prepare","carry","learn","know_answer","do","repeat","know_person","speak","speak_topic"};
          for(auto q:analyze(l,ts,std::get<2>(obj),end,Pos::Pronoun,budget)){
@@ -2812,7 +2812,7 @@ struct Engine::Impl {
           if(!indefinite_pronoun(id)&&!(demonstrative_composition_support&&deictic_pronoun(id)))continue;
           bool human=person_pronoun(id);
           if(human?!human_frames.count(concept(c.predicate)):!(thing_frames.count(concept(c.predicate))||concept(c.predicate).rfind("framet_",0)==0))continue;
-          if(l==Language::Spanish?(human?std::get<0>(obj)!="to":!(std::get<0>(obj).empty()||p==Pos::VerbPrepositional)):!(std::get<0>(obj).empty()||p==Pos::VerbPrepositional))continue;
+          if(l==Language::Spanish?(human?std::get<0>(obj)!="to":!(std::get<0>(obj).empty()||p==Pos::VerbPrepositional||concept(c.predicate)=="speak")):!(std::get<0>(obj).empty()||p==Pos::VerbPrepositional))continue;
           auto quantified=c;quantified.has_object=true;quantified.personal_object=human;
           quantified.object=NounPhrase{id,"","",q.form->features};quantified.postverbal_manner=std::get<1>(obj);
           add(quantified,p,q.end);
@@ -2836,7 +2836,7 @@ struct Engine::Impl {
         }
         if(candidates.empty())reject("missing_object_phrase");
         for(auto& np:candidates){
-         if(!allows_object(l,c.predicate,*m,np.np.noun)&&!(language_domain_support&&named_language(np.np.noun)&&concept(c.predicate)=="study"&&p==Pos::VerbTransitive)){reject("object_argument_constraint");continue;}
+         if(!allows_object(l,c.predicate,*m,np.np.noun)&&!(language_domain_support&&named_language(np.np.noun)&&p==Pos::VerbTransitive)){reject("object_argument_constraint");continue;}
          if(concept(c.predicate).rfind("framet_",0)==0){
           // A shared English frame is not sufficient to infer personal-a
           // or a missing object, and neither pronoun nor noun-class gates
