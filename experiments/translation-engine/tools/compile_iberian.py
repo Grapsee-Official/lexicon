@@ -1644,7 +1644,7 @@ def main():
   # Portuguese antes/depois de, após and desde are literal temporal
   # relational markers, not context-free adverb substitutions.
   grammar(l,"like_as","prep","-","-","-","como")
-   grammar(l,"before_marker","prep","-","-","-","antes")
+  grammar(l,"before_marker","prep","-","-","-","antes")
   grammar(l,"after_marker","prep","-","-","-","después" if l=="es" else "depois")
   grammar(l,"time_later","adv","-","-","-","después" if l=="es" else "depois")
   grammar(l,"since_marker","prep","-","-","-","desde")
