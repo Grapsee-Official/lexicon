@@ -1898,8 +1898,9 @@ struct Engine::Impl {
     }
     if(x.activity_complement){
      const auto& a=x.activity_complement->clause;
-     if(!activity_complement_support||!x.experiencer_construction||concept(x.predicate)!="like"||
-        x.subject_features.person!=Person::First||x.nominal_subject||x.has_object||x.has_location||
+     bool desire_shape=concept(x.predicate)=="want"||concept(x.predicate)=="hate"||concept(x.predicate)=="love";
+     if(!activity_complement_support||!(x.experiencer_construction&&concept(x.predicate)=="like"&&
+        x.subject_features.person==Person::First||desire_shape)||x.nominal_subject||x.has_object||x.has_location||
         x.shared_subject||!x.modality.empty()||!x.clitic.empty()||!x.temporal.empty()||
         x.recipient||x.temporal_interval||!x.path_role.empty()||!a.controlled_infinitive||
         !a.shared_subject||a.activity_complement||a.purpose_clause||a.negative||
