@@ -33,7 +33,7 @@ es_wash	pt_wash	lavar	lavar	vt	vt	car,shirt,shoe,apple,fruit,hand	wash physical 
 es_clean	pt_clean	limpiar	limpar	vt	vt	house,room,table,window,door,car	clean physical thing
 es_cook	pt_cook	cocinar	cozinhar	vt	vt	food,meat,rice	cook food
 es_prepare	pt_prepare	preparar	preparar	vt	vt	food,coffee,tea,document	prepare
-es_need	pt_need	necesitar	precisar	vt	vp	book,key,water,food,money,help,medicine,phone,computer	ES direct object; BR precisar de
+es_need	pt_need	necesitar	precisar	vt	vp	book,key,water,food,money,help,medicine,phone,computer,sugar	ES direct object; BR precisar de
 es_understand	pt_understand	entender	entender	vt	vt	text,message,letter,story,question,answer,word	understand content
 es_learn	pt_learn	aprender	aprender	vt	vt	word,language,lesson	learn
 es_teach	pt_teach	enseñar	ensinar	vt	vt	language,lesson	teach subject matter
