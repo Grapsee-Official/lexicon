@@ -42,10 +42,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.StarOutline
@@ -143,7 +145,15 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
         if (shortcuts.isNotEmpty()) item(key = "chosen-interests") {
             SettingsGroup(title = "Your favourite corners") {
                 shortcuts.forEachIndexed { index, item ->
-                    SettingsRow(Icons.Outlined.Info, item.second, item.second, "", { viewModel.openChild(item.third) }, isLast = index == shortcuts.lastIndex)
+                    val shortcutIcon = when (item.first) {
+                        "Reading" -> Icons.AutoMirrored.Outlined.MenuBook
+                        "Writing" -> Icons.Outlined.Edit
+                        "Translation" -> Icons.Outlined.Language
+                        "Communication" -> Icons.Outlined.Language
+                        "Study" -> Icons.Outlined.School
+                        else -> Icons.Outlined.Info
+                    }
+                    SettingsRow(shortcutIcon, item.second, item.second, "", { viewModel.openChild(item.third) }, isLast = index == shortcuts.lastIndex)
                 }
             }
         }
