@@ -1279,6 +1279,7 @@ struct Engine::Impl {
    // noun does not begin immediately after the determiner. This loop
    // is independent of the noun loop above, which only sees nouns
    // starting right after the determiner.
+   for(auto& d:starts){
    reject("shifted_loop_entered");
     for(auto a:analyze(l,ts,d.second.second,end,Pos::Adjective,budget)){
     if(a.end>=end)continue;
@@ -1290,6 +1291,7 @@ struct Engine::Impl {
      if(!mapping(l,a.form->sense)||!mapping(l,n2.form->sense))continue;
      NounPhrase pn{n2.form->sense,d.first,"",f2};pn.lexical_prenominal=a.form->sense;out.push_back({pn,n2.end});
     }
+   }
    }
   }
   for(const auto& d:starts){
