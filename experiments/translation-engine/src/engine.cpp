@@ -1898,7 +1898,7 @@ struct Engine::Impl {
     }
     if(x.activity_complement){
      const auto& a=x.activity_complement->clause;
-     bool desire_shape=concept(x.predicate)=="want"||concept(x.predicate)=="hate"||concept(x.predicate)=="love";
+     bool desire_shape=concept(x.predicate)=="hate"||concept(x.predicate)=="love";
      if(!activity_complement_support||!(x.experiencer_construction&&concept(x.predicate)=="like"&&
         x.subject_features.person==Person::First||desire_shape)||x.nominal_subject||x.has_object||x.has_location||
         x.shared_subject||!x.modality.empty()||!x.clitic.empty()||!x.temporal.empty()||
@@ -2555,7 +2555,7 @@ struct Engine::Impl {
         // resolve uniquely as controlled.
         if(activity_complement_support&&!controlled_infinitive&&c.modality.empty()&&
            !inherited&&!object_gap&&cl.first.empty()&&p==Pos::VerbTransitive&&
-           (concept(c.predicate)=="hate"||concept(c.predicate)=="love"||concept(c.predicate)=="want")){
+           (concept(c.predicate)=="hate"||concept(c.predicate)=="love")){
          for(auto& e:parse_research(l,ts,v.end,end,budget,false,diagnostics,false,Tense::None,&c,false,nullptr,false,true)){
           if(!e.second.first.controlled_infinitive||!e.second.first.shared_subject||e.second.first.has_object)continue;
           auto a=c;a.activity_complement=std::make_shared<const RelativeClause>(RelativeClause{e.second.first,e.second.second,false,false});
@@ -2946,7 +2946,7 @@ struct Engine::Impl {
         if(candidates.empty()){
         // Objectless controlled infinitives (quiero aprender) store
         // directly: control supplies the subject, no object exists.
-        if(controlled_infinitive&&p==Pos::VerbTransitive&&inherited&&(concept(inherited->predicate)=="want"||concept(inherited->predicate)=="hate"||concept(inherited->predicate)=="love")&&candidates.empty()){
+        if(controlled_infinitive&&p==Pos::VerbTransitive&&inherited&&(concept(inherited->predicate)=="hate"||concept(inherited->predicate)=="love")&&candidates.empty()){
          Clause bare=c;bare.has_object=false;add(bare,p,v.end);
         }
         reject("missing_object_phrase");
