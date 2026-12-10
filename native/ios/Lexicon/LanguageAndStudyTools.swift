@@ -1092,7 +1092,10 @@ struct WelcomeForm:View {
     }
     private func usable(_ code:String)->Bool { choices.contains { $0.code == code } }
     private func open(_ index:Int) { vm.openChild(ChildPage(kind:.onboarding,index:index)) }
-    private func finishSetup() { setupSeen = true; vm.setActiveTab(.home) }
+    private func finishSetup() {
+        setupSeen = true
+        if !vm.routeHistory.isEmpty { vm.navigateBack() } else { vm.setActiveTab(.home) }
+    }
     private func heading(_ title:String)->some View { Text(title).font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent) }
     private func paper(_ title:String,_ body:String,_ action:String,_ click:@escaping ()->Void)->some View {
         VStack(alignment:.leading,spacing:6) {

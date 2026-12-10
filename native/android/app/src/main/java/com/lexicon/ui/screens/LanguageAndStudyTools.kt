@@ -1061,7 +1061,10 @@ internal fun WelcomeForm(vm:LexiconViewModel,mode:Int,ink:Color,accent:Color,car
     var message by rememberSaveable { mutableStateOf("") }
     fun open(index:Int) = vm.openChild(ChildPage(ChildKind.ONBOARDING,index = index))
     fun finishSetup() {
-        if (profile.edit().putBoolean("setupSeen",true).commit()) vm.setActiveTab(com.lexicon.data.TabKey.HOME)
+        if (profile.edit().putBoolean("setupSeen",true).commit()) {
+            if (state.routeHistory.isNotEmpty() || state.readingHistory.isNotEmpty()) vm.navigateBack()
+            else vm.setActiveTab(com.lexicon.data.TabKey.HOME)
+        }
         else message = "Unable to save the setup preference."
     }
     fun label(code:String) = choices.firstOrNull { it.code == code }?.name ?: code.ifBlank { "Not selected" }
