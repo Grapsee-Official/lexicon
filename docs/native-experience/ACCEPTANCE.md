@@ -107,6 +107,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Collections-display run `48571334996` (commit `2507f1aa`):
+  **completed success** — twenty-fifth consecutive full pass. Filter
+  pills, inline filter options and quad card now display “Favourites”
+  (internal “Favorites” keys unchanged).
 - Favourites-spelling run `48565374411` (commit `d5851126`):
   **completed success** — twenty-fourth consecutive full pass. Search
   Results action now “Add to Favourites” (tiles already used Favourite).
