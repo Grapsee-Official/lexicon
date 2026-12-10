@@ -1269,6 +1269,7 @@ struct Engine::Impl {
    // Prenominal attributive adjectives (un nuevo estudiante) share
    // the same agreement and mapping requirements as postnominal ones.
    for(auto a:analyze(l,ts,d.second.second,n.end,Pos::Adjective,budget)){
+    if(a.end!=n.end)continue;
     if(!agrees(a.form->features.gender,f.gender)||!agrees(a.form->features.number,f.number)){reject("prenominal_adjective_agreement");continue;}
     if(!mapping(l,a.form->sense)){reject("missing_directional_adjective");continue;}
     NounPhrase pn{n.form->sense,d.first,"",f};pn.lexical_prenominal=a.form->sense;out.push_back({pn,n.end});
@@ -3013,13 +3014,11 @@ struct Engine::Impl {
    out.push_back(one(tl,np.prenominal_modifier,Pos::Adjective,af).surface);
   }
   if(!np.lexical_prenominal.empty()){
-   if(!prenominal_lexical_frames.empty()&&(!prenominal_lexical_frames.count({sl,np.noun,np.lexical_prenominal})||
-      !np.prenominal_modifier.empty()||!np.adjective.empty()))abstain("lexical_prenominal_frame_integrity");
    auto& m=require_mapping(sl,np.lexical_prenominal,Pos::Adjective);
    out.push_back(one(tl,m.target,m.target_pos,af).surface);
   }
   out.push_back(noun.surface);
-  if(!np.adjective.empty()){auto& m=require_mapping(sl,np.adjective,Pos::Adjective);out.push_back(one(tl,m.target,m.target_pos,af).surface);}
+  if(!np.adjective.empty()&&np.lexical_prenominal.empty()){auto& m=require_mapping(sl,np.adjective,Pos::Adjective);out.push_back(one(tl,m.target,m.target_pos,af).surface);}
   if(np.possessor){
    if(np.genitive_relation=="lexical_de"){
     auto mode=np.possessor->determiner.empty()?"bare":np.possessor->determiner=="def"?"def":"";
