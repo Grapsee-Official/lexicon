@@ -293,7 +293,7 @@ fun LexiconSidebar(viewModel: LexiconViewModel) {
         SidebarGroup("Privacy and personal control", ink, accent)
         SidebarRow(Icons.Outlined.Lock, "Privacy & data controls") { goSettings(4) }
         SidebarRow(Icons.Outlined.Info, "Activity history") { go(ChildPage(ChildKind.HISTORY, index = 1)) }
-        SidebarRow(Icons.Outlined.Lock, "Permissions") { goSettings(4) }
+        SidebarRow(Icons.Outlined.Lock, "App permissions") { goSettings(4) }
         SidebarGroup("Application preferences", ink, accent)
         SidebarRow(Icons.Outlined.Settings, "Settings") { goSettings(0) }
         SidebarRow(Icons.Outlined.Visibility, "Theme: " + if (isDark) "Dark" else "Light") { viewModel.toggleTheme() }

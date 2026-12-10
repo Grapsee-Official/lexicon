@@ -210,7 +210,7 @@ struct LexiconSidebar: View {
                 groupTitle("Privacy and personal control")
                 row(icon: "lock.shield", label: "Privacy & data controls") { goSettings(4) }
                 row(icon: "clock.arrow.circlepath", label: "Activity history") { go(ChildPage(kind: .history, index: 1)) }
-                row(icon: "lock", label: "Permissions") { goSettings(4) }
+                row(icon: "lock", label: "App permissions") { goSettings(4) }
 
                 groupTitle("Application preferences")
                 row(icon: "gearshape", label: "Settings") { goSettings(0) }
