@@ -1239,7 +1239,7 @@ struct Engine::Impl {
    Features f;f.number=ts[i].surface=="1"?Number::Singular:Number::Plural;
    starts.push_back({"cardinal",{f,i+1}});
   }
-  const std::set<std::string> mass={"milk","water","coffee","tea","juice","wine","bread","food","meat","rice","cheese","money","music","help","salt","alcohol"};
+  const std::set<std::string> mass={"milk","water","coffee","tea","juice","wine","bread","food","meat","rice","cheese","money","music","help","salt","alcohol","sugar"};
   if(starts.empty())reject("no_determiner_at_np_slot");
   for(auto& d:starts)for(auto n:analyze(l,ts,d.second.second,end,Pos::Noun,budget)){
    auto f=n.form->features;
