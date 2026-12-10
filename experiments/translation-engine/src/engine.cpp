@@ -1281,7 +1281,7 @@ struct Engine::Impl {
    // starting right after the determiner.
    for(auto& d:starts){
    reject("shifted_loop_entered");
-    if(d.first.empty())continue;
+    if(d.first.empty()||prenominal_lexical_frames.empty())continue;
     for(auto a:analyze(l,ts,d.second.second,end,Pos::Adjective,budget)){
     if(prenominal_modifier(a.form->sense))continue;
      bool operator_dup=false;
