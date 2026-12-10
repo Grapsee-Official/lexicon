@@ -107,6 +107,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Honest-label run `48513974481` (commit `a87ef047`): **completed success**
+  — thirteenth consecutive full pass. Explore “Words in other languages”
+  sub-label now reads “Where recorded” (destination shows only recorded
+  equivalents; 36-language coverage not claimed).
 - Home-settle run `48509021841` (commit `a85d4ec0`): **completed success** —
   twelfth consecutive full pass (excluding the cancelled run). light/home
   bookplate geometry passes with the 4s settle.
