@@ -159,7 +159,7 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
         item(key = "explore-communication") {
             SettingsGroup(title = "Language & Communication") {
                 SettingsRow(Icons.Outlined.Language, "Translation Studio", "Translation Studio", "Local words", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 0)) })
-                SettingsRow(Icons.Outlined.Language, "Conversation Translator", "Conversation Translator", "", { viewModel.openChild(ChildPage(ChildKind.CONVERSATION, index = 0)) })
+                SettingsRow(Icons.Outlined.Language, "Conversation Translator", "Conversation Translator", "Letter by letter", { viewModel.openChild(ChildPage(ChildKind.CONVERSATION, index = 0)) })
                 SettingsRow(Icons.Outlined.Language, "Camera Translator", "Camera Translator", "On this device", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 1)) })
                 SettingsRow(Icons.Outlined.Description, "Document Translation", "Document Translation", "", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 3)) })
                 SettingsRow(Icons.Outlined.Language, "Language Explorer", "Language Explorer", "", { viewModel.openChild(ChildPage(ChildKind.LANGUAGES, index = 0)) })
