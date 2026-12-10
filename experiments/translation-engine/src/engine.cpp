@@ -2942,7 +2942,14 @@ struct Engine::Impl {
          auto coordinated=coordinated_nominal(l,ts,std::get<2>(obj),end,budget,diagnostics);
          candidates.insert(candidates.end(),coordinated.begin(),coordinated.end());
         }
-        if(candidates.empty())reject("missing_object_phrase");
+        if(candidates.empty()){
+        // Objectless controlled infinitives (quiero aprender) store
+        // directly: control supplies the subject, no object exists.
+        if(controlled_infinitive&&p==Pos::VerbTransitive){
+         Clause bare=c;bare.has_object=false;add(bare,p,v.end);
+        }
+        reject("missing_object_phrase");
+       }
         for(auto& np:candidates){
          if(!allows_object(l,c.predicate,*m,np.np.noun)&&!(language_domain_support&&named_language(np.np.noun)&&p==Pos::VerbTransitive)){reject("object_argument_constraint");continue;}
          if(concept(c.predicate).rfind("framet_",0)==0){
