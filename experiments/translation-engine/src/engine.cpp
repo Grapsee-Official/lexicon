@@ -2988,6 +2988,14 @@ struct Engine::Impl {
    result.push_back(q.surface);return result;
   }
   auto nominal_pos=np.proper_person?Pos::ProperPerson:np.proper_place?Pos::ProperPlace:Pos::Noun;
+   if(np.quantity_bound=="partitive_bare"){
+    auto forms=realize(tl,"little_amount",Pos::Determiner,af);
+    const Form* chosen=nullptr;
+    for(auto* f:forms)if(f->surface.find(' ')!=std::string::npos)chosen=f;
+    if(!chosen&&forms.size()==1)chosen=forms.front();
+    if(!chosen)abstain("ambiguous_target_form");
+    return {chosen->surface};
+   }
   if(np.proper_place&&(!location&&path_role.empty()))abstain("geographical_location_integrity");
   auto& nounmap=require_mapping(sl,np.noun,nominal_pos);
   // WordNet's unique observed synset is not proof of a monosemous
@@ -3070,7 +3078,7 @@ struct Engine::Impl {
     if(!chosen)abstain("ambiguous_target_form");
     out.push_back(chosen->surface);
     return out;
-   }else if(!np.quantity_bound.empty()){
+   }else if(!np.quantity_bound.empty()&&np.quantity_bound!="partitive"){
    if(!threshold_quantity_support||af.number!=Number::Plural||
       (np.quantity_bound!="quantity_more"&&np.quantity_bound!="quantity_less")||
       (determiner!="cardinal"&&number_id(determiner,"number_")<2))abstain("quantity_bound_generation_integrity");
