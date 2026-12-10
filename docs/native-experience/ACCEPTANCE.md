@@ -107,6 +107,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Note-edit run `48646618932` (commit `9ad10eb3`): **completed success**
+  — thirty-sixth consecutive full pass. Note card “Edit note” no longer
+  double-pushes (NOTE buried under NOTE_EDITOR) on either platform.
 - Collections-notes run `48641114790` (commit `5f0ca605`):
   **completed success** — thirty-fifth consecutive full pass. Collections
   “Notes” pill now filters Recently Added in place (note rows, query-aware,
