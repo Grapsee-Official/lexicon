@@ -2557,7 +2557,7 @@ struct Engine::Impl {
            !inherited&&!object_gap&&cl.first.empty()&&p==Pos::VerbTransitive&&
            (concept(c.predicate)=="hate"||concept(c.predicate)=="love"||concept(c.predicate)=="want")){
          for(auto& e:parse_research(l,ts,v.end,end,budget,false,diagnostics,false,Tense::None,&c,false,nullptr,false,true)){
-          if(!e.second.first.controlled_infinitive||!e.second.first.shared_subject)continue;
+          if(!e.second.first.controlled_infinitive||!e.second.first.shared_subject||e.second.first.has_object)continue;
           auto a=c;a.activity_complement=std::make_shared<const RelativeClause>(RelativeClause{e.second.first,e.second.second,false,false});
           add(a,p,end);
          }
@@ -2946,7 +2946,7 @@ struct Engine::Impl {
         if(candidates.empty()){
         // Objectless controlled infinitives (quiero aprender) store
         // directly: control supplies the subject, no object exists.
-        if(controlled_infinitive&&p==Pos::VerbTransitive&&inherited&&(concept(inherited->predicate)=="want"||concept(inherited->predicate)=="hate"||concept(inherited->predicate)=="love")){
+        if(controlled_infinitive&&p==Pos::VerbTransitive&&inherited&&(concept(inherited->predicate)=="want"||concept(inherited->predicate)=="hate"||concept(inherited->predicate)=="love")&&candidates.empty()){
          Clause bare=c;bare.has_object=false;add(bare,p,v.end);
         }
         reject("missing_object_phrase");
