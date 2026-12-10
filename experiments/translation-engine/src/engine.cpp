@@ -1274,13 +1274,16 @@ struct Engine::Impl {
     if(!mapping(l,a.form->sense)){reject("missing_directional_adjective");continue;}
     NounPhrase pn{n.form->sense,d.first,"",f};pn.lexical_prenominal=a.form->sense;out.push_back({pn,n.end});
    }
+   }
    // Shifted noun starts: determiner + adjective + noun, where the
    // noun does not begin immediately after the determiner. This loop
    // is independent of the noun loop above, which only sees nouns
    // starting right after the determiner.
-   for(auto a:analyze(l,ts,d.second.second,end,Pos::Adjective,budget)){
+   reject("shifted_loop_entered");
+    for(auto a:analyze(l,ts,d.second.second,end,Pos::Adjective,budget)){
     if(a.end>=end)continue;
     for(auto n2:analyze(l,ts,a.end,end,Pos::Noun,budget)){
+      reject("shifted_noun_seen");
      auto f2=n2.form->features;
      if(!agrees(f2.gender,d.second.first.gender)||!agrees(f2.number,d.second.first.number)){reject("prenominal_adjective_agreement");continue;}
      if(!agrees(a.form->features.gender,f2.gender)||!agrees(a.form->features.number,f2.number)){reject("prenominal_adjective_agreement");continue;}
