@@ -107,6 +107,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Stage D run `48478520481` (commit `990fa5dd`): **completed success** —
+  seventh consecutive full pass. Dictionary Quick Access History tile now
+  opens the real History page (both platforms).
 - In-place panel run `48444364268` (commit `44e2e281`): **completed success**
   — sixth consecutive full pass. Companion now renders recorded equivalents
   inline (Copy/Hear per equivalent, destination-filtered) with the same
