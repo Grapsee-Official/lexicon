@@ -107,6 +107,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Vocabulary-revision run `48620549715` (commit `f653b654`):
+  **completed success** — thirty-first consecutive full pass.
+  Vocabulary Revision (WRITING_STUDIO 7) was fully implemented/routed
+  with only an in-editor entry; now reachable from the writing desk.
 - Writing-desk-title run `48615009985` (commit `7b97e1a3`):
   **completed success** — thirtieth consecutive full pass (the
   preceding dispatch `48602423659` was cancelled externally mid-iOS-
