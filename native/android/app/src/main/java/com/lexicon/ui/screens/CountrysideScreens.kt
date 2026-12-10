@@ -1249,7 +1249,7 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                 BotanicalSectionTitle(
                     title = "Create Your Own",
                     isDark = isDark,
-                    actionLabel = "View all",
+                    actionLabel = "New template",
                     onAction = { viewModel.openChild(ChildPage(ChildKind.NEW_TEMPLATE)) },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )

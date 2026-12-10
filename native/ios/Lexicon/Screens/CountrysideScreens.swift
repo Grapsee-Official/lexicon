@@ -977,7 +977,7 @@ struct QuickTemplatesScreen: View {
                 VStack(spacing: 8) {
                     BotanicalSectionTitle(
                         title: "Create Your Own",
-                        actionLabel: "View all",
+                        actionLabel: "New template",
                         onAction: { vm.openChild(ChildPage(kind: .newTemplate)) }
                     )
                     Button {
