@@ -1787,6 +1787,7 @@ struct Engine::Impl {
   std::map<std::string,std::pair<Clause,Pos>> parses;
   auto add_candidate=[&](Clause c,Pos pos,std::size_t stop,const NounPhrase* front_location){
    auto store=[&](Clause x){
+     observe("store_entered");
     if(front_location){
      // A detached location modifies the event. Keep it separate from
      // verbal path arguments, noun attachment and other scope operators.
@@ -2027,7 +2028,8 @@ struct Engine::Impl {
     if(x.temporal=="now"&&x.verb_features.tense!=Tense::Present){reject("temporal_tense_conflict");return;}
     x.question=question;
     observe("complete_clause_analysis");
-    parses.emplace(extended_json(x,pos),std::make_pair(x,pos));
+    observe("parse_stored");
+     parses.emplace(extended_json(x,pos),std::make_pair(x,pos));
     if(parses.size()>128)abstain("parse_budget");
    };
    if(stop==end)store(c);
