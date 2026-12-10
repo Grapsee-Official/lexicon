@@ -366,6 +366,7 @@ es_lake	pt_lake	lago	lago	noun	noun	-	authored common noun; shared synset for th
 es_cup	pt_cup	taza	xícara	noun	noun	-	authored common noun; shared synset for the cup
 es_bowl	pt_bowl	tazón	tigela	noun	noun	-	authored common noun; shared synset for the bowl
 es_fish	pt_fish	pescado	peixe	noun	noun	-	authored common noun; shared synset for the fish
+es_sugar	pt_sugar	azúcar	açúcar	noun	noun	-	authored common noun; shared synset for the sugar substance
 es_german	pt_german	alemán	alemão	noun	noun	-	authored language noun; shared synset for the German language
 es_japanese	pt_japanese	japonés	japonês	noun	noun	-	authored language noun; shared synset for the Japanese language
 es_language_name_de	pt_language_name_de	alemán	alemão	noun	noun	-	CLDR-named language domain sense for German

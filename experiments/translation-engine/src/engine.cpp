@@ -3043,7 +3043,15 @@ struct Engine::Impl {
   }
   bool personal_contraction=personal&&tl==Language::Spanish&&determiner=="def"&&af.gender==Gender::Masculine&&af.number==Number::Singular;
   if(personal&&tl==Language::Spanish)out.push_back(one(tl,personal_contraction?"to_m":"to",Pos::Preposition,{}).surface);
-  if(!np.quantity_bound.empty()){
+  if(np.quantity_bound=="partitive"){
+    auto forms=realize(tl,"little_amount",Pos::Determiner,af);
+    const Form* chosen=nullptr;
+    for(auto* f:forms)if(f->surface.find(' ')!=std::string::npos)chosen=f;
+    if(!chosen&&forms.size()==1)chosen=forms.front();
+    if(!chosen)abstain("ambiguous_target_form");
+    out.push_back(chosen->surface);
+    out.push_back(one(tl,"de",Pos::Preposition,{}).surface);
+   }else if(!np.quantity_bound.empty()){
    if(!threshold_quantity_support||af.number!=Number::Plural||
       (np.quantity_bound!="quantity_more"&&np.quantity_bound!="quantity_less")||
       (determiner!="cardinal"&&number_id(determiner,"number_")<2))abstain("quantity_bound_generation_integrity");
@@ -3056,7 +3064,16 @@ struct Engine::Impl {
   }else if(written_large_cardinal_support&&number_id(determiner,"number_")>=100){
    if(af.number!=Number::Plural)abstain("written_cardinal_generation_integrity");
    out.push_back(render_large_written(tl,number_id(determiner,"number_"),af.gender));
-  }else if(!determiner.empty()&&!path_contraction&&!personal_contraction&&!governed_contraction&&!location_contraction&&!(location&&tl==Language::BrazilianPortuguese&&determiner=="def"))out.push_back(one(tl,determiner,Pos::Determiner,af).surface);
+  }else if(!determiner.empty()&&np.quantity_bound!="partitive"&&!path_contraction&&!personal_contraction&&!governed_contraction&&!location_contraction&&!(location&&tl==Language::BrazilianPortuguese&&determiner=="def")){
+    if(determiner=="little_amount"){
+     auto forms=realize(tl,determiner,Pos::Determiner,af);
+     const Form* chosen=nullptr;
+     for(auto* f:forms)if(f->surface.find(' ')==std::string::npos)chosen=f;
+     if(!chosen&&forms.size()==1)chosen=forms.front();
+     if(!chosen)abstain("ambiguous_target_form");
+     out.push_back(chosen->surface);
+    }else out.push_back(one(tl,determiner,Pos::Determiner,af).surface);
+   }
   if(!np.prenominal_modifier.empty()){
    if(!prenominal_modifier(np.prenominal_modifier))abstain("prenominal_generation_integrity");
    out.push_back(one(tl,np.prenominal_modifier,Pos::Adjective,af).surface);

@@ -366,6 +366,7 @@ pt_lake	es_lake	lago	lago	noun	noun	-	reverse authored common noun; shared synse
 pt_cup	es_cup	xícara	taza	noun	noun	-	reverse authored common noun; shared synset for the cup
 pt_bowl	es_bowl	tigela	tazón	noun	noun	-	reverse authored common noun; shared synset for the bowl
 pt_fish	es_fish	peixe	pescado	noun	noun	-	reverse authored common noun; shared synset for the fish
+pt_sugar	es_sugar	açúcar	azúcar	noun	noun	-	reverse authored common noun; shared synset for the sugar substance
 pt_german	es_german	alemão	alemán	noun	noun	-	reverse authored language noun; shared synset for the German language
 pt_japanese	es_japanese	japonês	japonés	noun	noun	-	reverse authored language noun; shared synset for the Japanese language
 pt_language_name_de	es_language_name_de	alemão	alemán	noun	noun	-	reverse CLDR-named language domain sense for German
