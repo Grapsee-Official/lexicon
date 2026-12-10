@@ -2546,7 +2546,20 @@ struct Engine::Impl {
         if(!c.reflexive_object&&!nonreflexive_clitic(c.clitic,c,p)){reject("infinitival_object_binding_unresolved");continue;}
         c.infinitival_clitic=true;add(c,p,v.end);continue;
        }
-       if(concept(c.predicate)=="like"){
+       // Controlled infinitive objects: desire/hate/love predicates take
+        // a same-subject infinitive clause directly (odio estar
+        // esperando, quiero aprender). The embedded clause must
+        // resolve uniquely as controlled.
+        if(activity_complement_support&&!controlled_infinitive&&c.modality.empty()&&
+           !inherited&&!object_gap&&cl.first.empty()&&p==Pos::VerbTransitive&&
+           (concept(c.predicate)=="hate"||concept(c.predicate)=="love"||concept(c.predicate)=="want")){
+         for(auto& e:parse_research(l,ts,v.end,end,budget,false,diagnostics,false,Tense::None,&c,false,nullptr,false,true)){
+          if(!e.second.first.controlled_infinitive||!e.second.first.shared_subject)continue;
+          auto a=c;a.activity_complement=std::make_shared<const RelativeClause>(RelativeClause{e.second.first,e.second.second,false,false});
+          add(a,p,end);
+         }
+        }
+        if(concept(c.predicate)=="like"){
         if(inherited||object_gap||!cl.first.empty())continue;c.experiencer_construction=true;
         // Portuguese gostar selects de plus a subject-controlled
         // activity. The argument stays a proposition in transfer.
@@ -3327,7 +3340,13 @@ struct Engine::Impl {
     words.insert(words.end(),modifier.begin(),modifier.end());
    }
   }else if(c.object_relative_clause)abstain("missing_relative_antecedent");
-  if(c.activity_complement){
+  if(c.activity_complement&&!c.experiencer_construction){
+   if(!activity_complement_support||c.has_object||
+      !c.activity_complement->clause.controlled_infinitive||!c.activity_complement->clause.shared_subject)
+    abstain("infinitive_object_integrity");
+   auto a=generate_research(sl,tl,c.activity_complement->clause,c.activity_complement->predicate_pos);
+   words.insert(words.end(),a.begin(),a.end());
+  }else if(c.activity_complement){
    if(!activity_complement_support||tl!=Language::BrazilianPortuguese||!c.experiencer_construction||
       vm.target_pos!=Pos::VerbPrepositional||vm.target_prep!="de"||c.has_object||
       !c.activity_complement->clause.controlled_infinitive||!c.activity_complement->clause.shared_subject)
