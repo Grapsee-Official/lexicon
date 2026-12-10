@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -112,28 +113,26 @@ fun HomeScreen(viewModel: LexiconViewModel) {
         ((context as? android.app.Activity)?.intent?.hasExtra("lexicon_screen") == true)
     val libraryFixture = if (isCapture) (context as? android.app.Activity)
         ?.intent?.getStringExtra("lexicon_screen") else null
-    var libraryOpen by remember(libraryFixture) {
-        mutableStateOf(libraryFixture == "library" || libraryFixture == "library_article")
+    // Library state lives in the ViewModel (mirrors iOS) so Explore can open
+    // it directly; the debug-capture fixture seeds it once on first composition.
+    LaunchedEffect(libraryFixture) {
+        when (libraryFixture) {
+            "library" -> viewModel.openLibrary()
+            "library_article" -> viewModel.openLibraryArticle(LexiconData.articles.firstOrNull()?.id ?: "")
+        }
     }
-    var articleToRead by remember(libraryFixture) {
-        mutableStateOf<Article?>(
-            if (libraryFixture == "library_article") LexiconData.articles.firstOrNull() else null
-        )
-    }
+    val articleToRead = LexiconData.articles.firstOrNull { it.id == state.libraryArticleId }
 
-    if (libraryOpen) {
+    if (state.libraryOpen) {
         LibraryReaderScreen(
             selectedArticle = articleToRead,
             articles = LexiconData.articles,
             bookmarkedArticleIds = state.bookmarkedArticleIds,
             isDark = state.isDark,
-            onSelect = { articleToRead = it },
-            onBack = { articleToRead = null },
+            onSelect = { viewModel.selectLibraryArticle(it?.id) },
+            onBack = { viewModel.selectLibraryArticle(null) },
             onToggleBookmark = { viewModel.toggleArticleBookmark(it) },
-            onDismiss = {
-                libraryOpen = false
-                articleToRead = null
-            },
+            onDismiss = { viewModel.closeLibrary() },
         )
         return
     }
@@ -187,7 +186,7 @@ fun HomeScreen(viewModel: LexiconViewModel) {
                 onMastheadMeasured = { mastheadHeightPx = it },
                 onHeroMeasured = { heroHeightPx = it },
                 isCapture = isCapture,
-                onOpenLibrary = { articleToRead = it; libraryOpen = true },
+                onOpenLibrary = { viewModel.openLibrary(it?.id) },
             )
             // Real reserved space for navigation, including the raised search seal.
             BottomNav(viewModel = viewModel, referencePageWidth = referenceWidth, modifier = Modifier

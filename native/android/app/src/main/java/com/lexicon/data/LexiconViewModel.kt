@@ -58,6 +58,9 @@ data class LexiconUiState(
     val detailExpanded36: Boolean = false,
     val searchOpen: Boolean = false,
     val menuOpen: Boolean = false,
+    /** Library reader overlay (mirrors iOS libraryOpen). */
+    val libraryOpen: Boolean = false,
+    val libraryArticleId: String? = null,
     val searchQuery: String = "serendipity",
     val discoveryDraft: String = "",
     val collectionFilter: String = "All",
@@ -397,6 +400,22 @@ class LexiconViewModel : ViewModel() {
 
     fun setSidebarOpen(open: Boolean) {
         _uiState.update { it.copy(menuOpen = open) }
+    }
+
+    /** Opens the Library reader (articleId null = article list). */
+    fun openLibrary(articleId: String? = null) {
+        val valid = articleId?.takeIf { id -> LexiconData.articles.any { it.id == id } }
+        _uiState.update { it.copy(libraryOpen = true, libraryArticleId = valid, menuOpen = false) }
+    }
+
+    fun openLibraryArticle(articleId: String) = openLibrary(articleId)
+
+    fun closeLibrary() {
+        _uiState.update { if (it.libraryOpen) it.copy(libraryOpen = false, libraryArticleId = null) else it }
+    }
+
+    fun selectLibraryArticle(articleId: String?) {
+        _uiState.update { it.copy(libraryArticleId = articleId?.takeIf { id -> LexiconData.articles.any { it.id == id } }) }
     }
 
     /** Avatar entry point: local (offline) profile, never a sign-in wall. */

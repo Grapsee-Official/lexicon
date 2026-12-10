@@ -172,7 +172,7 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
         item(key = "explore-reading") {
             SettingsGroup(title = "Reading & Literature") {
                 SettingsRow(Icons.Outlined.Description, "Reading Library", "Reading Library", "Books", { viewModel.openChild(ChildPage(ChildKind.READING_LIBRARY, index = 0)) })
-                SettingsRow(Icons.Outlined.Description, "Stories from the Library", "Stories from the Library", "", { viewModel.setActiveTab(TabKey.HOME) })
+                SettingsRow(Icons.Outlined.Description, "Stories from the Library", "Stories from the Library", "", { viewModel.openLibrary() })
                 SettingsRow(Icons.Outlined.Description, "Reading Preferences", "Reading Preferences", "Typography", { viewModel.openChild(ChildPage(ChildKind.READING_LIBRARY, index = 7)) }, isLast = true)
             }
         }

@@ -62,7 +62,7 @@ struct ExploreScreen: View {
                 ])
                 SettingsGroup(title:"Reading & Literature",rows:[
                     SettingsRowSpec(icon:"books.vertical",label:"Reading Library",value:"Books",action:{ vm.openChild(ChildPage(kind:.readingLibrary,index:0)) }),
-                    SettingsRowSpec(icon:"building.columns",label:"Stories from the Library",value:"",action:{ vm.setActiveTab(.home) }),
+                    SettingsRowSpec(icon:"building.columns",label:"Stories from the Library",value:"",action:{ vm.openLibrary() }),
                     SettingsRowSpec(icon:"textformat.size",label:"Reading Preferences",value:"Typography",action:{ vm.openChild(ChildPage(kind:.readingLibrary,index:7)) }),
                 ])
                 SettingsGroup(title:"Learning & Practice",rows:[
