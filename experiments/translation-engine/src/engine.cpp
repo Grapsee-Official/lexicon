@@ -1283,7 +1283,8 @@ struct Engine::Impl {
    reject("shifted_loop_entered");
     if(d.first.empty())continue;
     for(auto a:analyze(l,ts,d.second.second,end,Pos::Adjective,budget)){
-    if(a.end>=end)continue;
+    if(prenominal_modifier(a.form->sense))continue;
+     if(a.end>=end)continue;
     for(auto n2:analyze(l,ts,a.end,end,Pos::Noun,budget)){
       reject("shifted_noun_seen");
      auto f2=n2.form->features;
