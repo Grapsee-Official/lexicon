@@ -203,22 +203,22 @@ struct LexiconSidebar: View {
                 groupTitle("Language and device")
                 row(icon: "externaldrive", label: "Offline language library") { go(ChildPage(kind: .languages, index: 2)) }
                 row(icon: "externaldrive.badge.timemachine", label: "Storage & temporary files") { goSettings(3) }
-                row(icon: "globe", label: "Language preferences") { goSettings(2) }
+                row(icon: "globe", label: "Language & Input") { goSettings(2) }
                 row(icon: "arrow.left.arrow.right", label: "Preferred language pairs") { go(ChildPage(kind: .languages, index: 1)) }
                 row(icon: "text.viewfinder", label: "Text selection & sharing") { go(ChildPage(kind: .onboarding, index: 4)) }
 
                 groupTitle("Privacy and personal control")
-                row(icon: "lock.shield", label: "Privacy & data controls") { goSettings(4) }
+                row(icon: "lock.shield", label: "Privacy & Data Control") { goSettings(4) }
                 row(icon: "clock.arrow.circlepath", label: "Activity history") { go(ChildPage(kind: .history, index: 1)) }
                 row(icon: "lock", label: "App permissions") { goSettings(4) }
 
                 groupTitle("Application preferences")
                 row(icon: "gearshape", label: "Settings") { goSettings(0) }
                 row(icon: isDark ? "moon" : "sun.max", label: "Switch to " + (isDark ? "Daylight" : "Moonlight")) { theme.toggle() }
-                row(icon: isDark ? "moon" : "sun.max", label: "Appearance & themes") { goSettings(1) }
+                row(icon: isDark ? "moon" : "sun.max", label: "Appearance & Themes") { goSettings(1) }
                 row(icon: "eye", label: "Accessibility & reading controls") { goSettings(7) }
                 row(icon: "bell", label: "Notifications & reminders") { goSettings(6) }
-                row(icon: "questionmark.circle", label: "Help & support") { goSettings(8) }
+                row(icon: "questionmark.circle", label: "Help & About") { goSettings(8) }
                 row(icon: "leaf", label: "Welcome & setup") { go(ChildPage(kind: .onboarding, index: 0)) }
 
                 Text("No account needed. Your words stay on this device.")
