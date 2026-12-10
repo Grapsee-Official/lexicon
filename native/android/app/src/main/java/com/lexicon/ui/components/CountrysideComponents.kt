@@ -471,7 +471,7 @@ fun CountrysideFilterPills(
                     Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(13.dp))
                 }
                 Text(
-                    text = label,
+                    text = if (label == "Favorites") "Favourites" else label,
                     color = fg,
                     style = TextStyle(
                         fontFamily = BodyFontFamily,

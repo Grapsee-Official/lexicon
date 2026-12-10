@@ -275,7 +275,7 @@ struct CountrysideFilterPills: View {
                                 Image(systemName: ic)
                                     .font(.system(size: 11, weight: .regular))
                             }
-                            Text(item.label)
+                            Text(item.label == "Favorites" ? "Favourites" : item.label)
                                 .font(.lexiconBody(compact ? 10.5 : 11.5, weight: active ? .medium : .regular))
                         }
                         .foregroundStyle(fg)

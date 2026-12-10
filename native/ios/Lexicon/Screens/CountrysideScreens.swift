@@ -87,7 +87,7 @@ struct CollectionsHubScreen: View {
                         actionLabel: nil
                     )
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 260 : 165), spacing: 8)], spacing: 8) {
-                        collectionQuadCard(title: "Favorites", count: "\(vm.favoriteWordIds.count) words", icon: "heart", art: "ill-col-favorites", p: p) {
+                        collectionQuadCard(title: "Favourites", count: "\(vm.favoriteWordIds.count) words", icon: "heart", art: "ill-col-favorites", p: p) {
                             vm.openChild(ChildPage(kind: .collection, key: "Favorites"))
                         }
                         collectionQuadCard(title: "Bookmarks", count: "\(vm.savedWordIds.count) words", icon: "bookmark", art: "ill-col-bookmarks", p: p) {
@@ -1283,7 +1283,7 @@ private struct InlineLibraryFilter: View {
                 Button{onChoose(option)} label:{
                     HStack(spacing:10){
                         Image(systemName:selected==option ? "largecircle.fill.circle" : "circle").accessibilityHidden(true)
-                        Text(option).font(.lexiconBody(15))
+                        Text(option == "Favorites" ? "Favourites" : option).font(.lexiconBody(15))
                         Spacer(minLength:0)
                     }.frame(minHeight:44).contentShape(Rectangle())
                 }.buttonStyle(.plain)

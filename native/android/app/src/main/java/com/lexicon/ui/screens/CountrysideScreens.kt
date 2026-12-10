@@ -222,7 +222,7 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 val cards = listOf(
-                    QuadCollectionSpec("Favorites", "${state.favoriteWordIds.size} words", Icons.Outlined.FavoriteBorder, "ill_col_favorites") {
+                    QuadCollectionSpec("Favourites", "${state.favoriteWordIds.size} words", Icons.Outlined.FavoriteBorder, "ill_col_favorites") {
                         viewModel.openChild(ChildPage(ChildKind.COLLECTION, "Favorites"))
                     },
                     QuadCollectionSpec("Bookmarks", "${state.savedWordIds.size} words", Icons.Outlined.BookmarkBorder, "ill_col_bookmarks") {
@@ -1617,7 +1617,7 @@ private fun InlineLibraryFilter(title:String,options:List<String>,selected:Strin
                 Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(role=Role.RadioButton){onChoose(option)}.padding(horizontal=8.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     androidx.compose.material3.RadioButton(selected=selected==option,onClick=null)
-                    Text(option,color=ink,modifier=Modifier.weight(1f))
+                    Text(if (option == "Favorites") "Favourites" else option,color=ink,modifier=Modifier.weight(1f))
                 }
             }
             TextButton(onClick=onClose){Text("Close filters")}
