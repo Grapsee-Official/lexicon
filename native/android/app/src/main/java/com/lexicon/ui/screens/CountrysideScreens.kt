@@ -169,7 +169,7 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
         item(key = "hero") {
             CountrysideHeroHeader(
                 title = "Collections",
-                subtitle = "Save, organize and revisit your favorite words.",
+                subtitle = "Save, organise and revisit your favourite words.",
                 illustrationBase = "ill_hero_cottage",
                 isDark = isDark,
                 onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },

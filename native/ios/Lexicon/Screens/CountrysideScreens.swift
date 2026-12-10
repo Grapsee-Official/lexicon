@@ -41,7 +41,7 @@ struct CollectionsHubScreen: View {
             VStack(spacing: 11) {
                 CountrysideHeroHeader(
                     title: "Collections",
-                    subtitle: "Save, organize and revisit your favorite words.",
+                    subtitle: "Save, organise and revisit your favourite words.",
                     illustrationBase: "ill-hero-cottage",
                     onHistoryClick: { vm.openChild(ChildPage(kind: .history)) },
                     onLogoToggleTheme: { theme.toggle() },
