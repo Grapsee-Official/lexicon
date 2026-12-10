@@ -39,7 +39,7 @@ pt_learn	es_learn	aprender	aprender	vt	vt	word,language,lesson	reverse: learn
 pt_teach	es_teach	ensinar	enseñar	vt	vt	language,lesson	reverse: teach subject matter
 pt_pay	es_pay	pagar	pagar	vt	vt	bill	reverse: pay bill
 pt_use	es_use	usar	usar	vt	vt	phone,computer,key,word,language,chair,table,salt	reverse: use object
-pt_have	es_have	ter	tener	vt	vt	book,key,car,house,phone,computer,bag,box,dog,cat,child,friend,money,question,contract,autonomy,duration,importance	reverse: possession; added exact lemma pairs supported by both UD language corpora
+pt_have	es_have	ter	tener	vt	vt	book,key,car,house,phone,computer,bag,box,dog,cat,child,friend,money,question,contract,autonomy,duration,importance,brother,problem,train	reverse: possession; added exact lemma pairs supported by both UD language corpora
 pt_be_identity	es_be_identity	ser	ser	vc	vc	-	reverse: copular property; no existential sense
 pt_be_state	es_be_state	estar	estar	vc	vc	-	reverse: copular state; no existential sense
 pt_start	es_start	começar	empezar	vi	vi	-	reverse: begin intransitive
@@ -158,7 +158,7 @@ pt_love	es_love	amar	amar	vt	vt	person,friend,mother,father,child,city,country,m
 pt_hate	es_hate	odiar	odiar	vt	vt	person,friend,music,noise	hate; reverse directional candidate
 pt_call	es_call	chamar	llamar	vt	vt	person,friend,mother,father,child,teacher	call person; reverse directional candidate
 pt_assist	es_assist	ajudar	ayudar	vt	vt	person,friend,mother,father,child,teacher,student,artist,journalist,dentist,athlete,specialist,analyst,patient,shareholder	help person; reverse directional candidate
-pt_know_person	es_know_person	conhecer	conocer	vt	vt	person,friend,mother,father,child,teacher,city,country	be acquainted with person or place; reverse directional candidate
+pt_know_person	es_know_person	conhecer	conocer	vt	vt	person,friend,mother,father,child,teacher,city,country,girl	be acquainted with person or place; reverse directional candidate
 pt_know_answer	es_know_answer	saber	saber	vt	vt	answer,name,address	know information; reverse directional candidate
 pt_name	es_name	nome	nombre	noun	noun	-	nominal sense candidate; shared WordNet evidence required
 pt_address	es_address	endereço	dirección	noun	noun	-	nominal sense candidate; shared WordNet evidence required
