@@ -1284,6 +1284,9 @@ struct Engine::Impl {
     if(d.first.empty())continue;
     for(auto a:analyze(l,ts,d.second.second,end,Pos::Adjective,budget)){
     if(prenominal_modifier(a.form->sense))continue;
+     bool operator_dup=false;
+     for(auto oa:analyze(l,ts,d.second.second,end,Pos::Adjective,budget))if(oa.end==a.end&&prenominal_modifier(oa.form->sense))operator_dup=true;
+     if(operator_dup)continue;
      if(a.end>=end)continue;
     for(auto n2:analyze(l,ts,a.end,end,Pos::Noun,budget)){
       reject("shifted_noun_seen");
@@ -1293,7 +1296,7 @@ struct Engine::Impl {
      if(!mapping(l,a.form->sense)||!mapping(l,n2.form->sense))continue;
      NounPhrase pn{n2.form->sense,d.first,"",f2};pn.lexical_prenominal=a.form->sense;
       bool duplicate=false;
-      for(auto& existing:out)if(existing.end==n2.end&&existing.np.noun==pn.noun&&existing.np.determiner==pn.determiner)duplicate=true;
+      for(auto& existing:out)if(existing.end==n2.end&&existing.np.noun==pn.noun&&existing.np.determiner==pn.determiner&&(!existing.np.prenominal_modifier.empty()||existing.np.lexical_prenominal==pn.lexical_prenominal))duplicate=true;
       if(!duplicate)out.push_back({pn,n2.end});
     }
    }
