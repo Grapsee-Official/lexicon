@@ -107,6 +107,11 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Theme-toggle run `48549673425` (commit `5ad61281`): **completed success**
+  — twenty-first consecutive full pass. Sidebar quick toggle now reads
+  imperatively (“Switch to Daylight/Moonlight”), distinct from the
+  Appearance & themes settings page. Follow-up `e686ce5c` simplifies the
+  icon expression (behavior-identical).
 - Sidebar-permissions run `48545332106` (commit `d9ae63ec`):
   **completed success** — twentieth consecutive full pass. Sidebar
   “Permissions” row relabelled “App permissions” to distinguish it
