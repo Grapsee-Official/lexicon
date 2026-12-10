@@ -1920,7 +1920,7 @@ struct Engine::Impl {
      }
     }
     if(x.has_object&&deictic_pronoun(x.object.noun)){
-     static const std::set<std::string> predicates={"see","hear","find","read","write","learn","know_answer","do","repeat","know_person"};
+     static const std::set<std::string> predicates={"see","hear","find","read","write","learn","know_answer","do","repeat","know_person","speak","speak_topic"};
      // UD-attested transitive pair senses carry their own bilingual
      // object evidence; an explicit deictic pronoun object is not an
      // inferred argument, so the same admission applies to them.
@@ -2806,7 +2806,7 @@ struct Engine::Impl {
         bool marked=std::get<0>(obj)=="to"||std::get<0>(obj)=="to_m";
         if(indefinite_pronoun_support&&p==Pos::VerbTransitive&&!object_gap&&(c.modality.empty()||c.modality=="progressive")&&c.clitic.empty()){
          static const std::set<std::string> human_frames={"see","hear","find","search","visit","call","assist","love","hate","know_person"};
-         static const std::set<std::string> thing_frames={"see","hear","find","read","write","buy","eat","drink","sell","prepare","carry","learn","know_answer","do","repeat","know_person"};
+         static const std::set<std::string> thing_frames={"see","hear","find","read","write","buy","eat","drink","sell","prepare","carry","learn","know_answer","do","repeat","know_person","speak","speak_topic"};
          for(auto q:analyze(l,ts,std::get<2>(obj),end,Pos::Pronoun,budget)){
           const auto id=q.form->sense;
           if(!indefinite_pronoun(id)&&!(demonstrative_composition_support&&deictic_pronoun(id)))continue;

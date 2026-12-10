@@ -911,6 +911,12 @@ cases=[
 ("pt-BR","es","Conheço alguém.","Yo conozco a alguien."),
 ("es","pt-BR","Recuerdo bien mi infancia.","Eu recordo bem minha infância."),
 ("es","pt-BR","¿Llamaste?","Você chamou?"),
+("es","pt-BR","¿Podemos hablar de eso más tarde?","Podemos falar sobre isso mais tarde?"),
+("pt-BR","es","Podemos falar sobre isso mais tarde?","¿Podemos hablar de eso más tarde?"),
+("es","pt-BR","Voy a estudiar alemán.","Vou estudar alemão."),
+("pt-BR","es","Vou estudar alemão.","Voy a estudiar alemán."),
+("es","pt-BR","Él quiere estudiar japonés.","Ele quer estudar japonês."),
+("pt-BR","es","Ele quer estudar japonês.","Él quiere estudiar japonés."),
 ("pt-BR","es","Você chamou?","¿Tú llamaste?"),
 # Medial frequency and additive operators under progressive aspect.
 ("es","pt-BR","Yo también estoy buscando trabajo.","Eu também estou procurando trabalho."),
