@@ -2454,7 +2454,7 @@ struct Engine::Impl {
         reject("implicit_second_person_unlicensed");continue;
        }
        if(!controlled_infinitive&&!imperative&&!admits_mood(vf.tense,required_mood)){reject("complement_mood_constraint");continue;}
-       if(vf.person!=sf.person||vf.number!=sf.number){reject("subject_verb_agreement");continue;}
+       if(vf.person!=sf.person||vf.number!=sf.number){if(controlled_infinitive)observe("controlled_agreement_reject");reject("subject_verb_agreement");continue;}
        if(implicit_third_support&&subject.c.implicit_subject){
         // First/third singular imperfect and conditional are syncretic
         // in both languages even if a resource lacks one of the cells.
@@ -2474,7 +2474,7 @@ struct Engine::Impl {
          if(!question&&!n.first&&!imperative&&imperative_homographs.count({l,ts[cl.second].key})){reject("implicit_subject_mood_ambiguity");continue;}
         }
        }
-       auto m=mapping(l,v.form->sense);if(!m||m->source_pos!=p){reject("missing_directional_predicate");continue;}
+       auto m=mapping(l,v.form->sense);if(!m||m->source_pos!=p){if(controlled_infinitive)observe("controlled_mapping_reject");reject("missing_directional_predicate");continue;}
        if(complement_head){
         // Negation changes the selected embedded mood only for a listed
         // predicate, with an overt subject and a present matrix.
