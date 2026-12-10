@@ -170,7 +170,7 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
         item(key = "explore-words") {
             SettingsGroup(title = "Words & Expressions") {
                 SettingsRow(Icons.Outlined.Description, "Phrases & Idioms", "Phrases & Idioms", "", { viewModel.openChild(ChildPage(ChildKind.IDIOM, index = 0)) })
-                SettingsRow(Icons.Outlined.Description, "Expanded Exploration", "Words in other languages", "Recorded translations", { viewModel.navigate(ScreenRoute.EXPANDED_EXPLORATION) })
+                SettingsRow(Icons.Outlined.Description, "Expanded Exploration", "Words in other languages", "Where recorded", { viewModel.navigate(ScreenRoute.EXPANDED_EXPLORATION) })
                 SettingsRow(Icons.Outlined.DateRange, "Word of the Day", "Word of the Day", "", { viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY) })
                 SettingsRow(Icons.Outlined.StarOutline, "Category Directory", "Explore by category", "", { viewModel.navigate(ScreenRoute.CATEGORY_DIRECTORY) })
                 SettingsRow(Icons.Outlined.Description, "Word Builder", "Word Builder", "Try a word", { viewModel.openChild(ChildPage(ChildKind.WORD_ACTIONS, index = 2), LexiconData.featuredWord()) }, isLast = true)

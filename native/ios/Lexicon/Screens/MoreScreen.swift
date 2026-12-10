@@ -51,7 +51,7 @@ struct ExploreScreen: View {
                 ])
                 SettingsGroup(title:"Words & Expressions",rows:[
                     SettingsRowSpec(icon:"quote.bubble",label:"Phrases & Idioms",value:"",action:{ vm.openChild(ChildPage(kind:.idiom,index:0)) }),
-                    SettingsRowSpec(icon:"character.book.closed",label:"Words in other languages",value:"Recorded translations",action:{ vm.navigate(to:.expandedExploration) }),
+                    SettingsRowSpec(icon:"character.book.closed",label:"Words in other languages",value:"Where recorded",action:{ vm.navigate(to:.expandedExploration) }),
                     SettingsRowSpec(icon:"calendar",label:"Word of the Day",value:"",action:{ vm.navigate(to:.wordOfTheDay) }),
                     SettingsRowSpec(icon:"square.grid.2x2",label:"Explore by category",value:"",action:{ vm.navigate(to:.categoryDirectory) }),
                     SettingsRowSpec(icon:"puzzlepiece.extension",label:"Word Builder",value:"Try a word",action:{ vm.openChild(ChildPage(kind:.wordActions,index:2), word:LexiconData.featuredWord()) }),
