@@ -267,7 +267,9 @@ jobs:
                   echo "::warning::iOS $mode/$screen no sync ack on attempt $attempt"
                   continue
                 fi
-                sleep 1
+                # Home (first sync screen) needs extra settle for its
+                # bookplate geometry check; gate itself is unchanged.
+                if [ "$mode/$screen" = light/home ]; then sleep 4; else sleep 1; fi
                 capture="qa-captures/ios/$mode-$screen.png"
                 xcrun simctl io "$DEVICE" screenshot "$capture"
                 if ! "$RUNNER_TEMP/lexicon-qa-venv/bin/python" scripts/check_capture_quality.py "$capture"; then
