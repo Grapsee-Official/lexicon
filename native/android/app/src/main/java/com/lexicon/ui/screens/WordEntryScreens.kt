@@ -962,7 +962,7 @@ fun SearchResultsScreen(viewModel: LexiconViewModel) {
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = if (fav) "Added to Favorites" else "Add to Favorites",
+                            text = if (fav) "Added to Favourites" else "Add to Favourites",
                             color = fg,
                             style = TextStyle(fontFamily = BodyFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp),
                         )

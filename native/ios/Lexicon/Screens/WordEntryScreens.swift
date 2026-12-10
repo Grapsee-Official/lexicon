@@ -633,7 +633,7 @@ struct SearchResultsScreen: View {
                                 Image(systemName: fav ? "bookmark.fill" : "bookmark")
                                     .font(.system(size: 13))
                                     .foregroundStyle(fav ? p.highlight : p.foreground)
-                                Text(fav ? "Added to Favorites" : "Add to Favorites")
+                                Text(fav ? "Added to Favourites" : "Add to Favourites")
                                     .font(.lexiconBody(12, weight: .medium))
                                     .foregroundStyle(p.foreground)
                             }
