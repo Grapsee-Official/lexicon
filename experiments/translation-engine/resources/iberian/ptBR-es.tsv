@@ -146,7 +146,7 @@ pt_start_obj	es_start_obj	começar	empezar	vt	vt	work_noun,lesson,story,book	beg
 pt_finish_obj	es_finish_obj	terminar	terminar	vt	vt	work_noun,lesson,story,book,document	complete task; reverse directional candidate
 pt_speak	es_speak	falar	hablar	vi	vi	-	speech intransitive; reverse directional candidate
 pt_think	es_think	pensar	pensar	vi	vi	-	think intransitive; reverse directional candidate
-pt_study_obj	es_study_obj	estudar	estudiar	vt	vt	language,lesson,text,document	study material; reverse directional candidate
+pt_study_obj	es_study_obj	estudar	estudiar	vt	vt	language,lesson,text,document,language_name_de,language_name_ja	study material and named languages; reverse directional candidate
 pt_read_activity	es_read_activity	ler	leer	vi	vi	-	read intransitive; reverse directional candidate
 pt_write_activity	es_write_activity	escrever	escribir	vi	vi	-	write intransitive; reverse directional candidate
 pt_eat_activity	es_eat_activity	comer	comer	vi	vi	-	eat intransitive; reverse directional candidate

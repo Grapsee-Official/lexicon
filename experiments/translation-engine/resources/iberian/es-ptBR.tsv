@@ -146,7 +146,7 @@ es_start_obj	pt_start_obj	empezar	começar	vt	vt	work_noun,lesson,story,book	beg
 es_finish_obj	pt_finish_obj	terminar	terminar	vt	vt	work_noun,lesson,story,book,document	complete task
 es_speak	pt_speak	hablar	falar	vi	vi	-	speech intransitive
 es_think	pt_think	pensar	pensar	vi	vi	-	think intransitive
-es_study_obj	pt_study_obj	estudiar	estudar	vt	vt	language,lesson,text,document	study material
+es_study_obj	pt_study_obj	estudiar	estudar	vt	vt	language,lesson,text,document,language_name_de,language_name_ja	study material and named languages
 es_read_activity	pt_read_activity	leer	ler	vi	vi	-	read intransitive
 es_write_activity	pt_write_activity	escribir	escrever	vi	vi	-	write intransitive
 es_eat_activity	pt_eat_activity	comer	comer	vi	vi	-	eat intransitive
