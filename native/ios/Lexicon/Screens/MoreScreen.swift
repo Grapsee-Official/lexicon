@@ -50,10 +50,10 @@ struct ExploreScreen: View {
                     SettingsRowSpec(icon:"text.viewfinder",label:"Selected Text Companion",value:"Paste or select text",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:5)) }),
                 ])
                 SettingsGroup(title:"Words & Expressions",rows:[
-                    SettingsRowSpec(icon:"quote.bubble",label:"Phrases & Idioms",value:"",action:{ vm.openChild(ChildPage(kind:.idiom,index:0)) }),
+                    SettingsRowSpec(icon:"quote.bubble",label:"Phrases & Idioms",value:"Expressions",action:{ vm.openChild(ChildPage(kind:.idiom,index:0)) }),
                     SettingsRowSpec(icon:"character.book.closed",label:"Words in other languages",value:"Where recorded",action:{ vm.navigate(to:.expandedExploration) }),
-                    SettingsRowSpec(icon:"calendar",label:"Word of the Day",value:"",action:{ vm.navigate(to:.wordOfTheDay) }),
-                    SettingsRowSpec(icon:"square.grid.2x2",label:"Explore by category",value:"",action:{ vm.navigate(to:.categoryDirectory) }),
+                    SettingsRowSpec(icon:"calendar",label:"Word of the Day",value:"Daily word",action:{ vm.navigate(to:.wordOfTheDay) }),
+                    SettingsRowSpec(icon:"square.grid.2x2",label:"Explore by category",value:"Subjects",action:{ vm.navigate(to:.categoryDirectory) }),
                     SettingsRowSpec(icon:"puzzlepiece.extension",label:"Word Builder",value:"Try a word",action:{ vm.openChild(ChildPage(kind:.wordActions,index:2), word:LexiconData.featuredWord()) }),
                 ])
                 SettingsGroup(title:"Writing & Expression",rows:[
@@ -62,14 +62,14 @@ struct ExploreScreen: View {
                 ])
                 SettingsGroup(title:"Reading & Literature",rows:[
                     SettingsRowSpec(icon:"books.vertical",label:"Reading Library",value:"Books",action:{ vm.openChild(ChildPage(kind:.readingLibrary,index:0)) }),
-                    SettingsRowSpec(icon:"building.columns",label:"Stories from the Library",value:"",action:{ vm.openLibrary() }),
+                    SettingsRowSpec(icon:"building.columns",label:"Stories from the Library",value:"Articles",action:{ vm.openLibrary() }),
                     SettingsRowSpec(icon:"textformat.size",label:"Reading Preferences",value:"Typography",action:{ vm.openChild(ChildPage(kind:.readingLibrary,index:7)) }),
                 ])
                 SettingsGroup(title:"Learning & Practice",rows:[
-                    SettingsRowSpec(icon:"rectangle.on.rectangle",label:"Flashcards & Practice",value:"",action:{ vm.openChild(ChildPage(kind:.practice,index:0)) }),
-                    SettingsRowSpec(icon:"list.bullet",label:"Study Lists",value:"",action:{ vm.navigate(to:.studyLists) }),
-                    SettingsRowSpec(icon:"chart.bar",label:"Learning Progress",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:2)) }),
-                    SettingsRowSpec(icon:"calendar",label:"Personal Study Plan",value:"",action:{ vm.openChild(ChildPage(kind:.studyList,index:3)) }),
+                    SettingsRowSpec(icon:"rectangle.on.rectangle",label:"Flashcards & Practice",value:"Review",action:{ vm.openChild(ChildPage(kind:.practice,index:0)) }),
+                    SettingsRowSpec(icon:"list.bullet",label:"Study Lists",value:"Your lists",action:{ vm.navigate(to:.studyLists) }),
+                    SettingsRowSpec(icon:"chart.bar",label:"Learning Progress",value:"Progress",action:{ vm.openChild(ChildPage(kind:.studyList,index:2)) }),
+                    SettingsRowSpec(icon:"calendar",label:"Personal Study Plan",value:"Goals & plan",action:{ vm.openChild(ChildPage(kind:.studyList,index:3)) }),
                     SettingsRowSpec(icon:"speaker.wave.2",label:"Pronunciation Studio",value:"Hear a word",action:{ vm.openChild(ChildPage(kind:.wordActions,index:1), word:LexiconData.featuredWord()) }),
                 ])
                 footer

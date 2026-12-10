@@ -169,10 +169,10 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
         }
         item(key = "explore-words") {
             SettingsGroup(title = "Words & Expressions") {
-                SettingsRow(Icons.Outlined.Description, "Phrases & Idioms", "Phrases & Idioms", "", { viewModel.openChild(ChildPage(ChildKind.IDIOM, index = 0)) })
+                SettingsRow(Icons.Outlined.Description, "Phrases & Idioms", "Phrases & Idioms", "Expressions", { viewModel.openChild(ChildPage(ChildKind.IDIOM, index = 0)) })
                 SettingsRow(Icons.Outlined.Description, "Expanded Exploration", "Words in other languages", "Where recorded", { viewModel.navigate(ScreenRoute.EXPANDED_EXPLORATION) })
-                SettingsRow(Icons.Outlined.DateRange, "Word of the Day", "Word of the Day", "", { viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY) })
-                SettingsRow(Icons.Outlined.StarOutline, "Category Directory", "Explore by category", "", { viewModel.navigate(ScreenRoute.CATEGORY_DIRECTORY) })
+                SettingsRow(Icons.Outlined.DateRange, "Word of the Day", "Word of the Day", "Daily word", { viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY) })
+                SettingsRow(Icons.Outlined.StarOutline, "Category Directory", "Explore by category", "Subjects", { viewModel.navigate(ScreenRoute.CATEGORY_DIRECTORY) })
                 SettingsRow(Icons.Outlined.Description, "Word Builder", "Word Builder", "Try a word", { viewModel.openChild(ChildPage(ChildKind.WORD_ACTIONS, index = 2), LexiconData.featuredWord()) }, isLast = true)
             }
         }
@@ -185,16 +185,16 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
         item(key = "explore-reading") {
             SettingsGroup(title = "Reading & Literature") {
                 SettingsRow(Icons.Outlined.Description, "Reading Library", "Reading Library", "Books", { viewModel.openChild(ChildPage(ChildKind.READING_LIBRARY, index = 0)) })
-                SettingsRow(Icons.Outlined.Description, "Stories from the Library", "Stories from the Library", "", { viewModel.openLibrary() })
+                SettingsRow(Icons.Outlined.Description, "Stories from the Library", "Stories from the Library", "Articles", { viewModel.openLibrary() })
                 SettingsRow(Icons.Outlined.Description, "Reading Preferences", "Reading Preferences", "Typography", { viewModel.openChild(ChildPage(ChildKind.READING_LIBRARY, index = 7)) }, isLast = true)
             }
         }
         item(key = "explore-learning") {
             SettingsGroup(title = "Learning & Practice") {
-                SettingsRow(Icons.Outlined.Description, "Flashcards & Practice", "Flashcards & Practice", "", { viewModel.openChild(ChildPage(ChildKind.PRACTICE, index = 0)) })
-                SettingsRow(Icons.Outlined.Description, "Study Lists", "Study Lists", "", { viewModel.navigate(ScreenRoute.STUDY_LISTS) })
-                SettingsRow(Icons.Outlined.Description, "Learning Progress", "Learning Progress", "", { viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, index = 2)) })
-                SettingsRow(Icons.Outlined.Description, "Personal Study Plan", "Personal Study Plan", "", { viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, index = 3)) })
+                SettingsRow(Icons.Outlined.Description, "Flashcards & Practice", "Flashcards & Practice", "Review", { viewModel.openChild(ChildPage(ChildKind.PRACTICE, index = 0)) })
+                SettingsRow(Icons.Outlined.Description, "Study Lists", "Study Lists", "Your lists", { viewModel.navigate(ScreenRoute.STUDY_LISTS) })
+                SettingsRow(Icons.Outlined.Description, "Learning Progress", "Learning Progress", "Progress", { viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, index = 2)) })
+                SettingsRow(Icons.Outlined.Description, "Personal Study Plan", "Personal Study Plan", "Goals & plan", { viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, index = 3)) })
                 SettingsRow(Icons.Outlined.VolumeUp, "Pronunciation Studio", "Pronunciation Studio", "Hear a word", { viewModel.openChild(ChildPage(ChildKind.WORD_ACTIONS, index = 1), LexiconData.featuredWord()) }, isLast = true)
             }
         }
