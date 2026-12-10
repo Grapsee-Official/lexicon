@@ -2976,10 +2976,10 @@ struct Engine::Impl {
  std::vector<std::string> realize_np(Language sl,Language tl,const NounPhrase& np,bool prep,Features* features_out=nullptr,bool location=false,bool personal=false,const std::string& path_role="",bool arrival=false,const std::string& governed="de") const{
   // A railway station shares a lexical form with temporal seasons. Require an explicit motion path.
   if(concept(np.noun)=="station"&&path_role.empty())abstain("station_requires_motion_path");
-  if(indefinite_pronoun(np.noun)||deictic_pronoun(np.noun)){
+  if(indefinite_pronoun(np.noun)||deictic_pronoun(np.noun)||np.noun=="he"||np.noun=="she"||np.noun=="they_m"||np.noun=="they_f"||np.noun=="i"||np.noun=="we"){
    if((deictic_pronoun(np.noun)?(!demonstrative_composition_support||personal):!indefinite_pronoun_support)||location||!path_role.empty()||np.possessor||np.coordinate||
       !np.determiner.empty()||!np.adjective.empty()||!np.pronoun_possessor.empty())abstain("indefinite_pronoun_generation_integrity");
-   Features f;f.person=Person::Third;f.number=Number::Singular;
+   Features f=np.source_features;f.tense=Tense::None;
    const auto& q=one(tl,np.noun,Pos::Pronoun,f);
    if(features_out)*features_out=q.features;
    std::vector<std::string> result;
