@@ -488,7 +488,7 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
         }
         if (!voice) OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.CONVERSATION, index = 1)) }, modifier = Modifier.fillMaxWidth()) { Text("Open Live Voice Interpreter") }
         else TextButton(onClick = { vm.navigateBack() }) { Text("Back to conversation") }
-        OutlinedButton(enabled = !microphoneBusy,onClick = { vm.openChild(ChildPage(ChildKind.CONVERSATION,index = 2)) },modifier = Modifier.fillMaxWidth()) { Text("Correspondence archive") }
+        OutlinedButton(enabled = !microphoneBusy,onClick = { vm.openChild(ChildPage(ChildKind.CONVERSATION,index = 2)) },modifier = Modifier.fillMaxWidth()) { Text("Correspondence Archive") }
         Text("Letters exchanged · " + session.turns.size, color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
         if (session.turns.isEmpty()) ChildParagraph("Your letters will be gathered here as you exchange words.", ink)
         session.turns.asReversed().forEach { turn ->

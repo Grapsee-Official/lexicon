@@ -408,7 +408,7 @@ struct ConversationTranslatorForm: View {
             if !voice {
                 Button("Open Live Voice Interpreter") { vm.openChild(ChildPage(kind: .conversation, index: 1)) }.buttonStyle(.bordered)
             } else { Button("Back to conversation") { vm.navigateBack() } }
-            Button("Correspondence archive") { vm.openChild(ChildPage(kind:.conversation,index:2)) }.buttonStyle(.bordered).disabled(microphoneBusy)
+            Button("Correspondence Archive") { vm.openChild(ChildPage(kind:.conversation,index:2)) }.buttonStyle(.bordered).disabled(microphoneBusy)
             Text("Letters exchanged · " + String(session.turns.count)).font(.lexiconDisplay(22))
             if session.turns.isEmpty { Text("Your letters will be gathered here as you exchange words.").font(.lexiconLong(15)) }
             ForEach(Array(session.turns.enumerated().reversed()), id: \.offset) { _, turn in letter(turn) }
