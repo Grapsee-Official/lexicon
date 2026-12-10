@@ -1977,7 +1977,7 @@ struct Engine::Impl {
      }
     }
     if(x.has_object&&deictic_pronoun(x.object.noun)){
-     static const std::set<std::string> predicates={""see","hear","find","read","write","learn","know_answer","do","repeat","know_person","speak","speak_topic","trust_in"};
+     static const std::set<std::string> predicates={"see","hear","find","read","write","learn","know_answer","do","repeat","know_person","speak","speak_topic","trust_in"};
      // UD-attested transitive pair senses carry their own bilingual
      // object evidence; an explicit deictic pronoun object is not an
      // inferred argument, so the same admission applies to them.
