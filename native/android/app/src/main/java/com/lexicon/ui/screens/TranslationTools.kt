@@ -1599,6 +1599,36 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
             }
             if (exact.size > limit) TextButton(onClick = { limit += 12 }) { Text("More dictionary entries") }
         }
+        // In-place unified result panel: recorded equivalents without leaving
+        // the companion (same banner taxonomy as Studio/Result).
+        val panelEntries = remember(term,sourceName,state.catalogInfo) {
+            if (term.isEmpty() || term.length > 512) emptyList() else vm.translationEntries(term,sourceName)
+        }
+        if (panelEntries.isNotEmpty()) {
+            Text("Recorded equivalents",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+            ChildParagraph(if (panelEntries.size > 1) "Multiple recorded entries — catalog order, not a ranking. Choose a sense." else "Recorded dictionary equivalent — not a generated sentence.",accent)
+            panelEntries.take(5).forEach { entry ->
+                val equivalents = remember(entry.id,target,state.catalogInfo) {
+                    vm.translationsFor(entry).filter { target.isBlank() || it.code == target }.take(5)
+                }
+                Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(entry.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 20.sp)
+                    Text(entry.language + " \u00b7 " + entry.partOfSpeechLabel,color = accent,fontSize = 12.sp)
+                    if (equivalents.isEmpty()) ChildParagraph("No recorded equivalent in the chosen language.",ink)
+                    equivalents.forEach { equivalent ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.weight(1f)) {
+                                Text(equivalent.translated,color = ink,fontFamily = LongFontFamily,fontSize = 16.sp)
+                                Text(equivalent.language + if (equivalent.sense.isNotBlank()) " \u00b7 " + equivalent.sense else "",color = accent,fontSize = 12.sp)
+                            }
+                            TextButton(onClick = { clipboard.setText(AnnotatedString(equivalent.translated)); status = "Equivalent copied." }) { Text("Copy") }
+                            TextButton(onClick = { vm.pronounce(equivalent.translated, equivalent.language) }) { Text("Hear") }
+                        }
+                    }
+                }
+            }
+        }
         Text("Keep the discovery",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
         OutlinedButton(enabled = term.isNotBlank(),onClick = {
             val body = term + (sourceName?.let { "\n\nSource language: " + it } ?: "") +

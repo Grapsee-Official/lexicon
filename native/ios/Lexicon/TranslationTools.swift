@@ -1655,6 +1655,10 @@ struct SelectedTextCompanionForm: View {
         return value.substring(with: range).trimmingCharacters(in: .whitespacesAndNewlines)
     }
     private var term: String { chosen.isEmpty ? session.text.trimmingCharacters(in: .whitespacesAndNewlines) : chosen }
+    private var panelEntries: [WordEntry] {
+        guard !term.isEmpty, term.utf16.count <= 512 else { return [] }
+        return vm.translationEntries(term,sourceName: sourceName)
+    }
     private var exact: [WordEntry] {
         guard !session.mode.isEmpty, !term.isEmpty, term.utf16.count <= 512 else { return [] }
         return vm.translationEntries(term,sourceName: sourceName)
@@ -1685,6 +1689,32 @@ struct SelectedTextCompanionForm: View {
                 vm.openChild(ChildPage(kind: .writingStudio,key: term,index: 4,sourceCode: session.source))
             }.buttonStyle(.bordered).disabled(term.isEmpty)
             if !session.mode.isEmpty { results }
+            if !panelEntries.isEmpty {
+                Text("Recorded equivalents").font(.lexiconDisplay(22))
+                Text(panelEntries.count > 1 ? "Multiple recorded entries — catalog order, not a ranking. Choose a sense." : "Recorded dictionary equivalent — not a generated sentence.")
+                    .font(.lexiconLong(14)).foregroundStyle(p.accent)
+                ForEach(Array(panelEntries.prefix(5))) { entry in
+                    VStack(alignment:.leading,spacing:5) {
+                        Text(entry.word).font(.lexiconDisplay(20))
+                        Text(entry.language + " · " + entry.partOfSpeechLabel).font(.lexiconBody(12)).foregroundStyle(p.accent)
+                        let equivalents = vm.translationsFor(entry).filter { target.isEmpty || $0.code == target }.prefix(5)
+                        if equivalents.isEmpty { Text("No recorded equivalent in the chosen language.").font(.lexiconLong(15)) }
+                        ForEach(Array(equivalents)) { equivalent in
+                            HStack(spacing: 8) {
+                                VStack(alignment:.leading,spacing:2) {
+                                    Text(equivalent.translated).font(.lexiconLong(16))
+                                    Text(equivalent.language + ((equivalent.sense ?? "").isEmpty ? "" : " · " + (equivalent.sense ?? ""))).font(.lexiconBody(12)).foregroundStyle(p.accent)
+                                }
+                                Spacer()
+                                Button("Copy") { UIPasteboard.general.string = equivalent.translated; status = "Equivalent copied." }
+                                Button("Hear") { vm.pronounce(equivalent.translated, language: equivalent.language) }
+                            }
+                        }
+                    }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
+                        .background(p.card,in:RoundedRectangle(cornerRadius:12))
+                        .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
+                }
+            }
             Text("Keep the discovery").font(.lexiconDisplay(22))
             Button("Keep selection in Notes") {
                 var body = term
