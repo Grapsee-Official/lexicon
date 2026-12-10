@@ -2471,6 +2471,7 @@ struct Engine::Impl {
        }
        if(concept(v.form->sense)=="like"&&(l==Language::Spanish||sf.person!=Person::First||subject.c.nominal_subject))continue;
        observe("finite_predicate_with_subject_agreement");
+        if(p==Pos::VerbPrepositional)observe("vp_predicate_reached");
        Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;c.negative=n.first;c.clitic=cl.first;c.modality=v.modality;c.imperative=imperative;
        c.controlled_infinitive=controlled_infinitive;
        if(!v.embedded_clitic.empty()&&!cl.first.empty()){reject("multiple_object_clitics");continue;}
@@ -2860,6 +2861,7 @@ struct Engine::Impl {
          // human object. Do not invent Spanish personal-a marking.
          if(human&&l==Language::BrazilianPortuguese&&(np.np.determiner.empty()||np.np.determiner=="indef")){reject("human_specificity_unresolved");continue;}
          observe("licensed_direct_object");
+          if(p==Pos::VerbPrepositional)observe("vp_object_licensed");
          c.personal_object=human;c.has_object=true;c.object=np.np;c.postverbal_manner=std::get<1>(obj);add(c,p,np.end);
          if(!marked&&p==Pos::VerbTransitive&&!c.implicit_subject&&!c.object.coordinate&&
             !human_object(l,c.object.noun)&&recipient_frames.count({l,c.predicate})){
