@@ -107,6 +107,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Volume-title run `48627155293` (commit `2d5e19f0`): **completed success**
+  — thirty-second consecutive full pass. Volume buttons now use
+  destination titles (Highlights & Reading Notes / Search Within a
+  Volume). TS 8/10/11 and RL 6/8 audited reachable on both platforms.
 - Vocabulary-revision run `48620549715` (commit `f653b654`):
   **completed success** — thirty-first consecutive full pass.
   Vocabulary Revision (WRITING_STUDIO 7) was fully implemented/routed
