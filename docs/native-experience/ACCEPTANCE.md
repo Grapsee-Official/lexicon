@@ -11,7 +11,7 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 | 3 | Revised information architecture | ✅ | 5 principal destinations; Sidebar (management) + Profile (identity); 67-directory link removed from user IA |
 | 4 | Native navigation (More→Explore) | ✅ Android+iOS | Compass heritage icon (new vector/SVG/Swift path), MORE kept as deprecated route/tab alias; back/history preserved |
 | 5 | Explore / Sidebar / Profile | ✅ Android+iOS | Explore: 5 curated sections over existing child pages. Sidebar: hamburger → `menuOpen` panel incl. direct Theme toggle + Welcome & setup. Profile: avatar → `ChildKind.PROFILE` reusing `WelcomeForm(mode 5)` + summary. No sign-in fabricated. Collections hub gains a clear “Create collection” entry. |
-| 6 | Shared contextual presentation | ⚠️ Partial (benchmark step) | Selected Text Companion: auto-opens Definitions on arrival, Explain mode (recorded definitions/examples/etymology only), tappable Synonyms/Antonyms, Examples mode with hear-example, destination picker threading targetCode into Translation Studio initialTarget, Examples mode with hear-example, Share selection, Draft-a-reply handoff into Writing Studio, Keep-this-word linked save, Hear-selection, Android return-without-replacing; dock hidden on handoff pages (Studio idx 5/6/9, Translation idx 2). Unified status taxonomy rendered in Companion, Studio, Result (shared banner wording + multiple-equivalents cue) and Passage coverage; Handoff shares the recorded-equivalent leaves/provenance. Remaining Stage E follow-up: collapsing Studio→Result→Handoff taps into the companion panel in place (navigation-depth, not presentation). |
+| 6 | Shared contextual presentation | ⚠️ Partial (benchmark step) | Selected Text Companion: auto-opens Definitions on arrival, Explain mode (recorded definitions/examples/etymology only), tappable Synonyms/Antonyms, Examples mode with hear-example, destination picker threading targetCode into Translation Studio initialTarget, Examples mode with hear-example, Share selection, Draft-a-reply handoff into Writing Studio, Keep-this-word linked save, Hear-selection, Android return-without-replacing; dock hidden on handoff pages (Studio idx 5/6/9, Translation idx 2). Unified presentation complete: Companion (in-place Recorded equivalents panel + modes), Studio and Result share the banner taxonomy/wording; Handoff shares recorded-equivalent leaves/provenance; Passage shows coverage. Studio/Result/Handoff remain as deliberate-workspace destinations (§13) for nuance, sources, history and return-to-caller flows. |
 | 7 | Artwork registry | ✅ | `ARTWORK_REGISTRY.md` — interim allocations + 8 commissioning briefs; no geometric substitutes introduced |
 | 8 | Design-system components | ✅ | Existing tokens/typography untouched; new compass joins heritage icon family; Sidebar uses `LeafSprig/BotanicalSprig` micro-ornament only |
 | 9 | Versioned service-contract proposal | ✅ (proposal) | `SERVICE_CONTRACT.md` v1 — statuses, provenance, forbidden confidence fields, fixtures list |
@@ -107,6 +107,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- In-place panel run `48444364268` (commit `44e2e281`): **completed success**
+  — sixth consecutive full pass. Companion now renders recorded equivalents
+  inline (Copy/Hear per equivalent, destination-filtered) with the same
+  banner taxonomy as Studio/Result.
 - Result-wording run `48441201738` (commit `14173bf9`): **completed success**
   — fifth consecutive full pass. Shared banner wording in Translation
   Result (+ multiple-equivalents cue) verified on both platforms.
