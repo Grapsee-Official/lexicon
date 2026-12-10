@@ -913,6 +913,7 @@ cases=[
 ("es","pt-BR","¿Llamaste?","Você chamou?"),
 ("es","pt-BR","¿Podemos hablar de eso más tarde?","Podemos falar sobre isso mais tarde?"),
 ("pt-BR","es","Podemos falar sobre isso mais tarde?","¿Podemos hablar de eso más tarde?"),
+("pt-BR","es","Eu falo francês.","Yo hablo francés."),
 ("es","pt-BR","Voy a estudiar alemán.","Vou estudar alemão."),
 ("pt-BR","es","Vou estudar alemão.","Voy a estudiar alemán."),
 ("es","pt-BR","Él quiere estudiar japonés.","Ele quer estudar japonês."),
