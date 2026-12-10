@@ -2194,7 +2194,8 @@ struct Engine::Impl {
    if(inherited&&!st.temporal.empty())continue;
    auto add=[&](Clause c,Pos p,std::size_t stop){
     if(st.landmark){
-     if(c.temporal_interval||!c.temporal.empty())return;
+     observe("add_landmark_guard");
+      if(c.temporal_interval||!c.temporal.empty())return;
      c.temporal_relation=st.landmark->relation;c.temporal_interval=st.landmark->landmark;c.fronted_interval=true;
     }
     add_candidate(std::move(c),p,stop,st.location?&*st.location:nullptr);
