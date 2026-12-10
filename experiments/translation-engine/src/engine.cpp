@@ -1977,7 +1977,7 @@ struct Engine::Impl {
      }
     }
     if(x.has_object&&deictic_pronoun(x.object.noun)){
-     static const std::set<std::string> predicates={"see","hear","find","read","write","learn","know_answer","do","repeat","know_person","speak","speak_topic"};
+     static const std::set<std::string> predicates={""see","hear","find","read","write","learn","know_answer","do","repeat","know_person","speak","speak_topic","trust_in"};
      // UD-attested transitive pair senses carry their own bilingual
      // object evidence; an explicit deictic pronoun object is not an
      // inferred argument, so the same admission applies to them.
@@ -2865,6 +2865,16 @@ struct Engine::Impl {
        }
        // Resolve the lexical frame before admitting its selected preposition.
        std::vector<std::tuple<std::string,std::string,std::size_t>> objects{{"", "",v.end}};
+       // Bare little-amount quantity objects (bebio un poco) are
+       // determiner-headed nominals without a noun head.
+       if(p==Pos::VerbTransitive)
+        for(auto d:analyze(l,ts,v.end,end,Pos::Determiner,budget))
+         if(d.form->sense=="little_amount"&&d.end==end&&c.clitic.empty()){
+          auto quantified=c;quantified.has_object=true;
+          quantified.object=NounPhrase{"","little_amount","",d.form->features};
+          quantified.object.quantity_bound="partitive_bare";
+          add(quantified,p,d.end);
+         }
        if(p==Pos::VerbPrepositional){
         objects.clear();
         for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget)){
@@ -2887,7 +2897,7 @@ struct Engine::Impl {
         if(indefinite_pronoun_support&&(p==Pos::VerbTransitive||p==Pos::VerbPrepositional||concept(c.predicate)=="speak")&&!object_gap&&(c.modality.empty()||c.modality=="progressive"||c.modality=="ability")&&c.clitic.empty()){
           if(p==Pos::VerbPrepositional)observe("vp_quantified_entered");
          static const std::set<std::string> human_frames={"see","hear","find","search","visit","call","assist","love","hate","know_person"};
-         static const std::set<std::string> thing_frames={"see","hear","find","read","write","buy","eat","drink","sell","prepare","carry","learn","know_answer","do","repeat","know_person","speak","speak_topic"};
+         static const std::set<std::string> thing_frames={"see","hear","find","read","write","buy","eat","drink","sell","prepare","carry","learn","know_answer","do","repeat","know_person","speak","speak_topic","trust_in"};
          for(auto q:analyze(l,ts,std::get<2>(obj),end,Pos::Pronoun,budget)){
            if(p==Pos::VerbPrepositional)observe("vp_pronoun_seen");
           const auto id=q.form->sense;
@@ -3051,6 +3061,15 @@ struct Engine::Impl {
     if(!chosen)abstain("ambiguous_target_form");
     out.push_back(chosen->surface);
     out.push_back(one(tl,"de",Pos::Preposition,{}).surface);
+    }
+   if(np.quantity_bound=="partitive_bare"){
+    auto forms=realize(tl,"little_amount",Pos::Determiner,af);
+    const Form* chosen=nullptr;
+    for(auto* f:forms)if(f->surface.find(' ')!=std::string::npos)chosen=f;
+    if(!chosen&&forms.size()==1)chosen=forms.front();
+    if(!chosen)abstain("ambiguous_target_form");
+    out.push_back(chosen->surface);
+    return out;
    }else if(!np.quantity_bound.empty()){
    if(!threshold_quantity_support||af.number!=Number::Plural||
       (np.quantity_bound!="quantity_more"&&np.quantity_bound!="quantity_less")||
