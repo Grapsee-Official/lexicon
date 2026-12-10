@@ -915,7 +915,7 @@ cases=[
 ("pt-BR","es","Podemos falar sobre isso mais tarde?","¿Nosotros podemos hablar de eso más tarde?"),
 ("pt-BR","es","Podemos falar sobre isso depois?","¿Nosotros podemos hablar de eso después?"),
 ("es","pt-BR","Soy un nuevo estudiante.",None),
-("pt-BR","es","Eu sou um estudante novo.","Yo soy un nuevo estudiante."),
+("pt-BR","es","Eu sou um estudante novo.","Yo soy un estudiante nuevo."),
 ("es","pt-BR","Son como yo.",None),
 ("pt-BR","es","São como eu.",None),
 ("es","pt-BR","¿Podemos hablar de eso después?","Nós podemos falar sobre isso depois?"),
