@@ -875,10 +875,10 @@ internal fun WritingStudioDesk(vm: LexiconViewModel, ink: Color, accent: Color, 
         WritingDeskAction("Grammar & Proofreading","Review common grammar patterns, spacing and punctuation",ink,accent,card,rule) { open(2) }
         WritingDeskAction("Paraphrase & Clarity","Review simpler expressions without replacing your meaning",ink,accent,card,rule) { open(3) }
         Text("The correspondence table",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
-        WritingDeskAction("Email & professional replies","Write beside the incoming letter",ink,accent,card,rule) { open(4) }
-        WritingDeskAction("Social & message composer","Prepare a message in your own voice",ink,accent,card,rule) { open(5) }
+        WritingDeskAction("Email & Professional Replies","Write beside the incoming letter",ink,accent,card,rule) { open(4) }
+        WritingDeskAction("Social & Message Composer","Prepare a message in your own voice",ink,accent,card,rule) { open(5) }
         Text("The storyteller's corner",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
-        WritingDeskAction("Creative writing desk","Find a scene, character or expression",ink,accent,card,rule) { open(6) }
+        WritingDeskAction("Creative Writing Desk","Find a scene, character or expression",ink,accent,card,rule) { open(6) }
         WritingDeskAction("Quick templates","Choose a starting point from your templates",ink,accent,card,rule) { vm.navigate(com.lexicon.data.ScreenRoute.QUICK_TEMPLATES) }
         WritingDeskAction("Vocabulary & expression","Find exact meanings, synonyms and pronunciation",ink,accent,card,rule) {
             vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 5))
