@@ -191,6 +191,7 @@ fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
                                     when (title) {
                                         "Favourite Words" -> viewModel.openCollectionFilter("Favorites")
                                         "Bookmarks" -> viewModel.openCollectionFilter("Bookmarks")
+                                        "History" -> viewModel.openChild(ChildPage(ChildKind.HISTORY))
                                         else -> viewModel.navigate(route)
                                     }
                                 }

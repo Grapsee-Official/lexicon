@@ -154,6 +154,7 @@ struct DictionaryHomeScreen: View {
         Button {
             if title == "Favourite Words" { vm.openCollectionFilter("Favorites") }
             else if title == "Bookmarks" { vm.openCollectionFilter("Bookmarks") }
+            else if title == "History" { vm.openChild(ChildPage(kind: .history)) }
             else { vm.navigate(to: route) }
         } label: {
             VStack(spacing: 6) {
