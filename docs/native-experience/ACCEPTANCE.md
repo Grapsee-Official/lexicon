@@ -107,6 +107,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Favourites-spelling run `48565374411` (commit `d5851126`):
+  **completed success** — twenty-fourth consecutive full pass. Search
+  Results action now “Add to Favourites” (tiles already used Favourite).
 - Spelling run `48559546081` (commit `6a5fd2fd`): **completed success**
   — twenty-third consecutive full pass. Collections subtitle aligned
   to British spelling (organise/favourite), matching tiles and voice.
