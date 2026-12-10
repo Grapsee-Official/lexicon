@@ -2429,6 +2429,13 @@ struct Engine::Impl {
         auto logical=sf;logical.tense=Tense::Infinitive;
         finite.push_back({v.form,v.end,logical,""});
        }
+       // Progressive controlled complements: finite estar plus a
+       // gerund shares the matrix subject with progressive aspect.
+       for(auto aux:analyze(l,ts,cl.second,end,Pos::Auxiliary,budget))
+        if(aux.form->sense=="progressive")
+         for(auto v:analyze(l,ts,aux.end,end,p,budget))
+          if(v.form->features.tense==Tense::Gerund)
+           finite.push_back({v.form,v.end,aux.form->features,"progressive"});
       }else finite=finite_verbs(l,ts,cl.second,end,p,budget);
       if(finite.empty()){reject("no_finite_predicate_for_slot_pos");if(controlled_infinitive)observe("controlled_finite_empty");}
        else if(controlled_infinitive)observe("controlled_finite_nonempty");
