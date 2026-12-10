@@ -1274,6 +1274,18 @@ struct Engine::Impl {
     if(!mapping(l,a.form->sense)){reject("missing_directional_adjective");continue;}
     NounPhrase pn{n.form->sense,d.first,"",f};pn.lexical_prenominal=a.form->sense;out.push_back({pn,n.end});
    }
+   // Shifted noun starts: determiner + adjective + noun, where the
+   // noun does not begin immediately after the determiner.
+   for(auto a:analyze(l,ts,d.second.second,end,Pos::Adjective,budget)){
+    if(a.end>=end)continue;
+    for(auto n2:analyze(l,ts,a.end,end,Pos::Noun,budget)){
+     auto f2=n2.form->features;
+     if(!agrees(f2.gender,d.second.first.gender)||!agrees(f2.number,d.second.first.number)){reject("prenominal_adjective_agreement");continue;}
+     if(!agrees(a.form->features.gender,f2.gender)||!agrees(a.form->features.number,f2.number)){reject("prenominal_adjective_agreement");continue;}
+     if(!mapping(l,a.form->sense)||!mapping(l,n2.form->sense))continue;
+     NounPhrase pn{n2.form->sense,d.first,"",f2};pn.lexical_prenominal=a.form->sense;out.push_back({pn,n2.end});
+    }
+   }
   }
   for(const auto& d:starts){
    auto pre=prenominal(l,ts,d.second.second,end,budget,d.first,d.second.first);
