@@ -107,6 +107,11 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Sidebar-permissions run `48545332106` (commit `d9ae63ec`):
+  **completed success** — twentieth consecutive full pass. Sidebar
+  “Permissions” row relabelled “App permissions” to distinguish it
+  from “Privacy & data controls” (same Settings 4 destination, whose
+  first action is the system-permissions entry).
 - Interests-copy run `48540656601` (commit `d5cd8a2b`): **completed success**
   — nineteenth consecutive full pass. Onboarding interests explainer now
   names Explore shortcuts (retired “More hub” wording removed).
