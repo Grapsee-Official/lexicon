@@ -324,7 +324,7 @@ struct Engine::Impl {
  std::map<std::pair<Language,std::string>,std::set<std::string>> scoped_noun_competitors, scoped_object_predicates;
  bool inflected_locative_subject_support=false, activity_complement_support=false;
  bool event_adjunct_chart_support=false, predicate_coordination_support=false, discourse_clitic_support=false, demonstrative_composition_support=false, language_domain_support=false;
- bool extended=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false, spatial_relation_support=false, written_large_cardinal_support=false, composed_passive_support=false, threshold_quantity_support=false, multiword_linkage_support=false, postposed_subject_support=false;
+ bool extended=false, prenominal_frames_present=false, complement_support=false, path_support=false, reflexive_support=false, nominal_modifier_support=false, nominal_coordination_support=false, implicit_third_support=false, passage_support=false, cardinal_support=false, clause_composition_support=false, shared_subject_support=false, fronted_location_support=false, infinitival_clitic_support=false, future_temporal_support=false, subject_relative_support=false, object_relative_support=false, written_boundary_support=false, direct_speech_support=false, adjunct_location_support=false, passive_agent_support=false, object_np_relative_support=false, relational_nominal_support=false, purpose_clause_support=false, exact_numeric_support=false, indefinite_pronoun_support=false, clause_chart_support=false, temporal_relation_support=false, spatial_relation_support=false, written_large_cardinal_support=false, composed_passive_support=false, threshold_quantity_support=false, multiword_linkage_support=false, postposed_subject_support=false;
  std::vector<Form> forms;
  std::map<std::pair<Language,std::string>,std::vector<std::size_t>> analysis, generation;
  explicit Impl(const std::string& dir){
@@ -463,6 +463,7 @@ struct Engine::Impl {
     });
    }
    if(std::filesystem::exists(root/"prenominal-lexical-frames.tsv")){
+     prenominal_frames_present=true;
     read_rows(root/"prenominal-lexical-frames.tsv",[&](const auto& r){
      if(r.size()!=5)throw std::runtime_error("invalid_prenominal_lexical_frame_row");
      auto l=language(r[0]);auto n=mapping(l,r[1]);auto a=mapping(l,r[2]);
@@ -1281,7 +1282,7 @@ struct Engine::Impl {
    // starting right after the determiner.
    for(auto& d:starts){
    reject("shifted_loop_entered");
-    if(d.first.empty()||prenominal_lexical_frames.empty())continue;
+    if(d.first.empty()||!prenominal_frames_present)continue;
     for(auto a:analyze(l,ts,d.second.second,end,Pos::Adjective,budget)){
     if(prenominal_modifier(a.form->sense))continue;
      bool operator_dup=false;
