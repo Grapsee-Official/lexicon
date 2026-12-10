@@ -282,7 +282,7 @@ bool frequency(const std::string& id){
 }
 bool manner(const std::string& id){return id.rfind("manner_",0)==0;}
 bool deictic_place(const std::string& id){return id=="place_here"||id=="place_there";}
-bool temporal_adjunct(const std::string& id){return id=="time_early"||id=="time_late"||id=="time_recently";}
+bool temporal_adjunct(const std::string& id){return id=="time_early"||id=="time_late"||id=="time_recently"||id=="time_later";}
 bool ordinary_adjunct(const std::string& id){return manner(id)||deictic_place(id)||temporal_adjunct(id);}
 bool phase_operator(const std::string& id){return id=="phase_already"||id=="phase_still";}
 bool additive_operator(const std::string& id){return id=="additive_also";}
