@@ -161,7 +161,7 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
                 SettingsRow(Icons.Outlined.Language, "Translation Studio", "Translation Studio", "Local words", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 0)) })
                 SettingsRow(Icons.Outlined.Language, "Conversation Translator", "Conversation Translator", "Letter by letter", { viewModel.openChild(ChildPage(ChildKind.CONVERSATION, index = 0)) })
                 SettingsRow(Icons.Outlined.Language, "Camera Translator", "Camera Translator", "On this device", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 1)) })
-                SettingsRow(Icons.Outlined.Description, "Document Translation", "Document Translation", "", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 3)) })
+                SettingsRow(Icons.Outlined.Description, "Document Translation", "Document Translation", "Import a file", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 3)) })
                 SettingsRow(Icons.Outlined.Language, "Language Explorer", "Language Explorer", "36 languages", { viewModel.openChild(ChildPage(ChildKind.LANGUAGES, index = 0)) })
                 SettingsRow(Icons.Outlined.Language, "Preferred language pairs", "Preferred language pairs", "Your directions", { viewModel.openChild(ChildPage(ChildKind.LANGUAGES, index = 1)) })
                 SettingsRow(Icons.Outlined.Description, "Selected Text Companion", "Selected Text Companion", "Paste or select text", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 5)) }, isLast = true)
