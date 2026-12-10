@@ -107,6 +107,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Collections-notes run `48641114790` (commit `5f0ca605`):
+  **completed success** — thirty-fifth consecutive full pass. Collections
+  “Notes” pill now filters Recently Added in place (note rows, query-aware,
+  Open all notes) instead of navigating away; Study Lists pill unchanged.
 - Sidebar-title run `48636091092` (commit `fb88cbc0`): **completed success**
   — thirty-fourth consecutive full pass. Sidebar rows now use exact
   settings page titles (Language & Input / Privacy & Data Control /
