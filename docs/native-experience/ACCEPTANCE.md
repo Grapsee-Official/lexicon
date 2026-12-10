@@ -107,6 +107,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Study-detail run `48577352370` (commit `cc9d4e39`): **completed success**
+  — twenty-sixth consecutive full pass. “Today's Study → View details”
+  now opens only the first unfinished list's detail (previously buried
+  it under an immediate Practice push, both platforms).
 - Collections-display run `48571334996` (commit `2507f1aa`):
   **completed success** — twenty-fifth consecutive full pass. Filter
   pills, inline filter options and quad card now display “Favourites”
