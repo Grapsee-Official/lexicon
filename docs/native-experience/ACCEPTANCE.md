@@ -107,6 +107,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Language-values run `48526868543` (commit `6927a9e2`): **completed success**
+  — sixteenth consecutive full pass. Explore Language Explorer
+  (“36 languages”) and Preferred pairs (“Your directions”) values.
 - Conversation-label run `48522942924` (commit `7c48274c`): **completed success**
   — fifteenth consecutive full pass. Explore Conversation Translator
   value now “Letter by letter” (mirrors destination subtitle).
