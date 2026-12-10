@@ -107,6 +107,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Stage D onboarding-exit run `48491604917` (commit `d2b8c299`): **completed
+  success** — eleventh consecutive full pass. Welcome/profile exits return
+  via history when present, Home only on first-launch.
 - Stage D shortcuts run `48488015798` (commit `4f011170`): **completed success**
   — tenth consecutive full pass. Favourite-corners shortcut rows use
   meaningful per-interest icons (Android parity with iOS SF Symbols).
