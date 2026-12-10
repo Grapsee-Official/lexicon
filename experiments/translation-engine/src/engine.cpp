@@ -1281,6 +1281,7 @@ struct Engine::Impl {
    // starting right after the determiner.
    for(auto& d:starts){
    reject("shifted_loop_entered");
+    if(d.first.empty())continue;
     for(auto a:analyze(l,ts,d.second.second,end,Pos::Adjective,budget)){
     if(a.end>=end)continue;
     for(auto n2:analyze(l,ts,a.end,end,Pos::Noun,budget)){
