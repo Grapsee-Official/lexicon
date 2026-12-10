@@ -107,6 +107,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Template-action run `48584735193` (commit `565cde3d`): **completed success**
+  — twenty-seventh consecutive full pass. Quick Templates “Create Your
+  Own” action now reads “New template” (its actual destination).
 - Study-detail run `48577352370` (commit `cc9d4e39`): **completed success**
   — twenty-sixth consecutive full pass. “Today's Study → View details”
   now opens only the first unfinished list's detail (previously buried
