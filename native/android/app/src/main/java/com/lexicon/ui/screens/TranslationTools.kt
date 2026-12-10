@@ -217,7 +217,11 @@ internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, in
                 1 -> "Matching source: " + lookup.sources.first() + "."
                 else -> "This spelling occurs in: " + lookup.sources.joinToString(", ") + ". Choose a source to narrow it."
             }, ink)
-            if (lookup.matches.isEmpty()) ChildParagraph("No recorded equivalent for this selection. Try another language or a single dictionary word.", ink)
+            ChildParagraph(when {
+                lookup.matches.isEmpty() -> "No recorded equivalent for this selection. Try another language or a single dictionary word."
+                lookup.matches.size > 1 -> "Multiple recorded equivalents — catalog order, not a ranking. Choose a sense."
+                else -> "Recorded dictionary equivalent — not a generated sentence."
+            },accent)
             lookup.matches.forEach { match ->
                 OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION, match.translation.identity), match.entry) },
                     modifier = Modifier.fillMaxWidth().testTag("studio-result:" + match.entry.id + ":" + match.translation.code),

@@ -132,9 +132,8 @@ struct TranslationStudioForm: View {
                          "This spelling occurs in: " + lookup.sources.joined(separator: ", ") + ". Choose a source to narrow it.")
                         .font(.lexiconLong(15))
                 }
-                if lookup.matches.isEmpty {
-                    Text("No recorded equivalent for this selection. Try another language or a single dictionary word.").font(.lexiconLong(15))
-                }
+                Text(lookup.matches.isEmpty ? "No recorded equivalent for this selection. Try another language or a single dictionary word." : lookup.matches.count > 1 ? "Multiple recorded equivalents — catalog order, not a ranking. Choose a sense." : "Recorded dictionary equivalent — not a generated sentence.")
+                    .font(.lexiconLong(14)).foregroundStyle(p.accent)
                 ForEach(lookup.matches, id: \.self) { match in
                     Button {
                         vm.rememberStudioSession(session, for: pageId)
