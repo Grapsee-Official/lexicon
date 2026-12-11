@@ -370,6 +370,7 @@ pt_sugar	es_sugar	açúcar	azúcar	noun	noun	-	reverse authored common noun; sha
 pt_topic	es_topic	tema	tema	noun	noun	-	reverse authored common noun; shared synset for the topic subject matter
 pt_coat	es_coat	casaco	abrigo	noun	noun	-	reverse authored common noun; shared synset for the coat garment
 pt_wear	es_wear	vestir	llevar	vt	vt	coat	reverse wear a garment
+pt_pass	es_pass	passar	pasar	vi	vi	-	reverse authored intransitive pass/elapse sense
 pt_german	es_german	alemão	alemán	noun	noun	-	reverse authored language noun; shared synset for the German language
 pt_japanese	es_japanese	japonês	japonés	noun	noun	-	reverse authored language noun; shared synset for the Japanese language
 pt_language_name_de	es_language_name_de	alemão	alemán	noun	noun	-	reverse CLDR-named language domain sense for German

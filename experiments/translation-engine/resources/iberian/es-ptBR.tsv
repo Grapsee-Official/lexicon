@@ -370,6 +370,7 @@ es_sugar	pt_sugar	azúcar	açúcar	noun	noun	-	authored common noun; shared syns
 es_topic	pt_topic	tema	tema	noun	noun	-	authored common noun; shared synset for the topic subject matter
 es_coat	pt_coat	abrigo	casaco	noun	noun	-	authored common noun; shared synset for the coat garment
 es_wear	pt_wear	llevar	vestir	vt	vt	coat	wear a garment
+es_pass	pt_pass	pasar	passar	vi	vi	-	authored intransitive pass/elapse sense
 es_german	pt_german	alemán	alemão	noun	noun	-	authored language noun; shared synset for the German language
 es_japanese	pt_japanese	japonés	japonês	noun	noun	-	authored language noun; shared synset for the Japanese language
 es_language_name_de	pt_language_name_de	alemán	alemão	noun	noun	-	CLDR-named language domain sense for German
