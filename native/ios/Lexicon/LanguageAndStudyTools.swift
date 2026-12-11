@@ -1423,10 +1423,10 @@ struct SettingsTools: View {
             default:
                 Text("Lexora · " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")).font(.lexiconDisplay(21))
                 Text("Offline dictionary and translation tools, reading, writing, and study.").font(.lexiconLong(16))
-                Button("How text selection works") { open(.onboarding, 4) }
-                Button("Privacy and stored data") { open(.settings, 4) }
-                Button("Troubleshoot offline resources") { open(.languages, 2) }
-                Button("Open-source libraries"){open(.settings,20)}
+                Button("Text Selection") { open(.onboarding, 4) }
+                Button("Privacy & Data Control") { open(.settings, 4) }
+                Button("Offline Library & Downloads") { open(.languages, 2) }
+                Button("Open-source Libraries"){open(.settings,20)}
                 HelpLibrary()
             }
         }

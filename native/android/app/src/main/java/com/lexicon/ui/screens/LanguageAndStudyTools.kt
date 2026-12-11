@@ -1396,10 +1396,10 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
                 val version = remember(context) { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
                 ChildParagraph("Lexora · $version", ink)
                 ChildParagraph("Offline dictionary and translation tools, reading, writing, and study.", ink)
-                TextButton(onClick = { navigate(ChildKind.ONBOARDING, 4) }) { Text("How text selection works") }
-                TextButton(onClick = { navigate(ChildKind.SETTINGS, 4) }) { Text("Privacy and stored data") }
-                TextButton(onClick = { navigate(ChildKind.LANGUAGES, 2) }) { Text("Troubleshoot offline resources") }
-                TextButton(onClick={navigate(ChildKind.SETTINGS,20)}){Text("Open-source libraries")}
+                TextButton(onClick = { navigate(ChildKind.ONBOARDING, 4) }) { Text("Text Selection") }
+                TextButton(onClick = { navigate(ChildKind.SETTINGS, 4) }) { Text("Privacy & Data Control") }
+                TextButton(onClick = { navigate(ChildKind.LANGUAGES, 2) }) { Text("Offline Library & Downloads") }
+                TextButton(onClick={navigate(ChildKind.SETTINGS,20)}){Text("Open-source Libraries")}
                 HelpLibrary(vm,ink)
             }
         }
