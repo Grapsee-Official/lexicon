@@ -158,6 +158,11 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Help-shortcuts run `48876889994` (commit `aa31c9a2`):
+  **completed success** — seventieth consecutive full pass. Help &
+  About buttons now “Text Selection” / “Privacy & Data Control” /
+  “Offline Library & Downloads” / “Open-source Libraries”
+  (destination titles).
 - Accessibility-button run `48872201191` (commit `312f6428`):
   **completed success** — sixty-ninth consecutive full pass.
   Accessibility button now “Reading Preferences” (destination title;
