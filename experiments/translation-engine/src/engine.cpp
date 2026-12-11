@@ -3005,12 +3005,24 @@ struct Engine::Impl {
            std::vector<std::size_t> inf_starts;
            for(auto mk:analyze(l,ts,q.end,end,Pos::Conjunction,budget))if(mk.form->sense=="that")inf_starts.push_back(mk.end);
            for(auto mk:analyze(l,ts,q.end,end,Pos::Preposition,budget))if(mk.form->sense=="to"||mk.form->sense=="purpose"||mk.form->sense=="de")inf_starts.push_back(mk.end);
-           for(auto start:inf_starts){
-            auto subs=parse_research(l,ts,start,end,budget,false,diagnostics,false,Tense::Infinitive,&quantified,false,&quantified.object,false,true);
-            if(subs.size()!=1)continue;
-            auto with_inf=quantified;
-            with_inf.object_infinitive=std::make_shared<const RelativeClause>(RelativeClause{subs.begin()->second.first,subs.begin()->second.second,false,true});
-            add(with_inf,p,end);
+           {
+            std::vector<Clause> embedded;
+            for(auto start:inf_starts)
+             for(auto v:analyze(l,ts,start,end,Pos::VerbTransitive)){
+              if(v.end!=end||v.form->features.tense!=Tense::Infinitive)continue;
+              auto em=mapping(l,v.form->sense);
+              if(!em||em->target_pos!=Pos::VerbTransitive||em->objects.empty())continue;
+              Clause sub;sub.subject=quantified.subject;sub.subject_features=quantified.subject_features;
+              sub.nominal_subject=quantified.nominal_subject;sub.subject_np=quantified.subject_np;
+              sub.implicit_subject=quantified.implicit_subject;sub.shared_subject=true;sub.controlled_infinitive=true;
+              sub.predicate=v.form->sense;sub.verb_features=v.form->features;
+              embedded.push_back(std::move(sub));
+             }
+            if(embedded.size()==1){
+             auto with_inf=quantified;
+             with_inf.object_infinitive=std::make_shared<const RelativeClause>(RelativeClause{embedded.front(),Pos::VerbTransitive,false,true});
+             add(with_inf,p,end);
+            }
            }
           }
          }
