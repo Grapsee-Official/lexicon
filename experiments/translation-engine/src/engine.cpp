@@ -3486,9 +3486,13 @@ struct Engine::Impl {
     if(c.temporal_relation=="bare_duration"){
      auto np=realize_np(sl,tl,*c.temporal_interval,false);span.insert(span.end(),np.begin(),np.end());
     }else if(c.temporal_relation=="clock"){
-      span.push_back(one(tl,"to",Pos::Preposition,{}).surface);
       Features nf=c.temporal_interval->source_features;
-      span.push_back(one(tl,"def",Pos::Determiner,nf).surface);
+      if(tl==Language::BrazilianPortuguese){
+       span.push_back(one(tl,nf.number==Number::Plural?(nf.gender==Gender::Feminine?"to_fp":"to_mp"):(nf.gender==Gender::Feminine?"to_f":"to_m"),Pos::Preposition,{}).surface);
+      }else{
+       span.push_back(one(tl,"to",Pos::Preposition,{}).surface);
+       span.push_back(one(tl,"def",Pos::Determiner,nf).surface);
+      }
       span.push_back(one(tl,c.temporal_interval->noun,Pos::Determiner,nf).surface);
      }else if(c.temporal_relation=="before"||c.temporal_relation=="after"){
      span.push_back(one(tl,c.temporal_relation+"_marker",Pos::Preposition,{}).surface);
