@@ -1746,7 +1746,22 @@ struct Engine::Impl {
     // Clock time: a las siete / as sete horas. The cardinal is a
     // typed determiner; an explicit hour noun may follow.
     for(auto d:analyze(l,ts,marker.end,end,Pos::Determiner,budget)){
-     if(d.form->sense!="def")continue;
+      if(k=="to_fp"||k=="to_f"||k=="to_m"||k=="to_mp"){
+       if(d.form->sense.rfind("number_",0)!=0)continue;
+     if(d.form->sense.rfind("number_",0)==0&&(k=="to_fp"||k=="to_f"||k=="to_m"||k=="to_mp")){
+       std::size_t stop=d.end;
+       if(stop<end){
+        bool hour=false;
+        for(auto hn:analyze(l,ts,stop,end,Pos::Noun,budget))
+         if(concept(hn.form->sense)=="hour"&&hn.end==end){hour=true;stop=hn.end;}
+        if(!hour)continue;
+       }
+       if(stop!=end)continue;
+       NounPhrase np{d.form->sense,"clock","",d.form->features};np.source_features.gender=Gender::Feminine;
+       out.push_back({"clock",np,stop});
+       continue;
+      }
+      if(d.form->sense!="def")continue;
      for(auto num:analyze(l,ts,d.end,end,Pos::Determiner,budget)){
       if(num.form->sense.rfind("number_",0)!=0)continue;
       std::size_t stop=num.end;
@@ -1757,7 +1772,7 @@ struct Engine::Impl {
        if(!hour)continue;
       }
       if(stop!=end)continue;
-      NounPhrase np{num.form->sense,"clock","",num.form->features};
+      NounPhrase np{num.form->sense,"clock","",num.form->features};np.source_features.gender=Gender::Feminine;
       out.push_back({"clock",np,stop});
      }
     }
