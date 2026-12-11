@@ -1270,7 +1270,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
             3 -> {
                 ChildParagraph(state.catalogInfo?.let { "${it.wordCount} installed dictionary entries" } ?: "Using the bundled starter dictionary.", ink)
                 state.catalogInfo?.let { ChildParagraph("${it.languages.size} languages · ${it.translationCount} translations", ink) }
-                Button(onClick = { navigate(ChildKind.LANGUAGES, 2) }) { Text("View installed resources") }
+                Button(onClick = { navigate(ChildKind.LANGUAGES, 2) }) { Text("Offline Library & Downloads") }
                 TextButton(onClick={navigate(ChildKind.SETTINGS,19)}){Text("Manage temporary files")}
             }
             4 -> {

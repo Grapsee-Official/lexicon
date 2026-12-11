@@ -1327,7 +1327,7 @@ struct SettingsTools: View {
                 if let info = vm.catalogInfo {
                     Text("\(info.languages.count) languages · \(info.translationCount) translations").font(.lexiconLong(15))
                 }
-                Button("View installed resources") { open(.languages, 2) }.buttonStyle(.borderedProminent)
+                Button("Offline Library & Downloads") { open(.languages, 2) }.buttonStyle(.borderedProminent)
                 Button("Manage temporary files"){open(.settings,19)}
             case 4:
                 Text("Search history, translation history, notes, and imported books are stored on this device.").font(.lexiconLong(16))
