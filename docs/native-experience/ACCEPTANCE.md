@@ -131,6 +131,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   `opencode/gemini-nano-banana-3` failed HTTP 404 on all 14 jobs;
   retry with `opencode/seedream-5.5` failed (“Model is unavailable”); Grok Imagine and `opencode/gpt-image-2.5-sunburst` both failed on an empty OpenCode balance — all four listed image models are exhausted (404 / unavailable / balance). Generation is BLOCKED pending owner action: add balance at https://opencode.ai/console/org_01M4JZ826EYYSWB2ZCKXJ2STTS/billing?credits=1 (or switch plan/model). Seven briefs in ARTWORK_REGISTRY.md remain ready to fire immediately once generation works; no substitutes integrated;
   paintings pending owner visual approval before registry integration.
+- Reading-typography run `48727459476` (commit `2b8e6a90`):
+  **completed success** — forty-second consecutive full pass.
+  Settings “Reading typography” button now reads “Reading Preferences”.
 - Offline-button run `48724031729` (commit `a08b88eb`): **completed success**
   — forty-first consecutive full pass. Offline Storage button now
   “Offline Library & Downloads” (destination title).
