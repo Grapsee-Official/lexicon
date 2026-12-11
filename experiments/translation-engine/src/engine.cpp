@@ -3296,7 +3296,12 @@ struct Engine::Impl {
   if(!clitic.empty()&&!c.infinitival_clitic)words.push_back(clitic);
   auto& vm=require_mapping(sl,c.predicate,p);Features vf=c.verb_features;vf.person=sf.person;vf.number=sf.number;
   if(c.future_temporal_subordinate)vf.tense=future_temporal_mood(tl);
-  if(c.controlled_infinitive){
+  if(c.controlled_infinitive&&c.modality=="progressive"){
+    if(!c.shared_subject||c.passive||!c.clitic.empty())abstain("controlled_infinitive_integrity");
+    Features nonfinite;nonfinite.tense=Tense::Gerund;
+    words.push_back(one(tl,"progressive",Pos::Auxiliary,vf).surface);
+    words.push_back(one(tl,vm.target,vm.target_pos,nonfinite).surface);
+   }else if(c.controlled_infinitive){
    if(!c.shared_subject||c.passive||!c.modality.empty()||!c.clitic.empty()||vf.tense!=Tense::Infinitive)abstain("controlled_infinitive_integrity");
    Features nonfinite;nonfinite.tense=Tense::Infinitive;
    words.push_back(one(tl,vm.target,vm.target_pos,nonfinite).surface);
