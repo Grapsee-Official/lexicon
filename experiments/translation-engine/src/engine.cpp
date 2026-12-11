@@ -1995,14 +1995,14 @@ struct Engine::Impl {
      // An indefinite pronoun denotes a quantified argument, not an
      // inferred antecedent. Keep scope, animacy and singular agreement.
      if(!indefinite_pronoun_support||question||complement_head||x.shared_subject||x.passive||
-        !x.modality.empty()||!x.temporal.empty()||x.recipient||!x.clitic.empty()||
+        !x.modality.empty()&&x.modality!="desire"||!x.temporal.empty()||x.recipient||!x.clitic.empty()||
         x.experiencer_construction||(x.has_location&&!(x.existential&&io&&person_pronoun(x.object.noun)))||!x.path_role.empty()||x.temporal_interval||
         x.has_nominal_complement||!x.complement_adjective.empty()||
         (io&&x.nominal_subject&&x.subject_np.coordinate)){
       reject("indefinite_pronoun_scope_unresolved");return;
      }
      if(is){
-      static const std::set<std::string> human_subjects={"work","sleep","study","walk","run","swim","sing","dance","arrive","leave","read","write","buy","eat","drink","see","hear","find","visit","help","call","love","hate"};
+      static const std::set<std::string> human_subjects={"work","sleep","study","walk","run","swim","sing","dance","arrive","leave","read","write","buy","eat","drink","see","hear","find","visit","help","call","love","hate","want"};
       // Nonhuman indefinite subjects require separately attested
       // selectional frames; do not guess an agent from algo/nada/todo.
       if(!person_pronoun(x.subject)||!human_subjects.count(concept(x.predicate))||
