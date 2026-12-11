@@ -2220,7 +2220,7 @@ private fun QuietArtworkControl(vm:LexiconViewModel,quiet:Boolean,ink:Color) {
     Text("Illustration intensity",color=ink,fontFamily=DisplayFontFamily,fontSize=22.sp)
     Row(verticalAlignment=Alignment.CenterVertically) {
         androidx.compose.material3.Switch(checked=quiet,onCheckedChange=vm::setQuietArtwork)
-        Text("Quiet illustrations",color=ink,modifier=Modifier.padding(start=12.dp))
+        Text("Quiet Artwork",color=ink,modifier=Modifier.padding(start=12.dp))
     }
     ChildParagraph("Shorter shared page illustrations, fewer secondary engravings and no interior paper texture. The countryside palette and original artwork are retained; return to full illustrations at any time.",ink)
 }
@@ -2240,7 +2240,7 @@ private val helpGuideSteps=listOf(
     listOf("Open the local profile.","Set your preferred languages and personal details.","Export portable backups separately before moving to another device."),
     listOf("Open Privacy and data control.","Choose independently whether to record recent searches or viewed words.","Review deletion actions and keep only the history you want."),
     listOf("Choose the backup page for the records you want to transfer.","Export the archive to a private location; these archives are not encrypted.","Review the import contents before restoring, and restore linked records in the appropriate order."),
-    listOf("Choose your reading size, spacing and appearance preferences.","Enable Quiet illustrations for a less decorated reading surface.","Use system accessibility settings for additional display and assistive controls."),
+    listOf("Choose your reading size, spacing and appearance preferences.","Enable Quiet Artwork for a less decorated reading surface.","Use system accessibility settings for additional display and assistive controls."),
     listOf("Choose a daily study goal and practice days.","Set the local reminder time in Notifications.","Allow system notification permission; exact delivery depends on the operating system.")
 )
 private val helpGuideRelated=listOf(listOf(6,2),listOf(0,11),listOf(5,0),listOf(0,11),listOf(9,5),listOf(2,13),listOf(7,0),listOf(6,12),listOf(14,9),listOf(12,8),listOf(6,12),listOf(12,10),listOf(9,11),listOf(5,10),listOf(8,13))
@@ -2259,7 +2259,7 @@ private val helpEntries=listOf(
     HelpEntry("Profile","Do I need an account?","The local profile and preferred languages work without a cloud account. No synchronization service is connected. Keep portable backups of records you wish to transfer.",ChildKind.ONBOARDING,5),
     HelpEntry("Privacy","Can I stop recording discovery history?","The privacy page has separate switches for recent searches and viewed words, plus deletion controls. Saving a note or collection is a separate deliberate action.",ChildKind.SETTINGS,4),
     HelpEntry("Backup","What can I move between devices?","Use the notebook, vocabulary, learning journal and collection backup pages. Each archive explains which records it includes. These unencrypted files must be kept private.",ChildKind.SETTINGS,5),
-    HelpEntry("Accessibility","How can I reduce visual clutter?","Choose Quiet illustrations to shorten the shared page illustrations and omit secondary decoration and paper textures. The day and night palettes remain. Reader typography and operating-system accessibility settings are separate controls.",ChildKind.SETTINGS,7),
+    HelpEntry("Accessibility","How can I reduce visual clutter?","Choose Quiet Artwork to shorten the shared page illustrations and omit secondary decoration and paper textures. The day and night palettes remain. Reading Preferences and operating-system accessibility settings are separate controls.",ChildKind.SETTINGS,7),
     HelpEntry("Reminders","How do I change study reminders?","Choose practice days in Learning Goals and a local reminder time in Notifications. Notifications require system permission and delivery time is subject to the operating system.",ChildKind.SETTINGS,6)
 )
 @Composable

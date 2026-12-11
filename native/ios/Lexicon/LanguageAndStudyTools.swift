@@ -2490,7 +2490,7 @@ private struct QuietArtworkControl:View {
     var body:some View {
         VStack(alignment:.leading,spacing:8){
             Text("Illustration intensity").font(.lexiconDisplay(22))
-            Toggle("Quiet illustrations",isOn:$theme.quietArtwork)
+            Toggle("Quiet Artwork",isOn:$theme.quietArtwork)
             Text("Shorter shared page illustrations, fewer secondary engravings and no interior paper texture. The countryside palette and original artwork are retained; return to full illustrations at any time.").font(.lexiconLong(15))
         }
     }
@@ -2518,7 +2518,7 @@ private let helpGuideSteps:[[String]]=[
     ["Open the local profile.","Set your preferred languages and personal details.","Export portable backups separately before moving to another device."],
     ["Open Privacy and data control.","Choose independently whether to record recent searches or viewed words.","Review deletion actions and keep only the history you want."],
     ["Choose the backup page for the records you want to transfer.","Export the archive to a private location; these archives are not encrypted.","Review the import contents before restoring, and restore linked records in the appropriate order."],
-    ["Choose your reading size, spacing and appearance preferences.","Enable Quiet illustrations for a less decorated reading surface.","Use system accessibility settings for additional display and assistive controls."],
+    ["Choose your reading size, spacing and appearance preferences.","Enable Quiet Artwork for a less decorated reading surface.","Use system accessibility settings for additional display and assistive controls."],
     ["Choose a daily study goal and practice days.","Set the local reminder time in Notifications.","Allow system notification permission; exact delivery depends on the operating system."]
 ]
 private let helpGuideRelated=[[6,2],[0,11],[5,0],[0,11],[9,5],[2,13],[7,0],[6,12],[14,9],[12,8],[6,12],[12,10],[9,11],[5,10],[8,13]]
@@ -2540,7 +2540,7 @@ private let helpEntries:[HelpEntry]=[
     HelpEntry(topic:"Profile",question:"Do I need an account?",answer:"The local profile and preferred languages work without a cloud account. No synchronization service is connected. Keep portable backups of records you wish to transfer.",kind:.onboarding,index:5),
     HelpEntry(topic:"Privacy",question:"Can I stop recording discovery history?",answer:"The privacy page has separate switches for recent searches and viewed words, plus deletion controls. Saving a note or collection is a separate deliberate action.",kind:.settings,index:4),
     HelpEntry(topic:"Backup",question:"What can I move between devices?",answer:"Use the notebook, vocabulary, learning journal and collection backup pages. Each archive explains which records it includes. These unencrypted files must be kept private.",kind:.settings,index:5),
-    HelpEntry(topic:"Accessibility",question:"How can I reduce visual clutter?",answer:"Choose Quiet illustrations to shorten the shared page illustrations and omit secondary decoration and paper textures. The day and night palettes remain. Reader typography and operating-system accessibility settings are separate controls.",kind:.settings,index:7),
+    HelpEntry(topic:"Accessibility",question:"How can I reduce visual clutter?",answer:"Choose Quiet Artwork to shorten the shared page illustrations and omit secondary decoration and paper textures. The day and night palettes remain. Reading Preferences and operating-system accessibility settings are separate controls.",kind:.settings,index:7),
     HelpEntry(topic:"Reminders",question:"How do I change study reminders?",answer:"Choose practice days in Learning Goals and a local reminder time in Notifications. Notifications require system permission and delivery time is subject to the operating system.",kind:.settings,index:6)
 ]
 private struct HelpLibrary:View {
