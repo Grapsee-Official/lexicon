@@ -1262,7 +1262,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
                 TextButton(onClick = { navigate(ChildKind.READING_LIBRARY, 7) }) { Text("Reading Preferences") }
             }
             2 -> {
-                TextButton(onClick = { navigate(ChildKind.ONBOARDING, 1) }) { Text("Native language") }
+                TextButton(onClick = { navigate(ChildKind.ONBOARDING, 1) }) { Text("Native Language") }
                 TextButton(onClick = { navigate(ChildKind.LANGUAGES, 1) }) { Text("Language Pair Manager") }
                 TextButton(onClick = { navigate(ChildKind.LANGUAGES, 0) }) { Text("Language Explorer") }
                 TextButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) } }) { Text("Manage system keyboards") }

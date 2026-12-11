@@ -1317,7 +1317,7 @@ struct SettingsTools: View {
                 QuietArtworkControl()
                 Button("Reading Preferences") { open(.readingLibrary, 7) }
             case 2:
-                Button("Native language") { open(.onboarding, 1) }
+                Button("Native Language") { open(.onboarding, 1) }
                 Button("Language Pair Manager") { open(.languages, 1) }
                 Button("Language Explorer") { open(.languages, 0) }
                 Text("Manage installed keyboards in iOS Settings → General → Keyboard.").font(.lexiconLong(15))
