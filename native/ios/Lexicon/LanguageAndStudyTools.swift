@@ -1332,9 +1332,9 @@ struct SettingsTools: View {
             case 4:
                 Text("Search history, translation history, notes, and imported books are stored on this device.").font(.lexiconLong(16))
                 Button("Manage app permissions", action: openSystemSettings)
-                Button("View activity history") { open(.history, 1) }
-                Button("Manage translation history") { open(.translationStudio, 4) }
-                Button("Manage private manuscripts") { open(.settings, 11) }
+                Button("Activity History") { open(.history, 1) }
+                Button("Translation History") { open(.translationStudio, 4) }
+                Button("Manuscript Storage") { open(.settings, 11) }
                 Text("Your discovery journal").font(.lexiconDisplay(22))
                 Text("Pause either kind of automatic recording without deleting existing entries. This does not affect saved words, notes, or study records.").font(.lexiconLong(15))
                 Toggle("Record recent searches",isOn:Binding(get:{vm.recordsSearchHistory},set:{

@@ -1279,9 +1279,9 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
                     val uri = android.net.Uri.fromParts("package", context.packageName, null)
                     runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri)) }
                 }) { Text("Manage app permissions") }
-                TextButton(onClick = { navigate(ChildKind.HISTORY, 1) }) { Text("View activity history") }
-                TextButton(onClick = { navigate(ChildKind.TRANSLATION_STUDIO, 4) }) { Text("Manage translation history") }
-                TextButton(onClick = { navigate(ChildKind.SETTINGS, 11) }) { Text("Manage private manuscripts") }
+                TextButton(onClick = { navigate(ChildKind.HISTORY, 1) }) { Text("Activity History") }
+                TextButton(onClick = { navigate(ChildKind.TRANSLATION_STUDIO, 4) }) { Text("Translation History") }
+                TextButton(onClick = { navigate(ChildKind.SETTINGS, 11) }) { Text("Manuscript Storage") }
                 Text("Your discovery journal",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
                 ChildParagraph("Pause either kind of automatic recording without deleting existing entries. This does not affect saved words, notes, or study records.",ink)
                 Row(verticalAlignment = Alignment.CenterVertically) {
