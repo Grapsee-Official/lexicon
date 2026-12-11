@@ -1742,6 +1742,25 @@ struct Engine::Impl {
    }else if(k=="after_simple"||k=="since_marker"){
     auto role=k=="after_simple"?"after":"since";
     for(auto n:nominal(l,ts,marker.end,end,budget,false,diagnostics,false))add(role,n);
+   }else if(k=="to"||k=="to_m"||k=="to_f"||k=="to_mp"||k=="to_fp"||k=="destination"){
+    // Clock time: a las siete / as sete horas. The cardinal is a
+    // typed determiner; an explicit hour noun may follow.
+    for(auto d:analyze(l,ts,marker.end,end,Pos::Determiner,budget)){
+     if(d.form->sense!="def")continue;
+     for(auto num:analyze(l,ts,d.end,end,Pos::Determiner,budget)){
+      if(num.form->sense.rfind("number_",0)!=0)continue;
+      std::size_t stop=num.end;
+      if(stop<end){
+       bool hour=false;
+       for(auto hn:analyze(l,ts,stop,end,Pos::Noun,budget))
+        if(concept(hn.form->sense)=="hour"&&hn.end==end){hour=true;stop=hn.end;}
+       if(!hour)continue;
+      }
+      if(stop!=end)continue;
+      NounPhrase np{num.form->sense,"clock","",num.form->features};
+      out.push_back({"clock",np,stop});
+     }
+    }
    }
   }
   return out;
@@ -1884,7 +1903,7 @@ struct Engine::Impl {
      reject("temporal_landmark_scope_unresolved");return;
     }
     if(!x.temporal_relation.empty()){
-     if(!temporal_relation_support||!x.temporal_interval||!temporal_landmark(l,*x.temporal_interval)||
+     if(!temporal_relation_support||!x.temporal_interval||(x.temporal_relation!="clock"&&!temporal_landmark(l,*x.temporal_interval))||
         x.negative||(question&&x.temporal_relation!="bare_duration")||complement_head||x.shared_subject||x.existential||x.passive||
         x.experiencer_construction||(!x.modality.empty()&&x.temporal_relation!="bare_duration")||!x.temporal.empty()||x.recipient||
         (pos!=Pos::VerbIntransitive&&pos!=Pos::VerbTransitive)){
@@ -3450,10 +3469,15 @@ struct Engine::Impl {
     span.push_back(one(tl,"during",Pos::Preposition,{}).surface);
     auto np=realize_np(sl,tl,*c.temporal_interval,false);span.insert(span.end(),np.begin(),np.end());
    }else{
-    if(!temporal_relation_support||!temporal_landmark(sl,*c.temporal_interval))abstain("temporal_generation_integrity");
+    if(!temporal_relation_support||(c.temporal_relation!="clock"&&!temporal_landmark(sl,*c.temporal_interval)))abstain("temporal_generation_integrity");
     if(c.temporal_relation=="bare_duration"){
      auto np=realize_np(sl,tl,*c.temporal_interval,false);span.insert(span.end(),np.begin(),np.end());
-    }else if(c.temporal_relation=="before"||c.temporal_relation=="after"){
+    }else if(c.temporal_relation=="clock"){
+      span.push_back(one(tl,"to",Pos::Preposition,{}).surface);
+      Features nf=c.temporal_interval->source_features;
+      span.push_back(one(tl,"def",Pos::Determiner,nf).surface);
+      span.push_back(one(tl,c.temporal_interval->noun,Pos::Determiner,nf).surface);
+     }else if(c.temporal_relation=="before"||c.temporal_relation=="after"){
      span.push_back(one(tl,c.temporal_relation+"_marker",Pos::Preposition,{}).surface);
      auto np=realize_np(sl,tl,*c.temporal_interval,true,nullptr,false,false,"",false,"de");
      span.insert(span.end(),np.begin(),np.end());
