@@ -158,6 +158,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Profile-card run `48885074800` (commit `397506d4`):
+  **completed success** — seventy-second consecutive full pass.
+  Activity History card action now “Activity History” (destination
+  title, matching sibling cards).
 - Reading-rooms run `48881400679` (commit `cf1daebc`):
   **completed success** — seventy-first consecutive full pass.
   Reading Library buttons now “Import Book & Document” /
