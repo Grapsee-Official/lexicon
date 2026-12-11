@@ -131,6 +131,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   `opencode/gemini-nano-banana-3` failed HTTP 404 on all 14 jobs;
   retry with `opencode/seedream-5.5` failed (“Model is unavailable”); Grok Imagine and `opencode/gpt-image-2.5-sunburst` both failed on an empty OpenCode balance — all four listed image models are exhausted (404 / unavailable / balance). Generation is BLOCKED pending owner action: add balance at https://opencode.ai/console/org_01M4JZ826EYYSWB2ZCKXJ2STTS/billing?credits=1 (or switch plan/model). Seven briefs in ARTWORK_REGISTRY.md remain ready to fire immediately once generation works; no substitutes integrated;
   paintings pending owner visual approval before registry integration.
+- Explorer-title run `48736509735` (commit `7c6cdb9e`): **completed success**
+  — forty-fourth consecutive full pass. Settings button now
+  “Language Explorer” (destination title).
 - Pair-title run `48733241684` (commit `0d9abf92`): **completed success**
   — forty-third consecutive full pass. Settings pair button now
   “Language Pair Manager” (destination title).
