@@ -983,6 +983,8 @@ cases=[
 ("pt-BR","es","É preciso aprender inglês.","Es preciso aprender inglés."),
 ("es","pt-BR","Es preciso aprender inglés.","É preciso aprender inglês."),
 ("es","pt-BR","Hay que aprender inglés.",None),
+("pt-BR","es","Saia do carro!","¡Salga del coche!"),
+("es","pt-BR","¡Sal del coche!",None),
 ("pt-BR","es","Como está?",None),
 ("es","pt-BR","¿Cómo está?",None),
 ("es","pt-BR","Habla del tema.",None),

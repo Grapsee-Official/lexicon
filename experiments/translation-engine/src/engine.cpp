@@ -1500,7 +1500,7 @@ struct Engine::Impl {
   return (clitic=="me"||clitic=="us")&&c.subject_features.person!=Person::First;
  }
  bool path_place_allowed(const std::string& sense) const{
-  static const std::set<std::string> places={"house","room","city","school","hospital","country","park","university","restaurant","hotel","library","garden","store","kitchen","bathroom","station","airport","beach","museum","office","market","bank","church","village","island","farm","factory","theater","cinema","river"};
+  static const std::set<std::string> places={"house","room","city","school","hospital","country","park","university","restaurant","hotel","library","garden","store","kitchen","bathroom","station","airport","beach","museum","office","market","bank","church","village","island","farm","factory","theater","cinema","river","car"};
   return places.count(concept(sense));
  }
  std::vector<NPMatch> geographical_nominal(Language l,const std::vector<Token>& ts,std::size_t i,
