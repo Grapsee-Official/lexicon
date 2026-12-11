@@ -942,6 +942,8 @@ cases=[
 ("pt-BR","es","Eu estou muito orgulhoso dos meus pais.","Yo estoy muy orgulloso de mis padres."),
 ("es","pt-BR","Esta casa tiene dos baños.","Esta casa tem dois banheiros."),
 ("pt-BR","es","Esta casa tem dois banheiros.","Esta casa tiene dos baños."),
+("es","pt-BR","Él bebió tres vasos de agua.","Ele bebeu três copos de água."),
+("pt-BR","es","Ele bebeu três copos de água.","Él bebió tres vasos de agua."),
 ("es","pt-BR","Habla del tema.",None),
 ("pt-BR","es","Eu gosto de gatos.","Me gustan gatos."),
 ("es","pt-BR","Me gustan los gatos.","Eu gosto dos gatos."),

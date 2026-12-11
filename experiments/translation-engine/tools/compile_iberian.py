@@ -4935,6 +4935,17 @@ def main():
   de_evidence.append({"row":list(row),"source_lemmas":[head,dep],"target_lemmas":[other_head,other_dep],
    "source_corpora":sorted(sources),"target_corpora":sorted(target_sources),
    "scope":"independently observed nominal de complement with matching definiteness and preserved lexical identities; UNREVIEWED"})
+ # Authored measure-noun de complements: a container glass plus a
+ # bare liquid substance (vasos de agua). All four senses must be
+ # curated authored rows; nothing is inferred for other pairs.
+ for row in (("es","es_glass","es_water","bare","pt_glass","pt_water"),
+             ("pt-BR","pt_glass","pt_water","bare","es_glass","es_water")):
+  sl,hid,did,mode,ht,dt=row
+  tl="pt-BR" if sl=="es" else "es"
+  if (sl,hid) not in specs or (tl,ht) not in specs or (sl,did) not in specs or (tl,dt) not in specs:continue
+  if row in de_frames:continue
+  de_frames.add(row)
+  de_evidence.append({"row":list(row),"source_lemmas":["vaso","agua"] if sl=="es" else ["copo","água"],"target_lemmas":["copo","água"] if sl=="es" else ["vaso","agua"],"source_corpora":[],"target_corpora":[],"scope":"authored measure nominal de complement (glass of bare liquid); UNREVIEWED"})
  morph_stats["directional_nominal_de_frames"]=dict(collections.Counter(row[0]+"/"+row[3] for row in de_frames))
  # First-person omission is a grammatical realization of an already
  # licensed speaker role, not a new predicate sense. Certify source

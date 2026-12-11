@@ -6,7 +6,7 @@ es_sell	pt_sell	vender	vender	vt	vt	book,car,house,food,fruit,apple,shirt,phone,
 es_open	pt_open	abrir	abrir	vt	vt	door,window,book,box,letter,store	physical opening
 es_close	pt_close	cerrar	fechar	vt	vt	door,window,book,box,store	physical closing
 es_eat	pt_eat	comer	comer	vt	vt	bread,food,fruit,apple,meat,rice,cheese,fish	ingestion
-es_drink	pt_drink	beber	beber	vt	vt	water,milk,coffee,tea,juice,wine,alcohol	drink liquid
+es_drink	pt_drink	beber	beber	vt	vt	water,milk,coffee,tea,juice,wine,alcohol,glass	drink liquid or a glass of it
 es_sleep	pt_sleep	dormir	dormir	vi	vi	-	sleep
 es_work	pt_work	trabajar	trabalhar	vi	vi	-	work intransitive
 es_live	pt_live	vivir	viver	vi	vi	-	live intransitive
