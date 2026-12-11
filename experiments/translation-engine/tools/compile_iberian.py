@@ -1397,6 +1397,13 @@ def main():
   standard=lemma[:-2]+(("as" if lemma.endswith("ar") else "es") if tense=="present" else ("es" if lemma.endswith("ar") else "as"))
   voseo=standard[:-2]+("ás" if standard.endswith("as") else "és")
   if values=={standard,voseo}:verb_forms["es"][cell]={standard};tuteo_count+=1
+ # Irregular copula counterparts follow the same tuteo policy:
+ # when the cell is exactly the standard/voseo pair, retain the
+ # standard form so second-person generation is unambiguous.
+ for lemma,tense,standard,voseo in (("ser","present","eres","sos"),("ser","subj_present","seas","seás")):
+  cell=(lemma,"2","sg",tense)
+  if verb_forms["es"].get(cell)=={standard,voseo}:
+   verb_forms["es"][cell]={standard};tuteo_count+=1
  morph_stats["es"]["explicit_regular_tuteo_cells"]=tuteo_count
  # Explicit, lexically attested regular finite -ir paradigm. Spanish
  # escribir has an irregular participle, which is NOT in this grammar.
