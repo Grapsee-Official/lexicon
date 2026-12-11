@@ -236,7 +236,7 @@ std::string extended_json(const Clause& c,Pos p){
   }
   j+="]";
  }
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+(c.adjective_complement?",\"adjective_complement\":"+np_json(*c.adjective_complement):"")+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+(c.adjective_complement?",\"adjective_complement\":"+np_json(*c.adjective_complement):"")+(c.object_de_noun?",\"object_de_noun\":"+np_json(*c.object_de_noun):"")+(c.object_infinitive?",\"object_infinitive\":1":"")+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 bool spanish_or_before_o(std::string_view word){
@@ -2978,7 +2978,7 @@ struct Engine::Impl {
         if(indefinite_pronoun_support&&(p==Pos::VerbTransitive||p==Pos::VerbPrepositional||concept(c.predicate)=="speak")&&!object_gap&&(c.modality.empty()||c.modality=="progressive"||c.modality=="ability")&&c.clitic.empty()){
           if(p==Pos::VerbPrepositional)observe("vp_quantified_entered");
          static const std::set<std::string> human_frames={"see","hear","find","search","visit","call","assist","love","hate","know_person"};
-         static const std::set<std::string> thing_frames={"see","hear","find","read","write","buy","eat","drink","sell","prepare","carry","learn","know_answer","do","repeat","know_person","speak","speak_topic","trust_in"};
+         static const std::set<std::string> thing_frames={"see","hear","find","read","write","buy","eat","drink","sell","prepare","carry","learn","know_answer","do","repeat","know_person","speak","speak_topic","trust_in","have","want"};
          for(auto q:analyze(l,ts,std::get<2>(obj),end,Pos::Pronoun,budget)){
            if(p==Pos::VerbPrepositional)observe("vp_pronoun_seen");
           const auto id=q.form->sense;
@@ -2990,6 +2990,29 @@ struct Engine::Impl {
           quantified.object=NounPhrase{id,"","",q.form->features};quantified.postverbal_manner=std::get<1>(obj);
           if(p==Pos::VerbPrepositional)observe("vp_quantified_add_reached");
            add(quantified,p,q.end);
+          // Indefinite nothing/something under have/want may carry a
+          // de+bare-mass complement (nada de pan) or a marker plus
+          // shared-subject infinitive with the pronoun as object gap
+          // (nada que perder, algo de comer). Bounded to those verbs.
+          if(q.end<end&&!human&&(concept(c.predicate)=="have"||concept(c.predicate)=="want")){
+           static const std::set<std::string> mass_nouns={"milk","water","coffee","tea","juice","wine","bread","food","meat","rice","cheese","money","music","help","salt","alcohol","sugar"};
+           for(auto pr:analyze(l,ts,q.end,end,Pos::Preposition,budget))
+            if(pr.form->sense=="de")
+             for(auto n2:analyze(l,ts,pr.end,end,Pos::Noun,budget))
+              if(n2.end==end&&mass_nouns.count(concept(n2.form->sense))&&mapping(l,n2.form->sense)){
+               auto with_de=quantified;with_de.object_de_noun=NounPhrase{n2.form->sense,"",n2.form->features};add(with_de,p,n2.end);
+              }
+           std::vector<std::size_t> inf_starts;
+           for(auto mk:analyze(l,ts,q.end,end,Pos::Conjunction,budget))if(mk.form->sense=="that")inf_starts.push_back(mk.end);
+           for(auto mk:analyze(l,ts,q.end,end,Pos::Preposition,budget))if(mk.form->sense=="to"||mk.form->sense=="purpose"||mk.form->sense=="de")inf_starts.push_back(mk.end);
+           for(auto start:inf_starts){
+            auto subs=parse_research(l,ts,start,end,budget,false,diagnostics,false,Tense::Infinitive,&quantified,false,&quantified.object,false,true);
+            if(subs.size()!=1)continue;
+            auto with_inf=quantified;
+            with_inf.object_infinitive=std::make_shared<const RelativeClause>(RelativeClause{subs.begin()->second.first,subs.begin()->second.second,false,true});
+            add(with_inf,p,end);
+           }
+          }
          }
         }
         auto contraction=std::get<0>(obj).find('_')!=std::string::npos;
@@ -3407,6 +3430,17 @@ struct Engine::Impl {
   if(c.has_object){
    auto np=realize_np(sl,tl,c.object,vm.target_pos==Pos::VerbPrepositional,nullptr,false,c.personal_object,"",false,vm.target_prep);
    words.insert(words.end(),np.begin(),np.end());
+   if(c.object_de_noun){
+    words.push_back(one(tl,"de",Pos::Preposition,{}).surface);
+    auto np2=realize_np(sl,tl,*c.object_de_noun,false);words.insert(words.end(),np2.begin(),np2.end());
+   }
+   if(c.object_infinitive){
+    const auto& inf=*c.object_infinitive;
+    if(!inf.object_gap||!inf.clause.shared_subject||inf.clause.has_object||inf.clause.passive)abstain("object_infinitive_integrity");
+    words.push_back(tl==Language::Spanish?one(tl,"that",Pos::Conjunction,{}).surface:one(tl,"to",Pos::Preposition,{}).surface);
+    auto sub2=generate_research(sl,tl,inf.clause,inf.predicate_pos);
+    words.insert(words.end(),sub2.begin(),sub2.end());
+   }
    if(c.object_relative_clause){
     const auto& rel=*c.object_relative_clause;
     if(rel.nonrestrictive||rel.clause.shared_subject==rel.object_gap||

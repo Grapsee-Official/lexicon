@@ -53,6 +53,8 @@ struct Clause {
     std::shared_ptr<const RelativeClause> coordinated_infinitive;
     std::shared_ptr<const RelativeClause> subject_infinitive;
     std::optional<NounPhrase> adjective_complement;
+    std::optional<NounPhrase> object_de_noun;
+    std::shared_ptr<const RelativeClause> object_infinitive;
     bool controlled_infinitive=false;
     bool passive=false;
     bool imperative=false;
