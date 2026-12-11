@@ -157,6 +157,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 - Translation-prose run `48784795681` (commit `b3334299`): C++ ✅, iOS ✅,
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
+- Temporary-files run `48828961894` (commit `da1ed872`):
+  **completed success** — sixty-first consecutive full pass. Storage
+  button now “Temporary Files” (destination title).
 - iOS-backup-buttons run `48822727000` (commit `f6ed4e42`):
   **completed success** — sixtieth consecutive full pass.
 - Backup-buttons run `48818698814` (commit `3d308b61`): **completed success**
