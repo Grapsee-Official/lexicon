@@ -3024,7 +3024,7 @@ struct Engine::Impl {
               for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget))
                if(pr.form->sense=="with")
                 for(auto q:analyze(l,ts,pr.end,end,Pos::Pronoun,budget))
-                 if(q.end==end&&person_pronoun(q.form->sense)){
+                 if(q.end==end&&(q.form->sense=="i"||q.form->sense=="you"||q.form->sense=="he"||q.form->sense=="she"||q.form->sense=="we"||q.form->sense=="they_m"||q.form->sense=="they_f"||q.form->sense=="you_pl")){
                   auto sub=make_sub();sub.comitative=NounPhrase{q.form->sense,"","",q.form->features};embedded.push_back(std::move(sub));
                  }
              }
