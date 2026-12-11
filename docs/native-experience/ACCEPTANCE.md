@@ -129,7 +129,7 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 - Paintings: owner decision 2026-12-11 = “Commission generation now”
   (7 paired briefs). First attempt via default model
   `opencode/gemini-nano-banana-3` failed HTTP 404 on all 14 jobs;
-  retry with `opencode/seedream-5.5` failed (“Model is unavailable”); Grok Imagine failed on empty OpenCode balance; probing the last listed model, `opencode/gpt-image-2.5-sunburst`. No substitutes integrated;
+  retry with `opencode/seedream-5.5` failed (“Model is unavailable”); Grok Imagine and `opencode/gpt-image-2.5-sunburst` both failed on an empty OpenCode balance — all four listed image models are exhausted (404 / unavailable / balance). Generation is BLOCKED pending owner action: add balance at https://opencode.ai/console/org_01M4JZ826EYYSWB2ZCKXJ2STTS/billing?credits=1 (or switch plan/model). Seven briefs in ARTWORK_REGISTRY.md remain ready to fire immediately once generation works; no substitutes integrated;
   paintings pending owner visual approval before registry integration.
 - Sidebar-title run `48636091092` (commit `fb88cbc0`): **completed success**
   — thirty-fourth consecutive full pass. Sidebar rows now use exact
