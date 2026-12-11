@@ -1236,7 +1236,7 @@ struct WelcomeForm:View {
             paper("Language & Input",label(native.isEmpty ? legacyNative : native)+" · "+label(savedSource)+" → "+label(savedTarget),"Native Language") { open(1) }
             Button("Language Selection") { open(2) }
             paper("Personalisation",interests.isEmpty ? "No interests chosen" : selectedInterests.sorted().joined(separator:" · "),"Personalisation") { open(3) }
-            paper("Activity History","\(vm.savedWordIds.count) bookmarks · \(vm.notes.count) notes · \(vm.studyLists.count) study lists","Open activity journal") { vm.openChild(ChildPage(kind:.history,index:1)) }
+            paper("Activity History","\(vm.savedWordIds.count) bookmarks · \(vm.notes.count) notes · \(vm.studyLists.count) study lists","Activity History") { vm.openChild(ChildPage(kind:.history,index:1)) }
             paper("Local data","No cloud account or synchronisation service is configured.","Privacy & Data Control") { vm.openChild(ChildPage(kind:.settings,index:4)) }
             Button("Return to the library") { finishSetup() }.buttonStyle(.borderedProminent)
         }
