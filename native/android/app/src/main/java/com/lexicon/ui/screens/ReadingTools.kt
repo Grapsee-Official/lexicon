@@ -223,8 +223,8 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                     Text("THE PERSONAL LIBRARY",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.4.sp)
                     Text("Volumes waiting to be opened",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
                     ChildParagraph("Return to your own books, revisit a marked passage, or bring a new manuscript into your library.",ink)
-                    Button(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 1)) },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Bring a book or document") }
-                    TextButton(onClick={vm.openChild(ChildPage(ChildKind.SETTINGS,index=15))}){Text("Reading volume backups")}
+                    Button(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 1)) },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Import Book & Document") }
+                    TextButton(onClick={vm.openChild(ChildPage(ChildKind.SETTINGS,index=15))}){Text("Reading Volume Backup")}
                     OutlinedTextField(shelfQuery,{ shelfQuery = it.take(160) },label = { Text("Find title or author") },singleLine = true,modifier = Modifier.fillMaxWidth())
                     StudioLanguagePicker("Shelf",shelfFilter,listOf("All books","Recently opened","Bookmarked").map { StudioLanguage(it,it) },"",ink,accent) { shelfFilter = it }
                     StudioLanguagePicker("Language",languages.firstOrNull { it.code == shelfLanguage }?.name ?: "All languages",languages,"All languages",ink,accent) { shelfLanguage = it }
@@ -475,7 +475,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                         androidx.compose.material3.LinearProgressIndicator(progress = (position+1).toFloat()/sections.size,modifier = Modifier.fillMaxWidth(),color = accent)
                         Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
                             TextButton(onClick = { largeType = !largeType; store.edit().putBoolean("largeType",largeType).apply() }) { Text(if (largeType) "Smaller text" else "Larger text") }
-                            TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 7)) }) { Text("Reading settings") }
+                            TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,index = 7)) }) { Text("Reading Preferences") }
                         }
                         Column(Modifier.align(Alignment.CenterHorizontally).then(if (readerWidth == "Comfortable") Modifier.widthIn(max = 540.dp) else Modifier)
                             .fillMaxWidth().background(readerPaper,RoundedCornerShape(8.dp)).padding(horizontal = if (readerTheme == "App appearance") 0.dp else 12.dp,vertical = 12.dp),

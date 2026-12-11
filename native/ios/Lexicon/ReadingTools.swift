@@ -349,7 +349,7 @@ struct ReadingLibraryForm: View {
             Text("THE PERSONAL LIBRARY").font(.lexiconDisplay(12)).tracking(1.4).foregroundStyle(p.accent)
             Text("Volumes waiting to be opened").font(.lexiconDisplay(26))
             Text("Return to your own books, revisit a marked passage, or bring a new manuscript into your library.").font(.lexiconLong(16))
-            Button("Bring a book or document") { vm.openChild(ChildPage(kind:.readingLibrary,index:1)) }.buttonStyle(.borderedProminent)
+            Button("Import Book & Document") { vm.openChild(ChildPage(kind:.readingLibrary,index:1)) }.buttonStyle(.borderedProminent)
             TextField("Find title or author",text:$shelfQuery).textFieldStyle(.roundedBorder)
             Picker("Shelf",selection:$shelfFilter) { ForEach(["All books","Recently opened","Bookmarked"],id:\.self) { Text($0).tag($0) } }.pickerStyle(.menu)
             Picker("Language",selection:$shelfLanguage) {
@@ -376,7 +376,7 @@ struct ReadingLibraryForm: View {
                     Button(doc.name) { vm.openChild(ChildPage(kind:.translationStudio,key:doc.id,index:7)) }.buttonStyle(.bordered)
                 }
             }
-            Button("Reading volume backups"){vm.openChild(ChildPage(kind:.settings,index:15))}.buttonStyle(.bordered)
+            Button("Reading Volume Backup"){vm.openChild(ChildPage(kind:.settings,index:15))}.buttonStyle(.bordered)
             Text("Reading rooms").font(.lexiconDisplay(22))
             Button("Parallel Reading") { vm.openChild(ChildPage(kind:.readingLibrary,index:5)) }.buttonStyle(.bordered)
             Button("Reading Preferences") { vm.openChild(ChildPage(kind:.readingLibrary,index:7)) }.buttonStyle(.bordered)
@@ -425,7 +425,7 @@ struct ReadingLibraryForm: View {
                 VStack(alignment:.leading) { controls(book,position:position) }
             }
             ProgressView(value:Double(position+1),total:Double(sections.count)).tint(p.primary)
-            Button("Reading settings") { vm.openChild(ChildPage(kind:.readingLibrary,index:7)) }
+            Button("Reading Preferences") { vm.openChild(ChildPage(kind:.readingLibrary,index:7)) }
             Button("Search Within a Volume"){open(book,index:8)}
             let colors = readerColors(readerTheme,fallbackInk:p.foreground,fallbackPaper:.clear)
             VStack(alignment:.leading,spacing:8) {
