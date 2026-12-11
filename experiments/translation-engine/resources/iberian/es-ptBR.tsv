@@ -4,7 +4,7 @@ es_write	pt_write	escribir	escrever	vt	vt	book,letter,message,document,story,tex
 es_buy	pt_buy	comprar	comprar	vt	vt	book,key,milk,coffee,bread,water,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,medicine,meat,rice,cheese,shoe,newspaper,magazine	purchase
 es_sell	pt_sell	vender	vender	vt	vt	book,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,meat,rice,cheese,shoe	sell goods
 es_open	pt_open	abrir	abrir	vt	vt	door,window,book,box,letter,store	physical opening
-es_close	pt_close	cerrar	fechar	vt	vt	door,window,book,box,store,faucet	physical closing
+es_close	pt_close	cerrar	fechar	vt	vt	door,window,book,box,store	physical closing
 es_eat	pt_eat	comer	comer	vt	vt	bread,food,fruit,apple,meat,rice,cheese,fish	ingestion
 es_drink	pt_drink	beber	beber	vt	vt	water,milk,coffee,tea,juice,wine,alcohol,glass	drink liquid or a glass of it
 es_sleep	pt_sleep	dormir	dormir	vi	vi	-	sleep
@@ -371,7 +371,6 @@ es_sugar	pt_sugar	azúcar	açúcar	noun	noun	-	authored common noun; shared syns
 es_topic	pt_topic	tema	tema	noun	noun	-	authored common noun; shared synset for the topic subject matter
 es_coat	pt_coat	abrigo	casaco	noun	noun	-	authored common noun; shared synset for the coat garment
 es_pen	pt_pen	bolígrafo	caneta	noun	noun	-	authored common noun; shared synset for the ballpoint pen
-es_faucet	pt_faucet	canilla	torneira	noun	noun	-	authored common noun; shared synset for the faucet tap
 es_wear	pt_wear	llevar	vestir	vt	vt	coat	wear a garment
 es_pass	pt_pass	pasar	passar	vi	vi	-	authored intransitive pass/elapse sense
 es_german	pt_german	alemán	alemão	noun	noun	-	authored language noun; shared synset for the German language
