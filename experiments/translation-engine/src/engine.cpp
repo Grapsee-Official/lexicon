@@ -2487,6 +2487,25 @@ struct Engine::Impl {
     }
     subjects.push_back({c,np.end});
    }
+   // Coordinated personal pronouns (él y yo / eu e ele) form one
+   // plural subject; person is computed from the conjuncts and both
+   // pronouns are preserved in generation.
+   for(auto p1:analyze(l,ts,st.next,end,Pos::Pronoun,budget)){
+    auto personal_id=[&](const std::string& id){return id=="he"||id=="she"||id=="they_m"||id=="they_f"||id=="i"||id=="we";};
+    if(!personal_id(p1.form->sense))continue;
+    for(auto cj:analyze(l,ts,p1.end,end,Pos::Conjunction,budget))
+     if(cj.form->sense=="and")
+      for(auto p2:analyze(l,ts,cj.end,end,Pos::Pronoun,budget))
+       if(personal_id(p2.form->sense)){
+        Clause c;c.nominal_subject=true;c.temporal=st.temporal;
+        c.subject_np=NounPhrase{p1.form->sense,"","",p1.form->features};
+        c.subject_np.coordinate=std::make_shared<const NounPhrase>(NounPhrase{p2.form->sense,"","",p2.form->features});
+        c.subject_features=p1.form->features;c.subject_features.number=Number::Plural;
+        c.subject_features.person=p1.form->features.person==Person::First||p2.form->features.person==Person::First?Person::First:Person::Third;
+        c.subject_features.gender=p1.form->features.gender==Gender::Feminine&&p2.form->features.gender==Gender::Feminine?Gender::Feminine:Gender::Masculine;
+        subjects.push_back({std::move(c),p2.end});
+       }
+   }
    // Spanish pro-drop for first-person only; no invented third-person
    // gender or subject. Keep omission in output if target permits it.
    if(l==Language::Spanish||l==Language::BrazilianPortuguese){
@@ -3177,8 +3196,10 @@ struct Engine::Impl {
  std::vector<std::string> realize_np(Language sl,Language tl,const NounPhrase& np,bool prep,Features* features_out=nullptr,bool location=false,bool personal=false,const std::string& path_role="",bool arrival=false,const std::string& governed="de") const{
   // A railway station shares a lexical form with temporal seasons. Require an explicit motion path.
   if(concept(np.noun)=="station"&&path_role.empty())abstain("station_requires_motion_path");
+  auto personal_pronoun_id=[&](const std::string& id){return id=="he"||id=="she"||id=="they_m"||id=="they_f"||id=="i"||id=="we";};
+  bool coord_pronoun=np.coordinate&&personal_pronoun_id(np.noun)&&personal_pronoun_id(np.coordinate->noun);
   if(indefinite_pronoun(np.noun)||deictic_pronoun(np.noun)||np.noun=="he"||np.noun=="she"||np.noun=="they_m"||np.noun=="they_f"||np.noun=="i"||np.noun=="we"){
-   if((deictic_pronoun(np.noun)?(!demonstrative_composition_support||personal):!indefinite_pronoun_support)||location||!path_role.empty()||np.possessor||np.coordinate||
+   if((deictic_pronoun(np.noun)?(!demonstrative_composition_support||personal):!indefinite_pronoun_support)||location||!path_role.empty()||np.possessor||(np.coordinate&&!coord_pronoun)||
       !np.determiner.empty()||!np.adjective.empty()||!np.pronoun_possessor.empty())abstain("indefinite_pronoun_generation_integrity");
    Features f=np.source_features;f.tense=Tense::None;
    const auto& q=one(tl,np.noun,Pos::Pronoun,f);
@@ -3186,7 +3207,14 @@ struct Engine::Impl {
    std::vector<std::string> result;
    if(personal&&tl==Language::Spanish)result.push_back(one(tl,"to",Pos::Preposition,{}).surface);
     if(prep&&!personal)result.push_back(one(tl,governed,Pos::Preposition,{}).surface);
-   result.push_back(q.surface);return result;
+   result.push_back(q.surface);
+   if(coord_pronoun){
+    auto second=realize_np(sl,tl,*np.coordinate,false);
+    auto conj=one(tl,"and",Pos::Conjunction,{}).surface;
+    if(tl==Language::Spanish&&!second.empty()&&second[0].rfind("i",0)==0)conj="e";
+    result.push_back(conj);result.insert(result.end(),second.begin(),second.end());
+   }
+   return result;
   }
   auto nominal_pos=np.proper_person?Pos::ProperPerson:np.proper_place?Pos::ProperPlace:Pos::Noun;
    if(np.quantity_bound=="partitive_bare"){
