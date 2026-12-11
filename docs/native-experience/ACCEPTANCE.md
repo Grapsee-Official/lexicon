@@ -158,6 +158,14 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Privacy-buttons run `48852216600` (commit `1369542e`):
+  **completed success** — sixty-fifth consecutive full pass. Privacy
+  & Data Control buttons now “Activity History” / “Translation
+  History” / “Manuscript Storage” (destination titles).
+- Paintings retest 2026-12-11: all four image models re-probed —
+  default `gemini-nano-banana-3` HTTP 404; `seedream-5.5`, `grok-
+  imagine-image-2.0`, `gpt-image-2.5-sunburst` all “balance is empty”.
+  Still BLOCKED pending owner billing action; briefs unchanged.
 - Reading-step run `48847835638` (commit `a9114963`): **completed success**
   — sixty-fourth consecutive full pass. Reading guide step now names
   Highlights & Reading Notes (actual button).
