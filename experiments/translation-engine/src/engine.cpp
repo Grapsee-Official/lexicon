@@ -1720,7 +1720,7 @@ struct Engine::Impl {
    // A duration quantity is not a temporal endpoint. Only explicit
    // anchored nominal landmarks are admitted; no numeric inference.
    if(det!="def"&&det!="proximal"&&det!="medial"&&det!="distal"&&
-      det!="poss_i"&&det!="poss_we"&&!(det=="indef"&&(role=="before"||role=="after")))return;
+      det!="poss_i"&&det!="poss_we"&&!(det=="indef"&&(role=="before"||role=="after"||role=="in_future")))return;
    out.push_back({role,n.np,n.end});
   };
   for(auto marker:analyze(l,ts,i,end,Pos::Preposition,budget)){
@@ -1742,7 +1742,14 @@ struct Engine::Impl {
    }else if(k=="after_simple"||k=="since_marker"){
     auto role=k=="after_simple"?"after":"since";
     for(auto n:nominal(l,ts,marker.end,end,budget,false,diagnostics,false))add(role,n);
-   }else if(k=="to"||k=="to_m"||k=="to_f"||k=="to_mp"||k=="to_fp"||k=="destination"){
+   }else if(k=="in"){
+     // Future point: en una hora / em uma hora. Only an indefinite
+     // duration noun qualifies; the store guard requires future
+     // tense so present/past readings stay locked.
+     static const std::set<std::string> durations={"hour","minute","day","week","month","year"};
+     for(auto n:nominal(l,ts,marker.end,end,budget,false,diagnostics,false))
+      if(n.np.determiner=="indef"&&durations.count(concept(n.np.noun)))add("in_future",n);
+    }else if(k=="to"||k=="to_m"||k=="to_f"||k=="to_mp"||k=="to_fp"||k=="destination"){
     // Clock time: a las siete / as sete horas. The cardinal is a
     // typed determiner; an explicit hour noun may follow.
     for(auto d:analyze(l,ts,marker.end,end,Pos::Determiner,budget)){
@@ -1926,6 +1933,9 @@ struct Engine::Impl {
      // Do not infer continuative aspect from a perfective past.
      if(x.temporal_relation=="since"&&x.verb_features.tense!=Tense::Present&&x.verb_features.tense!=Tense::Imperfect){
       reject("temporal_start_aspect_unresolved");return;
+     }
+     if(x.temporal_relation=="in_future"&&x.verb_features.tense!=Tense::Future){
+      reject("future_point_tense_unresolved");return;
      }
     }
     if(x.activity_complement){
@@ -3510,6 +3520,9 @@ struct Engine::Impl {
      span.push_back(one(tl,c.temporal_relation+"_marker",Pos::Preposition,{}).surface);
      auto np=realize_np(sl,tl,*c.temporal_interval,true,nullptr,false,false,"",false,"de");
      span.insert(span.end(),np.begin(),np.end());
+    }else if(c.temporal_relation=="in_future"){
+     span.push_back(one(tl,"in",Pos::Preposition,{}).surface);
+     auto np=realize_np(sl,tl,*c.temporal_interval,false);span.insert(span.end(),np.begin(),np.end());
     }else if(c.temporal_relation=="since"){
      span.push_back(one(tl,"since_marker",Pos::Preposition,{}).surface);
      auto np=realize_np(sl,tl,*c.temporal_interval,false);span.insert(span.end(),np.begin(),np.end());
