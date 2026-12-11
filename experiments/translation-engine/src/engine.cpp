@@ -3299,7 +3299,7 @@ struct Engine::Impl {
   if(c.controlled_infinitive&&c.modality=="progressive"){
     if(!c.shared_subject||c.passive||!c.clitic.empty())abstain("controlled_infinitive_integrity");
     Features nonfinite;nonfinite.tense=Tense::Gerund;
-    words.push_back(one(tl,"progressive",Pos::Auxiliary,[&]{auto x=vf;x.tense=Tense::Infinitive;return x;}()).surface);
+    words.push_back(one(tl,tl==Language::Spanish?"es_be_state":"pt_be_state",Pos::VerbCopular,[&]{auto x=vf;x.tense=Tense::Infinitive;return x;}()).surface);
     words.push_back(one(tl,vm.target,vm.target_pos,nonfinite).surface);
    }else if(c.controlled_infinitive){
    if(!c.shared_subject||c.passive||!c.modality.empty()||!c.clitic.empty()||vf.tense!=Tense::Infinitive)abstain("controlled_infinitive_integrity");
