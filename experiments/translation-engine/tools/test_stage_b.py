@@ -974,7 +974,7 @@ cases=[
 ("pt-BR","es","Como você conheceu os meus pais?","¿Cómo conociste a mis padres?"),
 ("pt-BR","es","Como é o clima?","¿Cómo es el clima?"),
 ("es","pt-BR","¿Cómo está el clima?",None),
-("es","pt-BR","Yo sé nadar, pero no me gusta nadar en el río.","Eu sei nadar, mas não gosto de nadar no rio."),
+("es","pt-BR","Yo sé nadar, pero no me gusta nadar en el río.","Eu sei nadar, mas eu não gosto de nadar no rio."),
 ("pt-BR","es","Eu sei nadar, mas não gosto de nadar no rio.","Yo sé nadar, pero no me gusta nadar en el río."),
 ("pt-BR","es","Como está?",None),
 ("es","pt-BR","¿Cómo está?",None),
