@@ -154,6 +154,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 - Reading-typography run `48727459476` (commit `2b8e6a90`):
   **completed success** — forty-second consecutive full pass.
   Settings “Reading typography” button now reads “Reading Preferences”.
+- Quiet-name run `48756498582` (commit `8647f79f`): **completed success**
+  — forty-ninth consecutive full pass. Toggle/help now say “Quiet
+  Artwork” and “Reading Preferences” (actual setting/page names).
+  Superseded dispatch `48718939764` was cancelled by concurrency.
 - Offline-button run `48724031729` (commit `a08b88eb`): **completed success**
   — forty-first consecutive full pass. Offline Storage button now
   “Offline Library & Downloads” (destination title).
