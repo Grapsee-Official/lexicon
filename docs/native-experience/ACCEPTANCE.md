@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Reading-step run `48847835638` (commit `a9114963`): **completed success**
+  — sixty-fourth consecutive full pass. Reading guide step now names
+  Highlights & Reading Notes (actual button).
 - Backup-help run `48842633255` (commit `8997ee25`): **completed success**
   — sixty-third consecutive full pass. Backup help now lists all six
   backup pages by exact title.
