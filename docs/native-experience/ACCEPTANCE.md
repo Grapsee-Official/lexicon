@@ -154,6 +154,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 - Reading-typography run `48727459476` (commit `2b8e6a90`):
   **completed success** — forty-second consecutive full pass.
   Settings “Reading typography” button now reads “Reading Preferences”.
+- Help-CTA run `48764954389` (commit `e3f2c6ec`): **completed success**
+  — fifty-first consecutive full pass. Help article CTA now names its
+  destination (“Open Passage Translation”, …) instead of
+  topic-lowercased nonsense.
 - Help-prose run `48760827713` (commit `abeabbb8`): **completed success**
   — fiftieth consecutive full pass. Help answers now name current UI
   (Search Within a Volume; study lists).
