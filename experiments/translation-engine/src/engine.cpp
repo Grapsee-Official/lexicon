@@ -3008,7 +3008,7 @@ struct Engine::Impl {
            {
             std::vector<Clause> embedded;
             for(auto start:inf_starts)
-             for(auto v:analyze(l,ts,start,end,Pos::VerbTransitive)){
+             for(auto v:analyze(l,ts,start,end,Pos::VerbTransitive,budget)){
               if(v.end!=end||v.form->features.tense!=Tense::Infinitive)continue;
               auto em=mapping(l,v.form->sense);
               if(!em||em->target_pos!=Pos::VerbTransitive||em->objects.empty())continue;
