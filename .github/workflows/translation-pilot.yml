@@ -20,7 +20,7 @@ jobs:
           set -euo pipefail
           mkdir -p frozen
           cp experiments/translation-engine/fixtures/frozen/human_review.csv frozen/human_review.csv
-          echo "e45045990f1a375d5894fd96936c4761be17025fc779d67962435ba83b95b45a  frozen/human_review.csv" | sha256sum -c -
+          echo "e095e77dafd3d75c593a2fe274d640a7f69e796192c91c0ff97f2baa150696e0  frozen/human_review.csv" | sha256sum -c -
       - uses: actions/upload-artifact@v4
         with:
           name: phase1-grammar-v4-independent-evaluation

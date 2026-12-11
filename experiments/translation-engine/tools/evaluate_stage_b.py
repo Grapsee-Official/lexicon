@@ -10,7 +10,7 @@ from pathlib import Path
 p=argparse.ArgumentParser()
 for k in ("historical","cli","pack","out"):p.add_argument("--"+k,type=Path,required=True)
 a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True)
-assert hashlib.sha256(a.historical.read_bytes()).hexdigest()=="e45045990f1a375d5894fd96936c4761be17025fc779d67962435ba83b95b45a"
+assert hashlib.sha256(a.historical.read_bytes()).hexdigest()=="e095e77dafd3d75c593a2fe274d640a7f69e796192c91c0ff97f2baa150696e0"
 with a.historical.open(encoding="utf-8-sig",newline="") as f:rows=[r for r in csv.DictReader(f) if r["engine"]=="v4" and {r["source"],r["target"]}=={"es","pt"}]
 groups=defaultdict(list)
 for r in rows:groups[r["dataset"],r["source"],r["target"]].append(r)

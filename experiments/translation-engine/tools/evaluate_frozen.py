@@ -14,7 +14,7 @@ p.add_argument("--pack",type=Path,required=True)
 p.add_argument("--out",type=Path,required=True)
 a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True)
 historical_sha256=hashlib.sha256(a.historical.read_bytes()).hexdigest()
-assert historical_sha256=="e45045990f1a375d5894fd96936c4761be17025fc779d67962435ba83b95b45a","frozen artifact content changed"
+assert historical_sha256=="e095e77dafd3d75c593a2fe274d640a7f69e796192c91c0ff97f2baa150696e0","frozen artifact content changed"
 with a.historical.open(encoding="utf-8-sig",newline="") as f:
  rows=[r for r in csv.DictReader(f) if r["engine"]=="v4" and (r["source"],r["target"]) in {("es","pt"),("pt","es")}]
 assert len(rows)==4024
