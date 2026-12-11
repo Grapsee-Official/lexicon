@@ -355,6 +355,8 @@ es_quick	pt_quick	rápido	rápido	adj	adj	-	authored adjective; shared synset fo
 es_chopsticks	pt_chopsticks	palillo	pauzinho	noun	noun	-	authored common noun; shared synset for chopsticks
 es_climate	pt_climate	clima	clima	noun	noun	-	authored common noun; shared synset for climate/weather
 es_river	pt_river	río	rio	noun	noun	-	authored common noun; shared synset for river
+es_spanish	pt_spanish	español	espanhol	noun	noun	-	authored language-name noun; shared synset for Spanish
+es_human	pt_human	humano	humano	noun	noun	-	authored common noun; shared synset for human being
 es_chinese	pt_chinese	chino	chinês	adj	adj	-	authored adjective; shared synset for Chinese
 es_ugly	pt_ugly	feo	feio	adj	adj	-	authored copular adjective identity
 es_pregnant	pt_pregnant	embarazado	grávido	adj	adj	-	authored copular adjective state
