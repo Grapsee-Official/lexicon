@@ -1311,8 +1311,14 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
                 Text("Your learning journal",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
                 ChildParagraph("Transfer recorded recall ratings and the next review dates without changing existing records.",ink)
                 Button(onClick = { navigate(ChildKind.SETTINGS, 12) },modifier = Modifier.fillMaxWidth()) { Text("Learning Journal Backup") }
+                Text("Your collections",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+                ChildParagraph("Keep collection references and their notebook links in a separate portable record.",ink)
                 Button(onClick={navigate(ChildKind.SETTINGS,13)},modifier=Modifier.fillMaxWidth()){Text("Collection Backup")}
+                Text("Your writing",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+                ChildParagraph("Keep saved drafts and the writing-desk record in a separate portable file.",ink)
                 Button(onClick={navigate(ChildKind.SETTINGS,14)},modifier=Modifier.fillMaxWidth()){Text("Writing Backup")}
+                Text("Your reading volumes",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
+                ChildParagraph("Keep imported reading volumes and their records in a separate portable file.",ink)
                 Button(onClick={navigate(ChildKind.SETTINGS,15)},modifier=Modifier.fillMaxWidth()){Text("Reading Volume Backup")}
             }
             9 -> PortableNotesBackup(vm, ink)
