@@ -2036,7 +2036,7 @@ struct Engine::Impl {
     if(is||io){
      // An indefinite pronoun denotes a quantified argument, not an
      // inferred antecedent. Keep scope, animacy and singular agreement.
-     if(!indefinite_pronoun_support||question||complement_head||x.shared_subject||x.passive||
+     if(!indefinite_pronoun_support||(question&&!(io&&(x.object.noun=="indef_something"||x.object.noun=="indef_nothing")))||complement_head||x.shared_subject||x.passive||
         !x.modality.empty()&&x.modality!="desire"||!x.temporal.empty()||x.recipient||!x.clitic.empty()||
         x.experiencer_construction||(x.has_location&&!(x.existential&&io&&person_pronoun(x.object.noun)))||!x.path_role.empty()||x.temporal_interval||
         x.has_nominal_complement||!x.complement_adjective.empty()||
@@ -4076,7 +4076,16 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      clauses.push_back(std::move(coordination_parses.begin()->second));r.parse_count+=2;handled=true;
     }
    }
-   if(!handled&&impl_->subject_relative_support&&punct!="?"&&joins.size()==1&&joins[0].second=="that"){
+   if(!handled&&punct!="?"&&joins.size()==1&&joins[0].second=="that"){
+     // An indefinite-pronoun object infinitive (nada que perder) is a
+     // single full-range clause, not a that-complement split. Accept
+     // it only when the full parse yields exactly one such clause.
+     auto full=impl_->parse_research(sl,ts,begin,end,budget,false,&r.rejected_branches);
+     std::map<std::string,std::pair<Clause,Pos>> picked;
+     for(auto& kv:full)if(kv.second.first.object_infinitive)picked.emplace(kv.first,kv.second);
+     if(picked.size()==1){clauses.push_back(std::move(picked.begin()->second));r.parse_count+=1;handled=true;}
+    }
+    if(!handled&&impl_->subject_relative_support&&punct!="?"&&joins.size()==1&&joins[0].second=="that"){
     auto boundary=joins[0].first;
     bool nonrestrictive=boundary>begin&&ts[boundary-1].surface==",";
     auto head_end=boundary-(nonrestrictive?1:0);
