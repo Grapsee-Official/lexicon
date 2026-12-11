@@ -157,6 +157,11 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 - Translation-prose run `48784795681` (commit `b3334299`): C++ ✅, iOS ✅,
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
+- Correspondence-prose run `48807820283` (commit `9f4de82d`):
+  **completed success** — fifty-seventh consecutive full pass. Help
+  prose now names Correspondence Archive / Backup & Restore; the
+  settings button follow-up (`6e02bf1e`, “Open Translation History”)
+  dispatched for verification.
 - Parallel-prose run `48799072117` (commit `5706e472`): **completed success**
   — fifty-sixth consecutive full pass. Reading guide step now names
   Parallel Reading (destination title).
