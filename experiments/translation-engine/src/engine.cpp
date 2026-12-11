@@ -1949,7 +1949,7 @@ struct Engine::Impl {
     }
     if(x.activity_complement){
      const auto& a=x.activity_complement->clause;
-     bool desire_shape=concept(x.predicate)=="hate"||concept(x.predicate)=="love"||concept(x.predicate)=="start"||concept(x.predicate)=="start_obj";
+     bool desire_shape=concept(x.predicate)=="hate"||concept(x.predicate)=="love"||concept(x.predicate)=="start"||concept(x.predicate)=="start_obj"||concept(x.predicate)=="need";
      if(!activity_complement_support||!(x.experiencer_construction&&concept(x.predicate)=="like"&&
         x.subject_features.person==Person::First||desire_shape)||x.nominal_subject||x.has_object||x.has_location||
         x.shared_subject||!x.modality.empty()||!x.clitic.empty()||!x.temporal.empty()||
@@ -2730,7 +2730,21 @@ struct Engine::Impl {
           }
          }
        }
-       // A typed interrogative object gap is not a missing argument.
+       // Need predicates take a same-subject infinitive directly
+        // in Spanish (necesitas traer) and bare or de-governed in
+        // Portuguese (precisa trazer / precisa de trazer).
+        if(concept(c.predicate)=="need"&&activity_complement_support&&!controlled_infinitive&&!inherited&&!object_gap&&cl.first.empty()&&c.modality.empty()){
+         std::vector<std::size_t> starts{v.end};
+         if(l==Language::BrazilianPortuguese)
+          for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget))if(pr.form->sense=="de")starts.push_back(pr.end);
+         for(auto start:starts)
+          for(auto& e:parse_research(l,ts,start,end,budget,false,diagnostics,false,Tense::None,&c,false,nullptr,false,true)){
+           if(!e.second.first.controlled_infinitive||!e.second.first.shared_subject)continue;
+           auto a=c;a.activity_complement=std::make_shared<const RelativeClause>(RelativeClause{e.second.first,e.second.second,false,false});
+           add(a,p,end);
+          }
+        }
+        // A typed interrogative object gap is not a missing argument.
        // An unspecified third person might instead be the wh subject.
        if(relative_object){
         if(p!=Pos::VerbTransitive||m->target_pos!=Pos::VerbTransitive||c.implicit_subject||
