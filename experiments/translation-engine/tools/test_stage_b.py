@@ -943,6 +943,8 @@ cases=[
 ("es","pt-BR","Me gustan los gatos.","Eu gosto dos gatos."),
 ("pt-BR","es","Eu conheço essas mulheres.","Yo conozco a esas mujeres."),
 ("es","pt-BR","Conozco a esas mujeres.","Eu conheço essas mulheres."),
+("es","pt-BR","Él llevaba un abrigo azul.","Ele vestia um casaco azul."),
+("pt-BR","es","Ele vestia um casaco azul.","Él llevaba un abrigo azul."),
 ("es","pt-BR","Quiero aprender.","Eu quero aprender."),
 ("pt-BR","es","Quero aprender.","Yo quiero aprender."),
 ("es","pt-BR","Soy un nuevo estudiante.","Eu sou um novo estudante."),

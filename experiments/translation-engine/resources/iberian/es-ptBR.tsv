@@ -368,6 +368,8 @@ es_bowl	pt_bowl	tazón	tigela	noun	noun	-	authored common noun; shared synset fo
 es_fish	pt_fish	pescado	peixe	noun	noun	-	authored common noun; shared synset for the fish
 es_sugar	pt_sugar	azúcar	açúcar	noun	noun	-	authored common noun; shared synset for the sugar substance
 es_topic	pt_topic	tema	tema	noun	noun	-	authored common noun; shared synset for the topic subject matter
+es_coat	pt_coat	abrigo	casaco	noun	noun	-	authored common noun; shared synset for the coat garment
+es_wear	pt_wear	llevar	vestir	vt	vt	coat	wear a garment
 es_german	pt_german	alemán	alemão	noun	noun	-	authored language noun; shared synset for the German language
 es_japanese	pt_japanese	japonés	japonês	noun	noun	-	authored language noun; shared synset for the Japanese language
 es_language_name_de	pt_language_name_de	alemán	alemão	noun	noun	-	CLDR-named language domain sense for German
