@@ -285,7 +285,7 @@ fun LexiconSidebar(viewModel: LexiconViewModel) {
             }
         }
         SidebarGroup("Language and device", ink, accent)
-        SidebarRow(Icons.Outlined.Storage, "Offline language library") { go(ChildPage(ChildKind.LANGUAGES, index = 2)) }
+        SidebarRow(Icons.Outlined.Storage, "Offline Library & Downloads") { go(ChildPage(ChildKind.LANGUAGES, index = 2)) }
         SidebarRow(Icons.Outlined.Storage, "Storage & temporary files") { goSettings(3) }
         SidebarRow(Icons.Outlined.Language, "Language & Input") { goSettings(2) }
         SidebarRow(Icons.Outlined.Language, "Preferred language pairs") { go(ChildPage(ChildKind.LANGUAGES, index = 1)) }

@@ -201,7 +201,7 @@ struct LexiconSidebar: View {
                 .buttonStyle(.plain)
 
                 groupTitle("Language and device")
-                row(icon: "externaldrive", label: "Offline language library") { go(ChildPage(kind: .languages, index: 2)) }
+                row(icon: "externaldrive", label: "Offline Library & Downloads") { go(ChildPage(kind: .languages, index: 2)) }
                 row(icon: "externaldrive.badge.timemachine", label: "Storage & temporary files") { goSettings(3) }
                 row(icon: "globe", label: "Language & Input") { goSettings(2) }
                 row(icon: "arrow.left.arrow.right", label: "Preferred language pairs") { go(ChildPage(kind: .languages, index: 1)) }
