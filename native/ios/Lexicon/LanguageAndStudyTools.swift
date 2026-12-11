@@ -1417,7 +1417,7 @@ struct SettingsTools: View {
             case 7:
                 QuietArtworkControl()
                 Text("Text size and display magnification follow your device settings. Reading Preferences can be adjusted separately for imported books.").font(.lexiconLong(15))
-                Button("Reading text and line spacing") { open(.readingLibrary, 7) }
+                Button("Reading Preferences") { open(.readingLibrary, 7) }
                 Button("Open app settings") { openSystemSettings() }
                 Text("Use iOS Accessibility settings to adjust display size, contrast, or motion.").font(.lexiconLong(16))
             default:
