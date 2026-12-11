@@ -353,6 +353,7 @@ pt_proud	es_proud	orgulhoso	orgulloso	adj	adj	-	reverse authored copular adjecti
 pt_real	es_real	real	real	adj	adj	-	reverse authored copular adjective both
 pt_quick	es_quick	rápido	rápido	adj	adj	-	reverse authored adjective; shared synset for quick/fast
 pt_chopsticks	es_chopsticks	pauzinho	palillo	noun	noun	-	reverse authored common noun; shared synset for chopsticks
+pt_climate	es_climate	clima	clima	noun	noun	-	reverse authored common noun; shared synset for climate/weather
 pt_chinese	es_chinese	chinês	chino	adj	adj	-	reverse authored adjective; shared synset for Chinese
 pt_ugly	es_ugly	feio	feo	adj	adj	-	reverse authored copular adjective identity
 pt_pregnant	es_pregnant	grávido	embarazado	adj	adj	-	reverse authored copular adjective state
