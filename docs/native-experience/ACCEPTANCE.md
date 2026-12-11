@@ -154,6 +154,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 - Reading-typography run `48727459476` (commit `2b8e6a90`):
   **completed success** — forty-second consecutive full pass.
   Settings “Reading typography” button now reads “Reading Preferences”.
+- Help-prose run `48760827713` (commit `abeabbb8`): **completed success**
+  — fiftieth consecutive full pass. Help answers now name current UI
+  (Search Within a Volume; study lists).
 - Quiet-name run `48756498582` (commit `8647f79f`): **completed success**
   — forty-ninth consecutive full pass. Toggle/help now say “Quiet
   Artwork” and “Reading Preferences” (actual setting/page names).
