@@ -2920,7 +2920,7 @@ struct Engine::Impl {
          // the matrix subject is the dummy third person and the
          // embedded predicate is a subject-controlled generic clause.
          if(a.end<end&&concept(c.predicate)=="be_identity"&&c.implicit_subject&&!c.shared_subject&&!object_gap){
-          static const std::set<std::string> evaluative={"important","necessary","possible","impossible","easy","difficult","interesting","different","expensive","cheap","large","small","beautiful","long","short"};
+          static const std::set<std::string> evaluative={"important","necessary","needed","possible","impossible","easy","difficult","interesting","different","expensive","cheap","large","small","beautiful","long","short"};
           if(evaluative.count(concept(a.form->sense))){
            auto subordinate=parse_research(l,ts,a.end,end,budget,false,diagnostics,false,Tense::None,&c,false,nullptr,false,true);
            if(subordinate.size()==1){
