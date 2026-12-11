@@ -1180,11 +1180,11 @@ internal fun WelcomeForm(vm:LexiconViewModel,mode:Int,ink:Color,accent:Color,car
                 Button(onClick = {
                     message = if (profile.edit().putString("name",name.trim()).commit()) "Profile saved on this device." else "Unable to save profile."
                 },modifier = Modifier.fillMaxWidth()) { Text("Save profile") }
-                paper("Language preferences",label(native)+" · "+label(source)+" → "+label(target),"Change native language") { open(1) }
+                paper("Language & Input",label(native)+" · "+label(source)+" → "+label(target),"Change native language") { open(1) }
                 TextButton(onClick = { open(2) }) { Text("Change translation direction") }
-                paper("My interests",interests.joinToString(" · ").ifBlank { "No interests chosen" },"Edit interests") { open(3) }
-                paper("My discoveries",state.savedWordIds.size.toString()+" bookmarks · "+state.notes.size+" notes · "+state.studyLists.size+" study lists","Open activity journal") { vm.openChild(ChildPage(ChildKind.HISTORY,index = 1)) }
-                paper("Local data","No cloud account or synchronisation service is configured.","Privacy and data controls") { vm.openChild(ChildPage(ChildKind.SETTINGS,index = 4)) }
+                paper("Personalisation",interests.joinToString(" · ").ifBlank { "No interests chosen" },"Edit interests") { open(3) }
+                paper("Activity History",state.savedWordIds.size.toString()+" bookmarks · "+state.notes.size+" notes · "+state.studyLists.size+" study lists","Open activity journal") { vm.openChild(ChildPage(ChildKind.HISTORY,index = 1)) }
+                paper("Local data","No cloud account or synchronisation service is configured.","Privacy & Data Control") { vm.openChild(ChildPage(ChildKind.SETTINGS,index = 4)) }
                 Button(onClick = { finishSetup() },modifier = Modifier.fillMaxWidth()) { Text("Return to the library") }
             }
         }
