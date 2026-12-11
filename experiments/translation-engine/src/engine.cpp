@@ -2382,6 +2382,22 @@ struct Engine::Impl {
       x.fronted_temporal=extended&&!st.temporal.empty()&&st.next>begin&&ts[st.next-1].surface==",";
       add(x,Pos::Auxiliary,np.end);
      }
+     // Spanish impersonal obligation: hay que plus a controlled
+     // infinitive (hay que aprender inglés). The existential aux
+     // keeps its generic implicit subject; the infinitive clause
+     // is stored as the object infinitive for evaluative transfer.
+     if(l==Language::Spanish&&!n.first&&v.form->features.tense==Tense::Present)
+      for(auto cj:analyze(l,ts,v.end,end,Pos::Conjunction,budget))
+       if(cj.form->sense=="that"){
+        Clause x;x.existential=true;x.predicate="existential";x.verb_features=v.form->features;
+        x.temporal=st.temporal;x.subject="implicit3";x.subject_features.person=Person::Third;x.subject_features.number=Number::Singular;x.implicit_subject=true;
+        auto subs=parse_research(l,ts,cj.end,end,budget,false,diagnostics,false,Tense::None,&x,false,nullptr,false,true);
+        if(subs.size()!=1)continue;
+        const auto& sub=subs.begin()->second;
+        if(!sub.first.controlled_infinitive||!sub.first.shared_subject)continue;
+        x.object_infinitive=std::make_shared<const RelativeClause>(RelativeClause{sub.first,sub.second,false,true});
+        add(x,Pos::Auxiliary,end);
+       }
     }
    }
    // Spanish gustar: experiencer is a dative clitic, not the grammatical
@@ -3404,6 +3420,26 @@ struct Engine::Impl {
      (!c.negative&&c.subject_features.person==Person::Second)||
      (!c.negative&&c.subject_features.person==Person::First&&c.subject_features.number==Number::Singular)))abstain("imperative_generation_integrity");
   if(c.existential){
+   if(c.object_infinitive){
+    // Spanish hay-que obligation transfers as an impersonal
+    // evaluative in Portuguese (é preciso + infinitive).
+    if(c.negative||p!=Pos::Auxiliary||c.verb_features.tense!=Tense::Present)abstain("hay_que_integrity");
+    const auto& inf=*c.object_infinitive;
+    if(!inf.clause.controlled_infinitive||!inf.clause.shared_subject)abstain("hay_que_integrity");
+    std::vector<std::string> result;
+    if(tl==Language::BrazilianPortuguese){
+     Features vf;vf.person=Person::Third;vf.number=Number::Singular;vf.tense=Tense::Present;
+     result.push_back(one(tl,"pt_be_identity",Pos::VerbCopular,vf).surface);
+     Features af;af.number=Number::Singular;af.gender=Gender::Masculine;
+     result.push_back(one(tl,"pt_needed",Pos::Adjective,af).surface);
+    }else{
+     result.push_back(one(tl,"existential",Pos::Auxiliary,c.verb_features).surface);
+     result.push_back(one(tl,"that",Pos::Conjunction,{}).surface);
+    }
+    auto sub=generate_research(sl,tl,inf.clause,inf.predicate_pos);
+    result.insert(result.end(),sub.begin(),sub.end());
+    return result;
+   }
    if(p!=Pos::Auxiliary||!c.has_object||!c.subject.empty()||c.verb_features.person!=Person::Third||c.verb_features.number!=Number::Singular||!c.modality.empty()||frequency(c.temporal))abstain("existential_integrity");
    if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
    words.push_back(one(tl,"existential",Pos::Auxiliary,c.verb_features).surface);
