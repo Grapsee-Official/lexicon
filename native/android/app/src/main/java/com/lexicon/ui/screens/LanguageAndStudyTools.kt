@@ -1380,7 +1380,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
             }
             7 -> {
                 QuietArtworkControl(vm,state.quietArtwork,ink)
-                ChildParagraph("Text size and display magnification follow your device settings. Reading typography can be adjusted separately for imported books.",ink)
+                ChildParagraph("Text size and display magnification follow your device settings. Reading Preferences can be adjusted separately for imported books.",ink)
                 TextButton(onClick = { navigate(ChildKind.READING_LIBRARY, 7) }) { Text("Reading text and line spacing") }
                 TextButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } }) {
                     Text("Open system accessibility settings")
