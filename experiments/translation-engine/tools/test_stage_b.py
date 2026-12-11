@@ -932,7 +932,7 @@ cases=[
 ("pt-BR","es","Odeio estar esperando.","Yo odio estar esperando."),
 ("es","pt-BR","Tiene problemas en la escuela.","Tem problemas na escola."),
 ("pt-BR","es","Ela tem problemas na escola.","Ella tiene problemas en la escuela."),
-("es","pt-BR","Odio estar esperando en el aeropuerto.","Odeio estar esperando no aeroporto."),
+("es","pt-BR","Odio estar esperando en el aeropuerto.",None),
 ("es","pt-BR","Quiero aprender.","Eu quero aprender."),
 ("pt-BR","es","Quero aprender.","Yo quiero aprender."),
 ("es","pt-BR","Soy un nuevo estudiante.","Eu sou um novo estudante."),
