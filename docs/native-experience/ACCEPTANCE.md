@@ -154,6 +154,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 - Reading-typography run `48727459476` (commit `2b8e6a90`):
   **completed success** — forty-second consecutive full pass.
   Settings “Reading typography” button now reads “Reading Preferences”.
+- Help-steps run `48776889801` (commit `1aee57bc`): **completed success**
+  — fifty-third consecutive full pass. Guide steps now name current UI
+  (Search Within a Volume; Privacy & Data Control).
 - Hardened-harness run `48773336294` (commit `8865fcc2`): **completed success**
   — fifty-second consecutive full pass. 4 sync attempts pass light/home
   bookplate geometry (gate unchanged); reading-prose fix verified.
