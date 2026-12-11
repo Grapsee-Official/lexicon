@@ -132,7 +132,7 @@ pt_restaurant	es_restaurant	restaurante	restaurante	noun	noun	-	physical place; 
 pt_hotel	es_hotel	hotel	hotel	noun	noun	-	physical place; lexical evidence required
 pt_library	es_library	biblioteca	biblioteca	noun	noun	-	physical place; lexical evidence required
 pt_garden	es_garden	jardim	jardín	noun	noun	-	physical place; lexical evidence required
-pt_like	es_like	gostar	gustar	vp	vt	book,music,film,coffee,tea,bread,food,fruit,city,house,car,flower,language,story,word,song	first-person subject and de-complement; reverse experiencer reordering
+pt_like	es_like	gostar	gustar	vp	vt	book,music,film,coffee,tea,bread,food,fruit,city,house,car,flower,language,story,word,song,cat	first-person subject and de-complement; reverse experiencer reordering
 pt_want	es_want	querer	querer	vt	vt	water,coffee,tea,food,bread,book,help,money,car,house,phone	desire for concrete item; reverse directional candidate
 pt_forget	es_forget	esquecer	olvidar	vt	vt	book,key,phone,document,bag,letter,word,name,address	forget item or information; reverse directional candidate
 pt_remember	es_remember	recordar	recordar	vt	vt	name,address,word,story,question,answer,lesson,childhood	remember information; reverse directional candidate
@@ -158,7 +158,7 @@ pt_love	es_love	amar	amar	vt	vt	person,friend,mother,father,child,city,country,m
 pt_hate	es_hate	odiar	odiar	vt	vt	person,friend,music,noise	hate; reverse directional candidate
 pt_call	es_call	chamar	llamar	vt	vt	person,friend,mother,father,child,teacher	call person; reverse directional candidate
 pt_assist	es_assist	ajudar	ayudar	vt	vt	person,friend,mother,father,child,teacher,student,artist,journalist,dentist,athlete,specialist,analyst,patient,shareholder	help person; reverse directional candidate
-pt_know_person	es_know_person	conhecer	conocer	vt	vt	person,friend,mother,father,child,teacher,city,country,girl	be acquainted with person or place; reverse directional candidate
+pt_know_person	es_know_person	conhecer	conocer	vt	vt	person,friend,mother,father,child,teacher,city,country,girl,woman	be acquainted with person or place; reverse directional candidate
 pt_know_answer	es_know_answer	saber	saber	vt	vt	answer,name,address	know information; reverse directional candidate
 pt_name	es_name	nome	nombre	noun	noun	-	nominal sense candidate; shared WordNet evidence required
 pt_address	es_address	endereço	dirección	noun	noun	-	nominal sense candidate; shared WordNet evidence required

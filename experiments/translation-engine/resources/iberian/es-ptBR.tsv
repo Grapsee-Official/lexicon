@@ -132,7 +132,7 @@ es_restaurant	pt_restaurant	restaurante	restaurante	noun	noun	-	physical place; 
 es_hotel	pt_hotel	hotel	hotel	noun	noun	-	physical place; lexical evidence required
 es_library	pt_library	biblioteca	biblioteca	noun	noun	-	physical place; lexical evidence required
 es_garden	pt_garden	jardín	jardim	noun	noun	-	physical place; lexical evidence required
-es_like	pt_like	gustar	gostar	vt	vp	book,music,film,coffee,tea,bread,food,fruit,city,house,car,flower,language,story,word,song	first-person experiencer, overt theme; gustar grammatical subject is theme
+es_like	pt_like	gustar	gostar	vt	vp	book,music,film,coffee,tea,bread,food,fruit,city,house,car,flower,language,story,word,song,cat	first-person experiencer, overt theme; gustar grammatical subject is theme
 es_want	pt_want	querer	querer	vt	vt	water,coffee,tea,food,bread,book,help,money,car,house,phone	desire for concrete item
 es_forget	pt_forget	olvidar	esquecer	vt	vt	book,key,phone,document,bag,letter,word,name,address	forget item or information
 es_remember	pt_remember	recordar	recordar	vt	vt	name,address,word,story,question,answer,lesson,childhood	remember information
@@ -158,7 +158,7 @@ es_love	pt_love	amar	amar	vt	vt	person,friend,mother,father,child,city,country,m
 es_hate	pt_hate	odiar	odiar	vt	vt	person,friend,music,noise	hate
 es_call	pt_call	llamar	chamar	vt	vt	person,friend,mother,father,child,teacher	call person
 es_assist	pt_assist	ayudar	ajudar	vt	vt	person,friend,mother,father,child,teacher,student,artist,journalist,dentist,athlete,specialist,analyst,patient,shareholder	help person
-es_know_person	pt_know_person	conocer	conhecer	vt	vt	person,friend,mother,father,child,teacher,city,country,girl	be acquainted with person or place
+es_know_person	pt_know_person	conocer	conhecer	vt	vt	person,friend,mother,father,child,teacher,city,country,girl,woman	be acquainted with person or place
 es_know_answer	pt_know_answer	saber	saber	vt	vt	answer,name,address	know information
 es_name	pt_name	nombre	nome	noun	noun	-	nominal sense candidate; shared WordNet evidence required
 es_address	pt_address	dirección	endereço	noun	noun	-	nominal sense candidate; shared WordNet evidence required
