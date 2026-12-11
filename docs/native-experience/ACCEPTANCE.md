@@ -158,6 +158,11 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Backup-headings run `48836614655` (commit `dbc0ef01`): **completed success**
+  — sixty-second consecutive full pass. Collection/Writing/Reading
+  backup sections now have heading+description like the first three.
+  (superseded-dispatch note: the temporary-files verdict above was
+  recorded at `fcc2ca67`; this entry corrects its placement.)
   **completed success** — sixty-first consecutive full pass. Storage
   button now “Temporary Files” (destination title).
 - iOS-backup-buttons run `48822727000` (commit `f6ed4e42`):
