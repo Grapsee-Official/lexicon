@@ -154,6 +154,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 - Reading-typography run `48727459476` (commit `2b8e6a90`):
   **completed success** — forty-second consecutive full pass.
   Settings “Reading typography” button now reads “Reading Preferences”.
+- Privacy-prose run `48780935240` (commit `937b58e8`): **completed success**
+  — fifty-fourth consecutive full pass. Privacy help answer now opens
+  with the exact page title “Privacy & Data Control”.
 - Help-steps run `48776889801` (commit `1aee57bc`): **completed success**
   — fifty-third consecutive full pass. Guide steps now name current UI
   (Search Within a Volume; Privacy & Data Control).
