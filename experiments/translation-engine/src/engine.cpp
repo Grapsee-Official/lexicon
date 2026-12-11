@@ -1746,8 +1746,6 @@ struct Engine::Impl {
     // Clock time: a las siete / as sete horas. The cardinal is a
     // typed determiner; an explicit hour noun may follow.
     for(auto d:analyze(l,ts,marker.end,end,Pos::Determiner,budget)){
-      if(k=="to_fp"||k=="to_f"||k=="to_m"||k=="to_mp"){
-       if(d.form->sense.rfind("number_",0)!=0)continue;
      if(d.form->sense.rfind("number_",0)==0&&(k=="to_fp"||k=="to_f"||k=="to_m"||k=="to_mp")){
        std::size_t stop=d.end;
        if(stop<end){
