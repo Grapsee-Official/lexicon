@@ -963,6 +963,8 @@ cases=[
 ("pt-BR","es","Quando você começou a estudar francês?","¿Cuándo empezaste a estudiar francés?"),
 ("es","pt-BR","Nunca conoceré a alguien como ella.","Eu nunca conhecerei alguém como ela."),
 ("pt-BR","es","Eu nunca conhecerei alguém como ela.","Yo nunca conoceré a alguien como ella."),
+("es","pt-BR","Él siempre quiso estudiar japonés.","Ele sempre quis estudar japonês."),
+("pt-BR","es","Ele sempre quis estudar japonês.","Él siempre quiso estudiar japonés."),
 ("es","pt-BR","Habla del tema.",None),
 ("pt-BR","es","Eu gosto de gatos.","Me gustan gatos."),
 ("es","pt-BR","Me gustan los gatos.","Eu gosto dos gatos."),

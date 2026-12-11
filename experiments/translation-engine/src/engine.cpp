@@ -2070,7 +2070,7 @@ struct Engine::Impl {
     // Scope is a linguistic constraint, not a word-order preference.
     // Keep simple, unnegated finite propositions and standalone nunca;
     // competing negation, modal, question and experiencer scopes abstain.
-    if(frequency(x.temporal)&&(x.negative||!(x.modality.empty()||x.modality=="progressive")||question||x.experiencer_construction||complement_head)){reject("frequency_scope_unresolved");return;}
+    if(frequency(x.temporal)&&(x.negative||!(x.modality.empty()||x.modality=="progressive"||x.modality=="desire")||question||x.experiencer_construction||complement_head)){reject("frequency_scope_unresolved");return;}
     // Phase and additive operators have an overt preverbal position.
     // Preserve that position across transfer, rather than turning an
     // aspectual presupposition into a final time adjunct. Negative
