@@ -252,7 +252,7 @@ jobs:
             for screen in home dictionary_home word_of_the_day word_detail collections my_notes study_lists quick_templates search_discovery search_results expanded_exploration explore profile sidebar translations library library_article translation_studio conversation voice_interpreter camera_translator scan_review document_translation selected_text draft_editor; do
               serial=$((serial+1))
               valid=0
-              for attempt in 1 2 3; do
+              for attempt in 1 2 3 4; do
                 seq="$serial.$attempt"
                 echo "$seq|$mode|$screen" > "$SYNC_DIR/req.txt"
                 waited=0
@@ -285,7 +285,7 @@ jobs:
                 break
               done
               if [ "$valid" != 1 ]; then
-                echo "::error::iOS $mode/$screen failed capture validation after 3 sync attempts"
+                echo "::error::iOS $mode/$screen failed capture validation after 4 sync attempts"
                 xcrun simctl spawn "$DEVICE" log show --last 20s \
                   --style compact --predicate 'process == "Lexicon"' \
                   | tail -90 || true
