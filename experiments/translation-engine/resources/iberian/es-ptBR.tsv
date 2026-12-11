@@ -350,6 +350,7 @@ es_station	pt_station	estación	estação	noun	noun	-	WordNet 04049098-n railway
 es_thin	pt_thin	flaco	magro	adj	adj	-	authored copular adjective both
 es_deep	pt_deep	profundo	profundo	adj	adj	-	authored copular adjective identity
 es_proud	pt_proud	orgulloso	orgulhoso	adj	adj	-	authored copular adjective both
+es_real	pt_real	real	real	adj	adj	-	authored copular adjective both
 es_ugly	pt_ugly	feo	feio	adj	adj	-	authored copular adjective identity
 es_pregnant	pt_pregnant	embarazado	grávido	adj	adj	-	authored copular adjective state
 es_italian	pt_italian	italiano	italiano	adj	adj	-	authored copular adjective identity

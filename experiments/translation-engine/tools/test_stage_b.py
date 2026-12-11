@@ -946,6 +946,8 @@ cases=[
 ("pt-BR","es","Ele bebeu três copos de água.","Él bebió tres vasos de agua."),
 ("es","pt-BR","Volveré en una hora.","Eu voltarei em uma hora."),
 ("pt-BR","es","Eu voltarei em uma hora.","Yo volveré en una hora."),
+("es","pt-BR","Él es real.","Ele é real."),
+("pt-BR","es","Você é real?","¿Tú eres real?"),
 ("es","pt-BR","Habla del tema.",None),
 ("pt-BR","es","Eu gosto de gatos.","Me gustan gatos."),
 ("es","pt-BR","Me gustan los gatos.","Eu gosto dos gatos."),
