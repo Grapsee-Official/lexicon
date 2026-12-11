@@ -1271,7 +1271,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
                 ChildParagraph(state.catalogInfo?.let { "${it.wordCount} installed dictionary entries" } ?: "Using the bundled starter dictionary.", ink)
                 state.catalogInfo?.let { ChildParagraph("${it.languages.size} languages · ${it.translationCount} translations", ink) }
                 Button(onClick = { navigate(ChildKind.LANGUAGES, 2) }) { Text("Offline Library & Downloads") }
-                TextButton(onClick={navigate(ChildKind.SETTINGS,19)}){Text("Manage temporary files")}
+                TextButton(onClick={navigate(ChildKind.SETTINGS,19)}){Text("Temporary Files")}
             }
             4 -> {
                 ChildParagraph("Search history, translation history, notes, and imported books are stored on this device.", ink)

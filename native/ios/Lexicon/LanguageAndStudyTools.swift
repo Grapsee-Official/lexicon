@@ -1328,7 +1328,7 @@ struct SettingsTools: View {
                     Text("\(info.languages.count) languages · \(info.translationCount) translations").font(.lexiconLong(15))
                 }
                 Button("Offline Library & Downloads") { open(.languages, 2) }.buttonStyle(.borderedProminent)
-                Button("Manage temporary files"){open(.settings,19)}
+                Button("Temporary Files"){open(.settings,19)}
             case 4:
                 Text("Search history, translation history, notes, and imported books are stored on this device.").font(.lexiconLong(16))
                 Button("Manage app permissions", action: openSystemSettings)
