@@ -2022,7 +2022,7 @@ struct Engine::Impl {
       (x.has_location&&x.location.determiner=="negative_indef")||
       (!x.path_role.empty()&&x.path_place.determiner=="negative_indef");
     if(other||(ns&&x.negative)||(no&&!ns&&!x.negative)||
-       ((ns||no)&&(!x.modality.empty()||frequency(x.temporal)||x.experiencer_construction||complement_head||x.shared_subject))){
+       ((ns||no)&&(!(x.modality.empty()||x.modality=="desire")||frequency(x.temporal)||x.experiencer_construction||complement_head||x.shared_subject))){
      reject("negative_quantifier_scope_unresolved");return;
     }
     // Scope is a linguistic constraint, not a word-order preference.
@@ -2888,7 +2888,12 @@ struct Engine::Impl {
         }
         continue;
        }
-       // Resolve the lexical frame before admitting its selected preposition.
+       // Objectless desire infinitives (quiere trabajar) store
+        // directly: the embedded intransitive needs no object.
+        if(c.modality=="desire"&&p==Pos::VerbIntransitive&&v.end==end){
+         Clause bare=c;bare.has_object=false;add(bare,p,v.end);continue;
+        }
+        // Resolve the lexical frame before admitting its selected preposition.
        std::vector<std::tuple<std::string,std::string,std::size_t>> objects{{"", "",v.end}};
        // Bare little-amount quantity objects (bebio un poco) are
        // determiner-headed nominals without a noun head.
