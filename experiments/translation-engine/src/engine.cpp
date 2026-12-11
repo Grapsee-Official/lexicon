@@ -2490,7 +2490,14 @@ struct Engine::Impl {
    // Coordinated personal pronouns (él y yo / eu e ele) form one
    // plural subject; person is computed from the conjuncts and both
    // pronouns are preserved in generation.
-   for(auto p1:analyze(l,ts,st.next,end,Pos::Pronoun,budget)){
+   std::vector<Match> coord_firsts=analyze(l,ts,st.next,end,Pos::Pronoun,budget);
+   // Unaccented clause-initial El for él in coordinated subjects
+   // (El y yo): parse-side only; generation uses canonical él.
+   if(l==Language::Spanish&&st.next<end&&ts[st.next].key=="el"){
+    auto it=analysis.find({l,"él"});
+    if(it!=analysis.end())for(auto k:it->second){const auto& f=forms[k];if(f.pos==Pos::Pronoun&&f.sense=="he"){coord_firsts.push_back({&f,st.next+1});break;}}
+   }
+   for(auto p1:coord_firsts){
     auto personal_id=[&](const std::string& id){return id=="he"||id=="she"||id=="they_m"||id=="they_f"||id=="i"||id=="we";};
     if(!personal_id(p1.form->sense))continue;
     for(auto cj:analyze(l,ts,p1.end,end,Pos::Conjunction,budget))
@@ -3204,6 +3211,11 @@ struct Engine::Impl {
    Features f=np.source_features;f.tense=Tense::None;
    const auto& q=one(tl,np.noun,Pos::Pronoun,f);
    if(features_out)*features_out=q.features;
+   if(coord_pronoun&&features_out){
+    features_out->number=Number::Plural;
+    features_out->person=q.features.person==Person::First||np.coordinate->source_features.person==Person::First?Person::First:Person::Third;
+    features_out->gender=q.features.gender==Gender::Feminine&&np.coordinate->source_features.gender==Gender::Feminine?Gender::Feminine:Gender::Masculine;
+   }
    std::vector<std::string> result;
    if(personal&&tl==Language::Spanish)result.push_back(one(tl,"to",Pos::Preposition,{}).surface);
     if(prep&&!personal)result.push_back(one(tl,governed,Pos::Preposition,{}).surface);
@@ -3446,7 +3458,8 @@ struct Engine::Impl {
    return words;
   }
   if(c.nominal_subject){
-   words=realize_np(sl,tl,c.subject_np,false,&sf);sf.person=Person::Third;
+   words=realize_np(sl,tl,c.subject_np,false,&sf);
+    if(!(c.subject_np.coordinate&&(c.subject_np.noun=="he"||c.subject_np.noun=="she"||c.subject_np.noun=="they_m"||c.subject_np.noun=="they_f"||c.subject_np.noun=="i"||c.subject_np.noun=="we")))sf.person=Person::Third;
    if(c.shared_subject)words.clear();
    if(c.relative_clause){
     const auto& rel=*c.relative_clause;
