@@ -967,6 +967,7 @@ cases=[
 ("pt-BR","es","Ele sempre quis estudar japonês.","Él siempre quiso estudiar japonés."),
 ("es","pt-BR","Mi hermano habla muy rápido.","Meu irmão fala muito rápido."),
 ("pt-BR","es","Meu irmão fala muito rápido.","Mi hermano habla muy rápido."),
+("pt-BR","es","Falaram de vários temas.","Hablaron de varios temas."),
 ("es","pt-BR","Habla del tema.",None),
 ("pt-BR","es","Eu gosto de gatos.","Me gustan gatos."),
 ("es","pt-BR","Me gustan los gatos.","Eu gosto dos gatos."),

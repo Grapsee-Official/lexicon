@@ -2985,6 +2985,9 @@ struct Engine::Impl {
         for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget)){
          auto k=pr.form->sense;
          if(k==m->source_prep||k.rfind(m->source_prep+"_",0)==0)objects.emplace_back(k,"",pr.end);
+         // Portuguese falar governs de as a second topic
+         // preposition beside sobre (falaram de vários temas).
+         else if(l==Language::BrazilianPortuguese&&concept(c.predicate)=="speak_topic"&&k=="de")objects.emplace_back(k,"",pr.end);
         }
        }
        if(extended&&l==Language::Spanish&&p==Pos::VerbTransitive)
