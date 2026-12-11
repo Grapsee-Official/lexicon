@@ -126,6 +126,11 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   **completed success** — thirty-fifth consecutive full pass. Collections
   “Notes” pill now filters Recently Added in place (note rows, query-aware,
   Open all notes) instead of navigating away; Study Lists pill unchanged.
+- Paintings: owner decision 2026-12-11 = “Commission generation now”
+  (7 paired briefs). First attempt via default model
+  `opencode/gemini-nano-banana-3` failed HTTP 404 on all 14 jobs;
+  retrying with `opencode/seedream-5.5`. No substitutes integrated;
+  paintings pending owner visual approval before registry integration.
 - Sidebar-title run `48636091092` (commit `fb88cbc0`): **completed success**
   — thirty-fourth consecutive full pass. Sidebar rows now use exact
   settings page titles (Language & Input / Privacy & Data Control /
