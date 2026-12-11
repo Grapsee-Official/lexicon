@@ -131,6 +131,11 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   `opencode/gemini-nano-banana-3` failed HTTP 404 on all 14 jobs;
   retry with `opencode/seedream-5.5` failed (“Model is unavailable”); Grok Imagine and `opencode/gpt-image-2.5-sunburst` both failed on an empty OpenCode balance — all four listed image models are exhausted (404 / unavailable / balance). Generation is BLOCKED pending owner action: add balance at https://opencode.ai/console/org_01M4JZ826EYYSWB2ZCKXJ2STTS/billing?credits=1 (or switch plan/model). Seven briefs in ARTWORK_REGISTRY.md remain ready to fire immediately once generation works; no substitutes integrated;
   paintings pending owner visual approval before registry integration.
+- Backup-title run `48719606852` (commit `578cdf0c`): **completed success**
+  — fortieth consecutive full pass. Registry entry 64 renamed
+  “Sync & Backup” → “Backup & Restore” (its destination is local-files
+  only; no sync service exists). Voice-search/language-explorer title
+  alignment (`f2db83ce`) rode this run; superseded dispatch cancelled.
 - Sidebar-title run `48636091092` (commit `fb88cbc0`): **completed success**
   — thirty-fourth consecutive full pass. Sidebar rows now use exact
   settings page titles (Language & Input / Privacy & Data Control /
