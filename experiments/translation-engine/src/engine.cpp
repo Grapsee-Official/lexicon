@@ -2117,7 +2117,7 @@ struct Engine::Impl {
     // object-internal PP or attach a place to an unlicensed predicate.
     static const std::set<std::string> location_events={"read","write","buy","eat","drink","study_obj","read_activity","write_activity","eat_activity","cook","prepare","wash","clean","paint","build","repair","have","wait_obj","hate","wait"};
     if(adjunct_location_support&&path_support&&!location_question&&!object_gap&&!c.has_location&&c.path_role.empty()&&
-       !c.recipient&&!c.passive&&!c.experiencer_construction&&!c.shared_subject&&c.modality.empty()&&
+       !c.recipient&&!c.passive&&!c.experiencer_construction&&!c.shared_subject&&(c.modality.empty()||c.modality=="progressive")&&
        !c.temporal_interval&&
        (c.existential||(pos==Pos::VerbTransitive&&c.has_object&&location_events.count(concept(c.predicate))&&
         !c.object.possessor&&!c.object.coordinate&&!path_place_allowed(c.object.noun)))){
@@ -2131,7 +2131,7 @@ struct Engine::Impl {
      }
     }
     if(spatial_relation_support&&!location_question&&!object_gap&&!c.has_location&&c.path_role.empty()&&
-       !c.recipient&&!c.passive&&!c.experiencer_construction&&!c.shared_subject&&c.modality.empty()&&
+       !c.recipient&&!c.passive&&!c.experiencer_construction&&!c.shared_subject&&(c.modality.empty()||c.modality=="progressive")&&
        c.temporal.empty()&&!c.temporal_interval){
      static const std::set<std::string> stationary={"live","work","sleep","study","sit","stand"};
      if(c.existential||(pos==Pos::VerbIntransitive&&stationary.count(concept(c.predicate)))){
