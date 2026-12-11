@@ -1233,9 +1233,9 @@ struct WelcomeForm:View {
             Text("A local profile, not an online account.").font(.lexiconLong(16))
             TextField("Display name (optional)",text:$nameDraft).textFieldStyle(.roundedBorder).onChange(of:nameDraft) { _ in message = "" }
             Button("Save profile") { name = String(nameDraft.trimmingCharacters(in:.whitespacesAndNewlines).prefix(80)); message = "Profile saved on this device." }.buttonStyle(.borderedProminent)
-            paper("Language & Input",label(native.isEmpty ? legacyNative : native)+" · "+label(savedSource)+" → "+label(savedTarget),"Change native language") { open(1) }
-            Button("Change translation direction") { open(2) }
-            paper("Personalisation",interests.isEmpty ? "No interests chosen" : selectedInterests.sorted().joined(separator:" · "),"Edit interests") { open(3) }
+            paper("Language & Input",label(native.isEmpty ? legacyNative : native)+" · "+label(savedSource)+" → "+label(savedTarget),"Native Language") { open(1) }
+            Button("Language Selection") { open(2) }
+            paper("Personalisation",interests.isEmpty ? "No interests chosen" : selectedInterests.sorted().joined(separator:" · "),"Personalisation") { open(3) }
             paper("Activity History","\(vm.savedWordIds.count) bookmarks · \(vm.notes.count) notes · \(vm.studyLists.count) study lists","Open activity journal") { vm.openChild(ChildPage(kind:.history,index:1)) }
             paper("Local data","No cloud account or synchronisation service is configured.","Privacy & Data Control") { vm.openChild(ChildPage(kind:.settings,index:4)) }
             Button("Return to the library") { finishSetup() }.buttonStyle(.borderedProminent)
