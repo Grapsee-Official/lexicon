@@ -2653,7 +2653,7 @@ private let familyEntries:[FamilyEntry]=[
     FamilyEntry(id:61,group:8,title:"Language & Input Preferences",detail:"Manage language and input settings.",page:ChildPage(kind:.settings,index:2),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:62,group:8,title:"Offline Storage & Data",detail:"Inspect local storage and resources.",page:ChildPage(kind:.settings,index:3),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:63,group:8,title:"Privacy & Data Control",detail:"Manage recording and personal information.",page:ChildPage(kind:.settings,index:4),route:nil,context:-1,action:"Open"),
-    FamilyEntry(id:64,group:8,title:"Sync & Backup",detail:"Export and restore local portable records.",page:ChildPage(kind:.settings,index:5),route:nil,context:-1,action:"Open"),
+    FamilyEntry(id:64,group:8,title:"Backup & Restore",detail:"Export and restore local portable records.",page:ChildPage(kind:.settings,index:5),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:65,group:8,title:"Notifications & Reminders",detail:"Manage local reminders.",page:ChildPage(kind:.settings,index:6),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:66,group:8,title:"Accessibility & Reading Controls",detail:"Adjust artwork and reading comfort.",page:ChildPage(kind:.settings,index:7),route:nil,context:-1,action:"Open"),
     FamilyEntry(id:67,group:8,title:"Help & About",detail:"Find the librarian’s guide and application information.",page:ChildPage(kind:.settings,index:8),route:nil,context:-1,action:"Open")
