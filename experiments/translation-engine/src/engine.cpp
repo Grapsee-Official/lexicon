@@ -2169,7 +2169,7 @@ struct Engine::Impl {
      if(c.controlled_infinitive&&c.shared_subject&&!c.comitative&&!c.has_object&&!c.passive&&c.modality.empty()){
       for(auto pr:analyze(l,ts,stop,end,Pos::Preposition,budget))
        if(pr.form->sense=="with")
-        for(auto np:nominal(l,ts,pr.end,end,budget,false,diagnostics,false))
+        for(auto np:nominal(l,ts,pr.end,end,budget,true,diagnostics,false))
          if(np.end==end&&!np.np.possessor&&!np.np.coordinate){
           auto composed=c;composed.comitative=np.np;store(std::move(composed));
          }
