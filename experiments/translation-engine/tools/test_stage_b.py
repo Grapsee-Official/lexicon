@@ -952,7 +952,7 @@ cases=[
 ("pt-BR","es","Tenho que procurar minha caneta.","Yo tengo que buscar mi bolígrafo."),
 ("es","pt-BR","Cerré la canilla.",None),
 ("pt-BR","es","Fechei a torneira.",None),
-("es","pt-BR","No tengo nada que perder.","Não tenho nada a perder."),
+("es","pt-BR","No tengo nada que perder.","Eu não tenho nada a perder."),
 ("pt-BR","es","Não tenho nada a perder.","Yo no tengo nada que perder."),
 ("es","pt-BR","No tenemos nada de pan.","Nós não temos nada de pão."),
 ("es","pt-BR","¿Quieres algo de comer?","Você quer algo a comer?"),
