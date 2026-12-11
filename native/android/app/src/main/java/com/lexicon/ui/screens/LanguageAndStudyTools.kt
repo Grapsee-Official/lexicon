@@ -1259,7 +1259,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
                 OutlinedButton(onClick = { vm.setDarkMode(false) }) { Text(if (!state.followsSystemTheme && !state.isDark) "✓ Daylight" else "Daylight") }
                 OutlinedButton(onClick = { vm.setDarkMode(true) }) { Text(if (!state.followsSystemTheme && state.isDark) "✓ Moonlight" else "Moonlight") }
                 QuietArtworkControl(vm,state.quietArtwork,ink)
-                TextButton(onClick = { navigate(ChildKind.READING_LIBRARY, 7) }) { Text("Reading typography") }
+                TextButton(onClick = { navigate(ChildKind.READING_LIBRARY, 7) }) { Text("Reading Preferences") }
             }
             2 -> {
                 TextButton(onClick = { navigate(ChildKind.ONBOARDING, 1) }) { Text("Native language") }

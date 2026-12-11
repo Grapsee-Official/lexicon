@@ -1315,7 +1315,7 @@ struct SettingsTools: View {
                     }.pickerStyle(.segmented)
                 }
                 QuietArtworkControl()
-                Button("Reading typography") { open(.readingLibrary, 7) }
+                Button("Reading Preferences") { open(.readingLibrary, 7) }
             case 2:
                 Button("Native language") { open(.onboarding, 1) }
                 Button("Preferred language pair") { open(.languages, 1) }
