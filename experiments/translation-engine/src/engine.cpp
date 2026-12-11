@@ -236,7 +236,7 @@ std::string extended_json(const Clause& c,Pos p){
   }
   j+="]";
  }
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+(c.adjective_complement?",\"adjective_complement\":"+np_json(*c.adjective_complement):"")+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 bool spanish_or_before_o(std::string_view word){
@@ -2836,7 +2836,7 @@ struct Engine::Impl {
          if(!agrees(af.gender,sf.gender)||!agrees(af.number,sf.number)){reject("copular_agreement");continue;}
          if((it->second=="state"&&concept(c.predicate)!="be_state")||(it->second=="identity"&&concept(c.predicate)!="be_identity"))continue;
          // Degree requires a scalar adjective and unambiguous scope.
-         static const std::set<std::string> scalar={"small","large","beautiful","happy","sad","tired","sick","cold","expensive","cheap","interesting","easy","difficult","important","necessary","different","clean_adj","dirty","long","short","young","busy","better"};
+         static const std::set<std::string> scalar={"small","large","beautiful","happy","sad","tired","sick","cold","expensive","cheap","interesting","easy","difficult","important","necessary","different","clean_adj","dirty","long","short","young","busy","better","proud"};
          if(!d.first.empty()&&(!scalar.count(concept(a.form->sense))||(!c.modality.empty()&&!perfect_copula)))continue;
          c.adjective_degree=d.first;
          c.complement_adjective=a.form->sense;c.complement_features=af;
@@ -2854,6 +2854,15 @@ struct Engine::Impl {
           if(map&&same(l,a.form->sense)&&same(other,map->target))c.complement_features.gender=Gender::None;
          }
          add(c,p,a.end);
+          // Predicative adjective PP complement (orgulloso de mis
+          // padres): explicit de plus a complete nominal phrase.
+          if(static_cast<int>(concept(a.form->sense).size())>0&&a.end<end)
+           for(auto pr:analyze(l,ts,a.end,end,Pos::Preposition,budget))
+            if(pr.form->sense=="de"||pr.form->sense=="de_m"||pr.form->sense=="de_f"||pr.form->sense=="de_mp"||pr.form->sense=="de_fp")
+             for(auto np2:nominal(l,ts,pr.end,end,budget,false,diagnostics,false))
+              if(np2.end==end&&concept(a.form->sense)=="proud"){
+               auto with_pp=c;with_pp.adjective_complement=np2.np;add(with_pp,p,np2.end);
+              }
          // Impersonal evaluative with an infinitival subject clause:
          // the matrix subject is the dummy third person and the
          // embedded predicate is a subject-controlled generic clause.
@@ -3459,7 +3468,10 @@ struct Engine::Impl {
     words.push_back(surface);words.insert(words.end(),constituent.begin(),constituent.end());
    }
   }else if(!c.additional_adjectives.empty())abstain("missing_coordinated_predicate_head");
-  if(c.subject_infinitive){
+  if(c.adjective_complement){
+    auto np=realize_np(sl,tl,*c.adjective_complement,true,nullptr,false,false,"",false,"de");words.insert(words.end(),np.begin(),np.end());
+   }
+   if(c.subject_infinitive){
    const auto& subj=*c.subject_infinitive;
    if(concept(c.predicate)!="be_identity"||!c.implicit_subject||!subj.clause.controlled_infinitive||!subj.clause.shared_subject||
       subj.clause.purpose_clause||subj.clause.activity_complement||subj.clause.coordinated_infinitive)
