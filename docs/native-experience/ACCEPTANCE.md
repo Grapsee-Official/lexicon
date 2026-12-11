@@ -157,6 +157,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 - Translation-prose run `48784795681` (commit `b3334299`): C++ ✅, iOS ✅,
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
+- Backup-buttons run `48818698814` (commit `3d308b61`): **completed success**
+  — fifty-ninth consecutive full pass. Backup & Restore buttons now use
+  destination page titles (Android); iOS companion (`f6ed4e42`)
+  dispatched for verification.
 - Translation-history-button run `48813235867` (commit `6e02bf1e`):
   **completed success** — fifty-eighth consecutive full pass.
 - Correspondence-prose run `48807820283` (commit `9f4de82d`):
