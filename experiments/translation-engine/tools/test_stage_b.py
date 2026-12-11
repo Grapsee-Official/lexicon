@@ -968,6 +968,8 @@ cases=[
 ("es","pt-BR","Mi hermano habla muy rápido.","Meu irmão fala muito rápido."),
 ("pt-BR","es","Meu irmão fala muito rápido.","Mi hermano habla muy rápido."),
 ("pt-BR","es","Falaram de vários temas.","Hablaron de varios temas."),
+("es","pt-BR","¿Es difícil comer con palillos chinos?","É difícil comer com pauzinhos chineses?"),
+("pt-BR","es","É difícil comer com pauzinhos chineses?",None),
 ("es","pt-BR","Habla del tema.",None),
 ("pt-BR","es","Eu gosto de gatos.","Me gustan gatos."),
 ("es","pt-BR","Me gustan los gatos.","Eu gosto dos gatos."),

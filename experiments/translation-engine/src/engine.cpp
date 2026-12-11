@@ -2164,6 +2164,16 @@ struct Engine::Impl {
           auto mannered=c;mannered.manner_adjective=a.form->sense;mannered.manner_degree=dgr.form->sense;store(std::move(mannered));
          }
      }
+     // Controlled infinitives may carry a trailing comitative PP
+     // (comer con palillos chinos): with plus a complete nominal.
+     if(c.controlled_infinitive&&c.shared_subject&&!c.comitative&&!c.has_object&&!c.passive&&c.modality.empty()){
+      for(auto pr:analyze(l,ts,stop,end,Pos::Preposition,budget))
+       if(pr.form->sense=="with")
+        for(auto np:nominal(l,ts,pr.end,end,budget,false,diagnostics,false))
+         if(np.end==end&&!np.np.possessor&&!np.np.coordinate){
+          auto composed=c;composed.comitative=np.np;store(std::move(composed));
+         }
+     }
      // Event and existential locatives are independent of the core
     // argument frame. Reuse the same typed place parser and contraction
     // checks as motion/stative predicates. Do not reinterpret an
