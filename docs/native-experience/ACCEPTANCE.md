@@ -158,6 +158,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Reading-rooms run `48881400679` (commit `cf1daebc`):
+  **completed success** — seventy-first consecutive full pass.
+  Reading Library buttons now “Import Book & Document” /
+  “Reading Volume Backup” / “Reading Preferences” (destination titles).
 - Help-shortcuts run `48876889994` (commit `aa31c9a2`):
   **completed success** — seventieth consecutive full pass. Help &
   About buttons now “Text Selection” / “Privacy & Data Control” /
