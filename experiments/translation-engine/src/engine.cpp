@@ -4027,7 +4027,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
       auto& c=it->second.first;
       // A locative/temporal gap cannot also be filled by an overt adjunct.
       // Why questions retain the complete proposition and ask for cause.
-      bool allowed=(object_question&&c.interrogative=="what_object"&&!c.has_object&&it->second.second==Pos::VerbTransitive)||interrogative=="why"||
+      bool allowed=(object_question&&c.interrogative=="what_object"&&!c.has_object&&it->second.second==Pos::VerbTransitive)||interrogative=="why"||interrogative=="how"||
         (interrogative=="when"&&(c.temporal.empty()||manner(c.temporal)||deictic_place(c.temporal)))||
         (interrogative=="where"&&!c.has_location&&c.path_role.empty()&&!deictic_place(c.temporal)&&
          ((it->second.second==Pos::VerbCopular&&c.interrogative=="where"&&concept(c.predicate)=="be_state"&&!c.has_nominal_complement&&c.complement_adjective.empty())||
