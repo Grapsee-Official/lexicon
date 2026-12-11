@@ -2516,7 +2516,7 @@ private let helpGuideSteps:[[String]]=[
     ["Choose an image or a supported document from the acquisition controls.","Review the extracted text and correct recognition errors.","Keep the reviewed text in the library, or send it to the translation tools."],
     ["Select text with the host application's native selection controls.","Choose Lexicon where the operating system makes the action available, or share the selection.","Review the result; copy it back if the host does not permit replacement."],
     ["Open a draft or enter text in an editorial tool.","Review recorded alternatives and supported checks one at a time.","Keep only edits you accept; save the resulting draft separately."],
-    ["Open a kept volume from the library.","Search Within a Volume or use a bookmark to return to a section.","Use Parallel Reading for aligned pairs and review generated translations before accepting them."],
+    ["Open a kept volume from the library.","Search Within a Volume or open Highlights & Reading Notes to return to a section.","Use Parallel Reading for aligned pairs and review generated translations before accepting them."],
     ["Open the language directory and choose a language.","Check the installed catalogue coverage and recorded entries.","Choose a preferred translation direction without assuming every word has an equivalent."],
     ["Inspect available catalogue resources and local storage.","Select a trusted staged catalogue folder with its database and metadata.","Wait for integrity verification before using the newly installed catalogue."],
     ["Choose a study list or create one from kept entries.","Recall the meaning before revealing the recorded answer.","Record your own recall rating and return for the next scheduled review."],
