@@ -107,6 +107,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Offline-library run `48715448714` (commit `063d511b`): **completed success**
+  — thirty-ninth consecutive full pass. Sidebar row now “Offline Library
+  & Downloads” (destination title).
 - Reader-wording run `48712230266` (commit `8b9e168e`): **completed success**
   — thirty-eighth consecutive full pass. iOS reader selection button now
   “Explore exact selection” (Android wording, same companion destination).
