@@ -2115,7 +2115,7 @@ struct Engine::Impl {
     // argument frame. Reuse the same typed place parser and contraction
     // checks as motion/stative predicates. Do not reinterpret an
     // object-internal PP or attach a place to an unlicensed predicate.
-    static const std::set<std::string> location_events={"read","write","buy","eat","drink","study_obj","read_activity","write_activity","eat_activity","cook","prepare","wash","clean","paint","build","repair"};
+    static const std::set<std::string> location_events={"read","write","buy","eat","drink","study_obj","read_activity","write_activity","eat_activity","cook","prepare","wash","clean","paint","build","repair","have","wait_obj","hate","wait"};
     if(adjunct_location_support&&path_support&&!location_question&&!object_gap&&!c.has_location&&c.path_role.empty()&&
        !c.recipient&&!c.passive&&!c.experiencer_construction&&!c.shared_subject&&c.modality.empty()&&
        !c.temporal_interval&&
