@@ -158,6 +158,11 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Study-detail run `48889701713` (commit `7d641eb1`): C++ ✅, Android ✅,
+  iOS compile ✅; iOS capture ❌ `light/dictionary_home` no sync ack
+  after 4 attempts (`light/home` passed quality+bookplate; string-only
+  change in study-detail rows, unrelated screen). Gate not lowered;
+  re-dispatched.
 - Profile-card run `48885074800` (commit `397506d4`):
   **completed success** — seventy-second consecutive full pass.
   Activity History card action now “Activity History” (destination
