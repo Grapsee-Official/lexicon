@@ -1000,7 +1000,7 @@ internal fun ActivityHistoryForm(vm:LexiconViewModel,ink:Color,accent:Color,card
                     leaf(row.original+" → "+row.translated,row.pair+" · "+row.kind+" · "+format.format(java.util.Date(row.date))+(if (row.saved) " · Saved" else ""),
                         word?.let { { vm.openChild(ChildPage(ChildKind.TRANSLATION,row.translationId),it) } },{ pending = "Translations" to row.identity })
                 }
-                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 4)) }) { Text("Open correspondence archive") }
+                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 4)) }) { Text("Open Translation History") }
             }
             "Reading" -> {
                 val rows = books.filter { id -> within(reading.getLong(id+":opened",0)) && matches(reading.getString(id+":title","").orEmpty(),reading.getString(id+":language","").orEmpty()) }

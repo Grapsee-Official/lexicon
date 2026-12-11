@@ -1029,7 +1029,7 @@ struct ActivityHistoryForm:View {
                 leaf(row.original+" → "+row.translated,row.pair+" · "+row.recordKind+" · "+row.date.formatted(date:.abbreviated,time:.shortened)+(row.isSaved ? " · Saved" : ""),
                     open:word.map { entry in { vm.openChild(ChildPage(kind:.translation,key:row.translationId),word:entry) } },forgetId:row.id)
             }
-            Button("Open correspondence archive") { vm.openChild(ChildPage(kind:.translationStudio,index:4)) }
+            Button("Open Translation History") { vm.openChild(ChildPage(kind:.translationStudio,index:4)) }
         case "Reading":
             let rows = books.filter { within($0.opened) && matches($0.title,$0.language) }
             if rows.isEmpty { Text("No matching recently opened books.") }
