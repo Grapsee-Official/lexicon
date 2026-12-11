@@ -55,6 +55,7 @@ struct Clause {
     std::optional<NounPhrase> adjective_complement;
     std::optional<NounPhrase> object_de_noun;
     std::shared_ptr<const RelativeClause> object_infinitive;
+    std::optional<NounPhrase> comitative;
     bool controlled_infinitive=false;
     bool passive=false;
     bool imperative=false;

@@ -236,7 +236,7 @@ std::string extended_json(const Clause& c,Pos p){
   }
   j+="]";
  }
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+(c.adjective_complement?",\"adjective_complement\":"+np_json(*c.adjective_complement):"")+(c.object_de_noun?",\"object_de_noun\":"+np_json(*c.object_de_noun):"")+(c.object_infinitive?",\"object_infinitive\":1":"")+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+(c.adjective_complement?",\"adjective_complement\":"+np_json(*c.adjective_complement):"")+(c.object_de_noun?",\"object_de_noun\":"+np_json(*c.object_de_noun):"")+(c.object_infinitive?",\"object_infinitive\":1":"")+(c.comitative?",\"comitative\":"+np_json(*c.comitative):"")+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 bool spanish_or_before_o(std::string_view word){
@@ -3009,14 +3009,24 @@ struct Engine::Impl {
             std::vector<Clause> embedded;
             for(auto start:inf_starts)
              for(auto v:analyze(l,ts,start,end,Pos::VerbTransitive,budget)){
-              if(v.end!=end||v.form->features.tense!=Tense::Infinitive)continue;
+              if(v.form->features.tense!=Tense::Infinitive)continue;
               auto em=mapping(l,v.form->sense);
               if(!em||em->target_pos!=Pos::VerbTransitive||em->objects.empty())continue;
-              Clause sub;sub.subject=quantified.subject;sub.subject_features=quantified.subject_features;
-              sub.nominal_subject=quantified.nominal_subject;sub.subject_np=quantified.subject_np;
-              sub.implicit_subject=quantified.implicit_subject;sub.shared_subject=true;sub.controlled_infinitive=true;
-              sub.predicate=v.form->sense;sub.verb_features=v.form->features;
-              embedded.push_back(std::move(sub));
+              auto make_sub=[&](){
+               Clause sub;sub.subject=quantified.subject;sub.subject_features=quantified.subject_features;
+               sub.nominal_subject=quantified.nominal_subject;sub.subject_np=quantified.subject_np;
+               sub.implicit_subject=quantified.implicit_subject;sub.shared_subject=true;sub.controlled_infinitive=true;
+               sub.predicate=v.form->sense;sub.verb_features=v.form->features;return sub;
+              };
+              if(v.end==end){embedded.push_back(make_sub());continue;}
+              // Idiomatic bare-infinitive plus comitative pronoun
+              // (nada que ver con ellos / nada a ver com eles).
+              for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget))
+               if(pr.form->sense=="with")
+                for(auto q:analyze(l,ts,pr.end,end,Pos::Pronoun,budget))
+                 if(q.end==end&&person_pronoun(q.form->sense)){
+                  auto sub=make_sub();sub.comitative=NounPhrase{q.form->sense,"","",q.form->features};embedded.push_back(std::move(sub));
+                 }
              }
             if(embedded.size()==1){
              auto with_inf=quantified;
@@ -3426,6 +3436,10 @@ struct Engine::Impl {
    words.push_back(c.infinitival_clitic&&tl==Language::Spanish?main.surface+clitic:main.surface);
   }else words.push_back(one(tl,vm.target,vm.target_pos,vf).surface);
   words.insert(words.end(),postposed.begin(),postposed.end());
+   if(c.comitative){
+    words.push_back(one(tl,"with",Pos::Preposition,{}).surface);
+    auto np=realize_np(sl,tl,*c.comitative,false);words.insert(words.end(),np.begin(),np.end());
+   }
   if(!c.postverbal_manner.empty()){
    if(!manner(c.postverbal_manner))abstain("postverbal_manner_integrity");
    words.push_back(one(tl,c.postverbal_manner,Pos::Adverb,{}).surface);
