@@ -1241,6 +1241,15 @@ struct Engine::Impl {
   }
   const std::set<std::string> mass={"milk","water","coffee","tea","juice","wine","bread","food","meat","rice","cheese","money","music","help","salt","alcohol","sugar"};
   if(starts.empty())reject("no_determiner_at_np_slot");
+  // Brazilian Portuguese allows an agreeing definite article before
+  // a possessive determiner (os meus pais). The article carries no
+  // separate restrictor here; keep the possessive NP unchanged.
+  if(l==Language::BrazilianPortuguese)
+   for(auto d:analyze(l,ts,i,end,Pos::Determiner,budget))
+    if(d.form->sense=="def")
+     for(auto inner:nominal(l,ts,d.end,end,budget,false,diagnostics,false))
+      if(inner.np.determiner.rfind("poss_",0)==0&&agrees(d.form->features.gender,inner.np.source_features.gender)&&agrees(d.form->features.number,inner.np.source_features.number))
+       out.push_back(inner);
   for(auto& d:starts)for(auto n:analyze(l,ts,d.second.second,end,Pos::Noun,budget)){
    auto f=n.form->features;
    if(!agrees(f.gender,d.second.first.gender)||!agrees(f.number,d.second.first.number)){reject("determiner_noun_agreement");continue;}
