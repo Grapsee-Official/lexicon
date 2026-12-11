@@ -107,6 +107,11 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   the diversity gate), fixed by `closeLibrary()` in `applyScreenName`
   (`6dffaef3`). Dark gallery visually verified: Profile, Translation Studio,
   Selected Text (Destination picker, no dock) and Sidebar all render.
+- Reader-wording run `48712230266` (commit `8b9e168e`): **completed success**
+  — thirty-eighth consecutive full pass. iOS reader selection button now
+  “Explore exact selection” (Android wording, same companion destination).
+  Audits this pass: TS 8/10/11 + RL 6/8 reachable; DevicePassage seeds
+  source/target from route on both platforms.
 - Usage-example run `48651868126` (commit `f2198feb`): **completed success**
   — thirty-seventh consecutive full pass. Word Detail example rows open
   their passage directly: Android no longer buries WORD_SECTION under
