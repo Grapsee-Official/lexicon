@@ -4,7 +4,7 @@ pt_write	es_write	escrever	escribir	vt	vt	book,letter,message,document,story,tex
 pt_buy	es_buy	comprar	comprar	vt	vt	book,key,milk,coffee,bread,water,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,medicine,meat,rice,cheese,shoe,newspaper,magazine	reverse: purchase
 pt_sell	es_sell	vender	vender	vt	vt	book,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,meat,rice,cheese,shoe	reverse: sell goods
 pt_open	es_open	abrir	abrir	vt	vt	door,window,book,box,letter,store	reverse: physical opening
-pt_close	es_close	fechar	cerrar	vt	vt	door,window,book,box,store	reverse: physical closing
+pt_close	es_close	fechar	cerrar	vt	vt	door,window,book,box,store,faucet	reverse: physical closing
 pt_eat	es_eat	comer	comer	vt	vt	bread,food,fruit,apple,meat,rice,cheese,fish	reverse: ingestion
 pt_drink	es_drink	beber	beber	vt	vt	water,milk,coffee,tea,juice,wine,alcohol,glass	reverse: drink liquid or a glass of it
 pt_sleep	es_sleep	dormir	dormir	vi	vi	-	reverse: sleep
@@ -141,7 +141,7 @@ pt_choose	es_choose	escolher	elegir	vt	vt	book,car,house,shirt,phone,flower,chai
 pt_cut	es_cut	cortar	cortar	vt	vt	bread,meat,fruit,apple,cheese,paper,hair	cut material; reverse directional candidate
 pt_break	es_break	quebrar	romper	vt	vt	door,window,chair,table,box,glass,plate,bottle,key	break object; reverse directional candidate
 pt_touch	es_touch	tocar	tocar	vt	vt	door,window,table,hand,flower,tree	physical contact; reverse directional candidate
-pt_search	es_search	procurar	buscar	vt	vt	book,key,phone,document,bag,letter,shoe,house,car,person,friend,work_noun	seek concrete item/person; reverse directional candidate
+pt_search	es_search	procurar	buscar	vt	vt	book,key,phone,document,bag,letter,shoe,house,car,person,friend,work_noun,pen	seek concrete item/person; reverse directional candidate
 pt_start_obj	es_start_obj	começar	empezar	vt	vt	work_noun,lesson,story,book	begin task; reverse directional candidate
 pt_finish_obj	es_finish_obj	terminar	terminar	vt	vt	work_noun,lesson,story,book,document	complete task; reverse directional candidate
 pt_speak	es_speak	falar	hablar	vi	vi	-	speech intransitive; reverse directional candidate
@@ -370,6 +370,8 @@ pt_fish	es_fish	peixe	pescado	noun	noun	-	reverse authored common noun; shared s
 pt_sugar	es_sugar	açúcar	azúcar	noun	noun	-	reverse authored common noun; shared synset for the sugar substance
 pt_topic	es_topic	tema	tema	noun	noun	-	reverse authored common noun; shared synset for the topic subject matter
 pt_coat	es_coat	casaco	abrigo	noun	noun	-	reverse authored common noun; shared synset for the coat garment
+pt_pen	es_pen	caneta	bolígrafo	noun	noun	-	reverse authored common noun; shared synset for the ballpoint pen
+pt_faucet	es_faucet	torneira	canilla	noun	noun	-	reverse authored common noun; shared synset for the faucet tap
 pt_wear	es_wear	vestir	llevar	vt	vt	coat	reverse wear a garment
 pt_pass	es_pass	passar	pasar	vi	vi	-	reverse authored intransitive pass/elapse sense
 pt_german	es_german	alemão	alemán	noun	noun	-	reverse authored language noun; shared synset for the German language

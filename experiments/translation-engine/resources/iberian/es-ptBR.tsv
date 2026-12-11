@@ -4,7 +4,7 @@ es_write	pt_write	escribir	escrever	vt	vt	book,letter,message,document,story,tex
 es_buy	pt_buy	comprar	comprar	vt	vt	book,key,milk,coffee,bread,water,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,medicine,meat,rice,cheese,shoe,newspaper,magazine	purchase
 es_sell	pt_sell	vender	vender	vt	vt	book,car,house,food,fruit,apple,shirt,phone,flower,table,chair,computer,meat,rice,cheese,shoe	sell goods
 es_open	pt_open	abrir	abrir	vt	vt	door,window,book,box,letter,store	physical opening
-es_close	pt_close	cerrar	fechar	vt	vt	door,window,book,box,store	physical closing
+es_close	pt_close	cerrar	fechar	vt	vt	door,window,book,box,store,faucet	physical closing
 es_eat	pt_eat	comer	comer	vt	vt	bread,food,fruit,apple,meat,rice,cheese,fish	ingestion
 es_drink	pt_drink	beber	beber	vt	vt	water,milk,coffee,tea,juice,wine,alcohol,glass	drink liquid or a glass of it
 es_sleep	pt_sleep	dormir	dormir	vi	vi	-	sleep
@@ -141,7 +141,7 @@ es_choose	pt_choose	elegir	escolher	vt	vt	book,car,house,shirt,phone,flower,chai
 es_cut	pt_cut	cortar	cortar	vt	vt	bread,meat,fruit,apple,cheese,paper,hair	cut material
 es_break	pt_break	romper	quebrar	vt	vt	door,window,chair,table,box,glass,plate,bottle,key	break object
 es_touch	pt_touch	tocar	tocar	vt	vt	door,window,table,hand,flower,tree	physical contact
-es_search	pt_search	buscar	procurar	vt	vt	book,key,phone,document,bag,letter,shoe,house,car,person,friend,work_noun	seek concrete item/person
+es_search	pt_search	buscar	procurar	vt	vt	book,key,phone,document,bag,letter,shoe,house,car,person,friend,work_noun,pen	seek concrete item/person
 es_start_obj	pt_start_obj	empezar	começar	vt	vt	work_noun,lesson,story,book	begin task
 es_finish_obj	pt_finish_obj	terminar	terminar	vt	vt	work_noun,lesson,story,book,document	complete task
 es_speak	pt_speak	hablar	falar	vi	vi	-	speech intransitive
@@ -370,6 +370,8 @@ es_fish	pt_fish	pescado	peixe	noun	noun	-	authored common noun; shared synset fo
 es_sugar	pt_sugar	azúcar	açúcar	noun	noun	-	authored common noun; shared synset for the sugar substance
 es_topic	pt_topic	tema	tema	noun	noun	-	authored common noun; shared synset for the topic subject matter
 es_coat	pt_coat	abrigo	casaco	noun	noun	-	authored common noun; shared synset for the coat garment
+es_pen	pt_pen	bolígrafo	caneta	noun	noun	-	authored common noun; shared synset for the ballpoint pen
+es_faucet	pt_faucet	canilla	torneira	noun	noun	-	authored common noun; shared synset for the faucet tap
 es_wear	pt_wear	llevar	vestir	vt	vt	coat	wear a garment
 es_pass	pt_pass	pasar	passar	vi	vi	-	authored intransitive pass/elapse sense
 es_german	pt_german	alemán	alemão	noun	noun	-	authored language noun; shared synset for the German language
