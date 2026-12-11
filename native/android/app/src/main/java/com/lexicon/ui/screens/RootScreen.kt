@@ -1189,9 +1189,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     ChildParagraph("Explore the languages of the world, one volume at a time. The atlas includes planned languages as well as resources present on this device.",ink)
                     ChildParagraph(if (state.catalogLoading) "Checking bundled dictionary…" else installed.size.toString() + " catalog languages · " + names.size + " atlas entries",ink)
                 }
-                item { row("Language pair manager", "Choose preferred directions", true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 1)) } }
-                item { row("Offline library", "Inspect bundled dictionary resources", true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 2)) } }
-                item { row("Phrases and idioms", "Browse recorded English expressions", true) { vm.openChild(ChildPage(ChildKind.IDIOM)) } }
+                item { row("Language Pair Manager", "Choose preferred directions", true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 1)) } }
+                item { row("Offline Library & Downloads", "Inspect bundled dictionary resources", true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 2)) } }
+                item { row("Phrases & Idioms", "Browse recorded English expressions", true) { vm.openChild(ChildPage(ChildKind.IDIOM)) } }
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(languageQuery,{ languageQuery = it.take(100) },label = { Text("Find a language") },singleLine = true,modifier = Modifier.fillMaxWidth())
@@ -1255,7 +1255,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     }
                     item { ChildParagraph("Pronunciation depends on an installed device voice. Dictionary availability does not guarantee a speech voice or sentence translation.",ink) }
                     item { row("Return to language profile",null,true) { vm.openChild(ChildPage(ChildKind.LANGUAGE,page.key,0)) } }
-                    item { row("Offline library and integrity checks",null,true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 2)) } }
+                    item { row("Offline Library and integrity checks",null,true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 2)) } }
                 } else if (catalogLanguage != null) {
                     item { row("Offline pack details", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key, -1)) } }
                     item {
