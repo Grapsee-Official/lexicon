@@ -2252,7 +2252,7 @@ private val helpDestinationLabels=listOf(
     "Backup & Restore","Accessibility & Reading Controls","Notifications & Reminders"
 )
 private val helpEntries=listOf(
-    HelpEntry("Translation","How do I translate a sentence?","Choose Translation Studio, then the passage translator. Dictionary results are recorded equivalents, not generated sentences. The system translator requires a supported installed language pair.",ChildKind.TRANSLATION_STUDIO,9),
+    HelpEntry("Translation","How do I translate a sentence?","Choose Translation Studio, then Passage Translation. Dictionary results are recorded equivalents, not generated sentences. The system translator requires a supported installed language pair.",ChildKind.TRANSLATION_STUDIO,9),
     HelpEntry("Communication","Can I keep a conversation?","Open the correspondence archive from the conversation translator and keep a named snapshot. Review speech transcription and translation before sending or saving.",ChildKind.CONVERSATION,0),
     HelpEntry("Camera and documents","Which documents can I read?","Use the acquisition shelf for plain text, Markdown, supported PDF, unprotected EPUB and DOCX. Extracted text does not retain original page layout. Check OCR and reading order before keeping a volume.",ChildKind.READING_LIBRARY,1),
     HelpEntry("Text selection","Can Lexicon replace selected text in another app?","Android replacement is available only when the original app supplies an editable text-selection handoff. On iOS, copy, share or import the text and paste a reviewed result yourself.",ChildKind.ONBOARDING,4),
