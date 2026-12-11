@@ -443,7 +443,7 @@ struct ReadingLibraryForm: View {
             if !selected.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
                 Text("In the margin").font(.lexiconDisplay(20)).foregroundStyle(p.accent)
                 Text(String(selected.prefix(120)) + (selected.count > 120 ? "…" : "")).font(.lexiconLong(15))
-                Button("Look up selected words") { vm.openChild(ChildPage(kind:.translationStudio,key:selected,index:5,sourceCode:book.language)) }.buttonStyle(.bordered)
+                Button("Explore exact selection") { vm.openChild(ChildPage(kind:.translationStudio,key:selected,index:5,sourceCode:book.language)) }.buttonStyle(.bordered)
                 Button("Explore selected passage") { vm.openChild(ChildPage(kind:.readingLibrary,key:selected,index:4,sourceCode:book.language)) }.buttonStyle(.bordered)
                 Button("Highlight selected passage") {
                     guard let index = books.firstIndex(where:{ $0.id == book.id }) else { return }
