@@ -154,6 +154,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
 - Reading-typography run `48727459476` (commit `2b8e6a90`):
   **completed success** — forty-second consecutive full pass.
   Settings “Reading typography” button now reads “Reading Preferences”.
+- Reading-prose run `48769269629` (commit `c957e362`): C++ ✅, Android ✅,
+  iOS compile ✅; iOS capture ❌ `light/home` bookplate geometry after
+  3 sync attempts (first-screen timing; gate unchanged). Harness
+  hardened to 4 attempts in `8865fcc2`; verification dispatched.
 - Help-CTA run `48764954389` (commit `e3f2c6ec`): **completed success**
   — fifty-first consecutive full pass. Help article CTA now names its
   destination (“Open Passage Translation”, …) instead of
