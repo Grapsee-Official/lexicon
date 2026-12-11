@@ -39,7 +39,7 @@ pt_learn	es_learn	aprender	aprender	vt	vt	word,language,lesson	reverse: learn
 pt_teach	es_teach	ensinar	enseñar	vt	vt	language,lesson	reverse: teach subject matter
 pt_pay	es_pay	pagar	pagar	vt	vt	bill	reverse: pay bill
 pt_use	es_use	usar	usar	vt	vt	phone,computer,key,word,language,chair,table,salt	reverse: use object
-pt_have	es_have	ter	tener	vt	vt	book,key,car,house,phone,computer,bag,box,dog,cat,child,friend,money,question,contract,autonomy,duration,importance,brother,problem,train	reverse: possession; added exact lemma pairs supported by both UD language corpora
+pt_have	es_have	ter	tener	vt	vt	book,key,car,house,phone,computer,bag,box,dog,cat,child,friend,money,question,contract,autonomy,duration,importance,brother,problem,train,bathroom	reverse: possession; added exact lemma pairs supported by both UD language corpora
 pt_be_identity	es_be_identity	ser	ser	vc	vc	-	reverse: copular property; no existential sense
 pt_be_state	es_be_state	estar	estar	vc	vc	-	reverse: copular state; no existential sense
 pt_start	es_start	começar	empezar	vi	vi	-	reverse: begin intransitive
