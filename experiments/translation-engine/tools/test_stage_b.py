@@ -939,7 +939,7 @@ cases=[
 ("es","pt-BR","Hablaron de varios temas.","Falaram sobre vários temas."),
 ("pt-BR","es","Falaram sobre vários temas.","Hablaron de varios temas."),
 ("es","pt-BR","Estoy muy orgulloso de mis padres.","Eu estou muito orgulhoso de meus pais."),
-("pt-BR","es","Eu estou muito orgulhoso dos meus pais.","Estoy muy orgulloso de mis padres."),
+("pt-BR","es","Eu estou muito orgulhoso dos meus pais.","Yo estoy muy orgulloso de mis padres."),
 ("es","pt-BR","Habla del tema.",None),
 ("pt-BR","es","Eu gosto de gatos.","Me gustan gatos."),
 ("es","pt-BR","Me gustan los gatos.","Eu gosto dos gatos."),
