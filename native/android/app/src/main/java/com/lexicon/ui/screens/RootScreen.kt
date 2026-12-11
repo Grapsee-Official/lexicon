@@ -1028,9 +1028,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                         row("Continue practice", list.percentComplete.toString() + "% complete", true) { vm.openChild(ChildPage(ChildKind.PRACTICE, list.id)) }
                     }
                     item { row("Review all words", null, true) { vm.openChild(ChildPage(ChildKind.PRACTICE, list.id, 1)) } }
-                    item { row("Learning goals", null, true) { vm.openChild(ChildPage(ChildKind.STUDY_LIST, index = 1)) } }
-                    item { row("Learning progress", null, true) { vm.openChild(ChildPage(ChildKind.STUDY_LIST, index = 2)) } }
-                    item { row("Personal study plan", null, true) { vm.openChild(ChildPage(ChildKind.STUDY_LIST, index = 3)) } }
+                    item { row("Learning Goals", null, true) { vm.openChild(ChildPage(ChildKind.STUDY_LIST, index = 1)) } }
+                    item { row("Learning Progress", null, true) { vm.openChild(ChildPage(ChildKind.STUDY_LIST, index = 2)) } }
+                    item { row("Personal Study Plan", null, true) { vm.openChild(ChildPage(ChildKind.STUDY_LIST, index = 3)) } }
                     item { StudyVolumeDetails(vm,list,ink,accent,card,rule) }
                     item { row("Edit study list", null, true) { vm.openChild(ChildPage(ChildKind.EDIT_STUDY_LIST, list.id)) } }
                     if (list.completedWords > 0) item { row("Reset progress", "Start this list again", false) { confirm = "reset" } }

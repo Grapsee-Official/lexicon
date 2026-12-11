@@ -1100,9 +1100,9 @@ private struct ChildReadingScreen: View {
                 link("Continue practice", "\(list.percentComplete)% complete") { vm.openChild(ChildPage(kind: .practice, key: list.id)) }
             }
             link("Review all words") { vm.openChild(ChildPage(kind: .practice, key: list.id, index: 1)) }
-            link("Learning goals") { vm.openChild(ChildPage(kind: .studyList, index: 1)) }
-            link("Learning progress") { vm.openChild(ChildPage(kind: .studyList, index: 2)) }
-            link("Personal study plan") { vm.openChild(ChildPage(kind: .studyList, index: 3)) }
+            link("Learning Goals") { vm.openChild(ChildPage(kind: .studyList, index: 1)) }
+            link("Learning Progress") { vm.openChild(ChildPage(kind: .studyList, index: 2)) }
+            link("Personal Study Plan") { vm.openChild(ChildPage(kind: .studyList, index: 3)) }
             StudyVolumeDetails(list:list)
             link("Edit study list") { vm.openChild(ChildPage(kind: .editStudyList, key: list.id)) }
             if list.completedWords > 0 { link("Reset progress", "Start this list again", trailing: false) { confirmation = "reset" } }
