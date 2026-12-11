@@ -985,6 +985,8 @@ cases=[
 ("es","pt-BR","Hay que aprender inglés.",None),
 ("pt-BR","es","Saia do carro!","¡Salga del coche!"),
 ("es","pt-BR","¡Sal del coche!",None),
+("es","pt-BR","¿Tiene esto en una talla más grande?","Tem isto em um tamanho maior?"),
+("pt-BR","es","Tem em tamanho maior?","¿Tiene en una talla más grande?"),
 ("pt-BR","es","Como está?",None),
 ("es","pt-BR","¿Cómo está?",None),
 ("es","pt-BR","Habla del tema.",None),

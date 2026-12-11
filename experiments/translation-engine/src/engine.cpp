@@ -2192,7 +2192,7 @@ struct Engine::Impl {
        !c.recipient&&!c.passive&&!c.experiencer_construction&&(!c.shared_subject||concept(c.predicate)=="wait_obj"||c.controlled_infinitive)&&(c.modality.empty()||c.modality=="progressive")&&
        !c.temporal_interval&&
        (c.existential||(pos==Pos::VerbIntransitive&&concept(c.predicate)=="swim")||(pos==Pos::VerbTransitive&&location_events.count(concept(c.predicate))&&
-        (!c.has_object&&concept(c.predicate)=="wait_obj"||c.has_object&&
+        (!c.has_object&&(concept(c.predicate)=="wait_obj"||concept(c.predicate)=="have")||c.has_object&&
         !c.object.possessor&&!c.object.coordinate&&!path_place_allowed(c.object.noun))))){
      for(auto pr:analyze(l,ts,stop,end,Pos::Preposition,budget)){
       auto k=pr.form->sense;
@@ -2200,6 +2200,23 @@ struct Engine::Impl {
       for(auto np:path_nominal(l,ts,pr.end,end,budget,k,diagnostics)){
        if(np.end!=end||np.np.coordinate||np.np.possessor)continue;
        auto loc=c;loc.has_location=true;loc.location=np.np;store(std::move(loc));
+      }
+      // Size variants under have (en una talla más grande /
+      // em tamanho maior) are locative nominals, not places.
+      if(concept(c.predicate)=="have"){
+       for(auto np:nominal(l,ts,pr.end,end,budget,true,diagnostics,false))
+        if(np.end==end&&concept(np.np.noun)=="size"&&!np.np.possessor&&!np.np.coordinate){
+         auto loc=c;loc.has_location=true;loc.location=np.np;store(std::move(loc));
+        }
+       for(auto n:analyze(l,ts,pr.end,end,Pos::Noun,budget))
+        if(concept(n.form->sense)=="size"&&mapping(l,n.form->sense)){
+         NounPhrase base{n.form->sense,"","",n.form->features};
+         if(n.end==end){auto loc=c;loc.has_location=true;loc.location=base;store(std::move(loc));}
+         for(auto a:analyze(l,ts,n.end,end,Pos::Adjective,budget))
+          if(a.end==end&&mapping(l,a.form->sense)&&agrees(a.form->features.gender,n.form->features.gender)&&agrees(a.form->features.number,n.form->features.number)){
+           auto with_adj=base;with_adj.adjective=a.form->sense;auto loc=c;loc.has_location=true;loc.location=with_adj;store(std::move(loc));
+          }
+        }
       }
      }
     }

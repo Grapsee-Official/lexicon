@@ -359,6 +359,8 @@ pt_spanish	es_spanish	espanhol	español	noun	noun	-	reverse authored language-na
 pt_human	es_human	humano	humano	noun	noun	-	reverse authored common noun; shared synset for human being
 pt_chinese	es_chinese	chinês	chino	adj	adj	-	reverse authored adjective; shared synset for Chinese
 pt_needed	es_needed	preciso	preciso	adj	adj	-	reverse authored adjective; shared synset for necessary
+pt_size	es_size	tamanho	talla	noun	noun	-	reverse authored common noun; shared synset for size
+pt_bigger	es_bigger	maior	grande	adj	adj	-	reverse authored comparative adjective; shared synset for larger
 pt_ugly	es_ugly	feio	feo	adj	adj	-	reverse authored copular adjective identity
 pt_pregnant	es_pregnant	grávido	embarazado	adj	adj	-	reverse authored copular adjective state
 pt_italian	es_italian	italiano	italiano	adj	adj	-	reverse authored copular adjective identity
