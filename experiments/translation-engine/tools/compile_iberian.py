@@ -1467,6 +1467,12 @@ def main():
     # Multiple source readings survive as separate forms. Multiple target
     # surfaces will abstain rather than select a statistical preference.
     for surface in sorted(surfaces):add(l,i,pos,p,n,"-",t,surface,"PortiLexicon-UD_finite" if l=="pt-BR" else "authored_regular_finite_paradigm" if l=="es" and (lem,p,n,t) in derived_cells else "UniMorph_historical" if l=="es" and (lem,p,n,t) in historical_cells else "UniMorph")
+   # Certified irregular tú imperatives with distinct surfaces
+   # (sal, haz, di...): runtime forms with imperative tense,
+   # limited to the closed irregular lemma set and lexical verbs.
+   if l=="es" and pos in ("vi","vt","vp"):
+    for surface in {"decir":{"di"},"hacer":{"haz"},"ir":{"ve"},"poner":{"pon"},"salir":{"sal"},"tener":{"ten"},"venir":{"ven"},"ver":{"ve"},"saber":{"sé"}}.get(lemma.casefold(),set()):
+     add(l,i,pos,"2","sg","-","imperative",surface,"authored_irregular_imperative")
   elif pos=="noun":
    r=nominals[concept];base,g,plural=r[1:4] if l=="es" else r[4:7]
    if g=="mf":assert r[2]==r[5]=="mf","unpaired common-gender paradigm"

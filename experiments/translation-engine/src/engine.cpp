@@ -133,7 +133,7 @@ Features features(const std::vector<std::string>& r){
  return {enum_field<Person>(r[3],{{"-",Person::None},{"1",Person::First},{"2",Person::Second},{"3",Person::Third}}),
  enum_field<Number>(r[4],{{"-",Number::None},{"sg",Number::Singular},{"pl",Number::Plural}}),
  enum_field<Gender>(r[5],{{"-",Gender::None},{"m",Gender::Masculine},{"f",Gender::Feminine}}),
- enum_field<Tense>(r[6],{{"-",Tense::None},{"present",Tense::Present},{"past",Tense::Past},{"future",Tense::Future},{"imperfect",Tense::Imperfect},{"infinitive",Tense::Infinitive},{"gerund",Tense::Gerund},{"conditional",Tense::Conditional},{"subj_present",Tense::SubjunctivePresent},{"participle",Tense::Participle},{"passive_participle",Tense::PassiveParticiple},{"subj_future",Tense::SubjunctiveFuture}})};
+ enum_field<Tense>(r[6],{{"-",Tense::None},{"present",Tense::Present},{"past",Tense::Past},{"future",Tense::Future},{"imperfect",Tense::Imperfect},{"infinitive",Tense::Infinitive},{"gerund",Tense::Gerund},{"conditional",Tense::Conditional},{"subj_present",Tense::SubjunctivePresent},{"participle",Tense::Participle},{"passive_participle",Tense::PassiveParticiple},{"subj_future",Tense::SubjunctiveFuture},{"imperative",Tense::Imperative}})};
 }
 Pos parse_pos(const std::string& s){return enum_field<Pos>(s,{{"pron",Pos::Pronoun},{"det",Pos::Determiner},{"noun",Pos::Noun},{"vt",Pos::VerbTransitive},{"vi",Pos::VerbIntransitive},{"adj",Pos::Adjective},{"neg",Pos::Negation},{"vc",Pos::VerbCopular},{"vp",Pos::VerbPrepositional},{"adv",Pos::Adverb},{"clitic",Pos::Clitic},{"prep",Pos::Preposition},{"conj",Pos::Conjunction},{"aux",Pos::Auxiliary},{"wh",Pos::Interrogative},{"vcl",Pos::VerbComplement},{"place",Pos::ProperPlace},{"person_name",Pos::ProperPerson}});}
 bool is_verb(Pos p){return p==Pos::VerbTransitive||p==Pos::VerbIntransitive||p==Pos::VerbCopular||p==Pos::VerbPrepositional||p==Pos::VerbComplement;}
@@ -1500,7 +1500,7 @@ struct Engine::Impl {
   return (clitic=="me"||clitic=="us")&&c.subject_features.person!=Person::First;
  }
  bool path_place_allowed(const std::string& sense) const{
-  static const std::set<std::string> places={"house","room","city","school","hospital","country","park","university","restaurant","hotel","library","garden","store","kitchen","bathroom","station","airport","beach","museum","office","market","bank","church","village","island","farm","factory","theater","cinema","river","car"};
+  static const std::set<std::string> places={"house","room","city","school","hospital","country","park","university","restaurant","hotel","library","garden","store","kitchen","bathroom","station","airport","beach","museum","office","market","bank","church","village","island","farm","factory","theater","cinema","river","car","bed"};
   return places.count(concept(sense));
  }
  std::vector<NPMatch> geographical_nominal(Language l,const std::vector<Token>& ts,std::size_t i,
@@ -2599,9 +2599,10 @@ struct Engine::Impl {
        bool imperative=!controlled_infinitive&&!complement_head&&!inherited&&!object_gap&&
         required_mood==Tense::None&&!question&&subject.c.implicit_subject&&
         subject.c.temporal.empty()&&st.temporal.empty()&&v.modality.empty()&&
-        vf.tense==Tense::SubjunctivePresent&&
+        ((vf.tense==Tense::SubjunctivePresent&&
         (n.first?(sf.person==Person::Second||sf.person==Person::Third)
-                :(sf.person==Person::Third||(sf.person==Person::First&&sf.number==Number::Plural)));
+                :(sf.person==Person::Third||(sf.person==Person::First&&sf.number==Number::Plural))))||
+        (vf.tense==Tense::Imperative&&!n.first&&sf.person==Person::Second&&sf.number==Number::Singular));
        if(subject.c.implicit_subject&&!imperative&&sf.person==Person::Second&&
           ((l==Language::BrazilianPortuguese&&subject.c.subject=="you")||
            (l==Language::Spanish&&subject.c.subject=="you_pl"))){
@@ -3416,8 +3417,8 @@ struct Engine::Impl {
  }
  std::vector<std::string> generate_research(Language sl,Language tl,const Clause& c,Pos p) const{
   std::vector<std::string> words;Features sf=c.subject_features;
-   if(c.imperative&&(!c.implicit_subject||c.question||!c.modality.empty()||c.verb_features.tense!=Tense::SubjunctivePresent||
-     (!c.negative&&c.subject_features.person==Person::Second)||
+   if(c.imperative&&(!c.implicit_subject||c.question||!c.modality.empty()||(c.verb_features.tense!=Tense::SubjunctivePresent&&c.verb_features.tense!=Tense::Imperative)||
+     (!c.negative&&c.subject_features.person==Person::Second&&c.verb_features.tense==Tense::SubjunctivePresent)||
      (!c.negative&&c.subject_features.person==Person::First&&c.subject_features.number==Number::Singular)))abstain("imperative_generation_integrity");
   if(c.existential){
    if(c.object_infinitive){
@@ -3546,6 +3547,9 @@ struct Engine::Impl {
   if(!clitic.empty())clitic=one(tl,clitic,Pos::Clitic,{}).surface;
   if(!clitic.empty()&&!c.infinitival_clitic)words.push_back(clitic);
   auto& vm=require_mapping(sl,c.predicate,p);Features vf=c.verb_features;vf.person=sf.person;vf.number=sf.number;
+   // Spanish tú imperatives realize in Portuguese as você
+   // subjunctive imperatives (sal -> saia).
+   if(c.imperative&&c.verb_features.tense==Tense::Imperative&&tl==Language::BrazilianPortuguese){vf.tense=Tense::SubjunctivePresent;vf.person=Person::Third;}
   if(c.future_temporal_subordinate)vf.tense=future_temporal_mood(tl);
   if(c.controlled_infinitive&&c.modality=="progressive"){
     if(!c.shared_subject||c.passive||!c.clitic.empty())abstain("controlled_infinitive_integrity");

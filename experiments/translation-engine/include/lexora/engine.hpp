@@ -12,7 +12,7 @@ enum class Language { Spanish, BrazilianPortuguese };
 enum class Pos { Pronoun, Determiner, Noun, VerbTransitive, VerbIntransitive, Adjective, Negation, VerbCopular, VerbPrepositional, Adverb, Clitic, Preposition, Conjunction, Auxiliary, Interrogative, VerbComplement, ProperPlace, ProperPerson };
 enum class Number { None, Singular, Plural };
 enum class Gender { None, Masculine, Feminine };
-enum class Tense { None, Present, Past, Future, Imperfect, Infinitive, Gerund, Conditional, SubjunctivePresent, Participle, PassiveParticiple, SubjunctiveFuture };
+enum class Tense { None, Present, Past, Future, Imperfect, Infinitive, Gerund, Conditional, SubjunctivePresent, Participle, PassiveParticiple, SubjunctiveFuture, Imperative };
 enum class Person { None, First, Second, Third };
 struct Features {
     Person person=Person::None; Number number=Number::None;
