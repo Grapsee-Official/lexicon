@@ -961,6 +961,8 @@ cases=[
 ("pt-BR","es","Não tenho nada a ver com eles.","Yo no tengo nada que ver con ellos."),
 ("es","pt-BR","¿Cuándo empezaste a estudiar francés?","Quando você começou a estudar francês?"),
 ("pt-BR","es","Quando você começou a estudar francês?","¿Cuándo empezaste a estudiar francés?"),
+("es","pt-BR","Nunca conoceré a alguien como ella.","Eu nunca conhecerei alguém como ela."),
+("pt-BR","es","Eu nunca conhecerei alguém como ela.","Yo nunca conoceré a alguien como ella."),
 ("es","pt-BR","Habla del tema.",None),
 ("pt-BR","es","Eu gosto de gatos.","Me gustan gatos."),
 ("es","pt-BR","Me gustan los gatos.","Eu gosto dos gatos."),
