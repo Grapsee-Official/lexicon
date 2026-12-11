@@ -2029,7 +2029,7 @@ struct Engine::Impl {
      }
     }
     if(x.has_object&&deictic_pronoun(x.object.noun)){
-     static const std::set<std::string> predicates={"see","hear","find","read","write","learn","know_answer","do","repeat","know_person","speak","speak_topic","trust_in"};
+     static const std::set<std::string> predicates={"see","hear","find","read","write","learn","know_answer","do","repeat","know_person","speak","speak_topic","trust_in","have"};
      // UD-attested transitive pair senses carry their own bilingual
      // object evidence; an explicit deictic pronoun object is not an
      // inferred argument, so the same admission applies to them.
@@ -3125,7 +3125,7 @@ struct Engine::Impl {
          auto coordinated=coordinated_nominal(l,ts,std::get<2>(obj),end,budget,diagnostics);
          candidates.insert(candidates.end(),coordinated.begin(),coordinated.end());
         }
-        if((controlled_infinitive&&inherited&&(concept(inherited->predicate)=="want"||concept(inherited->predicate)=="hate"||concept(inherited->predicate)=="love")||c.modality=="desire")&&p==Pos::VerbTransitive&&candidates.empty()){
+        if(((controlled_infinitive&&inherited&&(concept(inherited->predicate)=="want"||concept(inherited->predicate)=="hate"||concept(inherited->predicate)=="love")||c.modality=="desire")||concept(c.predicate)=="have")&&p==Pos::VerbTransitive&&candidates.empty()){
          Clause bare=c;bare.has_object=false;add(bare,p,v.end);
         }
         if(candidates.empty())reject("missing_object_phrase");
