@@ -1304,16 +1304,16 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
                 ChildParagraph("Keep a private copy of your work outside this device. Backups are local files you choose to create; no account or cloud service is connected.", ink)
                 Text("Your notebook", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
                 ChildParagraph("Export or restore notes, their bookmarks and linked dictionary entries.", ink)
-                Button(onClick = { navigate(ChildKind.SETTINGS, 9) }, modifier = Modifier.fillMaxWidth()) { Text("Open notebook backup") }
+                Button(onClick = { navigate(ChildKind.SETTINGS, 9) }, modifier = Modifier.fillMaxWidth()) { Text("Notebook Backup") }
                 Text("Your vocabulary", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
                 ChildParagraph("Keep saved words, favourites, custom study lists and templates in a separate portable record.", ink)
-                Button(onClick = { navigate(ChildKind.SETTINGS, 10) }, modifier = Modifier.fillMaxWidth()) { Text("Open vocabulary backup") }
+                Button(onClick = { navigate(ChildKind.SETTINGS, 10) }, modifier = Modifier.fillMaxWidth()) { Text("Vocabulary Backup") }
                 Text("Your learning journal",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
                 ChildParagraph("Transfer recorded recall ratings and the next review dates without changing existing records.",ink)
-                Button(onClick = { navigate(ChildKind.SETTINGS, 12) },modifier = Modifier.fillMaxWidth()) { Text("Open learning journal backup") }
-                Button(onClick={navigate(ChildKind.SETTINGS,13)},modifier=Modifier.fillMaxWidth()){Text("Open collection backup")}
-                Button(onClick={navigate(ChildKind.SETTINGS,14)},modifier=Modifier.fillMaxWidth()){Text("Open writing backup")}
-                Button(onClick={navigate(ChildKind.SETTINGS,15)},modifier=Modifier.fillMaxWidth()){Text("Open reading volume backup")}
+                Button(onClick = { navigate(ChildKind.SETTINGS, 12) },modifier = Modifier.fillMaxWidth()) { Text("Learning Journal Backup") }
+                Button(onClick={navigate(ChildKind.SETTINGS,13)},modifier=Modifier.fillMaxWidth()){Text("Collection Backup")}
+                Button(onClick={navigate(ChildKind.SETTINGS,14)},modifier=Modifier.fillMaxWidth()){Text("Writing Backup")}
+                Button(onClick={navigate(ChildKind.SETTINGS,15)},modifier=Modifier.fillMaxWidth()){Text("Reading Volume Backup")}
             }
             9 -> PortableNotesBackup(vm, ink)
             10 -> VocabularyBackup(vm, ink)
