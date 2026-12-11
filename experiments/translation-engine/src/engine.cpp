@@ -3000,7 +3000,7 @@ struct Engine::Impl {
             if(pr.form->sense=="de")
              for(auto n2:analyze(l,ts,pr.end,end,Pos::Noun,budget))
               if(n2.end==end&&mass_nouns.count(concept(n2.form->sense))&&mapping(l,n2.form->sense)){
-               auto with_de=quantified;with_de.object_de_noun=NounPhrase{n2.form->sense,"",n2.form->features};add(with_de,p,n2.end);
+               auto with_de=quantified;with_de.object_de_noun=NounPhrase{n2.form->sense,"","",n2.form->features};add(with_de,p,n2.end);
               }
            std::vector<std::size_t> inf_starts;
            for(auto mk:analyze(l,ts,q.end,end,Pos::Conjunction,budget))if(mk.form->sense=="that")inf_starts.push_back(mk.end);
