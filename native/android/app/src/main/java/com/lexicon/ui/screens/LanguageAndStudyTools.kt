@@ -2245,6 +2245,12 @@ private val helpGuideSteps=listOf(
 )
 private val helpGuideRelated=listOf(listOf(6,2),listOf(0,11),listOf(5,0),listOf(0,11),listOf(9,5),listOf(2,13),listOf(7,0),listOf(6,12),listOf(14,9),listOf(12,8),listOf(6,12),listOf(12,10),listOf(9,11),listOf(5,10),listOf(8,13))
 internal fun helpArticleTitle(key:String):String=helpEntries.getOrNull(helpGuideKeys.indexOf(key))?.topic ?: "The librarian's guide"
+private val helpDestinationLabels=listOf(
+    "Passage Translation","Conversation Translator","Import Book & Document","Text Selection",
+    "Writing Studio","Reading Library","Language Explorer","Install a catalogue",
+    "Personal Study Plan","Personal Collections","Profile","Privacy & Data Control",
+    "Backup & Restore","Accessibility & Reading Controls","Notifications & Reminders"
+)
 private val helpEntries=listOf(
     HelpEntry("Translation","How do I translate a sentence?","Choose Translation Studio, then the passage translator. Dictionary results are recorded equivalents, not generated sentences. The system translator requires a supported installed language pair.",ChildKind.TRANSLATION_STUDIO,9),
     HelpEntry("Communication","Can I keep a conversation?","Open the correspondence archive from the conversation translator and keep a named snapshot. Review speech transcription and translation before sending or saving.",ChildKind.CONVERSATION,0),
@@ -2291,7 +2297,7 @@ private fun HelpArticle(vm:LexiconViewModel,key:String,ink:Color){
     ChildParagraph(item.answer,ink)
     Text("How to proceed",color=ink,fontFamily=DisplayFontFamily,fontSize=20.sp)
     helpGuideSteps[n].forEachIndexed{index,step->ChildParagraph((index+1).toString()+". "+step,ink)}
-    OutlinedButton(onClick={vm.openChild(ChildPage(item.kind,index=item.index))},modifier=Modifier.fillMaxWidth()){Text("Open "+item.topic.lowercase()+" tools")}
+    OutlinedButton(onClick={vm.openChild(ChildPage(item.kind,index=item.index))},modifier=Modifier.fillMaxWidth()){Text("Open "+helpDestinationLabels.getOrElse(helpEntries.indexOf(item)){"tools"})}
     Text("Related guides",color=ink,fontFamily=DisplayFontFamily,fontSize=20.sp)
     helpGuideRelated[n].forEach{related->
         TextButton(onClick={vm.openChild(ChildPage(ChildKind.SETTINGS,key=helpGuideKeys[related],index=16))}){Text(helpEntries[related].question)}

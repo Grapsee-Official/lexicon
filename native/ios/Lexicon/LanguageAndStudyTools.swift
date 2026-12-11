@@ -2526,6 +2526,7 @@ func helpArticleTitle(_ key:String)->String{
     guard let n=helpGuideKeys.firstIndex(of:key) else{return "The librarian's guide"}
     return helpEntries[n].topic
 }
+private let helpDestinationLabels=["Passage Translation","Conversation Translator","Import Book & Document","Text Selection","Writing Studio","Reading Library","Language Explorer","Install a catalogue","Personal Study Plan","Personal Collections","Profile","Privacy & Data Control","Backup & Restore","Accessibility & Reading Controls","Notifications & Reminders"]
 private let helpEntries:[HelpEntry]=[
     HelpEntry(topic:"Translation",question:"How do I translate a sentence?",answer:"Choose Translation Studio, then the passage translator. Dictionary results are recorded equivalents, not generated sentences. The system translator requires a supported installed language pair.",kind:.translationStudio,index:9),
     HelpEntry(topic:"Communication",question:"Can I keep a conversation?",answer:"Open the correspondence archive from the conversation translator and keep a named snapshot. Review speech transcription and translation before sending or saving.",kind:.conversation,index:0),
@@ -2577,7 +2578,7 @@ private struct HelpArticle:View {
                 ForEach(helpGuideSteps[n].indices,id:\.self){index in
                     Text(String(index+1)+". "+helpGuideSteps[n][index]).font(.lexiconLong(15))
                 }
-                Button("Open "+item.topic.lowercased()+" tools"){vm.openChild(ChildPage(kind:item.kind,index:item.index))}.buttonStyle(.bordered)
+                Button("Open "+(helpDestinationLabels.indices.contains(n) ? helpDestinationLabels[n] : "tools")){vm.openChild(ChildPage(kind:item.kind,index:item.index))}.buttonStyle(.bordered)
                 Text("Related guides").font(.lexiconDisplay(20))
                 ForEach(helpGuideRelated[n],id:\.self){related in
                     Button(helpEntries[related].question){vm.openChild(ChildPage(kind:.settings,key:helpGuideKeys[related],index:16))}.buttonStyle(.bordered)
