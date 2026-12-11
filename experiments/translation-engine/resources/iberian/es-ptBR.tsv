@@ -302,7 +302,7 @@ es_specialist	pt_specialist	especialista	especialista	noun	noun	-	human role wit
 es_analyst	pt_analyst	analista	analista	noun	noun	-	human role with common gender and shared WordNet evidence
 es_patient	pt_patient	paciente	paciente	noun	noun	-	human role with common gender and shared WordNet evidence
 es_shareholder	pt_shareholder	accionista	acionista	noun	noun	-	human role with common gender and shared WordNet evidence
-es_speak_topic	pt_speak_topic	hablar	falar	vp	vp	book,project,proposal,plan,contract,report,news_item,story,work_noun,music	discuss a topic
+es_speak_topic	pt_speak_topic	hablar	falar	vp	vp	book,project,proposal,plan,contract,report,news_item,story,work_noun,music,topic	discuss a topic
 es_speak_partner	pt_speak_partner	hablar	falar	vp	vp	person,friend,friend_f,doctor,doctor_f,teacher,teacher_f,student,journalist	speak with a person
 es_think_about	pt_think_about	pensar	pensar	vp	vp	plan,project,proposal,work_noun,contract,agreement,book,person,friend,friend_f	think about a topic or person
 es_depend_on	pt_depend_on	depender	depender	vp	vp	contract,project,agreement,plan,work_noun,money,person,friend,friend_f	depend on an explicitly mapped entity
@@ -367,6 +367,7 @@ es_cup	pt_cup	taza	xícara	noun	noun	-	authored common noun; shared synset for t
 es_bowl	pt_bowl	tazón	tigela	noun	noun	-	authored common noun; shared synset for the bowl
 es_fish	pt_fish	pescado	peixe	noun	noun	-	authored common noun; shared synset for the fish
 es_sugar	pt_sugar	azúcar	açúcar	noun	noun	-	authored common noun; shared synset for the sugar substance
+es_topic	pt_topic	tema	tema	noun	noun	-	authored common noun; shared synset for the topic subject matter
 es_german	pt_german	alemán	alemão	noun	noun	-	authored language noun; shared synset for the German language
 es_japanese	pt_japanese	japonés	japonês	noun	noun	-	authored language noun; shared synset for the Japanese language
 es_language_name_de	pt_language_name_de	alemán	alemão	noun	noun	-	CLDR-named language domain sense for German
