@@ -1404,14 +1404,14 @@ struct SettingsTools: View {
                         updatingReminder = false
                     }
                 }.buttonStyle(.bordered).disabled(updatingReminder)
-                Button("Choose practice days") { open(.studyList, 1) }
+                Button("Learning Goals") { open(.studyList, 1) }
                 Button(studyReminder ? "Turn off study reminder" : "Turn on study reminder") {
                     Task { await changeReminder(study: true) }
                 }.buttonStyle(.borderedProminent).disabled(updatingReminder)
                 if studyReminder { Button("Refresh study reminder schedule") {
                     Task { updatingReminder = true; message = await StudyReminderSchedule.refresh() ? "Study reminder schedule refreshed." : "Unable to refresh the reminder."; updatingReminder = false }
                 }.disabled(updatingReminder) }
-                Button("Open personal study plan") { open(.studyList, 3) }
+                Button("Personal Study Plan") { open(.studyList, 3) }
                 Button("Open system notification settings") { openSystemSettings() }
                 if !message.isEmpty { Text(message).font(.lexiconBody(13)) }
             case 7:

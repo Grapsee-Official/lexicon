@@ -1362,7 +1362,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
                         } else message = "Unable to reschedule the reminder. The previous time remains selected."
                     },studyHour,studyMinute,android.text.format.DateFormat.is24HourFormat(context)).show()
                 },modifier = Modifier.fillMaxWidth()) { Text("Choose reminder time") }
-                TextButton(onClick = { navigate(ChildKind.STUDY_LIST, 1) }) { Text("Choose practice days") }
+                TextButton(onClick = { navigate(ChildKind.STUDY_LIST, 1) }) { Text("Learning Goals") }
                 Button(onClick = {
                     message = ""
                     when {
@@ -1376,7 +1376,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
                     }
                 }) { Text(if (studyReminder) "Turn off study reminder" else "Turn on study reminder") }
                 if (studyReminder) TextButton(onClick = { message = if (StudyReminder.reschedule(context)) "Study reminder schedule refreshed." else "Unable to refresh the reminder." }) { Text("Refresh study reminder schedule") }
-                TextButton(onClick = { navigate(ChildKind.STUDY_LIST, 3) }) { Text("Open personal study plan") }
+                TextButton(onClick = { navigate(ChildKind.STUDY_LIST, 3) }) { Text("Personal Study Plan") }
                 TextButton(onClick = {
                     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
