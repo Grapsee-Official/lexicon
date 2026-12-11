@@ -158,6 +158,14 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Studio-shortcut run `48856323537` (commit `67a27b00`):
+  **completed success** — sixty-sixth consecutive full pass. Studio
+  “Letters & manuscripts” row now “Translation History” /
+  “Share to Lexora” (destination titles; siblings already exact).
+- Audit note 2026-12-11: parallel Android+iOS label audits queued
+  the next Stage D candidates (Profile “Appearance & Themes” case;
+  Notifications “Learning Goals”/“Personal Study Plan”; Accessibility
+  “Reading Preferences”; Help & About cluster; study-detail trio).
 - Privacy-buttons run `48852216600` (commit `1369542e`):
   **completed success** — sixty-fifth consecutive full pass. Privacy
   & Data Control buttons now “Activity History” / “Translation
