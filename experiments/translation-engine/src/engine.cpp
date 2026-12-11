@@ -1500,7 +1500,7 @@ struct Engine::Impl {
   return (clitic=="me"||clitic=="us")&&c.subject_features.person!=Person::First;
  }
  bool path_place_allowed(const std::string& sense) const{
-  static const std::set<std::string> places={"house","room","city","school","hospital","country","park","university","restaurant","hotel","library","garden","store","kitchen","bathroom","station","airport","beach","museum","office","market","bank","church","village","island","farm","factory","theater","cinema"};
+  static const std::set<std::string> places={"house","room","city","school","hospital","country","park","university","restaurant","hotel","library","garden","store","kitchen","bathroom","station","airport","beach","museum","office","market","bank","church","village","island","farm","factory","theater","cinema","river"};
   return places.count(concept(sense));
  }
  std::vector<NPMatch> geographical_nominal(Language l,const std::vector<Token>& ts,std::size_t i,
@@ -1956,7 +1956,7 @@ struct Engine::Impl {
         x.recipient||x.temporal_interval||!x.path_role.empty()||!a.controlled_infinitive||
         !a.shared_subject||a.activity_complement||a.purpose_clause||a.negative||
         a.passive||a.existential||a.experiencer_construction||a.recipient||!a.clitic.empty()||
-        !a.modality.empty()&&a.modality!="progressive"||!a.temporal.empty()||a.has_location&&a.modality!="progressive"||a.temporal_interval||
+        !a.modality.empty()&&a.modality!="progressive"||!a.temporal.empty()||a.temporal_interval||
         !a.path_role.empty()||a.relative_clause||a.object_relative_clause||!a.event_adjuncts.empty()){
       reject("activity_control_scope_unresolved");return;
      }
@@ -2187,11 +2187,11 @@ struct Engine::Impl {
     // argument frame. Reuse the same typed place parser and contraction
     // checks as motion/stative predicates. Do not reinterpret an
     // object-internal PP or attach a place to an unlicensed predicate.
-    static const std::set<std::string> location_events={"read","write","buy","eat","drink","study_obj","read_activity","write_activity","eat_activity","cook","prepare","wash","clean","paint","build","repair","have","wait_obj","hate","wait"};
+    static const std::set<std::string> location_events={"read","write","buy","eat","drink","study_obj","read_activity","write_activity","eat_activity","cook","prepare","wash","clean","paint","build","repair","have","wait_obj","hate","wait","swim"};
     if(adjunct_location_support&&path_support&&!location_question&&!object_gap&&!c.has_location&&c.path_role.empty()&&
-       !c.recipient&&!c.passive&&!c.experiencer_construction&&(!c.shared_subject||concept(c.predicate)=="wait_obj")&&(c.modality.empty()||c.modality=="progressive")&&
+       !c.recipient&&!c.passive&&!c.experiencer_construction&&(!c.shared_subject||concept(c.predicate)=="wait_obj"||c.controlled_infinitive)&&(c.modality.empty()||c.modality=="progressive")&&
        !c.temporal_interval&&
-       (c.existential||(pos==Pos::VerbTransitive&&location_events.count(concept(c.predicate))&&
+       (c.existential||(pos==Pos::VerbIntransitive&&concept(c.predicate)=="swim")||(pos==Pos::VerbTransitive&&location_events.count(concept(c.predicate))&&
         (!c.has_object&&concept(c.predicate)=="wait_obj"||c.has_object&&
         !c.object.possessor&&!c.object.coordinate&&!path_place_allowed(c.object.noun))))){
      for(auto pr:analyze(l,ts,stop,end,Pos::Preposition,budget)){
