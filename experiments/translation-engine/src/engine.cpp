@@ -1940,7 +1940,7 @@ struct Engine::Impl {
     }
     if(x.activity_complement){
      const auto& a=x.activity_complement->clause;
-     bool desire_shape=concept(x.predicate)=="hate"||concept(x.predicate)=="love";
+     bool desire_shape=concept(x.predicate)=="hate"||concept(x.predicate)=="love"||concept(x.predicate)=="start"||concept(x.predicate)=="start_obj";
      if(!activity_complement_support||!(x.experiencer_construction&&concept(x.predicate)=="like"&&
         x.subject_features.person==Person::First||desire_shape)||x.nominal_subject||x.has_object||x.has_location||
         x.shared_subject||!x.modality.empty()||!x.clitic.empty()||!x.temporal.empty()||
@@ -2193,6 +2193,19 @@ struct Engine::Impl {
       auto timed=c;timed.temporal_relation=m.relation;timed.temporal_interval=std::move(m.landmark);
       store(std::move(timed));
      }
+    }
+    // Aspectual start: a plus a shared-subject infinitive
+    // (empezaste a estudiar francés). The embedded clause is the
+    // same controlled-infinitive activity complement used for
+    // desire verbs; generation re-emits the governed a.
+    if((concept(c.predicate)=="start"||concept(c.predicate)=="start_obj")&&!c.has_object&&!c.activity_complement&&c.modality.empty()&&!c.shared_subject&&!c.passive&&!c.experiencer_construction&&!c.temporal_interval){
+     for(auto pr:analyze(l,ts,stop,end,Pos::Preposition,budget))
+      if(pr.form->sense=="to"){
+       auto subs=parse_research(l,ts,pr.end,end,budget,false,diagnostics,false,Tense::None,&c,false,nullptr,false,true);
+       if(subs.size()!=1)continue;
+       auto composed=c;composed.activity_complement=std::make_shared<const RelativeClause>(RelativeClause{subs.begin()->second.first,subs.begin()->second.second,false,false});
+       store(std::move(composed));
+      }
     }
     if(!question&&!complement_head&&c.temporal.empty()&&!c.negative&&!c.temporal_interval&&
        c.modality.empty()&&!c.existential&&!c.experiencer_construction&&!c.shared_subject&&
@@ -3480,6 +3493,7 @@ struct Engine::Impl {
    if(!activity_complement_support||c.has_object||
       !c.activity_complement->clause.controlled_infinitive||!c.activity_complement->clause.shared_subject)
     abstain("infinitive_object_integrity");
+   if(concept(c.predicate)=="start"||concept(c.predicate)=="start_obj")words.push_back(one(tl,"to",Pos::Preposition,{}).surface);
    auto a=generate_research(sl,tl,c.activity_complement->clause,c.activity_complement->predicate_pos);
    words.insert(words.end(),a.begin(),a.end());
   }else if(c.activity_complement){
