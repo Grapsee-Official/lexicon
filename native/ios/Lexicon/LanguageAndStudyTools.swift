@@ -1318,7 +1318,7 @@ struct SettingsTools: View {
                 Button("Reading Preferences") { open(.readingLibrary, 7) }
             case 2:
                 Button("Native language") { open(.onboarding, 1) }
-                Button("Preferred language pair") { open(.languages, 1) }
+                Button("Language Pair Manager") { open(.languages, 1) }
                 Button("Explore languages and writing systems") { open(.languages, 0) }
                 Text("Manage installed keyboards in iOS Settings → General → Keyboard.").font(.lexiconLong(15))
             case 3:
