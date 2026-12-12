@@ -158,6 +158,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Reminders-prose re-verify run `48938954855` (commit `8d1d0621`):
+  **completed success** (all jobs) — full pass restored after the
+  Maven-429 flake below. Guide step + help answer now say
+  “reminder time in Notifications & Reminders”.
 - Reminders-prose run `48937799438` (commit `8d1d0621`): C++ ✅, iOS ✅,
   Android ❌ at dependency resolution — Maven Central HTTP 429 for
   `junit-4.13.2.pom` (known network flake; same signature as run
