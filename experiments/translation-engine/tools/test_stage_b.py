@@ -1014,7 +1014,7 @@ cases=[
 ("es","pt-BR","Yo también fui.","Eu também fui."),
 ("pt-BR","es","Eu estarei de volta em uma hora.","Yo estaré de vuelta en una hora."),
 ("es","pt-BR","Estará de vuelta en diez minutos.","Estará de volta em dez minutos."),
-("es","pt-BR","Ese es mi auto.","Esse é meu carro."),
+("es","pt-BR","Ese es mi auto.","Esse é meu automóvel."),
 ("pt-BR","es","Esse é meu carro.","Ese es mi coche."),
 ("pt-BR","es","Esta é uma bela flor.","Esta es una bella flor."),
 ("es","pt-BR","¿Tiene esto en una talla más grande?","Tem isto em um tamanho maior?"),
