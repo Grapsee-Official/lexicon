@@ -603,8 +603,8 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
                 if (upcoming.isNotEmpty()) ChildParagraph("Next scheduled review: " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT).format(java.util.Date(upcoming.first())),ink)
                 ChildParagraph("A word shared by multiple volumes is counted once in your daily target. Volume counts may overlap. Review intervals are suggestions, not deadlines.",ink)
                 TextButton(onClick = { refreshed++ }) { Text("Refresh today's plan") }
-                OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,index = 1)) }) { Text("Adjust my pace") }
-                OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,index = 2)) }) { Text("Read my learning journal") }
+                OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,index = 1)) }) { Text("Learning Goals") }
+                OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,index = 2)) }) { Text("Learning Progress") }
             }
         }
     }

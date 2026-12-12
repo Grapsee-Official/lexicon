@@ -599,8 +599,8 @@ struct LearningTools: View {
             if let upcoming { Text("Next scheduled review: " + upcoming.formatted(date:.abbreviated,time:.shortened)).font(.lexiconLong(15)) }
             Text("A word shared by multiple volumes is counted once in your daily target. Volume counts may overlap. Review intervals are suggestions, not deadlines.").font(.lexiconLong(14))
             Button("Refresh today's plan") { now = Date() }
-            Button("Adjust my pace") { vm.openChild(ChildPage(kind:.studyList,index:1)) }.buttonStyle(.bordered)
-            Button("Read my learning journal") { vm.openChild(ChildPage(kind:.studyList,index:2)) }.buttonStyle(.bordered)
+            Button("Learning Goals") { vm.openChild(ChildPage(kind:.studyList,index:1)) }.buttonStyle(.bordered)
+            Button("Learning Progress") { vm.openChild(ChildPage(kind:.studyList,index:2)) }.buttonStyle(.bordered)
         }.foregroundStyle(p.foreground).tint(p.primary)
             .onAppear { now = Date() }
     }
