@@ -544,14 +544,14 @@ struct LearningTools: View {
                         var values = Set(days.split(separator:",").map(String.init))
                         if selected { values.insert(day) } else { values.remove(day) }
                         days = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].filter { values.contains($0) }.joined(separator:",")
-                        Task { scheduleStatus = await StudyReminderSchedule.refresh() ? "" : "Study reminders could not be rescheduled. Open reminder settings to retry." }
+                        Task { scheduleStatus = await StudyReminderSchedule.refresh() ? "" : "Study reminders could not be rescheduled. Open Notifications & Reminders to retry." }
                     }))
                 }
                 Text("Chosen days guide your personal study plan; they do not prevent study on other days.").font(.lexiconLong(14))
-                Button("Manage learning reminders") { vm.openChild(ChildPage(kind:.settings,index:6)) }
+                Button("Notifications & Reminders") { vm.openChild(ChildPage(kind:.settings,index:6)) }
                 Text("Optional study reminders follow these selected days. Selecting no days pauses them.").font(.lexiconLong(14))
                 if !scheduleStatus.isEmpty { Text(scheduleStatus).font(.lexiconLong(14)) }
-                Button("Open my study plan") { vm.openChild(ChildPage(kind:.studyList,index:3)) }.buttonStyle(.bordered)
+                Button("Personal Study Plan") { vm.openChild(ChildPage(kind:.studyList,index:3)) }.buttonStyle(.bordered)
             } else if mode == 2 {
                 progressJournal
             } else {

@@ -514,16 +514,16 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
                         androidx.compose.material3.Checkbox(checked = day in days,onCheckedChange = { selected ->
                             days = ArrayList(if (selected) days + day else days.filterNot { it == day })
                             preferences.edit().putStringSet("practiceDays",days.toSet()).apply()
-                            scheduleStatus = if (StudyReminder.reschedule(context)) "" else "Study reminders could not be rescheduled. Open reminder settings to retry."
+                            scheduleStatus = if (StudyReminder.reschedule(context)) "" else "Study reminders could not be rescheduled. Open Notifications & Reminders to retry."
                         })
                         Text(day,color = ink)
                     }
                 }
                 ChildParagraph("Chosen days guide your personal study plan; they do not prevent study on other days.",ink)
-                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.SETTINGS,index = 6)) }) { Text("Manage learning reminders") }
+                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.SETTINGS,index = 6)) }) { Text("Notifications & Reminders") }
                 ChildParagraph("Optional study reminders follow these selected days. Selecting no days pauses them.",ink)
                 if (scheduleStatus.isNotBlank()) ChildParagraph(scheduleStatus,ink)
-                OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,index = 3)) }) { Text("Open my study plan") }
+                OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,index = 3)) }) { Text("Personal Study Plan") }
             }
             2 -> {
                 val journal = remember(context) { RecallJournal(context) }
