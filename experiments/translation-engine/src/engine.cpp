@@ -2029,7 +2029,7 @@ struct Engine::Impl {
      }
     }
     if(x.has_object&&deictic_pronoun(x.object.noun)){
-     static const std::set<std::string> predicates={"see","hear","find","read","write","learn","know_answer","do","repeat","know_person","speak","speak_topic","trust_in","have"};
+     static const std::set<std::string> predicates={"see","hear","find","read","write","learn","know_answer","do","repeat","know_person","speak","speak_topic","trust_in","have","explain"};
      // UD-attested transitive pair senses carry their own bilingual
      // object evidence; an explicit deictic pronoun object is not an
      // inferred argument, so the same admission applies to them.
@@ -2783,7 +2783,19 @@ struct Engine::Impl {
         }
        }
        if(!cl.first.empty()){
-        // Impersonal se with a generic third-person subject and a
+        // Dative me/us with a speech theme (me explica isso):
+         // the clitic is the addressee, the overt theme is the object.
+         if((cl.first=="me"||cl.first=="us")&&concept(c.predicate)=="explain"&&p==Pos::VerbTransitive&&c.subject_features.person!=Person::First&&!c.implicit_subject&&!c.shared_subject){
+          for(auto np:nominal(l,ts,v.end,end,budget,true,diagnostics,true,false,true))
+           if(np.end==end&&allows_object(l,c.predicate,*m,np.np.noun)){
+            Clause x=c;x.has_object=true;x.object=np.np;add(x,p,np.end);
+           }
+          for(auto q:analyze(l,ts,v.end,end,Pos::Pronoun,budget))
+           if(q.end==end&&(deictic_pronoun(q.form->sense)||indefinite_pronoun(q.form->sense))){
+            Clause x=c;x.has_object=true;x.object=NounPhrase{q.form->sense,"","",q.form->features};add(x,p,q.end);
+           }
+         }
+         // Impersonal se with a generic third-person subject and a
          // named-language object (se habla portugués): the clitic
          // is the impersonal marker, not a reflexive argument.
          if(cl.first=="refl_3"&&c.subject=="implicit3"&&concept(c.predicate)=="speak_language"&&p==Pos::VerbTransitive&&c.modality.empty())

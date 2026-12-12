@@ -996,6 +996,7 @@ cases=[
 ("pt-BR","es","Na China se fala português.","En China, se habla portugués."),
 ("es","pt-BR","Estoy a favor de la reforma política.","Eu estou a favor da reforma política."),
 ("pt-BR","es","Eu sou a favor da reforma política.",None),
+("pt-BR","es","Como você me explica isso?","¿Cómo me explicas eso?"),
 ("es","pt-BR","En Brasil se habla portugués.",None),
 ("pt-BR","es","No Brasil se fala português.",None),
 ("pt-BR","es","Eu estarei de volta em uma hora.","Yo estaré de vuelta en una hora."),
