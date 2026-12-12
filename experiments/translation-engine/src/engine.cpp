@@ -2121,7 +2121,7 @@ struct Engine::Impl {
        pos==Pos::Auxiliary&&deictic_place(x.temporal)&&x.has_object;
      if((!existential_place&&!adjunct_frame(x.temporal,x.predicate,pos))||x.has_location||
         !x.path_role.empty()||x.temporal_interval||x.experiencer_construction||
-        x.passive||x.shared_subject||!(x.modality.empty()||x.modality=="ability")||complement_head||
+        x.passive||(x.shared_subject&&!x.controlled_infinitive)||!(x.modality.empty()||x.modality=="ability")||complement_head||
         (x.existential&&!existential_place)||x.recipient){
       reject("adjunct_scope_or_predicate_constraint");return;
      }
