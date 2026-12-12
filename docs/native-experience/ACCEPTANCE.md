@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Volume-backup-button run `48995857212` (commit `1db32366`):
+  **completed success** (all jobs). Book-detail button now
+  “Reading Volume Backup” (destination title).
 - Study-progress-buttons run `48992752260` (commit `edd4c59b`):
   **completed success** (all jobs). Buttons now “Learning Goals” /
   “Learning Progress” (destination titles).
