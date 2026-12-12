@@ -2167,6 +2167,13 @@ struct Engine::Impl {
      if(adv.form->sense=="never"){reject("postverbal_negative_frequency");continue;}
      auto timed=c;timed.temporal=adv.form->sense;store(std::move(timed));
     }
+    // Comma-trailing temporal/additive adjuncts (é outono, agora /
+    // eu fui, também): comma plus one adjunct adverb at clause end.
+    if(c.temporal.empty()&&stop<end&&ts[stop].surface==",")
+     for(auto adv:analyze(l,ts,stop+1,end,Pos::Adverb,budget))
+      if(adv.end==end&&!degree(adv.form->sense)&&(temporal_adjunct(adv.form->sense)||additive_operator(adv.form->sense))){
+       auto timed=c;timed.temporal=adv.form->sense;store(std::move(timed));
+      }
     // Two-adverb trailing chains: a degree adverb modifying a
      // trailing temporal adverb (mas tarde). Only degree_very plus
      // ordinary temporal pairs compose.
