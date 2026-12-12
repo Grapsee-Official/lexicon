@@ -240,7 +240,7 @@ cases=[
 ("es","pt-BR","Ella llega al libro.",None),
 ("pt-BR","es","Ela chega ao livro.",None),
 ("es","pt-BR","Yo salgo a la ciudad.",None),
-("es","pt-BR","Yo voy.",None),
+("es","pt-BR","Yo voy.","Eu vou."),
 ("es","pt-BR","Ella no va a la escuela.","Ela não vai para a escola."),
 ("pt-BR","es","Ela não vai para a escola.","Ella no va a la escuela."),
 ("es","pt-BR","Ella lee el libro, pero yo duermo.","Ela lê o livro, mas eu durmo."),
