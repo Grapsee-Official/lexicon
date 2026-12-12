@@ -292,14 +292,14 @@ fun LexiconSidebar(viewModel: LexiconViewModel) {
         SidebarRow(Icons.Outlined.Info, "Text selection & sharing") { go(ChildPage(ChildKind.ONBOARDING, index = 4)) }
         SidebarGroup("Privacy and personal control", ink, accent)
         SidebarRow(Icons.Outlined.Lock, "Privacy & Data Control") { goSettings(4) }
-        SidebarRow(Icons.Outlined.Info, "Activity history") { go(ChildPage(ChildKind.HISTORY, index = 1)) }
+        SidebarRow(Icons.Outlined.Info, "Activity History") { go(ChildPage(ChildKind.HISTORY, index = 1)) }
         SidebarRow(Icons.Outlined.Lock, "App permissions") { goSettings(4) }
         SidebarGroup("Application preferences", ink, accent)
         SidebarRow(Icons.Outlined.Settings, "Settings") { goSettings(0) }
         SidebarRow(Icons.Outlined.Visibility, "Switch to " + if (isDark) "Daylight" else "Moonlight") { viewModel.toggleTheme() }
         SidebarRow(Icons.Outlined.Visibility, "Appearance & Themes") { goSettings(1) }
-        SidebarRow(Icons.Outlined.Visibility, "Accessibility & reading controls") { goSettings(7) }
-        SidebarRow(Icons.Outlined.Notifications, "Notifications & reminders") { goSettings(6) }
+        SidebarRow(Icons.Outlined.Visibility, "Accessibility & Reading Controls") { goSettings(7) }
+        SidebarRow(Icons.Outlined.Notifications, "Notifications & Reminders") { goSettings(6) }
         SidebarRow(Icons.Outlined.Info, "Help & About") { goSettings(8) }
         SidebarRow(Icons.Outlined.Info, "Welcome & setup") { go(ChildPage(ChildKind.ONBOARDING, index = 0)) }
         Spacer(Modifier.height(10.dp))

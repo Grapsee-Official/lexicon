@@ -209,15 +209,15 @@ struct LexiconSidebar: View {
 
                 groupTitle("Privacy and personal control")
                 row(icon: "lock.shield", label: "Privacy & Data Control") { goSettings(4) }
-                row(icon: "clock.arrow.circlepath", label: "Activity history") { go(ChildPage(kind: .history, index: 1)) }
+                row(icon: "clock.arrow.circlepath", label: "Activity History") { go(ChildPage(kind: .history, index: 1)) }
                 row(icon: "lock", label: "App permissions") { goSettings(4) }
 
                 groupTitle("Application preferences")
                 row(icon: "gearshape", label: "Settings") { goSettings(0) }
                 row(icon: isDark ? "moon" : "sun.max", label: "Switch to " + (isDark ? "Daylight" : "Moonlight")) { theme.toggle() }
                 row(icon: isDark ? "moon" : "sun.max", label: "Appearance & Themes") { goSettings(1) }
-                row(icon: "eye", label: "Accessibility & reading controls") { goSettings(7) }
-                row(icon: "bell", label: "Notifications & reminders") { goSettings(6) }
+                row(icon: "eye", label: "Accessibility & Reading Controls") { goSettings(7) }
+                row(icon: "bell", label: "Notifications & Reminders") { goSettings(6) }
                 row(icon: "questionmark.circle", label: "Help & About") { goSettings(8) }
                 row(icon: "leaf", label: "Welcome & setup") { go(ChildPage(kind: .onboarding, index: 0)) }
 
