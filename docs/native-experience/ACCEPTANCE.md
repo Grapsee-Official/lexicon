@@ -158,6 +158,15 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Quick-templates-case run `48960131235` (commit `bd384e05`):
+  **completed success** (all jobs). Writing desk action now
+  “Quick Templates” (screen title case).
+- Audits note 2026-12-12: fresh parallel Android+iOS audits found
+  a new queue (sidebar header case trio first; then single-line
+  paraphrases incl. “Keep in a Collection”, camera/grammar desk
+  labels, create-collection cluster; behavioral items: study-list
+  double-push, inert iOS accessible WOTD card, bell icon label).
+  Paintings re-probed same day: default 404, Seedream empty balance.
 - Explore-rows run `48957395358` (commit `e70b2f92`):
   **completed success** (all jobs). Explore rows now “Document
   Translation Import” / “Language Pair Manager” / “Phrase & Idiom
