@@ -2036,7 +2036,7 @@ struct Engine::Impl {
      bool deictic_predicate=predicates.count(concept(x.predicate))||concept(x.predicate).rfind("framet_",0)==0;
      if(!demonstrative_composition_support||!(pos==Pos::VerbTransitive||pos==Pos::VerbPrepositional)||!deictic_predicate||
         x.personal_object||x.shared_subject||x.passive||x.experiencer_construction||
-        !(x.modality.empty()||x.modality=="progressive"||x.modality=="ability")||!x.clitic.empty()||x.recipient||x.object.coordinate||
+        !(x.modality.empty()||x.modality=="progressive"||x.modality=="ability")||(!x.clitic.empty()&&x.clitic!="me"&&x.clitic!="us")||x.recipient||x.object.coordinate||
         x.object.possessor||x.object_relative_clause){
       reject("deictic_object_scope_unresolved");return;
      }
