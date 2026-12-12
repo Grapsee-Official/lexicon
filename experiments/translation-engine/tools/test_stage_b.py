@@ -970,7 +970,7 @@ cases=[
 ("pt-BR","es","Falaram de vários temas.","Hablaron de varios temas."),
 ("es","pt-BR","¿Es difícil comer con palillos chinos?","É difícil comer com pauzinhos chineses?"),
 ("pt-BR","es","É difícil comer com pauzinhos chineses?","¿Es difícil comer con palillos chinos?"),
-("pt-BR","es","Como você me explica isso?",None),
+("pt-BR","es","Como você me explica isso?","¿Cómo me explicas eso?"),
 ("pt-BR","es","Como você conheceu os meus pais?","¿Cómo conociste a mis padres?"),
 ("pt-BR","es","Como é o clima?","¿Cómo es el clima?"),
 ("es","pt-BR","¿Cómo está el clima?",None),
