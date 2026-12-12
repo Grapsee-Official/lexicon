@@ -2524,7 +2524,7 @@ private let helpGuideSteps:[[String]]=[
     ["Open the local profile.","Set your preferred languages and personal details.","Export portable backups separately before moving to another device."],
     ["Open Privacy & Data Control.","Choose independently whether to record recent searches or viewed words.","Review deletion actions and keep only the history you want."],
     ["Choose Backup & Restore for the records you want to transfer.","Export the archive to a private location; these archives are not encrypted.","Review the import contents before restoring, and restore linked records in the appropriate order."],
-    ["Choose your reading size, spacing and appearance preferences.","Enable Quiet Artwork for a less decorated reading surface.","Use system accessibility settings for additional display and assistive controls."],
+    ["Choose reading size, spacing and appearance in Reading Preferences.","Enable Quiet Artwork for a less decorated reading surface.","Use system accessibility settings for additional display and assistive controls."],
     ["Choose a daily study goal and practice days.","Set the local reminder time in Notifications & Reminders.","Allow system notification permission; exact delivery depends on the operating system."]
 ]
 private let helpGuideRelated=[[6,2],[0,11],[5,0],[0,11],[9,5],[2,13],[7,0],[6,12],[14,9],[12,8],[6,12],[12,10],[9,11],[5,10],[8,13]]

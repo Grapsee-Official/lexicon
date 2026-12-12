@@ -2246,7 +2246,7 @@ private val helpGuideSteps=listOf(
     listOf("Open the local profile.","Set your preferred languages and personal details.","Export portable backups separately before moving to another device."),
     listOf("Open Privacy & Data Control.","Choose independently whether to record recent searches or viewed words.","Review deletion actions and keep only the history you want."),
     listOf("Choose Backup & Restore for the records you want to transfer.","Export the archive to a private location; these archives are not encrypted.","Review the import contents before restoring, and restore linked records in the appropriate order."),
-    listOf("Choose your reading size, spacing and appearance preferences.","Enable Quiet Artwork for a less decorated reading surface.","Use system accessibility settings for additional display and assistive controls."),
+    listOf("Choose reading size, spacing and appearance in Reading Preferences.","Enable Quiet Artwork for a less decorated reading surface.","Use system accessibility settings for additional display and assistive controls."),
     listOf("Choose a daily study goal and practice days.","Set the local reminder time in Notifications & Reminders.","Allow system notification permission; exact delivery depends on the operating system.")
 )
 private val helpGuideRelated=listOf(listOf(6,2),listOf(0,11),listOf(5,0),listOf(0,11),listOf(9,5),listOf(2,13),listOf(7,0),listOf(6,12),listOf(14,9),listOf(12,8),listOf(6,12),listOf(12,10),listOf(9,11),listOf(5,10),listOf(8,13))
