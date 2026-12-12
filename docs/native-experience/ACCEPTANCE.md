@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Study-plan-button run `48990223851` (commit `612d0f8b`):
+  **completed success** (all jobs). Study button now “Personal
+  Study Plan” (destination title).
 - Sidebar-paraphrases re-verify run `48987539589` (commit `74fe8291`):
   **completed success** (all jobs) — full pass restored after the
   Maven-429 flake below. Sidebar rows now “Offline Storage” /
