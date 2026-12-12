@@ -1065,7 +1065,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             ChildKind.HISTORY -> if (page.index == 1) {
                 item { ActivityHistoryForm(vm, ink, accent, card, rule) }
             } else {
-                item { row("Full activity history", "Search, translations, and notes", true) { vm.openChild(ChildPage(ChildKind.HISTORY, index = 1)) } }
+                item { row("Activity History", "Search, translations, and notes", true) { vm.openChild(ChildPage(ChildKind.HISTORY, index = 1)) } }
                 if (state.recentSearches.isEmpty()) item { ChildParagraph("Your search history is empty.", ink) }
                 state.recentSearches.forEach { term -> item { row(term, "Search again", true) { vm.lookupCategoryTerm(term) } } }
                 if (state.recentSearches.isNotEmpty()) item { row("Clear search history", null, false) { confirm = "history" } }

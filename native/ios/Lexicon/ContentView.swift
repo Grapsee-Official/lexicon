@@ -1132,7 +1132,7 @@ private struct ChildReadingScreen: View {
         } else { paragraph("This template is no longer available.") }
     }
     @ViewBuilder private var historyContent: some View {
-        link("Full activity history", "Search, translations, and notes") { vm.openChild(ChildPage(kind: .history, index: 1)) }
+        link("Activity History", "Search, translations, and notes") { vm.openChild(ChildPage(kind: .history, index: 1)) }
         if vm.recentSearches.isEmpty { paragraph("Your search history is empty.") }
         ForEach(Array(vm.recentSearches.enumerated()), id: \.offset) { _, term in
             link(term, "Search again") { vm.lookupCategoryTerm(term) }
