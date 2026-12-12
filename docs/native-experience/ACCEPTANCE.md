@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Activity-history-row run `48975484916` (commit `ad52bbf8`):
+  **completed success** (all jobs). Search-history row now
+  “Activity History” (destination title; sub-label unchanged).
 - Template-row run `48973089700` (commit `b474cce6`):
   **completed success** (all jobs). Template row now “Write from
   template” (destination title).
