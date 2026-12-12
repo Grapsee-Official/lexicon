@@ -394,7 +394,7 @@ struct ReadingLibraryForm: View {
         } else if route.index == 2 {
             volumeRecord(book,position:position)
             Button("Highlights & Reading Notes") { open(book, index: 6) }
-            Button("Back up this volume"){vm.openChild(ChildPage(kind:.settings,key:book.id.uuidString,index:15))}
+            Button("Reading Volume Backup"){vm.openChild(ChildPage(kind:.settings,key:book.id.uuidString,index:15))}
             Button("Remove from library", role: .destructive) { confirmRemoval = true }
                 .inlineConfirmation("Remove this document?", isPresented: $confirmRemoval, titleVisibility: .visible) {
                     Button("Remove", role: .destructive) { confirmRemoval = false;  remove(book) }

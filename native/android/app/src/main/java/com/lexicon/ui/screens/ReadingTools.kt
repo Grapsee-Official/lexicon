@@ -443,7 +443,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                         ChildParagraph("Imported reading text has reading sections rather than verified chapter metadata. Language settings guide dictionary lookup.",ink)
                     }
                     TextButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, id, 6)) }) { Text("Highlights & Reading Notes") }
-                    TextButton(onClick = { vm.openChild(ChildPage(ChildKind.SETTINGS, id, 15)) }) { Text("Back up this volume") }
+                    TextButton(onClick = { vm.openChild(ChildPage(ChildKind.SETTINGS, id, 15)) }) { Text("Reading Volume Backup") }
                     TextButton(onClick = { confirmRemoval = true }) { Text("Remove from library") }
                     if (message.isNotEmpty()) ChildParagraph(message, ink)
                     if (savedSections.isNotEmpty()) Text("Bookmarks", color = ink, fontFamily = DisplayFontFamily, fontSize = 18.sp)
