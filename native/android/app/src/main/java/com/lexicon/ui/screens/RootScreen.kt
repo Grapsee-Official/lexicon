@@ -1191,7 +1191,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 }
                 item { row("Language Pair Manager", "Choose preferred directions", true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 1)) } }
                 item { row("Offline Library & Downloads", "Inspect bundled dictionary resources", true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 2)) } }
-                item { row("Phrases & Idioms", "Browse recorded English expressions", true) { vm.openChild(ChildPage(ChildKind.IDIOM)) } }
+                item { row("Phrase & Idiom Explorer", "Browse recorded English expressions", true) { vm.openChild(ChildPage(ChildKind.IDIOM)) } }
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(languageQuery,{ languageQuery = it.take(100) },label = { Text("Find a language") },singleLine = true,modifier = Modifier.fillMaxWidth())
@@ -1257,7 +1257,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     item { row("Return to language profile",null,true) { vm.openChild(ChildPage(ChildKind.LANGUAGE,page.key,0)) } }
                     item { row("Offline Library and integrity checks",null,true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 2)) } }
                 } else if (catalogLanguage != null) {
-                    item { row("Offline pack details", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key, -1)) } }
+                    item { row("Offline Pack Detail", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key, -1)) } }
                     item {
                         Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(languageEntryQuery,{ languageEntryQuery = it.take(256); languageEntryLimit = 50 },
@@ -1291,7 +1291,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                         }
                     }
                 } else {
-                item { row("Offline pack details", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key, -1)) } }
+                item { row("Offline Pack Detail", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key, -1)) } }
                 if (page.key == "en") LexiconData.dictionary.filter { it.language == "English" }.forEach { entry -> item { row(entry.word,entry.definitions.firstOrNull(),true) { vm.openWord(entry) } } }
                 val matching = entries.filter { it.second.code == page.key }.sortedBy { it.first.word.lowercase() }
                 if (matching.isEmpty() && page.key != "en") item { ChildParagraph("No translations are available for this language.", ink) }

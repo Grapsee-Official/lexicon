@@ -1226,7 +1226,7 @@ private struct ChildReadingScreen: View {
         paragraph(vm.catalogLoading ? "Checking bundled dictionary…" : "\(installed.count) catalog languages · \(names.count) atlas entries")
         link("Language Pair Manager","Choose preferred directions") { vm.openChild(ChildPage(kind:.languages,index:1)) }
         link("Offline Library & Downloads","Inspect bundled dictionary resources") { vm.openChild(ChildPage(kind:.languages,index:2)) }
-        link("Phrases & Idioms","Browse recorded English expressions") { vm.openChild(ChildPage(kind:.idiom)) }
+        link("Phrase & Idiom Explorer","Browse recorded English expressions") { vm.openChild(ChildPage(kind:.idiom)) }
         TextField("Find a language",text:$filters.languageQuery).textFieldStyle(.roundedBorder)
         Picker("Availability",selection:$filters.atlasFilter) {
             ForEach(["All languages","Catalog installed","Starter only","Not available"],id:\.self) { Text($0).tag($0) }
@@ -1291,7 +1291,7 @@ private struct ChildReadingScreen: View {
             link("Return to language profile") { vm.openChild(ChildPage(kind:.language,key:page.key,index:0)) }
             link("Offline Library and integrity checks") { vm.openChild(ChildPage(kind:.languages,index:2)) }
         } else if let language = catalogLanguage {
-            link("Offline pack details") { vm.openChild(ChildPage(kind: .language, key: page.key, index: -1)) }
+            link("Offline Pack Detail") { vm.openChild(ChildPage(kind: .language, key: page.key, index: -1)) }
             TextField("Search within " + language.name,text:Binding(get:{filters.languageEntryQuery},set:{
                 filters.languageEntryQuery = boundedEditorText($0,limit:256); filters.languageEntryLimit = 50
             })).textFieldStyle(.roundedBorder)
@@ -1328,7 +1328,7 @@ private struct ChildReadingScreen: View {
                 }
             }
         } else {
-            link("Offline pack details") { vm.openChild(ChildPage(kind: .language, key: page.key, index: -1)) }
+            link("Offline Pack Detail") { vm.openChild(ChildPage(kind: .language, key: page.key, index: -1)) }
             let matching = entries.filter { $0.1.code == page.key }.sorted { $0.0.word.localizedCaseInsensitiveCompare($1.0.word) == .orderedAscending }
             if page.key == "en" {
                 ForEach(LexiconData.dictionary.filter { $0.language == "English" }) { entry in link(entry.word,entry.definitions.first) { vm.openWord(entry) } }
