@@ -158,6 +158,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Title-case run `48935326550` (commit `9e0888fe`):
+  **completed success** (all jobs) — second consecutive full pass
+  since the `48889701713` flake. Rows now “Personal Collections” /
+  “Word Relationships” (destination titles).
 - Study-detail re-verify run `48894655138` (commit `7d641eb1`):
   **completed success** (all jobs) — full pass restored after the
   `48889701713` sync flake below. Study-detail rows now “Learning
