@@ -158,6 +158,11 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Writing-desk-buttons run `48947045016` (commit `6da48690`):
+  C++ ✅, iOS ✅ (compile + capture), Android ❌ Maven Central
+  HTTP 429 for `junit-4.13.2.pom` at dependency resolution (known
+  network flake; second occurrence in three runs). Gate not
+  lowered; re-dispatched.
 - Learning-goals-labels run `48943667774` (commit `6bafd927`):
   **completed success** (all jobs). Learning Goals actions/messages
   now “Notifications & Reminders” / “Personal Study Plan”
