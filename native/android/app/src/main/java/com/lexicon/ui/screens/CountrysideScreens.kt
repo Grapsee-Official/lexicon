@@ -1334,7 +1334,7 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                             Icon(Icons.Outlined.Add, contentDescription = null, tint = fg, modifier = Modifier.size(22.dp))
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("New Template", color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 15.sp))
+                            Text("New template", color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 15.sp))
                             Text("Create a custom template for your needs.", color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 10.5.sp))
                         }
                     }

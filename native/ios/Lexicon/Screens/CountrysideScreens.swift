@@ -1055,7 +1055,7 @@ struct QuickTemplatesScreen: View {
                                             .stroke(p.highlight, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                                     )
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("New Template").font(.lexiconDisplay(15)).foregroundStyle(p.foreground)
+                                    Text("New template").font(.lexiconDisplay(15)).foregroundStyle(p.foreground)
                                     Text("Create a custom template for your needs.").font(.lexiconBody(10.5)).foregroundStyle(p.mutedForeground)
                                 }
                                 Spacer()
