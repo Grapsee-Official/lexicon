@@ -89,7 +89,7 @@ struct TranslationStudioForm: View {
                     InterpreterMicrophoneView(language: session.source, onTranscript: changeText)
                 }
                 Button { vm.openChild(ChildPage(kind: .translationStudio, index: 1)) } label: {
-                    Label("Camera / scan", systemImage: "camera")
+                    Label("Camera Translator", systemImage: "camera")
                 }.buttonStyle(.borderless)
             }
             Button {

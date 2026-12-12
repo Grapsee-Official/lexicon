@@ -191,7 +191,7 @@ internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, in
             LocalLanguageSuggestions(draft,languages,ink,onSelect=::chooseSource)
             if (source.isNotBlank()) InterpreterMicrophone(source, ::changeText)
             else ChildParagraph("Choose a source language to use the microphone.", ink)
-            TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 1)) }) { Text("Camera / scan") }
+            TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 1)) }) { Text("Camera Translator") }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             OutlinedButton(enabled = swapSource.isNotEmpty() && target.isNotEmpty() && swapSource != target,
