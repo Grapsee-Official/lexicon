@@ -564,7 +564,7 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
                     TextButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,list.id)) }) { Text("Open volume") }
                 }
                 ChildParagraph("Recall ratings and the older ordered list counter describe different things. Neither measures permanent mastery.",ink)
-                OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,index = 3)) }) { Text("Return to study plan") }
+                OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.STUDY_LIST,index = 3)) }) { Text("Personal Study Plan") }
             }
             else -> {
                 val journal = remember(context) { RecallJournal(context) }

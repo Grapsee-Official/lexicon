@@ -645,7 +645,7 @@ struct LearningTools: View {
                 Button("Open volume") { vm.openChild(ChildPage(kind:.studyList,key:list.id)) }
             }
             Text("Recall ratings and the older ordered list counter describe different things. Neither measures permanent mastery.").font(.lexiconLong(14))
-            Button("Return to study plan") { vm.openChild(ChildPage(kind:.studyList,index:3)) }.buttonStyle(.bordered)
+            Button("Personal Study Plan") { vm.openChild(ChildPage(kind:.studyList,index:3)) }.buttonStyle(.bordered)
         }.foregroundStyle(p.foreground).tint(p.primary)
     }
 }
