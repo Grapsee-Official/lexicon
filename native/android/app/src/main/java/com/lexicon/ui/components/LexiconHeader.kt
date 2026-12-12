@@ -286,10 +286,10 @@ fun LexiconSidebar(viewModel: LexiconViewModel) {
         }
         SidebarGroup("Language and device", ink, accent)
         SidebarRow(Icons.Outlined.Storage, "Offline Library & Downloads") { go(ChildPage(ChildKind.LANGUAGES, index = 2)) }
-        SidebarRow(Icons.Outlined.Storage, "Storage & temporary files") { goSettings(3) }
+        SidebarRow(Icons.Outlined.Storage, "Offline Storage") { goSettings(3) }
         SidebarRow(Icons.Outlined.Language, "Language & Input") { goSettings(2) }
-        SidebarRow(Icons.Outlined.Language, "Preferred language pairs") { go(ChildPage(ChildKind.LANGUAGES, index = 1)) }
-        SidebarRow(Icons.Outlined.Info, "Text selection & sharing") { go(ChildPage(ChildKind.ONBOARDING, index = 4)) }
+        SidebarRow(Icons.Outlined.Language, "Language Pair Manager") { go(ChildPage(ChildKind.LANGUAGES, index = 1)) }
+        SidebarRow(Icons.Outlined.Info, "Text Selection") { go(ChildPage(ChildKind.ONBOARDING, index = 4)) }
         SidebarGroup("Privacy and personal control", ink, accent)
         SidebarRow(Icons.Outlined.Lock, "Privacy & Data Control") { goSettings(4) }
         SidebarRow(Icons.Outlined.Info, "Activity History") { go(ChildPage(ChildKind.HISTORY, index = 1)) }
@@ -301,7 +301,7 @@ fun LexiconSidebar(viewModel: LexiconViewModel) {
         SidebarRow(Icons.Outlined.Visibility, "Accessibility & Reading Controls") { goSettings(7) }
         SidebarRow(Icons.Outlined.Notifications, "Notifications & Reminders") { goSettings(6) }
         SidebarRow(Icons.Outlined.Info, "Help & About") { goSettings(8) }
-        SidebarRow(Icons.Outlined.Info, "Welcome & setup") { go(ChildPage(ChildKind.ONBOARDING, index = 0)) }
+        SidebarRow(Icons.Outlined.Info, "Welcome to Lexora") { go(ChildPage(ChildKind.ONBOARDING, index = 0)) }
         Spacer(Modifier.height(10.dp))
         Text("No account needed. Your words stay on this device.", color = muted, style = LexiconTextStyles.BrandTagline)
         Spacer(Modifier.height(24.dp))

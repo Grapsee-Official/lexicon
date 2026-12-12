@@ -202,10 +202,10 @@ struct LexiconSidebar: View {
 
                 groupTitle("Language and device")
                 row(icon: "externaldrive", label: "Offline Library & Downloads") { go(ChildPage(kind: .languages, index: 2)) }
-                row(icon: "externaldrive.badge.timemachine", label: "Storage & temporary files") { goSettings(3) }
+                row(icon: "externaldrive.badge.timemachine", label: "Offline Storage") { goSettings(3) }
                 row(icon: "globe", label: "Language & Input") { goSettings(2) }
-                row(icon: "arrow.left.arrow.right", label: "Preferred language pairs") { go(ChildPage(kind: .languages, index: 1)) }
-                row(icon: "text.viewfinder", label: "Text selection & sharing") { go(ChildPage(kind: .onboarding, index: 4)) }
+                row(icon: "arrow.left.arrow.right", label: "Language Pair Manager") { go(ChildPage(kind: .languages, index: 1)) }
+                row(icon: "text.viewfinder", label: "Text Selection") { go(ChildPage(kind: .onboarding, index: 4)) }
 
                 groupTitle("Privacy and personal control")
                 row(icon: "lock.shield", label: "Privacy & Data Control") { goSettings(4) }
@@ -219,7 +219,7 @@ struct LexiconSidebar: View {
                 row(icon: "eye", label: "Accessibility & Reading Controls") { goSettings(7) }
                 row(icon: "bell", label: "Notifications & Reminders") { goSettings(6) }
                 row(icon: "questionmark.circle", label: "Help & About") { goSettings(8) }
-                row(icon: "leaf", label: "Welcome & setup") { go(ChildPage(kind: .onboarding, index: 0)) }
+                row(icon: "leaf", label: "Welcome to Lexora") { go(ChildPage(kind: .onboarding, index: 0)) }
 
                 Text("No account needed. Your words stay on this device.")
                     .font(.lexiconBody(9))
