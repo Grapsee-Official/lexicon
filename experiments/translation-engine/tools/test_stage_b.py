@@ -1001,6 +1001,7 @@ cases=[
 ("pt-BR","es","No Brasil se fala português.",None),
 ("es","pt-BR","El pronóstico para mañana es más lluvia.","A previsão para amanhã é mais chuva."),
 ("pt-BR","es","A previsão para amanhã é de mais chuva.","El pronóstico para mañana es de más lluvia."),
+("pt-BR","es","Assine o contrato, por favor.","Firme el contrato, por favor."),
 ("pt-BR","es","Eu estarei de volta em uma hora.","Yo estaré de vuelta en una hora."),
 ("es","pt-BR","Estará de vuelta en diez minutos.","Estará de volta em dez minutos."),
 ("es","pt-BR","¿Tiene esto en una talla más grande?","Tem isto em um tamanho maior?"),
