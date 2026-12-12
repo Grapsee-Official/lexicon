@@ -1895,9 +1895,9 @@ struct Engine::Impl {
     if(front_location){
      // A detached location modifies the event. Keep it separate from
      // verbal path arguments, noun attachment and other scope operators.
-     static const std::set<std::string> event_verbs={"read","write","buy","eat","drink","live","work","sleep","study","walk","run","swim","sing","dance"};
+     static const std::set<std::string> event_verbs={"read","write","buy","eat","drink","live","work","sleep","study","walk","run","swim","sing","dance","speak_language"};
      if(x.has_location||!x.path_role.empty()||!x.modality.empty()||!x.temporal.empty()||
-        x.implicit_subject||!event_verbs.count(concept(x.predicate))){
+        (x.implicit_subject&&x.clitic!="refl_3")||!event_verbs.count(concept(x.predicate))){
       reject("fronted_event_location_constraint");return;
      }
      x.location=*front_location;x.has_location=true;x.fronted_location=true;
