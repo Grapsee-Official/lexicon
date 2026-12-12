@@ -879,7 +879,7 @@ internal fun WritingStudioDesk(vm: LexiconViewModel, ink: Color, accent: Color, 
         WritingDeskAction("Social & Message Composer","Prepare a message in your own voice",ink,accent,card,rule) { open(5) }
         Text("The storyteller's corner",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
         WritingDeskAction("Creative Writing Desk","Find a scene, character or expression",ink,accent,card,rule) { open(6) }
-        WritingDeskAction("Quick templates","Choose a starting point from your templates",ink,accent,card,rule) { vm.navigate(com.lexicon.data.ScreenRoute.QUICK_TEMPLATES) }
+        WritingDeskAction("Quick Templates","Choose a starting point from your templates",ink,accent,card,rule) { vm.navigate(com.lexicon.data.ScreenRoute.QUICK_TEMPLATES) }
         WritingDeskAction("Vocabulary & expression","Find exact meanings, synonyms and pronunciation",ink,accent,card,rule) {
             vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 5))
         }

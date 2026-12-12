@@ -1003,7 +1003,7 @@ struct WritingStudioDesk: View {
             action("Social & Message Composer","Prepare a message in your own voice") { open(5) }
             Text("The storyteller's corner").font(.lexiconDisplay(22))
             action("Creative Writing Desk","Find a scene, character or expression") { open(6) }
-            action("Quick templates","Choose a starting point from your templates") { vm.navigate(to:.quickTemplates) }
+            action("Quick Templates","Choose a starting point from your templates") { vm.navigate(to:.quickTemplates) }
             action("Vocabulary & expression","Find exact meanings, synonyms and pronunciation") {
                 vm.openChild(ChildPage(kind:.translationStudio,index:5))
             }
