@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Keep-collection-case run `48965520502` (commit `0231a37a`):
+  **completed success** (all jobs). Phrase/note/word rows now
+  “Keep in a Collection” (destination title case, 3 sites/platform).
 - Sidebar-case run `48962621779` (commit `b221a02a`):
   **completed success** (all jobs). Sidebar rows now “Activity
   History” / “Accessibility & Reading Controls” / “Notifications &
