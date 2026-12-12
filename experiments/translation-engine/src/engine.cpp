@@ -2924,6 +2924,10 @@ struct Engine::Impl {
            for(auto n:analyze(l,ts,pr.end,end,Pos::Noun,budget))
             if(concept(n.form->sense)=="return_noun"&&mapping(l,n.form->sense)){
              Clause x=c;x.predicate_pp=NounPhrase{n.form->sense,"","",n.form->features};add(x,p,n.end);
+             for(auto m:temporal_phrases(l,ts,n.end,end,budget,diagnostics))
+              if(m.end==end&&m.relation=="in_future"){
+               auto timed=x;timed.temporal_relation=m.relation;timed.temporal_interval=std::move(m.landmark);add(timed,p,end);
+              }
             }
         if(spatial_relation_support&&concept(c.predicate)=="be_state"&&c.modality.empty()&&
            !location_question&&(!c.implicit_subject||inflected_locative)){
