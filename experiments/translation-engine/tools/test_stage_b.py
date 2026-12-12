@@ -987,7 +987,7 @@ cases=[
 ("es","pt-BR","¡Sal del coche!","Saia do carro!"),
 ("es","pt-BR","¡Sal de la cama!","Saia da cama!"),
 ("pt-BR","es","Saia da cama!","¡Salga de la cama!"),
-("pt-BR","es","Você não precisa trazer o almoço.","Tú no necesitas traer tu almuerzo."),
+("pt-BR","es","Você não precisa trazer o almoço.","Tú no necesitas traer el almuerzo."),
 ("es","pt-BR","No necesitas traer tu almuerzo.",None),
 ("pt-BR","es","Você precisa começar logo.","Tú necesitas comenzar pronto."),
 ("es","pt-BR","¿Tiene esto en una talla más grande?","Tem isto em um tamanho maior?"),

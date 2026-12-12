@@ -1661,6 +1661,7 @@ def main():
   grammar(l,"before_marker","prep","-","-","-","antes")
   grammar(l,"after_marker","prep","-","-","-","después" if l=="es" else "depois")
   grammar(l,"time_later","adv","-","-","-","después" if l=="es" else "depois")
+  grammar(l,"time_soon","adv","-","-","-","pronto" if l=="es" else "logo")
   grammar(l,"since_marker","prep","-","-","-","desde")
   # Spatial relations preserve the figure/ground distinction. Compound
   # markers are lexical units with explicit de government; the runtime
