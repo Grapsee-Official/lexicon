@@ -2007,7 +2007,7 @@ struct Engine::Impl {
      static const std::set<std::string> roles={"speak_language","learn","study_obj","study"};
      if(!language_domain_support||pos!=Pos::VerbTransitive||!roles.count(concept(x.predicate))||!frame||
         !plain_named_language(x.object)||!(allows_object(l,x.predicate,*frame,x.object.noun)||named_language(x.object.noun))||x.personal_object||
-        x.passive||x.existential||x.experiencer_construction||!x.clitic.empty()||x.object_relative_clause){
+        x.passive||x.existential||x.experiencer_construction||(!x.clitic.empty()&&x.clitic!="refl_3")||x.object_relative_clause){
       reject("named_language_object_unresolved");return;
      }
     }
