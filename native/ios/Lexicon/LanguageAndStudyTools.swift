@@ -820,7 +820,7 @@ struct PersonalCollections: View {
             TranslationWorkshopArtwork(motif: .bookshelf)
             Text("THE PERSONAL BOOKCASE").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text("Keep the words, expressions and thoughts that you wish to return to.").font(.lexiconLong(16))
-            Button("Bind a new volume") { vm.openChild(ChildPage(kind:.collection,index:2)) }.buttonStyle(.borderedProminent).disabled(shelves.count >= 100)
+            Button("Create & Edit Collection") { vm.openChild(ChildPage(kind:.collection,index:2)) }.buttonStyle(.borderedProminent).disabled(shelves.count >= 100)
             Button("Collection Backup") { vm.openChild(ChildPage(kind:.settings,index:13)) }.buttonStyle(.bordered)
             TextField("Find a collection",text:$query).textFieldStyle(.roundedBorder)
             let visible = shelves.filter { matches($0.title,$0.description,$0.category ?? "") }.sorted { $0.title < $1.title }
@@ -924,7 +924,7 @@ struct PersonalCollections: View {
                 }.buttonStyle(.bordered).disabled(studyEntries.isEmpty)
                 Text("The new study list contains only the \(studyEntries.count) readable matching words, in the selected order. This collection is unchanged.").font(.lexiconLong(14))
             }
-            Button("Edit collection") { open(item,index:2) }.buttonStyle(.bordered)
+            Button("Create & Edit Collection") { open(item,index:2) }.buttonStyle(.bordered)
             if export.utf16.count <= 262144 {
                 Button("Copy entire volume") { UIPasteboard.general.string = export; status = "Volume copied." }
                 ShareLink(item:export) { Label("Share a text copy",systemImage:"square.and.arrow.up") }

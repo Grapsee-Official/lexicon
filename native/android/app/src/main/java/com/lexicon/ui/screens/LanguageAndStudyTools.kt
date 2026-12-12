@@ -818,14 +818,14 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
                 TranslationWorkshopArtwork(TranslationMotif.bookshelf, accent, androidx.compose.material3.MaterialTheme.colorScheme.surface)
                 Text("THE PERSONAL BOOKCASE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                 ChildParagraph("Keep the words, expressions and thoughts that you wish to return to.",ink)
-                Button(enabled = shelves.size < 100,onClick = { vm.openChild(ChildPage(ChildKind.COLLECTION,index = 2)) },modifier = Modifier.fillMaxWidth()) { Text("Bind a new volume") }
+                Button(enabled = shelves.size < 100,onClick = { vm.openChild(ChildPage(ChildKind.COLLECTION,index = 2)) },modifier = Modifier.fillMaxWidth()) { Text("Create & Edit Collection") }
                 OutlinedButton(onClick={vm.openChild(ChildPage(ChildKind.SETTINGS,index=13))},modifier=Modifier.fillMaxWidth()){Text("Collection Backup")}
                 OutlinedTextField(query,{ query = it.take(160) },label = { Text("Find a collection") },modifier = Modifier.fillMaxWidth())
                 val visible = shelves.filter { matches(it.title,it.description,it.category) }.sortedBy { it.title.lowercase() }
                 if (visible.isEmpty()) ChildParagraph("No matching volumes. Your discoveries can begin with an empty shelf.",ink)
                 visible.forEach { item ->
                     volume(item)
-                    OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.COLLECTION,item.id,3)) },modifier = Modifier.fillMaxWidth()) { Text("Open volume") }
+                    OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.COLLECTION,item.id,3)) },modifier = Modifier.fillMaxWidth()) { Text("Collection Detail") }
                 }
             }
             2 -> if (page.key.isNotBlank() && shelf == null) ChildParagraph("This volume no longer exists.",ink) else {
@@ -913,7 +913,7 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
                 val export = listOf(shelf.title,shelf.description,"WORDS\n"+entries.joinToString("\n") { it.word+" · "+it.language },
                     "PHRASES\n"+expressions.joinToString("\n") { it.phrase+" — "+it.meaning },
                     "NOTES\n"+annotations.joinToString("\n\n") { it.title+"\n"+it.body }).joinToString("\n\n")
-                OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.COLLECTION,shelf.id,2)) },modifier = Modifier.fillMaxWidth()) { Text("Edit collection") }
+                OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.COLLECTION,shelf.id,2)) },modifier = Modifier.fillMaxWidth()) { Text("Create & Edit Collection") }
                 val exportFits = export.length <= 262144
                 if (!exportFits) ChildParagraph("This volume exceeds the text-sharing limit. Copy individual records instead.",ink)
                 TextButton(enabled = exportFits,onClick = { clipboard.setText(AnnotatedString(export)); status = "Volume copied." }) { Text("Copy entire volume") }
