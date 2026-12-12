@@ -2247,7 +2247,7 @@ private val helpGuideSteps=listOf(
     listOf("Open Privacy & Data Control.","Choose independently whether to record recent searches or viewed words.","Review deletion actions and keep only the history you want."),
     listOf("Choose Backup & Restore for the records you want to transfer.","Export the archive to a private location; these archives are not encrypted.","Review the import contents before restoring, and restore linked records in the appropriate order."),
     listOf("Choose your reading size, spacing and appearance preferences.","Enable Quiet Artwork for a less decorated reading surface.","Use system accessibility settings for additional display and assistive controls."),
-    listOf("Choose a daily study goal and practice days.","Set the local reminder time in Notifications.","Allow system notification permission; exact delivery depends on the operating system.")
+    listOf("Choose a daily study goal and practice days.","Set the local reminder time in Notifications & Reminders.","Allow system notification permission; exact delivery depends on the operating system.")
 )
 private val helpGuideRelated=listOf(listOf(6,2),listOf(0,11),listOf(5,0),listOf(0,11),listOf(9,5),listOf(2,13),listOf(7,0),listOf(6,12),listOf(14,9),listOf(12,8),listOf(6,12),listOf(12,10),listOf(9,11),listOf(5,10),listOf(8,13))
 internal fun helpArticleTitle(key:String):String=helpEntries.getOrNull(helpGuideKeys.indexOf(key))?.topic ?: "The librarian's guide"
@@ -2272,7 +2272,7 @@ private val helpEntries=listOf(
     HelpEntry("Privacy","Can I stop recording discovery history?","Privacy & Data Control has separate switches for recent searches and viewed words, plus deletion controls. Saving a note or collection is a separate deliberate action.",ChildKind.SETTINGS,4),
     HelpEntry("Backup","What can I move between devices?","Use the Notebook Backup, Vocabulary Backup, Learning Journal Backup, Collection Backup, Writing Backup and Reading Volume Backup pages. Each archive explains which records it includes. These unencrypted files must be kept private.",ChildKind.SETTINGS,5),
     HelpEntry("Accessibility","How can I reduce visual clutter?","Choose Quiet Artwork to shorten the shared page illustrations and omit secondary decoration and paper textures. The day and night palettes remain. Reading Preferences and operating-system accessibility settings are separate controls.",ChildKind.SETTINGS,7),
-    HelpEntry("Reminders","How do I change study reminders?","Choose practice days in Learning Goals and a local reminder time in Notifications. Notifications require system permission and delivery time is subject to the operating system.",ChildKind.SETTINGS,6)
+    HelpEntry("Reminders","How do I change study reminders?","Choose practice days in Learning Goals and a local reminder time in Notifications & Reminders. Notifications require system permission and delivery time is subject to the operating system.",ChildKind.SETTINGS,6)
 )
 @Composable
 private fun HelpLibrary(vm:LexiconViewModel,ink:Color) {

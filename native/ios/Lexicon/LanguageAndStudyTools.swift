@@ -2525,7 +2525,7 @@ private let helpGuideSteps:[[String]]=[
     ["Open Privacy & Data Control.","Choose independently whether to record recent searches or viewed words.","Review deletion actions and keep only the history you want."],
     ["Choose Backup & Restore for the records you want to transfer.","Export the archive to a private location; these archives are not encrypted.","Review the import contents before restoring, and restore linked records in the appropriate order."],
     ["Choose your reading size, spacing and appearance preferences.","Enable Quiet Artwork for a less decorated reading surface.","Use system accessibility settings for additional display and assistive controls."],
-    ["Choose a daily study goal and practice days.","Set the local reminder time in Notifications.","Allow system notification permission; exact delivery depends on the operating system."]
+    ["Choose a daily study goal and practice days.","Set the local reminder time in Notifications & Reminders.","Allow system notification permission; exact delivery depends on the operating system."]
 ]
 private let helpGuideRelated=[[6,2],[0,11],[5,0],[0,11],[9,5],[2,13],[7,0],[6,12],[14,9],[12,8],[6,12],[12,10],[9,11],[5,10],[8,13]]
 func helpArticleTitle(_ key:String)->String{
@@ -2548,7 +2548,7 @@ private let helpEntries:[HelpEntry]=[
     HelpEntry(topic:"Privacy",question:"Can I stop recording discovery history?",answer:"Privacy & Data Control has separate switches for recent searches and viewed words, plus deletion controls. Saving a note or collection is a separate deliberate action.",kind:.settings,index:4),
     HelpEntry(topic:"Backup",question:"What can I move between devices?",answer:"Use the Notebook Backup, Vocabulary Backup, Learning Journal Backup, Collection Backup, Writing Backup and Reading Volume Backup pages. Each archive explains which records it includes. These unencrypted files must be kept private.",kind:.settings,index:5),
     HelpEntry(topic:"Accessibility",question:"How can I reduce visual clutter?",answer:"Choose Quiet Artwork to shorten the shared page illustrations and omit secondary decoration and paper textures. The day and night palettes remain. Reading Preferences and operating-system accessibility settings are separate controls.",kind:.settings,index:7),
-    HelpEntry(topic:"Reminders",question:"How do I change study reminders?",answer:"Choose practice days in Learning Goals and a local reminder time in Notifications. Notifications require system permission and delivery time is subject to the operating system.",kind:.settings,index:6)
+    HelpEntry(topic:"Reminders",question:"How do I change study reminders?",answer:"Choose practice days in Learning Goals and a local reminder time in Notifications & Reminders. Notifications require system permission and delivery time is subject to the operating system.",kind:.settings,index:6)
 ]
 private struct HelpLibrary:View {
     @EnvironmentObject private var vm:LexiconViewModel
