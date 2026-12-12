@@ -158,6 +158,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Sidebar-paraphrases run `48984852144` (commit `74fe8291`):
+  C++ ✅, iOS ✅ (compile + capture), Android ❌ Maven Central
+  HTTP 429 for `junit-4.13.2.pom` (known network flake, third
+  occurrence). Gate not lowered; re-dispatched.
 - Camera-translator run `48980547817` (commit `229421ff`):
   **completed success** (all jobs). Studio button now “Camera
   Translator” (destination title).
