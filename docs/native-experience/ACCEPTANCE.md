@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Template-row run `48973089700` (commit `b474cce6`):
+  **completed success** (all jobs). Template row now “Write from
+  template” (destination title).
 - Atlas-rows run `48970619743` (commit `5744e7ff`):
   **completed success** (all jobs). Atlas rows now “Phrase & Idiom
   Explorer” / “Offline Pack Detail” (destination titles, singular).
