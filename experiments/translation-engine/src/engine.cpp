@@ -2057,7 +2057,7 @@ struct Engine::Impl {
       // Nonhuman indefinite subjects require separately attested
       // selectional frames; do not guess an agent from algo/nada/todo.
       if(!person_pronoun(x.subject)||!human_subjects.count(concept(x.predicate))||
-         (pos!=Pos::VerbIntransitive&&pos!=Pos::VerbTransitive)){
+         ((pos!=Pos::VerbIntransitive&&pos!=Pos::VerbTransitive)&&!x.predicate_pp)){
        reject("indefinite_subject_selection_unresolved");return;
       }
      }
