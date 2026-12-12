@@ -1512,9 +1512,9 @@ def main():
    grammar(l,ident,"pron","3","sg","m",es if l=="es" else pt)
   # Gendered demonstrative pronouns inflect like their determiners
   # (ese/esta/esse) and can head subjects (ese es mi auto).
-  for ident,surfaces in (("deictic_proximal",("este","esta","estos","estas") if l=="es" else ("este","esta","estes","estas")),
-                         ("deictic_medial",("ese","esa","esos","esas") if l=="es" else ("esse","essa","esses","essas")),
-                         ("deictic_distal",("aquel","aquella","aquellos","aquellas") if l=="es" else ("aquele","aquela","aqueles","aquelas"))):
+  for ident,surfaces in (("dem_proximal",("este","esta","estos","estas") if l=="es" else ("este","esta","estes","estas")),
+                         ("dem_medial",("ese","esa","esos","esas") if l=="es" else ("esse","essa","esses","essas")),
+                         ("dem_distal",("aquel","aquella","aquellos","aquellas") if l=="es" else ("aquele","aquela","aqueles","aquelas"))):
    for j,surface in enumerate(surfaces):
     grammar(l,ident,"pron","3","sg" if j<2 else "pl","m" if j%2==0 else "f",surface)
   for j in range(4):
