@@ -158,6 +158,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Writing-desk re-verify run `48949607291` (commit `6da48690`):
+  **completed success** (all jobs) — full pass restored after the
+  Maven-429 flake below. Buttons now “Writing Backup” (SETTINGS 14)
+  and “Writing Studio” (WRITING_STUDIO; prose above already agreed).
 - Writing-desk-buttons run `48947045016` (commit `6da48690`):
   C++ ✅, iOS ✅ (compile + capture), Android ❌ Maven Central
   HTTP 429 for `junit-4.13.2.pom` at dependency resolution (known
