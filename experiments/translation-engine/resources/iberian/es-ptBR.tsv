@@ -368,6 +368,7 @@ es_forecast	pt_forecast	pronóstico	previsão	noun	noun	-	authored common noun; 
 es_rain	pt_rain	lluvia	chuva	noun	noun	-	authored common noun; shared synset for rain
 es_orphan	pt_orphan	huérfano	órfão	noun	noun	-	authored common noun; shared synset for orphan
 es_war	pt_war	guerra	guerra	noun	noun	-	authored common noun; shared synset for war
+es_auto	pt_car	auto	carro	noun	noun	-	authored common noun; shared synset for automobile (ES surface auto)
 es_political	pt_political	político	político	adj	adj	-	authored adjective; shared synset for political
 es_bigger	pt_bigger	grande	grande	adj	adj	-	authored comparative adjective; shared synset for large (PT comparative surface maior in paradigm)
 es_ugly	pt_ugly	feo	feio	adj	adj	-	authored copular adjective identity

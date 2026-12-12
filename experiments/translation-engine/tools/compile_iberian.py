@@ -1510,6 +1510,13 @@ def main():
   # FUNAG Manual de Revisão, Pronomes demonstrativos.
   for ident,es,pt in (("deictic_proximal","esto","isto"),("deictic_medial","eso","isso"),("deictic_distal","aquello","aquilo")):
    grammar(l,ident,"pron","3","sg","m",es if l=="es" else pt)
+  # Gendered demonstrative pronouns inflect like their determiners
+  # (ese/esta/esse) and can head subjects (ese es mi auto).
+  for ident,surfaces in (("deictic_proximal",("esto","esta","estos","estas") if l=="es" else ("isto","esta","estes","estas")),
+                         ("deictic_medial",("eso","esa","esos","esas") if l=="es" else ("isso","essa","esses","essas")),
+                         ("deictic_distal",("aquello","aquella","aquellos","aquellas") if l=="es" else ("aquilo","aquela","aqueles","aquelas"))):
+   for j,surface in enumerate(surfaces):
+    grammar(l,ident,"pron","3","sg" if j<2 else "pl","m" if j%2==0 else "f",surface)
   for j in range(4):
    n="sg" if j<2 else "pl";g="m" if j%2==0 else "f"
    grammar(l,"def","det","-",n,g,det[j]);grammar(l,"indef","det","-",n,g,indef[j])
