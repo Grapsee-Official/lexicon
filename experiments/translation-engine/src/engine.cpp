@@ -2407,7 +2407,10 @@ struct Engine::Impl {
     std::vector<std::pair<bool,std::size_t>> ng{{false,st.next}};
     for(auto n:analyze(l,ts,st.next,end,Pos::Negation,budget))ng.emplace_back(true,n.end);
     for(auto n:ng)for(auto cl:analyze(l,ts,n.second,end,Pos::Clitic,budget)){
-     auto k=cl.form->sense;if(k!="me"&&k!="us")continue;
+     auto k=cl.form->sense;if(k!="me"&&k!="us"&&k!="object_you")continue;
+     std::string exp_subject=k=="me"?"i":k=="us"?"we":"you";
+     Person exp_person=k=="object_you"?Person::Second:Person::First;
+     Number exp_number=k=="us"?Number::Plural:Number::Singular;
      for(auto v:analyze(l,ts,cl.end,end,Pos::VerbTransitive,budget)){
       if(concept(v.form->sense)!="like"||v.form->features.person!=Person::Third||!admits_mood(v.form->features.tense,required_mood))continue;
       auto m=mapping(l,v.form->sense);if(!m)continue;
@@ -2416,8 +2419,8 @@ struct Engine::Impl {
       // independent embedded subject or treat an infinitive as a noun.
       if(activity_complement_support&&!controlled_infinitive&&st.temporal.empty()&&
          v.form->features.number==Number::Singular&&v.end<end){
-       Clause x;x.experiencer_construction=true;x.subject=k=="me"?"i":"we";
-       x.subject_features.person=Person::First;x.subject_features.number=k=="me"?Number::Singular:Number::Plural;
+       Clause x;x.experiencer_construction=true;x.subject=exp_subject;
+       x.subject_features.person=exp_person;x.subject_features.number=exp_number;
        x.predicate=v.form->sense;x.verb_features=v.form->features;x.negative=n.first;
        for(const auto& e:parse_research(l,ts,v.end,end,budget,false,diagnostics,false,Tense::None,&x,false,nullptr,false,true)){
         auto a=x;a.activity_complement=std::make_shared<const RelativeClause>(RelativeClause{e.second.first,e.second.second,false,false});
@@ -2426,8 +2429,8 @@ struct Engine::Impl {
       }
       for(auto np:nominal(l,ts,v.end,end,budget,false,diagnostics)){
        if(v.form->features.number!=np.np.source_features.number||!m->objects.count(concept(np.np.noun)))continue;
-       Clause c;c.experiencer_construction=true;c.subject=k=="me"?"i":"we";
-       c.subject_features.person=Person::First;c.subject_features.number=k=="me"?Number::Singular:Number::Plural;
+       Clause c;c.experiencer_construction=true;c.subject=exp_subject;
+       c.subject_features.person=exp_person;c.subject_features.number=exp_number;
        c.predicate=v.form->sense;c.verb_features=v.form->features;c.negative=n.first;c.temporal=st.temporal;
        c.fronted_temporal=extended&&!st.temporal.empty()&&st.next>begin&&ts[st.next-1].surface==",";
        c.has_object=true;c.object=np.np;add(c,Pos::VerbTransitive,np.end);
@@ -2685,7 +2688,7 @@ struct Engine::Impl {
          }
         }
        }
-       if(concept(v.form->sense)=="like"&&(l==Language::Spanish||sf.person!=Person::First||subject.c.nominal_subject))continue;
+       if(concept(v.form->sense)=="like"&&(l==Language::Spanish||(sf.person!=Person::First&&subject.c.subject!="you")||subject.c.nominal_subject))continue;
        observe("finite_predicate_with_subject_agreement");
         if(p==Pos::VerbPrepositional)observe("vp_predicate_reached");
        Clause c=subject.c;c.predicate=v.form->sense;c.verb_features=vf;c.negative=n.first;c.clitic=cl.first;c.modality=v.modality;c.imperative=imperative;
@@ -3479,9 +3482,9 @@ struct Engine::Impl {
    return words;
   }
   if(c.experiencer_construction&&tl==Language::Spanish){
-   if((!c.has_object&&!c.activity_complement)||(c.has_object&&c.activity_complement)||c.subject_features.person!=Person::First)abstain("unsupported_experiencer");
+   if((!c.has_object&&!c.activity_complement)||(c.has_object&&c.activity_complement)||(c.subject_features.person!=Person::First&&c.subject!="you"))abstain("unsupported_experiencer");
    if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
-   words.push_back(one(tl,sf.number==Number::Singular?"me":"us",Pos::Clitic,{}).surface);
+   words.push_back(one(tl,c.subject=="you"?"object_you":sf.number==Number::Singular?"me":"us",Pos::Clitic,{}).surface);
    auto& vm=require_mapping(sl,c.predicate,p);Features vf=c.verb_features;vf.person=Person::Third;vf.number=c.activity_complement?Number::Singular:c.object.source_features.number;
    if(!c.modality.empty())abstain("unsupported_experiencer_modal");
    words.push_back(one(tl,vm.target,vm.target_pos,vf).surface);
