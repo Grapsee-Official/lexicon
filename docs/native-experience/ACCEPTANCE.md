@@ -158,6 +158,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Learning-goals-labels run `48943667774` (commit `6bafd927`):
+  **completed success** (all jobs). Learning Goals actions/messages
+  now “Notifications & Reminders” / “Personal Study Plan”
+  (destination titles).
 - Collection-backup run `48941464866` (commit `7d093ed0`):
   **completed success** (all jobs). Collections hub button now
   “Collection Backup” (destination title).
