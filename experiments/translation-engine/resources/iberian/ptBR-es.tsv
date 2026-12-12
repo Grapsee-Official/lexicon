@@ -28,7 +28,7 @@ pt_hear	es_hear	ouvir	oír	vt	vt	music,voice,noise,song	reverse: auditory percep
 pt_listen	es_listen	escutar	escuchar	vt	vt	music,voice,noise,song	reverse: intentional listening
 pt_find	es_find	encontrar	encontrar	vt	vt	book,key,phone,document,friend,person,dog,cat,house,car,letter,shoe,student,artist,journalist,dentist,athlete,specialist,analyst,patient,shareholder	reverse: find concrete entity
 pt_lose	es_lose	perder	perder	vt	vt	book,key,phone,document,letter,shoe,money,train	reverse: lose possession
-pt_bring	es_bring	trazer	traer	vt	vt	book,key,phone,document,bag,box,letter,food,water,coffee,bread	reverse: bring physical thing
+pt_bring	es_bring	trazer	traer	vt	vt	book,key,phone,document,bag,box,letter,food,water,coffee,bread,lunch	reverse: bring physical thing
 pt_wash	es_wash	lavar	lavar	vt	vt	car,shirt,shoe,apple,fruit,hand	reverse: wash physical thing
 pt_clean	es_clean	limpar	limpiar	vt	vt	house,room,table,window,door,car	reverse: clean physical thing
 pt_cook	es_cook	cozinhar	cocinar	vt	vt	food,meat,rice	reverse: cook food
