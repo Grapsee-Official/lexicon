@@ -158,6 +158,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Sidebar-paraphrases re-verify run `48987539589` (commit `74fe8291`):
+  **completed success** (all jobs) — full pass restored after the
+  Maven-429 flake below. Sidebar rows now “Offline Storage” /
+  “Language Pair Manager” / “Text Selection” / “Welcome to Lexora”.
 - Sidebar-paraphrases run `48984852144` (commit `74fe8291`):
   C++ ✅, iOS ✅ (compile + capture), Android ❌ Maven Central
   HTTP 429 for `junit-4.13.2.pom` (known network flake, third
