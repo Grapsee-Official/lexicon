@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Proofreading-desk run `48978014763` (commit `88d23916`):
+  **completed success** (all jobs). Writing desk action now
+  “Proofreading” (destination chrome title; subtitle unchanged).
 - Activity-history-row run `48975484916` (commit `ad52bbf8`):
   **completed success** (all jobs). Search-history row now
   “Activity History” (destination title; sub-label unchanged).
