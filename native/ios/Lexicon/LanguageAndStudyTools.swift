@@ -1042,7 +1042,7 @@ struct ActivityHistoryForm:View {
             if rows.isEmpty { Text("No matching saved manuscripts.") }
             ForEach(rows) { row in leaf(row.title,row.language+" · Last edited "+row.updated.formatted(date:.abbreviated,time:.shortened),open:{ vm.openChild(ChildPage(kind:.draftEditor,key:row.id,index:1)) }) }
             Text("These are saved manuscripts, not separate writing-assistance logs. Manage or remove the original in Writing Studio.").font(.lexiconLong(14))
-            Button("Open writing desk") { vm.openChild(ChildPage(kind:.writingStudio)) }
+            Button("Writing Studio") { vm.openChild(ChildPage(kind:.writingStudio)) }
         default:
             let rows = vm.notes.filter { matches($0.title,$0.body) }
             if rows.isEmpty { Text("No matching notes.") }

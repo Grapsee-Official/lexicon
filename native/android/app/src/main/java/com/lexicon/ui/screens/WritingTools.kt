@@ -885,7 +885,7 @@ internal fun WritingStudioDesk(vm: LexiconViewModel, ink: Color, accent: Color, 
         }
         WritingDeskAction("Vocabulary Revision","Revise vocabulary in a draft",ink,accent,card,rule) { open(7) }
         Text("Your manuscripts",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
-        OutlinedButton(onClick={vm.openChild(ChildPage(ChildKind.SETTINGS,index=14))},modifier=Modifier.fillMaxWidth()){Text("Carry your writing desk")}
+        OutlinedButton(onClick={vm.openChild(ChildPage(ChildKind.SETTINGS,index=14))},modifier=Modifier.fillMaxWidth()){Text("Writing Backup")}
         OutlinedTextField(query,{ query = it.take(160) },label = { Text("Find a draft") },singleLine = true,modifier = Modifier.fillMaxWidth())
         val visible = drafts.filter { it.title.contains(query.trim(),true) || it.body.contains(query.trim(),true) }
         if (visible.isEmpty()) ChildParagraph(if (drafts.isEmpty()) "No saved drafts yet. Your first manuscript begins with a blank page." else "No matching drafts.",ink)

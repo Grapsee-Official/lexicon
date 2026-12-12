@@ -1009,7 +1009,7 @@ struct WritingStudioDesk: View {
             }
             action("Vocabulary Revision","Revise vocabulary in a draft") { open(7) }
             Text("Your manuscripts").font(.lexiconDisplay(23))
-            Button("Carry your writing desk"){vm.openChild(ChildPage(kind:.settings,index:14))}.buttonStyle(.bordered)
+            Button("Writing Backup"){vm.openChild(ChildPage(kind:.settings,index:14))}.buttonStyle(.bordered)
             TextField("Find a draft",text:$query).textFieldStyle(.roundedBorder)
                 .onChange(of:query) { value in if value.count > 160 { query = String(value.prefix(160)) } }
             if visible.isEmpty { Text(drafts.isEmpty ? "No saved drafts yet. Your first manuscript begins with a blank page." : "No matching drafts.").font(.lexiconLong(15)) }

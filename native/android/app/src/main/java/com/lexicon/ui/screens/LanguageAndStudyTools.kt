@@ -1015,7 +1015,7 @@ internal fun ActivityHistoryForm(vm:LexiconViewModel,ink:Color,accent:Color,card
                 if (rows.isEmpty()) ChildParagraph("No matching saved manuscripts.",ink)
                 rows.forEach { row -> leaf(row.title,row.language+" · Last edited "+format.format(java.util.Date(row.updated)),{ vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR,key = row.id,index = 1)) }) }
                 ChildParagraph("These are saved manuscripts, not separate writing-assistance logs. Manage or remove the original in Writing Studio.",ink)
-                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO)) }) { Text("Open writing desk") }
+                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO)) }) { Text("Writing Studio") }
             }
             else -> {
                 val rows = state.notes.filter { matches(it.title,it.body) }
