@@ -681,7 +681,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     item { row("Study the meaning",null,true) { vm.openChild(ChildPage(ChildKind.IDIOM_PASSAGE,idiom.id,0)) } }
                     item { row("Study the usage example",null,true) { vm.openChild(ChildPage(ChildKind.IDIOM_PASSAGE,idiom.id,1)) } }
                     item { row("Explore the words in context","Dictionary senses, not a new interpretation",true) { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,idiom.example,4,sourceCode = "en")) } }
-                    item { row("Keep in a collection",null,true) { vm.openChild(ChildPage(ChildKind.COLLECTION,idiom.id,4,shareKind = "phrase")) } }
+                    item { row("Keep in a Collection",null,true) { vm.openChild(ChildPage(ChildKind.COLLECTION,idiom.id,4,shareKind = "phrase")) } }
                     item { row("Keep the expression in Notes",null,true) {
                         vm.addNote(NoteCategory.WORD_NOTE,idiom.phrase,idiom.meaning + "\n\n" + idiom.example).let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
                     } }
@@ -734,7 +734,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     note.attachments.forEach { attachment -> item(key = "note-attachment:" + attachment.id) {
                         row(attachment.name,"Attached reading text",true) { vm.openChild(ChildPage(ChildKind.NOTE,note.id,index = 1,attachmentId = attachment.id)) }
                     } }
-                    item { row("Keep in a collection",null,true) { vm.openChild(ChildPage(ChildKind.COLLECTION,note.id,4,shareKind = "note")) } }
+                    item { row("Keep in a Collection",null,true) { vm.openChild(ChildPage(ChildKind.COLLECTION,note.id,4,shareKind = "note")) } }
                     item { row("Edit note", note.dateLabel, true) { vm.openChild(ChildPage(ChildKind.NOTE_EDITOR, note.id)) } }
                     item { row(if (note.bookmarked) "Remove bookmark" else "Bookmark note", null, false) { vm.toggleNoteBookmark(note.id) } }
                     item { row("Copy note", null, false) { clipboard.setText(AnnotatedString(note.body)) } }
@@ -900,7 +900,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 if (vm.resolveWord(word.id) != null) item {
                     row("Add to study list", null, true) { vm.openChild(ChildPage(ChildKind.ADD_TO_STUDY), word) }
                 }
-                if (vm.resolveWord(word.id) != null) item { row("Keep in a collection",null,true) { vm.openChild(ChildPage(ChildKind.COLLECTION,word.id,4,shareKind = "word"),word) } }
+                if (vm.resolveWord(word.id) != null) item { row("Keep in a Collection",null,true) { vm.openChild(ChildPage(ChildKind.COLLECTION,word.id,4,shareKind = "word"),word) } }
                 else item { ChildParagraph("This entry is not currently available for offline study.", ink) }
             }
             ChildKind.ADD_TO_STUDY -> {
