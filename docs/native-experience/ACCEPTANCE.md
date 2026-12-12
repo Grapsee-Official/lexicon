@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Collection-backup run `48941464866` (commit `7d093ed0`):
+  **completed success** (all jobs). Collections hub button now
+  “Collection Backup” (destination title).
 - Reminders-prose re-verify run `48938954855` (commit `8d1d0621`):
   **completed success** (all jobs) — full pass restored after the
   Maven-429 flake below. Guide step + help answer now say
