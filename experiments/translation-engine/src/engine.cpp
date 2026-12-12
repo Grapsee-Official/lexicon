@@ -2171,7 +2171,7 @@ struct Engine::Impl {
     // eu fui, também): comma plus one adjunct adverb at clause end.
     if(c.temporal.empty()&&stop<end&&ts[stop].surface==",")
      for(auto adv:analyze(l,ts,stop+1,end,Pos::Adverb,budget))
-      if(adv.end==end&&!degree(adv.form->sense)&&(temporal_adjunct(adv.form->sense)||additive_operator(adv.form->sense))){
+      if(adv.end==end&&!degree(adv.form->sense)&&(temporal_adjunct(adv.form->sense)||additive_operator(adv.form->sense)||adv.form->sense=="now")){
        auto timed=c;timed.temporal=adv.form->sense;store(std::move(timed));
       }
     // Two-adverb trailing chains: a degree adverb modifying a
@@ -2843,7 +2843,7 @@ struct Engine::Impl {
        }
        if(p==Pos::VerbIntransitive){
         auto verb=concept(c.predicate);
-        if(verb!="go_path")add(c,p,v.end);
+        add(c,p,v.end);
         if(path_support){
          const std::set<std::string> destination_verbs={"go_path","arrive","return","travel"};
          const std::set<std::string> origin_verbs={"leave","return","arrive"};
