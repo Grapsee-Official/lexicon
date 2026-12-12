@@ -190,7 +190,7 @@ bool infinitival_control(const std::string& auxiliary){
 bool infinitival_clitic_host(const std::string& auxiliary){
  return infinitival_control(auxiliary)||auxiliary=="cessative"||auxiliary=="recent";
 }
-std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_person?",\"proper_person\":true":"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+(n.genitive_relation.empty()?"":",\"genitive_relation\":"+quote(n.genitive_relation))+(n.prenominal_modifier.empty()?"":",\"prenominal_modifier\":"+quote(n.prenominal_modifier))+(n.quantity_bound.empty()?"":",\"quantity_bound\":"+quote(n.quantity_bound))+(n.lexical_prenominal.empty()?"":",\"lexical_prenominal\":"+quote(n.lexical_prenominal))+(n.para_temporal.empty()?"":",\"para_temporal\":"+quote(n.para_temporal))+"}";}
+std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_person?",\"proper_person\":true":"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+(n.genitive_relation.empty()?"":",\"genitive_relation\":"+quote(n.genitive_relation))+(n.prenominal_modifier.empty()?"":",\"prenominal_modifier\":"+quote(n.prenominal_modifier))+(n.quantity_bound.empty()?"":",\"quantity_bound\":"+quote(n.quantity_bound))+(n.lexical_prenominal.empty()?"":",\"lexical_prenominal\":"+quote(n.lexical_prenominal))+(n.para_temporal.empty()?"":",\"para_temporal\":"+quote(n.para_temporal))+(n.stacked_dem.empty()?"":",\"stacked_dem\":"+quote(n.stacked_dem))+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
  if(c.imperative)j+=",\"imperative\":true";
@@ -1250,6 +1250,15 @@ struct Engine::Impl {
      for(auto inner:nominal(l,ts,d.end,end,budget,false,diagnostics,false))
       if(inner.np.determiner.rfind("poss_",0)==0&&agrees(d.form->features.gender,inner.np.source_features.gender)&&agrees(d.form->features.number,inner.np.source_features.number))
        out.push_back(inner);
+  // Stacked demonstrative plus written cardinal (esos dos niños /
+  // essas duas crianças): the demonstrative precedes a cardinal
+  // nominal and agrees with its head.
+  for(auto d:analyze(l,ts,i,end,Pos::Determiner,budget))
+   if(d.form->sense=="proximal"||d.form->sense=="medial"||d.form->sense=="distal")
+    for(auto inner:nominal(l,ts,d.end,end,budget,false,diagnostics,false))
+     if(inner.np.determiner.rfind("number_",0)==0&&agrees(d.form->features.gender,inner.np.source_features.gender)&&agrees(d.form->features.number,inner.np.source_features.number)){
+      auto np=inner.np;np.stacked_dem=d.form->sense;out.push_back({std::move(np),inner.end});
+     }
   for(auto& d:starts)for(auto n:analyze(l,ts,d.second.second,end,Pos::Noun,budget)){
    auto f=n.form->features;
    if(!agrees(f.gender,d.second.first.gender)||!agrees(f.number,d.second.first.number)){reject("determiner_noun_agreement");continue;}
@@ -3467,6 +3476,7 @@ struct Engine::Impl {
    if(af.number!=Number::Plural)abstain("written_cardinal_generation_integrity");
    out.push_back(render_large_written(tl,number_id(determiner,"number_"),af.gender));
   }else if(!determiner.empty()&&np.quantity_bound!="partitive"&&!path_contraction&&!personal_contraction&&!governed_contraction&&!location_contraction&&!(location&&tl==Language::BrazilianPortuguese&&determiner=="def")){
+    if(!np.stacked_dem.empty())out.push_back(one(tl,np.stacked_dem,Pos::Determiner,af).surface);
     if(determiner=="little_amount"){
      auto forms=realize(tl,determiner,Pos::Determiner,af);
      const Form* chosen=nullptr;

@@ -366,6 +366,7 @@ pt_favor	es_favor	favor	favor	noun	noun	-	reverse authored common noun; shared s
 pt_reform	es_reform	reforma	reforma	noun	noun	-	reverse authored common noun; shared synset for reform
 pt_forecast	es_forecast	previsão	pronóstico	noun	noun	-	reverse authored common noun; shared synset for forecast
 pt_rain	es_rain	chuva	lluvia	noun	noun	-	reverse authored common noun; shared synset for rain
+pt_child2	es_child	criança	niño	noun	noun	-	authored common noun; shared synset for child (PT surface criança)
 pt_orphan	es_orphan	órfão	huérfano	noun	noun	-	reverse authored common noun; shared synset for orphan
 pt_war	es_war	guerra	guerra	noun	noun	-	reverse authored common noun; shared synset for war
 pt_political	es_political	político	político	adj	adj	-	reverse authored adjective; shared synset for political

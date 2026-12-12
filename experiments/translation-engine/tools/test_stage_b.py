@@ -1019,6 +1019,8 @@ cases=[
 ("pt-BR","es","Esta é uma bela flor.","Esta es una bella flor."),
 ("es","pt-BR","Tengo dos hermanos y tres hermanas.","Eu tenho dois irmãos e três irmãs."),
 ("pt-BR","es","Tenho dois irmãos e três irmãs.","Yo tengo dos hermanos y tres hermanas."),
+("es","pt-BR","Esos dos niños tenían la misma edad.","Essas duas crianças tinham a mesma idade."),
+("pt-BR","es","Essas duas crianças tinham a mesma idade.","Esos dos niños tenían la misma edad."),
 ("es","pt-BR","¿Tiene esto en una talla más grande?","Tem isto em um tamanho maior?"),
 ("pt-BR","es","Tem em tamanho maior?","¿Tiene en talla más grande?"),
 ("es","pt-BR","El y yo somos profesores.","Ele e eu somos professores."),
