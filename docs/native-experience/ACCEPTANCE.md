@@ -158,6 +158,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Sidebar-case run `48962621779` (commit `b221a02a`):
+  **completed success** (all jobs). Sidebar rows now “Activity
+  History” / “Accessibility & Reading Controls” / “Notifications &
+  Reminders” (exact chrome case).
 - Quick-templates-case run `48960131235` (commit `bd384e05`):
   **completed success** (all jobs). Writing desk action now
   “Quick Templates” (screen title case).
