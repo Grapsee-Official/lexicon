@@ -2625,11 +2625,11 @@ struct Engine::Impl {
          bool cessative_recent_ok=(v.modality=="cessative"||v.modality=="recent")&&(n.first||question);
          if((!v.modality.empty()&&!cessative_recent_ok&&sf.number!=Number::Plural)||(vf.tense==Tense::SubjunctivePresent&&!imperative)){reject("implicit_subject_modal_scope");continue;}
          // A question, explicit negation, or attested imperative contrast supplies mood evidence.
-         if(vf.tense==Tense::Present&&sf.number==Number::Singular&&!question&&!n.first){
+         if(vf.tense==Tense::Present&&sf.number==Number::Singular&&!question&&!n.first&&!(cl.first=="refl_3"&&concept(v.form->sense)=="speak_language")){
           auto contrast=indicative_pro_drop.find({l,v.form->sense});
           if(contrast==indicative_pro_drop.end()||contrast->second!=ts[cl.second].key){reject("implicit_subject_mood_ambiguity");continue;}
          }
-         if(!question&&!n.first&&!imperative&&imperative_homographs.count({l,ts[cl.second].key})){reject("implicit_subject_mood_ambiguity");continue;}
+         if(!question&&!n.first&&!imperative&&!(cl.first=="refl_3"&&concept(v.form->sense)=="speak_language")&&imperative_homographs.count({l,ts[cl.second].key})){reject("implicit_subject_mood_ambiguity");continue;}
         }
        }
        auto m=mapping(l,v.form->sense);if(!m||m->source_pos!=p){if(controlled_infinitive)observe("controlled_mapping_reject");reject("missing_directional_predicate");continue;}
@@ -2783,7 +2783,15 @@ struct Engine::Impl {
         }
        }
        if(!cl.first.empty()){
-        // A third-person accusative must be bound to the unique
+        // Impersonal se with a generic third-person subject and a
+         // named-language object (se habla portugués): the clitic
+         // is the impersonal marker, not a reflexive argument.
+         if(cl.first=="refl_3"&&c.subject=="implicit3"&&concept(c.predicate)=="speak_language"&&p==Pos::VerbTransitive&&c.modality.empty())
+          for(auto np:nominal(l,ts,v.end,end,budget,true,diagnostics,true,false,true))
+           if(np.end==end&&named_language(np.np.noun)&&!np.np.coordinate){
+            Clause x=c;x.has_object=true;x.object=np.np;add(x,p,np.end);
+           }
+         // A third-person accusative must be bound to the unique
         // explicitly licensed discourse object. It is not a guessed
         // translation of the source grammatical gender.
         if(discourse_clitic_support&&discourse_object&&p==Pos::VerbTransitive&&m->target_pos==Pos::VerbTransitive&&

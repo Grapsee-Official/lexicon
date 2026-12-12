@@ -992,6 +992,8 @@ cases=[
 ("pt-BR","es","Você precisa começar logo.","Tú necesitas empezar pronto."),
 ("es","pt-BR","¿No te gustan los gatos?","Você não gosta dos gatos?"),
 ("pt-BR","es","Você não gosta de gatos?","¿No te gustan gatos?"),
+("es","pt-BR","En Brasil se habla portugués.","No Brasil se fala português."),
+("pt-BR","es","No Brasil se fala português.","En Brasil se habla portugués."),
 ("pt-BR","es","Eu estarei de volta em uma hora.","Yo estaré de vuelta en una hora."),
 ("es","pt-BR","Estará de vuelta en diez minutos.","Estará de volta em dez minutos."),
 ("es","pt-BR","¿Tiene esto en una talla más grande?","Tem isto em um tamanho maior?"),
