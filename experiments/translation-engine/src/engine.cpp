@@ -2339,9 +2339,9 @@ struct Engine::Impl {
     if(key!="in"&&key!="in_m"&&key!="in_f"&&key!="in_mp"&&key!="in_fp"&&!(demonstrative_composition_support&&l==Language::BrazilianPortuguese&&fused_demo_for(key,"in")))continue;
     for(auto place:path_nominal(l,ts,pr.end,end,budget,key,diagnostics)){
      const auto& det=place.np.determiner;
-     if(place.end>=end||ts[place.end].surface!=","||place.np.possessor||
+     if(place.end>=end||place.np.possessor||
         (!det.empty()&&det!="def"&&det!="indef"&&!(demonstrative_composition_support&&demonstrative_determiner(det))))continue;
-     starts.push_back({"",place.end+1,std::move(place.np)});
+     starts.push_back({"",place.end+(ts[place.end].surface==","?1:0),std::move(place.np)});
     }
    }
   }
