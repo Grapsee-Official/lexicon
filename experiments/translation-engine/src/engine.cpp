@@ -2919,9 +2919,9 @@ struct Engine::Impl {
         }
         // A where-question binds the locative complement. Keep this
         // gap distinct from ordinary incomplete copular clauses.
-        if(location_question&&question&&concept(c.predicate)=="be_state"&&
+        if(location_question&&question&&(concept(c.predicate)=="be_state"||concept(c.predicate)=="be_identity")&&
            c.modality.empty()&&c.clitic.empty()&&!c.negative&&
-           !c.implicit_subject&&!c.shared_subject){
+           (!c.implicit_subject||c.subject_features.person==Person::Second)&&!c.shared_subject){
          auto loc=c;loc.interrogative="where";add(loc,p,v.end);
         }
         // Eventive ser-passive. The overt grammatical subject is the
@@ -4230,7 +4230,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     // Spanish interrogative inversion with an overt third-person pronoun:
     // normalize subject position for the typed clause parser. Preserve
     // original token offsets and require exactly one complete analysis.
-    if(sl==Language::Spanish&&!interrogative.empty()&&(parses.empty()||object_question||location_question)){
+    if((sl==Language::Spanish||(sl==Language::BrazilianPortuguese&&location_question))&&!interrogative.empty()&&(parses.empty()||object_question||location_question)){
      for(std::size_t i=a+1;i<b;++i){
       for(auto p:impl_->analyze(sl,ts,i,b,Pos::Pronoun,budget)){
        if(p.end!=i+1||(!object_question&&p.form->features.person!=Person::Third))continue;
@@ -4264,7 +4264,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
       bool allowed=(object_question&&c.interrogative=="what_object"&&!c.has_object&&it->second.second==Pos::VerbTransitive)||interrogative=="why"||interrogative=="how"||
         (interrogative=="when"&&(c.temporal.empty()||manner(c.temporal)||deictic_place(c.temporal)))||
         (interrogative=="where"&&!c.has_location&&c.path_role.empty()&&!deictic_place(c.temporal)&&
-         ((it->second.second==Pos::VerbCopular&&c.interrogative=="where"&&concept(c.predicate)=="be_state"&&!c.has_nominal_complement&&c.complement_adjective.empty())||
+         ((it->second.second==Pos::VerbCopular&&c.interrogative=="where"&&(concept(c.predicate)=="be_state"||concept(c.predicate)=="be_identity")&&!c.has_nominal_complement&&c.complement_adjective.empty())||
           (it->second.second==Pos::VerbIntransitive&&std::set<std::string>{"live","work","sleep","study","walk","run","swim","sing","dance"}.count(concept(c.predicate)))));
       if(!allowed)it=parses.erase(it);
       else{c.interrogative=interrogative;++it;}
@@ -4807,7 +4807,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      // subjects, use wh + finite predicate + subject + complement.
      if(tl==Language::Spanish&&!c.experiencer_construction&&c.subject!="implicit3"&&
         c.subject!="you"&&c.subject!="you_pl"&&c.modality.empty()&&
-        (c.interrogative=="what_object"||(c.interrogative=="where"&&c.nominal_subject&&concept(c.predicate)=="be_state")||(!c.nominal_subject&&!c.implicit_subject&&c.subject_features.person==Person::Third))){
+        (c.interrogative=="what_object"||(c.interrogative=="where"&&c.nominal_subject&&(concept(c.predicate)=="be_state"||concept(c.predicate)=="be_identity"))||(!c.nominal_subject&&!c.implicit_subject&&c.subject_features.person==Person::Third))){
       std::size_t subject_words=c.nominal_subject?impl_->realize_np(sl,tl,c.subject_np,false).size():1;
       std::size_t verb_end=subject_words+(c.negative?1:0)+(c.clitic.empty()?0:1)+1;
       if(w.size()<verb_end)abstain("question_generation_integrity");
