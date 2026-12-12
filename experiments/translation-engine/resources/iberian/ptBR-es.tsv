@@ -364,6 +364,7 @@ pt_lunch	es_lunch	almoço	almuerzo	noun	noun	-	reverse authored common noun; sha
 pt_return_noun	es_return_noun	volta	vuelta	noun	noun	-	reverse authored common noun; shared synset for return journey
 pt_favor	es_favor	favor	favor	noun	noun	-	reverse authored common noun; shared synset for favor
 pt_reform	es_reform	reforma	reforma	noun	noun	-	reverse authored common noun; shared synset for reform
+pt_forecast	es_forecast	previsão	pronóstico	noun	noun	-	reverse authored common noun; shared synset for forecast
 pt_political	es_political	político	político	adj	adj	-	reverse authored adjective; shared synset for political
 pt_bigger	es_bigger	grande	grande	adj	adj	-	reverse authored comparative adjective; shared synset for large (PT comparative surface maior in paradigm)
 pt_ugly	es_ugly	feio	feo	adj	adj	-	reverse authored copular adjective identity
