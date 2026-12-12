@@ -996,7 +996,7 @@ struct WritingStudioDesk: View {
             }
             Text("The editor's desk").font(.lexiconDisplay(22))
             action("Rewrite & Tone","Compare English register and wording alternatives") { open(1) }
-            action("Grammar & Proofreading","Review common grammar patterns, spacing and punctuation") { open(2) }
+            action("Proofreading","Review common grammar patterns, spacing and punctuation") { open(2) }
             action("Paraphrase & Clarity","Review simpler expressions without replacing your meaning") { open(3) }
             Text("The correspondence table").font(.lexiconDisplay(22))
             action("Email & Professional Replies","Write beside the incoming letter") { open(4) }

@@ -872,7 +872,7 @@ internal fun WritingStudioDesk(vm: LexiconViewModel, ink: Color, accent: Color, 
         }
         Text("The editor's desk",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
         WritingDeskAction("Rewrite & Tone","Compare English register and wording alternatives",ink,accent,card,rule) { open(1) }
-        WritingDeskAction("Grammar & Proofreading","Review common grammar patterns, spacing and punctuation",ink,accent,card,rule) { open(2) }
+        WritingDeskAction("Proofreading","Review common grammar patterns, spacing and punctuation",ink,accent,card,rule) { open(2) }
         WritingDeskAction("Paraphrase & Clarity","Review simpler expressions without replacing your meaning",ink,accent,card,rule) { open(3) }
         Text("The correspondence table",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
         WritingDeskAction("Email & Professional Replies","Write beside the incoming letter",ink,accent,card,rule) { open(4) }
