@@ -1004,6 +1004,8 @@ cases=[
 ("pt-BR","es","Assine o contrato, por favor.","Firme el contrato, por favor."),
 ("es","pt-BR","Por favor, no haga ruido.","Por favor, não faça barulho."),
 ("pt-BR","es","Por favor, não faça barulho.","Por favor, no haga ruido."),
+("es","pt-BR","Él es un huérfano de la guerra.","Ele é um órfão da guerra."),
+("pt-BR","es","Ele é órfão de guerra.","Él es huérfano de guerra."),
 ("pt-BR","es","É outono, agora.","Es otoño ahora."),
 ("pt-BR","es","Eu fui, também.","Yo también fui."),
 ("es","pt-BR","Yo también fui.","Eu também fui."),
