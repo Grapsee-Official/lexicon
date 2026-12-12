@@ -398,6 +398,6 @@ pt_language_name_fr	es_language_name_fr	francês	francés	noun	noun	-	reverse CL
 pt_language_name_pt	es_language_name_pt	português	portugués	noun	noun	-	reverse CLDR-named language domain sense for Portuguese
 pt_childhood	es_childhood	infância	infancia	noun	noun	-	reverse authored common noun; shared synset for the childhood period
 pt_call_activity	es_call_activity	chamar	llamar	vi	vi	-	reverse authored intransitive calling activity
-pt_do	es_do	fazer	hacer	vt	vt	music,wnobjctx_171c66c068a2954de8b3,wnobjctx_1dc856bb4381ff2c1d07,wnobjctx_7533071fa396f15c764e,wnobjctx_c678f18b5e4a7a3a566f,wnobjctx_fd99ca25e21742807b80,wnp_00d0fa76892be407e8f9	reverse authored directional transfer from UD-attested joint pairs
+pt_do	es_do	fazer	hacer	vt	vt	music,wnobjctx_171c66c068a2954de8b3,wnobjctx_1dc856bb4381ff2c1d07,wnobjctx_7533071fa396f15c764e,wnobjctx_c678f18b5e4a7a3a566f,wnobjctx_fd99ca25e21742807b80,wnp_00d0fa76892be407e8f9,noise	reverse authored directional transfer from UD-attested joint pairs
 pt_lovely	es_lovely	belo	bello	adj	adj	-	reverse authored copular adjective identity
 pt_available	es_available	disponível	disponible	adj	adj	-	reverse authored copular adjective both

@@ -1002,6 +1002,8 @@ cases=[
 ("es","pt-BR","El pronóstico para mañana es más lluvia.","A previsão para amanhã é mais chuva."),
 ("pt-BR","es","A previsão para amanhã é de mais chuva.","El pronóstico para mañana es de más lluvia."),
 ("pt-BR","es","Assine o contrato, por favor.","Firme el contrato, por favor."),
+("es","pt-BR","Por favor, no haga ruido.","Por favor, não faça barulho."),
+("pt-BR","es","Por favor, não faça barulho.","Por favor, no haga ruido."),
 ("pt-BR","es","É outono, agora.","Es otoño ahora."),
 ("pt-BR","es","Eu fui, também.","Yo también fui."),
 ("es","pt-BR","Yo también fui.","Eu também fui."),

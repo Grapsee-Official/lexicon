@@ -59,7 +59,7 @@ struct Clause {
     std::optional<NounPhrase> object_like;
     std::optional<NounPhrase> predicate_pp;
     std::string predicate_pp_favor;
-    bool please=false;
+    bool please=false, please_fronted=false;
     bool controlled_infinitive=false;
     bool passive=false;
     bool imperative=false;
