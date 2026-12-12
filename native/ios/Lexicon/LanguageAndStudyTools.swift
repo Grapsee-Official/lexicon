@@ -821,7 +821,7 @@ struct PersonalCollections: View {
             Text("THE PERSONAL BOOKCASE").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text("Keep the words, expressions and thoughts that you wish to return to.").font(.lexiconLong(16))
             Button("Bind a new volume") { vm.openChild(ChildPage(kind:.collection,index:2)) }.buttonStyle(.borderedProminent).disabled(shelves.count >= 100)
-            Button("Collection backup and note links") { vm.openChild(ChildPage(kind:.settings,index:13)) }.buttonStyle(.bordered)
+            Button("Collection Backup") { vm.openChild(ChildPage(kind:.settings,index:13)) }.buttonStyle(.bordered)
             TextField("Find a collection",text:$query).textFieldStyle(.roundedBorder)
             let visible = shelves.filter { matches($0.title,$0.description,$0.category ?? "") }.sorted { $0.title < $1.title }
             if visible.isEmpty { Text("No matching volumes. Your discoveries can begin with an empty shelf.").font(.lexiconLong(15)) }

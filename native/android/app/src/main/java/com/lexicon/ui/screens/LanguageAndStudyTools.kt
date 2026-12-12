@@ -819,7 +819,7 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
                 Text("THE PERSONAL BOOKCASE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                 ChildParagraph("Keep the words, expressions and thoughts that you wish to return to.",ink)
                 Button(enabled = shelves.size < 100,onClick = { vm.openChild(ChildPage(ChildKind.COLLECTION,index = 2)) },modifier = Modifier.fillMaxWidth()) { Text("Bind a new volume") }
-                OutlinedButton(onClick={vm.openChild(ChildPage(ChildKind.SETTINGS,index=13))},modifier=Modifier.fillMaxWidth()){Text("Collection backup and note links")}
+                OutlinedButton(onClick={vm.openChild(ChildPage(ChildKind.SETTINGS,index=13))},modifier=Modifier.fillMaxWidth()){Text("Collection Backup")}
                 OutlinedTextField(query,{ query = it.take(160) },label = { Text("Find a collection") },modifier = Modifier.fillMaxWidth())
                 val visible = shelves.filter { matches(it.title,it.description,it.category) }.sortedBy { it.title.lowercase() }
                 if (visible.isEmpty()) ChildParagraph("No matching volumes. Your discoveries can begin with an empty shelf.",ink)
