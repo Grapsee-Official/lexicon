@@ -752,7 +752,7 @@ private struct ChildReadingScreen: View {
     }
 
     @ViewBuilder private var collectionContent: some View {
-        link("Personal collections", "Create a named shelf") { vm.openChild(ChildPage(kind: .collection, index: 1)) }
+        link("Personal Collections", "Create a named shelf") { vm.openChild(ChildPage(kind: .collection, index: 1)) }
         let ids = page.key == "Favorites" ? vm.favoriteWordIds : vm.savedWordIds
         let distinctIds = ids.reduce(into: [String]()) { result, id in
             if !result.contains(id) { result.append(id) }
@@ -988,7 +988,7 @@ private struct ChildReadingScreen: View {
         }
         if !sources.isEmpty { link("Word sources","Attribution for the original entry") { vm.openChild(ChildPage(kind:.sources),word:word) } }
         else { paragraph("No separate source record is available.") }
-        link("Word relationships") { vm.openChild(ChildPage(kind:.wordActions,index:3),word:word) }
+        link("Word Relationships") { vm.openChild(ChildPage(kind:.wordActions,index:3),word:word) }
     }
 
     @ViewBuilder private var wordUsageContents: some View {

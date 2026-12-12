@@ -598,7 +598,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             ChildKind.COLLECTION -> if (page.index > 0) {
                 item { PersonalCollections(vm, page, ink, accent, card, rule) }
             } else {
-                item { row("Personal collections", "Create a named shelf", true) { vm.openChild(ChildPage(ChildKind.COLLECTION, index = 1)) } }
+                item { row("Personal Collections", "Create a named shelf", true) { vm.openChild(ChildPage(ChildKind.COLLECTION, index = 1)) } }
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("THE WORDS YOU HAVE KEPT",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp)
@@ -807,7 +807,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 }
                 if (sources.isNotEmpty()) item { row("Word sources","Attribution for the original entry",true) { vm.openChild(ChildPage(ChildKind.SOURCES),word) } }
                 else item { ChildParagraph("No separate source record is available.",ink) }
-                item { row("Word relationships",null,true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS,index = 3),word) } }
+                item { row("Word Relationships",null,true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS,index = 3),word) } }
             } else if (page.index == 5) {
                 val code = if (word.language.equals("English",true)) "en" else state.catalogInfo?.languages?.firstOrNull { it.name.equals(word.language,true) }?.code
                     ?: LexiconData.thirtySixLanguages.firstOrNull { it.first.equals(word.language,true) }?.second
