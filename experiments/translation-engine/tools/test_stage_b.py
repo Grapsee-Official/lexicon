@@ -989,7 +989,7 @@ cases=[
 ("pt-BR","es","Saia da cama!","¡Salga de la cama!"),
 ("pt-BR","es","Você não precisa trazer o almoço.","Tú no necesitas traer el almuerzo."),
 ("es","pt-BR","No necesitas traer tu almuerzo.",None),
-("pt-BR","es","Você precisa começar logo.","Tú necesitas comenzar pronto."),
+("pt-BR","es","Você precisa começar logo.","Tú necesitas empezar pronto."),
 ("es","pt-BR","¿Tiene esto en una talla más grande?","Tem isto em um tamanho maior?"),
 ("pt-BR","es","Tem em tamanho maior?","¿Tiene en talla más grande?"),
 ("es","pt-BR","El y yo somos profesores.","Ele e eu somos professores."),
