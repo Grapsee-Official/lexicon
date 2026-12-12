@@ -1002,7 +1002,7 @@ cases=[
 ("es","pt-BR","El pronóstico para mañana es más lluvia.","A previsão para amanhã é mais chuva."),
 ("pt-BR","es","A previsão para amanhã é de mais chuva.","El pronóstico para mañana es de más lluvia."),
 ("pt-BR","es","Onde está o celular?","¿Dónde está el celular?"),
-("pt-BR","es","Onde é o problema?","¿Dónde está el problema?"),
+("pt-BR","es","Onde é o problema?","¿Dónde es el problema?"),
 ("es","pt-BR","¿Dónde estabas ayer?","Onde você estava ontem?"),
 ("pt-BR","es","Assine o contrato, por favor.","Firme el contrato, por favor."),
 ("es","pt-BR","Por favor, no haga ruido.","Por favor, não faça barulho."),

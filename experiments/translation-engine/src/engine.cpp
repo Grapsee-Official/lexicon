@@ -2919,7 +2919,7 @@ struct Engine::Impl {
         }
         // A where-question binds the locative complement. Keep this
         // gap distinct from ordinary incomplete copular clauses.
-        if(location_question&&question&&(concept(c.predicate)=="be_state"||concept(c.predicate)=="be_identity")&&
+        if(location_question&&question&&(concept(c.predicate)=="be_state"||(concept(c.predicate)=="be_identity"&&l==Language::BrazilianPortuguese&&c.nominal_subject&&!human_object(l,c.subject_np.noun)))&&
            c.modality.empty()&&c.clitic.empty()&&!c.negative&&
            (!c.implicit_subject||c.subject_features.person==Person::Second)&&!c.shared_subject){
          auto loc=c;loc.interrogative="where";add(loc,p,v.end);
