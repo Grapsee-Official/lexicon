@@ -139,7 +139,7 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
             Triple("Writing", "Writing Studio", ChildPage(ChildKind.WRITING_STUDIO, index = 0)),
             Triple("Translation", "Translation Studio", ChildPage(ChildKind.TRANSLATION_STUDIO, index = 0)),
             Triple("Communication", "Conversation Translator", ChildPage(ChildKind.CONVERSATION, index = 0)),
-            Triple("Study", "Study lists", ChildPage(ChildKind.STUDY_LIST, index = 3)),
+            Triple("Study", "Personal Study Plan", ChildPage(ChildKind.STUDY_LIST, index = 3)),
         ).filter { it.first in interests }
         if (shortcuts.isNotEmpty()) item(key = "chosen-interests") {
             SettingsGroup(title = "Your favourite corners") {
