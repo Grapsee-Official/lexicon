@@ -158,6 +158,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Study-detail re-verify run `48894655138` (commit `7d641eb1`):
+  **completed success** (all jobs) — full pass restored after the
+  `48889701713` sync flake below. Study-detail rows now “Learning
+  Goals” / “Learning Progress” / “Personal Study Plan”.
 - Study-detail run `48889701713` (commit `7d641eb1`): C++ ✅, Android ✅,
   iOS compile ✅; iOS capture ❌ `light/dictionary_home` no sync ack
   after 4 attempts (`light/home` passed quality+bookplate; string-only
