@@ -161,15 +161,15 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
                 SettingsRow(Icons.Outlined.Language, "Translation Studio", "Translation Studio", "Local words", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 0)) })
                 SettingsRow(Icons.Outlined.Language, "Conversation Translator", "Conversation Translator", "Letter by letter", { viewModel.openChild(ChildPage(ChildKind.CONVERSATION, index = 0)) })
                 SettingsRow(Icons.Outlined.Language, "Camera Translator", "Camera Translator", "On this device", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 1)) })
-                SettingsRow(Icons.Outlined.Description, "Document Translation", "Document Translation", "Import a file", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 3)) })
+                SettingsRow(Icons.Outlined.Description, "Document Translation Import", "Document Translation Import", "Import a file", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 3)) })
                 SettingsRow(Icons.Outlined.Language, "Language Explorer", "Language Explorer", "36 languages", { viewModel.openChild(ChildPage(ChildKind.LANGUAGES, index = 0)) })
-                SettingsRow(Icons.Outlined.Language, "Preferred language pairs", "Preferred language pairs", "Your directions", { viewModel.openChild(ChildPage(ChildKind.LANGUAGES, index = 1)) })
+                SettingsRow(Icons.Outlined.Language, "Language Pair Manager", "Language Pair Manager", "Your directions", { viewModel.openChild(ChildPage(ChildKind.LANGUAGES, index = 1)) })
                 SettingsRow(Icons.Outlined.Description, "Selected Text Companion", "Selected Text Companion", "Paste or select text", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 5)) }, isLast = true)
             }
         }
         item(key = "explore-words") {
             SettingsGroup(title = "Words & Expressions") {
-                SettingsRow(Icons.Outlined.Description, "Phrases & Idioms", "Phrases & Idioms", "Expressions", { viewModel.openChild(ChildPage(ChildKind.IDIOM, index = 0)) })
+                SettingsRow(Icons.Outlined.Description, "Phrase & Idiom Explorer", "Phrase & Idiom Explorer", "Expressions", { viewModel.openChild(ChildPage(ChildKind.IDIOM, index = 0)) })
                 SettingsRow(Icons.Outlined.Description, "Expanded Exploration", "Words in other languages", "Where recorded", { viewModel.navigate(ScreenRoute.EXPANDED_EXPLORATION) })
                 SettingsRow(Icons.Outlined.DateRange, "Word of the Day", "Word of the Day", "Daily word", { viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY) })
                 SettingsRow(Icons.Outlined.StarOutline, "Category Directory", "Explore by category", "Subjects", { viewModel.navigate(ScreenRoute.CATEGORY_DIRECTORY) })

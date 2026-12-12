@@ -44,13 +44,13 @@ struct ExploreScreen: View {
                     SettingsRowSpec(icon:"character.bubble",label:"Translation Studio",value:"Local words",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:0)) }),
                     SettingsRowSpec(icon:"bubble.left.and.bubble.right",label:"Conversation Translator",value:"Letter by letter",action:{ vm.openChild(ChildPage(kind:.conversation,index:0)) }),
                     SettingsRowSpec(icon:"camera",label:"Camera Translator",value:"On this device",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:1)) }),
-                    SettingsRowSpec(icon:"doc.text",label:"Document Translation",value:"Import a file",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:3)) }),
+                    SettingsRowSpec(icon:"doc.text",label:"Document Translation Import",value:"Import a file",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:3)) }),
                     SettingsRowSpec(icon:"globe",label:"Language Explorer",value:"36 languages",action:{ vm.openChild(ChildPage(kind:.languages,index:0)) }),
-                    SettingsRowSpec(icon:"arrow.left.arrow.right",label:"Preferred language pairs",value:"Your directions",action:{ vm.openChild(ChildPage(kind:.languages,index:1)) }),
+                    SettingsRowSpec(icon:"arrow.left.arrow.right",label:"Language Pair Manager",value:"Your directions",action:{ vm.openChild(ChildPage(kind:.languages,index:1)) }),
                     SettingsRowSpec(icon:"text.viewfinder",label:"Selected Text Companion",value:"Paste or select text",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:5)) }),
                 ])
                 SettingsGroup(title:"Words & Expressions",rows:[
-                    SettingsRowSpec(icon:"quote.bubble",label:"Phrases & Idioms",value:"Expressions",action:{ vm.openChild(ChildPage(kind:.idiom,index:0)) }),
+                    SettingsRowSpec(icon:"quote.bubble",label:"Phrase & Idiom Explorer",value:"Expressions",action:{ vm.openChild(ChildPage(kind:.idiom,index:0)) }),
                     SettingsRowSpec(icon:"character.book.closed",label:"Words in other languages",value:"Where recorded",action:{ vm.navigate(to:.expandedExploration) }),
                     SettingsRowSpec(icon:"calendar",label:"Word of the Day",value:"Daily word",action:{ vm.navigate(to:.wordOfTheDay) }),
                     SettingsRowSpec(icon:"square.grid.2x2",label:"Explore by category",value:"Subjects",action:{ vm.navigate(to:.categoryDirectory) }),
