@@ -57,6 +57,7 @@ struct Clause {
     std::shared_ptr<const RelativeClause> object_infinitive;
     std::optional<NounPhrase> comitative;
     std::optional<NounPhrase> object_like;
+    std::optional<NounPhrase> predicate_pp;
     bool controlled_infinitive=false;
     bool passive=false;
     bool imperative=false;

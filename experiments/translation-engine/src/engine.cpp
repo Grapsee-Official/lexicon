@@ -236,7 +236,7 @@ std::string extended_json(const Clause& c,Pos p){
   }
   j+="]";
  }
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+(c.adjective_complement?",\"adjective_complement\":"+np_json(*c.adjective_complement):"")+(c.object_de_noun?",\"object_de_noun\":"+np_json(*c.object_de_noun):"")+(c.object_infinitive?",\"object_infinitive\":1":"")+(c.comitative?",\"comitative\":"+np_json(*c.comitative):"")+(c.object_like?",\"object_like\":"+np_json(*c.object_like):"")+(c.manner_adjective.empty()?"":",\"manner_adjective\":"+quote(c.manner_adjective))+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+(c.adjective_complement?",\"adjective_complement\":"+np_json(*c.adjective_complement):"")+(c.object_de_noun?",\"object_de_noun\":"+np_json(*c.object_de_noun):"")+(c.object_infinitive?",\"object_infinitive\":1":"")+(c.comitative?",\"comitative\":"+np_json(*c.comitative):"")+(c.object_like?",\"object_like\":"+np_json(*c.object_like):"")+(c.manner_adjective.empty()?"":",\"manner_adjective\":"+quote(c.manner_adjective))+(c.predicate_pp?",\"predicate_pp\":"+np_json(*c.predicate_pp):"")+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 bool spanish_or_before_o(std::string_view word){
@@ -1729,7 +1729,7 @@ struct Engine::Impl {
    // A duration quantity is not a temporal endpoint. Only explicit
    // anchored nominal landmarks are admitted; no numeric inference.
    if(det!="def"&&det!="proximal"&&det!="medial"&&det!="distal"&&
-      det!="poss_i"&&det!="poss_we"&&!(det=="indef"&&(role=="before"||role=="after"||role=="in_future")))return;
+      det!="poss_i"&&det!="poss_we"&&!(det=="indef"&&(role=="before"||role=="after"))&&!(role=="in_future"&&(det=="indef"||det.rfind("number_",0)==0)))return;
    out.push_back({role,n.np,n.end});
   };
   for(auto marker:analyze(l,ts,i,end,Pos::Preposition,budget)){
@@ -1757,7 +1757,7 @@ struct Engine::Impl {
      // tense so present/past readings stay locked.
      static const std::set<std::string> durations={"hour","minute","day","week","month","year"};
      for(auto n:nominal(l,ts,marker.end,end,budget,false,diagnostics,false))
-      if(n.np.determiner=="indef"&&durations.count(concept(n.np.noun)))add("in_future",n);
+      if((n.np.determiner=="indef"||n.np.determiner.rfind("number_",0)==0)&&durations.count(concept(n.np.noun)))add("in_future",n);
     }else if(k=="to"||k=="to_m"||k=="to_f"||k=="to_mp"||k=="to_fp"||k=="destination"){
     // Clock time: a las siete / as sete horas. The cardinal is a
     // typed determiner; an explicit hour noun may follow.
@@ -2916,6 +2916,15 @@ struct Engine::Impl {
           Clause loc=c;loc.has_location=true;loc.location=np.np;add(loc,p,np.end);
          }
         }
+        // Stative de-complement for return state (estar de volta /
+        // de vuelta): de plus a bare return nominal.
+        if(concept(c.predicate)=="be_state"&&c.modality.empty())
+         for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget))
+          if(pr.form->sense=="de")
+           for(auto n:analyze(l,ts,pr.end,end,Pos::Noun,budget))
+            if(concept(n.form->sense)=="return_noun"&&mapping(l,n.form->sense)){
+             Clause x=c;x.predicate_pp=NounPhrase{n.form->sense,"","",n.form->features};add(x,p,n.end);
+            }
         if(spatial_relation_support&&concept(c.predicate)=="be_state"&&c.modality.empty()&&
            !location_question&&(!c.implicit_subject||inflected_locative)){
          for(auto m:spatial_phrases(l,ts,v.end,end,budget,diagnostics)){
@@ -3725,7 +3734,11 @@ struct Engine::Impl {
     words.push_back(surface);words.insert(words.end(),constituent.begin(),constituent.end());
    }
   }else if(!c.additional_adjectives.empty())abstain("missing_coordinated_predicate_head");
-  if(c.adjective_complement){
+  if(c.predicate_pp){
+    words.push_back(one(tl,"de",Pos::Preposition,{}).surface);
+    auto np=realize_np(sl,tl,*c.predicate_pp,false);words.insert(words.end(),np.begin(),np.end());
+   }
+   if(c.adjective_complement){
     auto np=realize_np(sl,tl,*c.adjective_complement,true,nullptr,false,false,"",false,"de");words.insert(words.end(),np.begin(),np.end());
    }
    if(c.subject_infinitive){

@@ -361,6 +361,7 @@ es_chinese	pt_chinese	chino	chinês	adj	adj	-	authored adjective; shared synset 
 es_needed	pt_needed	preciso	preciso	adj	adj	-	authored adjective; shared synset for necessary
 es_size	pt_size	tamaño	tamanho	noun	noun	-	authored common noun; shared synset for size (ES garment-size surface talla in paradigm)
 es_lunch	pt_lunch	almuerzo	almoço	noun	noun	-	authored common noun; shared synset for lunch meal
+es_return_noun	pt_return_noun	vuelta	volta	noun	noun	-	authored common noun; shared synset for return journey
 es_bigger	pt_bigger	grande	grande	adj	adj	-	authored comparative adjective; shared synset for large (PT comparative surface maior in paradigm)
 es_ugly	pt_ugly	feo	feio	adj	adj	-	authored copular adjective identity
 es_pregnant	pt_pregnant	embarazado	grávido	adj	adj	-	authored copular adjective state
