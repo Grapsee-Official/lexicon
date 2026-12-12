@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Favourite-corner run `48955122825` (commit `73b62366`):
+  **completed success** (all jobs). Explore Study favourite corner
+  now “Personal Study Plan” (destination title; siblings exact).
 - Accessibility-step run `48952282175` (commit `9d1b1c3c`):
   **completed success** (all jobs). Accessibility guide step now
   “Choose reading size, spacing and appearance in Reading
