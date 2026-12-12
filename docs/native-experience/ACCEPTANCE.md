@@ -158,6 +158,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Reminders-prose run `48937799438` (commit `8d1d0621`): C++ ✅, iOS ✅,
+  Android ❌ at dependency resolution — Maven Central HTTP 429 for
+  `junit-4.13.2.pom` (known network flake; same signature as run
+  `48401795445`). Gate not lowered; re-dispatched.
 - Title-case run `48935326550` (commit `9e0888fe`):
   **completed success** (all jobs) — second consecutive full pass
   since the `48889701713` flake. Rows now “Personal Collections” /
