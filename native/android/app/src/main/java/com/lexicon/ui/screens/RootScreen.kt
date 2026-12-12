@@ -1053,7 +1053,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 if (template == null) item { ChildParagraph("This template is no longer available.", ink) }
                 else {
                     item { ChildParagraph(template.subtitle, ink) }
-                    item { row("Write from this template", "Open an editable note", true) { vm.openChild(ChildPage(ChildKind.TEMPLATE_DRAFT, template.id)) } }
+                    item { row("Write from template", "Open an editable note", true) { vm.openChild(ChildPage(ChildKind.TEMPLATE_DRAFT, template.id)) } }
                     template.sampleWords.forEach { term -> item { row(term, "Look up in the dictionary", true) { vm.lookupSelectedText(term) } } }
                     item { row(if (template.starred) "Unstar template" else "Star template", null, false) { vm.toggleTemplateStar(template.id) } }
                     if (template.id.startsWith("tpl_")) {

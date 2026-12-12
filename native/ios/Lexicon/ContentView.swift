@@ -1120,7 +1120,7 @@ private struct ChildReadingScreen: View {
     @ViewBuilder private var templateContent: some View {
         if let template {
             paragraph(template.subtitle)
-            link("Write from this template", "Open an editable note") { vm.openChild(ChildPage(kind: .templateDraft, key: template.id)) }
+            link("Write from template", "Open an editable note") { vm.openChild(ChildPage(kind: .templateDraft, key: template.id)) }
             ForEach(Array(template.sampleWords.enumerated()), id: \.offset) { _, term in
                 link(term, "Look up in the dictionary") { vm.lookupSelectedText(term) }
             }
