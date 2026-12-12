@@ -1017,6 +1017,8 @@ cases=[
 ("es","pt-BR","Ese es mi auto.","Esse é meu automóvel."),
 ("pt-BR","es","Esse é meu carro.","Ese es mi coche."),
 ("pt-BR","es","Esta é uma bela flor.","Esta es una bella flor."),
+("es","pt-BR","Tengo dos hermanos y tres hermanas.","Tenho dois irmãos e três irmãs."),
+("pt-BR","es","Tenho dois irmãos e três irmãs.","Tengo dos hermanos y tres hermanas."),
 ("es","pt-BR","¿Tiene esto en una talla más grande?","Tem isto em um tamanho maior?"),
 ("pt-BR","es","Tem em tamanho maior?","¿Tiene en talla más grande?"),
 ("es","pt-BR","El y yo somos profesores.","Ele e eu somos professores."),

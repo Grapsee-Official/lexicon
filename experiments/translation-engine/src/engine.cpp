@@ -1455,11 +1455,12 @@ struct Engine::Impl {
   std::vector<NPMatch> out;
   if(!nominal_coordination_support)return out;
   static const std::set<std::string> determiners={"def","indef","poss_i","poss_we","proximal","medial","distal"};
+  auto det_ok=[&](const std::string& d){return determiners.count(d)||d.rfind("number_",0)==0;};
   for(auto a:nominal(l,ts,i,end,budget,false,diagnostics,false)){
-   if(!determiners.count(a.np.determiner))continue;
+   if(!det_ok(a.np.determiner))continue;
    for(auto c:analyze(l,ts,a.end,end,Pos::Conjunction,budget))if(c.form->sense=="and")
     for(auto b:nominal(l,ts,c.end,end,budget,false,diagnostics,false)){
-     if(!determiners.count(b.np.determiner))continue;
+     if(!det_ok(b.np.determiner))continue;
      auto n=a.np;n.coordinate=std::make_shared<const NounPhrase>(b.np);out.push_back({std::move(n),b.end});
     }
   }
@@ -3288,7 +3289,7 @@ struct Engine::Impl {
           // are allowed to override a conflicting parse.
           if(marked||human_object(l,np.np.noun)||np.np.determiner.empty()){reject("automatic_transitive_object_unresolved");continue;}
          }
-         if(np.np.coordinate&&(!allows_object(l,c.predicate,*m,np.np.coordinate->noun)||human_object(l,np.np.noun)||human_object(l,np.np.coordinate->noun)||p!=Pos::VerbTransitive||marked)){reject("coordinated_object_argument_constraint");continue;}
+         if(np.np.coordinate&&(!allows_object(l,c.predicate,*m,np.np.coordinate->noun)||(human_object(l,np.np.noun)||human_object(l,np.np.coordinate->noun))&&concept(c.predicate)!="have"||p!=Pos::VerbTransitive||marked)){reject("coordinated_object_argument_constraint");continue;}
          bool human=p==Pos::VerbTransitive&&personal_a(l,c.predicate,np.np.noun);
          if(l==Language::Spanish&&human!=marked){reject("personal_a_constraint");continue;}
          if(marked&&std::get<0>(obj)=="to"&&np.np.determiner=="def"&&np.np.source_features.gender==Gender::Masculine&&np.np.source_features.number==Number::Singular){reject("personal_a_contraction");continue;}
