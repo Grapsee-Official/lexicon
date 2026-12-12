@@ -3043,7 +3043,7 @@ struct Engine::Impl {
           { bool adj_route=false;
           for(auto a:analyze(l,ts,v.end,end,Pos::Adjective,budget))if(copular.find({l,a.form->sense})!=copular.end()&&mapping(l,a.form->sense))adj_route=true;
           if(!adj_route)for(auto bp:nominal(l,ts,v.end,end,budget,true,diagnostics,true,true)){
-           if(!bp.np.determiner.empty()||bp.np.possessor||bp.np.coordinate)continue;
+           if(!bp.np.determiner.empty()||(bp.np.possessor&&bp.np.genitive_relation!="lexical_de")||bp.np.coordinate)continue;
            if(!agrees(bp.np.source_features.gender,sf.gender))continue;
            if(bp.np.source_features.number!=sf.number){reject("nominal_predicate_number");continue;}
            Clause bx=c;bx.has_nominal_complement=true;bx.nominal_complement=bp.np;add(bx,p,bp.end);
