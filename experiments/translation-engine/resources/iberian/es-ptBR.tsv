@@ -365,6 +365,7 @@ es_return_noun	pt_return_noun	vuelta	volta	noun	noun	-	authored common noun; sha
 es_favor	pt_favor	favor	favor	noun	noun	-	authored common noun; shared synset for favor
 es_reform	pt_reform	reforma	reforma	noun	noun	-	authored common noun; shared synset for reform
 es_forecast	pt_forecast	pronóstico	previsão	noun	noun	-	authored common noun; shared synset for forecast
+es_rain	pt_rain	lluvia	chuva	noun	noun	-	authored common noun; shared synset for rain
 es_political	pt_political	político	político	adj	adj	-	authored adjective; shared synset for political
 es_bigger	pt_bigger	grande	grande	adj	adj	-	authored comparative adjective; shared synset for large (PT comparative surface maior in paradigm)
 es_ugly	pt_ugly	feo	feio	adj	adj	-	authored copular adjective identity
