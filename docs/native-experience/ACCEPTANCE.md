@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Atlas-rows run `48970619743` (commit `5744e7ff`):
+  **completed success** (all jobs). Atlas rows now “Phrase & Idiom
+  Explorer” / “Offline Pack Detail” (destination titles, singular).
 - New-template-case run `48967842627` (commit `4ab8aa52`):
   **completed success** (all jobs). Template card now “New
   template” (destination chrome case; section action already exact).
