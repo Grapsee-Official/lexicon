@@ -158,6 +158,12 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Watercolours run `49129480863` (commit `4113c241`, by Astra):
+  **completed success** (all jobs incl. quality/bookplate/diversity
+  gates). 18 paired paintings integrated (7 commissioned scenes +
+  profile bookplate + 10 earlier-scene headers/quotes); checker
+  passes (18 pairs). Owner final visual approval from CI captures
+  still pending.
 - Header-bell-label run `49126957674` (commit `5dbe07e7`):
   **completed success** (all jobs). Bell accessibility label now
   “Word of the Day” (its actual destination).
