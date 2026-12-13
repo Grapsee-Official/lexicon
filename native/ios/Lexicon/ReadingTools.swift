@@ -363,7 +363,7 @@ struct ReadingLibraryForm: View {
                     Text(book.title).font(.lexiconDisplay(22))
                     Text((languages.first { $0.code == book.language }?.name ?? "Language not specified") + " · " + (available ? "Local text" : "File unavailable")).font(.lexiconBody(12)).foregroundStyle(p.accent)
                     Text("Reading position: section \(book.position+1) · \(book.bookmarks.count) bookmarks").font(.lexiconLong(15))
-                    Button("Open volume") { open(book,index:2) }.buttonStyle(.borderedProminent)
+                    Button("Book Detail") { open(book,index:2) }.buttonStyle(.borderedProminent)
                     Button("Continue reading") { open(book,index:3) }.buttonStyle(.bordered).disabled(!available)
                 }.padding(14).frame(maxWidth:.infinity,alignment:.leading)
                     .background(p.card,in:RoundedRectangle(cornerRadius:12))
@@ -1738,7 +1738,7 @@ struct ReadingBackupForm:View{
                     }.buttonStyle(.borderedProminent).disabled(busy || exists || rows.count>=100)
                     Button("Discard backup preview"){self.pending=nil}
                 }
-                if rows.contains(where:{$0.id==selected}){Button("Open selected volume"){vm.openChild(ChildPage(kind:.readingLibrary,key:selected,index:2))}}
+                if rows.contains(where:{$0.id==selected}){Button("Book Detail"){vm.openChild(ChildPage(kind:.readingLibrary,key:selected,index:2))}}
             }else{Text("The reading shelf metadata is unreadable. Nothing has been overwritten.").font(.lexiconLong(15))}
             if busy{ProgressView("Reading archive…")}
             if !status.isEmpty{Text(status).font(.lexiconLong(14))}

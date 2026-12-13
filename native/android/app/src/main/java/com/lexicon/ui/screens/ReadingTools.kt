@@ -245,7 +245,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                             Text(name,color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
                             Text((languages.firstOrNull { it.code == code }?.name ?: "Language not specified") + " · " + if (available) "Local text" else "File unavailable",color = accent,fontSize = 12.sp)
                             ChildParagraph("Reading position: section " + (store.getInt(key + ":page",0)+1) + " · " + store.getStringSet(key + ":marks",emptySet()).orEmpty().size + " bookmarks",ink)
-                            Button(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,key,2)) },modifier = Modifier.fillMaxWidth()) { Text("Open volume") }
+                            Button(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,key,2)) },modifier = Modifier.fillMaxWidth()) { Text("Book Detail") }
                             OutlinedButton(enabled = available,onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,key,3)) },modifier = Modifier.fillMaxWidth()) { Text("Continue reading") }
                         }
                     }
@@ -1276,7 +1276,7 @@ internal fun ReadingBackupForm(vm:LexiconViewModel,preferred:String,ink:Color) {
     }
     if(busy)androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
     if(status.isNotBlank())ChildParagraph(status,ink)
-    if(selected in ids && !busy)TextButton(onClick={vm.openChild(ChildPage(ChildKind.READING_LIBRARY,selected,2))}){Text("Open selected volume")}
+    if(selected in ids && !busy)TextButton(onClick={vm.openChild(ChildPage(ChildKind.READING_LIBRARY,selected,2))}){Text("Book Detail")}
 }
 
 
