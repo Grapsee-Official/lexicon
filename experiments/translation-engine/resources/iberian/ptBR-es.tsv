@@ -39,7 +39,7 @@ pt_learn	es_learn	aprender	aprender	vt	vt	word,language,lesson	reverse: learn
 pt_teach	es_teach	ensinar	enseñar	vt	vt	language,lesson	reverse: teach subject matter
 pt_pay	es_pay	pagar	pagar	vt	vt	bill	reverse: pay bill
 pt_use	es_use	usar	usar	vt	vt	phone,computer,key,word,language,chair,table,salt	reverse: use object
-pt_have	es_have	ter	tener	vt	vt	book,key,car,house,phone,computer,bag,box,dog,cat,child,friend,money,question,contract,autonomy,duration,importance,brother,sister,problem,train,bathroom,age	reverse: possession; added exact lemma pairs supported by both UD language corpora
+pt_have	es_have	ter	tener	vt	vt	book,key,car,house,phone,computer,bag,box,dog,cat,child,friend,money,question,contract,autonomy,duration,importance,brother,sister,problem,train,bathroom,age,hunger	reverse: possession; added exact lemma pairs supported by both UD language corpora
 pt_be_identity	es_be_identity	ser	ser	vc	vc	-	reverse: copular property; no existential sense
 pt_be_state	es_be_state	estar	estar	vc	vc	-	reverse: copular state; no existential sense
 pt_start	es_start	começar	empezar	vi	vi	-	reverse: begin intransitive
@@ -370,6 +370,8 @@ pt_child2	es_child	criança	niño	noun	noun	-	authored common noun; shared synse
 pt_age	es_age	idade	edad	noun	noun	-	reverse authored common noun; shared synset for age
 pt_crystal	es_crystal	vidro	cristal	noun	noun	-	reverse authored common noun; shared synset for glass material
 pt_landscape	es_landscape	paisagem	paisaje	noun	noun	-	reverse authored common noun; shared synset for landscape
+pt_hunger	es_hunger	fome	hambre	noun	noun	-	reverse authored common noun; shared synset for hunger
+pt_dead	es_dead	morto	muerto	noun	noun	-	reverse authored common noun; shared synset for dead person
 pt_pretty	es_pretty	lindo	lindo	adj	adj	-	reverse authored adjective; shared synset for pretty/beautiful
 pt_orphan	es_orphan	órfão	huérfano	noun	noun	-	reverse authored common noun; shared synset for orphan
 pt_war	es_war	guerra	guerra	noun	noun	-	reverse authored common noun; shared synset for war

@@ -4969,7 +4969,9 @@ def main():
    (("es","es_crystal","es_clock","def","pt_crystal","pt_clock"),["cristal","reloj"],["vidro","relógio"]),
    (("es","es_crystal","es_clock","poss","pt_crystal","pt_clock"),["cristal","reloj"],["vidro","relógio"]),
    (("pt-BR","pt_crystal","pt_clock","def","es_crystal","es_clock"),["vidro","relógio"],["cristal","reloj"]),
-   (("pt-BR","pt_crystal","pt_clock","poss","es_crystal","es_clock"),["vidro","relógio"],["cristal","reloj"])):
+   (("pt-BR","pt_crystal","pt_clock","poss","es_crystal","es_clock"),["vidro","relógio"],["cristal","reloj"]),
+   (("es","es_dead","es_hunger","bare","pt_dead","pt_hunger"),["muerto","hambre"],["morto","fome"]),
+   (("pt-BR","pt_dead","pt_hunger","bare","es_dead","es_hunger"),["morto","fome"],["muerto","hambre"])):
   sl,hid,did,mode,ht,dt=row
   tl="pt-BR" if sl=="es" else "es"
   if (sl,hid) not in specs or (tl,ht) not in specs or (sl,did) not in specs or (tl,dt) not in specs:continue

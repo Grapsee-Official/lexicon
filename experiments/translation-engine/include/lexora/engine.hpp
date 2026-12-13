@@ -58,7 +58,7 @@ struct Clause {
     std::optional<NounPhrase> comitative;
     std::optional<NounPhrase> object_like;
     std::optional<NounPhrase> predicate_pp;
-    std::string predicate_pp_favor;
+    std::string predicate_pp_favor, predicate_pp_prep;
     bool please=false, please_fronted=false;
     std::string trailing_place;
     std::string accidental_me;
