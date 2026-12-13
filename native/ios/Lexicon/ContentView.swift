@@ -1289,7 +1289,7 @@ private struct ChildReadingScreen: View {
             }
             paragraph("Pronunciation depends on an installed device voice. Dictionary availability does not guarantee a speech voice or sentence translation.")
             link("Return to language profile") { vm.openChild(ChildPage(kind:.language,key:page.key,index:0)) }
-            link("Offline Library and integrity checks") { vm.openChild(ChildPage(kind:.languages,index:2)) }
+            link("Offline Library & Downloads") { vm.openChild(ChildPage(kind:.languages,index:2)) }
         } else if let language = catalogLanguage {
             link("Offline Pack Detail") { vm.openChild(ChildPage(kind: .language, key: page.key, index: -1)) }
             TextField("Search within " + language.name,text:Binding(get:{filters.languageEntryQuery},set:{

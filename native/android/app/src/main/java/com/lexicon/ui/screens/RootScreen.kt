@@ -1255,7 +1255,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     }
                     item { ChildParagraph("Pronunciation depends on an installed device voice. Dictionary availability does not guarantee a speech voice or sentence translation.",ink) }
                     item { row("Return to language profile",null,true) { vm.openChild(ChildPage(ChildKind.LANGUAGE,page.key,0)) } }
-                    item { row("Offline Library and integrity checks",null,true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 2)) } }
+                    item { row("Offline Library & Downloads",null,true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 2)) } }
                 } else if (catalogLanguage != null) {
                     item { row("Offline Pack Detail", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key, -1)) } }
                     item {
