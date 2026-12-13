@@ -1496,10 +1496,10 @@ struct Engine::Impl {
   if(!nominal_coordination_support)return out;
   static const std::set<std::string> determiners={"def","indef","poss_i","poss_we","proximal","medial","distal"};
   auto det_ok=[&](const NounPhrase& np){return determiners.count(np.determiner)||np.determiner.rfind("number_",0)==0||(np.determiner.empty()&&language_like(np.noun));};
-  for(auto a:nominal(l,ts,i,end,budget,bare,diagnostics,false)){
+  for(auto a:nominal(l,ts,i,end,budget,bare,diagnostics,false,false,bare)){
    if(!det_ok(a.np))continue;
    for(auto c:analyze(l,ts,a.end,end,Pos::Conjunction,budget))if(c.form->sense=="and")
-    for(auto b:nominal(l,ts,c.end,end,budget,bare,diagnostics,false)){
+    for(auto b:nominal(l,ts,c.end,end,budget,bare,diagnostics,false,false,bare)){
      if(!det_ok(b.np))continue;
      auto n=a.np;n.coordinate=std::make_shared<const NounPhrase>(b.np);out.push_back({std::move(n),b.end});
     }
