@@ -158,6 +158,14 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Search-prose run `49135215553` (commit `ea41e156`):
+  **completed success** (all jobs). Empty-search prose now “in this
+  dictionary. Try another spelling.” (no download claim).
+- Astra second-pass review 2026-12-13: follow-up worktree edits
+  (44 files + ~145 untracked) reviewed but NOT committed — checker
+  fails: expected scenes collection_notes/detail_hero/result_quote/
+  template_travel missing on all stores, unresolved ill_col_
+  references. Needs Astra to finish assets/code, then re-review.
 - Accessible-WOTD-card run `49132348246` (commit `7b425aaf`):
   **completed success** (all jobs). iOS stacked Word of the Day
   card now tappable with button traits (mirrors compact branch;
