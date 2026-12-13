@@ -1032,6 +1032,7 @@ cases=[
 ("pt-BR","es","Ótimo!","¡Buenísimo!"),
 ("es","pt-BR","Eso es lo que quiero saber.","Isso é o que eu quero saber."),
 ("pt-BR","es","É isso que eu quero saber.","Es lo que yo quiero saber."),
+("es","pt-BR","Pensamos.",None),
 ("es","pt-BR","Somos lo que pensamos.","Somos o que pensamos."),
 ("pt-BR","es","Somos o que pensamos.","Somos lo que pensamos."),
 ("es","pt-BR","Esto es todo lo que tengo.","Isto é tudo que eu tenho."),
