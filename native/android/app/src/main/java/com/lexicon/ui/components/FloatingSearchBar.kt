@@ -121,14 +121,14 @@ fun FloatingSearchBar(
 
             Icon(
                 imageVector = Icons.Outlined.CameraAlt,
-                contentDescription = "Scan a word",
+                contentDescription = "Camera Translator",
                 tint = iconColor,
                 modifier = Modifier.size(iconSize).clickable(role = Role.Button) { viewModel.openSearchAcquisition("camera") },
             )
 
             Icon(
                 imageVector = Icons.Outlined.Mic,
-                contentDescription = "On-device voice search",
+                contentDescription = "Voice Search",
                 tint = iconColor,
                 modifier = Modifier.size(iconSize).clickable(role = Role.Button) { viewModel.openSearchAcquisition("voice") },
             )

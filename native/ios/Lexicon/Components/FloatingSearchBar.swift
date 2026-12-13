@@ -122,7 +122,7 @@ struct LexiconSearchInputButtons: View {
         } label: {
             Image(systemName: "camera").font(.system(size: iconSize, weight: .regular))
                 .foregroundStyle(tint).frame(width: targetSize, height: targetSize).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel("Scan a printed word")
+        }.buttonStyle(.plain).accessibilityLabel("Camera Translator")
     }
     private var microphoneButton: some View {
         Button {
@@ -130,7 +130,7 @@ struct LexiconSearchInputButtons: View {
         } label: {
             Image(systemName: "mic").font(.system(size: iconSize, weight: .regular))
                 .foregroundStyle(tint).frame(width: targetSize, height: targetSize).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel("On-device voice search")
+        }.buttonStyle(.plain).accessibilityLabel("Voice Search")
     }
 }
 

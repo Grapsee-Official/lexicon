@@ -98,7 +98,7 @@ public enum LexiconAccessibilityLabels {
     // square.and.arrow.up (WordDetailSheet)
     static let share             = "Share word"
     // square.grid.2x2 (TrendingTagRow 5th button)
-    static let grid              = "More search options"
+    static let grid              = "Explore Categories"
 
     // ── Supplementary labels (not in the P4-05 spec list, but used by
     //    icon-only buttons elsewhere in the app — included for completeness).
@@ -110,7 +110,7 @@ public enum LexiconAccessibilityLabels {
     static let themeToggleLight  = "Switch to light mode"
     static let themeToggleDark   = "Switch to dark mode"
     static let listenTo          = "Listen to"   // prefix for "Listen to {word}"
-    static let moreTags          = "More search options"  // alias of grid
+    static let moreTags          = "Explore Categories"  // alias of grid
     static let viewAll           = "View all"
 }
 
