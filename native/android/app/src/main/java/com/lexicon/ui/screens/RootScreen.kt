@@ -1229,10 +1229,10 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                             ChildParagraph("Regional spelling and pronunciation can vary. The atlas does not infer dialect coverage from a language code.",ink)
                         }
                     }
-                    item { row("Choose a language pair","Set a preferred translation direction",true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 1,sourceCode = page.key)) } }
-                    item { row("Explore this language in Translation Studio","Recorded equivalents only",true) { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,sourceCode = page.key)) } }
+                    item { row("Language Pair Manager","Set a preferred translation direction",true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 1,sourceCode = page.key)) } }
+                    item { row("Translation Studio","Recorded equivalents only",true) { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,sourceCode = page.key)) } }
                     val sample = catalogWords.firstOrNull() ?: LexiconData.dictionary.firstOrNull { page.key == "en" && it.language == "English" }
-                    if (sample != null) item { row("Listen to a dictionary entry",sample.word,true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS,index = 1),sample) } }
+                    if (sample != null) item { row("Pronunciation Studio",sample.word,true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS,index = 1),sample) } }
                     item { ChildParagraph("Dictionary resources",accent) }
                 }
                 if (page.index < 0) {

@@ -1261,11 +1261,11 @@ private struct ChildReadingScreen: View {
             paragraph("Principal writing system: " + atlasScript(page.key))
             paragraph(["ar","fa","ur"].contains(page.key) ? "Main writing direction: right to left" : atlasScript(page.key) == "Not recorded" ? "Writing direction not recorded" : "Horizontal text is ordinarily read left to right; some scripts also have vertical traditions.")
             paragraph("Regional spelling and pronunciation can vary. The atlas does not infer dialect coverage from a language code.")
-            link("Choose a language pair","Set a preferred translation direction") { vm.openChild(ChildPage(kind:.languages,index:1,sourceCode:page.key)) }
-            link("Explore this language in Translation Studio","Recorded equivalents only") { vm.openChild(ChildPage(kind:.translationStudio,sourceCode:page.key)) }
+            link("Language Pair Manager","Set a preferred translation direction") { vm.openChild(ChildPage(kind:.languages,index:1,sourceCode:page.key)) }
+            link("Translation Studio","Recorded equivalents only") { vm.openChild(ChildPage(kind:.translationStudio,sourceCode:page.key)) }
             let sample = catalogLanguage != nil ? vm.catalogWords(page.key,offset:0,limit:1).first : LexiconData.dictionary.first { page.key == "en" && $0.language == "English" }
             if let sample {
-                link("Listen to a dictionary entry",sample.word) { vm.openChild(ChildPage(kind:.wordActions,index:1),word:sample) }
+                link("Pronunciation Studio",sample.word) { vm.openChild(ChildPage(kind:.wordActions,index:1),word:sample) }
             }
             Text("Dictionary resources").font(.lexiconDisplay(22))
         }
