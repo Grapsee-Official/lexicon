@@ -1840,14 +1840,14 @@ struct Engine::Impl {
    std::map<std::string,std::size_t>* diagnostics) const{
   std::vector<std::vector<EventAdjunct>> out;
   if(!event_adjunct_chart_support||start>=end||!c.event_adjuncts.empty()||
-     !c.temporal.empty()||c.has_location||c.temporal_interval||!c.path_role.empty()||
+     (!c.temporal.empty()&&!frequency(c.temporal))||c.has_location||c.temporal_interval||!c.path_role.empty()||
      c.negative||c.implicit_subject||c.shared_subject||c.existential||c.passive||
      c.experiencer_construction||!c.modality.empty()||!c.clitic.empty()||c.recipient||
      c.purpose_clause||c.relative_clause||c.object_relative_clause||
      c.has_nominal_complement||!c.complement_adjective.empty()||c.postposed_subject||
      (pos!=Pos::VerbIntransitive&&pos!=Pos::VerbTransitive)||
      (pos==Pos::VerbTransitive&&!c.has_object)||
-     indefinite_pronoun(c.subject)||(c.has_object&&indefinite_pronoun(c.object.noun))||
+     (indefinite_pronoun(c.subject)&&c.subject!="indef_everything")||(c.has_object&&indefinite_pronoun(c.object.noun))||
      (c.nominal_subject&&c.subject_np.determiner=="negative_indef")||
      (c.has_object&&c.object.determiner=="negative_indef")||
      (c.verb_features.tense!=Tense::Present&&c.verb_features.tense!=Tense::Past&&
