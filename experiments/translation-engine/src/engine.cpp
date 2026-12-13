@@ -1989,8 +1989,8 @@ struct Engine::Impl {
     }
     if(!x.temporal_relation.empty()){
      if(!temporal_relation_support||!x.temporal_interval||(x.temporal_relation!="clock"&&!temporal_landmark(l,*x.temporal_interval))||
-        x.negative||(question&&x.temporal_relation!="bare_duration")||complement_head||x.shared_subject||x.existential||x.passive||
-        x.experiencer_construction||(!x.modality.empty()&&x.temporal_relation!="bare_duration")||!x.temporal.empty()||x.recipient||
+        x.negative||(question&&x.temporal_relation!="bare_duration"&&x.temporal_relation!="at_afternoon")||complement_head||x.shared_subject||x.existential||x.passive||
+        x.experiencer_construction||(!x.modality.empty()&&x.temporal_relation!="bare_duration"&&x.temporal_relation!="at_afternoon")||!x.temporal.empty()||x.recipient||
         ((pos!=Pos::VerbIntransitive&&pos!=Pos::VerbTransitive)&&!x.predicate_pp)){
       reject("temporal_relation_scope_unresolved");return;
      }
