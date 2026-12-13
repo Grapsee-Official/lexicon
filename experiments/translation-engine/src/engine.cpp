@@ -236,7 +236,7 @@ std::string extended_json(const Clause& c,Pos p){
   }
   j+="]";
  }
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.please?",\"please\":true":"")+(c.please_fronted?",\"please_fronted\":true":"")+(c.exclamative_fragment?",\"exclamative_fragment\":true":"")+(c.fragment_adjective.empty()?"":",\"fragment_adjective\":"+quote(c.fragment_adjective))+(c.trailing_place.empty()?"":",\"trailing_place\":"+quote(c.trailing_place))+(c.accidental_me.empty()?"":",\"accidental_me\":"+quote(c.accidental_me))+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+(c.adjective_complement?",\"adjective_complement\":"+np_json(*c.adjective_complement):"")+(c.object_de_noun?",\"object_de_noun\":"+np_json(*c.object_de_noun):"")+(c.object_infinitive?",\"object_infinitive\":1":"")+(c.comitative?",\"comitative\":"+np_json(*c.comitative):"")+(c.object_like?",\"object_like\":"+np_json(*c.object_like):"")+(c.manner_adjective.empty()?"":",\"manner_adjective\":"+quote(c.manner_adjective))+(c.predicate_pp?",\"predicate_pp\":"+np_json(*c.predicate_pp):"")+(c.predicate_pp_prep.empty()?"":",\"predicate_pp_prep\":"+quote(c.predicate_pp_prep))+(c.predicate_pp_favor.empty()?"":",\"predicate_pp_favor\":"+quote(c.predicate_pp_favor))+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.please?",\"please\":true":"")+(c.please_fronted?",\"please_fronted\":true":"")+(c.exclamative_fragment?",\"exclamative_fragment\":true":"")+(c.fragment_adjective.empty()?"":",\"fragment_adjective\":"+quote(c.fragment_adjective))+(c.free_relative_head.empty()?"":",\"free_relative_head\":"+quote(c.free_relative_head))+(c.trailing_place.empty()?"":",\"trailing_place\":"+quote(c.trailing_place))+(c.accidental_me.empty()?"":",\"accidental_me\":"+quote(c.accidental_me))+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+(c.adjective_complement?",\"adjective_complement\":"+np_json(*c.adjective_complement):"")+(c.object_de_noun?",\"object_de_noun\":"+np_json(*c.object_de_noun):"")+(c.object_infinitive?",\"object_infinitive\":1":"")+(c.comitative?",\"comitative\":"+np_json(*c.comitative):"")+(c.object_like?",\"object_like\":"+np_json(*c.object_like):"")+(c.manner_adjective.empty()?"":",\"manner_adjective\":"+quote(c.manner_adjective))+(c.predicate_pp?",\"predicate_pp\":"+np_json(*c.predicate_pp):"")+(c.predicate_pp_prep.empty()?"":",\"predicate_pp_prep\":"+quote(c.predicate_pp_prep))+(c.predicate_pp_favor.empty()?"":",\"predicate_pp_favor\":"+quote(c.predicate_pp_favor))+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 bool spanish_or_before_o(std::string_view word){
@@ -3073,6 +3073,33 @@ struct Engine::Impl {
           if(np.np.source_features.number!=sf.number){reject("nominal_predicate_number");continue;}
           Clause x=c;x.has_nominal_complement=true;x.nominal_complement=np.np;add(x,p,np.end);
          }
+        // Free-relative predicate nominals (lo que quiero saber /
+        // o que pensamos / todo lo que tengo): a pronominal head
+        // plus que plus a finite clause with the head as gap.
+        if(concept(c.predicate)=="be_identity"&&c.modality.empty()){
+         struct FreeHead{std::string kind;std::size_t end;};
+         std::vector<FreeHead> heads;
+         if(v.end<end&&((l==Language::Spanish&&ts[v.end].key=="lo")||(l==Language::BrazilianPortuguese&&ts[v.end].key=="o")))
+          heads.push_back({"lo",v.end+1});
+         if(v.end<end&&(ts[v.end].key=="todo"||ts[v.end].key=="tudo")&&v.end+1<end&&
+            ((l==Language::Spanish&&ts[v.end+1].key=="lo")||(l==Language::BrazilianPortuguese&&ts[v.end+1].key=="o")))
+          heads.push_back({"todo",v.end+2});
+         if(l==Language::BrazilianPortuguese)
+          for(auto prn:analyze(l,ts,v.end,end,Pos::Pronoun,budget))
+           if(prn.form->sense.rfind("deictic_",0)==0||prn.form->sense.rfind("dem_",0)==0)
+            heads.push_back({"isso",prn.end});
+         for(auto& head:heads){
+          if(head.end>=end||ts[head.end].key!="que")continue;
+          auto rels=parse_research(l,ts,head.end+1,end,budget,false,diagnostics,false,Tense::None,nullptr,false,nullptr,false);
+          if(rels.empty())rels=parse_research(l,ts,head.end+1,end,budget,true,diagnostics,false,Tense::None,nullptr,true,nullptr,false);
+          if(rels.size()!=1)continue;
+          Clause x=c;x.has_nominal_complement=true;
+          x.nominal_complement=NounPhrase{"indef_everything","","",c.subject_features};
+          x.free_relative_head=head.kind;
+          x.object_relative_clause=std::make_shared<const RelativeClause>(RelativeClause{rels.begin()->second.first,rels.begin()->second.second,false,true});
+          add(x,p,end);
+         }
+        }
         // Bare predicate nominals are licensed only in this copular
          // Comparative like-as complements (son como yo) bind a pronoun
          // after the like_as particle.
@@ -3854,7 +3881,14 @@ struct Engine::Impl {
    words.insert(words.end(),np.begin(),np.end());
   }
   if(c.has_nominal_complement){
-    if(c.nominal_complement.pronoun_possessor=="like_as"){
+    if(!c.free_relative_head.empty()&&c.object_relative_clause){
+     const auto& frel=*c.object_relative_clause;
+     if(frel.nonrestrictive||!frel.object_gap||frel.clause.shared_subject==frel.object_gap)abstain("free_relative_integrity");
+     words.push_back(c.free_relative_head=="todo"?(tl==Language::Spanish?"todo":"tudo"):c.free_relative_head=="isso"?(tl==Language::Spanish?"lo":"isso"):(tl==Language::Spanish?"lo":"o"));
+     words.push_back(one(tl,"that",Pos::Conjunction,{}).surface);
+     auto sub=generate_research(sl,tl,frel.clause,frel.predicate_pos);
+     words.insert(words.end(),sub.begin(),sub.end());
+    }else if(c.nominal_complement.pronoun_possessor=="like_as"){
      words.push_back(one(tl,"like_as",Pos::Preposition,{}).surface);
      Features pf=c.nominal_complement.source_features;
      words.push_back(one(tl,c.nominal_complement.noun,Pos::Pronoun,pf).surface);
