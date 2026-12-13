@@ -510,7 +510,7 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
                     if (entry != null && vm.translationsFor(entry).any { it.identity == turn.translationId })
                         vm.openChild(ChildPage(ChildKind.TRANSLATION, turn.translationId), entry)
                     else status = "This dictionary record is no longer available."
-                }) { Text("Read dictionary record") }
+                }) { Text("Translation Result") }
             }
         }
         if (status.isNotBlank()) ChildParagraph(status, ink)
@@ -1816,7 +1816,7 @@ internal fun TranslationNuanceForm(vm: LexiconViewModel, word: WordEntry, transl
             }, ink)
             TextButton(onClick = { vm.pronounce(selected.translated, selected.language) }) { Text("Hear compared equivalent") }
             TextButton(onClick = { chosen = "" }) { Text("Clear comparison") }
-            OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION, selected.identity), word) }, modifier = Modifier.fillMaxWidth()) { Text("Open compared equivalent") }
+            OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION, selected.identity), word) }, modifier = Modifier.fillMaxWidth()) { Text("Translation Result") }
         }
         OutlinedTextField(query, { query = it.take(256) }, label = { Text("Find an equivalent or sense") }, modifier = Modifier.fillMaxWidth())
         OutlinedButton(onClick = { knownOnly = !knownOnly }) { Text(if (knownOnly) "Show all recorded equivalents" else "Only equivalents with a recorded sense") }
@@ -1831,7 +1831,7 @@ internal fun TranslationNuanceForm(vm: LexiconViewModel, word: WordEntry, transl
                         if (row.transliteration.isNotBlank()) ChildParagraph(row.transliteration, ink)
                         if (row.sourceLanguage.isNotBlank() && row.sourceLanguage != row.code) ChildParagraph("Variant: " + row.sourceLanguage, ink)
                         TextButton(onClick = { chosen = row.identity }, enabled = chosen != row.identity) { Text(if (chosen == row.identity) "In comparison" else "Compare with current") }
-                        TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION, row.identity), word) }) { Text("Open equivalent") }
+                        TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION, row.identity), word) }) { Text("Translation Result") }
                     }
                 } else ChildParagraph("Current: " + row.translated, ink)
             }

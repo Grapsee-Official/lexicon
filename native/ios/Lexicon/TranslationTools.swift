@@ -483,7 +483,7 @@ struct ConversationTranslatorForm: View {
             Button("Speak translation") { vm.pronounce(turn.translated, language: turn.targetLanguage) }
             Button("Speak original") { vm.pronounce(turn.original, language: turn.sourceLanguage) }
             if !turn.machineTranslated {
-                Button("Read dictionary record") {
+                Button("Translation Result") {
                     if let entry = vm.resolveWord(turn.wordId), vm.translationsFor(entry).contains(where: { $0.id == turn.translationId }) {
                         vm.openChild(ChildPage(kind: .translation, key: turn.translationId), word: entry)
                     } else { status = "This dictionary record is no longer available." }
@@ -2070,7 +2070,7 @@ struct TranslationNuanceForm: View {
                 Text(comparisonText(selected)).font(.lexiconLong(15))
                 Button("Hear compared equivalent") { vm.pronounce(selected.translated, language: selected.language) }
                 Button("Clear comparison") { chosen = "" }
-                Button("Open compared equivalent") { vm.openChild(ChildPage(kind: .translation, key: selected.id), word: word) }.buttonStyle(.bordered)
+                Button("Translation Result") { vm.openChild(ChildPage(kind: .translation, key: selected.id), word: word) }.buttonStyle(.bordered)
             }
             TextField("Find an equivalent or sense", text: Binding(get: { query }, set: { query = String($0.prefix(256)) }))
                 .textFieldStyle(.roundedBorder)
@@ -2085,7 +2085,7 @@ struct TranslationNuanceForm: View {
                             if !row.transliteration.isEmpty { Text(row.transliteration).font(.lexiconLong(15)) }
                             if let variant = row.sourceLanguage, !variant.isEmpty, variant != row.code { Text("Variant: " + variant).font(.lexiconLong(14)) }
                             Button(chosen == row.id ? "In comparison" : "Compare with current") { chosen = row.id }.disabled(chosen == row.id)
-                            Button("Open equivalent") { vm.openChild(ChildPage(kind: .translation, key: row.id), word: word) }
+                            Button("Translation Result") { vm.openChild(ChildPage(kind: .translation, key: row.id), word: word) }
                         }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
                             .background(p.card, in: RoundedRectangle(cornerRadius: 12))
                             .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
