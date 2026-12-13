@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Translation-result-buttons run `49121092973` (commit `cfcd5f5a`):
+  **completed success** (all jobs). Result-opening buttons now
+  “Translation Result” (destination title, 3 labels/platform).
 - Manuscript-row run `49118014357` (commit `bc001133`):
   **completed success** (all jobs). Manuscript Storage rows now
   “Document Translation Import” (destination title).
