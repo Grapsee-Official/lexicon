@@ -1138,7 +1138,7 @@ struct SearchDiscoveryScreen: View {
                     VStack(spacing: 8) {
                         BotanicalSectionTitle(
                             title: "Suggestions (\(matches.count))",
-                            actionLabel: "Full Results",
+                            actionLabel: "Dictionary Search",
                             onAction: { vm.submitSearch(trimmed) }
                         )
                         VStack(spacing: 0) {

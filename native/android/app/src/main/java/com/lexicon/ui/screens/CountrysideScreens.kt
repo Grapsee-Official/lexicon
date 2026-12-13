@@ -1431,7 +1431,7 @@ fun SearchDiscoveryScreen(viewModel: LexiconViewModel) {
                     BotanicalSectionTitle(
                         title = "Suggestions (${matches.size})",
                         isDark = isDark,
-                        actionLabel = "Full Results",
+                        actionLabel = "Dictionary Search",
                         onAction = { viewModel.submitSearch(trimmed) },
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
