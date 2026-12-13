@@ -189,6 +189,7 @@ fun CountrysideHeroHeader(
     forceStacked: Boolean = false,
     preserveComposition: Boolean = false,
     frontispiece: Int? = null,
+    showPainting: Boolean = true,
     bottomContent: (@Composable () -> Unit)? = null,
 ) {
     val quietArtwork = com.lexicon.ui.theme.LocalQuietArtwork.current
@@ -196,6 +197,7 @@ fun CountrysideHeroHeader(
     val subColor = if (isDark) DarkForeground.copy(alpha = .88f) else Color(0xFF31462F)
     val sprigColor = if (isDark) DarkAccent else OldWoodGold
     val scene = if (onBack != null && preserveComposition) null else when (title) {
+        "Collections" -> "collections-hero"
         "Notes" -> "notes-hero"
         "Study List" -> "study-hero"
         "Quick Templates" -> "templates-hero"
@@ -214,8 +216,8 @@ fun CountrysideHeroHeader(
         // All boards share the same 832-wide editorial grid, but retain
         // their own title, subtitle and painting.
         val inset = w * (42f / 832f)
-        val stacked = approved || quietArtwork || forceStacked || fontScale >= 1.25f || w.value / fontScale.coerceAtLeast(1f) < 280f
-        val sourcePainter = if (frontispiece == null) rememberCountrysidePainter(resId, if (preserveComposition) w else w * .76f) else null
+        val stacked = !showPainting || (approved && w.value / fontScale.coerceAtLeast(1f) < 320f) || quietArtwork || forceStacked || fontScale >= 1.25f || w.value / fontScale.coerceAtLeast(1f) < 280f
+        val sourcePainter = if (showPainting && frontispiece == null) rememberCountrysidePainter(resId, if (preserveComposition) w else w * .76f) else null
         val intrinsic = sourcePainter?.intrinsicSize ?: Size.Unspecified
         val originalHeight = (w * (if (onBack != null) 255f / 832f else 285f / 832f)).coerceIn(110.dp, 275.dp)
         // A standalone illustration has its own measured composition. It is
@@ -273,7 +275,17 @@ fun CountrysideHeroHeader(
                     copy(Modifier.fillMaxWidth().padding(start = inset, end = inset + (if (!showHistory || title == "Search") 0.dp else 44.dp), top = 12.dp))
                     if (showHistory && title != "Search") history(Modifier.align(Alignment.TopEnd).padding(end = inset))
                 }
-                painting(Modifier.fillMaxWidth().height(height))
+                if (showPainting) painting(Modifier.fillMaxWidth().height(height))
+                bottomContent?.invoke()
+            }
+        } else if (approved) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().padding(start = inset, end = inset, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    copy(Modifier.weight(1f).padding(end = 6.dp))
+                    painting(Modifier.fillMaxWidth(.44f).height(height))
+                    if (showHistory && title != "Search") history(Modifier)
+                }
                 bottomContent?.invoke()
             }
         } else {
@@ -569,6 +581,7 @@ fun CountrysideQuoteBanner(
     val quoteColor = if (isDark) DarkForeground else Color(0xFF243B37)
     val attrColor = if (isDark) DarkAccent else Color(0xFF657D5A)
     val scene = when (quote) {
+        "A collection of words is a collection of worlds." -> "collections-quote"
         "A well-written note is a small step towards wisdom." -> "notes-quote"
         "Knowledge is a journey, not a destination." -> "study-quote"
         "Better words. A brighter mind." -> "templates-quote"
@@ -593,7 +606,7 @@ fun CountrysideQuoteBanner(
             else -> .245f
         }
         val bannerHeight = (width * ratio).coerceIn(64.dp, 180.dp)
-        val stacked = approved || fontScale >= 1.3f || width.value / fontScale.coerceAtLeast(1f) < 260f
+        val stacked = fontScale >= 1.3f || width.value / fontScale.coerceAtLeast(1f) < 260f
         val painter = rememberCountrysidePainter(resId, width * if (stacked || approved) 1f else .66f)
         val copy: @Composable (Modifier) -> Unit = { position ->
             Column(position, horizontalAlignment = Alignment.CenterHorizontally,
@@ -613,6 +626,13 @@ fun CountrysideQuoteBanner(
                 copy(Modifier.fillMaxWidth().padding(16.dp))
                 Image(painter, null, Modifier.fillMaxWidth().height((width * .36f).coerceIn(90.dp, 180.dp)),
                     contentScale = ContentScale.Fit, alignment = Alignment.BottomEnd)
+            }
+        } else if (approved) {
+            Row(surface.heightIn(min = bannerHeight).padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                copy(Modifier.weight(1f).padding(end = 8.dp))
+                Image(painter, null, Modifier.fillMaxWidth(.43f).height(bannerHeight),
+                    contentScale = ContentScale.Fit)
             }
         } else {
             Box(surface.heightIn(min = bannerHeight)) {

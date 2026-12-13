@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
@@ -218,7 +219,7 @@ fun WordDetailProfileScreen(viewModel: LexiconViewModel) {
                         if (!large) {
                             Box(Modifier.matchParentSize()) {
                                 CountrysidePainting(art, Modifier.align(Alignment.BottomEnd).fillMaxWidth(.42f).fillMaxHeight(),
-                                    fadeLeft = .10f, fadeBottom = .08f)
+                                    fadeLeft = 0f, fadeBottom = 0f)
                             }
                         }
                         Column(Modifier.fillMaxWidth(if (large) 1f else .58f).heightIn(min = if (large) 0.dp else if (word.examples.size > 1) exampleArtHeight else 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -566,7 +567,7 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
                     Box(Modifier.matchParentSize()) {
                         CountrysidePainting(rememberCountrysidePainter(booksRes, 110.dp),
                             Modifier.align(Alignment.BottomEnd).fillMaxWidth(.38f).height(76.dp),
-                            fadeLeft = .15f, fadeBottom = 0f)
+                            fadeLeft = 0f, fadeBottom = 0f)
                     }
                     Column(Modifier.fillMaxWidth().padding(11.dp)
                         .heightIn(min = 104.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -616,25 +617,14 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
             if (word.didYouKnow.isNotBlank()) {
                 val shape = RoundedCornerShape(16.dp)
                 BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                val bannerWidth = maxWidth
-                val referenceHeight = (bannerWidth * .244f).coerceIn(72.dp, 160.dp)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = referenceHeight)
-                        .clip(shape)
-                        .background(cardBg)
-                        .border(1.dp, border, shape),
-                ) {
-                    Box(Modifier.matchParentSize()) {
-                        CountrysidePainting(rememberCountrysidePainter(bayRes, bannerWidth * .58f),
-                            Modifier.align(Alignment.BottomEnd).fillMaxWidth(.60f).fillMaxHeight(),
-                            fadeLeft = .25f, fadeBottom = 0f)
-                    }
+                val stackedBay = maxWidth < 290.dp || androidx.compose.ui.platform.LocalConfiguration.current.fontScale >= 1.3f
+                val bay = rememberCountrysidePainter(bayRes, maxWidth)
+                Box(Modifier.fillMaxWidth().clip(shape).background(cardBg).border(1.dp, border, shape)) {
+                    if (!stackedBay) Image(bay, null,
+                        Modifier.align(Alignment.CenterEnd).fillMaxWidth(.42f).aspectRatio(1.875f),
+                        contentScale = ContentScale.Fit)
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth(0.57f)
-                            .padding(10.dp),
+                        modifier = Modifier.fillMaxWidth(if (stackedBay) 1f else .58f).padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -646,6 +636,8 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
                             color = fg.copy(alpha = 0.85f),
                             style = TextStyle(fontFamily = BodyFontFamily, fontSize = 11.sp, lineHeight = 14.sp),
                         )
+                        if (stackedBay) Image(bay, null, Modifier.fillMaxWidth().height(108.dp),
+                            contentScale = ContentScale.Fit)
                     }
                 }
                 }
@@ -1339,9 +1331,7 @@ fun ExpandedExplorationScreen(viewModel: LexiconViewModel) {
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
                     .fillMaxWidth()
-                    .height(74.dp)
-                    .clip(RoundedCornerShape(15.dp))
-                    .border(1.dp, border, RoundedCornerShape(15.dp)),
+                    .aspectRatio(1440f / 450f),
             )
         }
     }

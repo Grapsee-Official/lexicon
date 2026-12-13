@@ -265,22 +265,7 @@ struct ContentView: View {
         case .expandedExploration:
             ExpandedExplorationScreen()
         case .more, .explore:
-            VStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Explore")
-                        .font(.lexiconDisplay(20, weight: .semibold))
-                        .foregroundStyle(lexiconPalette(scheme).foreground)
-                    Text("Paths worth discovering")
-                        .font(.lexiconBody(11))
-                        .foregroundStyle(lexiconPalette(scheme).mutedForeground)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 4)
-
-                ExploreScreen()
-            }
+            ExploreScreen()
             }
         }
     }
@@ -615,7 +600,8 @@ private struct ChildReadingScreen: View {
                 CountrysideHeroHeader(title: heading, subtitle: subtitle, illustrationBase: illustration,
                     onHistoryClick: { vm.openChild((page.kind == .translationStudio || page.kind == .translation) ? ChildPage(kind: .translationStudio, index: 4) : ChildPage(kind: .history)) },
                     onBack: { vm.navigateBack() },
-                    showHistory: !(page.kind == .translationStudio && page.index == 4) && ![.history, .noteEditor, .templateDraft, .newNote, .newStudyList, .newTemplate, .editStudyList, .editTemplate].contains(page.kind), forceStacked: true, preserveComposition: true, frontispiece: heritageScene(page))
+                    showHistory: !(page.kind == .translationStudio && page.index == 4) && ![.history, .noteEditor, .templateDraft, .newNote, .newStudyList, .newTemplate, .editStudyList, .editTemplate].contains(page.kind), forceStacked: true, preserveComposition: true, frontispiece: heritageScene(page),
+                    showPainting: page.kind != .profile && !(page.kind == .translationStudio && page.index == 5))
                     .readingAnchor("header")
                 }
                 VStack(alignment: .leading, spacing: 10) { contents }

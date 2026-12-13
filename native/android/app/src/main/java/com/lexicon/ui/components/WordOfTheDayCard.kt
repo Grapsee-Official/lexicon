@@ -1,7 +1,6 @@
 package com.lexicon.ui.components
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,12 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -84,7 +80,8 @@ fun WordOfTheDayCard(
     // Give unusually long entries room, while matching the regular card to
     // the reference's proportions at ordinary phone widths.
     val referenceHeight = maxWidth * (175f / 531f)
-    val cardHeight = when {
+    val landscapeHeight = if (com.lexicon.ui.theme.LocalQuietArtwork.current) 32.dp else (maxWidth * .15f).coerceIn(44.dp, 76.dp)
+    val cardHeight = landscapeHeight + when {
         accessible -> (128.dp * config.fontScale).coerceIn(190.dp, 320.dp)
         definition.length > 95 -> maxOf(140.dp, referenceHeight * 1.18f)
         else -> maxOf(96.dp, referenceHeight) * config.fontScale.coerceIn(1f, 1.25f)
@@ -135,9 +132,6 @@ fun WordOfTheDayCard(
             .border(1.dp, cardBorder, shape)
             .clickable(role = Role.Button) { viewModel.navigate(com.lexicon.data.ScreenRoute.WORD_OF_THE_DAY, word = word) },
     ) {
-        if (isDark) {
-            WordOfDayNightScene(Modifier.matchParentSize(), accessible)
-        }
         Row(Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
@@ -226,18 +220,14 @@ fun WordOfTheDayCard(
                     .fillMaxHeight()
                     .background(rightBg),
             ) {
-                if (!isDark) {
-                    CountrysidePainting(
-                        rememberCountrysidePainter(resolveCountrysideDrawable("wotd_bg_light", false, "home-daily")),
-                        Modifier.align(Alignment.BottomEnd).fillMaxHeight().fillMaxWidth(.96f),
-                        fadeLeft = .25f, fadeBottom = 0f
-                    )
-                }
+                Image(painterResource(if (isDark) R.drawable.wotd_bg_dark else R.drawable.wotd_bg_light), null,
+                    Modifier.align(Alignment.BottomEnd).fillMaxWidth().height(landscapeHeight),
+                    contentScale = ContentScale.Fit, alignment = Alignment.BottomEnd)
 
                 Column(
                     modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(if (isDark && accessible) 1f else if (editorial) 0.79f else 0.69f)
+                        .fillMaxSize()
+                        .padding(bottom = landscapeHeight)
                         .padding(start = 13.dp, top = if (isDark && !accessible) 11.dp else 13.dp, bottom = if (isDark && !accessible) 10.dp else 12.dp, end = 4.dp),
                     verticalArrangement = if (shortDefinition) Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
                         else Arrangement.SpaceBetween,
@@ -311,33 +301,8 @@ private fun AccessibleDailyWord(
                 Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = accent, modifier = Modifier.size(14.dp))
             }
         }
-        if (isDark) {
-            WordOfDayNightScene(Modifier.fillMaxWidth().height(128.dp), false, fullWidth = true)
-        } else {
-            Image(rememberCountrysidePainter(resolveCountrysideDrawable("wotd_bg_light", false, "home-daily")), null,
-                Modifier.fillMaxWidth().height(128.dp), contentScale = ContentScale.Fit,
-                alignment = Alignment.CenterEnd)
-        }
-    }
-}
-
-// One painting covers the full card. The definition and the word are native
-// foreground controls; the divider no longer separates two painted surfaces.
-@Composable
-private fun WordOfDayNightScene(modifier: Modifier, accessible: Boolean, fullWidth: Boolean = false) {
-    val fraction = if (fullWidth) 1f else if (accessible) 0.57f else 0.61f
-    val artwork = painterResource(R.drawable.home_night_daily_reference)
-    Canvas(modifier) {
-        if (size.width <= 0f || size.height <= 0f) return@Canvas
-        val width = size.width * fraction
-        // Scale the drawing uniformly, align the tree and path to the lower
-        // right, and clip only to the intended landscape column.
-        val artWidth = maxOf(width, size.height * 323f / 174f)
-        val artHeight = artWidth * 174f / 323f
-        clipRect(left = size.width - width) {
-            translate(left = size.width - artWidth, top = size.height - artHeight) {
-                with(artwork) { draw(size = Size(artWidth, artHeight)) }
-            }
-        }
+        Image(painterResource(if (isDark) R.drawable.wotd_bg_dark else R.drawable.wotd_bg_light), null,
+            Modifier.fillMaxWidth().height(if (com.lexicon.ui.theme.LocalQuietArtwork.current) 76.dp else 128.dp), contentScale = ContentScale.Fit,
+            alignment = Alignment.CenterEnd)
     }
 }

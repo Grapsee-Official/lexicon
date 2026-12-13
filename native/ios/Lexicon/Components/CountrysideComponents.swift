@@ -63,6 +63,7 @@ struct CountrysideHeroHeader: View {
     var forceStacked: Bool = false
     var preserveComposition: Bool = false
     var frontispiece: Int? = nil
+    var showPainting = true
     var bottomContent: (() -> AnyView)? = nil
 
     @Environment(\.colorScheme) private var scheme
@@ -70,7 +71,7 @@ struct CountrysideHeroHeader: View {
     @Environment(\.quietArtwork) private var quietArtwork
     private var isDark: Bool { scheme == .dark }
     @State private var measuredWidth: CGFloat = 390
-    private var stacked: Bool { artworkName.hasPrefix("paint-") || quietArtwork || forceStacked || dynamicTypeSize >= .xxLarge || measuredWidth < 280 }
+    private var stacked: Bool { !showPainting || (artworkName.hasPrefix("paint-") && measuredWidth < 320) || quietArtwork || forceStacked || dynamicTypeSize >= .xxLarge || measuredWidth < 280 }
     private var height:CGFloat { quietArtwork ? min(180,max(66,fullHeight*0.55)) : fullHeight }
     private var fullHeight: CGFloat {
         if frontispiece != nil { return min(360,max(120,measuredWidth*280/640)) }
@@ -123,6 +124,7 @@ struct CountrysideHeroHeader: View {
     private var scene: String? {
         if onBack != nil && preserveComposition { return nil }
         switch title {
+        case "Collections": return "collections-hero"
         case "Notes": return "notes-hero"
         case "Study List": return "study-hero"
         case "Quick Templates": return "templates-hero"
@@ -146,7 +148,17 @@ struct CountrysideHeroHeader: View {
                 VStack(spacing: 0) {
                     copy.padding(.leading, inset).padding(.trailing, inset + (!showHistory || title == "Search" ? 0 : 44)).padding(.top, 12)
                         .overlay(alignment: .topTrailing) { if showHistory && title != "Search" { history.padding(.trailing, inset) } }
-                    painting.frame(maxWidth: .infinity, alignment: .trailing).frame(height: height)
+                    if showPainting { painting.frame(maxWidth: .infinity, alignment: .trailing).frame(height: height) }
+                    if let bottomContent { bottomContent() }
+                }
+            } else if artworkName.hasPrefix("paint-") {
+                VStack(spacing: 0) {
+                    HStack(spacing: 6) {
+                        copy
+                        painting.frame(width: measuredWidth * 0.39, height: height)
+                        if showHistory && title != "Search" { history }
+                    }
+                    .padding(.horizontal, inset).padding(.top, 8)
                     if let bottomContent { bottomContent() }
                 }
             } else {
@@ -351,6 +363,7 @@ struct CountrysideQuoteBanner: View {
     var illustrationBase: String = "ill-banner-bridge"
     private var quoteScene: String? {
         switch quote {
+        case "A collection of words is a collection of worlds.": return "collections-quote"
         case "A well-written note is a small step towards wisdom.": return "notes-quote"
         case "Knowledge is a journey, not a destination.": return "study-quote"
         case "Better words. A brighter mind.": return "templates-quote"
@@ -378,7 +391,7 @@ struct CountrysideQuoteBanner: View {
         }
     }
     private var bannerHeight: CGFloat { min(180, max(64, measuredWidth * ratio)) }
-    private var stacked: Bool { usesWatercolorMaster || dynamicTypeSize >= .xxLarge || measuredWidth < 260 }
+    private var stacked: Bool { dynamicTypeSize >= .xxLarge || measuredWidth < 260 }
     private var paintingName: String {
         countrysideImageName(illustrationBase, isDark: isDark, scene: quoteScene)
     }
@@ -407,6 +420,12 @@ struct CountrysideQuoteBanner: View {
                     painting.frame(maxWidth: .infinity, alignment: .trailing)
                         .frame(height: min(180, max(90, measuredWidth * 0.36)))
                 }
+            } else if usesWatercolorMaster {
+                HStack(spacing: 8) {
+                    copy.frame(maxWidth: .infinity)
+                    painting.frame(width: measuredWidth * 0.40, height: bannerHeight)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 6)
             } else {
                 copy.frame(width: max(1, measuredWidth * 0.55 - 20))
                     .padding(.leading, 19).padding(.trailing, 5).padding(.vertical, 6)

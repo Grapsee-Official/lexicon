@@ -17,6 +17,7 @@ func referenceHeroStacks(width: CGFloat, textSize: DynamicTypeSize) -> Bool {
 struct Hero: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.quietArtwork) private var quietArtwork
     @State private var measuredWidth: CGFloat = 390
     private let sharedNightScene: Bool
 
@@ -44,10 +45,10 @@ struct Hero: View {
 
     var body: some View {
         Group {
-            if isDark {
+            if referenceHeroStacks(width: measuredWidth, textSize: dynamicTypeSize) {
+                accessibleHero
+            } else if isDark {
                 darkHero
-            } else if referenceHeroStacks(width: measuredWidth, textSize: dynamicTypeSize) {
-                accessibleLightHero
             } else {
                 lightHero
             }
@@ -88,7 +89,7 @@ struct Hero: View {
         }
     }
 
-    private var accessibleLightHero: some View {
+    private var accessibleHero: some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 6) {
                 headline
@@ -96,10 +97,10 @@ struct Hero: View {
                     .font(.lexiconBody(12)).foregroundStyle(subtextColor)
                     .fixedSize(horizontal: false, vertical: true)
             }.padding(.horizontal, 20).padding(.top, 8)
-            Image(countrysideImageName("hero-light", isDark: false, scene: "home-hero"))
-                .resizable().scaledToFit().frame(height: min(210, max(135, measuredWidth * 0.48)))
+            Image(isDark ? "hero-dark" : "hero-light")
+                .resizable().scaledToFit().frame(height: quietArtwork ? 88 : min(210, max(135, measuredWidth * 0.48)))
                 .frame(maxWidth: .infinity, alignment: .trailing).accessibilityHidden(true)
-            FloatingSearchBar().padding(.horizontal, 20)
+            FloatingSearchBar(sceneIntegrated: isDark).padding(.horizontal, 20)
         }.padding(.bottom, 4)
     }
 
@@ -116,12 +117,7 @@ struct Hero: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            GeometryReader { geo in
-                CountrysidePainting(name: countrysideImageName("hero-light", isDark: false, scene: "home-hero"),
-                    fadeLeft: 0.14, fadeBottom: 0.06)
-                    .frame(width: geo.size.width * 0.72, height: geo.size.height)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-            }.accessibilityHidden(true).allowsHitTesting(false)
+            HomeNightScene(dark: false)
         }
     }
 
@@ -149,13 +145,10 @@ struct Hero: View {
     }
 }
 
-// ScrollView proposes an unbounded height. A Spacer alone cannot guarantee
-// bottom placement in that situation. This layout measures both controls
-// before calculating the hero height, without changing the light-mode path.
-// Shared painting layer for the whole Home masthead. The original image
-// and its alpha are preserved; only the presentation is color graded.
+// The same artwork geometry is used for local and scroll-tracked mastheads.
 struct HomeNightScene: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.quietArtwork) private var quietArtwork
+    var dark = true
     var extendsBehindTags: Bool = false
     var headerInset: CGFloat = 0
     var measuredHeroHeight: CGFloat = 0
@@ -168,32 +161,12 @@ struct HomeNightScene: View {
             let content = max(1, height - header)
             let hero = measuredHeroHeight > 0 ? min(measuredHeroHeight, content)
                 : content * (extendsBehindTags ? 0.86 : 1)
-            let artWidth = referenceHeroStacks(width: width, textSize: dynamicTypeSize)
-                ? min(width * 0.645, 210 * 381 / 361) : width * (381 / 591)
-            let artHeight = artWidth * (361 / 381)
-            // Reference crop x210..591 y125..486; search ends y478.
-            let artY = header + hero - 4 - artHeight * (353 / 361)
-            Image("ref-home-hero")
-                .resizable().renderingMode(.original)
-                .frame(width: artWidth, height: artHeight)
-                .mask {
-                    LinearGradient(stops: [
-                        .init(color: .clear, location: 0),
-                        .init(color: .black, location: 12 / 381),
-                        .init(color: .black, location: 1)
-                    ], startPoint: .leading, endPoint: .trailing)
-                }
-                .mask {
-                    LinearGradient(stops: [
-                        .init(color: .clear, location: 0),
-                        .init(color: .black, location: 12 / 361),
-                        .init(color: .black, location: 353 / 361),
-                        .init(color: .clear, location: 1)
-                    ], startPoint: .top, endPoint: .bottom)
-                }
-                .position(x: width - artWidth / 2, y: artY + artHeight / 2)
-                .frame(width: width, height: height)
-                .clipped()
+            let room = max(1, hero - 60)
+            let artWidth = min(width * 0.54, room * 1.5) * (quietArtwork ? 0.65 : 1)
+            Image(dark ? "hero-dark" : "hero-light")
+                .resizable().renderingMode(.original).scaledToFit()
+                .frame(width: artWidth, height: room)
+                .position(x: width - artWidth / 2, y: header + room / 2)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

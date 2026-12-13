@@ -12,7 +12,15 @@ struct WordOfTheDayCard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var measuredWidth: CGFloat = 390
 
-    private var cardHeight: CGFloat {
+    @Environment(\.quietArtwork) private var quietArtwork
+    private var landscapeHeight: CGFloat { quietArtwork ? 32 : min(76, max(44, measuredWidth * 0.15)) }
+    private var landscape: some View {
+        Image(isDark ? "wotd-bg-dark" : "wotd-bg-light")
+            .resizable().renderingMode(.original).scaledToFit()
+            .accessibilityHidden(true).allowsHitTesting(false)
+    }
+    private var cardHeight: CGFloat { copyHeight + landscapeHeight }
+    private var copyHeight: CGFloat {
         if dynamicTypeSize.isAccessibilitySize { return 186 }
         if (word.definitions.first ?? "").count > 95 { return max(140, measuredWidth * 175 / 531 * 1.18) }
         return max(96, measuredWidth * 175 / 531)
@@ -147,12 +155,8 @@ struct WordOfTheDayCard: View {
                     ZStack(alignment: .leading) {
                         rightBg
 
-                        if !isDark {
-                            CountrysidePainting(name: countrysideImageName("wotd-bg-light", isDark: false, scene: "home-daily"),
-                                fadeLeft: 0.25, fadeBottom: 0)
-                                .frame(width: rightW * 0.96, height: height)
-                                .frame(maxWidth: .infinity, alignment: .trailing)
-                        }
+                        landscape.frame(width: rightW, height: landscapeHeight, alignment: .bottomTrailing)
+                            .frame(maxHeight: .infinity, alignment: .bottom)
 
                         VStack(alignment: .leading, spacing: shortDefinition ? 10 : 0) {
                             Text(word.definitions.first ?? "")
@@ -160,7 +164,7 @@ struct WordOfTheDayCard: View {
                                 .foregroundStyle(defColor)
                                 .lineSpacing(editorial ? 1.5 : 2.5)
                                 .lineLimit(6)
-                                .frame(width: isDark ? max(1, rightW * (dynamicTypeSize.isAccessibilitySize ? 0.88 : 0.79) - 17) : rightW * 0.69, alignment: .leading)
+                                .frame(width: max(1, rightW - 23), alignment: .leading)
 
                             if !shortDefinition { Spacer(minLength: 4) }
 
@@ -175,14 +179,11 @@ struct WordOfTheDayCard: View {
                         .padding(.leading, 13)
                         .padding(.vertical, editorial ? 11 : 13)
                         .frame(maxHeight: .infinity, alignment: shortDefinition ? .center : .top)
+                        .padding(.bottom, landscapeHeight)
                     }
                     .frame(width: rightW, height: height)
                 }
-                .background {
-                    if isDark {
-                        WordOfDayNightScene(largeText: dynamicTypeSize.isAccessibilitySize)
-                    }
-                }
+                .background(isDark ? Color(hex: "08121A") : LexiconColors.wotdRightLight)
             }
             .frame(height: cardHeight)
             .frame(maxWidth: .infinity)
@@ -243,40 +244,10 @@ struct WordOfTheDayCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
-            if isDark {
-                WordOfDayNightScene(largeText: false, fullWidth: true).frame(height: 128)
-            } else {
-                Image(countrysideImageName("wotd-bg-light", isDark: false, scene: "home-daily")).resizable().scaledToFit()
-                    .frame(height: 128).frame(maxWidth: .infinity, alignment: .trailing)
-                    .accessibilityHidden(true)
-            }
+            landscape.frame(height: quietArtwork ? 76 : 128).frame(maxWidth: .infinity, alignment: .trailing)
         }
         .background(isDark ? Color(hex: "08121A") : LexiconColors.wotdRightLight)
         .clipShape(RoundedRectangle(cornerRadius: isDark ? 12 : 16))
         .overlay(RoundedRectangle(cornerRadius: isDark ? 12 : 16).stroke(cardBorder, lineWidth: 1))
-    }
-}
-
-
-/// The entire dark card shares one painted reading surface.
-private struct WordOfDayNightScene: View {
-    let largeText: Bool
-    var fullWidth: Bool = false
-
-    var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .trailing) {
-                Color(hex: "08121A")
-                let width = geo.size.width * (fullWidth ? 1 : (largeText ? 0.57 : 0.61))
-                let artWidth = max(width, geo.size.height * 323 / 174)
-                Image("ref-home-daily")
-                    .resizable().renderingMode(.original)
-                    .frame(width: artWidth, height: artWidth * 174 / 323)
-                    .frame(width: width, height: geo.size.height, alignment: .bottomTrailing)
-                    .clipped()
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }

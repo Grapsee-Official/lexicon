@@ -214,9 +214,7 @@ fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
             }
         }
         item {
-            // Give the original 420x182 panorama its own responsive bookplate.
-            // A fixed 76dp height made it a tiny orphan on tablets; cropping
-            // it to fill a flat strip would discard the original painting.
+            // The concluding landscape sits directly on the page.
             BoxWithConstraints(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
@@ -228,10 +226,7 @@ fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .width(paintingWidth)
-                        .aspectRatio(758f / 132f)
-                        .clip(RoundedCornerShape(15.dp))
-                        .background(card)
-                        .border(1.dp, border, RoundedCornerShape(15.dp)),
+                        .aspectRatio(1440f / 450f),
                 )
             }
         }

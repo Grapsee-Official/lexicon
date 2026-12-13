@@ -98,12 +98,36 @@ for base in ("hero-light", "hero-dark", "wotd-bg-light", "wotd-bg-dark"):
 # Paintings ship as transparent PNG masters, WebP drawables and PNG image sets.
 import json
 
+# Check actual catalog payloads, including the restored legacy illustrations.
+for key in sorted(ios | {"hero-light", "hero-dark", "wotd-bg-light", "wotd-bg-dark"}):
+    folder = ios_dir / (key + ".imageset")
+    try:
+        entries = json.loads((folder / "Contents.json").read_text())["images"]
+        filename = next(entry["filename"] for entry in entries if entry.get("filename"))
+        payload = (folder / filename).read_bytes()
+        drawable = android_dir / (key.replace("-", "_") + ".png")
+        if not payload.startswith(b"\x89PNG\r\n\x1a\n") or payload != drawable.read_bytes():
+            missing.add(f"Native PNG mismatch for {key}")
+    except (OSError, ValueError, KeyError, StopIteration) as error:
+        missing.add(f"{key}: invalid native PNG or catalog entry: {error}")
+
+for source in code_files:
+    if re.search(r"R\.drawable\.home_night_(?:daily_)?reference\b", source.read_text()):
+        missing.add(f"Screenshot crop used in {source.relative_to(root)}")
+
 master_dir = root / "artwork/approved-watercolors"
 scenes = """
     explore_hero explore_bridge_letters explore_dictionaries explore_writing_desk
     explore_open_book_riverside explore_study_garden companion_header profile_library_card
     search_hero search_quote daily_bridge detail_meadow detail_quote notes_hero
     notes_quote templates_hero study_hero study_quote
+    dictionary_hero detail_hero result_hero collections_hero
+    collections_quote result_quote templates_quote dictionary_books
+    dictionary_panorama daily_bay study_books notes_books
+    notes_flowers notes_quill notes_lantern study_advanced
+    study_exam study_travel study_vocab template_create
+    template_exam template_travel template_vocab template_writing
+    collection_favorites collection_bookmarks collection_notes collection_studylist
 """.split()
 expected = {f"paint_{mode}_{scene}" for scene in scenes for mode in ("light", "dark")}
 for platform, installed in (

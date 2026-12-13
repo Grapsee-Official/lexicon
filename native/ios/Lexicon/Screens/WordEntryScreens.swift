@@ -316,7 +316,11 @@ private struct IllustratedDailyWordScreen: View {
                         }
                         Text(word.didYouKnow).font(.lexiconBody(11))
                             .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: enlarged ? .infinity : pageWidth * 0.54, alignment: .leading)
+                            .frame(maxWidth: enlarged ? .infinity : max(1, (pageWidth - 32) * 0.58 - 20), alignment: .leading)
+                        if enlarged {
+                            Image(countrysideImageName("ill-banner-bay", isDark: isDark, scene: "daily-bay"))
+                                .resizable().scaledToFit().frame(height: 108).accessibilityHidden(true)
+                        }
                     }
                     .foregroundStyle(p.foreground).padding(10)
                     .frame(maxWidth: .infinity, minHeight: min(160, max(72, (pageWidth - 32) * 0.244)), alignment: .leading)
@@ -325,7 +329,7 @@ private struct IllustratedDailyWordScreen: View {
                             GeometryReader { geo in
                                 CountrysidePainting(name: countrysideImageName("ill-banner-bay", isDark: isDark, scene: "daily-bay"),
                                     fadeLeft: 0.25, fadeBottom: 0)
-                                    .frame(width: geo.size.width * 0.60, height: geo.size.height)
+                                    .frame(width: geo.size.width * 0.42, height: geo.size.height)
                                     .frame(maxWidth: .infinity, alignment: .trailing)
                             }
                         }
@@ -1011,9 +1015,8 @@ struct ExpandedExplorationScreen: View {
                 Image(countrysideImageName("ill-banner-church", isDark: isDark, scene: "dictionary-panorama"))
                     .resizable()
                     .scaledToFit()
-                    .frame(height: 72)
-                    .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(p.border, lineWidth: 1))
+                    .frame(maxWidth: 640)
+                    .accessibilityHidden(true)
                     .padding(.horizontal, 16)
             }
             .padding(.bottom, 16)

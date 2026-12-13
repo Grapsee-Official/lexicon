@@ -130,17 +130,9 @@ struct DictionaryHomeScreen: View {
                     .stroke(p.border, lineWidth: 1))
                 .padding(.horizontal, 16)
 
-                // Preserve the entire original panorama, with the intrinsic
-                // 420:182 aspect rather than cropping it into a 76pt strip.
-                // On iPad it becomes a centred, generously sized bookplate.
                 Image(countrysideImageName("ill-banner-church", isDark: isDark, scene: "dictionary-panorama"))
-                    .resizable()
-                    .aspectRatio(758.0 / 132.0, contentMode: .fit)
+                    .resizable().scaledToFit()
                     .frame(maxWidth: 640)
-                    .background(p.card)
-                    .clipShape(RoundedRectangle(cornerRadius: 15))
-                    .overlay(RoundedRectangle(cornerRadius: 15)
-                        .stroke(p.border, lineWidth: 1))
                     .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)

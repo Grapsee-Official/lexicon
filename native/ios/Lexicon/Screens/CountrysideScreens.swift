@@ -218,7 +218,9 @@ struct CollectionsHubScreen: View {
                                query.isEmpty || entry.word.localizedCaseInsensitiveContains(query) {
                                 let fav = vm.isFavorite(entry.id)
                                 HStack(spacing: 10) {
-                                    Image(countrysideImageName(thumb, isDark: isDark))
+                                    Image(countrysideImageName(thumb, isDark: isDark, scene:
+                                        thumb == "ill-thumb-lavender" ? "study-vocab" :
+                                        (thumb == "ill-thumb-cottage" ? "study-exam" : "result-quote")))
                                         .resizable()
                                         .scaledToFit()
                                          .frame(width: 56, height: 42)
@@ -271,6 +273,16 @@ struct CollectionsHubScreen: View {
 
     }
 
+    private func collectionScene(_ art: String) -> String? {
+        switch art {
+        case "ill-col-favorites": return "collection-favorites"
+        case "ill-col-bookmarks": return "collection-bookmarks"
+        case "ill-col-notes": return "collection-notes"
+        case "ill-col-studylist": return "collection-studylist"
+        default: return nil
+        }
+    }
+
     private func collectionQuadCard(title: String, count: String, icon: String, art: String, p: LexiconPalette, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             ZStack(alignment: .bottomTrailing) {
@@ -279,10 +291,13 @@ struct CollectionsHubScreen: View {
                         p.card
                         HStack(spacing: 0) {
                             Spacer(minLength: 0)
-                            Image(countrysideImageName(art, isDark: isDark))
+                            Image(countrysideImageName(art, isDark: isDark, scene: collectionScene(art)))
                                 .resizable()
                                 .scaledToFit()
-                                .frame(width: geo.size.width * 0.86, height: dynamicTypeSize.isAccessibilitySize ? 146 : 112, alignment: .bottomTrailing)
+                                .frame(width: geo.size.width * 0.66, height: geo.size.height * 0.52, alignment: .trailing)
+                                .padding(.trailing, 6).padding(.top, 4)
+                                .frame(maxHeight: .infinity, alignment: .top)
+                                .accessibilityHidden(true)
                         }
                         VStack(alignment: .leading, spacing: 0) {
                             Image(systemName: icon)
@@ -291,7 +306,7 @@ struct CollectionsHubScreen: View {
                                 .frame(width: 28, height: 28)
                                 .overlay(Circle().stroke(p.border, lineWidth: 1))
                             Spacer()
-                            Text(title).font(.lexiconDisplay(14.5)).foregroundStyle(p.foreground)
+                            Text(title).font(.lexiconDisplay(14.5)).foregroundStyle(p.foreground).padding(.trailing, 26)
                             Text(count).font(.lexiconBody(10)).foregroundStyle(p.mutedForeground)
                         }
                         .padding(11)
@@ -438,8 +453,11 @@ struct MyNotesScreen: View {
                                 ZStack(alignment: .bottomTrailing) {
                                 CountrysidePainting(name: countrysideImageName(note.illustration ?? "ill-note-flowers", isDark: isDark, scene: noteScene(note.category)),
                                     fadeLeft: 0.10, fadeBottom: 0.06)
-                                    .frame(width: card.size.width * (dynamicTypeSize.isAccessibilitySize ? 0.32 : 0.48),
-                                           height: card.size.height * 0.88)
+                                    .frame(width: card.size.width * (dynamicTypeSize >= .xxLarge ? 0.29 : 0.36),
+                                           height: card.size.height * 0.40)
+                                    .padding(.trailing, 4)
+                                    .frame(maxHeight: .infinity, alignment: .center)
+                                    .accessibilityHidden(true)
 
                                 VStack(alignment: .leading, spacing: 0) {
                                     HStack {
@@ -473,7 +491,7 @@ struct MyNotesScreen: View {
                                             .font(.lexiconDisplay(14))
                                             .foregroundStyle(p.foreground)
                                             .lineLimit(2)
-                                            .frame(width: max(1, card.size.width * 0.88 - 11), alignment: .leading)
+                                            .frame(width: max(1, card.size.width * 0.62 - 11), alignment: .leading)
                                         Text(note.body)
                                             .font(.lexiconLong(11))
                                             .foregroundStyle(p.foreground.opacity(0.88))
@@ -504,7 +522,7 @@ struct MyNotesScreen: View {
                                 .padding(11)
                                 }
                             }
-                            .aspectRatio(dynamicTypeSize.isAccessibilitySize ? 1.45 : 368.0 / 249.0, contentMode: .fit)
+                            .frame(height: dynamicTypeSize >= .xxLarge ? 218 : 164)
                             .background(isDark ? p.card : Color(hex: "FFF8EA").opacity(0.17))
                             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(p.border, lineWidth: 1))
@@ -974,8 +992,9 @@ struct QuickTemplatesScreen: View {
                                     // thumbnail; the native star sits on blank paper.
                                     Image(countrysideImageName(tpl.illustration, isDark: isDark, scene: templateScene(tpl.illustration)))
                                         .resizable()
-                                        .aspectRatio(370.0 / 152.0, contentMode: .fit)
+                                        .scaledToFit().padding(.trailing, 40)
                                         .frame(maxWidth: .infinity)
+                                        .aspectRatio(370.0 / 152.0, contentMode: .fit)
                                         .accessibilityHidden(true)
                                     Button { vm.toggleTemplateStar(tpl.id) } label: {
                                         Image(systemName: tpl.starred ? "star.fill" : "star")
@@ -1038,13 +1057,7 @@ struct QuickTemplatesScreen: View {
                     Button {
                         vm.openChild(ChildPage(kind: .newTemplate))
                     } label: {
-                        ZStack(alignment: .trailing) {
-                            Image(countrysideImageName("ill-note-flowers", isDark: isDark, scene: "template-create"))
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 132, height: 74)
-
-                            HStack(spacing: 12) {
+                        HStack(spacing: 10) {
                                 Image(systemName: "plus")
                                     .font(.system(size: 18))
                                     .foregroundStyle(p.foreground)
@@ -1057,11 +1070,12 @@ struct QuickTemplatesScreen: View {
                                     Text("New template").font(.lexiconDisplay(15)).foregroundStyle(p.foreground)
                                     Text("Create a custom template for your needs.").font(.lexiconBody(10.5)).foregroundStyle(p.mutedForeground)
                                 }
-                                Spacer()
-                            }
-                            .padding(.horizontal, 14)
+                                Image(countrysideImageName("ill-note-flowers", isDark: isDark, scene: "template-create"))
+                                    .resizable().scaledToFit().frame(maxWidth: 96, maxHeight: 56)
+                                    .accessibilityHidden(true)
                         }
-                        .frame(height: 74)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, minHeight: 74)
                         .background(isDark ? p.card : Color(hex: "FFF8EA").opacity(0.17))
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(p.border, lineWidth: 1))

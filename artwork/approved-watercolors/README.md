@@ -1,6 +1,6 @@
 # Approved Lexora watercolor artwork
 
-The current pack has 18 scenes in light and dark appearances. See the
+This folder contains 46 paired scenes. Six further pairs use their original native resource names. See the
 [screen map and inventory](../../docs/native-experience/WATERCOLOR_HANDOFF.md).
 Keep the RGBA PNG masters here. Android uses transparent WebP in drawable-nodpi.
 iOS uses the same PNGs with hyphenated names in universal image sets.

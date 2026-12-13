@@ -250,7 +250,14 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             rowCards.forEach { spec ->
-                                val artRes = resolveCountrysideDrawable(spec.art, isDark)
+                                val scene = when (spec.art) {
+                                    "ill_col_favorites" -> "collection-favorites"
+                                    "ill_col_bookmarks" -> "collection-bookmarks"
+                                    "ill_col_notes" -> "collection-notes"
+                                    "ill_col_studylist" -> "collection-studylist"
+                                    else -> null
+                                }
+                                val artRes = resolveCountrysideDrawable(spec.art, isDark, scene)
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
@@ -264,11 +271,12 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                                         painter = painterResource(artRes),
                                         contentDescription = null,
                                         contentScale = ContentScale.Fit,
-                                        alignment = Alignment.BottomEnd,
+                                        alignment = Alignment.CenterEnd,
                                         modifier = Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .fillMaxHeight()
-                                            .fillMaxWidth(0.86f),
+                                            .align(Alignment.TopEnd)
+                                            .padding(top = 4.dp, end = 6.dp)
+                                            .fillMaxHeight(.52f)
+                                            .fillMaxWidth(.66f),
                                     )
                                     Column(
                                         modifier = Modifier
@@ -285,7 +293,7 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                                         ) {
                                             Icon(spec.icon, contentDescription = null, tint = fg, modifier = Modifier.size(14.dp))
                                         }
-                                        Column {
+                                        Column(Modifier.padding(end = 26.dp)) {
                                             Text(spec.title, color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 14.5.sp))
                                             Text(spec.countLabel, color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 10.sp))
                                         }
@@ -413,7 +421,11 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                     verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     recentDefs.forEach { (entry, thumb) ->
-                        val thumbRes = resolveCountrysideDrawable(thumb, isDark)
+                        val thumbRes = resolveCountrysideDrawable(thumb, isDark, when (thumb) {
+                            "ill_thumb_lavender" -> "study-vocab"
+                            "ill_thumb_cottage" -> "study-exam"
+                            else -> "result-quote"
+                        })
                         val fav = state.favoriteWordIds.contains(entry.id)
                         Row(
                             modifier = Modifier
@@ -610,7 +622,7 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .then(if (config.fontScale >= 1.3f) Modifier.heightIn(min = 218.dp) else Modifier.aspectRatio(368f / 249f))
+                                            .then(if (config.fontScale >= 1.3f) Modifier.heightIn(min = 218.dp) else Modifier.heightIn(min = 164.dp))
                                             .clip(RoundedCornerShape(16.dp))
                                             .background(cardBg)
                                             .border(1.dp, border, RoundedCornerShape(16.dp))
@@ -618,15 +630,17 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
                                     ) {
                                         CountrysidePainting(
                                             rememberCountrysidePainter(artRes, 112.dp),
-                                            Modifier.align(Alignment.BottomEnd)
-                                                .fillMaxHeight(.88f)
-                                                .fillMaxWidth(if (config.fontScale >= 1.3f) .32f else .48f),
-                                            fadeLeft = .10f, fadeBottom = .06f,
+                                            Modifier.align(Alignment.CenterEnd)
+                                                .padding(end = 4.dp)
+                                                .height(64.dp)
+                                                .fillMaxWidth(if (config.fontScale >= 1.3f) .29f else .36f),
+                                            fadeLeft = 0f, fadeBottom = 0f,
                                         )
 
                                         Column(
                                             modifier = Modifier
-                                                .fillMaxSize()
+                                                .fillMaxWidth()
+                                                .heightIn(min = 164.dp)
                                                 .padding(11.dp),
                                             verticalArrangement = Arrangement.SpaceBetween,
                                         ) {
@@ -662,7 +676,7 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
                                                 verticalArrangement = Arrangement.spacedBy(3.dp),
                                             ) {
                                                 Text(note.title, color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.fillMaxWidth(.88f))
+                                                    modifier = Modifier.fillMaxWidth(.62f))
                                                 Text(note.body, color = fg.copy(alpha = 0.88f), style = TextStyle(fontFamily = LongFontFamily, fontSize = 11.sp, lineHeight = 14.sp),
                                                     modifier = Modifier.fillMaxWidth(if (config.fontScale >= 1.3f) .68f else .62f),
                                                     maxLines = if (config.fontScale >= 1.3f) 4 else 3, overflow = TextOverflow.Ellipsis)
@@ -944,7 +958,7 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
 
                     if (!enlarged) CountrysidePainting(
                         rememberCountrysidePainter(booksRes, 112.dp),
-                        Modifier.width(112.dp).height(88.dp), fadeLeft = .10f, fadeBottom = .04f,
+                        Modifier.width(112.dp).height(88.dp), fadeLeft = 0f, fadeBottom = 0f,
                     )
                 }
             }
@@ -1220,13 +1234,13 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                                         .border(1.dp, border, RoundedCornerShape(16.dp))
                                         .clickable { viewModel.openChild(ChildPage(ChildKind.TEMPLATE, tpl.id)) },
                                 ) {
-                                    // Preserve the original 370:152 painting at every width.
+                                    // Keep the star target clear of the painted silhouette.
                                     Box(modifier = Modifier.fillMaxWidth().aspectRatio(370f / 152f)) {
                                         Image(
                                             painter = rememberCountrysidePainter(artRes, 200.dp),
                                             contentDescription = null,
                                             contentScale = ContentScale.Fit,
-                                            modifier = Modifier.fillMaxSize(),
+                                            modifier = Modifier.fillMaxSize().padding(end = 40.dp),
                                         )
                                         Box(
                                             modifier = Modifier
@@ -1295,34 +1309,17 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                     onAction = { viewModel.openChild(ChildPage(ChildKind.NEW_TEMPLATE)) },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp)
-                        .fillMaxWidth()
-                        .height(74.dp)
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+                        .heightIn(min = 74.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(cardBg)
                         .border(1.dp, border, RoundedCornerShape(16.dp))
-                        .clickable(role = Role.Button) {
-                            viewModel.openChild(ChildPage(ChildKind.NEW_TEMPLATE))
-                        },
+                        .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.NEW_TEMPLATE)) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Image(
-                        painter = rememberCountrysidePainter(floralsRes, 132.dp),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .fillMaxHeight()
-                            .width(132.dp),
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
@@ -1336,7 +1333,8 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                             Text("New template", color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 15.sp))
                             Text("Create a custom template for your needs.", color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 10.5.sp))
                         }
-                    }
+                        Image(rememberCountrysidePainter(floralsRes, 96.dp), null,
+                            Modifier.fillMaxWidth(.28f).height(56.dp), contentScale = ContentScale.Fit)
                 }
             }
         }

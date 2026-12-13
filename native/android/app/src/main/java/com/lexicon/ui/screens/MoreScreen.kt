@@ -26,6 +26,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -132,7 +136,9 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 162.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        item(key = "heritage-frontispiece") { Watercolor(if (isDark) R.drawable.paint_dark_explore_hero else R.drawable.paint_light_explore_hero, 180) }
+        item(key = "heritage-frontispiece") {
+            PaintedHeading("Explore", if (isDark) R.drawable.paint_dark_explore_hero else R.drawable.paint_light_explore_hero, hero = true)
+        }
         val interests = context.getSharedPreferences("personal_profile", android.content.Context.MODE_PRIVATE).getStringSet("interests", emptySet()).orEmpty()
         val shortcuts = listOf(
             Triple("Reading", "Reading Library", ChildPage(ChildKind.READING_LIBRARY, index = 0)),
@@ -217,17 +223,20 @@ fun ProfileScreen(viewModel: LexiconViewModel, ink: Color, accent: Color, card: 
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Watercolor(if (state.isDark) R.drawable.paint_dark_profile_library_card else R.drawable.paint_light_profile_library_card, 88)
         ProfileHeader(
             displayName = context.getSharedPreferences("personal_profile", android.content.Context.MODE_PRIVATE)
                 .getString("name", "").orEmpty().ifBlank { "Curious Soul" },
             savedCount = state.savedWordIds.size,
             recentCount = state.recentSearches.size,
         )
-        Text(
-            text = "${state.favoriteWordIds.size} favourites · ${state.notes.size} notes · ${state.studyLists.size} study lists · ${state.todayStudiedWords}/${state.todayGoalWords} studied today · ${state.dayStreak}-day streak",
-            color = ink, fontSize = 12.sp,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = "${state.favoriteWordIds.size} favourites · ${state.notes.size} notes · ${state.studyLists.size} study lists · ${state.todayStudiedWords}/${state.todayGoalWords} studied today · ${state.dayStreak}-day streak",
+                color = ink, fontSize = 12.sp, modifier = Modifier.weight(1f),
+            )
+            Watercolor(if (state.isDark) R.drawable.paint_dark_profile_library_card else R.drawable.paint_light_profile_library_card,
+                66, Modifier.fillMaxWidth(.38f))
+        }
         Text("A local profile, not an online account. Nothing leaves this device.", color = accent, fontSize = 12.sp)
         TextButton(onClick = { viewModel.openSettingsPage(1) }) { Text("Appearance & Themes") }
         WelcomeForm(viewModel, 5, ink, accent, card, rule)
@@ -327,17 +336,52 @@ private fun ProfileHeader(
 }
 
 // =======================================================================
-// Settings group — uppercase header + card of rows
+// Illustrated headings and settings rows
 // =======================================================================
 
 @Composable
-internal fun Watercolor(resource: Int, heightDp: Int) {
+internal fun Watercolor(resource: Int, heightDp: Int, modifier: Modifier = Modifier.fillMaxWidth()) {
+    val quiet = com.lexicon.ui.theme.LocalQuietArtwork.current
     Image(
         painter = rememberCountrysidePainter(resource),
         contentDescription = null,
-        modifier = Modifier.fillMaxWidth().height(heightDp.dp),
+        modifier = modifier.height(heightDp.dp * if (quiet) .60f else 1f),
         contentScale = ContentScale.Fit,
     )
+}
+
+@Composable
+private fun PaintedHeading(title: String, artwork: Int?, hero: Boolean = false) {
+    val scale = LocalConfiguration.current.fontScale.coerceAtLeast(1f)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        val stacked = maxWidth.value / scale < 275f
+        val artHeight = if (hero) 146 else 82
+        val label: @Composable (Modifier) -> Unit = { position ->
+            Column(position) {
+                Text(
+                    title, modifier = Modifier.semantics { heading() },
+                    fontFamily = DisplayFontFamily, fontWeight = FontWeight.SemiBold,
+                    fontSize = if (hero) 28.sp else 18.sp,
+                    lineHeight = if (hero) 34.sp else 23.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (hero) Text("Paths worth discovering", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (stacked || artwork == null) {
+            Column {
+                label(Modifier.fillMaxWidth())
+                if (artwork != null) Watercolor(artwork, artHeight)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                label(Modifier.weight(1f))
+                Watercolor(artwork, artHeight, Modifier.fillMaxWidth(if (hero) .59f else .44f))
+            }
+        }
+    }
 }
 
 @Composable
@@ -350,16 +394,7 @@ private fun SettingsGroup(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (artwork != null) Watercolor(artwork, 100)
-        // Uppercase muted header
-        Text(
-            text = title.uppercase(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.4.sp,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
+        PaintedHeading(title, artwork)
         // Card containing rows
         Column(
             modifier = Modifier

@@ -1,6 +1,6 @@
 # Lexora — Artwork Registry (Stage A baseline)
 
-> **Current installation** — [18 paired watercolor scenes and file inventory](WATERCOLOR_HANDOFF.md). The tables below preserve the pre-installation audit. The checker now validates both paint and ill assets.
+> **Current installation** — [52 watercolor scenes and file inventory](WATERCOLOR_HANDOFF.md). The tables below preserve the pre-installation audit. The checker now validates both paint and ill assets.
 
 Source audit: existing directories inspected 2026-12-09. Guardrail:
 `python3 scripts/check_countryside_art.py` → *“10 native screen families, 68 matched

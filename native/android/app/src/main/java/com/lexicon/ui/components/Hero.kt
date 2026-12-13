@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -108,16 +107,8 @@ fun Hero(
             modifier = Modifier.fillMaxWidth()
                 .heightIn(min = heroHeight),
         ) {
-            if (isDark) {
-                if (!sharedNightScene) {
-                    HomeNightScene(Modifier.matchParentSize(), stackedLayout = largeText)
-                }
-            } else if (!largeText) {
-                CountrysidePainting(
-                    rememberCountrysidePainter(resolveCountrysideDrawable("hero_light", false, "home-hero"), referenceWidth * .72f),
-                    Modifier.align(Alignment.BottomEnd).fillMaxWidth(.72f).height(heroHeight),
-                    fadeLeft = .14f, fadeBottom = .06f
-                )
+            if (!largeText && !sharedNightScene) {
+                HomeNightScene(Modifier.matchParentSize(), stackedLayout = false, dark = isDark)
             }
 
             val heroCopy: @Composable (Modifier) -> Unit = { copyModifier ->
@@ -175,10 +166,9 @@ fun Hero(
                                 top = if (largeText) 8.dp else referenceWidth * (44f / 591f), bottom = 6.dp),
                     )
                     if (largeText) {
-                        val paintingHeight = (referenceWidth * 0.48f).coerceIn(135.dp, 210.dp)
-                        if (isDark) Spacer(Modifier.height(paintingHeight))
-                        else Image(rememberCountrysidePainter(resolveCountrysideDrawable("hero_light", false, "home-hero"), referenceWidth * .85f), null,
-                            Modifier.fillMaxWidth().height(paintingHeight), contentScale = ContentScale.Fit, alignment = Alignment.BottomEnd)
+                        val paintingHeight = if (com.lexicon.ui.theme.LocalQuietArtwork.current) 88.dp else (referenceWidth * 0.48f).coerceIn(135.dp, 210.dp)
+                        Image(painterResource(if (isDark) R.drawable.hero_dark else R.drawable.hero_light), null,
+                            Modifier.fillMaxWidth().height(paintingHeight), contentScale = ContentScale.Fit)
                     }
                     FloatingSearchBar(
                         viewModel = viewModel,
@@ -209,31 +199,29 @@ fun HomeNightScene(
     headerInset: Dp = 0.dp,
     measuredHeroHeight: Dp = 0.dp,
     stackedLayout: Boolean? = null,
+    dark: Boolean = true,
 ) {
     val configuration = LocalConfiguration.current
     val largeText = stackedLayout ?: referenceHeroStacks(configuration.screenWidthDp.toFloat(), configuration.fontScale)
-    // Pre-render the reference paths so opening Home does not parse the full vector.
-    val painting = painterResource(R.drawable.home_night_reference)
+    val painting = painterResource(if (dark) R.drawable.hero_dark else R.drawable.hero_light)
+    val quiet = com.lexicon.ui.theme.LocalQuietArtwork.current
     Canvas(modifier) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
         val header = headerInset.toPx().coerceIn(0f, size.height)
         val content = (size.height - header).coerceAtLeast(1f)
         val hero = measuredHeroHeight.toPx().takeIf { it > 0f }?.coerceAtMost(content)
             ?: (content * if (extendsBehindTags) 0.86f else 1f)
-        val width = if (largeText) minOf(size.width * 0.645f, 210.dp.toPx() * 381f / 361f)
-            else size.width * (381f / 591f)
-        val height = width * (361f / 381f)
-        // Reference crop x210..591 y125..486; search ends y478.
-        val y = header + hero - 4.dp.toPx() - height * (353f / 361f)
-        clipRect {
-            translate(left = size.width - width, top = y) {
-                with(painting) { draw(size = Size(width, height)) }
-            }
+        // The headline occupies the leading 45.5%. Leave Search its own baseline.
+        val room = (hero - 60.dp.toPx()).coerceAtLeast(1f)
+        val width = minOf(size.width * (if (largeText) .85f else .54f), room * 1.5f) *
+            (if (quiet) .65f else 1f)
+        val height = width / 1.5f
+        translate(left = size.width - width, top = header + (room - height) / 2f) {
+            with(painting) { draw(size = Size(width, height)) }
         }
     }
 }
 
-// Legacy light artwork remains available until its separate reference is supplied.
 /**
  * The canonical art remains editable SVG / VectorDrawable paths. Cache only
  * the display raster, like a vector renderer's texture cache. The two complex

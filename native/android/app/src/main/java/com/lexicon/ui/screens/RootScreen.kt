@@ -155,11 +155,8 @@ fun RootScreen(viewModel: LexiconViewModel) {
                 ScreenRoute.SEARCH_DISCOVERY -> SearchDiscoveryScreen(viewModel = viewModel)
                 ScreenRoute.SEARCH_RESULTS -> SearchResultsScreen(viewModel = viewModel)
                 ScreenRoute.EXPANDED_EXPLORATION -> ExpandedExplorationScreen(viewModel = viewModel)
-                ScreenRoute.MORE, ScreenRoute.EXPLORE -> NonHomeTab(
-                    title = "Explore",
-                    subtitle = "Paths worth discovering",
-                    viewModel = viewModel,
-                ) {
+                ScreenRoute.MORE, ScreenRoute.EXPLORE -> Column(Modifier.fillMaxSize()) {
+                    LexiconHeader(viewModel = viewModel)
                     ExploreScreen(viewModel = viewModel)
                 }
             }
@@ -192,45 +189,6 @@ fun RootScreen(viewModel: LexiconViewModel) {
         SearchModal(viewModel = viewModel)
     }
 }
-
-@Composable
-private fun NonHomeTab(
-    title: String,
-    subtitle: String,
-    viewModel: LexiconViewModel,
-    content: @Composable () -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        LexiconHeader(viewModel = viewModel)
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-        ) {
-            Text(
-                text = title,
-                style = LexiconTextStyles.SectionTitle,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = LexiconTextStyles.HeroParagraph,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f),
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-        ) {
-            content()
-        }
-    }
-}
-
 
 /** All children use the same dock, paper, typography, and real native data. */
 @Composable
@@ -573,7 +531,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 onHistoryClick = { vm.openChild(if (page.kind in setOf(ChildKind.TRANSLATION_STUDIO, ChildKind.TRANSLATION)) ChildPage(ChildKind.TRANSLATION_STUDIO, index = 4) else ChildPage(ChildKind.HISTORY)) },
                 onBack = { vm.navigateBack() },
                 showHistory = !(page.kind == ChildKind.TRANSLATION_STUDIO && page.index == 4) && page.kind !in setOf(ChildKind.HISTORY, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT, ChildKind.NEW_NOTE, ChildKind.NEW_STUDY_LIST, ChildKind.NEW_TEMPLATE, ChildKind.EDIT_STUDY_LIST, ChildKind.EDIT_TEMPLATE),
-                forceStacked = true, preserveComposition = true, frontispiece = heritageScene(page))
+                forceStacked = true, preserveComposition = true, frontispiece = heritageScene(page),
+                showPainting = page.kind != ChildKind.PROFILE &&
+                    !(page.kind == ChildKind.TRANSLATION_STUDIO && page.index == 5))
         }
         if (confirm.isNotEmpty()) item(key = "inline-confirmation") {
             if (confirm.isNotEmpty()) InlineConfirmation(

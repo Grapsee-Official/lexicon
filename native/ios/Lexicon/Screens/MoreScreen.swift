@@ -38,7 +38,7 @@ struct ExploreScreen: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
-                Watercolor(scene: "explore-hero", height: 180)
+                PaintedHeading(title: "Explore", artwork: "explore-hero", hero: true)
                 if !shortcuts.isEmpty { SettingsGroup(title:"Your favourite corners",rows:shortcuts) }
                 SettingsGroup(artwork: "explore-bridge-letters", title:"Language & Communication",rows:[
                     SettingsRowSpec(icon:"character.bubble",label:"Translation Studio",value:"Local words",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:0)) }),
@@ -117,11 +117,16 @@ struct ProfileView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Watercolor(scene: "profile-library-card", height: 88)
             profileHeader
-            Text("\(vm.favoriteWordIds.count) favourites · \(vm.notes.count) notes · \(vm.studyLists.count) study lists · \(vm.todayStudiedWords)/\(vm.todayGoalWords) studied today · \(vm.dayStreak)-day streak")
-                .font(.lexiconBody(12))
-                .foregroundStyle(lexiconPalette(scheme).foreground)
+            HStack(spacing: 12) {
+                Text("\(vm.favoriteWordIds.count) favourites · \(vm.notes.count) notes · \(vm.studyLists.count) study lists · \(vm.todayStudiedWords)/\(vm.todayGoalWords) studied today · \(vm.dayStreak)-day streak")
+                    .font(.lexiconBody(12))
+                    .foregroundStyle(lexiconPalette(scheme).foreground)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Watercolor(scene: "profile-library-card", height: 66)
+                    .frame(maxWidth: 126)
+            }
             Text("A local profile, not an online account. Nothing leaves this device.")
                 .font(.lexiconBody(12))
                 .foregroundStyle(lexiconPalette(scheme).primary)
@@ -194,13 +199,58 @@ private struct SettingsRowSpec: Identifiable {
 struct Watercolor: View {
     let scene: String
     let height: CGFloat
+    @Environment(\.quietArtwork) private var quietArtwork
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Image((scheme == .dark ? "paint-dark-" : "paint-light-") + scene)
             .resizable().renderingMode(.original).scaledToFit()
-            .frame(maxWidth: .infinity).frame(height: height)
+            .frame(maxWidth: .infinity).frame(height: quietArtwork ? height * 0.60 : height)
             .accessibilityHidden(true)
+    }
+}
+
+private struct PaintedHeading: View {
+    let title: String
+    let artwork: String?
+    var hero = false
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var label: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.lexiconDisplay(hero ? 28 : 18, weight: .semibold))
+                .foregroundStyle(lexiconPalette(scheme).foreground)
+                .accessibilityAddTraits(.isHeader)
+            if hero {
+                Text("Paths worth discovering")
+                    .font(.lexiconBody(12))
+                    .foregroundStyle(lexiconPalette(scheme).mutedForeground)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    var body: some View {
+        Group {
+            if let artwork {
+                let art = Watercolor(scene: artwork, height: hero ? 146 : 82)
+                ViewThatFits(in: .horizontal) {
+                    if typeSize < .xxLarge {
+                        HStack(spacing: 8) {
+                            label.frame(minWidth: hero ? 112 : 145)
+                            art.frame(minWidth: hero ? 154 : 112, maxWidth: hero ? 218 : 154)
+                        }
+                    }
+                    VStack(spacing: 4) { label; art }
+                }
+            } else {
+                label
+            }
+        }
+        .padding(.horizontal, 4)
     }
 }
 
@@ -212,12 +262,7 @@ private struct SettingsGroup: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let artwork { Watercolor(scene: artwork, height: 100) }
-            Text(title.uppercased())
-                .font(.lexiconBody(11, weight: .semibold))
-                .tracking(1.4)
-                .foregroundStyle(lexiconPalette(scheme).mutedForeground)
-                .padding(.horizontal, 4)
+            PaintedHeading(title: title, artwork: artwork)
 
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { idx, row in
