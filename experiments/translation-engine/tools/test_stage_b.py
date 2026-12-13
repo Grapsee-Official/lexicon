@@ -1022,6 +1022,8 @@ cases=[
 ("es","pt-BR","Esos dos niños tenían la misma edad.","Esses dois meninos tinham a mesma idade."),
 ("es","pt-BR","Se me rompió el cristal del reloj.","O vidro do relógio quebrou."),
 ("pt-BR","es","O vidro do meu relógio quebrou.","Se rompió el cristal de mi reloj."),
+("es","pt-BR","¡Qué lindo paisaje!","Que linda paisagem!"),
+("pt-BR","es","Que linda paisagem!","¡Qué lindo paisaje!"),
 ("pt-BR","es","Essas duas crianças tinham a mesma idade.","Esos dos niños tenían la misma edad."),
 ("es","pt-BR","Esta es mi revista científica preferida.","Esta é minha revista científica preferida."),
 ("pt-BR","es","Ele já está aqui.","Él ya está aquí."),

@@ -236,7 +236,7 @@ std::string extended_json(const Clause& c,Pos p){
   }
   j+="]";
  }
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.please?",\"please\":true":"")+(c.please_fronted?",\"please_fronted\":true":"")+(c.trailing_place.empty()?"":",\"trailing_place\":"+quote(c.trailing_place))+(c.accidental_me.empty()?"":",\"accidental_me\":"+quote(c.accidental_me))+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+(c.adjective_complement?",\"adjective_complement\":"+np_json(*c.adjective_complement):"")+(c.object_de_noun?",\"object_de_noun\":"+np_json(*c.object_de_noun):"")+(c.object_infinitive?",\"object_infinitive\":1":"")+(c.comitative?",\"comitative\":"+np_json(*c.comitative):"")+(c.object_like?",\"object_like\":"+np_json(*c.object_like):"")+(c.manner_adjective.empty()?"":",\"manner_adjective\":"+quote(c.manner_adjective))+(c.predicate_pp?",\"predicate_pp\":"+np_json(*c.predicate_pp):"")+(c.predicate_pp_favor.empty()?"":",\"predicate_pp_favor\":"+quote(c.predicate_pp_favor))+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.please?",\"please\":true":"")+(c.please_fronted?",\"please_fronted\":true":"")+(c.exclamative_fragment?",\"exclamative_fragment\":true":"")+(c.trailing_place.empty()?"":",\"trailing_place\":"+quote(c.trailing_place))+(c.accidental_me.empty()?"":",\"accidental_me\":"+quote(c.accidental_me))+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+(c.adjective_complement?",\"adjective_complement\":"+np_json(*c.adjective_complement):"")+(c.object_de_noun?",\"object_de_noun\":"+np_json(*c.object_de_noun):"")+(c.object_infinitive?",\"object_infinitive\":1":"")+(c.comitative?",\"comitative\":"+np_json(*c.comitative):"")+(c.object_like?",\"object_like\":"+np_json(*c.object_like):"")+(c.manner_adjective.empty()?"":",\"manner_adjective\":"+quote(c.manner_adjective))+(c.predicate_pp?",\"predicate_pp\":"+np_json(*c.predicate_pp):"")+(c.predicate_pp_favor.empty()?"":",\"predicate_pp_favor\":"+quote(c.predicate_pp_favor))+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 bool spanish_or_before_o(std::string_view word){
@@ -3573,6 +3573,12 @@ struct Engine::Impl {
  }
  std::vector<std::string> generate_research(Language sl,Language tl,const Clause& c,Pos p) const{
   std::vector<std::string> words;Features sf=c.subject_features;
+  if(c.exclamative_fragment){
+   std::vector<std::string> result;
+   result.push_back(tl==Language::Spanish?"qué":"que");
+   auto np=realize_np(sl,tl,c.subject_np,false);result.insert(result.end(),np.begin(),np.end());
+   return result;
+  }
    if(c.imperative&&(!c.implicit_subject||c.question||!c.modality.empty()||(c.verb_features.tense!=Tense::SubjunctivePresent&&c.verb_features.tense!=Tense::Imperative)||
      (!c.negative&&c.subject_features.person==Person::Second&&c.verb_features.tense==Tense::SubjunctivePresent)||
      (!c.negative&&c.subject_features.person==Person::First&&c.subject_features.number==Number::Singular)))abstain("imperative_generation_integrity");
@@ -4274,6 +4280,22 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    std::vector<bool> chain_commas;
    bool fronted_subordinate=false,nested_complement=false;
    auto parse_one=[&](std::size_t a,std::size_t b,bool complement_head=false,Tense required_mood=Tense::None){
+    // Exclamative nominal fragments (¡Qué lindo paisaje!): qué/que
+    // plus a pretty-adjective landscape nominal, no verb.
+    if(punct=="!"&&a==begin&&a<end&&(ts[a].key=="qué"||ts[a].key=="que")){
+     std::vector<Clause> frags;
+     for(auto adj:impl_->analyze(sl,ts,a+1,b,Pos::Adjective,budget))
+      if(adj.form->sense==(sl==Language::Spanish?"es_pretty":"pt_pretty"))
+       for(auto n:impl_->analyze(sl,ts,adj.end,b,Pos::Noun,budget))
+        if(n.end==b&&n.form->sense==(sl==Language::Spanish?"es_landscape":"pt_landscape")){
+         Clause x;x.exclamative_fragment=true;x.nominal_subject=true;
+         x.subject_np=NounPhrase{n.form->sense,"","",n.form->features};
+         x.subject_np.lexical_prenominal=adj.form->sense;
+         x.subject_features=n.form->features;x.subject_features.person=Person::Third;
+         frags.push_back(std::move(x));
+        }
+     if(frags.size()==1){clauses.push_back({frags.front(),Pos::Noun});r.parse_count+=1;return;}
+    }
     std::string interrogative;
     if(punct=="?"){
      auto wh=impl_->analyze(sl,ts,a,b,Pos::Interrogative,budget);
