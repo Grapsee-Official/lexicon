@@ -3734,7 +3734,14 @@ struct Engine::Impl {
    }
    if(!c.fragment_adverb.empty()){
      if(c.negative)result.push_back(one(tl,"not",Pos::Negation,{}).surface);
-     if(!c.fragment_degree.empty())result.push_back(one(tl,c.fragment_degree,Pos::Adverb,{}).surface);
+     if(!c.fragment_degree.empty()){
+      auto forms=realize(tl,c.fragment_degree,Pos::Adverb,{});
+      const Form* chosen=nullptr;
+      for(auto* f:forms)if(f->surface==(tl==Language::Spanish?"muy":"muito"))chosen=f;
+      if(!chosen&&forms.size()==1)chosen=forms.front();
+      if(!chosen)abstain("ambiguous_target_form");
+      result.push_back(chosen->surface);
+     }
      result.push_back(one(tl,c.fragment_adverb,Pos::Adverb,{}).surface);
      return result;
     }
