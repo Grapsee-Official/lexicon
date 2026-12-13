@@ -4461,7 +4461,9 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      if(frags.size()==1){clauses.push_back({frags.front(),Pos::Noun});r.parse_count+=1;return;}
     }
     std::string interrogative;
-    if(punct=="?"){
+    if(punct=="?"&&a+2<b&&ts[a].key=="a"&&(ts[a+1].key=="qué"||ts[a+1].key=="que")&&(ts[a+2].key=="hora"||ts[a+2].key=="horas")){
+     interrogative="when_at";a+=3;
+    }else if(punct=="?"){
      auto wh=impl_->analyze(sl,ts,a,b,Pos::Interrogative,budget);
      if(wh.size()>1)abstain("unresolved_interrogative");
      if(wh.size()==1){interrogative=wh.front().form->sense;a=wh.front().end;}
@@ -4502,7 +4504,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
       auto& c=it->second.first;
       // A locative/temporal gap cannot also be filled by an overt adjunct.
       // Why questions retain the complete proposition and ask for cause.
-      bool allowed=(object_question&&c.interrogative=="what_object"&&!c.has_object&&it->second.second==Pos::VerbTransitive)||interrogative=="why"||interrogative=="how"||
+      bool allowed=(object_question&&c.interrogative=="what_object"&&!c.has_object&&it->second.second==Pos::VerbTransitive)||interrogative=="why"||interrogative=="how"||interrogative=="when_at"||
         (interrogative=="when"&&(c.temporal.empty()||manner(c.temporal)||deictic_place(c.temporal)))||
         (interrogative=="where"&&!c.has_location&&c.path_role.empty()&&!deictic_place(c.temporal)&&
          ((it->second.second==Pos::VerbCopular&&c.interrogative=="where"&&(concept(c.predicate)=="be_state"||concept(c.predicate)=="be_identity")&&!c.has_nominal_complement&&c.complement_adjective.empty())||

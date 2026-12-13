@@ -1031,6 +1031,8 @@ cases=[
 ("es","pt-BR","¡Buenísimo!","Ótimo!"),
 ("pt-BR","es","Ótimo!","¡Buenísimo!"),
 ("es","pt-BR","La pausa para comer es de una hora.","A pausa para comer é de uma hora."),
+("es","pt-BR","¿A qué hora llegas al trabajo?","A que horas você chega ao trabalho?"),
+("pt-BR","es","A que horas você chega ao trabalho?","¿A qué hora llegas al trabajo?"),
 ("es","pt-BR","Hoy a la tarde iremos a la iglesia.","Hoje pela a tarde nós iremos para a igreja."),
 ("pt-BR","es","Hoje pela tarde nós iremos à igreja.","Hoy a tarde nosotros iremos a la iglesia."),
 ("pt-BR","es","A pausa para o almoço é de uma hora.","La pausa para el almuerzo es de una hora."),
