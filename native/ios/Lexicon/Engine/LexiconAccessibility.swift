@@ -87,7 +87,7 @@ public enum LexiconAccessibilityLabels {
     static let search            = "Search for a word"
     static let openSearch        = "Open search"
     // Bell (LexiconHeader right)
-    static let bell              = "Notifications, new items available"
+    static let bell              = "Word of the Day"
     // Avatar (LexiconHeader right)
     static let avatar            = "Open profile"
     // speaker.wave.2 (WordOfTheDayCard, WordDetailSheet)
