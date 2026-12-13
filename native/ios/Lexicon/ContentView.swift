@@ -1022,7 +1022,7 @@ private struct ChildReadingScreen: View {
                 .overlay(RoundedRectangle(cornerRadius:12).stroke(p.border,lineWidth:1))
         }
         paragraph("The examples are supplied by the entry. Literary, academic, professional and conversational categories require explicit source labels, which this catalog does not provide.")
-        link("Compare related words") { vm.openChild(ChildPage(kind:.wordActions,index:3),word:word) }
+        link("Word Relationships") { vm.openChild(ChildPage(kind:.wordActions,index:3),word:word) }
         if !sources.isEmpty { link("Word sources") { vm.openChild(ChildPage(kind:.sources),word:word) } }
     }
 

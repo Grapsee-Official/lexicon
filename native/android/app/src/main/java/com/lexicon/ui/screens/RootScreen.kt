@@ -839,7 +839,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     }
                 } }
                 item { ChildParagraph("The examples are supplied by the entry. Literary, academic, professional and conversational categories require explicit source labels, which this catalog does not provide.",ink) }
-                item { row("Compare related words",null,true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS,index = 3),word) } }
+                item { row("Word Relationships",null,true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS,index = 3),word) } }
                 if (sources.isNotEmpty()) item { row("Word sources",null,true) { vm.openChild(ChildPage(ChildKind.SOURCES),word) } }
             } else if (page.index == 1) {
                 item {
