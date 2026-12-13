@@ -1097,9 +1097,9 @@ private struct ChildReadingScreen: View {
     @ViewBuilder private var studyContent: some View {
         if let list {
             if list.completedWords < list.wordIds.count {
-                link("Continue practice", "\(list.percentComplete)% complete") { vm.openChild(ChildPage(kind: .practice, key: list.id)) }
+                link("Flashcards & Practice", "\(list.percentComplete)% complete") { vm.openChild(ChildPage(kind: .practice, key: list.id)) }
             }
-            link("Review all words") { vm.openChild(ChildPage(kind: .practice, key: list.id, index: 1)) }
+            link("Review Session") { vm.openChild(ChildPage(kind: .practice, key: list.id, index: 1)) }
             link("Learning Goals") { vm.openChild(ChildPage(kind: .studyList, index: 1)) }
             link("Learning Progress") { vm.openChild(ChildPage(kind: .studyList, index: 2)) }
             link("Personal Study Plan") { vm.openChild(ChildPage(kind: .studyList, index: 3)) }

@@ -1025,9 +1025,9 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 if (list == null) item { ChildParagraph("This study list no longer exists.", ink) }
                 else {
                     if (list.completedWords < list.wordIds.size) item {
-                        row("Continue practice", list.percentComplete.toString() + "% complete", true) { vm.openChild(ChildPage(ChildKind.PRACTICE, list.id)) }
+                        row("Flashcards & Practice", list.percentComplete.toString() + "% complete", true) { vm.openChild(ChildPage(ChildKind.PRACTICE, list.id)) }
                     }
-                    item { row("Review all words", null, true) { vm.openChild(ChildPage(ChildKind.PRACTICE, list.id, 1)) } }
+                    item { row("Review Session", null, true) { vm.openChild(ChildPage(ChildKind.PRACTICE, list.id, 1)) } }
                     item { row("Learning Goals", null, true) { vm.openChild(ChildPage(ChildKind.STUDY_LIST, index = 1)) } }
                     item { row("Learning Progress", null, true) { vm.openChild(ChildPage(ChildKind.STUDY_LIST, index = 2)) } }
                     item { row("Personal Study Plan", null, true) { vm.openChild(ChildPage(ChildKind.STUDY_LIST, index = 3)) } }
