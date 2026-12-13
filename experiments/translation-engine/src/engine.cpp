@@ -3077,7 +3077,8 @@ struct Engine::Impl {
         // o que pensamos / todo lo que tengo): a pronominal head
         // plus que plus a finite clause with the head as gap.
         if(concept(c.predicate)=="be_identity"&&c.modality.empty()){
-         struct FreeHead{std::string kind;std::size_t end;};
+         observe("free_relative_branch");
+          struct FreeHead{std::string kind;std::size_t end;};
          std::vector<FreeHead> heads;
          if(v.end<end&&((l==Language::Spanish&&ts[v.end].key=="lo")||(l==Language::BrazilianPortuguese&&ts[v.end].key=="o")))
           heads.push_back({"lo",v.end+1});
@@ -3092,6 +3093,9 @@ struct Engine::Impl {
           if(head.end>=end||ts[head.end].key!="que")continue;
           auto rels=parse_research(l,ts,head.end+1,end,budget,false,diagnostics,false,Tense::None,nullptr,false,nullptr,false);
           if(rels.empty())rels=parse_research(l,ts,head.end+1,end,budget,true,diagnostics,false,Tense::None,nullptr,true,nullptr,false);
+          if(rels.size()==1)observe("free_relative_rels_one");
+          else if(rels.empty())observe("free_relative_rels_empty");
+          else observe("free_relative_rels_many");
           if(rels.size()!=1)continue;
           Clause x=c;x.has_nominal_complement=true;
           x.nominal_complement=NounPhrase{"indef_everything","","",c.subject_features};
