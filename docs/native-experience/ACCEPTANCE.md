@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Result-buttons run `49095844103` (commit `44002670`):
+  **completed success** (all jobs). Result buttons now
+  “Alternatives & Nuance” / “Text Handoff” / “Word sources”.
 - Word-relationships-row run `49093606079` (commit `01991499`):
   **completed success** (all jobs). Word-detail row now “Word
   Relationships” (destination title).
