@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Study-list-double-push run `49123873866` (commit `cc374428`):
+  **completed success** (all jobs). “Edit or delete list” now opens
+  the editor directly (detail page no longer buried under it).
 - Translation-result-buttons run `49121092973` (commit `cfcd5f5a`):
   **completed success** (all jobs). Result-opening buttons now
   “Translation Result” (destination title, 3 labels/platform).
