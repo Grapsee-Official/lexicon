@@ -190,7 +190,7 @@ bool infinitival_control(const std::string& auxiliary){
 bool infinitival_clitic_host(const std::string& auxiliary){
  return infinitival_control(auxiliary)||auxiliary=="cessative"||auxiliary=="recent";
 }
-std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_person?",\"proper_person\":true":"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+(n.genitive_relation.empty()?"":",\"genitive_relation\":"+quote(n.genitive_relation))+(n.prenominal_modifier.empty()?"":",\"prenominal_modifier\":"+quote(n.prenominal_modifier))+(n.quantity_bound.empty()?"":",\"quantity_bound\":"+quote(n.quantity_bound))+(n.lexical_prenominal.empty()?"":",\"lexical_prenominal\":"+quote(n.lexical_prenominal))+(n.para_temporal.empty()?"":",\"para_temporal\":"+quote(n.para_temporal))+(n.stacked_dem.empty()?"":",\"stacked_dem\":"+quote(n.stacked_dem))+"}";}
+std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_person?",\"proper_person\":true":"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+(n.genitive_relation.empty()?"":",\"genitive_relation\":"+quote(n.genitive_relation))+(n.prenominal_modifier.empty()?"":",\"prenominal_modifier\":"+quote(n.prenominal_modifier))+(n.quantity_bound.empty()?"":",\"quantity_bound\":"+quote(n.quantity_bound))+(n.lexical_prenominal.empty()?"":",\"lexical_prenominal\":"+quote(n.lexical_prenominal))+(n.para_temporal.empty()?"":",\"para_temporal\":"+quote(n.para_temporal))+(n.stacked_dem.empty()?"":",\"stacked_dem\":"+quote(n.stacked_dem))+(n.adjective2.empty()?"":",\"adjective2\":"+quote(n.adjective2))+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
  if(c.imperative)j+=",\"imperative\":true";
@@ -1284,6 +1284,13 @@ struct Engine::Impl {
     if(!agrees(a.form->features.gender,f.gender)||!agrees(a.form->features.number,f.number)){reject("noun_adjective_agreement");continue;}
     if(!mapping(l,a.form->sense)){reject("missing_directional_adjective");continue;}
     np.adjective=a.form->sense;out.push_back({np,a.end});
+    // A second agreeing postnominal adjective composes in order
+    // (revista científica preferida).
+    for(auto a2:analyze(l,ts,a.end,end,Pos::Adjective,budget)){
+     if(!agrees(a2.form->features.gender,f.gender)||!agrees(a2.form->features.number,f.number)){reject("noun_adjective_agreement");continue;}
+     if(!mapping(l,a2.form->sense)){reject("missing_directional_adjective");continue;}
+     auto np2=np;np2.adjective2=a2.form->sense;out.push_back({std::move(np2),a2.end});
+    }
    }
    // Partitive quantification: little_amount determiner plus de
     // plus a mass noun (un poco de azucar). The quantity is typed on
@@ -3496,6 +3503,7 @@ struct Engine::Impl {
   }
   out.push_back(noun.surface);
   if(!np.adjective.empty()&&np.lexical_prenominal.empty()){auto& m=require_mapping(sl,np.adjective,Pos::Adjective);out.push_back(one(tl,m.target,m.target_pos,af).surface);}
+   if(!np.adjective2.empty()){auto& m2=require_mapping(sl,np.adjective2,Pos::Adjective);out.push_back(one(tl,m2.target,m2.target_pos,af).surface);}
    if(!np.para_temporal.empty()){
     if(np.para_temporal!="tomorrow")abstain("para_temporal_integrity");
     out.push_back(one(tl,"purpose",Pos::Preposition,{}).surface);

@@ -371,6 +371,7 @@ pt_age	es_age	idade	edad	noun	noun	-	reverse authored common noun; shared synset
 pt_orphan	es_orphan	órfão	huérfano	noun	noun	-	reverse authored common noun; shared synset for orphan
 pt_war	es_war	guerra	guerra	noun	noun	-	reverse authored common noun; shared synset for war
 pt_political	es_political	político	político	adj	adj	-	reverse authored adjective; shared synset for political
+pt_favorite	es_favorite	preferido	preferido	adj	adj	-	reverse authored adjective; shared synset for favorite/preferred
 pt_bigger	es_bigger	grande	grande	adj	adj	-	reverse authored comparative adjective; shared synset for large (PT comparative surface maior in paradigm)
 pt_ugly	es_ugly	feio	feo	adj	adj	-	reverse authored copular adjective identity
 pt_pregnant	es_pregnant	grávido	embarazado	adj	adj	-	reverse authored copular adjective state

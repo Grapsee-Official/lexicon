@@ -371,6 +371,7 @@ es_war	pt_war	guerra	guerra	noun	noun	-	authored common noun; shared synset for 
 es_auto	pt_auto	auto	automóvel	noun	noun	-	authored common noun; shared synset for automobile (ES surface auto)
 es_age	pt_age	edad	idade	noun	noun	-	authored common noun; shared synset for age
 es_political	pt_political	político	político	adj	adj	-	authored adjective; shared synset for political
+es_favorite	pt_favorite	preferido	preferido	adj	adj	-	authored adjective; shared synset for favorite/preferred
 es_bigger	pt_bigger	grande	grande	adj	adj	-	authored comparative adjective; shared synset for large (PT comparative surface maior in paradigm)
 es_ugly	pt_ugly	feo	feio	adj	adj	-	authored copular adjective identity
 es_pregnant	pt_pregnant	embarazado	grávido	adj	adj	-	authored copular adjective state
