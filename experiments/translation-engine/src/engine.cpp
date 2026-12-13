@@ -1901,7 +1901,8 @@ struct Engine::Impl {
   std::vector<EventAdjunct> path;std::set<std::string> occupied;
   std::function<void(std::size_t)> walk=[&](std::size_t i){
    if(i==end){
-    if(path.size()<2)return;
+    if(path.empty())return;
+   if(path.size()==1&&path[0].kind!="manner")return;
     // The legacy intransitive locative parser already recognizes a
     // final simple calendar adverb or duration/landmark after a PP.
     // Keep its representation byte-identical for these existing paths.
