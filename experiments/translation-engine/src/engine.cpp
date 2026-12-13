@@ -2875,8 +2875,8 @@ struct Engine::Impl {
         }
         add(c,p,v.end);continue;
        }
-       if(object_question){
-        if(!question||p!=Pos::VerbTransitive||m->target_pos!=Pos::VerbTransitive||
+       if(object_question&&p==Pos::VerbTransitive){
+        if(!question||m->target_pos!=Pos::VerbTransitive||
            c.experiencer_construction||c.subject=="implicit3"||!cl.first.empty()||!(c.modality.empty()||c.modality=="progressive"))continue;
         if(concept(c.predicate).rfind("framet_udctx_",0)==0){reject("contextual_object_gap_unresolved");continue;}
         if(m->objects.empty()&&argument_classes.find({l,c.predicate})==argument_classes.end())continue;
