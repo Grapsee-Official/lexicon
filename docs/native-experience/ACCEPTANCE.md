@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Study-detail-practice run `49091262953` (commit `dc9de3c3`):
+  **completed success** (all jobs). Study-detail rows now
+  “Flashcards & Practice” / “Review Session” (destination titles).
 - Explore-categories run `49089306177` (commit `5031f4cc`):
   **completed success** (all jobs). Category entry points now
   “Explore Categories” (destination heading, 4 sites).
