@@ -1028,6 +1028,8 @@ cases=[
 ("pt-BR","es","É um morto de fome.","Es un muerto de hambre."),
 ("es","pt-BR","Siempre tengo hambre.","Eu sempre tenho fome."),
 ("pt-BR","es","Sempre estou com fome.","Yo siempre estoy con hambre."),
+("es","pt-BR","¡Buenísimo!","Ótimo!"),
+("pt-BR","es","Ótimo!","¡Buenísimo!"),
 ("pt-BR","es","Essas duas crianças tinham a mesma idade.","Esos dos niños tenían la misma edad."),
 ("es","pt-BR","Esta es mi revista científica preferida.","Esta é minha revista científica preferida."),
 ("pt-BR","es","Ele já está aqui.","Él ya está aquí."),

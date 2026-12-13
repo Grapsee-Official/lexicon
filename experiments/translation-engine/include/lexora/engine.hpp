@@ -63,6 +63,7 @@ struct Clause {
     std::string trailing_place;
     std::string accidental_me;
     bool exclamative_fragment=false;
+    std::string fragment_adjective;
     bool controlled_infinitive=false;
     bool passive=false;
     bool imperative=false;
