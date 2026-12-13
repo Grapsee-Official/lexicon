@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Book-detail-buttons run `49143948443` (commit `6e7a4f86`):
+  **completed success** (all jobs). Reading-volume buttons now
+  “Book Detail” (destination title).
 - Icon-labels run `49140986394` (commit `e38519d5`):
   **completed success** (all jobs). Grid/camera/mic icon labels now
   “Explore Categories” / “Camera Translator” / “Voice Search”.
