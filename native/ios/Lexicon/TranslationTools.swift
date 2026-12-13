@@ -1665,7 +1665,11 @@ struct SelectedTextCompanionForm: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TranslationWorkshopArtwork(motif: route.index == 6 ? .inbox : .selection)
+            if route.index == 6 {
+                TranslationWorkshopArtwork(motif: .inbox)
+            } else {
+                Watercolor(scene: "companion-header", height: 84)
+            }
             Text(route.index == 6 ? "THE INCOMING LETTER" : "A NOTE IN THE MARGIN").font(.lexiconDisplay(12)).tracking(1.3).foregroundStyle(p.accent)
             Text(route.index == 6 ? "Read the text shared with Lexora. Nothing is fetched from a shared link." :
                  "Keep your place in the original reading. Explore the selected words without inventing their surrounding context.").font(.lexiconLong(15))

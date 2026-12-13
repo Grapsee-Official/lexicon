@@ -1496,7 +1496,8 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
         mode = ""; status = ""; limit = 12
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(if (shared) TranslationMotif.inbox else TranslationMotif.selection, accent, card)
+        if (shared) TranslationWorkshopArtwork(TranslationMotif.inbox, accent, card)
+        else Watercolor(if (state.isDark) com.lexicon.R.drawable.paint_dark_companion_header else com.lexicon.R.drawable.paint_light_companion_header, 84)
         Text(if (shared) "THE INCOMING LETTER" else "A NOTE IN THE MARGIN",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         ChildParagraph(if (shared) "Read the text shared with Lexora. Nothing is fetched from a shared link." else
             "Keep your place in the original reading. Explore the selected words without inventing their surrounding context.",ink)

@@ -1,12 +1,11 @@
 # Approved Lexora watercolor artwork
 
-Each new illustration is an independent transparent light-mode painting. No UI
-labels, buttons, panel colors or screenshots are embedded in the artwork.
-Install the reviewed artwork pack by extracting it at the repository root.
-Android prefers `paint_light_<scene>.webp` in `drawable-nodpi`. iOS prefers
-`paint-light-<scene>.imageset` in `Assets.xcassets`, with hyphens in the scene
-name. Both use the editable reference artwork when no master is bundled.
-Dark mode continues to use its independently authored vectors.
+The current pack has 18 scenes in light and dark appearances. See the
+[screen map and inventory](../../docs/native-experience/WATERCOLOR_HANDOFF.md).
+Keep the RGBA PNG masters here. Android uses transparent WebP in drawable-nodpi.
+iOS uses the same PNGs with hyphenated names in universal image sets.
+Both platforms select the appearance at runtime. The existing reference
+vectors remain available as fallbacks for the original ten scenes below.
 
 | Resource stem | Reference placement |
 | --- | --- |

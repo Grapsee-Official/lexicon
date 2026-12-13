@@ -37,7 +37,7 @@ struct WordDetailProfileScreen: View {
                         if !enlarged {
                             CountrysidePainting(name: countrysideImageName("ill-thumb-meadow", isDark: scheme == .dark, scene: "detail-meadow"),
                                 fadeLeft: 0.13, fadeBottom: 0.09)
-                                .frame(width: (pageWidth - 36) * 0.56, height: artHeight)
+                                .frame(width: (pageWidth - 36) * 0.44, height: artHeight)
                         }
                         VStack(alignment: .leading, spacing: 7) {
                             Text(word.word.lowercased()).font(.lexiconDisplay(min(54, max(30, (pageWidth - 36) * 0.105))))
@@ -173,7 +173,7 @@ private struct IllustratedDailyWordScreen: View {
                     if !enlarged {
                         CountrysidePainting(name: countrysideImageName("ill-hero-bridge", isDark: isDark, scene: "daily-bridge"),
                             fadeLeft: 0.14, fadeBottom: 0.10)
-                            .frame(width: pageWidth * 0.76, height: artHeight)
+                            .frame(width: pageWidth * 0.46, height: artHeight)
                     }
 
                     VStack(alignment: .leading, spacing: 6) {

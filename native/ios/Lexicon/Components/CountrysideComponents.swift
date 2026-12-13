@@ -8,10 +8,8 @@ import UIKit
 
 func countrysideImageName(_ base: String, isDark: Bool, scene: String? = nil) -> String {
     if let scene {
-        if !isDark {
-            let painting = "paint-light-" + scene
-            if UIImage(named: painting) != nil { return painting }
-        }
+        let painting = (isDark ? "paint-dark-" : "paint-light-") + scene
+        if UIImage(named: painting) != nil { return painting }
         let reference = "ref-" + (isDark ? "dark-" : "light-") + scene
         if UIImage(named: reference) != nil { return reference }
     }
@@ -36,7 +34,7 @@ struct CountrysidePainting: View {
             let painting = Image(name).resizable().renderingMode(.original).scaledToFit()
                 .frame(width: w, height: h)
             Group {
-                if name.hasPrefix("paint-light-") || (fadeLeft == 0 && fadeBottom == 0) {
+                if name.hasPrefix("paint-") || (fadeLeft == 0 && fadeBottom == 0) {
                     painting
                 } else {
                     painting
@@ -72,7 +70,7 @@ struct CountrysideHeroHeader: View {
     @Environment(\.quietArtwork) private var quietArtwork
     private var isDark: Bool { scheme == .dark }
     @State private var measuredWidth: CGFloat = 390
-    private var stacked: Bool { quietArtwork || forceStacked || dynamicTypeSize >= .xxLarge || measuredWidth < 280 }
+    private var stacked: Bool { artworkName.hasPrefix("paint-") || quietArtwork || forceStacked || dynamicTypeSize >= .xxLarge || measuredWidth < 280 }
     private var height:CGFloat { quietArtwork ? min(180,max(66,fullHeight*0.55)) : fullHeight }
     private var fullHeight: CGFloat {
         if frontispiece != nil { return min(360,max(120,measuredWidth*280/640)) }
@@ -380,11 +378,11 @@ struct CountrysideQuoteBanner: View {
         }
     }
     private var bannerHeight: CGFloat { min(180, max(64, measuredWidth * ratio)) }
-    private var stacked: Bool { dynamicTypeSize >= .xxLarge || measuredWidth < 260 }
+    private var stacked: Bool { usesWatercolorMaster || dynamicTypeSize >= .xxLarge || measuredWidth < 260 }
     private var paintingName: String {
         countrysideImageName(illustrationBase, isDark: isDark, scene: quoteScene)
     }
-    private var usesWatercolorMaster: Bool { paintingName.hasPrefix("paint-light-") }
+    private var usesWatercolorMaster: Bool { paintingName.hasPrefix("paint-") }
     private var painting: some View {
         Image(paintingName)
             .resizable().renderingMode(.original).scaledToFit()

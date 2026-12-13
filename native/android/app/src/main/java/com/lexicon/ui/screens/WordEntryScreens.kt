@@ -153,7 +153,7 @@ fun WordDetailProfileScreen(viewModel: LexiconViewModel) {
                 val meadow = rememberCountrysidePainter(meadowRes, w * .56f)
                 Box(Modifier.fillMaxWidth().heightIn(min = artHeight)) {
                     if (!enlarged) {
-                        CountrysidePainting(meadow, Modifier.align(Alignment.BottomEnd).fillMaxWidth(.56f).height(artHeight),
+                        CountrysidePainting(meadow, Modifier.align(Alignment.BottomEnd).fillMaxWidth(if (approvedMeadow) .44f else .56f).height(artHeight),
                             fadeLeft = if (approvedMeadow) 0f else .13f,
                             fadeBottom = if (approvedMeadow) 0f else .09f)
                     }
@@ -300,7 +300,7 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
                 Box(Modifier.fillMaxWidth().heightIn(min = artHeight)) {
                 if (!enlarged) CountrysidePainting(
                     rememberCountrysidePainter(bridgeRes, pageWidth * .76f),
-                    Modifier.align(Alignment.BottomEnd).fillMaxWidth(.76f).height(artHeight),
+                    Modifier.align(Alignment.BottomEnd).fillMaxWidth(if (approvedBridge) .46f else .76f).height(artHeight),
                     fadeLeft = if (approvedBridge) 0f else .14f,
                     fadeBottom = if (approvedBridge) 0f else .10f,
                 )

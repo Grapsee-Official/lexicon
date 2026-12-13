@@ -146,11 +146,10 @@ fun resolveCountrysideDrawable(baseName: String, isDark: Boolean, scene: String?
     if (scene != null) {
         // The approved paintings are independent transparent assets, never
         // screenshots of the UI. Keep the editable reference vectors as fallback.
-        if (!isDark) {
-            val painting = ctx.resources.getIdentifier(
-                "paint_light_" + scene.replace('-', '_'), "drawable", ctx.packageName)
-            if (painting != 0) return painting
-        }
+        val mode = if (isDark) "dark" else "light"
+        val painting = ctx.resources.getIdentifier(
+            "paint_${mode}_" + scene.replace('-', '_'), "drawable", ctx.packageName)
+        if (painting != 0) return painting
         // Interior scenes share geometry, but each appearance has its own
         // authored vector pigments. Dark Home retains its dedicated artwork.
         val appearance = if (isDark) "dark" else "light"
@@ -169,7 +168,7 @@ fun resolveCountrysideDrawable(baseName: String, isDark: Boolean, scene: String?
 /** Approved art already contains organic alpha edges; never mask them again. */
 @Composable
 fun isApprovedCountrysidePainting(resId: Int): Boolean =
-    LocalContext.current.resources.getResourceEntryName(resId).startsWith("paint_light_")
+    LocalContext.current.resources.getResourceEntryName(resId).startsWith("paint_")
 
 /**
  * CountrysideHeroHeader — Shared top watercolour banner across Pages 1, 2, 4, 5, 6, 7, 8, 9, 10:
@@ -215,7 +214,7 @@ fun CountrysideHeroHeader(
         // All boards share the same 832-wide editorial grid, but retain
         // their own title, subtitle and painting.
         val inset = w * (42f / 832f)
-        val stacked = quietArtwork || forceStacked || fontScale >= 1.25f || w.value / fontScale.coerceAtLeast(1f) < 280f
+        val stacked = approved || quietArtwork || forceStacked || fontScale >= 1.25f || w.value / fontScale.coerceAtLeast(1f) < 280f
         val sourcePainter = if (frontispiece == null) rememberCountrysidePainter(resId, if (preserveComposition) w else w * .76f) else null
         val intrinsic = sourcePainter?.intrinsicSize ?: Size.Unspecified
         val originalHeight = (w * (if (onBack != null) 255f / 832f else 285f / 832f)).coerceIn(110.dp, 275.dp)
@@ -594,7 +593,7 @@ fun CountrysideQuoteBanner(
             else -> .245f
         }
         val bannerHeight = (width * ratio).coerceIn(64.dp, 180.dp)
-        val stacked = fontScale >= 1.3f || width.value / fontScale.coerceAtLeast(1f) < 260f
+        val stacked = approved || fontScale >= 1.3f || width.value / fontScale.coerceAtLeast(1f) < 260f
         val painter = rememberCountrysidePainter(resId, width * if (stacked || approved) 1f else .66f)
         val copy: @Composable (Modifier) -> Unit = { position ->
             Column(position, horizontalAlignment = Alignment.CenterHorizontally,

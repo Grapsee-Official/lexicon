@@ -95,6 +95,40 @@ for base in ("hero-light", "hero-dark", "wotd-bg-light", "wotd-bg-dark"):
     if not (ios_dir / (base + ".imageset") / "Contents.json").is_file():
         missing.add("iOS " + base)
 
+# Paintings ship as transparent PNG masters, WebP drawables and PNG image sets.
+import json
+
+master_dir = root / "artwork/approved-watercolors"
+scenes = """
+    explore_hero explore_bridge_letters explore_dictionaries explore_writing_desk
+    explore_open_book_riverside explore_study_garden companion_header profile_library_card
+    search_hero search_quote daily_bridge detail_meadow detail_quote notes_hero
+    notes_quote templates_hero study_hero study_quote
+""".split()
+expected = {f"paint_{mode}_{scene}" for scene in scenes for mode in ("light", "dark")}
+for platform, installed in (
+    ("master", {p.stem for p in master_dir.glob("paint_*.png")}),
+    ("Android", {p.stem for p in android_dir.glob("paint_*.webp")}),
+    ("iOS", {p.stem.replace("-", "_") for p in ios_dir.glob("paint-*.imageset")}),
+):
+    for stem in installed ^ expected:
+        missing.add(f"{platform} {'missing' if stem in expected else 'unexpected'} {stem}")
+
+for stem in expected:
+    name = stem.replace("_", "-")
+    folder = ios_dir / (name + ".imageset")
+    try:
+        entries = json.loads((folder / "Contents.json").read_text())["images"]
+        if not any(entry.get("filename") == name + ".png" for entry in entries):
+            missing.add(f"Invalid iOS filename for {name}")
+        if (folder / (name + ".png")).read_bytes() != (master_dir / (stem + ".png")).read_bytes():
+            missing.add(f"iOS master mismatch for {name}")
+        with (android_dir / (stem + ".webp")).open("rb") as stream:
+            if stream.read(12)[8:] != b"WEBP":
+                missing.add(f"Invalid WebP for {stem}")
+    except (OSError, ValueError, KeyError) as error:
+        missing.add(f"{name}: {error}")
+
 if missing:
     print("Lexicon visual source parity check failed:")
     for entry in sorted(missing):
@@ -105,3 +139,4 @@ print(
     f"Lexicon source parity passed: {len(screens)} native screen families, "
     f"{len(android)} matched countryside illustration variants, both day/night heroes."
 )
+print(f"Validated {len(scenes)} watercolor pairs across PNG masters, Android and iOS.")

@@ -38,9 +38,9 @@ struct ExploreScreen: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
-                HeritageFrontispiece(scene:58).frame(height:148)
+                Watercolor(scene: "explore-hero", height: 180)
                 if !shortcuts.isEmpty { SettingsGroup(title:"Your favourite corners",rows:shortcuts) }
-                SettingsGroup(title:"Language & Communication",rows:[
+                SettingsGroup(artwork: "explore-bridge-letters", title:"Language & Communication",rows:[
                     SettingsRowSpec(icon:"character.bubble",label:"Translation Studio",value:"Local words",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:0)) }),
                     SettingsRowSpec(icon:"bubble.left.and.bubble.right",label:"Conversation Translator",value:"Letter by letter",action:{ vm.openChild(ChildPage(kind:.conversation,index:0)) }),
                     SettingsRowSpec(icon:"camera",label:"Camera Translator",value:"On this device",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:1)) }),
@@ -49,23 +49,23 @@ struct ExploreScreen: View {
                     SettingsRowSpec(icon:"arrow.left.arrow.right",label:"Language Pair Manager",value:"Your directions",action:{ vm.openChild(ChildPage(kind:.languages,index:1)) }),
                     SettingsRowSpec(icon:"text.viewfinder",label:"Selected Text Companion",value:"Paste or select text",action:{ vm.openChild(ChildPage(kind:.translationStudio,index:5)) }),
                 ])
-                SettingsGroup(title:"Words & Expressions",rows:[
+                SettingsGroup(artwork: "explore-dictionaries", title:"Words & Expressions",rows:[
                     SettingsRowSpec(icon:"quote.bubble",label:"Phrase & Idiom Explorer",value:"Expressions",action:{ vm.openChild(ChildPage(kind:.idiom,index:0)) }),
                     SettingsRowSpec(icon:"character.book.closed",label:"Words in other languages",value:"Where recorded",action:{ vm.navigate(to:.expandedExploration) }),
                     SettingsRowSpec(icon:"calendar",label:"Word of the Day",value:"Daily word",action:{ vm.navigate(to:.wordOfTheDay) }),
                     SettingsRowSpec(icon:"square.grid.2x2",label:"Explore Categories",value:"Subjects",action:{ vm.navigate(to:.categoryDirectory) }),
                     SettingsRowSpec(icon:"puzzlepiece.extension",label:"Word Builder",value:"Try a word",action:{ vm.openChild(ChildPage(kind:.wordActions,index:2), word:LexiconData.featuredWord()) }),
                 ])
-                SettingsGroup(title:"Writing & Expression",rows:[
+                SettingsGroup(artwork: "explore-writing-desk", title:"Writing & Expression",rows:[
                     SettingsRowSpec(icon:"pencil.and.outline",label:"Writing Studio",value:"Your drafts",action:{ vm.openChild(ChildPage(kind:.writingStudio,index:0)) }),
                     SettingsRowSpec(icon:"pencil",label:"Draft Editor",value:"Blank manuscript",action:{ vm.openChild(ChildPage(kind:.draftEditor,index:0)) }),
                 ])
-                SettingsGroup(title:"Reading & Literature",rows:[
+                SettingsGroup(artwork: "explore-open-book-riverside", title:"Reading & Literature",rows:[
                     SettingsRowSpec(icon:"books.vertical",label:"Reading Library",value:"Books",action:{ vm.openChild(ChildPage(kind:.readingLibrary,index:0)) }),
                     SettingsRowSpec(icon:"building.columns",label:"From the Library",value:"Articles",action:{ vm.openLibrary() }),
                     SettingsRowSpec(icon:"textformat.size",label:"Reading Preferences",value:"Typography",action:{ vm.openChild(ChildPage(kind:.readingLibrary,index:7)) }),
                 ])
-                SettingsGroup(title:"Learning & Practice",rows:[
+                SettingsGroup(artwork: "explore-study-garden", title:"Learning & Practice",rows:[
                     SettingsRowSpec(icon:"rectangle.on.rectangle",label:"Flashcards & Practice",value:"Review",action:{ vm.openChild(ChildPage(kind:.practice,index:0)) }),
                     SettingsRowSpec(icon:"list.bullet",label:"Study Lists",value:"Your lists",action:{ vm.navigate(to:.studyLists) }),
                     SettingsRowSpec(icon:"chart.bar",label:"Learning Progress",value:"Progress",action:{ vm.openChild(ChildPage(kind:.studyList,index:2)) }),
@@ -117,6 +117,7 @@ struct ProfileView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            Watercolor(scene: "profile-library-card", height: 88)
             profileHeader
             Text("\(vm.favoriteWordIds.count) favourites · \(vm.notes.count) notes · \(vm.studyLists.count) study lists · \(vm.todayStudiedWords)/\(vm.todayGoalWords) studied today · \(vm.dayStreak)-day streak")
                 .font(.lexiconBody(12))
@@ -190,13 +191,28 @@ private struct SettingsRowSpec: Identifiable {
     let action: () -> Void
 }
 
+struct Watercolor: View {
+    let scene: String
+    let height: CGFloat
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Image((scheme == .dark ? "paint-dark-" : "paint-light-") + scene)
+            .resizable().renderingMode(.original).scaledToFit()
+            .frame(maxWidth: .infinity).frame(height: height)
+            .accessibilityHidden(true)
+    }
+}
+
 private struct SettingsGroup: View {
+    var artwork: String? = nil
     let title: String
     let rows: [SettingsRowSpec]
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if let artwork { Watercolor(scene: artwork, height: 100) }
             Text(title.uppercased())
                 .font(.lexiconBody(11, weight: .semibold))
                 .tracking(1.4)

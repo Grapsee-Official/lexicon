@@ -2,7 +2,7 @@ package com.lexicon.ui.screens
 
 import com.lexicon.data.ChildPage
 import com.lexicon.data.ChildKind
-import com.lexicon.ui.components.HeritageFrontispiece
+import com.lexicon.ui.components.rememberCountrysidePainter
 
 import android.content.Intent
 import android.Manifest
@@ -132,7 +132,7 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 162.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        item(key = "heritage-frontispiece") { HeritageFrontispiece(58, isDark, Modifier.fillMaxWidth().height(148.dp)) }
+        item(key = "heritage-frontispiece") { Watercolor(if (isDark) R.drawable.paint_dark_explore_hero else R.drawable.paint_light_explore_hero, 180) }
         val interests = context.getSharedPreferences("personal_profile", android.content.Context.MODE_PRIVATE).getStringSet("interests", emptySet()).orEmpty()
         val shortcuts = listOf(
             Triple("Reading", "Reading Library", ChildPage(ChildKind.READING_LIBRARY, index = 0)),
@@ -157,7 +157,7 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
             }
         }
         item(key = "explore-communication") {
-            SettingsGroup(title = "Language & Communication") {
+            SettingsGroup(title = "Language & Communication", artwork = if (isDark) R.drawable.paint_dark_explore_bridge_letters else R.drawable.paint_light_explore_bridge_letters) {
                 SettingsRow(Icons.Outlined.Language, "Translation Studio", "Translation Studio", "Local words", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 0)) })
                 SettingsRow(Icons.Outlined.Language, "Conversation Translator", "Conversation Translator", "Letter by letter", { viewModel.openChild(ChildPage(ChildKind.CONVERSATION, index = 0)) })
                 SettingsRow(Icons.Outlined.Language, "Camera Translator", "Camera Translator", "On this device", { viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = 1)) })
@@ -168,7 +168,7 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
             }
         }
         item(key = "explore-words") {
-            SettingsGroup(title = "Words & Expressions") {
+            SettingsGroup(title = "Words & Expressions", artwork = if (isDark) R.drawable.paint_dark_explore_dictionaries else R.drawable.paint_light_explore_dictionaries) {
                 SettingsRow(Icons.Outlined.Description, "Phrase & Idiom Explorer", "Phrase & Idiom Explorer", "Expressions", { viewModel.openChild(ChildPage(ChildKind.IDIOM, index = 0)) })
                 SettingsRow(Icons.Outlined.Description, "Expanded Exploration", "Words in other languages", "Where recorded", { viewModel.navigate(ScreenRoute.EXPANDED_EXPLORATION) })
                 SettingsRow(Icons.Outlined.DateRange, "Word of the Day", "Word of the Day", "Daily word", { viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY) })
@@ -177,20 +177,20 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
             }
         }
         item(key = "explore-writing") {
-            SettingsGroup(title = "Writing & Expression") {
+            SettingsGroup(title = "Writing & Expression", artwork = if (isDark) R.drawable.paint_dark_explore_writing_desk else R.drawable.paint_light_explore_writing_desk) {
                 SettingsRow(Icons.Outlined.Description, "Writing Studio", "Writing Studio", "Your drafts", { viewModel.openChild(ChildPage(ChildKind.WRITING_STUDIO, index = 0)) })
                 SettingsRow(Icons.Outlined.Description, "Draft Editor", "Draft Editor", "Blank manuscript", { viewModel.openChild(ChildPage(ChildKind.DRAFT_EDITOR, index = 0)) }, isLast = true)
             }
         }
         item(key = "explore-reading") {
-            SettingsGroup(title = "Reading & Literature") {
+            SettingsGroup(title = "Reading & Literature", artwork = if (isDark) R.drawable.paint_dark_explore_open_book_riverside else R.drawable.paint_light_explore_open_book_riverside) {
                 SettingsRow(Icons.Outlined.Description, "Reading Library", "Reading Library", "Books", { viewModel.openChild(ChildPage(ChildKind.READING_LIBRARY, index = 0)) })
                 SettingsRow(Icons.Outlined.Description, "From the Library", "From the Library", "Articles", { viewModel.openLibrary() })
                 SettingsRow(Icons.Outlined.Description, "Reading Preferences", "Reading Preferences", "Typography", { viewModel.openChild(ChildPage(ChildKind.READING_LIBRARY, index = 7)) }, isLast = true)
             }
         }
         item(key = "explore-learning") {
-            SettingsGroup(title = "Learning & Practice") {
+            SettingsGroup(title = "Learning & Practice", artwork = if (isDark) R.drawable.paint_dark_explore_study_garden else R.drawable.paint_light_explore_study_garden) {
                 SettingsRow(Icons.Outlined.Description, "Flashcards & Practice", "Flashcards & Practice", "Review", { viewModel.openChild(ChildPage(ChildKind.PRACTICE, index = 0)) })
                 SettingsRow(Icons.Outlined.Description, "Study Lists", "Study Lists", "Your lists", { viewModel.navigate(ScreenRoute.STUDY_LISTS) })
                 SettingsRow(Icons.Outlined.Description, "Learning Progress", "Learning Progress", "Progress", { viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, index = 2)) })
@@ -217,6 +217,7 @@ fun ProfileScreen(viewModel: LexiconViewModel, ink: Color, accent: Color, card: 
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Watercolor(if (state.isDark) R.drawable.paint_dark_profile_library_card else R.drawable.paint_light_profile_library_card, 88)
         ProfileHeader(
             displayName = context.getSharedPreferences("personal_profile", android.content.Context.MODE_PRIVATE)
                 .getString("name", "").orEmpty().ifBlank { "Curious Soul" },
@@ -330,14 +331,26 @@ private fun ProfileHeader(
 // =======================================================================
 
 @Composable
+internal fun Watercolor(resource: Int, heightDp: Int) {
+    Image(
+        painter = rememberCountrysidePainter(resource),
+        contentDescription = null,
+        modifier = Modifier.fillMaxWidth().height(heightDp.dp),
+        contentScale = ContentScale.Fit,
+    )
+}
+
+@Composable
 private fun SettingsGroup(
     title: String,
+    artwork: Int? = null,
     content: @Composable () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (artwork != null) Watercolor(artwork, 100)
         // Uppercase muted header
         Text(
             text = title.uppercase(),
