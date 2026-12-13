@@ -1955,15 +1955,15 @@ struct TranslationResultForm: View {
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border, lineWidth: 1))
                 }.buttonStyle(.plain)
             }
-            Button("Explore all recorded meanings & alternatives") {
+            Button("Alternatives & Nuance") {
                 vm.openChild(ChildPage(kind: .translation, key: translation.id, index: 1), word: word)
             }.accessibilityIdentifier("translation-nuance")
             lookupPanel
             Button("Read the original dictionary entry") { vm.openWord(word) }.buttonStyle(.bordered)
             if !vm.wordSources(word).isEmpty {
-                Button("Sources & attribution") { vm.openChild(ChildPage(kind: .sources), word: word) }.buttonStyle(.bordered)
+                Button("Word sources") { vm.openChild(ChildPage(kind: .sources), word: word) }.buttonStyle(.bordered)
             }
-            Button("Copy, share, or return to your app") {
+            Button("Text Handoff") {
                 vm.openChild(ChildPage(kind: .translation, key: translation.id, index: 2), word: word)
             }.buttonStyle(.bordered).accessibilityIdentifier("translation-handoff")
         }.foregroundStyle(p.foreground).tint(p.primary)
@@ -2105,7 +2105,7 @@ struct TranslationNuanceForm: View {
             }.buttonStyle(.bordered)
             if copied { Text("Comparison copied.").font(.lexiconBody(13)).foregroundStyle(p.accent) }
             if !vm.wordSources(word).isEmpty {
-                Button("Consult recorded sources") { vm.openChild(ChildPage(kind: .sources), word: word) }.buttonStyle(.bordered)
+                Button("Word sources") { vm.openChild(ChildPage(kind: .sources), word: word) }.buttonStyle(.bordered)
             }
         }.foregroundStyle(p.foreground).tint(p.primary)
     }

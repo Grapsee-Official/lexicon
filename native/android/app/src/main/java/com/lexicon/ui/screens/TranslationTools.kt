@@ -1734,7 +1734,7 @@ internal fun TranslationResultForm(vm: LexiconViewModel, word: WordEntry, transl
             }
         }
         TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION, translation.identity, index = 1), word) },
-            modifier = Modifier.testTag("translation-nuance")) { Text("Explore all recorded meanings & alternatives") }
+            modifier = Modifier.testTag("translation-nuance")) { Text("Alternatives & Nuance") }
         Column(Modifier.fillMaxWidth().border(1.dp, rule, RoundedCornerShape(12.dp)).background(card, RoundedCornerShape(12.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Read a little deeper", color = ink, fontFamily = DisplayFontFamily, fontSize = 21.sp)
@@ -1759,9 +1759,9 @@ internal fun TranslationResultForm(vm: LexiconViewModel, word: WordEntry, transl
         }
         OutlinedButton(onClick = { vm.openWord(word) }, modifier = Modifier.fillMaxWidth()) { Text("Read the original dictionary entry") }
         if (attribution.isNotEmpty()) OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.SOURCES), word) },
-            modifier = Modifier.fillMaxWidth()) { Text("Sources & attribution") }
+            modifier = Modifier.fillMaxWidth()) { Text("Word sources") }
         OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION, translation.identity, index = 2), word) },
-            modifier = Modifier.fillMaxWidth().testTag("translation-handoff")) { Text("Copy, share, or return to your app") }
+            modifier = Modifier.fillMaxWidth().testTag("translation-handoff")) { Text("Text Handoff") }
     }
 }
 
@@ -1849,7 +1849,7 @@ internal fun TranslationNuanceForm(vm: LexiconViewModel, word: WordEntry, transl
             clipboard.setText(AnnotatedString(body)); copied = true
         }, modifier = Modifier.fillMaxWidth()) { Text("Copy comparison") }
         if (copied) ChildParagraph("Comparison copied.", accent)
-        if (vm.wordSources(word).isNotEmpty()) OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.SOURCES), word) }, modifier = Modifier.fillMaxWidth()) { Text("Consult recorded sources") }
+        if (vm.wordSources(word).isNotEmpty()) OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.SOURCES), word) }, modifier = Modifier.fillMaxWidth()) { Text("Word sources") }
     }
 }
 
