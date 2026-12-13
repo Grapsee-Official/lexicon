@@ -4533,9 +4533,13 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      // single full-range clause, not a that-complement split. Accept
      // it only when the full parse yields exactly one such clause.
      auto full=impl_->parse_research(sl,ts,begin,end,budget,false,&r.rejected_branches);
-     std::map<std::string,std::pair<Clause,Pos>> picked;
-     for(auto& kv:full)if(kv.second.first.object_infinitive||!kv.second.first.free_relative_head.empty())picked.emplace(kv.first,kv.second);
-     if(picked.size()==1){clauses.push_back(std::move(picked.begin()->second));r.parse_count+=1;handled=true;}
+     std::map<std::string,std::pair<Clause,Pos>> picked,free_picked;
+     for(auto& kv:full){
+      if(kv.second.first.object_infinitive)picked.emplace(kv.first,kv.second);
+      if(!kv.second.first.free_relative_head.empty())free_picked.emplace(kv.first,kv.second);
+     }
+     if(free_picked.size()==1){clauses.push_back(std::move(free_picked.begin()->second));r.parse_count+=1;handled=true;}
+     else if(picked.size()==1){clauses.push_back(std::move(picked.begin()->second));r.parse_count+=1;handled=true;}
     }
     if(!handled&&impl_->subject_relative_support&&punct!="?"&&joins.size()==1&&joins[0].second=="that"){
     auto boundary=joins[0].first;
