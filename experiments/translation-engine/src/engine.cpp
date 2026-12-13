@@ -236,7 +236,7 @@ std::string extended_json(const Clause& c,Pos p){
   }
   j+="]";
  }
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.please?",\"please\":true":"")+(c.please_fronted?",\"please_fronted\":true":"")+(c.exclamative_fragment?",\"exclamative_fragment\":true":"")+(c.fragment_adjective.empty()?"":",\"fragment_adjective\":"+quote(c.fragment_adjective))+(c.free_relative_head.empty()?"":",\"free_relative_head\":"+quote(c.free_relative_head))+(c.trailing_place.empty()?"":",\"trailing_place\":"+quote(c.trailing_place))+(c.accidental_me.empty()?"":",\"accidental_me\":"+quote(c.accidental_me))+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+(c.adjective_complement?",\"adjective_complement\":"+np_json(*c.adjective_complement):"")+(c.object_de_noun?",\"object_de_noun\":"+np_json(*c.object_de_noun):"")+(c.object_infinitive?",\"object_infinitive\":1":"")+(c.comitative?",\"comitative\":"+np_json(*c.comitative):"")+(c.object_like?",\"object_like\":"+np_json(*c.object_like):"")+(c.manner_adjective.empty()?"":",\"manner_adjective\":"+quote(c.manner_adjective))+(c.predicate_pp?",\"predicate_pp\":"+np_json(*c.predicate_pp):"")+(c.predicate_pp_prep.empty()?"":",\"predicate_pp_prep\":"+quote(c.predicate_pp_prep))+(c.predicate_pp_favor.empty()?"":",\"predicate_pp_favor\":"+quote(c.predicate_pp_favor))+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.please?",\"please\":true":"")+(c.please_fronted?",\"please_fronted\":true":"")+(c.exclamative_fragment?",\"exclamative_fragment\":true":"")+(c.fragment_adjective.empty()?"":",\"fragment_adjective\":"+quote(c.fragment_adjective))+(c.free_relative_head.empty()?"":",\"free_relative_head\":"+quote(c.free_relative_head))+(c.trailing_place.empty()?"":",\"trailing_place\":"+quote(c.trailing_place))+(c.accidental_me.empty()?"":",\"accidental_me\":"+quote(c.accidental_me))+(c.temporal_pp?",\"temporal_pp\":"+np_json(*c.temporal_pp):"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+(c.adjective_complement?",\"adjective_complement\":"+np_json(*c.adjective_complement):"")+(c.object_de_noun?",\"object_de_noun\":"+np_json(*c.object_de_noun):"")+(c.object_infinitive?",\"object_infinitive\":1":"")+(c.comitative?",\"comitative\":"+np_json(*c.comitative):"")+(c.object_like?",\"object_like\":"+np_json(*c.object_like):"")+(c.manner_adjective.empty()?"":",\"manner_adjective\":"+quote(c.manner_adjective))+(c.predicate_pp?",\"predicate_pp\":"+np_json(*c.predicate_pp):"")+(c.predicate_pp_prep.empty()?"":",\"predicate_pp_prep\":"+quote(c.predicate_pp_prep))+(c.predicate_pp_favor.empty()?"":",\"predicate_pp_favor\":"+quote(c.predicate_pp_favor))+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 bool spanish_or_before_o(std::string_view word){
@@ -2403,12 +2403,25 @@ struct Engine::Impl {
     }
    }
   };
-  struct ClauseStart{std::string temporal;std::size_t next;std::optional<NounPhrase> location;std::optional<TemporalMatch> landmark{};bool please=false;};
+  struct ClauseStart{std::string temporal;std::size_t next;std::optional<NounPhrase> location;std::optional<TemporalMatch> landmark{};bool please=false;std::optional<NounPhrase> temporal_pp;};
   std::vector<ClauseStart> starts{{"",begin,std::nullopt}};
   for(auto a:analyze(l,ts,begin,end,Pos::Adverb,budget)){
    if(degree(a.form->sense)||medial_operator(a.form->sense)||scoped_adverb(a.form->sense))continue;
    bool comma=extended&&a.end<end&&ts[a.end].surface==",";
    starts.push_back({a.form->sense,a.end+(comma?1:0),std::nullopt});
+   // Stacked fronted temporal (hoy a la tarde / hoje pela tarde):
+   // a temporal PP after the fronted adverb, kept as one start.
+   if(a.form->sense=="today"&&!comma)
+    for(auto pr:analyze(l,ts,a.end,end,Pos::Preposition,budget))
+     if(pr.form->sense=="to"||pr.form->sense=="agent_f"){
+      bool found=false;
+      for(auto np:nominal(l,ts,pr.end,end,budget,false,diagnostics,false))
+       if(concept(np.np.noun)=="afternoon"){starts.push_back({a.form->sense,np.end,std::nullopt,std::nullopt,false,np.np});found=true;}
+      if(!found)
+       for(auto n:analyze(l,ts,pr.end,end,Pos::Noun,budget))
+        if(concept(n.form->sense)=="afternoon"&&mapping(l,n.form->sense))
+         starts.push_back({a.form->sense,n.end,std::nullopt,std::nullopt,false,NounPhrase{n.form->sense,"","",n.form->features}});
+     }
   }
   if(fronted_location_support&&!question&&!inherited&&!complement_head&&required_mood==Tense::None){
    for(auto pr:analyze(l,ts,begin,end,Pos::Preposition,budget)){
@@ -2659,6 +2672,7 @@ struct Engine::Impl {
     subjects.insert(subjects.end(),medial.begin(),medial.end());
    }
    for(auto& subject:subjects){
+    if(st.temporal_pp)subject.c.temporal_pp=*st.temporal_pp;
     observe(subject.c.implicit_subject?"implicit_subject_hypothesis":"overt_subject_constituent");
     auto sf=subject.c.subject_features;
     subject.c.fronted_temporal=extended&&!st.temporal.empty()&&st.next>begin&&ts[st.next-1].surface==",";
@@ -4107,7 +4121,13 @@ struct Engine::Impl {
    auto adjunct=generate_research(sl,tl,purpose.clause,purpose.predicate_pos);
    words.insert(words.end(),adjunct.begin(),adjunct.end());
   }
-  if(!c.temporal.empty()&&!frequency(c.temporal)&&!medial_operator(c.temporal)){
+  if(c.temporal_pp&&!c.temporal.empty()){
+    std::vector<std::string> front;
+    front.push_back(one(tl,c.temporal,Pos::Adverb,{}).surface);
+    front.push_back(tl==Language::Spanish?"a":"pela");
+    auto np=realize_np(sl,tl,*c.temporal_pp,false);front.insert(front.end(),np.begin(),np.end());
+    words.insert(words.begin(),front.begin(),front.end());
+   }else if(!c.temporal.empty()&&!frequency(c.temporal)&&!medial_operator(c.temporal)){
     auto t=one(tl,c.temporal,Pos::Adverb,{}).surface;
     std::string deg;
     if(!c.temporal_degree.empty()){

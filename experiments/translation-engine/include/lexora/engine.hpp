@@ -62,6 +62,7 @@ struct Clause {
     bool please=false, please_fronted=false;
     std::string trailing_place;
     std::string accidental_me;
+    std::optional<NounPhrase> temporal_pp;
     bool exclamative_fragment=false;
     std::string fragment_adjective;
     std::string free_relative_head;
