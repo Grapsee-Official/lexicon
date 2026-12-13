@@ -59,7 +59,7 @@ struct Clause {
     std::optional<NounPhrase> object_like;
     std::optional<NounPhrase> predicate_pp;
     std::string predicate_pp_favor, predicate_pp_prep;
-    bool please=false, please_fronted=false, alternate_de=false;
+    bool please=false, please_fronted=false, alternate_de=false, temporal_before_path=false;
     std::string trailing_place;
     std::string accidental_me;
     std::optional<NounPhrase> temporal_pp;

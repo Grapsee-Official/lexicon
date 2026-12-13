@@ -1035,6 +1035,8 @@ cases=[
 ("pt-BR","es","A que horas você chega ao trabalho?","¿A qué hora llegas al trabajo?"),
 ("es","pt-BR","Hoy a la tarde iremos a la iglesia.","Hoje pela a tarde nós iremos para a igreja."),
 ("es","pt-BR","¿Qué piensas de la nueva película?","O que você pensa do novo filme?"),
+("es","pt-BR","Ella llegó tarde a la escuela.","Ela chegou tarde à escola."),
+("pt-BR","es","Ela chegou tarde à escola.","Ella llegó tarde a la escuela."),
 ("pt-BR","es","Hoje pela tarde nós iremos à igreja.","Hoy a tarde nosotros iremos a la iglesia."),
 ("pt-BR","es","A pausa para o almoço é de uma hora.","La pausa para el almuerzo es de una hora."),
 ("es","pt-BR","La puerta de la casa está cerrada, pero las ventanas están abiertas.","A porta da casa está fechada, mas as janelas estão abertas."),
