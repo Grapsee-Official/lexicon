@@ -158,6 +158,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Accessible-WOTD-card run `49132348246` (commit `7b425aaf`):
+  **completed success** (all jobs). iOS stacked Word of the Day
+  card now tappable with button traits (mirrors compact branch;
+  Android already clickable).
 - Watercolours run `49129480863` (commit `4113c241`, by Astra):
   **completed success** (all jobs incl. quality/bookplate/diversity
   gates). 18 paired paintings integrated (7 commissioned scenes +
