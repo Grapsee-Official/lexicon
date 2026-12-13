@@ -2950,6 +2950,7 @@ struct Engine::Impl {
            Clause path=c;path.path_role=destination?"destination":"origin";path.path_place=np.np;
            add(path,p,np.end);
           }
+          }
           // Medial temporal adjunct before the path PP (llegó tarde
           // a la escuela): the adverb keeps its position before the
           // destination in both languages.
@@ -2970,7 +2971,6 @@ struct Engine::Impl {
             }
            }
           }
-         }
         }
         const std::set<std::string> locative_verbs={"live","work","sleep","study","walk","run","swim","sing","dance"};
         const std::set<std::string> place_nouns={"house","room","city","school","hospital","country","park","university","restaurant","hotel","library","garden","store"};
