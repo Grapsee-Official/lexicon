@@ -65,6 +65,7 @@ struct Clause {
     std::optional<NounPhrase> temporal_pp;
     bool exclamative_fragment=false;
     std::string fragment_adjective;
+    std::string fragment_adverb, fragment_degree;
     std::string free_relative_head;
     bool controlled_infinitive=false;
     bool passive=false;

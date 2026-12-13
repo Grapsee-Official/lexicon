@@ -236,7 +236,7 @@ std::string extended_json(const Clause& c,Pos p){
   }
   j+="]";
  }
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.please?",\"please\":true":"")+(c.please_fronted?",\"please_fronted\":true":"")+(c.alternate_de?",\"alternate_de\":true":"")+(c.temporal_before_path?",\"temporal_before_path\":true":"")+(c.exclamative_fragment?",\"exclamative_fragment\":true":"")+(c.fragment_adjective.empty()?"":",\"fragment_adjective\":"+quote(c.fragment_adjective))+(c.free_relative_head.empty()?"":",\"free_relative_head\":"+quote(c.free_relative_head))+(c.trailing_place.empty()?"":",\"trailing_place\":"+quote(c.trailing_place))+(c.accidental_me.empty()?"":",\"accidental_me\":"+quote(c.accidental_me))+(c.temporal_pp?",\"temporal_pp\":"+np_json(*c.temporal_pp):"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+(c.adjective_complement?",\"adjective_complement\":"+np_json(*c.adjective_complement):"")+(c.object_de_noun?",\"object_de_noun\":"+np_json(*c.object_de_noun):"")+(c.object_infinitive?",\"object_infinitive\":1":"")+(c.comitative?",\"comitative\":"+np_json(*c.comitative):"")+(c.object_like?",\"object_like\":"+np_json(*c.object_like):"")+(c.manner_adjective.empty()?"":",\"manner_adjective\":"+quote(c.manner_adjective))+(c.predicate_pp?",\"predicate_pp\":"+np_json(*c.predicate_pp):"")+(c.predicate_pp_prep.empty()?"":",\"predicate_pp_prep\":"+quote(c.predicate_pp_prep))+(c.predicate_pp_favor.empty()?"":",\"predicate_pp_favor\":"+quote(c.predicate_pp_favor))+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.please?",\"please\":true":"")+(c.please_fronted?",\"please_fronted\":true":"")+(c.alternate_de?",\"alternate_de\":true":"")+(c.temporal_before_path?",\"temporal_before_path\":true":"")+(c.exclamative_fragment?",\"exclamative_fragment\":true":"")+(c.fragment_adjective.empty()?"":",\"fragment_adjective\":"+quote(c.fragment_adjective))+(c.fragment_adverb.empty()?"":",\"fragment_adverb\":"+quote(c.fragment_adverb))+(c.fragment_degree.empty()?"":",\"fragment_degree\":"+quote(c.fragment_degree))+(c.free_relative_head.empty()?"":",\"free_relative_head\":"+quote(c.free_relative_head))+(c.trailing_place.empty()?"":",\"trailing_place\":"+quote(c.trailing_place))+(c.accidental_me.empty()?"":",\"accidental_me\":"+quote(c.accidental_me))+(c.temporal_pp?",\"temporal_pp\":"+np_json(*c.temporal_pp):"")+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+(c.adjective_complement?",\"adjective_complement\":"+np_json(*c.adjective_complement):"")+(c.object_de_noun?",\"object_de_noun\":"+np_json(*c.object_de_noun):"")+(c.object_infinitive?",\"object_infinitive\":1":"")+(c.comitative?",\"comitative\":"+np_json(*c.comitative):"")+(c.object_like?",\"object_like\":"+np_json(*c.object_like):"")+(c.manner_adjective.empty()?"":",\"manner_adjective\":"+quote(c.manner_adjective))+(c.predicate_pp?",\"predicate_pp\":"+np_json(*c.predicate_pp):"")+(c.predicate_pp_prep.empty()?"":",\"predicate_pp_prep\":"+quote(c.predicate_pp_prep))+(c.predicate_pp_favor.empty()?"":",\"predicate_pp_favor\":"+quote(c.predicate_pp_favor))+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 bool spanish_or_before_o(std::string_view word){
@@ -3732,7 +3732,13 @@ struct Engine::Impl {
     result.push_back(one(tl,mm.target,mm.target_pos,af).surface);
     return result;
    }
-   result.push_back(tl==Language::Spanish?"qué":"que");
+   if(!c.fragment_adverb.empty()){
+     if(c.negative)result.push_back(one(tl,"not",Pos::Negation,{}).surface);
+     if(!c.fragment_degree.empty())result.push_back(one(tl,c.fragment_degree,Pos::Adverb,{}).surface);
+     result.push_back(one(tl,c.fragment_adverb,Pos::Adverb,{}).surface);
+     return result;
+    }
+    result.push_back(tl==Language::Spanish?"qué":"que");
    auto np=realize_np(sl,tl,c.subject_np,false);result.insert(result.end(),np.begin(),np.end());
    return result;
   }
@@ -4495,6 +4501,21 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
          x.subject_features=n.form->features;x.subject_features.person=Person::Third;
          frags.push_back(std::move(x));
         }
+     if(frags.size()==1){clauses.push_back({frags.front(),Pos::Noun});r.parse_count+=1;return;}
+    }
+    // Adverb fragments (No muy bien. / Não muito bem.): optional
+    // negation and degree over one manner adverb, nothing else.
+    if(punct=="."&&a==begin&&b==end&&b>a){
+     std::size_t i=a;bool neg=false;std::string deg;
+     for(auto n:impl_->analyze(sl,ts,i,b,Pos::Negation,budget))if(n.form->sense=="not"&&n.end<b){neg=true;i=n.end;}
+     for(auto d:impl_->analyze(sl,ts,i,b,Pos::Adverb,budget))if(d.form->sense=="degree_very"&&d.end<b){deg=d.form->sense;i=d.end;}
+     std::vector<Clause> frags;
+     for(auto adv:impl_->analyze(sl,ts,i,b,Pos::Adverb,budget))
+      if(adv.end==b&&manner(adv.form->sense)&&!impl_->realize(tl,adv.form->sense,Pos::Adverb,{}).empty()){
+       Clause x;x.exclamative_fragment=true;x.fragment_adverb=adv.form->sense;x.fragment_degree=deg;x.negative=neg;
+       x.subject_features=adv.form->features;x.subject_features.person=Person::Third;x.subject_features.number=Number::Singular;
+       frags.push_back(std::move(x));
+      }
      if(frags.size()==1){clauses.push_back({frags.front(),Pos::Noun});r.parse_count+=1;return;}
     }
     std::string interrogative;
