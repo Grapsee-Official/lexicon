@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Offline-library-row run `49082477955` (commit `42a80bff`):
+  **completed success** (all jobs). Atlas row now “Offline Library
+  & Downloads” (destination title).
 - Catalogue-button run `49080472184` (commit `291cc9b1`):
   **completed success** (all jobs). Catalogue button now
   “Install a catalogue” (destination title).
