@@ -371,7 +371,7 @@ internal fun FirstPracticeLeaf(vm:LexiconViewModel,list:com.lexicon.data.StudyLi
             else { if (rating == 2) vm.advanceStudyList(list.id); true }
         }
         ChildParagraph("Only a remembered word advances the original ordered study list. Other ratings schedule a return; you may revisit it later in Review Session.",ink)
-        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.PRACTICE,list.id,1)) },modifier = Modifier.fillMaxWidth()) { Text("Visit the review desk") }
+        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.PRACTICE,list.id,1)) },modifier = Modifier.fillMaxWidth()) { Text("Review Session") }
     }
 }
 
@@ -591,12 +591,12 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
                 val remainingGoal = (goal-reviewedToday).coerceAtLeast(0)
                 ChildParagraph(dueIds.size.toString() + " words due or awaiting first review. Suggested next visit: " + minOf(remainingGoal,dueIds.size) + " words.",ink)
                 if (remainingGoal == 0) ChildParagraph("Your chosen target has been met. You may stop or continue without pressure.",ink)
-                Button(enabled = eligible.isNotEmpty(),onClick = { vm.openChild(ChildPage(ChildKind.PRACTICE,index = 3,sourceCode = preferred.takeIf { it.isNotBlank() })) },modifier = Modifier.fillMaxWidth()) { Text("Review across all study volumes") }
+                Button(enabled = eligible.isNotEmpty(),onClick = { vm.openChild(ChildPage(ChildKind.PRACTICE,index = 3,sourceCode = preferred.takeIf { it.isNotBlank() })) },modifier = Modifier.fillMaxWidth()) { Text("Daily Review Desk") }
                 Text("Return to a study volume",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
                 val ranked = state.studyLists.map { list -> list to list.wordIds.distinct().count { it in dueIds } }.sortedByDescending { it.second }
                 ranked.filter { it.second > 0 }.forEach { (list,count) ->
                     ChildParagraph(list.title + " · " + count + " due",ink)
-                    OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.PRACTICE,list.id,2,sourceCode = preferred.takeIf { it.isNotBlank() })) },modifier = Modifier.fillMaxWidth()) { Text("Review due words") }
+                    OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.PRACTICE,list.id,2,sourceCode = preferred.takeIf { it.isNotBlank() })) },modifier = Modifier.fillMaxWidth()) { Text("Review Session") }
                 }
                 if (ranked.none { it.second > 0 }) ChildParagraph("No matching words are due. Return later or explore your study lists.",ink)
                 val upcoming = eligible.mapNotNull { journal.record(it.id)?.due }.filter { it > now }.sorted()
@@ -1547,7 +1547,7 @@ internal fun StudyVolumeDetails(vm:LexiconViewModel,list:com.lexicon.data.StudyL
         if (total > 0) androidx.compose.material3.LinearProgressIndicator(progress = learned.toFloat()/total,modifier = Modifier.fillMaxWidth(),color = accent)
         ChildParagraph("$learned of $total completed in first practice · $dueCount available for review",ink)
         ChildParagraph("The review journal is shared by word identity across study lists. First-practice completion and recall are separate.",ink)
-        Button(enabled = dueCount > 0,onClick = { vm.openChild(ChildPage(ChildKind.PRACTICE,list.id,2)) },modifier = Modifier.fillMaxWidth()) { Text("Review due words") }
+        Button(enabled = dueCount > 0,onClick = { vm.openChild(ChildPage(ChildKind.PRACTICE,list.id,2)) },modifier = Modifier.fillMaxWidth()) { Text("Review Session") }
         StudioLanguagePicker("Show",filter,listOf("All words","To learn","Completed","Due for review","Unavailable").map { StudioLanguage(it,it) },"",ink,accent) { filter = it }
         OutlinedTextField(query,{ query = it.take(128) },label = { Text("Find a word in this volume") },modifier = Modifier.fillMaxWidth(),singleLine = true)
         val rows = list.wordIds.mapIndexed { index,id -> Triple(index,id,vm.resolveWord(id)) }.filter { (index,id,entry) ->

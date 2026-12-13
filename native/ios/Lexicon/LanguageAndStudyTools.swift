@@ -408,7 +408,7 @@ struct FirstPracticeLeaf: View {
                 if rating == 2 { vm.advanceStudyList(list.id) }; return true
             }.id(entry.id)
             Text("Only a remembered word advances the original ordered study list. Other ratings schedule a return; you may revisit it later in Review Session.").font(.lexiconLong(14))
-            Button("Visit the review desk") { vm.openChild(ChildPage(kind:.practice,key:list.id,index:1)) }.buttonStyle(.bordered)
+            Button("Review Session") { vm.openChild(ChildPage(kind:.practice,key:list.id,index:1)) }.buttonStyle(.bordered)
         }
     }
 }
@@ -587,13 +587,13 @@ struct LearningTools: View {
             ProgressView(value:Double(min(reviewedToday,vm.todayGoalWords)),total:Double(max(1,vm.todayGoalWords))).tint(p.accent)
             Text("\(dueIds.count) words due or awaiting first review. Suggested next visit: \(min(remainingGoal,dueIds.count)) words.").font(.lexiconLong(16))
             if remainingGoal == 0 { Text("Your chosen target has been met. You may stop or continue without pressure.").font(.lexiconLong(15)) }
-            Button("Review across all study volumes") { vm.openChild(ChildPage(kind:.practice,index:3,sourceCode:preferred.isEmpty ? nil : preferred)) }.buttonStyle(.borderedProminent).disabled(eligible.isEmpty)
+            Button("Daily Review Desk") { vm.openChild(ChildPage(kind:.practice,index:3,sourceCode:preferred.isEmpty ? nil : preferred)) }.buttonStyle(.borderedProminent).disabled(eligible.isEmpty)
             Text("Return to a study volume").font(.lexiconDisplay(22))
             if ranked.allSatisfy({ $0.1 == 0 }) { Text("No matching words are due. Return later or explore your study lists.").font(.lexiconLong(15)) }
             ForEach(Array(ranked.enumerated()),id:\.offset) { _,row in
                 if row.1 > 0 {
                     Text(row.0.title + " · \(row.1) due").font(.lexiconDisplay(18))
-                    Button("Review due words") { vm.openChild(ChildPage(kind:.practice,key:row.0.id,index:2,sourceCode:preferred.isEmpty ? nil : preferred)) }.buttonStyle(.bordered)
+                    Button("Review Session") { vm.openChild(ChildPage(kind:.practice,key:row.0.id,index:2,sourceCode:preferred.isEmpty ? nil : preferred)) }.buttonStyle(.bordered)
                 }
             }
             if let upcoming { Text("Next scheduled review: " + upcoming.formatted(date:.abbreviated,time:.shortened)).font(.lexiconLong(15)) }
@@ -1645,7 +1645,7 @@ struct StudyVolumeDetails:View {
             if total > 0 { ProgressView(value:Double(learned),total:Double(total)).tint(p.primary) }
             Text("\(learned) of \(total) completed in first practice · \(due) available for review").font(.lexiconLong(16))
             Text("The review journal is shared by word identity across study lists. First-practice completion and recall are separate.").font(.lexiconLong(14))
-            Button("Review due words") { vm.openChild(ChildPage(kind:.practice,key:list.id,index:2)) }.buttonStyle(.borderedProminent).disabled(due == 0)
+            Button("Review Session") { vm.openChild(ChildPage(kind:.practice,key:list.id,index:2)) }.buttonStyle(.borderedProminent).disabled(due == 0)
             Picker("Show",selection:$filter) { ForEach(["All words","To learn","Completed","Due for review","Unavailable"],id:\.self) { Text($0).tag($0) } }
             TextField("Find a word in this volume",text:$query).textFieldStyle(.roundedBorder)
             let rows = list.wordIds.enumerated().filter { pair in
