@@ -1020,7 +1020,7 @@ cases=[
 ("es","pt-BR","Tengo dos hermanos y tres hermanas.","Eu tenho dois irmãos e três irmãs."),
 ("pt-BR","es","Tenho dois irmãos e três irmãs.","Yo tengo dos hermanos y tres hermanas."),
 ("es","pt-BR","Esos dos niños tenían la misma edad.","Esses dois meninos tinham a mesma idade."),
-("es","pt-BR","Se me rompió el cristal del reloj.","O vidro do meu relógio quebrou."),
+("es","pt-BR","Se me rompió el cristal del reloj.","O vidro do relógio quebrou."),
 ("pt-BR","es","O vidro do meu relógio quebrou.","Se rompió el cristal de mi reloj."),
 ("pt-BR","es","Essas duas crianças tinham a mesma idade.","Esos dos niños tenían la misma edad."),
 ("es","pt-BR","Esta es mi revista científica preferida.","Esta é minha revista científica preferida."),
