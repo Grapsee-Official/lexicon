@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Language-profile-rows run `49084519014` (commit `f188b63d`):
+  **completed success** (all jobs). Profile rows now “Language Pair
+  Manager” / “Translation Studio” / “Pronunciation Studio”.
 - Offline-library-row run `49082477955` (commit `42a80bff`):
   **completed success** (all jobs). Atlas row now “Offline Library
   & Downloads” (destination title).
