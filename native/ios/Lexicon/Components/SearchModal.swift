@@ -389,7 +389,7 @@ struct SearchModal: View {
                 .foregroundStyle(palette.foreground)
                 .lexiconAccessibilityHeading(.h2)
 
-            Text("We couldn\u{2019}t find \u{201C}\(query)\u{201D} in this offline pack. Try another spelling or download more language pairs.")
+            Text("We couldn\u{2019}t find \u{201C}\(query)\u{201D} in this dictionary. Try another spelling.")
                 .font(.lexiconBody(12))
                 .foregroundStyle(palette.mutedForeground)
                 .multilineTextAlignment(.center)

@@ -677,8 +677,8 @@ private fun NoResultsState(query: String) {
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "We couldn't find \"$query\" in this offline pack. " +
-                "Try another spelling or download more language pairs.",
+            text = "We couldn't find \"$query\" in this dictionary. " +
+                "Try another spelling.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = TextStyle(
                 fontFamily = BodyFontFamily,
