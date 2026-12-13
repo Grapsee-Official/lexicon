@@ -53,7 +53,7 @@ struct ExploreScreen: View {
                     SettingsRowSpec(icon:"quote.bubble",label:"Phrase & Idiom Explorer",value:"Expressions",action:{ vm.openChild(ChildPage(kind:.idiom,index:0)) }),
                     SettingsRowSpec(icon:"character.book.closed",label:"Words in other languages",value:"Where recorded",action:{ vm.navigate(to:.expandedExploration) }),
                     SettingsRowSpec(icon:"calendar",label:"Word of the Day",value:"Daily word",action:{ vm.navigate(to:.wordOfTheDay) }),
-                    SettingsRowSpec(icon:"square.grid.2x2",label:"Explore by category",value:"Subjects",action:{ vm.navigate(to:.categoryDirectory) }),
+                    SettingsRowSpec(icon:"square.grid.2x2",label:"Explore Categories",value:"Subjects",action:{ vm.navigate(to:.categoryDirectory) }),
                     SettingsRowSpec(icon:"puzzlepiece.extension",label:"Word Builder",value:"Try a word",action:{ vm.openChild(ChildPage(kind:.wordActions,index:2), word:LexiconData.featuredWord()) }),
                 ])
                 SettingsGroup(title:"Writing & Expression",rows:[

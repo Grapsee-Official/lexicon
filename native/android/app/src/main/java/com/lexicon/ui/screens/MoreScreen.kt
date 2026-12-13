@@ -172,7 +172,7 @@ fun ExploreScreen(viewModel: LexiconViewModel) {
                 SettingsRow(Icons.Outlined.Description, "Phrase & Idiom Explorer", "Phrase & Idiom Explorer", "Expressions", { viewModel.openChild(ChildPage(ChildKind.IDIOM, index = 0)) })
                 SettingsRow(Icons.Outlined.Description, "Expanded Exploration", "Words in other languages", "Where recorded", { viewModel.navigate(ScreenRoute.EXPANDED_EXPLORATION) })
                 SettingsRow(Icons.Outlined.DateRange, "Word of the Day", "Word of the Day", "Daily word", { viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY) })
-                SettingsRow(Icons.Outlined.StarOutline, "Category Directory", "Explore by category", "Subjects", { viewModel.navigate(ScreenRoute.CATEGORY_DIRECTORY) })
+                SettingsRow(Icons.Outlined.StarOutline, "Explore Categories", "Explore Categories", "Subjects", { viewModel.navigate(ScreenRoute.CATEGORY_DIRECTORY) })
                 SettingsRow(Icons.Outlined.Description, "Word Builder", "Word Builder", "Try a word", { viewModel.openChild(ChildPage(ChildKind.WORD_ACTIONS, index = 2), LexiconData.featuredWord()) }, isLast = true)
             }
         }

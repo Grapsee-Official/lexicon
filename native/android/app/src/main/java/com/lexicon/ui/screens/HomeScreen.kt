@@ -252,7 +252,7 @@ private fun HomeFeed(
             Column(modifier = Modifier.padding(top = if (state.isDark) pageWidth * (10f / 591f) else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(if (state.isDark) pageWidth * (12f / 591f) else 9.dp)) {
                 SectionHeader(
-                    title = "Explore by Category",
+                    title = "Explore Categories",
                     actionLabel = "View all",
                     divider = false,
                     onAction = { viewModel.navigate(com.lexicon.data.ScreenRoute.CATEGORY_DIRECTORY) },

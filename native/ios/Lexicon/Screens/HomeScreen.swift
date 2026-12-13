@@ -58,7 +58,7 @@ struct HomeScreen: View {
                 // Ten original bookplates in the same canonical order as Android.
                 VStack(spacing: scheme == .dark ? pageWidth * 12 / 591 : 10) {
                     SectionHeader(
-                        title: "Explore by Category",
+                        title: "Explore Categories",
                         actionLabel: "View all",
                         divider: false,
                         onAction: { vm.navigate(to: .categoryDirectory) },
