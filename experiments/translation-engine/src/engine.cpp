@@ -1465,6 +1465,7 @@ struct Engine::Impl {
        }
       // Para-nominal and para-infinitive modifiers (pausa para o
       // almoço / pausa para comer) inside the nominal span.
+      if(concept(head.np.noun)!="pause")continue;
       for(auto inner:nominal(l,ts,pr.end,end,budget,false,diagnostics,false))
        if(!inner.np.para_temporal.empty()||!inner.np.para_infinitive.empty()||inner.np.para_nominal)continue;
        else{
