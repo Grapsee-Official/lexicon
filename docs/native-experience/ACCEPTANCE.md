@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Catalogue-button run `49080472184` (commit `291cc9b1`):
+  **completed success** (all jobs). Catalogue button now
+  “Install a catalogue” (destination title).
 - Collection-buttons run `48998835490` (commit `d412ac3a`):
   **completed success** (all jobs). Bookcase/detail buttons now
   “Create & Edit Collection” / “Collection Detail” (destination titles).
