@@ -2367,6 +2367,24 @@ struct Engine::Impl {
       auto timed=c;timed.temporal_relation="bare_duration";timed.temporal_interval=std::move(np.np);store(std::move(timed));
      }
     }
+    // Contracted afternoon landmark (vou sair à tarde): PT to_f
+    // plus a bare afternoon noun, typed distinctly from the
+    // demonstrative bare duration so each language keeps its
+    // idiomatic realization.
+    if(temporal_relation_support&&l==Language::BrazilianPortuguese&&!complement_head&&c.temporal.empty()&&!c.negative&&!c.temporal_interval&&
+       !c.existential&&!c.experiencer_construction&&!c.shared_subject&&
+       (pos==Pos::VerbTransitive||pos==Pos::VerbIntransitive)){
+     for(auto prep:analyze(l,ts,stop,end,Pos::Preposition,budget)){
+      if(prep.form->sense!="to_f")continue;
+      for(auto nn:analyze(l,ts,prep.end,end,Pos::Noun,budget)){
+       if(nn.end!=end||nn.form->features.number!=Number::Singular||concept(nn.form->sense)!="afternoon")continue;
+       if(!mapping(l,nn.form->sense))continue;
+       auto timed=c;timed.temporal_relation="at_afternoon";
+       timed.temporal_interval=NounPhrase{nn.form->sense,"","",nn.form->features};
+       store(std::move(timed));
+      }
+     }
+    }
     // Frequency phrases: an occurrence quantity, optionally followed
     // by a per-unit time phrase. Both constituents keep their surface
     // order as typed event adjuncts; negation keeps abstaining.
@@ -4133,6 +4151,15 @@ struct Engine::Impl {
     }else if(c.temporal_relation=="in_future"){
      span.push_back(one(tl,"in",Pos::Preposition,{}).surface);
      auto np=realize_np(sl,tl,*c.temporal_interval,false);span.insert(span.end(),np.begin(),np.end());
+    }else if(c.temporal_relation=="at_afternoon"){
+     if(tl==Language::BrazilianPortuguese){
+      span.push_back(one(tl,"to_f",Pos::Preposition,{}).surface);
+      auto& m=require_mapping(sl,c.temporal_interval->noun,Pos::Noun);
+      span.push_back(one(tl,m.target,m.target_pos,c.temporal_interval->source_features).surface);
+     }else{
+      auto np=*c.temporal_interval;np.determiner="proximal";
+      auto rendered=realize_np(sl,tl,np,false);span.insert(span.end(),rendered.begin(),rendered.end());
+     }
     }else if(c.temporal_relation=="since"){
      span.push_back(one(tl,"since_marker",Pos::Preposition,{}).surface);
      auto np=realize_np(sl,tl,*c.temporal_interval,false);span.insert(span.end(),np.begin(),np.end());
