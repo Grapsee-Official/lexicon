@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Study-review-buttons run `49137931900` (commit `76a0b4eb`):
+  **completed success** (all jobs). Buttons now “Review Session” /
+  “Daily Review Desk” (destination titles).
 - Search-prose run `49135215553` (commit `ea41e156`):
   **completed success** (all jobs). Empty-search prose now “in this
   dictionary. Try another spelling.” (no download claim).
