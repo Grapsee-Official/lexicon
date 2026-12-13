@@ -51,3 +51,22 @@ repainted, not filters) and add them to `Lexora-restored.jpg` if convenient.
 - Keep existing fallbacks; no masks/recoloring of night paintings.
 - Engineering dependencies waiting on this pass: Explore Flashcards
   dead-end fix and "View details" fallback (both in files you touched).
+
+## ADDENDUM (engineering review, 2026-12-13 night) — main CI geometry failure
+
+Pass 2 is committed (`eba5c341`) and pushed to `main` per owner instruction.
+First CI run on main (`49161007959`) **fails both platforms** on the Home
+bookplate geometry gate — deterministic across all 4 capture attempts,
+not a flake:
+
+- iOS `light/home`: sage bookplate y=0.460..0.654 (height 0.194 > max 0.19)
+- Android `light/home`: sage bookplate y=0.433..0.623 (height ~0.1904 > max 0.19)
+- Gate: `scripts/check_home_bookplate_geometry.py` — top within
+  0.443±0.035 AND band height 0.10..0.19. Tops pass; heights are ~2% too tall.
+
+Pass-2 WOTD/Home layout changes (`landscapeHeight`/`copyHeight` on iOS,
+equivalent card height on Android) made the sage panel slightly too tall.
+Trim total WOTD card height by ~3–5% (both platforms) so the sage band
+lands ≈0.18–0.185 of frame height, then re-dispatch `native-visual-qa`
+on `main`. Everything else in that run passed: checker step, C++,
+both compiles, and all Android dark captures individually.
