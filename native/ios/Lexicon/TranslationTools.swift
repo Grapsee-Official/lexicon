@@ -1688,7 +1688,7 @@ struct SelectedTextCompanionForm: View {
                 persist()
                 vm.openChild(ChildPage(kind: .readingLibrary,key: term,index: 4,sourceCode: session.source))
             }.buttonStyle(.bordered).disabled(term.isEmpty)
-            Button("Draft a reply in Writing Studio") {
+            Button("Email & Professional Replies") {
                 persist()
                 vm.openChild(ChildPage(kind: .writingStudio,key: term,index: 4,sourceCode: session.source))
             }.buttonStyle(.bordered).disabled(term.isEmpty)

@@ -514,7 +514,7 @@ struct WritingRevisionForm: View {
                     Text("Revised manuscript").font(.lexiconDisplay(23))
                     paper { Text(preview).font(.lexiconLong(18)).textSelection(.enabled) }
                     Button("Copy accepted revision") { UIPasteboard.general.string = preview; session.status = "Accepted revision copied." }.buttonStyle(.bordered).disabled(session.accepted.isEmpty)
-                    Button("Open as a separate manuscript") {
+                    Button("Draft Editor") {
                         persist()
                         vm.openChild(ChildPage(kind:.draftEditor,key:preview,sourceCode:"en"))
                     }.buttonStyle(.borderedProminent).disabled(session.accepted.isEmpty || preview.utf16.count > 16000)
@@ -985,7 +985,7 @@ struct WritingStudioDesk: View {
             Text("A place for your own words").font(.lexiconDisplay(26))
             Text("Begin with a thought, a letter or a scene. Keep your voice; use the dictionary and editorial tools only when you need them.").font(.lexiconLong(16))
             paper {
-                Button("Open a blank manuscript") { vm.openChild(ChildPage(kind:.draftEditor)) }.buttonStyle(.borderedProminent)
+                Button("Draft Editor") { vm.openChild(ChildPage(kind:.draftEditor)) }.buttonStyle(.borderedProminent)
                 Button("Begin with copied text") {
                     let input = UIPasteboard.general.string ?? ""
                     if input.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty { status = "There is no text to paste." }
@@ -1019,7 +1019,7 @@ struct WritingStudioDesk: View {
                     Text((languages.first { $0.code == draft.language }?.name ?? draft.language) + " · " + draft.updated.formatted(date:.abbreviated,time:.omitted))
                         .font(.lexiconBody(12)).foregroundStyle(p.accent)
                     Text(String(draft.body.prefix(140)) + (draft.body.count > 140 ? "…" : "")).font(.lexiconLong(15))
-                    Button("Continue manuscript") { vm.openChild(ChildPage(kind:.draftEditor,key:draft.id,index:1)) }
+                    Button("Draft Editor") { vm.openChild(ChildPage(kind:.draftEditor,key:draft.id,index:1)) }
                     Button("Remove draft",role:.destructive) { pending = draft; confirming = true }
                 }
             }
@@ -1159,7 +1159,7 @@ struct VocabularyRevisionForm:View {
                 if let previous=session.undo.popLast(){session.text=previous;session.selection=NSRange(location:0,length:0);reset()}
             }.buttonStyle(.bordered).disabled(session.undo.isEmpty)
             Button("Copy working passage"){UIPasteboard.general.string=session.text;session.status="Working copy copied."}.buttonStyle(.bordered).disabled(session.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-            Button("Open as a separate manuscript"){
+            Button("Draft Editor"){
                 persist();vm.openChild(ChildPage(kind:.draftEditor,key:session.text,sourceCode:session.language))
             }.buttonStyle(.borderedProminent).disabled(session.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             if !session.status.isEmpty{Text(session.status).font(.lexiconLong(14))}

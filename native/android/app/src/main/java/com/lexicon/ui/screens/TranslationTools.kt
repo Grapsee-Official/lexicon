@@ -1540,7 +1540,7 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
         },modifier = Modifier.fillMaxWidth()) { Text("Passage Explanation") }
         OutlinedButton(enabled = term.isNotBlank(),onClick = {
             vm.openChild(ChildPage(ChildKind.WRITING_STUDIO,key = term,index = 4,sourceCode = source))
-        },modifier = Modifier.fillMaxWidth()) { Text("Draft a reply in Writing Studio") }
+        },modifier = Modifier.fillMaxWidth()) { Text("Email & Professional Replies") }
         if (mode.isNotEmpty()) {
             Text(mode,color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
             ChildParagraph(when {

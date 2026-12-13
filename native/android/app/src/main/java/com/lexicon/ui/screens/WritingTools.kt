@@ -505,7 +505,7 @@ internal fun WritingRevisionForm(vm: LexiconViewModel, page: ChildPage, ink: Col
                 },modifier = Modifier.fillMaxWidth()) { Text("Copy accepted revision") }
                 Button(enabled = accepted.isNotEmpty() && preview.length <= DRAFT_LIMIT,onClick = {
                     vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR,key = preview,sourceCode = "en"))
-                },modifier = Modifier.fillMaxWidth()) { Text("Open as a separate manuscript") }
+                },modifier = Modifier.fillMaxWidth()) { Text("Draft Editor") }
                 if (preview.length > DRAFT_LIMIT) ChildParagraph("This revision exceeds the draft limit. Copy it or decline some expansions.",ink)
             }
         }
@@ -861,7 +861,7 @@ internal fun WritingStudioDesk(vm: LexiconViewModel, ink: Color, accent: Color, 
         ChildParagraph("Begin with a thought, a letter or a scene. Keep your voice; use the dictionary and editorial tools only when you need them.",ink)
         Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(14.dp)).border(1.dp,rule,RoundedCornerShape(14.dp)).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR)) },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open a blank manuscript") }
+            Button(onClick = { vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR)) },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Draft Editor") }
             OutlinedButton(onClick = {
                 val input = clipboard.getText()?.text.orEmpty()
                 if (input.isBlank()) status = "There is no text to paste."
@@ -896,7 +896,7 @@ internal fun WritingStudioDesk(vm: LexiconViewModel, ink: Color, accent: Color, 
                 Text((languages.firstOrNull { it.code == draft.language }?.name ?: draft.language) + " · " +
                     java.text.DateFormat.getDateInstance().format(java.util.Date(draft.updated)),color = accent,fontSize = 12.sp)
                 ChildParagraph(draft.body.take(140) + if (draft.body.length > 140) "…" else "",ink)
-                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR,key = draft.id,index = 1)) }) { Text("Continue manuscript") }
+                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR,key = draft.id,index = 1)) }) { Text("Draft Editor") }
                 TextButton(onClick = { pending = draft }) { Text("Remove draft") }
             }
         }
@@ -1000,7 +1000,7 @@ internal fun VocabularyRevisionForm(vm:LexiconViewModel,page:ChildPage,ink:Color
         }
         OutlinedButton(enabled=undo.isNotEmpty(),onClick={field=undo.last();undo=undo.dropLast(1);reset()},modifier=Modifier.fillMaxWidth()){Text("Undo last applied replacement")}
         OutlinedButton(enabled=field.text.isNotBlank(),onClick={clipboard.setText(AnnotatedString(field.text));status="Working copy copied."},modifier=Modifier.fillMaxWidth()){Text("Copy working passage")}
-        Button(enabled=field.text.isNotBlank(),onClick={vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR,field.text,sourceCode=language))},modifier=Modifier.fillMaxWidth()){Text("Open as a separate manuscript")}
+        Button(enabled=field.text.isNotBlank(),onClick={vm.openChild(ChildPage(ChildKind.DRAFT_EDITOR,field.text,sourceCode=language))},modifier=Modifier.fillMaxWidth()){Text("Draft Editor")}
         if(status.isNotBlank()) ChildParagraph(status,ink)
     }
 }
