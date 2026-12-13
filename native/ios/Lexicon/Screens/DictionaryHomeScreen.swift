@@ -119,7 +119,7 @@ struct DictionaryHomeScreen: View {
                         quickAccess("Word of the Day", icon: "book", route: .wordOfTheDay, p: p)
                         quickAccess("Favourite Words", icon: "star", route: .collections, p: p)
                         quickAccess("Bookmarks", icon: "bookmark", route: .collections, p: p)
-                        quickAccess("History", icon: "clock.arrow.circlepath", route: .searchDiscovery, p: p)
+                        quickAccess("Search history", icon: "clock.arrow.circlepath", route: .searchDiscovery, p: p)
                     }
                 }
                 .padding(12)
@@ -154,7 +154,7 @@ struct DictionaryHomeScreen: View {
         Button {
             if title == "Favourite Words" { vm.openCollectionFilter("Favorites") }
             else if title == "Bookmarks" { vm.openCollectionFilter("Bookmarks") }
-            else if title == "History" { vm.openChild(ChildPage(kind: .history)) }
+            else if title == "Search history" { vm.openChild(ChildPage(kind: .history)) }
             else { vm.navigate(to: route) }
         } label: {
             VStack(spacing: 6) {

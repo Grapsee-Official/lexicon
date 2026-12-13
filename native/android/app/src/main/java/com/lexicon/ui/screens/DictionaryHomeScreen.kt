@@ -177,7 +177,7 @@ fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
                         Triple("Word of the Day", Icons.AutoMirrored.Outlined.MenuBook, ScreenRoute.WORD_OF_THE_DAY),
                         Triple("Favourite Words", Icons.Outlined.StarOutline, ScreenRoute.COLLECTIONS),
                         Triple("Bookmarks", Icons.Outlined.BookmarkBorder, ScreenRoute.COLLECTIONS),
-                        Triple("History", Icons.Outlined.History, ScreenRoute.SEARCH_DISCOVERY),
+                        Triple("Search history", Icons.Outlined.History, ScreenRoute.SEARCH_DISCOVERY),
                     )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     tiles.chunked(columns).forEach { group ->
@@ -191,7 +191,7 @@ fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
                                     when (title) {
                                         "Favourite Words" -> viewModel.openCollectionFilter("Favorites")
                                         "Bookmarks" -> viewModel.openCollectionFilter("Bookmarks")
-                                        "History" -> viewModel.openChild(ChildPage(ChildKind.HISTORY))
+                                        "Search history" -> viewModel.openChild(ChildPage(ChildKind.HISTORY))
                                         else -> viewModel.navigate(route)
                                     }
                                 }
