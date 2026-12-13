@@ -3586,7 +3586,8 @@ struct Engine::Impl {
    std::vector<std::string> result;
    if(!c.fragment_adjective.empty()){
     auto& mm=require_mapping(sl,c.fragment_adjective,Pos::Adjective);
-    result.push_back(one(tl,mm.target,mm.target_pos,c.subject_features).surface);
+    Features af;af.number=c.subject_features.number;af.gender=c.subject_features.gender;
+    result.push_back(one(tl,mm.target,mm.target_pos,af).surface);
     return result;
    }
    result.push_back(tl==Language::Spanish?"qué":"que");
