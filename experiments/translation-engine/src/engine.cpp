@@ -1491,15 +1491,15 @@ struct Engine::Impl {
  // Binary nominal coordination composes two independently identified
  // noun phrases. Require overt determiners to avoid grouping ambiguity.
  // No shared article, omitted head, mixed conjunction or genitive scope.
- std::vector<NPMatch> coordinated_nominal(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,std::map<std::string,std::size_t>* diagnostics) const{
+ std::vector<NPMatch> coordinated_nominal(Language l,const std::vector<Token>& ts,std::size_t i,std::size_t end,std::size_t& budget,std::map<std::string,std::size_t>* diagnostics,bool bare=false) const{
   std::vector<NPMatch> out;
   if(!nominal_coordination_support)return out;
   static const std::set<std::string> determiners={"def","indef","poss_i","poss_we","proximal","medial","distal"};
   auto det_ok=[&](const NounPhrase& np){return determiners.count(np.determiner)||np.determiner.rfind("number_",0)==0||(np.determiner.empty()&&language_like(np.noun));};
-  for(auto a:nominal(l,ts,i,end,budget,false,diagnostics,false)){
+  for(auto a:nominal(l,ts,i,end,budget,bare,diagnostics,false)){
    if(!det_ok(a.np))continue;
    for(auto c:analyze(l,ts,a.end,end,Pos::Conjunction,budget))if(c.form->sense=="and")
-    for(auto b:nominal(l,ts,c.end,end,budget,false,diagnostics,false)){
+    for(auto b:nominal(l,ts,c.end,end,budget,bare,diagnostics,false)){
      if(!det_ok(b.np))continue;
      auto n=a.np;n.coordinate=std::make_shared<const NounPhrase>(b.np);out.push_back({std::move(n),b.end});
     }
@@ -3452,7 +3452,7 @@ struct Engine::Impl {
          }),candidates.end());
         }
         if(p==Pos::VerbTransitive&&std::get<0>(obj).empty()){
-         auto coordinated=coordinated_nominal(l,ts,std::get<2>(obj),end,budget,diagnostics);
+         auto coordinated=coordinated_nominal(l,ts,std::get<2>(obj),end,budget,diagnostics,true);
          candidates.insert(candidates.end(),coordinated.begin(),coordinated.end());
         }
         if(((controlled_infinitive&&inherited&&(concept(inherited->predicate)=="want"||concept(inherited->predicate)=="hate"||concept(inherited->predicate)=="love")||c.modality=="desire")||concept(c.predicate)=="have"||(concept(c.predicate)=="break"&&c.nominal_subject))&&p==Pos::VerbTransitive&&candidates.empty()){
