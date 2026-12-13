@@ -236,7 +236,7 @@ std::string extended_json(const Clause& c,Pos p){
   }
   j+="]";
  }
- return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.please?",\"please\":true":"")+(c.please_fronted?",\"please_fronted\":true":"")+(c.trailing_place.empty()?"":",\"trailing_place\":"+quote(c.trailing_place))+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+(c.adjective_complement?",\"adjective_complement\":"+np_json(*c.adjective_complement):"")+(c.object_de_noun?",\"object_de_noun\":"+np_json(*c.object_de_noun):"")+(c.object_infinitive?",\"object_infinitive\":1":"")+(c.comitative?",\"comitative\":"+np_json(*c.comitative):"")+(c.object_like?",\"object_like\":"+np_json(*c.object_like):"")+(c.manner_adjective.empty()?"":",\"manner_adjective\":"+quote(c.manner_adjective))+(c.predicate_pp?",\"predicate_pp\":"+np_json(*c.predicate_pp):"")+(c.predicate_pp_favor.empty()?"":",\"predicate_pp_favor\":"+quote(c.predicate_pp_favor))+"}";
+ return j+",\"verb_pos\":"+std::to_string(static_cast<int>(p))+",\"subject_np\":"+(c.nominal_subject?np_json(c.subject_np):"null")+",\"implicit_subject\":"+(c.implicit_subject?"true":"false")+",\"temporal\":"+quote(c.temporal)+",\"temporal_degree\":"+quote(c.temporal_degree)+",\"clitic\":"+quote(c.clitic)+",\"complement_adjective\":"+quote(c.complement_adjective)+",\"complement_features\":"+feature_json(c.complement_features)+",\"location\":"+(c.has_location?np_json(c.location):"null")+",\"experiencer_construction\":"+(c.experiencer_construction?"true":"false")+",\"modality\":"+quote(c.modality)+",\"interrogative\":"+quote(c.interrogative)+",\"nominal_complement\":"+(c.has_nominal_complement?np_json(c.nominal_complement):"null")+",\"personal_object\":"+(c.personal_object?"true":"false")+",\"fronted_temporal\":"+(c.fronted_temporal?"true":"false")+(c.temporal_interval?",\"temporal_interval\":"+np_json(*c.temporal_interval):"")+(c.fronted_location?",\"fronted_location\":true":"")+(c.path_role.empty()?"":",\"path_role\":"+quote(c.path_role)+",\"path_place\":"+np_json(c.path_place))+(c.infinitival_clitic?",\"infinitival_clitic\":true":"")+(c.reflexive_object?",\"reflexive_object\":true":"")+(c.existential?",\"existential\":true":"")+(c.future_temporal_subordinate?",\"future_temporal_subordinate\":true":"")+(c.passive?",\"voice\":\"passive\"":"")+(c.please?",\"please\":true":"")+(c.please_fronted?",\"please_fronted\":true":"")+(c.trailing_place.empty()?"":",\"trailing_place\":"+quote(c.trailing_place))+(c.accidental_me.empty()?"":",\"accidental_me\":"+quote(c.accidental_me))+(c.shared_subject?",\"shared_subject\":true":"")+(c.adjective_degree.empty()?"":",\"adjective_degree\":"+quote(c.adjective_degree))+(c.adjective_complement?",\"adjective_complement\":"+np_json(*c.adjective_complement):"")+(c.object_de_noun?",\"object_de_noun\":"+np_json(*c.object_de_noun):"")+(c.object_infinitive?",\"object_infinitive\":1":"")+(c.comitative?",\"comitative\":"+np_json(*c.comitative):"")+(c.object_like?",\"object_like\":"+np_json(*c.object_like):"")+(c.manner_adjective.empty()?"":",\"manner_adjective\":"+quote(c.manner_adjective))+(c.predicate_pp?",\"predicate_pp\":"+np_json(*c.predicate_pp):"")+(c.predicate_pp_favor.empty()?"":",\"predicate_pp_favor\":"+quote(c.predicate_pp_favor))+"}";
 }
 std::string concept(const std::string& id){return id.size()>3?id.substr(3):id;}
 bool spanish_or_before_o(std::string_view word){
@@ -549,7 +549,7 @@ struct Engine::Impl {
    }
    if(std::filesystem::exists(root/"nominal-de-frames.tsv")){
     read_rows(root/"nominal-de-frames.tsv",[&](const auto& row){
-     if(row.size()!=6||(row[3]!="def"&&row[3]!="bare"))throw std::runtime_error("invalid_nominal_de_row");
+     if(row.size()!=6||(row[3]!="def"&&row[3]!="bare"&&row[3]!="poss"))throw std::runtime_error("invalid_nominal_de_row");
      auto l=language(row[0]);auto h=mapping(l,row[1]),d=mapping(l,row[2]);
      if(!h||!d||h->source_pos!=Pos::Noun||h->target_pos!=Pos::Noun||
         d->source_pos!=Pos::Noun||d->target_pos!=Pos::Noun||
@@ -1184,7 +1184,7 @@ struct Engine::Impl {
     }else{
      owners=nominal(l,ts,pr.end,end,budget,false,diagnostics,false);
      owners.erase(std::remove_if(owners.begin(),owners.end(),[&](const auto& n){
-      return n.np.determiner!="def"||l==Language::BrazilianPortuguese||
+      return (n.np.determiner!="def"&&n.np.determiner.rfind("poss_",0)!=0)||(l==Language::BrazilianPortuguese&&n.np.determiner=="def")||
        (n.np.source_features.gender==Gender::Masculine&&n.np.source_features.number==Number::Singular);
      }),owners.end());
      for(auto n:analyze(l,ts,pr.end,end,Pos::Noun,budget)){
@@ -1200,7 +1200,7 @@ struct Engine::Impl {
     extend_nominal_de(l,ts,end,budget,owners,diagnostics,depth-1);
     for(const auto& owner:owners){
      if(owner.np.coordinate||owner.np.proper_person||owner.np.proper_place||has_scoped_noun(l,owner.np))continue;
-     auto mode=owner.np.determiner.empty()?"bare":owner.np.determiner=="def"?"def":"";
+     auto mode=owner.np.determiner.empty()?"bare":owner.np.determiner=="def"?"def":owner.np.determiner.rfind("poss_",0)==0?"poss":"";
      if(std::string(mode).empty()||!nominal_de_frames.count({l,head.np.noun,owner.np.noun,mode}))continue;
      if(owner.np.possessor){
       const auto& inner=*owner.np.possessor;
@@ -2450,6 +2450,25 @@ struct Engine::Impl {
        }
     }
    }
+   // Spanish accidental se+me with a transitive break verb and an
+   // overt postverbal theme (se me rompió el cristal): the theme
+   // controls agreement and is the shared subject in transfer.
+   if(!object_gap&&!inherited&&l==Language::Spanish&&!complement_head&&st.temporal.empty())
+    for(auto se:analyze(l,ts,st.next,end,Pos::Clitic,budget))
+     if(se.form->sense=="refl_3")
+      for(auto me:analyze(l,ts,se.end,end,Pos::Clitic,budget))
+       if(me.form->sense=="me")
+        for(auto v:analyze(l,ts,me.end,end,Pos::VerbTransitive,budget))
+         if(concept(v.form->sense)=="break"&&v.form->features.person==Person::Third&&admits_mood(v.form->features.tense,required_mood)){
+          auto bm=mapping(l,v.form->sense);if(!bm)continue;
+          for(auto np:nominal(l,ts,v.end,end,budget,false,diagnostics,false)){
+           if(np.end!=end||v.form->features.number!=np.np.source_features.number||np.np.coordinate||np.np.possessor&&np.np.genitive_relation!="lexical_de")continue;
+           if(!allows_object(l,v.form->sense,*bm,np.np.noun))continue;
+           Clause x;x.nominal_subject=true;x.subject_np=np.np;x.subject_features=np.np.source_features;x.subject_features.person=Person::Third;
+           x.predicate=v.form->sense;x.verb_features=v.form->features;x.accidental_me="me";x.temporal=st.temporal;
+           add(x,Pos::VerbTransitive,np.end);
+          }
+         }
    // Spanish gustar: experiencer is a dative clitic, not the grammatical
    // subject. The overt theme controls the finite verb. Preserve both
    // roles in the shared representation; no person or gender guessing.
@@ -3293,7 +3312,7 @@ struct Engine::Impl {
          auto coordinated=coordinated_nominal(l,ts,std::get<2>(obj),end,budget,diagnostics);
          candidates.insert(candidates.end(),coordinated.begin(),coordinated.end());
         }
-        if(((controlled_infinitive&&inherited&&(concept(inherited->predicate)=="want"||concept(inherited->predicate)=="hate"||concept(inherited->predicate)=="love")||c.modality=="desire")||concept(c.predicate)=="have")&&p==Pos::VerbTransitive&&candidates.empty()){
+        if(((controlled_infinitive&&inherited&&(concept(inherited->predicate)=="want"||concept(inherited->predicate)=="hate"||concept(inherited->predicate)=="love")||c.modality=="desire")||concept(c.predicate)=="have"||(concept(c.predicate)=="break"&&c.nominal_subject))&&p==Pos::VerbTransitive&&candidates.empty()){
          Clause bare=c;bare.has_object=false;add(bare,p,v.end);
         }
         if(candidates.empty())reject("missing_object_phrase");
@@ -3511,7 +3530,7 @@ struct Engine::Impl {
    }
   if(np.possessor){
    if(np.genitive_relation=="lexical_de"){
-    auto mode=np.possessor->determiner.empty()?"bare":np.possessor->determiner=="def"?"def":"";
+    auto mode=np.possessor->determiner.empty()?"bare":np.possessor->determiner=="def"?"def":np.possessor->determiner.rfind("poss_",0)==0?"poss":"";
     if(!nominal_de_frames.count({sl,np.noun,np.possessor->noun,mode}))abstain("nominal_de_generation_integrity");
    }
    auto poss=realize_np(sl,tl,*np.possessor,false,nullptr,false,false,"origin");
@@ -3552,6 +3571,17 @@ struct Engine::Impl {
    if(c.imperative&&(!c.implicit_subject||c.question||!c.modality.empty()||(c.verb_features.tense!=Tense::SubjunctivePresent&&c.verb_features.tense!=Tense::Imperative)||
      (!c.negative&&c.subject_features.person==Person::Second&&c.verb_features.tense==Tense::SubjunctivePresent)||
      (!c.negative&&c.subject_features.person==Person::First&&c.subject_features.number==Number::Singular)))abstain("imperative_generation_integrity");
+  if(tl==Language::Spanish&&concept(c.predicate)=="break"&&c.nominal_subject&&!c.has_object&&!c.experiencer_construction){
+   // Accidental break construction: se (plus me) + verb + theme.
+   std::vector<std::string> result;
+   result.push_back(one(tl,"refl_3",Pos::Clitic,{}).surface);
+   if(!c.accidental_me.empty())result.push_back(one(tl,c.accidental_me,Pos::Clitic,{}).surface);
+   auto& vm=require_mapping(sl,c.predicate,p);
+   Features vf=c.verb_features;vf.person=Person::Third;vf.number=c.subject_features.number;
+   result.push_back(one(tl,vm.target,vm.target_pos,vf).surface);
+   auto np=realize_np(sl,tl,c.subject_np,false);result.insert(result.end(),np.begin(),np.end());
+   return result;
+  }
   if(c.existential){
    if(c.object_infinitive){
     // Spanish hay-que obligation transfers as an impersonal

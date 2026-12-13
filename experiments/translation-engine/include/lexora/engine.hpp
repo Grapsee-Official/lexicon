@@ -61,6 +61,7 @@ struct Clause {
     std::string predicate_pp_favor;
     bool please=false, please_fronted=false;
     std::string trailing_place;
+    std::string accidental_me;
     bool controlled_infinitive=false;
     bool passive=false;
     bool imperative=false;

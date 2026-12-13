@@ -368,6 +368,7 @@ pt_forecast	es_forecast	previsão	pronóstico	noun	noun	-	reverse authored commo
 pt_rain	es_rain	chuva	lluvia	noun	noun	-	reverse authored common noun; shared synset for rain
 pt_child2	es_child	criança	niño	noun	noun	-	authored common noun; shared synset for child (PT surface criança)
 pt_age	es_age	idade	edad	noun	noun	-	reverse authored common noun; shared synset for age
+pt_crystal	es_crystal	vidro	cristal	noun	noun	-	reverse authored common noun; shared synset for glass material
 pt_orphan	es_orphan	órfão	huérfano	noun	noun	-	reverse authored common noun; shared synset for orphan
 pt_war	es_war	guerra	guerra	noun	noun	-	reverse authored common noun; shared synset for war
 pt_political	es_political	político	político	adj	adj	-	reverse authored adjective; shared synset for political

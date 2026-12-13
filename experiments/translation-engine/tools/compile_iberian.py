@@ -4965,7 +4965,11 @@ def main():
    (("es","es_orphan","es_war","def","pt_orphan","pt_war"),["huérfano","guerra"],["órfão","guerra"]),
    (("es","es_orphan","es_war","bare","pt_orphan","pt_war"),["huérfano","guerra"],["órfão","guerra"]),
    (("pt-BR","pt_orphan","pt_war","def","es_orphan","es_war"),["órfão","guerra"],["huérfano","guerra"]),
-   (("pt-BR","pt_orphan","pt_war","bare","es_orphan","es_war"),["órfão","guerra"],["huérfano","guerra"])):
+   (("pt-BR","pt_orphan","pt_war","bare","es_orphan","es_war"),["órfão","guerra"],["huérfano","guerra"]),
+   (("es","es_crystal","es_clock","def","pt_crystal","pt_clock"),["cristal","reloj"],["vidro","relógio"]),
+   (("es","es_crystal","es_clock","poss","pt_crystal","pt_clock"),["cristal","reloj"],["vidro","relógio"]),
+   (("pt-BR","pt_crystal","pt_clock","def","es_crystal","es_clock"),["vidro","relógio"],["cristal","reloj"]),
+   (("pt-BR","pt_crystal","pt_clock","poss","es_crystal","es_clock"),["vidro","relógio"],["cristal","reloj"])):
   sl,hid,did,mode,ht,dt=row
   tl="pt-BR" if sl=="es" else "es"
   if (sl,hid) not in specs or (tl,ht) not in specs or (sl,did) not in specs or (tl,dt) not in specs:continue
