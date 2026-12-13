@@ -1852,7 +1852,6 @@ struct Engine::Impl {
      (c.has_object&&c.object.determiner=="negative_indef")||
      (c.verb_features.tense!=Tense::Present&&c.verb_features.tense!=Tense::Past&&
       c.verb_features.tense!=Tense::Imperfect&&c.verb_features.tense!=Tense::Future&&c.verb_features.tense!=Tense::Conditional))return out;
-  if(diagnostics)(*diagnostics)["@trace/chart_entered"]++;
   std::map<std::size_t,std::vector<AdjunctMatch>> lattice;
   auto edges=[&](std::size_t i)->const std::vector<AdjunctMatch>&{
    auto found=lattice.find(i);if(found!=lattice.end())return found->second;
@@ -2084,7 +2083,7 @@ struct Engine::Impl {
      // An indefinite pronoun denotes a quantified argument, not an
      // inferred antecedent. Keep scope, animacy and singular agreement.
      if(!indefinite_pronoun_support||(question&&!(io&&(x.object.noun=="indef_something"||x.object.noun=="indef_nothing")))||complement_head||x.shared_subject||x.passive||
-        !x.modality.empty()&&x.modality!="desire"||(!x.temporal.empty()&&x.temporal!="never")||x.recipient||!x.clitic.empty()||
+        !x.modality.empty()&&x.modality!="desire"||(!x.temporal.empty()&&x.temporal!="never"&&!frequency(x.temporal))||x.recipient||!x.clitic.empty()||
         x.experiencer_construction||(x.has_location&&!(x.existential&&io&&person_pronoun(x.object.noun)))||!x.path_role.empty()||x.temporal_interval||
         x.has_nominal_complement||!x.complement_adjective.empty()||
         (io&&x.nominal_subject&&x.subject_np.coordinate)){
