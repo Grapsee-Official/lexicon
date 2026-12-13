@@ -444,7 +444,7 @@ struct ReadingLibraryForm: View {
                 Text("In the margin").font(.lexiconDisplay(20)).foregroundStyle(p.accent)
                 Text(String(selected.prefix(120)) + (selected.count > 120 ? "…" : "")).font(.lexiconLong(15))
                 Button("Explore exact selection") { vm.openChild(ChildPage(kind:.translationStudio,key:selected,index:5,sourceCode:book.language)) }.buttonStyle(.bordered)
-                Button("Explore selected passage") { vm.openChild(ChildPage(kind:.readingLibrary,key:selected,index:4,sourceCode:book.language)) }.buttonStyle(.bordered)
+                Button("Passage Explanation") { vm.openChild(ChildPage(kind:.readingLibrary,key:selected,index:4,sourceCode:book.language)) }.buttonStyle(.bordered)
                 Button("Highlight selected passage") {
                     guard let index = books.firstIndex(where:{ $0.id == book.id }) else { return }
                     var items = books[index].highlights ?? []
@@ -464,7 +464,7 @@ struct ReadingLibraryForm: View {
                 }
             }.buttonStyle(.bordered)
             Button("Highlights & Reading Notes") { open(book,index:6) }.buttonStyle(.bordered)
-            Button("Explore this passage") { vm.openChild(ChildPage(kind:.readingLibrary,key:passage,index:4,sourceCode:book.language)) }.buttonStyle(.bordered)
+            Button("Passage Explanation") { vm.openChild(ChildPage(kind:.readingLibrary,key:passage,index:4,sourceCode:book.language)) }.buttonStyle(.bordered)
             ViewThatFits {
                 HStack {
                     Button("Previous section") { update(book,position:position-1) }.disabled(position == 0)

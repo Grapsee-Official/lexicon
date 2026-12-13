@@ -1684,7 +1684,7 @@ struct SelectedTextCompanionForm: View {
                 Button(action) { session.mode = action; limit = 12; status = "" }
                     .buttonStyle(.bordered).disabled(term.isEmpty || term.utf16.count > 512)
             }
-            Button("Explore passage meanings") {
+            Button("Passage Explanation") {
                 persist()
                 vm.openChild(ChildPage(kind: .readingLibrary,key: term,index: 4,sourceCode: session.source))
             }.buttonStyle(.bordered).disabled(term.isEmpty)

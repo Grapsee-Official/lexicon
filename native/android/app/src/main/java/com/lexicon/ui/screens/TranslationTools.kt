@@ -1537,7 +1537,7 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
         }
         OutlinedButton(enabled = term.isNotBlank(),onClick = {
             vm.openChild(ChildPage(ChildKind.READING_LIBRARY,key = term,index = 4,sourceCode = source))
-        },modifier = Modifier.fillMaxWidth()) { Text("Explore passage meanings") }
+        },modifier = Modifier.fillMaxWidth()) { Text("Passage Explanation") }
         OutlinedButton(enabled = term.isNotBlank(),onClick = {
             vm.openChild(ChildPage(ChildKind.WRITING_STUDIO,key = term,index = 4,sourceCode = source))
         },modifier = Modifier.fillMaxWidth()) { Text("Draft a reply in Writing Studio") }

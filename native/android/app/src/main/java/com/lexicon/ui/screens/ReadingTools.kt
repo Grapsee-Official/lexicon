@@ -496,7 +496,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                             },modifier = Modifier.fillMaxWidth()) { Text("Look up selected words") }
                             OutlinedButton(onClick = {
                                 vm.openChild(ChildPage(ChildKind.READING_LIBRARY,key = selected,index = 4,sourceCode = bookLanguage))
-                            },modifier = Modifier.fillMaxWidth()) { Text("Explore selected passage") }
+                            },modifier = Modifier.fillMaxWidth()) { Text("Passage Explanation") }
                             val existing = highlights.firstOrNull { it.section == position && it.start == from && it.end == to && it.quote == selected }
                             OutlinedButton(onClick = {
                                 if (existing != null) { message = "This exact selection is already highlighted."; return@OutlinedButton }
@@ -515,7 +515,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                         OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,6)) },modifier = Modifier.fillMaxWidth()) { Text("Highlights & Reading Notes") }
                         OutlinedButton(onClick = {
                             vm.openChild(ChildPage(ChildKind.READING_LIBRARY,passage,index = 4,sourceCode = bookLanguage))
-                        },modifier = Modifier.fillMaxWidth()) { Text("Explore this passage") }
+                        },modifier = Modifier.fillMaxWidth()) { Text("Passage Explanation") }
                         if (message.isNotBlank()) ChildParagraph(message,ink)
                         Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
                             TextButton(enabled = position > 0,onClick = { move(position-1) }) { Text("Previous section") }
