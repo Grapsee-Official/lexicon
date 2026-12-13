@@ -3099,6 +3099,13 @@ struct Engine::Impl {
            for(auto& kv:rels)if(kv.second.second==Pos::VerbIntransitive)vi_rels.emplace(kv.first,kv.second);
            if(vi_rels.size()==1)rels=std::move(vi_rels);
           }
+          if(rels.size()>1){
+           // Present/past syncretism (pensamos) realizes identically
+           // in both languages; prefer the present reading.
+           std::map<std::string,std::pair<Clause,Pos>> pres_rels;
+           for(auto& kv:rels)if(kv.second.first.verb_features.tense==Tense::Present)pres_rels.emplace(kv.first,kv.second);
+           if(pres_rels.size()==1)rels=std::move(pres_rels);
+          }
           if(rels.size()!=1)continue;
           Clause x=c;x.has_nominal_complement=true;
           x.nominal_complement=NounPhrase{"indef_everything","","",c.subject_features};
