@@ -3172,7 +3172,11 @@ struct Engine::Impl {
          // Participle adjectives under estar (está cerrada / dormido):
          // passive participles of licensed verbs and plain
          // participles agree with the subject in gender and number.
-         if(concept(c.predicate)=="be_state"&&c.modality.empty())
+         if(concept(c.predicate)=="be_state"&&c.modality.empty()&&![&]{
+           for(auto a0:analyze(l,ts,v.end,end,Pos::Adjective,budget))
+            if(copular.find({l,a0.form->sense})!=copular.end()&&mapping(l,a0.form->sense))return true;
+           return false;
+          }())
           for(auto pp:{Pos::VerbTransitive,Pos::VerbIntransitive})
            for(auto a:analyze(l,ts,v.end,end,pp,budget)){
             if(a.form->features.tense!=Tense::PassiveParticiple&&a.form->features.tense!=Tense::Participle)continue;
