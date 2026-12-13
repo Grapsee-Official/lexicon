@@ -575,7 +575,7 @@ struct ReadingLibraryForm: View {
                     Text(mark.quote).font(.lexiconLong(17)).textSelection(.enabled)
                     if !mark.note.isEmpty { Text(mark.note).font(.lexiconLong(15)) }
                     Button("Return to source section") { update(book,position:mark.section); open(book,index:3) }.disabled(!valid)
-                    Button("Explore highlighted words") { vm.openChild(ChildPage(kind:.translationStudio,key:mark.quote,index:5,sourceCode:book.language)) }
+                    Button("Selected Text Companion") { vm.openChild(ChildPage(kind:.translationStudio,key:mark.quote,index:5,sourceCode:book.language)) }
                     Button("Edit annotation") { editingHighlight = mark.id; highlightNote = mark.note }
                     if editingHighlight == mark.id {
                         TextField("Personal annotation",text:$highlightNote,axis:.vertical).lineLimit(3...7).textFieldStyle(.roundedBorder)
@@ -1170,7 +1170,7 @@ struct ParallelReadingForm: View {
         return VStack(alignment:.leading,spacing:8) {
             Text(heading.uppercased() + " · " + name(code)).font(.lexiconBody(12)).foregroundStyle(p.accent)
             ReaderPassageText(text:text,selection:selection,ink:UIColor(p.foreground),pointSize:18,lineSpacing:7).id(heading + String(session.index))
-            Button("Look up selected words") {
+            Button("Selected Text Companion") {
                 guard selected.utf16.count <= 4096 else { session.status = "Select a shorter passage."; return }
                 persist(); vm.openChild(ChildPage(kind:.translationStudio,key:selected,index:5,sourceCode:code))
             }.disabled(selected.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)

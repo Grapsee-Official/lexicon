@@ -75,7 +75,7 @@ struct WritingDraftForm: View {
                 Text("Words in the margin").font(.lexiconDisplay(22))
                 Text(selection.isEmpty ? "Touch and hold a word or passage to select it for dictionary help." :
                     "Selected: " + String(selection.prefix(120)) + (selection.count > 120 ? "…" : "")).font(.lexiconLong(15))
-                Button("Explore selected words") {
+                Button("Selected Text Companion") {
                     persist()
                     vm.openChild(ChildPage(kind:.translationStudio,key:selection,index:5,sourceCode:session.language))
                 }.buttonStyle(.bordered).disabled(selection.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || selection.utf16.count > 4096)
@@ -521,7 +521,7 @@ struct WritingRevisionForm: View {
                     if preview.utf16.count > 16000 { Text("This revision exceeds the draft limit. Copy it or decline some expansions.").font(.lexiconLong(14)) }
                 }
             }
-            Button("Explore words in the original") {
+            Button("Selected Text Companion") {
                 persist()
                 vm.openChild(ChildPage(kind:.translationStudio,key:session.original,index:5,sourceCode:page.sourceCode))
             }.buttonStyle(.bordered).disabled(session.original.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || session.original.utf16.count > 4096)
@@ -681,7 +681,7 @@ struct GuidedWritingForm: View {
             languageMenu("Incoming language",$session.source)
             ScanManuscriptEditor(text:$session.original,selection:$session.originalSelection,ink:UIColor(p.foreground),maxTextUnits:16000,editorLabel:"Original text").frame(minHeight:160)
             Button("Paste incoming text") { paste(incoming:true) }
-            Button("Understand selected words") { explore(incoming:true) }.buttonStyle(.bordered).disabled(session.original.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            Button("Selected Text Companion") { explore(incoming:true) }.buttonStyle(.bordered).disabled(session.original.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             Text("Select a difficult word to find recorded meanings or translations. The original remains separate.").font(.lexiconLong(14))
         }
     }
@@ -717,7 +717,7 @@ struct GuidedWritingForm: View {
                 ScanManuscriptEditor(text:$session.draft,selection:$session.draftSelection,ink:UIColor(p.foreground),maxTextUnits:16000,editorLabel:"Manuscript",allowsAutocorrection:true).frame(minHeight:240)
                 Text("\(session.draft.utf16.count) / 16,000 text units").font(.lexiconBody(12)).foregroundStyle(p.accent)
                 Button("Paste into manuscript") { paste(incoming:false) }
-                Button("Explore selected expression") { explore(incoming:false) }.buttonStyle(.bordered).disabled(selected(incoming:false).trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                Button("Selected Text Companion") { explore(incoming:false) }.buttonStyle(.bordered).disabled(selected(incoming:false).trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             }
         }
     }

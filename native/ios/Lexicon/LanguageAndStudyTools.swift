@@ -1594,7 +1594,7 @@ struct NotebookEditor:View {
                 }
                 Button("Paste at selection") { if let value = UIPasteboard.general.string { insert("",replacement:value) } }
                 Text("Formatting uses portable Markdown markers in the note text.").font(.lexiconLong(14))
-                Button("Explore selected words") {
+                Button("Selected Text Companion") {
                     save(); vm.openChild(ChildPage(kind:.translationStudio,key:selected,index:5))
                 }.buttonStyle(.bordered).disabled(selected.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || selected.utf16.count > 4096)
             }.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(p.card,in:RoundedRectangle(cornerRadius:10))
@@ -2245,7 +2245,7 @@ struct NotebookAttachmentDetail: View {
                 Text(attachment.text).font(.lexiconLong(17)).textSelection(.enabled)
                 Button("Copy attachment text") { UIPasteboard.general.string = attachment.text; status = "Attachment text copied." }.buttonStyle(.bordered)
                 ShareLink(item: attachment.text).buttonStyle(.bordered)
-                Button("Explore attachment vocabulary") {
+                Button("Selected Text Companion") {
                     let text = boundedEditorText(attachment.text,limit: 4096)
                     vm.openChild(ChildPage(kind: .translationStudio,key: text,index: 5,inputTruncated: text.utf16.count < attachment.text.utf16.count))
                 }.buttonStyle(.bordered)

@@ -1502,7 +1502,7 @@ internal fun NotebookEditor(vm:LexiconViewModel,note:com.lexicon.data.NoteItem,i
             ChildParagraph("Formatting uses portable Markdown markers in the note text.",ink)
             OutlinedButton(enabled = selected.isNotBlank() && selected.length <= 4096,onClick = {
                 save(); vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = selected,index = 5))
-            },modifier = Modifier.fillMaxWidth()) { Text("Explore selected words") }
+            },modifier = Modifier.fillMaxWidth()) { Text("Selected Text Companion") }
         }
         Text("Words tucked into the margin",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
         links.toList().forEach { id ->
@@ -2050,7 +2050,7 @@ internal fun NotebookAttachmentDetail(vm: LexiconViewModel,noteId: String,attach
         OutlinedButton(onClick = {
             val text = attachment.text.take(4096).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
             vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,text,5,inputTruncated = attachment.text.length > text.length))
-        },modifier = Modifier.fillMaxWidth()) { Text("Explore attachment vocabulary") }
+        },modifier = Modifier.fillMaxWidth()) { Text("Selected Text Companion") }
         TextButton(onClick = { removing = true }) { Text("Remove attachment") }
         if (removing) {
             ChildParagraph("Remove this extracted text from the notebook? The original file and the note itself remain unchanged.",ink)

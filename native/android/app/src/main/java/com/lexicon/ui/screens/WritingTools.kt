@@ -215,7 +215,7 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
         else ChildParagraph("Touch and hold a word or passage to select it for dictionary help.",ink)
         OutlinedButton(enabled = selected.isNotBlank() && selected.length <= 4096,onClick = {
             vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = selected,index = 5,sourceCode = language))
-        },modifier = Modifier.fillMaxWidth()) { Text("Explore selected words") }
+        },modifier = Modifier.fillMaxWidth()) { Text("Selected Text Companion") }
         OutlinedButton(enabled = selected.isNotBlank(),onClick = { clipboard.setText(AnnotatedString(selected)); status = "Selection copied." },
             modifier = Modifier.fillMaxWidth()) { Text("Copy selection") }
         Text("The editor's annotations",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
@@ -511,7 +511,7 @@ internal fun WritingRevisionForm(vm: LexiconViewModel, page: ChildPage, ink: Col
         }
         OutlinedButton(enabled = original.isNotBlank() && original.length <= 4096,onClick = {
             vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = original,index = 5,sourceCode = page.sourceCode))
-        },modifier = Modifier.fillMaxWidth()) { Text("Explore words in the original") }
+        },modifier = Modifier.fillMaxWidth()) { Text("Selected Text Companion") }
         if (status.isNotBlank()) ChildParagraph(status,ink)
         TextButton(onClick = { vm.navigateBack() }) { Text("Return without changing original") }
     }
@@ -599,7 +599,7 @@ internal fun GuidedWritingForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
                     OutlinedTextField(original,{ update(it,true) },label = { Text("Original text") },minLines = 4,maxLines = 12,modifier = Modifier.fillMaxWidth(),
                         textStyle = TextStyle(fontFamily = LongFontFamily,fontSize = 17.sp,color = ink,lineHeight = 29.sp,lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)))
                     TextButton(onClick = { paste(original,true) }) { Text("Paste incoming text") }
-                    OutlinedButton(enabled = original.text.isNotBlank(),onClick = { explore(original,source) },modifier = Modifier.fillMaxWidth()) { Text("Understand selected words") }
+                    OutlinedButton(enabled = original.text.isNotBlank(),onClick = { explore(original,source) },modifier = Modifier.fillMaxWidth()) { Text("Selected Text Companion") }
                     ChildParagraph("Select a difficult word to find recorded meanings or translations. The original remains separate.",ink)
                 }
             }
@@ -632,7 +632,7 @@ internal fun GuidedWritingForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
                 textStyle = TextStyle(fontFamily = LongFontFamily,fontSize = 18.sp,lineHeight = 34.sp,color = ink,lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)))
             Text(draft.text.length.toString() + " / 16,000 text units",color = accent,fontSize = 12.sp)
             TextButton(onClick = { paste(draft,false) }) { Text("Paste into manuscript") }
-            OutlinedButton(enabled = selected(draft).isNotBlank(),onClick = { explore(draft,language) },modifier = Modifier.fillMaxWidth()) { Text("Explore selected expression") }
+            OutlinedButton(enabled = selected(draft).isNotBlank(),onClick = { explore(draft,language) },modifier = Modifier.fillMaxWidth()) { Text("Selected Text Companion") }
         }
         if (mode == 5) {
             Text("Length and rhythm",color = ink,fontFamily = DisplayFontFamily,fontSize = 21.sp)

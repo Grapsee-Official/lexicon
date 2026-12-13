@@ -493,7 +493,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                             ChildParagraph(selected.take(120) + if (selected.length > 120) "…" else "",ink)
                             OutlinedButton(onClick = {
                                 vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = selected,index = 5,sourceCode = bookLanguage))
-                            },modifier = Modifier.fillMaxWidth()) { Text("Look up selected words") }
+                            },modifier = Modifier.fillMaxWidth()) { Text("Selected Text Companion") }
                             OutlinedButton(onClick = {
                                 vm.openChild(ChildPage(ChildKind.READING_LIBRARY,key = selected,index = 4,sourceCode = bookLanguage))
                             },modifier = Modifier.fillMaxWidth()) { Text("Passage Explanation") }
@@ -843,7 +843,7 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
                     TextButton(enabled = selected.isNotBlank(),onClick = {
                         if (selected.length <= 4096) vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = selected,index = 5,sourceCode = code))
                         else status = "Select a shorter passage."
-                    }) { Text("Look up selected words") }
+                    }) { Text("Selected Text Companion") }
                     TextButton(onClick = { clipboard.setText(AnnotatedString(text)); status = "Leaf copied." }) { Text("Copy leaf") }
                 }
             }
@@ -963,7 +963,7 @@ private fun BookPassageNotes(vm: LexiconViewModel, id: String, title: String, se
                     store.edit().putInt(id + ":page",mark.section).apply()
                     vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,3))
                 }) { Text("Return to source section") }
-                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = mark.quote,index = 5,sourceCode = language)) }) { Text("Explore highlighted words") }
+                TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = mark.quote,index = 5,sourceCode = language)) }) { Text("Selected Text Companion") }
                 TextButton(onClick = { editingHighlight = mark.id; highlightNote = mark.note }) { Text("Edit annotation") }
                 if (editingHighlight == mark.id) {
                     OutlinedTextField(highlightNote,{ highlightNote = it.take(4096) },label = { Text("Personal annotation") },minLines = 3,maxLines = 7,modifier = Modifier.fillMaxWidth())
