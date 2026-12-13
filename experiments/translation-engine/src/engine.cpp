@@ -1278,7 +1278,7 @@ struct Engine::Impl {
    if((d.first=="many"||d.first=="few"||d.first=="several"||d.first=="some"||d.first=="all_def")&&f.number!=Number::Plural){reject("quantifier_number");continue;}
    if((d.first=="each"||d.first=="every"||d.first=="negative_indef")&&f.number!=Number::Singular){reject("quantifier_number");continue;}
    if((d.first=="quantity_more"||d.first=="quantity_less"||d.first=="little_amount")&&f.number==Number::Singular&&!mass.count(concept(n.form->sense))){reject("quantity_requires_mass_or_plural");continue;}
-   if(d.first.empty()&&f.number==Number::Singular&&!predicate_nominal&&!bare_object&&!mass.count(concept(n.form->sense))&&!(language_domain_support&&language_like(n.form->sense))){reject("unsupported_bare_singular");continue;}
+   if(d.first.empty()&&f.number==Number::Singular&&!predicate_nominal&&!bare_object&&!mass.count(concept(n.form->sense))&&!(language_domain_support&&(named_language(n.form->sense)||concept(n.form->sense)=="russian"))){reject("unsupported_bare_singular");continue;}
    if(!mapping(l,n.form->sense)){reject("missing_directional_noun");continue;}
    NounPhrase np{n.form->sense,d.first,"",f};
    if(d.first=="cardinal"){
@@ -3460,7 +3460,7 @@ struct Engine::Impl {
         }
         if(candidates.empty())reject("missing_object_phrase");
         for(auto& np:candidates){
-         if(!allows_object(l,c.predicate,*m,np.np.noun)&&!((language_domain_support&&named_language(np.np.noun)&&p==Pos::VerbTransitive)||(language_domain_support&&language_like(np.np.noun)&&p==Pos::VerbTransitive&&(concept(c.predicate)=="speak_language"||concept(c.predicate)=="learn"||concept(c.predicate)=="study_obj"||concept(c.predicate)=="study")))){reject("object_argument_constraint");continue;}
+         if(!allows_object(l,c.predicate,*m,np.np.noun)&&!((language_domain_support&&named_language(np.np.noun)&&p==Pos::VerbTransitive)||(language_domain_support&&concept(np.np.noun)=="russian"&&p==Pos::VerbTransitive&&(concept(c.predicate)=="speak_language"||concept(c.predicate)=="learn"||concept(c.predicate)=="study_obj"||concept(c.predicate)=="study")))){reject("object_argument_constraint");continue;}
          if(concept(c.predicate).rfind("framet_",0)==0){
           // A shared English frame is not sufficient to infer personal-a
           // or a missing object, and neither pronoun nor noun-class gates
