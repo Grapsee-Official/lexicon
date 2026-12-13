@@ -3941,7 +3941,17 @@ struct Engine::Impl {
     words.insert(words.end(),agent.begin(),agent.end());
    }
   }else if(!c.modality.empty()){
-   auto& aux=one(tl,c.modality,Pos::Auxiliary,vf);
+   const Form* auxp=nullptr;
+    if(c.modality=="obligation"){
+     auto forms=realize(tl,c.modality,Pos::Auxiliary,vf);
+     for(auto* f:forms)if(f->surface.size()>4&&f->surface.compare(f->surface.size()-4,4," que")==0)auxp=f;
+     if(!auxp&&!forms.empty()){
+      bool same=true;for(auto* f:forms)if(f->surface!=forms.front()->surface)same=false;
+      if(same)auxp=forms.front();
+     }
+     if(!auxp)abstain("ambiguous_target_form");
+    }else auxp=&one(tl,c.modality,Pos::Auxiliary,vf);
+    auto& aux=*auxp;
    Features nonfinite;nonfinite.tense=auxiliary_complement(c.modality);
    auto& main=one(tl,vm.target,vm.target_pos,nonfinite);
    if(aux.features.tense!=vf.tense||main.features.tense!=nonfinite.tense)abstain("modality_generation_integrity");
