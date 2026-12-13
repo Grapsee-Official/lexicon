@@ -4147,7 +4147,8 @@ struct Engine::Impl {
    const auto& purpose=*c.purpose_clause;
    if(!purpose.clause.controlled_infinitive||!purpose.clause.shared_subject||purpose.clause.purpose_clause)
     abstain("purpose_clause_integrity");
-   words.push_back(one(tl,"purpose",Pos::Preposition,{}).surface);
+   if(tl==Language::Spanish&&concept(c.predicate)=="go_path")words.push_back("a");
+   else words.push_back(one(tl,"purpose",Pos::Preposition,{}).surface);
    auto adjunct=generate_research(sl,tl,purpose.clause,purpose.predicate_pos);
    words.insert(words.end(),adjunct.begin(),adjunct.end());
   }
@@ -4597,12 +4598,12 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
     std::map<std::string,std::pair<Clause,Pos>> purpose_parses;
     for(std::size_t i=begin+1;i+1<end;++i){
      for(auto marker:impl_->analyze(sl,ts,i,end,Pos::Preposition,budget)){
-      if(marker.form->sense!="purpose"||marker.end>=end)continue;
+      if(marker.end>=end||!(marker.form->sense=="purpose"||(sl==Language::Spanish&&marker.form->sense=="to"&&ts[i].key=="a")))continue;
       auto matrices=impl_->parse_research(sl,ts,begin,i,budget,false,&r.rejected_branches);
       for(const auto& entry:matrices){
        auto matrix=entry.second;auto& head=matrix.first;
        static const std::set<std::string> agentive={"work","study","travel","walk","run","leave","return","go","arrive","study_obj","sell","save_money","use"};
-       if(!agentive.count(concept(head.predicate))||
+       if(!(agentive.count(concept(head.predicate))||(concept(head.predicate)=="go_path"&&head.path_role=="destination"))||
           (matrix.second!=Pos::VerbIntransitive&&matrix.second!=Pos::VerbTransitive)||
           head.subject=="implicit3"||head.passive||head.experiencer_construction||
           !head.modality.empty()||!head.temporal.empty()||head.recipient||head.temporal_interval||
