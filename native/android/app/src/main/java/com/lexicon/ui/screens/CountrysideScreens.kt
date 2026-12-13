@@ -1045,7 +1045,6 @@ fun StudyListsScreen(viewModel: LexiconViewModel) {
                                                 text = { Text("Edit or delete list") },
                                                 onClick = {
                                                     expandedListMenu = null
-                                                    viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, sl.id))
                                                     viewModel.openChild(ChildPage(ChildKind.EDIT_STUDY_LIST, sl.id))
                                                 },
                                             )

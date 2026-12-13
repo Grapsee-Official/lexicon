@@ -781,7 +781,6 @@ struct StudyListsScreen: View {
                                     Button("Manage progress") { vm.openChild(ChildPage(kind: .studyList, key: sl.id)) }
                                     if sl.id.hasPrefix("sl_custom_") {
                                         Button("Edit or delete list") {
-                                            vm.openChild(ChildPage(kind: .studyList, key: sl.id))
                                             vm.openChild(ChildPage(kind: .editStudyList, key: sl.id))
                                         }
                                     }
