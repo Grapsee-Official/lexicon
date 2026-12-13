@@ -254,6 +254,12 @@ bool plain_named_language(const NounPhrase& np){
   np.source_features.gender==Gender::Masculine&&!np.possessor&&!np.coordinate&&np.adjective.empty()&&
   np.pronoun_possessor.empty()&&np.prenominal_modifier.empty()&&np.lexical_prenominal.empty()&&np.quantity_bound.empty();
 }
+bool language_like(const std::string& id){return named_language(id)||concept(id)=="spanish"||concept(id)=="german"||concept(id)=="japanese";}
+bool plain_language_object(const NounPhrase& np){
+ return language_like(np.noun)&&(np.determiner.empty()||np.determiner=="def")&&np.source_features.number==Number::Singular&&
+  np.source_features.gender==Gender::Masculine&&!np.possessor&&np.adjective.empty()&&
+  np.pronoun_possessor.empty()&&np.prenominal_modifier.empty()&&np.lexical_prenominal.empty()&&np.quantity_bound.empty();
+}
 bool deictic_pronoun(const std::string& id){return id=="deictic_proximal"||id=="deictic_medial"||id=="deictic_distal";}
 bool demonstrative_determiner(const std::string& id){return id=="proximal"||id=="medial"||id=="distal";}
 std::string demonstrative_fusion(const std::string& prep){
@@ -1489,12 +1495,12 @@ struct Engine::Impl {
   std::vector<NPMatch> out;
   if(!nominal_coordination_support)return out;
   static const std::set<std::string> determiners={"def","indef","poss_i","poss_we","proximal","medial","distal"};
-  auto det_ok=[&](const std::string& d){return determiners.count(d)||d.rfind("number_",0)==0;};
+  auto det_ok=[&](const NounPhrase& np){return determiners.count(np.determiner)||np.determiner.rfind("number_",0)==0||(np.determiner.empty()&&language_like(np.noun));};
   for(auto a:nominal(l,ts,i,end,budget,false,diagnostics,false)){
-   if(!det_ok(a.np.determiner))continue;
+   if(!det_ok(a.np))continue;
    for(auto c:analyze(l,ts,a.end,end,Pos::Conjunction,budget))if(c.form->sense=="and")
     for(auto b:nominal(l,ts,c.end,end,budget,false,diagnostics,false)){
-     if(!det_ok(b.np.determiner))continue;
+     if(!det_ok(b.np))continue;
      auto n=a.np;n.coordinate=std::make_shared<const NounPhrase>(b.np);out.push_back({std::move(n),b.end});
     }
   }
@@ -2056,7 +2062,7 @@ struct Engine::Impl {
      auto frame=mapping(l,x.predicate);
      static const std::set<std::string> roles={"speak_language","learn","study_obj","study"};
      if(!language_domain_support||pos!=Pos::VerbTransitive||!roles.count(concept(x.predicate))||!frame||
-        !plain_named_language(x.object)||!(allows_object(l,x.predicate,*frame,x.object.noun)||named_language(x.object.noun))||x.personal_object||
+        !(plain_named_language(x.object)||(x.object.coordinate&&plain_language_object(x.object)&&plain_language_object(*x.object.coordinate)))||!(allows_object(l,x.predicate,*frame,x.object.noun)||language_like(x.object.noun))||x.personal_object||
         x.passive||x.existential||x.experiencer_construction||(!x.clitic.empty()&&x.clitic!="refl_3")||x.object_relative_clause){
       reject("named_language_object_unresolved");return;
      }
@@ -3461,7 +3467,7 @@ struct Engine::Impl {
           // are allowed to override a conflicting parse.
           if(marked||human_object(l,np.np.noun)||np.np.determiner.empty()){reject("automatic_transitive_object_unresolved");continue;}
          }
-         if(np.np.coordinate&&(!allows_object(l,c.predicate,*m,np.np.coordinate->noun)||(human_object(l,np.np.noun)||human_object(l,np.np.coordinate->noun))&&concept(c.predicate)!="have"||p!=Pos::VerbTransitive||marked)){reject("coordinated_object_argument_constraint");continue;}
+         if(np.np.coordinate&&((!allows_object(l,c.predicate,*m,np.np.coordinate->noun)&&!(language_like(np.np.noun)&&language_like(np.np.coordinate->noun)&&plain_language_object(np.np)&&plain_language_object(*np.np.coordinate)&&(concept(c.predicate)=="speak_language"||concept(c.predicate)=="learn"||concept(c.predicate)=="study_obj"||concept(c.predicate)=="study")))||(human_object(l,np.np.noun)||human_object(l,np.np.coordinate->noun))&&concept(c.predicate)!="have"||p!=Pos::VerbTransitive||marked)){reject("coordinated_object_argument_constraint");continue;}
          bool human=p==Pos::VerbTransitive&&personal_a(l,c.predicate,np.np.noun);
          if(l==Language::Spanish&&human!=marked){reject("personal_a_constraint");continue;}
          if(marked&&std::get<0>(obj)=="to"&&np.np.determiner=="def"&&np.np.source_features.gender==Gender::Masculine&&np.np.source_features.number==Number::Singular){reject("personal_a_contraction");continue;}
