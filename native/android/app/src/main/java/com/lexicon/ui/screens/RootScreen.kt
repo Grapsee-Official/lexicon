@@ -1158,7 +1158,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                         Button(enabled = !state.catalogLoading,onClick = { vm.recheckBundledCatalog(context) },modifier = Modifier.fillMaxWidth()) { Text("Recheck catalogue resources") }
                         Text("Acquisition and updates",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
                         ChildParagraph("Install a trusted staged catalogue folder from your device. No remote download source is configured.",ink)
-                        Button(enabled = !state.catalogLoading,onClick = { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 3)) },modifier = Modifier.fillMaxWidth()) { Text("Manage local catalogue") }
+                        Button(enabled = !state.catalogLoading,onClick = { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 3)) },modifier = Modifier.fillMaxWidth()) { Text("Install a catalogue") }
                         OutlinedTextField(languageQuery,{ languageQuery = it.take(100) },label = { Text("Find a language volume") },singleLine = true,modifier = Modifier.fillMaxWidth())
                         StudioLanguagePicker("Show",offlineAvailabilityFilter,listOf("All languages","Catalog installed","Starter only","Not available").map { StudioLanguage(it,it) },"",ink,accent) { offlineAvailabilityFilter = it }
                     }

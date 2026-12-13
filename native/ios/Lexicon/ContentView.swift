@@ -1198,7 +1198,7 @@ private struct ChildReadingScreen: View {
         Button("Recheck catalogue resources") { vm.recheckBundledCatalog() }.buttonStyle(.borderedProminent).disabled(vm.catalogLoading)
         Text("Acquisition and updates").font(.lexiconDisplay(23))
         paragraph("Install a trusted staged catalogue folder from your device. No remote download source is configured.")
-        Button("Manage local catalogue") { vm.openChild(ChildPage(kind:.languages,index:3)) }.buttonStyle(.bordered).disabled(vm.catalogLoading)
+        Button("Install a catalogue") { vm.openChild(ChildPage(kind:.languages,index:3)) }.buttonStyle(.bordered).disabled(vm.catalogLoading)
         TextField("Find a language volume",text:$filters.languageQuery).textFieldStyle(.roundedBorder)
         Picker("Show",selection:$filters.offlineAvailabilityFilter) { ForEach(["All languages","Catalog installed","Starter only","Not available"],id:\.self) { Text($0).tag($0) } }.pickerStyle(.menu)
         let query = filters.languageQuery.trimmingCharacters(in:.whitespacesAndNewlines)
