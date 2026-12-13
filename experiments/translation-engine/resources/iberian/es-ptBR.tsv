@@ -375,7 +375,7 @@ es_landscape	pt_landscape	paisaje	paisagem	noun	noun	-	authored common noun; sha
 es_hunger	pt_hunger	hambre	fome	noun	noun	-	authored common noun; shared synset for hunger
 es_dead	pt_dead	muerto	morto	noun	noun	-	authored common noun; shared synset for dead person
 es_pretty	pt_pretty	lindo	lindo	adj	adj	-	authored adjective; shared synset for pretty/beautiful
-es_excellent	pt_excellent	excelente	ótimo	adj	adj	-	authored adjective; shared synset for excellent (ES superlative surface buenísimo in paradigm)
+es_excellent	pt_excellent	bueno	bom	adj	adj	-	authored adjective; shared synset for good (ES superlative surface buenísimo, PT surface ótimo in paradigm)
 es_political	pt_political	político	político	adj	adj	-	authored adjective; shared synset for political
 es_favorite	pt_favorite	preferido	preferido	adj	adj	-	authored adjective; shared synset for favorite/preferred
 es_bigger	pt_bigger	grande	grande	adj	adj	-	authored comparative adjective; shared synset for large (PT comparative surface maior in paradigm)

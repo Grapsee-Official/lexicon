@@ -373,7 +373,7 @@ pt_landscape	es_landscape	paisagem	paisaje	noun	noun	-	reverse authored common n
 pt_hunger	es_hunger	fome	hambre	noun	noun	-	reverse authored common noun; shared synset for hunger
 pt_dead	es_dead	morto	muerto	noun	noun	-	reverse authored common noun; shared synset for dead person
 pt_pretty	es_pretty	lindo	lindo	adj	adj	-	reverse authored adjective; shared synset for pretty/beautiful
-pt_excellent	es_excellent	ótimo	excelente	adj	adj	-	reverse authored adjective; shared synset for excellent (ES superlative surface buenísimo in paradigm)
+pt_excellent	es_excellent	bom	bueno	adj	adj	-	reverse authored adjective; shared synset for good (ES superlative surface buenísimo, PT surface ótimo in paradigm)
 pt_orphan	es_orphan	órfão	huérfano	noun	noun	-	reverse authored common noun; shared synset for orphan
 pt_war	es_war	guerra	guerra	noun	noun	-	reverse authored common noun; shared synset for war
 pt_political	es_political	político	político	adj	adj	-	reverse authored adjective; shared synset for political
