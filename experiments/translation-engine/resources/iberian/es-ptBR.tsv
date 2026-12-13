@@ -404,6 +404,7 @@ es_pen	pt_pen	bolígrafo	caneta	noun	noun	-	authored common noun; shared synset 
 es_wear	pt_wear	llevar	vestir	vt	vt	coat	wear a garment
 es_pass	pt_pass	pasar	passar	vi	vi	-	authored intransitive pass/elapse sense
 es_german	pt_german	alemán	alemão	noun	noun	-	authored language noun; shared synset for the German language
+es_russian	pt_russian	ruso	russo	noun	noun	-	authored language noun; shared synset for the Russian language
 es_japanese	pt_japanese	japonés	japonês	noun	noun	-	authored language noun; shared synset for the Japanese language
 es_language_name_de	pt_language_name_de	alemán	alemão	noun	noun	-	CLDR-named language domain sense for German
 es_language_name_ja	pt_language_name_ja	japonés	japonês	noun	noun	-	CLDR-named language domain sense for Japanese

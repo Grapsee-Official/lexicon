@@ -1043,6 +1043,8 @@ cases=[
 ("pt-BR","es","Elas falam inglês e espanhol.","Ellas hablan inglés y español."),
 ("es","pt-BR","No muy mal.","Não muito mal."),
 ("pt-BR","es","Não muito mal.","No muy mal."),
+("es","pt-BR","¡Hablemos ruso!","Falemos russo!"),
+("pt-BR","es","Falemos russo!","¡Hablemos ruso!"),
 ("pt-BR","es","Hoje pela tarde nós iremos à igreja.","Hoy a tarde nosotros iremos a la iglesia."),
 ("pt-BR","es","A pausa para o almoço é de uma hora.","La pausa para el almuerzo es de una hora."),
 ("es","pt-BR","La puerta de la casa está cerrada, pero las ventanas están abiertas.","A porta da casa está fechada, mas as janelas estão abertas."),

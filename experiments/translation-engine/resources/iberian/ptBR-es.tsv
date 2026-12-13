@@ -404,6 +404,7 @@ pt_pen	es_pen	caneta	bolígrafo	noun	noun	-	reverse authored common noun; shared
 pt_wear	es_wear	vestir	llevar	vt	vt	coat	reverse wear a garment
 pt_pass	es_pass	passar	pasar	vi	vi	-	reverse authored intransitive pass/elapse sense
 pt_german	es_german	alemão	alemán	noun	noun	-	reverse authored language noun; shared synset for the German language
+pt_russian	es_russian	russo	ruso	noun	noun	-	reverse authored language noun; shared synset for the Russian language
 pt_japanese	es_japanese	japonês	japonés	noun	noun	-	reverse authored language noun; shared synset for the Japanese language
 pt_language_name_de	es_language_name_de	alemão	alemán	noun	noun	-	reverse CLDR-named language domain sense for German
 pt_language_name_ja	es_language_name_ja	japonês	japonés	noun	noun	-	reverse CLDR-named language domain sense for Japanese
