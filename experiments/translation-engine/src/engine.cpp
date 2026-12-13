@@ -3859,7 +3859,7 @@ struct Engine::Impl {
     auto modifier=generate_research(sl,tl,rel.clause,rel.predicate_pos);
     words.insert(words.end(),modifier.begin(),modifier.end());
    }
-  }else if(c.object_relative_clause)abstain("missing_relative_antecedent");
+  }else if(c.object_relative_clause&&c.free_relative_head.empty())abstain("missing_relative_antecedent");
   if(c.activity_complement&&!c.experiencer_construction){
    if(!activity_complement_support||c.has_object||
       !c.activity_complement->clause.controlled_infinitive||!c.activity_complement->clause.shared_subject)
