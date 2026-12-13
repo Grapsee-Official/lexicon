@@ -158,6 +158,10 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Companion-actions run `49152514290` (commit `246d2e15`):
+  **completed success** (all jobs; long iOS capture retries, gate
+  unchanged). Companion actions now “Selected Text Companion”
+  (destination title, 17 sites).
 - Passage-explanation-buttons run `49150206610` (commit `06ca881c`):
   **completed success** (all jobs). Passage actions now “Passage
   Explanation” (destination title, 6 sites).
