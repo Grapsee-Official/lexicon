@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Header-bell-label run `49126957674` (commit `5dbe07e7`):
+  **completed success** (all jobs). Bell accessibility label now
+  “Word of the Day” (its actual destination).
 - Study-list-double-push run `49123873866` (commit `cc374428`):
   **completed success** (all jobs). “Edit or delete list” now opens
   the editor directly (detail page no longer buried under it).
