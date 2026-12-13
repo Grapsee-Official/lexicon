@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Draft-actions run `49158147031` (commit `1a950b79`):
+  **completed success** (all jobs). Draft buttons now “Draft
+  Editor”; reply button now “Email & Professional Replies”.
 - Companion-actions run `49152514290` (commit `246d2e15`):
   **completed success** (all jobs; long iOS capture retries, gate
   unchanged). Companion actions now “Selected Text Companion”
