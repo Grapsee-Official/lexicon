@@ -63,6 +63,15 @@ struct WordOfTheDayCard: View {
                             .onChange(of: measure.size.width) { measuredWidth = $0 }
                     }
                 }
+                .contentShape(RoundedRectangle(cornerRadius: isDark ? 12 : 16))
+                .onTapGesture {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    vm.navigate(to: .wordOfTheDay, word: word)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text("Word of the Day. \(word.word). \(word.phonetic). \(word.partOfSpeech.displayValue). \(word.definitions.first ?? "")"))
+                .accessibilityHint(Text("Opens the dictionary entry"))
+                .accessibilityAddTraits(.isButton)
           } else {
             GeometryReader { geo in
                 let totalW = geo.size.width
