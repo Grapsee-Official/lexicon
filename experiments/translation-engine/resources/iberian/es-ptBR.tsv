@@ -139,7 +139,7 @@ es_remember	pt_remember	recordar	recordar	vt	vt	name,address,word,story,question
 es_visit	pt_visit	visitar	visitar	vt	vt	city,country,school,hospital,park,university,restaurant,hotel,library,garden,friend,person,mother,father	visit place or person
 es_choose	pt_choose	elegir	escolher	vt	vt	book,car,house,shirt,phone,flower,chair,table,plan,word,language,food	select item
 es_cut	pt_cut	cortar	cortar	vt	vt	bread,meat,fruit,apple,cheese,paper,hair	cut material
-es_break	pt_break	romper	quebrar	vt	vt	door,window,chair,table,box,glass,plate,bottle,key	break object
+es_break	pt_break	romper	quebrar	vt	vt	door,window,chair,table,box,glass,crystal,plate,bottle,key	break object
 es_touch	pt_touch	tocar	tocar	vt	vt	door,window,table,hand,flower,tree	physical contact
 es_search	pt_search	buscar	procurar	vt	vt	book,key,phone,document,bag,letter,shoe,house,car,person,friend,work_noun,pen	seek concrete item/person
 es_start_obj	pt_start_obj	empezar	começar	vt	vt	work_noun,lesson,story,book	begin task

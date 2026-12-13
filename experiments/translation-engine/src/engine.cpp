@@ -1181,6 +1181,11 @@ struct Engine::Impl {
     if(fused){
      if(l==Language::Spanish&&k!="de_m")continue;
      owners=contracted_nominal(l,ts,pr.end,end,budget,k,0);
+     // Fused de can also govern a possessor-determined owner
+     // (do meu relógio): keep possessor nominals beside the
+     // contracted definite ones.
+     for(auto n:nominal(l,ts,pr.end,end,budget,false,diagnostics,false))
+      if(n.np.determiner.rfind("poss_",0)==0)owners.push_back(n);
     }else{
      owners=nominal(l,ts,pr.end,end,budget,false,diagnostics,false);
      owners.erase(std::remove_if(owners.begin(),owners.end(),[&](const auto& n){
