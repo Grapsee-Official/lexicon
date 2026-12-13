@@ -1022,6 +1022,8 @@ cases=[
 ("es","pt-BR","Esos dos niños tenían la misma edad.","Esses dois meninos tinham a mesma idade."),
 ("pt-BR","es","Essas duas crianças tinham a mesma idade.","Esos dos niños tenían la misma edad."),
 ("es","pt-BR","Esta es mi revista científica preferida.","Esta é minha revista científica preferida."),
+("pt-BR","es","Ele já está aqui.","Él ya está aquí."),
+("es","pt-BR","Él ya está acá.",None),
 ("pt-BR","es","Esta é a minha revista científica preferida.","Esta es mi revista científica preferida."),
 ("es","pt-BR","¿Tiene esto en una talla más grande?","Tem isto em um tamanho maior?"),
 ("pt-BR","es","Tem em tamanho maior?","¿Tiene en talla más grande?"),

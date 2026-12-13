@@ -60,6 +60,7 @@ struct Clause {
     std::optional<NounPhrase> predicate_pp;
     std::string predicate_pp_favor;
     bool please=false, please_fronted=false;
+    std::string trailing_place;
     bool controlled_infinitive=false;
     bool passive=false;
     bool imperative=false;
