@@ -3169,6 +3169,19 @@ struct Engine::Impl {
            Clause bx=c;bx.has_nominal_complement=true;bx.nominal_complement=bp.np;add(bx,p,bp.end);
            }
           }
+         // Participle adjectives under estar (está cerrada / dormido):
+         // passive participles of licensed verbs and plain
+         // participles agree with the subject in gender and number.
+         if(concept(c.predicate)=="be_state"&&c.modality.empty())
+          for(auto pp:{Pos::VerbTransitive,Pos::VerbIntransitive})
+           for(auto a:analyze(l,ts,v.end,end,pp,budget)){
+            if(a.form->features.tense!=Tense::PassiveParticiple&&a.form->features.tense!=Tense::Participle)continue;
+            if(!agrees(a.form->features.gender,sf.gender)||!agrees(a.form->features.number,sf.number)){reject("copular_agreement");continue;}
+            auto pm=mapping(l,a.form->sense);if(!pm||pm->source_pos!=pp)continue;
+            Clause x=c;x.complement_adjective=a.form->sense;
+            x.complement_features=a.form->features;
+            add(x,p,a.end);
+           }
          std::vector<std::pair<std::string,std::size_t>> degree_starts{{"",v.end}};
         for(auto d:analyze(l,ts,v.end,end,Pos::Adverb,budget))if(degree(d.form->sense))degree_starts.emplace_back(d.form->sense,d.end);
         for(auto& d:degree_starts)for(auto a:analyze(l,ts,d.second,end,Pos::Adjective,budget)){
@@ -3963,11 +3976,18 @@ struct Engine::Impl {
     abstain("ambiguous_target_form");
     return nullptr;
    };
-   auto& m=require_mapping(sl,c.complement_adjective,Pos::Adjective);Features af=c.complement_features;
+   auto* pm=mapping(sl,c.complement_adjective);
+   if(!pm)abstain("missing_directional_mapping");
+   Features af=c.complement_features;
    if(sf.gender!=Gender::None)af.gender=sf.gender;
    af.number=sf.number;
    if(!c.adjective_degree.empty())words.push_back(degree_form(c.adjective_degree,c.complement_adjective)->surface);
-   words.push_back(one(tl,m.target,m.target_pos,af).surface);
+   if(pm->source_pos==Pos::Adjective){
+    words.push_back(one(tl,pm->target,pm->target_pos,af).surface);
+   }else{
+    Features pf;pf.gender=af.gender;pf.number=af.number;pf.tense=af.tense;
+    words.push_back(one(tl,pm->target,pm->target_pos,pf).surface);
+   }
    for(const auto& adj:c.additional_adjectives){
     if(c.adjective_coordination!="and"&&c.adjective_coordination!="or")abstain("adjective_coordination_generation_integrity");
     auto& transfer=require_mapping(sl,adj.sense,Pos::Adjective);auto f=adj.features;
