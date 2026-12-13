@@ -1134,7 +1134,7 @@ struct DocumentTranslationForm: View {
                     Button("Open Bilingual Document Reader") {
                         vm.openChild(ChildPage(kind: .translationStudio, key: doc.id, index: 7))
                     }.buttonStyle(.borderedProminent)
-                    Button("Keep original in reading library") {
+                    Button("Import Book & Document") {
                         vm.openChild(ChildPage(kind: .readingLibrary, key: doc.id, index: 1, shareKind: "manuscript"))
                     }.buttonStyle(.bordered)
                     ManuscriptKeepControls(id: doc.id)
@@ -1300,7 +1300,7 @@ struct BilingualDocumentReader: View {
             lookupPanel(doc)
             Button("Explore this original passage") { vm.openChild(ChildPage(kind: .readingLibrary, key: doc.sections[index], index: 4, sourceCode: doc.source)) }.buttonStyle(.bordered)
             ShareLink(item: exportLeaf(doc, index: index)) { Label("Share this leaf", systemImage: "square.and.arrow.up") }.buttonStyle(.bordered)
-            Button("Keep original in reading library") { vm.openChild(ChildPage(kind: .readingLibrary, key: doc.id, index: 1, shareKind: "manuscript")) }.buttonStyle(.bordered)
+            Button("Import Book & Document") { vm.openChild(ChildPage(kind: .readingLibrary, key: doc.id, index: 1, shareKind: "manuscript")) }.buttonStyle(.bordered)
             Button("Back to acquisition shelf") { vm.navigateBack() }.buttonStyle(.bordered)
         }.foregroundStyle(p.foreground).tint(p.primary)
             .onAppear { jump = String(index + 1) }

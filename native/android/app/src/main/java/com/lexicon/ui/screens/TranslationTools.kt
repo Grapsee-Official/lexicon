@@ -1067,7 +1067,7 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open Bilingual Document Reader") }
                 OutlinedButton(onClick = {
                     vm.openChild(ChildPage(ChildKind.READING_LIBRARY, key = document.id, index = 1, shareKind = "manuscript"))
-                }, modifier = Modifier.fillMaxWidth()) { Text("Keep original in reading library") }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Import Book & Document") }
                 ManuscriptKeepControls(vm, document.id, ink)
                 TextButton(onClick = { confirmRemoval = true }) { Text("Remove this manuscript") }
             }
@@ -1232,7 +1232,7 @@ internal fun BilingualDocumentReader(vm: LexiconViewModel, route: ChildPage, ink
             }
             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body) }, "Export reading leaf"))
         }, modifier = Modifier.fillMaxWidth()) { Text("Share this leaf") }
-        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, key = doc.id, index = 1, shareKind = "manuscript")) }, modifier = Modifier.fillMaxWidth()) { Text("Keep original in reading library") }
+        OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.READING_LIBRARY, key = doc.id, index = 1, shareKind = "manuscript")) }, modifier = Modifier.fillMaxWidth()) { Text("Import Book & Document") }
         OutlinedButton(onClick = { vm.navigateBack() }, modifier = Modifier.fillMaxWidth()) { Text("Back to acquisition shelf") }
     }
 }
