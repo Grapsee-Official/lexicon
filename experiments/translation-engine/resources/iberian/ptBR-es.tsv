@@ -371,6 +371,7 @@ pt_age	es_age	idade	edad	noun	noun	-	reverse authored common noun; shared synset
 pt_crystal	es_crystal	vidro	cristal	noun	noun	-	reverse authored common noun; shared synset for glass material
 pt_novelty	es_novelty	novidade	novedad	noun	noun	-	reverse authored common noun; shared synset for novelty
 pt_landscape	es_landscape	paisagem	paisaje	noun	noun	-	reverse authored common noun; shared synset for landscape
+pt_pause	es_pause	pausa	pausa	noun	noun	-	reverse authored common noun; shared synset for pause/break
 pt_hunger	es_hunger	fome	hambre	noun	noun	-	reverse authored common noun; shared synset for hunger
 pt_dead	es_dead	morto	muerto	noun	noun	-	reverse authored common noun; shared synset for dead person
 pt_pretty	es_pretty	lindo	lindo	adj	adj	-	reverse authored adjective; shared synset for pretty/beautiful

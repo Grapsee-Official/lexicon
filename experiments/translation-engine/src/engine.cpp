@@ -190,7 +190,7 @@ bool infinitival_control(const std::string& auxiliary){
 bool infinitival_clitic_host(const std::string& auxiliary){
  return infinitival_control(auxiliary)||auxiliary=="cessative"||auxiliary=="recent";
 }
-std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_person?",\"proper_person\":true":"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+(n.genitive_relation.empty()?"":",\"genitive_relation\":"+quote(n.genitive_relation))+(n.prenominal_modifier.empty()?"":",\"prenominal_modifier\":"+quote(n.prenominal_modifier))+(n.quantity_bound.empty()?"":",\"quantity_bound\":"+quote(n.quantity_bound))+(n.lexical_prenominal.empty()?"":",\"lexical_prenominal\":"+quote(n.lexical_prenominal))+(n.para_temporal.empty()?"":",\"para_temporal\":"+quote(n.para_temporal))+(n.stacked_dem.empty()?"":",\"stacked_dem\":"+quote(n.stacked_dem))+(n.adjective2.empty()?"":",\"adjective2\":"+quote(n.adjective2))+"}";}
+std::string np_json(const NounPhrase& n){return "{\"noun\":"+quote(n.noun)+",\"determiner\":"+quote(n.determiner)+",\"adjective\":"+quote(n.adjective)+",\"features\":"+feature_json(n.source_features)+(n.possessor?",\"possessor\":"+np_json(*n.possessor):"")+(n.coordinate?",\"coordinate\":"+np_json(*n.coordinate):"")+(n.proper_person?",\"proper_person\":true":"")+(n.proper_place?",\"proper_place\":true":"")+(n.cardinal.empty()?"":",\"cardinal\":"+quote(n.cardinal))+(n.pronoun_possessor.empty()?"":",\"pronoun_possessor\":"+quote(n.pronoun_possessor))+(n.genitive_relation.empty()?"":",\"genitive_relation\":"+quote(n.genitive_relation))+(n.prenominal_modifier.empty()?"":",\"prenominal_modifier\":"+quote(n.prenominal_modifier))+(n.quantity_bound.empty()?"":",\"quantity_bound\":"+quote(n.quantity_bound))+(n.lexical_prenominal.empty()?"":",\"lexical_prenominal\":"+quote(n.lexical_prenominal))+(n.para_temporal.empty()?"":",\"para_temporal\":"+quote(n.para_temporal))+(n.stacked_dem.empty()?"":",\"stacked_dem\":"+quote(n.stacked_dem))+(n.adjective2.empty()?"":",\"adjective2\":"+quote(n.adjective2))+(n.para_infinitive.empty()?"":",\"para_infinitive\":"+quote(n.para_infinitive))+(n.para_nominal?",\"para_nominal\":"+np_json(*n.para_nominal):"")+"}";}
 std::string extended_json(const Clause& c,Pos p){
  auto j=clause_json(c);j.pop_back();
  if(c.imperative)j+=",\"imperative\":true";
@@ -1458,11 +1458,23 @@ struct Engine::Impl {
    for(const auto& head:base){
     if(!head.np.para_temporal.empty()||head.np.possessor||head.np.coordinate)continue;
     for(auto pr:analyze(l,ts,head.end,end,Pos::Preposition,budget))
-     if(pr.form->sense=="purpose")
+     if(pr.form->sense=="purpose"){
       for(auto adv:analyze(l,ts,pr.end,end,Pos::Adverb,budget))
        if(adv.form->sense=="tomorrow"){
         auto np=head.np;np.para_temporal="tomorrow";out.push_back({std::move(np),adv.end});
        }
+      // Para-nominal and para-infinitive modifiers (pausa para o
+      // almoço / pausa para comer) inside the nominal span.
+      for(auto inner:nominal(l,ts,pr.end,end,budget,false,diagnostics,false))
+       if(!inner.np.para_temporal.empty()||!inner.np.para_infinitive.empty()||inner.np.para_nominal)continue;
+       else{
+        auto np=head.np;np.para_nominal=std::make_shared<const NounPhrase>(inner.np);out.push_back({std::move(np),inner.end});
+       }
+      for(auto v:analyze(l,ts,pr.end,end,Pos::VerbIntransitive,budget))
+       if(v.form->features.tense==Tense::Infinitive&&mapping(l,v.form->sense)){
+        auto np=head.np;np.para_infinitive=v.form->sense;out.push_back({std::move(np),v.end});
+       }
+     }
    }
   }
   if(genitive)extend_nominal_de(l,ts,end,budget,out,diagnostics,2);
@@ -3069,7 +3081,7 @@ struct Engine::Impl {
           if(pr.form->sense=="de"||pr.form->sense=="de_f"||pr.form->sense=="de_m"||pr.form->sense=="de_mp"||pr.form->sense=="de_fp"){
            std::vector<NPMatch> cand=pr.form->sense=="de"?nominal(l,ts,pr.end,end,budget,false,diagnostics,false):contracted_nominal(l,ts,pr.end,end,budget,pr.form->sense);
            for(auto& np:cand)
-            if(np.end==end&&np.np.determiner=="quantity_more"&&!np.np.coordinate){
+            if(np.end==end&&(np.np.determiner=="quantity_more"||(np.np.determiner=="indef"&&(concept(np.np.noun)=="hour"||concept(np.np.noun)=="minute"||concept(np.np.noun)=="day"||concept(np.np.noun)=="week"||concept(np.np.noun)=="month"||concept(np.np.noun)=="year")))&&!np.np.coordinate){
              Clause x=c;x.predicate_pp=np.np;add(x,p,np.end);
             }
           }
@@ -3598,6 +3610,16 @@ struct Engine::Impl {
     if(np.para_temporal!="tomorrow")abstain("para_temporal_integrity");
     out.push_back(one(tl,"purpose",Pos::Preposition,{}).surface);
     out.push_back(one(tl,"tomorrow",Pos::Adverb,{}).surface);
+   }
+   if(np.para_nominal){
+    out.push_back(one(tl,"purpose",Pos::Preposition,{}).surface);
+    auto inner=realize_np(sl,tl,*np.para_nominal,false);out.insert(out.end(),inner.begin(),inner.end());
+   }
+   if(!np.para_infinitive.empty()){
+    auto* pm=mapping(sl,np.para_infinitive);if(!pm)abstain("missing_directional_mapping");
+    out.push_back(one(tl,"purpose",Pos::Preposition,{}).surface);
+    Features vf;vf.tense=Tense::Infinitive;
+    out.push_back(one(tl,pm->target,pm->target_pos,vf).surface);
    }
   if(np.possessor){
    if(np.genitive_relation=="lexical_de"){

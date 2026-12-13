@@ -1030,6 +1030,8 @@ cases=[
 ("pt-BR","es","Sempre estou com fome.","Yo siempre estoy con hambre."),
 ("es","pt-BR","¡Buenísimo!","Ótimo!"),
 ("pt-BR","es","Ótimo!","¡Buenísimo!"),
+("es","pt-BR","La pausa para comer es de una hora.","A pausa para comer é de uma hora."),
+("pt-BR","es","A pausa para o almoço é de uma hora.","La pausa para el almuerzo es de una hora."),
 ("es","pt-BR","A veces todo va mal.","Tudo às vezes vai mal."),
 ("pt-BR","es","Às vezes tudo dá errado.",None),
 ("es","pt-BR","Eso es lo que quiero saber.","Isso é o que eu quero saber."),
