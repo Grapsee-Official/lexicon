@@ -298,7 +298,7 @@ bool adjunct_frame(const std::string& id,const std::string& predicate,Pos p){
   static const std::set<std::string> events={"arrive","leave","return","travel","sleep","work","start","finish","start_obj","finish_obj","wake","read","write","buy","eat","drink","read_activity","write_activity","eat_activity","study","study_obj","speak","speak_topic","speak_language","hablar"};
   return events.count(verb)&&(p==Pos::VerbTransitive||p==Pos::VerbIntransitive||p==Pos::VerbPrepositional);
  }
- static const std::set<std::string> actions={"read","write","remember","read_activity","write_activity","eat","eat_activity","drink","walk","run","swim","sing","sing_obj","dance","work","study","study_obj","speak","speak_language","cook","cook_activity","prepare","wash","clean","paint","repair","build","translate","explain","repeat"};
+ static const std::set<std::string> actions={"read","write","remember","read_activity","write_activity","eat","eat_activity","drink","walk","run","swim","sing","sing_obj","dance","work","study","study_obj","speak","speak_language","cook","cook_activity","prepare","wash","clean","paint","repair","build","translate","explain","repeat","go","go_path"};
  return manner(id)&&actions.count(verb)&&(p==Pos::VerbTransitive||p==Pos::VerbIntransitive);
 }
 struct Transfer {std::string target;Pos source_pos,target_pos;std::set<std::string> objects;std::string source_prep,target_prep;};
@@ -2092,8 +2092,9 @@ struct Engine::Impl {
       static const std::set<std::string> human_subjects={"work","sleep","study","walk","run","swim","sing","dance","arrive","leave","read","write","buy","eat","drink","see","hear","find","visit","help","call","love","hate","want"};
       // Nonhuman indefinite subjects require separately attested
       // selectional frames; do not guess an agent from algo/nada/todo.
-      if(!person_pronoun(x.subject)||!human_subjects.count(concept(x.predicate))||
-         (pos!=Pos::VerbIntransitive&&pos!=Pos::VerbTransitive)){
+      if((!person_pronoun(x.subject)||!human_subjects.count(concept(x.predicate))||
+         (pos!=Pos::VerbIntransitive&&pos!=Pos::VerbTransitive))&&
+         !(x.subject=="indef_everything"&&pos==Pos::VerbIntransitive)){
        reject("indefinite_subject_selection_unresolved");return;
       }
      }

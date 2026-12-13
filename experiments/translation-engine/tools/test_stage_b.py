@@ -1030,6 +1030,8 @@ cases=[
 ("pt-BR","es","Sempre estou com fome.","Yo siempre estoy con hambre."),
 ("es","pt-BR","¡Buenísimo!","Ótimo!"),
 ("pt-BR","es","Ótimo!","¡Buenísimo!"),
+("es","pt-BR","A veces todo va mal.","Às vezes tudo vai mal."),
+("pt-BR","es","Às vezes tudo dá errado.",None),
 ("es","pt-BR","Eso es lo que quiero saber.","Isso é o que eu quero saber."),
 ("pt-BR","es","É isso que eu quero saber.","Es lo que yo quiero saber."),
 ("es","pt-BR","Somos lo que pensamos.","Nós somos o que nós pensamos."),
