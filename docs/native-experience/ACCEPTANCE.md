@@ -158,6 +158,9 @@ No C++ engine, ETL, schema, signing, or intent-semantics changes.
   Android cancelled externally during adaptive captures (compile + light
   + dark had passed). Re-dispatched as run `48794052786`.
 - Temporary-files run `48828961894` (commit `da1ed872`):
+- Passage-explanation-buttons run `49150206610` (commit `06ca881c`):
+  **completed success** (all jobs). Passage actions now “Passage
+  Explanation” (destination title, 6 sites).
 - Keep-original-buttons run `49147303698` (commit `9b6c3d5c`):
   **completed success** (all jobs). Buttons now “Import Book &
   Document” (destination title, index 1).
