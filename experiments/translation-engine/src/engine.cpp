@@ -1852,6 +1852,7 @@ struct Engine::Impl {
      (c.has_object&&c.object.determiner=="negative_indef")||
      (c.verb_features.tense!=Tense::Present&&c.verb_features.tense!=Tense::Past&&
       c.verb_features.tense!=Tense::Imperfect&&c.verb_features.tense!=Tense::Future&&c.verb_features.tense!=Tense::Conditional))return out;
+  if(diagnostics)(*diagnostics)["@trace/chart_entered"]++;
   std::map<std::size_t,std::vector<AdjunctMatch>> lattice;
   auto edges=[&](std::size_t i)->const std::vector<AdjunctMatch>&{
    auto found=lattice.find(i);if(found!=lattice.end())return found->second;
@@ -1902,7 +1903,7 @@ struct Engine::Impl {
   std::function<void(std::size_t)> walk=[&](std::size_t i){
    if(i==end){
     if(path.empty())return;
-   if(path.size()==1&&path[0].kind!="manner")return;
+   if(path.size()==1&&(path[0].kind!="manner"||(concept(c.predicate)!="go"&&concept(c.predicate)!="go_path")))return;
     // The legacy intransitive locative parser already recognizes a
     // final simple calendar adverb or duration/landmark after a PP.
     // Keep its representation byte-identical for these existing paths.
