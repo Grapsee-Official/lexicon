@@ -2020,7 +2020,7 @@ private struct ManuscriptStorage: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(manuscript.name).font(.lexiconDisplay(20))
                     Text("\(manuscript.sections.count) leaves · " + (!kept ? "Session only" : changed ? "Unsaved changes" : "Saved on this device")).font(.lexiconLong(15))
-                    Button("Open manuscript") { vm.openChild(ChildPage(kind: .translationStudio, key: manuscript.id, index: 3)) }.buttonStyle(.bordered)
+                    Button("Document Translation Import") { vm.openChild(ChildPage(kind: .translationStudio, key: manuscript.id, index: 3)) }.buttonStyle(.bordered)
                     Button("Export complete manuscript copy"){
                         do{document=ManuscriptCopyDocument(data:try ManuscriptShelf.exportCopy(manuscript));exporting=true}
                         catch{status="The manuscript exceeds the portable limits."}

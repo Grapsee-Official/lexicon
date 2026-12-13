@@ -1955,7 +1955,7 @@ private fun ManuscriptStorage(vm: LexiconViewModel, ink: Color) {
         Column(Modifier.fillMaxWidth().border(1.dp,ink.copy(alpha = .16f),RoundedCornerShape(12.dp)).padding(12.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(manuscript.name,color = ink,fontFamily = DisplayFontFamily,fontSize = 20.sp)
             ChildParagraph("${manuscript.sections.size} leaves · " + if (!kept) "Session only" else if (changed) "Unsaved changes" else "Saved on this device",ink)
-            OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,manuscript.id,3)) },modifier = Modifier.fillMaxWidth()) { Text("Open manuscript") }
+            OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,manuscript.id,3)) },modifier = Modifier.fillMaxWidth()) { Text("Document Translation Import") }
             OutlinedButton(enabled=!busy,onClick={
                 val bytes=runCatching{shelf.exportCopy(manuscript)}.getOrNull()
                 if(bytes==null)status="The manuscript exceeds the portable limits."
