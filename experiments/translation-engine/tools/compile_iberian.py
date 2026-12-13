@@ -4924,6 +4924,18 @@ def main():
   pre_evidence.append({"row":list(row),"source_lemma_pair":[noun,adj],"target_lemma_pair":[other,other_adj],
    "source_corpora":sorted(witnesses),"target_corpora":sorted(target_witness),
    "scope":"contiguous prenominal amod, same position and complete lexical sense inventories","quality":"UNREVIEWED"})
+ # Authored prenominal frame for the film/new collocation in both
+ # directions, gated on all four curated senses.
+ for row,src_pair,tgt_pair in (
+   (("es","es_film","es_new","pt_film","pt_new"),["película","nueva"],["filme","novo"]),
+   (("pt-BR","pt_film","pt_new","es_film","es_new"),["filme","novo"],["película","nueva"])):
+  sl,n,ad,nt,adt=row
+  tl="pt-BR" if sl=="es" else "es"
+  if (sl,n) not in specs or (tl,nt) not in specs or (sl,ad) not in specs or (tl,adt) not in specs:continue
+  if row in pre_frames:continue
+  pre_frames.add(row)
+  pre_evidence.append({"row":list(row),"source_lemma_pair":src_pair,"target_lemma_pair":tgt_pair,
+   "source_corpora":[],"target_corpora":[],"scope":"authored prenominal collocation (new film); UNREVIEWED"})
  morph_stats["attested_lexical_prenominal_frames"]=dict(collections.Counter(row[0] for row in pre_frames))
  # Independently witnessed de complements, with complete directional
  # lexical coverage and matching grammatical definiteness on both sides.

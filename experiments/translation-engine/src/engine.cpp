@@ -3448,7 +3448,9 @@ struct Engine::Impl {
          if(human&&l==Language::BrazilianPortuguese&&(np.np.determiner.empty()||np.np.determiner=="indef")){reject("human_specificity_unresolved");continue;}
          observe("licensed_direct_object");
           if(p==Pos::VerbPrepositional)observe("vp_object_licensed");
-         c.personal_object=human;c.has_object=true;c.object=np.np;c.postverbal_manner=std::get<1>(obj);add(c,p,np.end);
+         c.personal_object=human;c.has_object=true;c.object=np.np;c.postverbal_manner=std::get<1>(obj);
+          if(object_question&&p==Pos::VerbPrepositional&&concept(c.predicate)=="think_about")c.interrogative="what_object";
+          add(c,p,np.end);
          if(!marked&&p==Pos::VerbTransitive&&!c.implicit_subject&&!c.object.coordinate&&
             !human_object(l,c.object.noun)&&recipient_frames.count({l,c.predicate})){
           for(auto prep:analyze(l,ts,np.end,end,Pos::Preposition,budget)){
@@ -4504,7 +4506,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
       auto& c=it->second.first;
       // A locative/temporal gap cannot also be filled by an overt adjunct.
       // Why questions retain the complete proposition and ask for cause.
-      bool allowed=(object_question&&c.interrogative=="what_object"&&!c.has_object&&it->second.second==Pos::VerbTransitive)||interrogative=="why"||interrogative=="how"||interrogative=="when_at"||
+      bool allowed=(object_question&&c.interrogative=="what_object"&&(!c.has_object&&it->second.second==Pos::VerbTransitive||c.has_object&&it->second.second==Pos::VerbPrepositional))||interrogative=="why"||interrogative=="how"||interrogative=="when_at"||
         (interrogative=="when"&&(c.temporal.empty()||manner(c.temporal)||deictic_place(c.temporal)))||
         (interrogative=="where"&&!c.has_location&&c.path_role.empty()&&!deictic_place(c.temporal)&&
          ((it->second.second==Pos::VerbCopular&&c.interrogative=="where"&&(concept(c.predicate)=="be_state"||concept(c.predicate)=="be_identity")&&!c.has_nominal_complement&&c.complement_adjective.empty())||
