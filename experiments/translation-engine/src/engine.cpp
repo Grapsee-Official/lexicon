@@ -2231,6 +2231,20 @@ struct Engine::Impl {
      if(c.imperative&&stop+2<end+1&&stop+3==end&&ts[stop].surface==","&&ts[stop+1].key=="por"&&ts[stop+2].key=="favor"){
       auto polite=c;polite.please=true;store(std::move(polite));
      }
+     // Beneficiary para phrase after a predicate nominal
+     // (una novedad para ellos): para plus a pronoun or nominal.
+     if(c.has_nominal_complement&&c.predicate_pp_favor.empty()&&c.predicate_pp_prep.empty())
+      for(auto pr:analyze(l,ts,stop,end,Pos::Preposition,budget))
+       if(pr.form->sense=="purpose"){
+        for(auto np:nominal(l,ts,pr.end,end,budget,false,diagnostics,false))
+         if(np.end==end&&!np.np.coordinate){
+          auto composed=c;composed.predicate_pp=np.np;composed.predicate_pp_prep="purpose";store(std::move(composed));
+         }
+        for(auto q:analyze(l,ts,pr.end,end,Pos::Pronoun,budget))
+         if(q.end==end&&(q.form->sense=="he"||q.form->sense=="she"||q.form->sense=="they_m"||q.form->sense=="they_f"||q.form->sense=="i"||q.form->sense=="we")){
+          auto composed=c;composed.predicate_pp=NounPhrase{q.form->sense,"","",q.form->features};composed.predicate_pp_prep="purpose";store(std::move(composed));
+         }
+       }
      // Event and existential locatives are independent of the core
     // argument frame. Reuse the same typed place parser and contraction
     // checks as motion/stative predicates. Do not reinterpret an
@@ -3951,6 +3965,9 @@ struct Engine::Impl {
      Features ff;ff.number=Number::Singular;ff.gender=Gender::Masculine;
      words.push_back(one(tl,fm.target,fm.target_pos,ff).surface);
      auto np=realize_np(sl,tl,*c.predicate_pp,true,nullptr,false,false,"",false,"de");words.insert(words.end(),np.begin(),np.end());
+    }else if(c.predicate_pp_prep=="purpose"){
+     words.push_back(one(tl,"purpose",Pos::Preposition,{}).surface);
+     auto np=realize_np(sl,tl,*c.predicate_pp,false);words.insert(words.end(),np.begin(),np.end());
     }else if(c.predicate_pp_prep=="with"){
      words.push_back(one(tl,"with",Pos::Preposition,{}).surface);
      auto np=realize_np(sl,tl,*c.predicate_pp,false);words.insert(words.end(),np.begin(),np.end());

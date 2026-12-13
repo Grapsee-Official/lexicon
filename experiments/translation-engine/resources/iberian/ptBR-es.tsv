@@ -369,6 +369,7 @@ pt_rain	es_rain	chuva	lluvia	noun	noun	-	reverse authored common noun; shared sy
 pt_child2	es_child	criança	niño	noun	noun	-	authored common noun; shared synset for child (PT surface criança)
 pt_age	es_age	idade	edad	noun	noun	-	reverse authored common noun; shared synset for age
 pt_crystal	es_crystal	vidro	cristal	noun	noun	-	reverse authored common noun; shared synset for glass material
+pt_novelty	es_novelty	novidade	novedad	noun	noun	-	reverse authored common noun; shared synset for novelty
 pt_landscape	es_landscape	paisagem	paisaje	noun	noun	-	reverse authored common noun; shared synset for landscape
 pt_hunger	es_hunger	fome	hambre	noun	noun	-	reverse authored common noun; shared synset for hunger
 pt_dead	es_dead	morto	muerto	noun	noun	-	reverse authored common noun; shared synset for dead person

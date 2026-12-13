@@ -1036,6 +1036,8 @@ cases=[
 ("pt-BR","es","Somos o que pensamos.","Nosotros somos lo que nosotros pensamos."),
 ("es","pt-BR","Esto es todo lo que tengo.","Isto é tudo que eu tenho."),
 ("pt-BR","es","Isto é tudo o que eu quero.","Esto es todo que yo quiero."),
+("es","pt-BR","Esto será una novedad para ellos.","Isto será uma novidade para eles."),
+("pt-BR","es","Isto será uma novidade para eles.","Esto será una novedad para ellos."),
 ("pt-BR","es","Essas duas crianças tinham a mesma idade.","Esos dos niños tenían la misma edad."),
 ("es","pt-BR","Esta es mi revista científica preferida.","Esta é minha revista científica preferida."),
 ("pt-BR","es","Ele já está aqui.","Él ya está aquí."),

@@ -371,6 +371,7 @@ es_war	pt_war	guerra	guerra	noun	noun	-	authored common noun; shared synset for 
 es_auto	pt_auto	auto	automóvel	noun	noun	-	authored common noun; shared synset for automobile (ES surface auto)
 es_age	pt_age	edad	idade	noun	noun	-	authored common noun; shared synset for age
 es_crystal	pt_crystal	cristal	vidro	noun	noun	-	authored common noun; shared synset for glass material
+es_novelty	pt_novelty	novedad	novidade	noun	noun	-	authored common noun; shared synset for novelty
 es_landscape	pt_landscape	paisaje	paisagem	noun	noun	-	authored common noun; shared synset for landscape
 es_hunger	pt_hunger	hambre	fome	noun	noun	-	authored common noun; shared synset for hunger
 es_dead	pt_dead	muerto	morto	noun	noun	-	authored common noun; shared synset for dead person
