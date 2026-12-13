@@ -2464,7 +2464,7 @@ struct Engine::Impl {
       for(auto me:analyze(l,ts,se.end,end,Pos::Clitic,budget))
        if(me.form->sense=="me")
         for(auto v:analyze(l,ts,me.end,end,Pos::VerbTransitive,budget))
-         if(concept(v.form->sense)=="break"&&v.form->features.person==Person::Third&&admits_mood(v.form->features.tense,required_mood)){
+         if(concept(v.form->sense)=="break"&&admits_mood(v.form->features.tense,required_mood)){
           auto bm=mapping(l,v.form->sense);if(!bm)continue;
           for(auto np:nominal(l,ts,v.end,end,budget,false,diagnostics,false)){
            if(np.end!=end||v.form->features.number!=np.np.source_features.number||np.np.coordinate||np.np.possessor&&np.np.genitive_relation!="lexical_de")continue;
