@@ -4946,13 +4946,13 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
         static const std::set<std::string> personal_frames={"love","hate","see","hear","find","visit","call","assist","know_person","understand"};
         auto personal_id=[](const std::string& id){return id=="i"||id=="you"||id=="he"||id=="she"||id=="we"||id=="they_m"||id=="they_f"||id=="you_pl";};
         if(prev.second==Pos::VerbTransitive&&prev.first.modality.empty()&&!prev.first.passive&&!prev.first.experiencer_construction&&!prev.first.existential&&!prev.first.implicit_subject&&personal_frames.count(concept(prev.first.predicate)))
-         for(auto sp:analyze(sl,ts,a,b,Pos::Pronoun,budget)){
+         for(auto sp:impl_->analyze(sl,ts,a,b,Pos::Pronoun,budget)){
           if(sp.end>=b||!personal_id(sp.form->sense))continue;
-          for(auto pr:analyze(sl,ts,sp.end,b,Pos::Preposition,budget)){
+          for(auto pr:impl_->analyze(sl,ts,sp.end,b,Pos::Preposition,budget)){
            if(pr.form->sense!="to")continue;
            std::vector<NounPhrase> objs;
-           for(auto op:analyze(sl,ts,pr.end,b,Pos::Pronoun,budget))if(op.end==b&&personal_id(op.form->sense))objs.push_back(NounPhrase{op.form->sense,"","",op.form->features});
-           for(auto onp:nominal(sl,ts,pr.end,b,budget,false,&r.rejected_branches))if(onp.end==b&&(human_object(sl,onp.np.noun)||personal_a(sl,prev.first.predicate,onp.np.noun)))objs.push_back(onp.np);
+           for(auto op:impl_->analyze(sl,ts,pr.end,b,Pos::Pronoun,budget))if(op.end==b&&personal_id(op.form->sense))objs.push_back(NounPhrase{op.form->sense,"","",op.form->features});
+           for(auto onp:impl_->nominal(sl,ts,pr.end,b,budget,false,&r.rejected_branches))if(onp.end==b&&(impl_->human_object(sl,onp.np.noun)||impl_->personal_a(sl,prev.first.predicate,onp.np.noun)))objs.push_back(onp.np);
            for(auto& obj:objs){
             Clause x=prev.first;
             x.nominal_subject=false;x.subject=sp.form->sense;x.subject_features=sp.form->features;x.subject_np=NounPhrase{};
