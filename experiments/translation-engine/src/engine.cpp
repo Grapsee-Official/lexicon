@@ -3354,6 +3354,12 @@ struct Engine::Impl {
              std::vector<std::pair<Clause,Pos>> finite;
              for(auto& kv:subordinate){
               auto& rel=kv.second;
+              if(diagnostics){
+               if(rel.first.implicit_subject)++(*diagnostics)["@trace/finite_subject_rej_implicit"];
+               if(rel.first.verb_features.tense!=Tense::SubjunctivePresent)++(*diagnostics)["@trace/finite_subject_rej_tense"];
+               if(rel.first.controlled_infinitive||rel.first.shared_subject)++(*diagnostics)["@trace/finite_subject_rej_controlled"];
+               if(rel.first.passive||rel.first.experiencer_construction||rel.first.subject_infinitive||rel.first.finite_subject_clause||rel.first.existential)++(*diagnostics)["@trace/finite_subject_rej_other"];
+              }
               if(!rel.first.controlled_infinitive&&!rel.first.shared_subject&&!rel.first.implicit_subject&&rel.first.verb_features.tense==Tense::SubjunctivePresent&&!rel.first.passive&&!rel.first.experiencer_construction&&!rel.first.subject_infinitive&&!rel.first.finite_subject_clause&&!rel.first.existential)
                finite.push_back(rel);
              }
@@ -3362,6 +3368,7 @@ struct Engine::Impl {
               for(auto& rel:finite)if(!rel.first.nominal_subject)explicit_pronoun.push_back(rel);
               if(!explicit_pronoun.empty())finite=std::move(explicit_pronoun);
              }
+             if(diagnostics)++(*diagnostics)[finite.size()==1?"@trace/finite_subject_ready":"@trace/finite_subject_not_ready"];
              if(finite.size()==1){
               auto with_clause=c;
               with_clause.finite_subject_clause=std::make_shared<const RelativeClause>(RelativeClause{finite.front().first,finite.front().second,false,false});
