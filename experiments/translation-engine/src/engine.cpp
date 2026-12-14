@@ -304,7 +304,7 @@ bool adjunct_frame(const std::string& id,const std::string& predicate,Pos p){
   static const std::set<std::string> events={"arrive","leave","return","travel","sleep","work","start","finish","start_obj","finish_obj","wake","read","write","buy","eat","drink","read_activity","write_activity","eat_activity","study","study_obj","speak","speak_topic","speak_language","hablar"};
   return events.count(verb)&&(p==Pos::VerbTransitive||p==Pos::VerbIntransitive||p==Pos::VerbPrepositional);
  }
- static const std::set<std::string> actions={"read","write","remember","read_activity","write_activity","eat","eat_activity","drink","walk","run","swim","sing","sing_obj","dance","work","study","study_obj","speak","speak_language","cook","cook_activity","prepare","wash","clean","paint","repair","build","translate","explain","repeat","go","go_path"};
+ static const std::set<std::string> actions={"read","write","remember","read_activity","write_activity","eat","eat_activity","drink","walk","run","swim","sing","sing_obj","dance","work","study","study_obj","speak","speak_language","cook","cook_activity","prepare","wash","clean","paint","repair","build","translate","explain","repeat","go","go_path","know_person"};
  return manner(id)&&actions.count(verb)&&(p==Pos::VerbTransitive||p==Pos::VerbIntransitive);
 }
 struct Transfer {std::string target;Pos source_pos,target_pos;std::set<std::string> objects;std::string source_prep,target_prep;};
@@ -1544,14 +1544,15 @@ struct Engine::Impl {
    !human_object(l,obj.noun)&&!has_scoped_noun(l,obj)&&!accusative_identity(obj.source_features).empty();
  }
  bool nonreflexive_clitic(const std::string& clitic,const Clause& c,Pos p) const{
-  static const std::set<std::string> frames={"see","hear","find","visit","assist","love","hate","call","know_person"};
+  static const std::set<std::string> frames={"see","hear","find","visit","assist","love","hate","call","know_person","understand"};
   if(p!=Pos::VerbTransitive||!(concept(c.predicate)=="see"||(extended&&frames.count(concept(c.predicate)))))return false;
   if(clitic=="object_you"){
    // A distinct addressee object needs an identified, non-addressee subject.
    // Do not infer reflexive binding for third-person Portuguese inflections.
-   return extended&&!c.implicit_subject&&!c.shared_subject&&
+   return extended&&(!c.implicit_subject||c.subject=="i"||c.subject=="we")&&!c.shared_subject&&
     (c.nominal_subject||c.subject=="i"||c.subject=="we"||c.subject=="he"||c.subject=="she"||c.subject=="they_m"||c.subject=="they_f");
   }
+  if(clitic.rfind("acc3_",0)==0)return extended&&!c.shared_subject;
   return (clitic=="me"||clitic=="us")&&c.subject_features.person!=Person::First;
  }
  bool path_place_allowed(const std::string& sense) const{
