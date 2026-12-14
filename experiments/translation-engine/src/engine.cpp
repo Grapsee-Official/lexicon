@@ -3341,12 +3341,16 @@ struct Engine::Impl {
          // Impersonal evaluative with a finite subjunctive subject
          // clause (es imposible que él llegue): que plus a complete
          // finite clause in the subjunctive mood.
-         if(activity_complement_support&&a.end<end&&concept(c.predicate)=="be_identity"&&c.implicit_subject&&!c.shared_subject&&!object_gap){
+         if(diagnostics)++(*diagnostics)["@trace/finite_subject_adjacency"];
+          if(activity_complement_support&&a.end<end&&concept(c.predicate)=="be_identity"&&c.implicit_subject&&!c.shared_subject&&!object_gap){
+           if(diagnostics)++(*diagnostics)["@trace/finite_subject_branch_entered"];
           static const std::set<std::string> evaluative={"important","necessary","needed","possible","impossible","easy","difficult","interesting","different","expensive","cheap","large","small","beautiful","long","short"};
           if(evaluative.count(concept(a.form->sense)))
            for(auto cj:analyze(l,ts,a.end,end,Pos::Conjunction,budget))
             if(cj.form->sense=="that"&&cj.end<end){
+             if(diagnostics)++(*diagnostics)["@trace/finite_subject_que_seen"];
              auto subordinate=parse_research(l,ts,cj.end,end,budget,false,diagnostics,false,Tense::SubjunctivePresent,nullptr,false,nullptr,false);
+             if(diagnostics)++(*diagnostics)[subordinate.empty()?"@trace/finite_subject_parsed_empty":subordinate.size()==1?"@trace/finite_subject_parsed_one":"@trace/finite_subject_parsed_multi"];
              std::vector<std::pair<Clause,Pos>> finite;
              for(auto& kv:subordinate){
               auto& rel=kv.second;
