@@ -2847,7 +2847,7 @@ struct Engine::Impl {
         bool bound_progressive=activity_complement_support&&c.modality=="progressive"&&p==Pos::VerbTransitive&&m->target_pos==Pos::VerbTransitive&&
          !c.shared_subject&&!object_gap&&(concept(c.predicate)=="wash"||concept(c.predicate)=="comb"||concept(c.predicate)=="dress"||concept(c.predicate)=="dry")&&
          ((c.subject=="i"&&c.clitic=="me")||(c.subject=="we"&&c.clitic=="us")||
-          (c.subject=="you"&&((l==Language::Spanish&&(c.clitic=="refl_2"||c.clitic=="object_you"))||(l==Language::BrazilianPortuguese&&c.clitic=="refl_3")))||
+          (c.subject=="you"&&((l==Language::Spanish&&c.clitic=="refl_2")||(l==Language::BrazilianPortuguese&&c.clitic=="refl_3")))||
           ((c.subject=="he"||c.subject=="she")&&c.clitic=="refl_3")||
           (c.nominal_subject&&c.clitic=="refl_3"&&human_object(l,c.subject_np.noun)));
         if(bound_progressive){
