@@ -2939,7 +2939,7 @@ struct Engine::Impl {
          Clause x=c;x.clitic=clitic;x.reflexive_object=bound;add(x,p,attached.end);
         }
        }
-       if(!cl.first.empty()){
+       if(!cl.first.empty()&&!c.reflexive_object){
         // Dative me/us with a speech theme (me explica isso):
          // the clitic is the addressee, the overt theme is the object.
          if((cl.first=="me"||cl.first=="us")&&concept(c.predicate)=="explain"&&p==Pos::VerbTransitive&&c.subject_features.person!=Person::First&&!c.implicit_subject&&!c.shared_subject){
