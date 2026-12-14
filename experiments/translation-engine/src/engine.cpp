@@ -3403,9 +3403,16 @@ struct Engine::Impl {
           else if(concept(c.predicate)=="think_about"&&k=="de")objects.emplace_back(k,"",pr.end);
         }
        }
-       if(extended&&l==Language::Spanish&&p==Pos::VerbTransitive)
-        for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget))
-         if(pr.form->sense=="to"||pr.form->sense=="to_m")objects.emplace_back(pr.form->sense,"",pr.end);
+       if(extended&&p==Pos::VerbTransitive&&(l==Language::Spanish||l==Language::BrazilianPortuguese))
+        for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget)){
+         if(pr.form->sense!="to"&&pr.form->sense!="to_m")continue;
+         if(l==Language::BrazilianPortuguese){
+          bool oblique=false;
+          for(auto q:analyze(l,ts,pr.end,end,Pos::Pronoun,budget))if(q.end==pr.end+1&&q.form->sense=="i_oblique")oblique=true;
+          if(!oblique)continue;
+         }
+         objects.emplace_back(pr.form->sense,"",pr.end);
+        }
        // A manner adverb may intervene between the finite verb and its
        // object. Admission reuses the closed manner inventory and the
        // same predicate frame gate as trailing manner adjuncts.
@@ -3422,10 +3429,10 @@ struct Engine::Impl {
          for(auto q:analyze(l,ts,std::get<2>(obj),end,Pos::Pronoun,budget)){
            if(p==Pos::VerbPrepositional)observe("vp_pronoun_seen");
           const auto id=q.form->sense;
-          if(!indefinite_pronoun(id)&&!(demonstrative_composition_support&&deictic_pronoun(id))&&!(p==Pos::VerbPrepositional&&(id=="he"||id=="she"||id=="they_m"||id=="they_f"||id=="i"||id=="we"))){if(p==Pos::VerbPrepositional)observe("vp_pronoun_filtered");continue;}
-          bool human=person_pronoun(id);
+          if(!indefinite_pronoun(id)&&!(demonstrative_composition_support&&deictic_pronoun(id))&&!(p==Pos::VerbPrepositional&&(id=="he"||id=="she"||id=="they_m"||id=="they_f"||id=="i"||id=="we"))&&!(id=="i_oblique"&&marked)){if(p==Pos::VerbPrepositional)observe("vp_pronoun_filtered");continue;}
+          bool human=person_pronoun(id)||id=="i_oblique";
           if(human?!human_frames.count(concept(c.predicate)):!(thing_frames.count(concept(c.predicate))||concept(c.predicate).rfind("framet_",0)==0)){reject("vp_deictic_frame_unresolved");continue;}
-          if(l==Language::Spanish?(human?std::get<0>(obj)!="to":!(std::get<0>(obj).empty()||p==Pos::VerbPrepositional||concept(c.predicate)=="speak")):!(std::get<0>(obj).empty()||p==Pos::VerbPrepositional)){reject("vp_deictic_preposition_unresolved");continue;}
+          if(l==Language::Spanish?(human?std::get<0>(obj)!="to":!(std::get<0>(obj).empty()||p==Pos::VerbPrepositional||concept(c.predicate)=="speak")):(!(std::get<0>(obj).empty()||p==Pos::VerbPrepositional)&&id!="i_oblique")){reject("vp_deictic_preposition_unresolved");continue;}
           auto quantified=c;quantified.has_object=true;quantified.personal_object=human;
           quantified.object=NounPhrase{id,"","",q.form->features};quantified.postverbal_manner=std::get<1>(obj);
           if(p==Pos::VerbPrepositional)observe("vp_quantified_add_reached");
@@ -3557,9 +3564,9 @@ struct Engine::Impl {
  std::vector<std::string> realize_np(Language sl,Language tl,const NounPhrase& np,bool prep,Features* features_out=nullptr,bool location=false,bool personal=false,const std::string& path_role="",bool arrival=false,const std::string& governed="de") const{
   // A railway station shares a lexical form with temporal seasons. Require an explicit motion path.
   if(concept(np.noun)=="station"&&path_role.empty())abstain("station_requires_motion_path");
-  auto personal_pronoun_id=[&](const std::string& id){return id=="he"||id=="she"||id=="they_m"||id=="they_f"||id=="i"||id=="we";};
+  auto personal_pronoun_id=[&](const std::string& id){return id=="he"||id=="she"||id=="they_m"||id=="they_f"||id=="i"||id=="we"||id=="i_oblique";};
   bool coord_pronoun=np.coordinate&&personal_pronoun_id(np.noun)&&personal_pronoun_id(np.coordinate->noun);
-  if(indefinite_pronoun(np.noun)||deictic_pronoun(np.noun)||np.noun=="he"||np.noun=="she"||np.noun=="they_m"||np.noun=="they_f"||np.noun=="i"||np.noun=="we"){
+  if(indefinite_pronoun(np.noun)||deictic_pronoun(np.noun)||np.noun=="he"||np.noun=="she"||np.noun=="they_m"||np.noun=="they_f"||np.noun=="i"||np.noun=="we"||np.noun=="i_oblique"){
    if((deictic_pronoun(np.noun)?(!demonstrative_composition_support||personal):!indefinite_pronoun_support)||location||!path_role.empty()||np.possessor||(np.coordinate&&!coord_pronoun)||
       !np.determiner.empty()||!np.adjective.empty()||!np.pronoun_possessor.empty())abstain("indefinite_pronoun_generation_integrity");
    Features f=np.source_features;f.tense=Tense::None;
@@ -3572,6 +3579,7 @@ struct Engine::Impl {
    }
    std::vector<std::string> result;
    if(personal&&tl==Language::Spanish)result.push_back(one(tl,"to",Pos::Preposition,{}).surface);
+    if(personal&&tl==Language::BrazilianPortuguese&&np.noun=="i_oblique")result.push_back(one(tl,"to",Pos::Preposition,{}).surface);
     if(prep&&!personal)result.push_back(one(tl,governed,Pos::Preposition,{}).surface);
    result.push_back(q.surface);
    if(coord_pronoun){
@@ -4944,7 +4952,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
       if(p.empty()&&impl_->activity_complement_support&&!candidate.clauses.empty()&&candidate.commas.back()){
         const auto& prev=candidate.clauses.back();
         static const std::set<std::string> personal_frames={"love","hate","see","hear","find","visit","call","assist","know_person","understand"};
-        auto personal_id=[](const std::string& id){return id=="i"||id=="you"||id=="he"||id=="she"||id=="we"||id=="they_m"||id=="they_f"||id=="you_pl";};
+        auto personal_id=[](const std::string& id){return id=="i"||id=="you"||id=="he"||id=="she"||id=="we"||id=="they_m"||id=="they_f"||id=="you_pl"||id=="i_oblique";};
         if(prev.second==Pos::VerbTransitive&&prev.first.modality.empty()&&!prev.first.passive&&!prev.first.experiencer_construction&&!prev.first.existential&&!prev.first.implicit_subject&&personal_frames.count(concept(prev.first.predicate)))
          for(auto sp:impl_->analyze(sl,ts,a,b,Pos::Pronoun,budget)){
           if(sp.end>=b||!personal_id(sp.form->sense))continue;

@@ -1497,6 +1497,8 @@ def main():
  ("es",[("i","1","sg","-","yo"),("you","2","sg","-","tú"),("he","3","sg","m","él"),("she","3","sg","f","ella"),("we","1","pl","-","nosotros"),("they_m","3","pl","m","ellos"),("they_f","3","pl","f","ellas"),("you_pl","3","pl","-","ustedes")],["el","la","los","las"],["un","una","unos","unas"],"no",["ayer","hoy","mañana","ahora"],["me","nos"],["de","en","a","al","del","por"],["porque","y"]),
  ("pt-BR",[("i","1","sg","-","eu"),("you","3","sg","-","você"),("he","3","sg","m","ele"),("she","3","sg","f","ela"),("we","1","pl","-","nós"),("they_m","3","pl","m","eles"),("they_f","3","pl","f","elas"),("you_pl","3","pl","-","vocês")],["o","a","os","as"],["um","uma","uns","umas"],"não",["ontem","hoje","amanhã","agora"],["me","nos"],["de","em","a","ao","do","por"],["porque","e"])):
   for i,p,n,g,surface in pron:grammar(l,i,"pron",p,n,g,surface)
+  # Oblique first-person pronoun after prepositions (a mí / a mim).
+  grammar(l,"i_oblique","pron","1","sg","-","mí" if l=="es" else "mim")
   # Authored closed-class equivalences. Grammatical negative concord:
   # RAE DPD, negación/doble negación; Ciberdúvidas 10307 and 36676.
   # No lexical gender is assigned to indefinite quantified referents.

@@ -1061,6 +1061,8 @@ cases=[
 ("es","pt-BR","Ella se está lavando las manos.","Ela se está lavando as mãos."),
 ("es","pt-BR","Ella me ama, y él a ella.","Ela me ama, e ele a ela."),
 ("pt-BR","es","Ela me ama, e ele a ela.","Ella me ama, y él a ella."),
+("pt-BR","es","Ele ama a mim, e eu a ele.","Él ama a mí, y yo a él."),
+("es","pt-BR","Él ama a mí, y yo a él.","Ele ama a mim, e eu a ele."),
 ("pt-BR","es","Hoje pela tarde nós iremos à igreja.","Hoy a tarde nosotros iremos a la iglesia."),
 ("pt-BR","es","A pausa para o almoço é de uma hora.","La pausa para el almuerzo es de una hora."),
 ("es","pt-BR","La puerta de la casa está cerrada, pero las ventanas están abiertas.","A porta da casa está fechada, mas as janelas estão abertas."),
