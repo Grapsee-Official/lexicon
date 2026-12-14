@@ -3353,6 +3353,11 @@ struct Engine::Impl {
               if(!rel.first.controlled_infinitive&&!rel.first.shared_subject&&!rel.first.implicit_subject&&rel.first.verb_features.tense==Tense::SubjunctivePresent&&!rel.first.passive&&!rel.first.experiencer_construction&&!rel.first.subject_infinitive&&!rel.first.finite_subject_clause&&!rel.first.existential)
                finite.push_back(rel);
              }
+             {
+              std::vector<std::pair<Clause,Pos>> explicit_pronoun;
+              for(auto& rel:finite)if(!rel.first.nominal_subject)explicit_pronoun.push_back(rel);
+              if(!explicit_pronoun.empty())finite=std::move(explicit_pronoun);
+             }
              if(finite.size()==1){
               auto with_clause=c;
               with_clause.finite_subject_clause=std::make_shared<const RelativeClause>(RelativeClause{finite.front().first,finite.front().second,false,false});
