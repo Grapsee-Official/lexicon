@@ -3347,13 +3347,16 @@ struct Engine::Impl {
            for(auto cj:analyze(l,ts,a.end,end,Pos::Conjunction,budget))
             if(cj.form->sense=="that"&&cj.end<end){
              auto subordinate=parse_research(l,ts,cj.end,end,budget,false,diagnostics,false,Tense::SubjunctivePresent,nullptr,false,nullptr,false);
-             if(subordinate.size()==1){
-              auto rel=subordinate.begin()->second;
-              if(!rel.first.controlled_infinitive&&!rel.first.shared_subject&&rel.first.verb_features.tense==Tense::SubjunctivePresent&&!rel.first.passive&&!rel.first.experiencer_construction&&!rel.first.subject_infinitive&&!rel.first.finite_subject_clause&&!rel.first.existential){
-               auto with_clause=c;
-               with_clause.finite_subject_clause=std::make_shared<const RelativeClause>(RelativeClause{rel.first,rel.second,false,false});
-               add(with_clause,p,end);
-              }
+             std::vector<std::pair<Clause,Pos>> finite;
+             for(auto& kv:subordinate){
+              auto& rel=kv.second;
+              if(!rel.first.controlled_infinitive&&!rel.first.shared_subject&&!rel.first.implicit_subject&&rel.first.verb_features.tense==Tense::SubjunctivePresent&&!rel.first.passive&&!rel.first.experiencer_construction&&!rel.first.subject_infinitive&&!rel.first.finite_subject_clause&&!rel.first.existential)
+               finite.push_back(rel);
+             }
+             if(finite.size()==1){
+              auto with_clause=c;
+              with_clause.finite_subject_clause=std::make_shared<const RelativeClause>(RelativeClause{finite.front().first,finite.front().second,false,false});
+              add(with_clause,p,end);
              }
             }
          }
