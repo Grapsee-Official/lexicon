@@ -45,7 +45,7 @@ struct Clause {
     bool has_nominal_complement=false, personal_object=false, fronted_temporal=false;
     NounPhrase nominal_complement;
     std::string path_role; NounPhrase path_place;
-    bool reflexive_object=false, infinitival_clitic=false, aspectual_clitic=false;
+    bool reflexive_object=false, infinitival_clitic=false, aspectual_clitic=false, elliptical_verb=false;
     bool existential=false;
     bool shared_subject=false, postposed_subject=false;
     std::shared_ptr<const RelativeClause> relative_clause, object_relative_clause, purpose_clause;
