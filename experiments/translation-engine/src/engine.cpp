@@ -4572,6 +4572,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      if(wh.size()==1){interrogative=wh.front().form->sense;a=wh.front().end;}
     }
     bool object_question=interrogative=="what_object",location_question=impl_->adjunct_location_support&&interrogative=="where";
+    bool how_state=sl==Language::Spanish&&interrogative=="how";
     auto parses=impl_->parse_research(sl,ts,a,b,budget,punct=="?",&r.rejected_branches,complement_head,required_mood,nullptr,object_question,nullptr,location_question);
     // Spanish interrogative inversion with an overt third-person pronoun:
     // normalize subject position for the typed clause parser. Preserve
@@ -4584,18 +4585,18 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
        reordered.push_back(ts[i]);
        reordered.insert(reordered.end(),ts.begin()+a,ts.begin()+i);
        reordered.insert(reordered.end(),ts.begin()+i+1,ts.begin()+b);
-       auto candidates=impl_->parse_research(sl,reordered,0,reordered.size(),budget,true,&r.rejected_branches,false,Tense::None,nullptr,object_question,nullptr,location_question);
+       auto candidates=impl_->parse_research(sl,reordered,0,reordered.size(),budget,true,&r.rejected_branches,false,Tense::None,nullptr,object_question,nullptr,location_question||how_state);
        for(auto& kv:candidates)if(!kv.second.first.implicit_subject&&kv.second.first.subject==p.form->sense)
         parses.emplace(kv.first,kv.second);
       }
-      if(object_question||location_question){
+      if(object_question||location_question||how_state){
        // Move only a complete, explicitly parsed nominal constituent.
        for(const auto& np:impl_->nominal(sl,ts,i,b,budget,false,&r.rejected_branches)){
         std::vector<Token> reordered;
         reordered.insert(reordered.end(),ts.begin()+i,ts.begin()+np.end);
         reordered.insert(reordered.end(),ts.begin()+a,ts.begin()+i);
         reordered.insert(reordered.end(),ts.begin()+np.end,ts.begin()+b);
-        auto candidates=impl_->parse_research(sl,reordered,0,reordered.size(),budget,true,&r.rejected_branches,false,Tense::None,nullptr,object_question,nullptr,location_question);
+        auto candidates=impl_->parse_research(sl,reordered,0,reordered.size(),budget,true,&r.rejected_branches,false,Tense::None,nullptr,object_question,nullptr,location_question||how_state);
         for(auto& kv:candidates)if(kv.second.first.nominal_subject&&np_json(kv.second.first.subject_np)==np_json(np.np))
          parses.emplace(kv.first,kv.second);
        }
