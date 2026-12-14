@@ -2953,7 +2953,7 @@ struct Engine::Impl {
          // under ingestion predicates (me comí una manzana): the
          // clitic is bound to the subject but is not the object;
          // Portuguese drops it in generation.
-         bool aspectual=(p==Pos::VerbTransitive&&(concept(c.predicate)=="eat"||concept(c.predicate)=="drink")&&c.modality.empty()&&!c.shared_subject&&!c.passive&&
+         bool aspectual=(activity_complement_support&&p==Pos::VerbTransitive&&(concept(c.predicate)=="eat"||concept(c.predicate)=="drink")&&c.modality.empty()&&!c.shared_subject&&!c.passive&&
           ((c.subject=="i"&&cl.first=="me")||(c.subject=="we"&&cl.first=="us")||
            (c.subject=="you"&&l==Language::Spanish&&(cl.first=="refl_2"||cl.first=="object_you"))||
            ((c.subject=="he"||c.subject=="she")&&cl.first=="refl_3")||
