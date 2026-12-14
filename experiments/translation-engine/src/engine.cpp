@@ -2840,6 +2840,19 @@ struct Engine::Impl {
        if(!v.embedded_clitic.empty())c.clitic=v.embedded_clitic;
        if(!c.modality.empty()&&concept(c.predicate)=="like")continue;
        if(!c.modality.empty()&&!c.clitic.empty()){
+        // Progressive bound reflexives with an overt definite
+        // object (te estás lavando las manos): the clitic is
+        // bound to the subject and the clause falls through to
+        // the ordinary object loop below.
+        bool bound_progressive=activity_complement_support&&c.modality=="progressive"&&p==Pos::VerbTransitive&&m->target_pos==Pos::VerbTransitive&&
+         !c.shared_subject&&!object_gap&&(concept(c.predicate)=="wash"||concept(c.predicate)=="comb"||concept(c.predicate)=="dress"||concept(c.predicate)=="dry")&&
+         ((c.subject=="i"&&c.clitic=="me")||(c.subject=="we"&&c.clitic=="us")||
+          (c.subject=="you"&&((l==Language::Spanish&&(c.clitic=="refl_2"||c.clitic=="object_you"))||(l==Language::BrazilianPortuguese&&c.clitic=="refl_3")))||
+          ((c.subject=="he"||c.subject=="she")&&c.clitic=="refl_3")||
+          (c.nominal_subject&&c.clitic=="refl_3"&&human_object(l,c.subject_np.noun)));
+        if(bound_progressive){
+         c.reflexive_object=true;
+        }else{
         bool climbing=infinitival_clitic_support&&l==Language::Spanish&&infinitival_control(c.modality);
         if((v.embedded_clitic.empty()&&!climbing)||p!=Pos::VerbTransitive||
            m->target_pos!=Pos::VerbTransitive||(c.implicit_subject&&v.embedded_clitic.empty())||c.shared_subject||object_gap){
@@ -2848,6 +2861,7 @@ struct Engine::Impl {
         c.reflexive_object=bound_reflexive(l,c,c.clitic,c.predicate);
         if(!c.reflexive_object&&!nonreflexive_clitic(c.clitic,c,p)){reject("infinitival_object_binding_unresolved");continue;}
         c.infinitival_clitic=true;add(c,p,v.end);continue;
+        }
        }
        // Controlled infinitive objects: desire/hate/love predicates take
         // a same-subject infinitive clause directly (odio estar

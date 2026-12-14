@@ -1058,6 +1058,7 @@ cases=[
 ("pt-BR","es","Como o livro está?",None),
 ("es","pt-BR","Hoy me comí una manzana.","Eu comi uma maçã hoje."),
 ("pt-BR","es","Hoje eu comi uma maçã.","Yo comí una manzana hoy."),
+("es","pt-BR","Ella se está lavando las manos.","Ela se está lavando as mãos."),
 ("pt-BR","es","Hoje pela tarde nós iremos à igreja.","Hoy a tarde nosotros iremos a la iglesia."),
 ("pt-BR","es","A pausa para o almoço é de uma hora.","La pausa para el almuerzo es de una hora."),
 ("es","pt-BR","La puerta de la casa está cerrada, pero las ventanas están abiertas.","A porta da casa está fechada, mas as janelas estão abertas."),
