@@ -3372,7 +3372,9 @@ struct Engine::Impl {
              if(finite.size()==1){
               auto with_clause=c;
               with_clause.finite_subject_clause=std::make_shared<const RelativeClause>(RelativeClause{finite.front().first,finite.front().second,false,false});
-              add(with_clause,p,end);
+              if(diagnostics)++(*diagnostics)["@trace/finite_subject_before_add"];
+               add(with_clause,p,end);
+               if(diagnostics)++(*diagnostics)["@trace/finite_subject_after_add"];
              }
             }
          }
