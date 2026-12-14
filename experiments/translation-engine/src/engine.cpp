@@ -1510,9 +1510,11 @@ struct Engine::Impl {
  // inventory. A generic WordNet location class is not sufficient for
  // a source/destination sense (e.g. direction, region, imaginary place).
  bool bound_reflexive(Language l,const Clause& subject,const std::string& clitic,const std::string& predicate) const{
-  if(!reflexive_support||subject.subject_features.number!=Number::Singular||subject.implicit_subject)return false;
+  if(!reflexive_support||subject.subject_features.number!=Number::Singular)return false;
+   if(subject.implicit_subject&&!(activity_complement_support&&subject.subject=="implicit3"))return false;
   static const std::set<std::string> frames={"wash","comb","dress","dry"};
-  if(!frames.count(concept(predicate)))return false;
+  if(!frames.count(concept(predicate))&&!(activity_complement_support&&concept(predicate)=="cut"))return false;
+   if(subject.subject=="implicit3")return clitic=="refl_3";
   if(subject.nominal_subject){
    return clitic=="refl_3"&&(subject.subject_np.proper_person||human_object(l,subject.subject_np.noun));
   }
@@ -2241,6 +2243,16 @@ struct Engine::Impl {
      // Controlled infinitives may carry a trailing comitative PP
      // (comer con palillos chinos): with plus a complete nominal.
      if(c.controlled_infinitive&&c.shared_subject&&!c.comitative&&!c.has_object&&!c.passive&&c.modality.empty()){
+      for(auto pr:analyze(l,ts,stop,end,Pos::Preposition,budget))
+       if(pr.form->sense=="with")
+        for(auto np:nominal(l,ts,pr.end,end,budget,true,diagnostics,false))
+         if(np.end==end&&!np.np.possessor&&!np.np.coordinate){
+          auto composed=c;composed.comitative=np.np;store(std::move(composed));
+         }
+     }
+     // Finite bound reflexives may carry a trailing instrumental
+     // comitative PP (se cortó con el papel).
+     if(activity_complement_support&&c.reflexive_object&&!c.comitative&&!c.has_object&&!c.passive&&c.modality.empty()){
       for(auto pr:analyze(l,ts,stop,end,Pos::Preposition,budget))
        if(pr.form->sense=="with")
         for(auto np:nominal(l,ts,pr.end,end,budget,true,diagnostics,false))
