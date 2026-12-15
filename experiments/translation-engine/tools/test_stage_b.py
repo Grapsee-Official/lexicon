@@ -1083,6 +1083,8 @@ cases=[
 ("pt-BR","es","Isso é tudo do que sei dele.","Eso es todo lo que yo sé de él."),
 ("es","pt-BR","No tienes que ir si no quieres.","Você não tem que ir se não quer."),
 ("pt-BR","es","Você não precisa ir se não quiser.","Tú no necesitas ir si no quiera."),
+("es","pt-BR","Nevó muchos días.","Nevou muitos dias."),
+("pt-BR","es","Ele morou na Ucrânia por muitos anos.",None),
 ("pt-BR","es","Você não precisa ir.","Tú no necesitas ir."),
 ("pt-BR","es","Hoje pela tarde nós iremos à igreja.","Hoy a tarde nosotros iremos a la iglesia."),
 ("pt-BR","es","A pausa para o almoço é de uma hora.","La pausa para el almuerzo es de una hora."),

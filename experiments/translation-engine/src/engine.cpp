@@ -2400,7 +2400,7 @@ struct Engine::Impl {
      for(auto np:nominal(l,ts,stop,end,budget,false,diagnostics)){
       if(np.end!=end||np.np.possessor||np.np.coordinate||!time_units.count(concept(np.np.noun)))continue;
       const auto& det=np.np.determiner;
-      if(det!="cardinal"&&det.rfind("number_",0)!=0&&det!="proximal"&&det!="medial"&&det!="distal")continue;
+      if(det!="cardinal"&&det.rfind("number_",0)!=0&&det!="proximal"&&det!="medial"&&det!="distal"&&det!="many")continue;
       auto timed=c;timed.temporal_relation="bare_duration";timed.temporal_interval=std::move(np.np);store(std::move(timed));
      }
     }
@@ -2416,7 +2416,7 @@ struct Engine::Impl {
        for(auto np:nominal(l,ts,prep.end,end,budget,false,diagnostics)){
         if(np.end!=end||np.np.possessor||np.np.coordinate||!time_units.count(concept(np.np.noun)))continue;
         const auto& det=np.np.determiner;
-        if(det!="indef"&&det!="cardinal"&&det.rfind("number_",0)!=0)continue;
+        if(det!="indef"&&det!="cardinal"&&det.rfind("number_",0)!=0&&det!="many")continue;
         auto timed=c;timed.temporal_relation="for_duration";timed.temporal_interval=std::move(np.np);store(std::move(timed));
        }
       }
