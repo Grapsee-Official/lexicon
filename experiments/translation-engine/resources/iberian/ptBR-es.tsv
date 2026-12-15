@@ -11,6 +11,7 @@ pt_sleep	es_sleep	dormir	dormir	vi	vi	-	reverse: sleep
 pt_work	es_work	trabalhar	trabajar	vi	vi	-	reverse: work intransitive
 pt_live	es_live	viver	vivir	vi	vi	-	reverse: live intransitive
 pt_snow	es_snow	nevar	nevar	vi	vi	-	reverse authored weather verb; shared synset for snow falling
+pt_come	es_come	vir	venir	vi	vi	-	reverse authored intransitive; shared synset for come
 pt_run	es_run	correr	correr	vi	vi	-	reverse: physical locomotion
 pt_walk	es_walk	caminhar	caminar	vi	vi	-	reverse: walk
 pt_swim	es_swim	nadar	nadar	vi	vi	-	reverse: swim
