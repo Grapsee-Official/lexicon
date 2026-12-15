@@ -1951,8 +1951,7 @@ struct Engine::Impl {
   auto add_candidate=[&](Clause c,Pos pos,std::size_t stop,const NounPhrase* front_location){
    auto store=[&](Clause x){
      observe("store_entered");
-     if(x.finite_subject_clause)observe("finite_subject_in_store");
-    if(front_location){
+         if(front_location){
      // A detached location modifies the event. Keep it separate from
      // verbal path arguments, noun attachment and other scope operators.
      static const std::set<std::string> event_verbs={"read","write","buy","eat","drink","live","work","sleep","study","walk","run","swim","sing","dance","speak_language"};
@@ -2198,8 +2197,7 @@ struct Engine::Impl {
     x.question=question;
     observe("complete_clause_analysis");
     observe("parse_stored");
-     if(x.finite_subject_clause)observe("finite_subject_stored");
-     parses.emplace(extended_json(x,pos),std::make_pair(x,pos));
+          parses.emplace(extended_json(x,pos),std::make_pair(x,pos));
     if(parses.size()>128)abstain("parse_budget");
    };
    if(stop==end)store(c);
@@ -2491,7 +2489,7 @@ struct Engine::Impl {
    auto add=[&](Clause c,Pos p,std::size_t stop){
     if(st.landmark){
      observe("add_landmark_guard");
-      if(c.temporal_interval||!c.temporal.empty()){observe("finite_subject_landmark_return");return;}
+      if(c.temporal_interval||!c.temporal.empty())return;
      c.temporal_relation=st.landmark->relation;c.temporal_interval=st.landmark->landmark;c.fronted_interval=true;
     }
     add_candidate(std::move(c),p,stop,st.location?&*st.location:nullptr);
@@ -3343,25 +3341,15 @@ struct Engine::Impl {
          // Impersonal evaluative with a finite subjunctive subject
          // clause (es imposible que él llegue): que plus a complete
          // finite clause in the subjunctive mood.
-         if(diagnostics)++(*diagnostics)["@trace/finite_subject_adjacency"];
-          if(activity_complement_support&&a.end<end&&concept(c.predicate)=="be_identity"&&c.implicit_subject&&!c.shared_subject&&!object_gap){
-           if(diagnostics)++(*diagnostics)["@trace/finite_subject_branch_entered"];
-          static const std::set<std::string> evaluative={"important","necessary","needed","possible","impossible","easy","difficult","interesting","different","expensive","cheap","large","small","beautiful","long","short"};
+                   if(activity_complement_support&&a.end<end&&concept(c.predicate)=="be_identity"&&c.implicit_subject&&!c.shared_subject&&!object_gap){
+                     static const std::set<std::string> evaluative={"important","necessary","needed","possible","impossible","easy","difficult","interesting","different","expensive","cheap","large","small","beautiful","long","short"};
           if(evaluative.count(concept(a.form->sense)))
            for(auto cj:analyze(l,ts,a.end,end,Pos::Conjunction,budget))
             if(cj.form->sense=="that"&&cj.end<end){
-             if(diagnostics)++(*diagnostics)["@trace/finite_subject_que_seen"];
-             auto subordinate=parse_research(l,ts,cj.end,end,budget,false,diagnostics,false,Tense::SubjunctivePresent,nullptr,false,nullptr,false);
-             if(diagnostics)++(*diagnostics)[subordinate.empty()?"@trace/finite_subject_parsed_empty":subordinate.size()==1?"@trace/finite_subject_parsed_one":"@trace/finite_subject_parsed_multi"];
-             std::vector<std::pair<Clause,Pos>> finite;
+                          auto subordinate=parse_research(l,ts,cj.end,end,budget,false,diagnostics,false,Tense::SubjunctivePresent,nullptr,false,nullptr,false);
+                          std::vector<std::pair<Clause,Pos>> finite;
              for(auto& kv:subordinate){
               auto& rel=kv.second;
-              if(diagnostics){
-               if(rel.first.implicit_subject)++(*diagnostics)["@trace/finite_subject_rej_implicit"];
-               if(rel.first.verb_features.tense!=Tense::SubjunctivePresent)++(*diagnostics)["@trace/finite_subject_rej_tense"];
-               if(rel.first.controlled_infinitive||rel.first.shared_subject)++(*diagnostics)["@trace/finite_subject_rej_controlled"];
-               if(rel.first.passive||rel.first.experiencer_construction||rel.first.subject_infinitive||rel.first.finite_subject_clause||rel.first.existential)++(*diagnostics)["@trace/finite_subject_rej_other"];
-              }
               if(!rel.first.controlled_infinitive&&!rel.first.shared_subject&&!rel.first.implicit_subject&&rel.first.verb_features.tense==Tense::SubjunctivePresent&&!rel.first.passive&&!rel.first.experiencer_construction&&!rel.first.subject_infinitive&&!rel.first.finite_subject_clause&&!rel.first.existential)
                finite.push_back(rel);
              }
@@ -3370,14 +3358,11 @@ struct Engine::Impl {
               for(auto& rel:finite)if(!rel.first.nominal_subject)explicit_pronoun.push_back(rel);
               if(!explicit_pronoun.empty())finite=std::move(explicit_pronoun);
              }
-             if(diagnostics)++(*diagnostics)[finite.size()==1?"@trace/finite_subject_ready":"@trace/finite_subject_not_ready"];
-             if(finite.size()==1){
+                          if(finite.size()==1){
               auto with_clause=c;
               with_clause.finite_subject_clause=std::make_shared<const RelativeClause>(RelativeClause{finite.front().first,finite.front().second,false,false});
-              if(diagnostics)++(*diagnostics)["@trace/finite_subject_before_add"];
-               add(with_clause,p,end);
-               if(diagnostics)++(*diagnostics)["@trace/finite_subject_after_add"];
-             }
+                             add(with_clause,p,end);
+                            }
             }
          }
          if(!predicate_coordination_support||(!c.modality.empty()&&!perfect_copula)||c.negative||!c.clitic.empty())continue;
@@ -4844,13 +4829,15 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      // single full-range clause, not a that-complement split. Accept
      // it only when the full parse yields exactly one such clause.
      auto full=impl_->parse_research(sl,ts,begin,end,budget,false,&r.rejected_branches);
-     std::map<std::string,std::pair<Clause,Pos>> picked,free_picked;
+     std::map<std::string,std::pair<Clause,Pos>> picked,free_picked,finite_picked;
      for(auto& kv:full){
       if(kv.second.first.object_infinitive)picked.emplace(kv.first,kv.second);
       if(!kv.second.first.free_relative_head.empty())free_picked.emplace(kv.first,kv.second);
+       if(kv.second.first.finite_subject_clause)finite_picked.emplace(kv.first,kv.second);
      }
      if(free_picked.size()==1){clauses.push_back(std::move(free_picked.begin()->second));r.parse_count+=1;handled=true;}
      else if(picked.size()==1){clauses.push_back(std::move(picked.begin()->second));r.parse_count+=1;handled=true;}
+      else if(finite_picked.size()==1&&picked.empty()&&free_picked.empty()){clauses.push_back(std::move(finite_picked.begin()->second));r.parse_count+=1;handled=true;}
     }
     if(!handled&&impl_->subject_relative_support&&punct!="?"&&joins.size()==1&&joins[0].second=="that"){
     auto boundary=joins[0].first;
