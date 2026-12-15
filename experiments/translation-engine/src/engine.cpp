@@ -2341,7 +2341,7 @@ struct Engine::Impl {
     // (empezaste a estudiar francés). The embedded clause is the
     // same controlled-infinitive activity complement used for
     // desire verbs; generation re-emits the governed a.
-    if((concept(c.predicate)=="start"||concept(c.predicate)=="start_obj")&&!c.has_object&&!c.activity_complement&&c.modality.empty()&&!c.shared_subject&&!c.passive&&!c.experiencer_construction&&!c.temporal_interval){
+    if((concept(c.predicate)=="start"||concept(c.predicate)=="start_obj")&&!c.has_object&&!c.activity_complement&&(c.modality.empty()||c.modality=="progressive")&&!c.shared_subject&&!c.passive&&!c.experiencer_construction&&!c.temporal_interval){
      for(auto pr:analyze(l,ts,stop,end,Pos::Preposition,budget))
       if(pr.form->sense=="to"){
        auto subs=parse_research(l,ts,pr.end,end,budget,false,diagnostics,false,Tense::None,&c,false,nullptr,false,true);
@@ -2786,17 +2786,25 @@ struct Engine::Impl {
        if(!controlled_infinitive&&!imperative&&!admits_mood(vf.tense,required_mood)){reject("complement_mood_constraint");continue;}
        if(vf.person!=sf.person||vf.number!=sf.number){if(controlled_infinitive)observe("controlled_agreement_reject");reject("subject_verb_agreement");continue;}
        if(implicit_third_support&&subject.c.implicit_subject){
+        bool snow_chain=concept(v.form->sense)=="start"&&v.modality=="progressive";
+        if(snow_chain){
+         bool ahead=false;
+         for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget))if(pr.form->sense=="to")
+          for(auto inf:analyze(l,ts,pr.end,end,Pos::VerbIntransitive,budget))if(concept(inf.form->sense)=="snow"&&inf.form->features.tense==Tense::Infinitive&&inf.end==end)ahead=true;
+         snow_chain=ahead;
+        }
         // First/third singular imperfect and conditional are syncretic
         // in both languages even if a resource lacks one of the cells.
         if(sf.number==Number::Singular&&(sf.person==Person::First||sf.person==Person::Third)&&
-           (vf.tense==Tense::Imperfect||vf.tense==Tense::Conditional)&&concept(v.form->sense)!="snow"){reject("implicit_subject_person_ambiguity");continue;}
+           (vf.tense==Tense::Imperfect||vf.tense==Tense::Conditional)&&concept(v.form->sense)!="snow"&&!snow_chain){reject("implicit_subject_person_ambiguity");continue;}
         if(concept(v.form->sense)=="snow"&&subject.c.subject!="implicit3"){reject("weather_subject_person");continue;}
+        if(snow_chain&&subject.c.subject!="implicit3"){reject("weather_subject_person");continue;}
         if(subject.c.subject=="implicit3"){
          // Cessative/recent auxiliaries compose with an omitted third-person
          // subject only when negation or a question supplies the mood
          // evidence that distinguishes them from imperative homographs.
          bool cessative_recent_ok=(v.modality=="cessative"||v.modality=="recent")&&(n.first||question);
-         if((!v.modality.empty()&&!cessative_recent_ok&&sf.number!=Number::Plural&&concept(v.form->sense)!="snow")||(vf.tense==Tense::SubjunctivePresent&&!imperative&&concept(v.form->sense)!="snow")){reject("implicit_subject_modal_scope");continue;}
+         if((!v.modality.empty()&&!cessative_recent_ok&&sf.number!=Number::Plural&&concept(v.form->sense)!="snow"&&!snow_chain)||(vf.tense==Tense::SubjunctivePresent&&!imperative&&concept(v.form->sense)!="snow")){reject("implicit_subject_modal_scope");continue;}
          // A question, explicit negation, or attested imperative contrast supplies mood evidence.
          if(vf.tense==Tense::Present&&sf.number==Number::Singular&&!question&&!n.first&&!(cl.first=="refl_3"&&concept(v.form->sense)=="speak_language")){
           auto contrast=indicative_pro_drop.find({l,v.form->sense});
