@@ -2008,7 +2008,7 @@ struct Engine::Impl {
     }
     if(x.activity_complement){
      const auto& a=x.activity_complement->clause;
-     bool desire_shape=concept(x.predicate)=="hate"||concept(x.predicate)=="love"||concept(x.predicate)=="start"||concept(x.predicate)=="start_obj"||concept(x.predicate)=="need";
+     bool desire_shape=concept(x.predicate)=="hate"||concept(x.predicate)=="love"||concept(x.predicate)=="start"||concept(x.predicate)=="start_obj"||concept(x.predicate)=="need"||(concept(x.predicate)=="arrive"&&concept(a.predicate)=="be_identity");
      if(!activity_complement_support||!(x.experiencer_construction&&concept(x.predicate)=="like"&&
         x.subject_features.person==Person::First||desire_shape)||x.nominal_subject||x.has_object||x.has_location||
         x.shared_subject||!x.modality.empty()||!x.clitic.empty()||!x.temporal.empty()||
@@ -3037,6 +3037,18 @@ struct Engine::Impl {
            }
           }
         }
+        // Become chain: arrive plus a plus a copular infinitive
+        // with a bare predicate nominal (llegue a ser médico).
+        if(activity_complement_support&&verb=="arrive"&&!c.activity_complement&&c.modality.empty()&&!c.shared_subject&&!c.has_object)
+         for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget))
+          if(pr.form->sense=="to"){
+           auto subs=parse_research(l,ts,pr.end,end,budget,false,diagnostics,false,Tense::None,&c,false,nullptr,false,true);
+           if(subs.size()!=1)continue;
+           auto rel=subs.begin()->second;
+           if(!rel.first.controlled_infinitive||!rel.first.shared_subject||concept(rel.first.predicate)!="be_identity"||!rel.first.has_nominal_complement)continue;
+           auto composed=c;composed.activity_complement=std::make_shared<const RelativeClause>(RelativeClause{rel.first,rel.second,false,false});
+           add(composed,p,end);
+          }
         const std::set<std::string> locative_verbs={"live","work","sleep","study","walk","run","swim","sing","dance"};
         const std::set<std::string> place_nouns={"house","room","city","school","hospital","country","park","university","restaurant","hotel","library","garden","store"};
         if(locative_verbs.count(concept(c.predicate)))for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget)){
@@ -4102,7 +4114,7 @@ struct Engine::Impl {
    if(!activity_complement_support||c.has_object||
       !c.activity_complement->clause.controlled_infinitive||!c.activity_complement->clause.shared_subject)
     abstain("infinitive_object_integrity");
-   if(concept(c.predicate)=="start"||concept(c.predicate)=="start_obj")words.push_back(one(tl,"to",Pos::Preposition,{}).surface);
+   if(concept(c.predicate)=="start"||concept(c.predicate)=="start_obj"||(concept(c.predicate)=="arrive"&&concept(c.activity_complement->clause.predicate)=="be_identity"))words.push_back(one(tl,"to",Pos::Preposition,{}).surface);
    auto a=generate_research(sl,tl,c.activity_complement->clause,c.activity_complement->predicate_pos);
    words.insert(words.end(),a.begin(),a.end());
   }else if(c.activity_complement){
