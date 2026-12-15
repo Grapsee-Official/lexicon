@@ -1074,7 +1074,7 @@ cases=[
 ("pt-BR","es","Pode ser que neve hoje.",None),
 ("es","pt-BR","Nevó por dos días.","Nevou por dois dias."),
 ("pt-BR","es","Nevou por dois dias.","Nevó por dos días."),
-("es","pt-BR","Hoy había nevado.","Hoje havia nevado."),
+("es","pt-BR","Hoy había nevado.","Havia nevado hoje."),
 ("pt-BR","es","Havia nevado.",None),
 ("pt-BR","es","Hoje pela tarde nós iremos à igreja.","Hoy a tarde nosotros iremos a la iglesia."),
 ("pt-BR","es","A pausa para o almoço é de uma hora.","La pausa para el almuerzo es de una hora."),

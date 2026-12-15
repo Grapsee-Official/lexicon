@@ -2790,12 +2790,13 @@ struct Engine::Impl {
         // in both languages even if a resource lacks one of the cells.
         if(sf.number==Number::Singular&&(sf.person==Person::First||sf.person==Person::Third)&&
            (vf.tense==Tense::Imperfect||vf.tense==Tense::Conditional)&&concept(v.form->sense)!="snow"){reject("implicit_subject_person_ambiguity");continue;}
+        if(concept(v.form->sense)=="snow"&&subject.c.subject!="implicit3"){reject("weather_subject_person");continue;}
         if(subject.c.subject=="implicit3"){
          // Cessative/recent auxiliaries compose with an omitted third-person
          // subject only when negation or a question supplies the mood
          // evidence that distinguishes them from imperative homographs.
          bool cessative_recent_ok=(v.modality=="cessative"||v.modality=="recent")&&(n.first||question);
-         if((!v.modality.empty()&&!cessative_recent_ok&&sf.number!=Number::Plural)||(vf.tense==Tense::SubjunctivePresent&&!imperative&&concept(v.form->sense)!="snow")){reject("implicit_subject_modal_scope");continue;}
+         if((!v.modality.empty()&&!cessative_recent_ok&&sf.number!=Number::Plural&&concept(v.form->sense)!="snow")||(vf.tense==Tense::SubjunctivePresent&&!imperative&&concept(v.form->sense)!="snow")){reject("implicit_subject_modal_scope");continue;}
          // A question, explicit negation, or attested imperative contrast supplies mood evidence.
          if(vf.tense==Tense::Present&&sf.number==Number::Singular&&!question&&!n.first&&!(cl.first=="refl_3"&&concept(v.form->sense)=="speak_language")){
           auto contrast=indicative_pro_drop.find({l,v.form->sense});
