@@ -4396,7 +4396,9 @@ struct Engine::Impl {
    words.push_back(one(tl,"if_condition",Pos::Conjunction,{}).surface);
    auto sub_clause=cond.clause;
    if(sl==Language::BrazilianPortuguese&&tl==Language::Spanish&&sub_clause.verb_features.tense==Tense::SubjunctiveFuture)sub_clause.verb_features.tense=Tense::SubjunctivePresent;
-   auto sub=generate_research(sl,tl,sub_clause,cond.predicate_pos);
+   std::vector<std::string> sub;
+   try{sub=generate_research(sl,tl,sub_clause,cond.predicate_pos);}
+   catch(const Rejected& e){abstain(("conditional_sub:"+std::string(e.what())).c_str());}
    words.insert(words.end(),sub.begin(),sub.end());
   }
   if(!c.trailing_place.empty())words.push_back(one(tl,c.trailing_place,Pos::Adverb,{}).surface);
