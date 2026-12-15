@@ -4653,6 +4653,8 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      auto b=i;if(b>begin&&ts[b-1].surface==",")--b;
      auto left=impl_->parse_research(sl,ts,begin,b,budget,punct=="?",&r.rejected_branches);
      auto right=impl_->parse_research(sl,ts,i+1,end,budget,punct=="?",&r.rejected_branches,false,impl_->clause_chart_support&&sl==Language::BrazilianPortuguese?Tense::SubjunctiveFuture:Tense::None);
+      if(right.empty()&&impl_->clause_chart_support&&sl==Language::BrazilianPortuguese)
+       right=impl_->parse_research(sl,ts,i+1,end,budget,punct=="?",&r.rejected_branches);
      if(left.empty()||right.empty())continue;
      if(!impl_->parse_research(sl,ts,begin,end,budget,punct=="?",&r.rejected_branches).empty())abstain("unresolved_clitic_or_condition");
     }
@@ -5021,7 +5023,8 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      else if(it->second.first.subject!="implicit3"&&s.first.subject=="implicit3")it->second=s;
     }
     r.rejected_branches[matrix_ok.size()==1?"@trace/cond_matrix_ok":"@trace/cond_matrix_bad"]++;
-    r.rejected_branches[sub_dedup.size()==1?"@trace/cond_sub_ok":"@trace/cond_sub_bad"]++;
+    r.rejected_branches[sub_dedup.empty()?"@trace/cond_sub_zero":sub_dedup.size()==1?"@trace/cond_sub_ok":"@trace/cond_sub_multi"]++;
+    r.rejected_branches[sub_ok.empty()?"@trace/cond_subok_zero":"@trace/cond_subok_nonzero"]++;
     if(matrix_ok.size()==1&&sub_dedup.size()==1){
      auto& matrix=matrix_ok.front();
      auto& sub=sub_dedup.begin()->second;
