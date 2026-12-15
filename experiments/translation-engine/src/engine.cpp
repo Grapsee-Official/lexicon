@@ -1951,6 +1951,7 @@ struct Engine::Impl {
   auto add_candidate=[&](Clause c,Pos pos,std::size_t stop,const NounPhrase* front_location){
    auto store=[&](Clause x){
      observe("store_entered");
+     if(x.finite_subject_clause)observe("finite_subject_in_store");
     if(front_location){
      // A detached location modifies the event. Keep it separate from
      // verbal path arguments, noun attachment and other scope operators.
@@ -2197,6 +2198,7 @@ struct Engine::Impl {
     x.question=question;
     observe("complete_clause_analysis");
     observe("parse_stored");
+     if(x.finite_subject_clause)observe("finite_subject_stored");
      parses.emplace(extended_json(x,pos),std::make_pair(x,pos));
     if(parses.size()>128)abstain("parse_budget");
    };
@@ -2489,7 +2491,7 @@ struct Engine::Impl {
    auto add=[&](Clause c,Pos p,std::size_t stop){
     if(st.landmark){
      observe("add_landmark_guard");
-      if(c.temporal_interval||!c.temporal.empty())return;
+      if(c.temporal_interval||!c.temporal.empty()){observe("finite_subject_landmark_return");return;}
      c.temporal_relation=st.landmark->relation;c.temporal_interval=st.landmark->landmark;c.fronted_interval=true;
     }
     add_candidate(std::move(c),p,stop,st.location?&*st.location:nullptr);
