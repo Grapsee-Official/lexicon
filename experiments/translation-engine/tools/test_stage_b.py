@@ -1078,6 +1078,7 @@ cases=[
 ("pt-BR","es","Havia nevado.",None),
 ("es","pt-BR","Estaba empezando a nevar.","Estava começando a nevar."),
 ("pt-BR","es","Estava começando a nevar.","Estaba empezando a nevar."),
+("es","pt-BR","Ella puede confiar en mí.","Ela pode confiar em mim."),
 ("pt-BR","es","Hoje pela tarde nós iremos à igreja.","Hoy a tarde nosotros iremos a la iglesia."),
 ("pt-BR","es","A pausa para o almoço é de uma hora.","La pausa para el almuerzo es de una hora."),
 ("es","pt-BR","La puerta de la casa está cerrada, pero las ventanas están abiertas.","A porta da casa está fechada, mas as janelas estão abertas."),

@@ -3506,8 +3506,8 @@ struct Engine::Impl {
          for(auto q:analyze(l,ts,std::get<2>(obj),end,Pos::Pronoun,budget)){
            if(p==Pos::VerbPrepositional)observe("vp_pronoun_seen");
           const auto id=q.form->sense;
-          if(!indefinite_pronoun(id)&&!(demonstrative_composition_support&&deictic_pronoun(id))&&!(p==Pos::VerbPrepositional&&(id=="he"||id=="she"||id=="they_m"||id=="they_f"||id=="i"||id=="we"))&&!(id=="i_oblique"&&marked)){if(p==Pos::VerbPrepositional)observe("vp_pronoun_filtered");continue;}
-          bool human=person_pronoun(id)||id=="i_oblique";
+          if(!indefinite_pronoun(id)&&!(demonstrative_composition_support&&deictic_pronoun(id))&&!(p==Pos::VerbPrepositional&&(id=="he"||id=="she"||id=="they_m"||id=="they_f"||id=="i"||id=="we"||id=="i_oblique"))&&!(id=="i_oblique"&&marked)){if(p==Pos::VerbPrepositional)observe("vp_pronoun_filtered");continue;}
+          bool human=person_pronoun(id)||(id=="i_oblique"&&p==Pos::VerbTransitive);
           if(human?!human_frames.count(concept(c.predicate)):!(thing_frames.count(concept(c.predicate))||concept(c.predicate).rfind("framet_",0)==0)){reject("vp_deictic_frame_unresolved");continue;}
           if(l==Language::Spanish?(human?std::get<0>(obj)!="to":!(std::get<0>(obj).empty()||p==Pos::VerbPrepositional||concept(c.predicate)=="speak")):(!(std::get<0>(obj).empty()||p==Pos::VerbPrepositional)&&id!="i_oblique")){reject("vp_deictic_preposition_unresolved");continue;}
           auto quantified=c;quantified.has_object=true;quantified.personal_object=human;
@@ -4160,7 +4160,7 @@ struct Engine::Impl {
     if(!c.free_relative_head.empty()&&c.object_relative_clause){
      const auto& frel=*c.object_relative_clause;
      if(frel.nonrestrictive||!frel.object_gap||frel.clause.shared_subject==frel.object_gap)abstain("free_relative_integrity");
-     words.push_back(c.free_relative_head=="todo"?(tl==Language::Spanish?"todo":"tudo"):c.free_relative_head=="isso"?(tl==Language::Spanish?"lo":"isso"):(tl==Language::Spanish?"lo":"o"));
+     words.push_back(c.freguage::Spanish?"lo":"isso"):(tl==Language::Spanish?"lo":"o"));
      words.push_back(one(tl,"that",Pos::Conjunction,{}).surface);
      auto sub=generate_research(sl,tl,frel.clause,frel.predicate_pos);
      words.insert(words.end(),sub.begin(),sub.end());
@@ -4368,6 +4368,9 @@ struct Engine::Impl {
 Engine::Engine(const std::string& d):impl_(std::make_unique<Impl>(d)){}
 Engine::~Engine()=default;Engine::Engine(Engine&&) noexcept=default;Engine& Engine::operator=(Engine&&) noexcept=default;
 Result Engine::translate(std::string_view source,std::string_view target,std::string_view input) const{
+ Result r;r.resource_id=impl_->id;
+ try{
+  auto sl=language(source),std::string_view input) const{
  Result r;r.resource_id=impl_->id;
  try{
   auto sl=language(source),tl=language(target);if(sl==tl)invalid("same_language");
