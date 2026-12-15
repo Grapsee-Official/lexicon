@@ -4017,7 +4017,7 @@ struct Engine::Impl {
    // permit context-dependent third-person omission.
   }else{
    Features req;req.number=sf.number;req.gender=sf.gender;
-   auto& pron=one(tl,c.subject,Pos::Pronoun,req);if(!c.suppress_subject_pronoun)sf=pron.features;
+   auto& pron=one(tl,c.subject,Pos::Pronoun,req);if(!c.shared_subject)sf=pron.features;
    // Explicit pronoun insertion for first-person Spanish pro-drop is
    // a grammatical realization, not a gender or register inference.
    if(!c.shared_subject&&!c.imperative&&!c.suppress_subject_pronoun&&!(tl==Language::Spanish&&!c.interrogative.empty()&&c.subject=="you"))words.push_back(pron.surface);
