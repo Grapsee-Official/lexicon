@@ -4160,7 +4160,7 @@ struct Engine::Impl {
     if(!c.free_relative_head.empty()&&c.object_relative_clause){
      const auto& frel=*c.object_relative_clause;
      if(frel.nonrestrictive||!frel.object_gap||frel.clause.shared_subject==frel.object_gap)abstain("free_relative_integrity");
-     words.push_back(c.freguage::Spanish?"lo":"isso"):(tl==Language::Spanish?"lo":"o"));
+     words.push_back(c.free_relative_head=="todo"?(tl==Language::Spanish?"todo":"tudo"):c.free_relative_head=="isso"?(tl==Language::Spanish?"lo":"isso"):(tl==Language::Spanish?"lo":"o"));
      words.push_back(one(tl,"that",Pos::Conjunction,{}).surface);
      auto sub=generate_research(sl,tl,frel.clause,frel.predicate_pos);
      words.insert(words.end(),sub.begin(),sub.end());
@@ -4368,9 +4368,6 @@ struct Engine::Impl {
 Engine::Engine(const std::string& d):impl_(std::make_unique<Impl>(d)){}
 Engine::~Engine()=default;Engine::Engine(Engine&&) noexcept=default;Engine& Engine::operator=(Engine&&) noexcept=default;
 Result Engine::translate(std::string_view source,std::string_view target,std::string_view input) const{
- Result r;r.resource_id=impl_->id;
- try{
-  auto sl=language(source),std::string_view input) const{
  Result r;r.resource_id=impl_->id;
  try{
   auto sl=language(source),tl=language(target);if(sl==tl)invalid("same_language");
