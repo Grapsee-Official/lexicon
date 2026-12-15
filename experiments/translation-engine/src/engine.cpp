@@ -3882,15 +3882,6 @@ struct Engine::Impl {
    if(c.negative)words.push_back(one(tl,"not",Pos::Negation,{}).surface);
    words.push_back(one(tl,"existential",Pos::Auxiliary,c.verb_features).surface);
    auto np=realize_np(sl,tl,c.object,false);words.insert(words.end(),np.begin(),np.end());
-   if(c.finite_subject_clause){
-    const auto& subj=*c.finite_subject_clause;
-    if(concept(c.predicate)!="be_identity"||!c.implicit_subject||subj.clause.controlled_infinitive||subj.clause.shared_subject||
-       subj.clause.verb_features.tense!=Tense::SubjunctivePresent||subj.clause.passive||subj.clause.experiencer_construction||subj.clause.subject_infinitive||subj.clause.finite_subject_clause)
-     abstain("finite_subject_clause_integrity");
-    words.push_back(one(tl,"that",Pos::Conjunction,{}).surface);
-    auto sub=generate_research(sl,tl,subj.clause,subj.predicate_pos);
-    words.insert(words.end(),sub.begin(),sub.end());
-   }
    if(c.has_location){
     auto loc=realize_location(sl,tl,c);
     words.insert(words.end(),loc.begin(),loc.end());
@@ -4210,6 +4201,15 @@ struct Engine::Impl {
    if(concept(c.predicate)!="be_identity"||!c.implicit_subject||!subj.clause.controlled_infinitive||!subj.clause.shared_subject||
       subj.clause.purpose_clause||subj.clause.activity_complement||subj.clause.coordinated_infinitive)
     abstain("subject_infinitive_integrity");
+   auto sub=generate_research(sl,tl,subj.clause,subj.predicate_pos);
+   words.insert(words.end(),sub.begin(),sub.end());
+  }
+  if(c.finite_subject_clause){
+   const auto& subj=*c.finite_subject_clause;
+   if(concept(c.predicate)!="be_identity"||!c.implicit_subject||subj.clause.controlled_infinitive||subj.clause.shared_subject||
+      subj.clause.verb_features.tense!=Tense::SubjunctivePresent||subj.clause.passive||subj.clause.experiencer_construction||subj.clause.subject_infinitive||subj.clause.finite_subject_clause)
+    abstain("finite_subject_clause_integrity");
+   words.push_back(one(tl,"that",Pos::Conjunction,{}).surface);
    auto sub=generate_research(sl,tl,subj.clause,subj.predicate_pos);
    words.insert(words.end(),sub.begin(),sub.end());
   }
