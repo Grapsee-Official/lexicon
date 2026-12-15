@@ -2789,7 +2789,7 @@ struct Engine::Impl {
         // First/third singular imperfect and conditional are syncretic
         // in both languages even if a resource lacks one of the cells.
         if(sf.number==Number::Singular&&(sf.person==Person::First||sf.person==Person::Third)&&
-           (vf.tense==Tense::Imperfect||vf.tense==Tense::Conditional)){reject("implicit_subject_person_ambiguity");continue;}
+           (vf.tense==Tense::Imperfect||vf.tense==Tense::Conditional)&&concept(v.form->sense)!="snow"){reject("implicit_subject_person_ambiguity");continue;}
         if(subject.c.subject=="implicit3"){
          // Cessative/recent auxiliaries compose with an omitted third-person
          // subject only when negation or a question supplies the mood
