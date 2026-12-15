@@ -2388,7 +2388,7 @@ struct Engine::Impl {
         (pos==Pos::VerbTransitive||pos==Pos::VerbIntransitive)){
       static const std::set<std::string> time_units={"year","month","week","day","hour","minute","winter","summer","spring","autumn","afternoon","morning"};
       for(auto prep:analyze(l,ts,stop,end,Pos::Preposition,budget)){
-       if(prep.form->sense!="por")continue;
+       if(prep.form->sense!="per_frequency")continue;
        for(auto np:nominal(l,ts,prep.end,end,budget,false,diagnostics)){
         if(np.end!=end||np.np.possessor||np.np.coordinate||!time_units.count(concept(np.np.noun)))continue;
         const auto& det=np.np.determiner;
@@ -4281,7 +4281,7 @@ struct Engine::Impl {
      span.push_back(one(tl,"in",Pos::Preposition,{}).surface);
      auto np=realize_np(sl,tl,*c.temporal_interval,false);span.insert(span.end(),np.begin(),np.end());
     }else if(c.temporal_relation=="for_duration"){
-     span.push_back(one(tl,"por",Pos::Preposition,{}).surface);
+     span.push_back(one(tl,"per_frequency",Pos::Preposition,{}).surface);
      auto np=realize_np(sl,tl,*c.temporal_interval,false);span.insert(span.end(),np.begin(),np.end());
     }else if(c.temporal_relation=="at_afternoon"){
      if(tl==Language::BrazilianPortuguese){
