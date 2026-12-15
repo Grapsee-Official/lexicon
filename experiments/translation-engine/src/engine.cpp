@@ -2380,7 +2380,24 @@ struct Engine::Impl {
       auto timed=c;timed.temporal_relation="bare_duration";timed.temporal_interval=std::move(np.np);store(std::move(timed));
      }
     }
-    // Contracted afternoon landmark (vou sair à tarde): PT to_f
+    // Por-duration PP (nevó por una semana): por plus an
+     // indefinite/cardinal time-unit nominal, scoped like the
+     // bare duration above.
+     if(temporal_relation_support&&!complement_head&&c.temporal.empty()&&!c.negative&&!c.temporal_interval&&
+        !c.existential&&!c.experiencer_construction&&!c.shared_subject&&
+        (pos==Pos::VerbTransitive||pos==Pos::VerbIntransitive)){
+      static const std::set<std::string> time_units={"year","month","week","day","hour","minute","winter","summer","spring","autumn","afternoon","morning"};
+      for(auto prep:analyze(l,ts,stop,end,Pos::Preposition,budget)){
+       if(prep.form->sense!="por")continue;
+       for(auto np:nominal(l,ts,prep.end,end,budget,false,diagnostics)){
+        if(np.end!=end||np.np.possessor||np.np.coordinate||!time_units.count(concept(np.np.noun)))continue;
+        const auto& det=np.np.determiner;
+        if(det!="indef"&&det!="cardinal"&&det.rfind("number_",0)!=0)continue;
+        auto timed=c;timed.temporal_relation="for_duration";timed.temporal_interval=std::move(np.np);store(std::move(timed));
+       }
+      }
+     }
+     // Contracted afternoon landmark (vou sair à tarde): PT to_f
     // plus a bare afternoon noun, typed distinctly from the
     // demonstrative bare duration so each language keeps its
     // idiomatic realization.
@@ -4262,6 +4279,9 @@ struct Engine::Impl {
      span.insert(span.end(),np.begin(),np.end());
     }else if(c.temporal_relation=="in_future"){
      span.push_back(one(tl,"in",Pos::Preposition,{}).surface);
+     auto np=realize_np(sl,tl,*c.temporal_interval,false);span.insert(span.end(),np.begin(),np.end());
+    }else if(c.temporal_relation=="for_duration"){
+     span.push_back(one(tl,"por",Pos::Preposition,{}).surface);
      auto np=realize_np(sl,tl,*c.temporal_interval,false);span.insert(span.end(),np.begin(),np.end());
     }else if(c.temporal_relation=="at_afternoon"){
      if(tl==Language::BrazilianPortuguese){
