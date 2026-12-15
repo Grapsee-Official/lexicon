@@ -2284,7 +2284,10 @@ struct Engine::Impl {
      // relative head fills the direct-object gap.
      if(activity_complement_support&&object_gap&&pos==Pos::VerbTransitive&&concept(c.predicate)=="know_answer"&&!c.predicate_pp&&!c.has_object)
       for(auto pr:analyze(l,ts,stop,end,Pos::Preposition,budget))
-       if(pr.form->sense=="de"||pr.form->sense=="de_m"||pr.form->sense=="de_f"){
+       if(pr.form->sense=="de"||pr.form->sense=="de_m"||pr.form->sense=="de_f"||pr.form->sense=="possessor_he"||pr.form->sense=="possessor_she"){
+        if((pr.form->sense=="possessor_he"||pr.form->sense=="possessor_she")&&pr.end==end){
+         auto composed=c;composed.predicate_pp=NounPhrase{pr.form->sense=="possessor_he"?"he":"she","","",pr.form->features};composed.predicate_pp_prep="de";store(std::move(composed));
+        }
         for(auto np:nominal(l,ts,pr.end,end,budget,true,diagnostics,false))
          if(np.end==end&&!np.np.coordinate&&!np.np.possessor){
           auto composed=c;composed.predicate_pp=np.np;composed.predicate_pp_prep="de";store(std::move(composed));
