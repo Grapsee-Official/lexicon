@@ -2279,6 +2279,21 @@ struct Engine::Impl {
           auto composed=c;composed.predicate_pp=NounPhrase{q.form->sense,"","",q.form->features};composed.predicate_pp_prep="purpose";store(std::move(composed));
          }
        }
+     // Topic de-PP on a gapped know clause (lo que sé de él):
+     // saber governs de plus a pronoun/nominal topic while the
+     // relative head fills the direct-object gap.
+     if(activity_complement_support&&object_gap&&pos==Pos::VerbTransitive&&concept(c.predicate)=="know_answer"&&!c.predicate_pp&&!c.has_object)
+      for(auto pr:analyze(l,ts,stop,end,Pos::Preposition,budget))
+       if(pr.form->sense=="de"||pr.form->sense=="de_m"||pr.form->sense=="de_f"){
+        for(auto np:nominal(l,ts,pr.end,end,budget,true,diagnostics,false))
+         if(np.end==end&&!np.np.coordinate&&!np.np.possessor){
+          auto composed=c;composed.predicate_pp=np.np;composed.predicate_pp_prep="de";store(std::move(composed));
+         }
+        for(auto q:analyze(l,ts,pr.end,end,Pos::Pronoun,budget))
+         if(q.end==end&&(q.form->sense=="he"||q.form->sense=="she"||q.form->sense=="they_m"||q.form->sense=="they_f"||q.form->sense=="i"||q.form->sense=="we"||q.form->sense=="i_oblique"||q.form->sense=="you")){
+          auto composed=c;composed.predicate_pp=NounPhrase{q.form->sense,"","",q.form->features};composed.predicate_pp_prep="de";store(std::move(composed));
+         }
+       }
      // Event and existential locatives are independent of the core
     // argument frame. Reuse the same typed place parser and contraction
     // checks as motion/stative predicates. Do not reinterpret an
@@ -3250,6 +3265,8 @@ struct Engine::Impl {
          if(v.end<end&&(ts[v.end].key=="todo"||ts[v.end].key=="tudo")&&v.end+1<end&&
             ((l==Language::Spanish&&ts[v.end+1].key=="lo")||(l==Language::BrazilianPortuguese&&ts[v.end+1].key=="o")))
           heads.push_back({"todo",v.end+2});
+         if(l==Language::BrazilianPortuguese&&v.end+1<end&&ts[v.end].key=="tudo"&&ts[v.end+1].key=="do")
+          heads.push_back({"todo_do",v.end+2});
          if(l==Language::BrazilianPortuguese)
           for(auto prn:analyze(l,ts,v.end,end,Pos::Pronoun,budget))
            if(prn.form->sense.rfind("deictic_",0)==0||prn.form->sense.rfind("dem_",0)==0)
@@ -4160,7 +4177,10 @@ struct Engine::Impl {
     if(!c.free_relative_head.empty()&&c.object_relative_clause){
      const auto& frel=*c.object_relative_clause;
      if(frel.nonrestrictive||!frel.object_gap||frel.clause.shared_subject==frel.object_gap)abstain("free_relative_integrity");
-     words.push_back(c.free_relative_head=="todo"?(tl==Language::Spanish?"todo":"tudo"):c.free_relative_head=="isso"?(tl==Language::Spanish?"lo":"isso"):(tl==Language::Spanish?"lo":"o"));
+     if(c.free_relative_head=="todo_do"){
+      words.push_back(tl==Language::Spanish?"todo":"tudo");
+      words.push_back(tl==Language::Spanish?"lo":one(tl,"de_m",Pos::Preposition,{}).surface);
+     }else words.push_back(c.free_relative_head=="todo"?(tl==Language::Spanish?"todo":"tudo"):c.free_relative_head=="isso"?(tl==Language::Spanish?"lo":"isso"):(tl==Language::Spanish?"lo":"o"));
      words.push_back(one(tl,"that",Pos::Conjunction,{}).surface);
      auto sub=generate_research(sl,tl,frel.clause,frel.predicate_pos);
      words.insert(words.end(),sub.begin(),sub.end());
