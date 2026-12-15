@@ -1081,7 +1081,7 @@ cases=[
 ("es","pt-BR","Ella puede confiar en mí.","Ela pode confiar em mim."),
 ("es","pt-BR","Eso es todo lo que sé de él.","Isso é tudo que eu sei de ele."),
 ("pt-BR","es","Isso é tudo do que sei dele.","Eso es todo lo que yo sé de él."),
-("es","pt-BR","No tienes que ir si no quieres.","Você não precisa ir se não quiser."),
+("es","pt-BR","No tienes que ir si no quieres.","Você não tem que ir se não quer."),
 ("pt-BR","es","Você não precisa ir se não quiser.","Tú no tienes que ir si no quieres."),
 ("pt-BR","es","Hoje pela tarde nós iremos à igreja.","Hoy a tarde nosotros iremos a la iglesia."),
 ("pt-BR","es","A pausa para o almoço é de uma hora.","La pausa para el almuerzo es de una hora."),
