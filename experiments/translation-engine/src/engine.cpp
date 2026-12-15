@@ -2294,6 +2294,12 @@ struct Engine::Impl {
           auto composed=c;composed.predicate_pp=NounPhrase{q.form->sense,"","",q.form->features};composed.predicate_pp_prep="de";store(std::move(composed));
          }
        }
+      // Fused de+pronoun topics (sei dele): the contracted token
+      // analyzes as the pronoun itself with a de-prefixed surface.
+      for(auto q:analyze(l,ts,stop,end,Pos::Pronoun,budget))
+       if(q.end==end&&q.form->surface.rfind("de",0)==0&&(q.form->sense=="he"||q.form->sense=="she"||q.form->sense=="they_m"||q.form->sense=="they_f")){
+        auto composed=c;composed.predicate_pp=NounPhrase{q.form->sense,"","",q.form->features};composed.predicate_pp_prep="de";store(std::move(composed));
+       }
      // Event and existential locatives are independent of the core
     // argument frame. Reuse the same typed place parser and contraction
     // checks as motion/stative predicates. Do not reinterpret an
