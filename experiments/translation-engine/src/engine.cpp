@@ -2726,7 +2726,7 @@ struct Engine::Impl {
       if(controlled_infinitive){
         observe("controlled_entered");
        if(!inherited||question||complement_head||p==Pos::VerbComplement||
-          p==Pos::VerbCopular||!cl.first.empty()||!subject.c.temporal.empty())continue;
+          (p==Pos::VerbCopular&&!activity_complement_support)||!cl.first.empty()||!subject.c.temporal.empty())continue;
        for(auto v:analyze(l,ts,cl.second,end,p,budget)){
         if(v.form->features.tense!=Tense::Infinitive)continue;
         auto logical=sf;logical.tense=Tense::Infinitive;
