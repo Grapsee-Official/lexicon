@@ -3247,7 +3247,21 @@ struct Engine::Impl {
              Clause x=c;x.predicate_pp=np.np;add(x,p,np.end);
             }
           }
-        if(spatial_relation_support&&concept(c.predicate)=="be_state"&&c.modality.empty()&&
+        // Purpose predicate PP (es para mí): para plus a pronoun
+         // or nominal with no other complement present.
+         if(activity_complement_support&&(concept(c.predicate)=="be_identity"||concept(c.predicate)=="be_state")&&c.modality.empty()&&!c.has_nominal_complement&&c.complement_adjective.empty())
+          for(auto pr:analyze(l,ts,v.end,end,Pos::Preposition,budget))
+           if(pr.form->sense=="purpose"){
+            for(auto q:analyze(l,ts,pr.end,end,Pos::Pronoun,budget))
+             if(q.end==end&&(q.form->sense=="he"||q.form->sense=="she"||q.form->sense=="they_m"||q.form->sense=="they_f"||q.form->sense=="i"||q.form->sense=="we"||q.form->sense=="i_oblique"||q.form->sense=="you"||q.form->sense=="you_pl")){
+              Clause x=c;x.predicate_pp=NounPhrase{q.form->sense,"","",q.form->features};x.predicate_pp_prep="purpose";add(x,p,q.end);
+             }
+            for(auto np:nominal(l,ts,pr.end,end,budget,false,diagnostics,false))
+             if(np.end==end&&!np.np.coordinate&&!np.np.possessor){
+              Clause x=c;x.predicate_pp=np.np;x.predicate_pp_prep="purpose";add(x,p,np.end);
+             }
+           }
+         if(spatial_relation_support&&concept(c.predicate)=="be_state"&&c.modality.empty()&&
            !location_question&&(!c.implicit_subject||inflected_locative)){
          for(auto m:spatial_phrases(l,ts,v.end,end,budget,diagnostics)){
           auto loc=c;loc.has_location=true;loc.location=std::move(m.ground);

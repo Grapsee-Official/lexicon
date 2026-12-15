@@ -1085,6 +1085,8 @@ cases=[
 ("pt-BR","es","Você não precisa ir se não quiser.","Tú no necesitas ir si no quiera."),
 ("es","pt-BR","Nevó muchos días.","Nevou muitos dias."),
 ("pt-BR","es","Ele morou na Ucrânia por muitos anos.",None),
+("es","pt-BR","¿Es para él?","É para ele?"),
+("pt-BR","es","É para ele?","¿Es para él?"),
 ("pt-BR","es","Você não precisa ir.","Tú no necesitas ir."),
 ("pt-BR","es","Hoje pela tarde nós iremos à igreja.","Hoy a tarde nosotros iremos a la iglesia."),
 ("pt-BR","es","A pausa para o almoço é de uma hora.","La pausa para el almuerzo es de una hora."),
