@@ -4652,7 +4652,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      // unsplit clause is also complete, reject the scope ambiguity.
      auto b=i;if(b>begin&&ts[b-1].surface==",")--b;
      auto left=impl_->parse_research(sl,ts,begin,b,budget,punct=="?",&r.rejected_branches);
-     auto right=impl_->parse_research(sl,ts,i+1,end,budget,punct=="?",&r.rejected_branches);
+     auto right=impl_->parse_research(sl,ts,i+1,end,budget,punct=="?",&r.rejected_branches,false,impl_->clause_chart_support&&sl==Language::BrazilianPortuguese?Tense::SubjunctiveFuture:Tense::None);
      if(left.empty()||right.empty())continue;
      if(!impl_->parse_research(sl,ts,begin,end,budget,punct=="?",&r.rejected_branches).empty())abstain("unresolved_clitic_or_condition");
     }
@@ -4997,6 +4997,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    // a complete matrix plus a finite si/se clause whose subject
    // person agrees with the matrix when either side is implicit.
    if(!handled&&impl_->clause_chart_support&&punct!="?"&&joins.size()==1&&joins[0].second=="if_condition"){
+     ++r.rejected_branches["@trace/cond_entered"];
     auto matrices=impl_->parse_research(sl,ts,begin,joins[0].first,budget,false,&r.rejected_branches);
     auto subs=impl_->parse_research(sl,ts,joins[0].end,end,budget,false,&r.rejected_branches,false,sl==Language::BrazilianPortuguese?Tense::SubjunctiveFuture:Tense::None,nullptr,false,nullptr,false);
     std::vector<std::pair<Clause,Pos>> matrix_ok,sub_ok;
@@ -5019,12 +5020,15 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      if(it==sub_dedup.end())sub_dedup.emplace(key,s);
      else if(it->second.first.subject!="implicit3"&&s.first.subject=="implicit3")it->second=s;
     }
+    r.rejected_branches[matrix_ok.size()==1?"@trace/cond_matrix_ok":"@trace/cond_matrix_bad"]++;
+    r.rejected_branches[sub_dedup.size()==1?"@trace/cond_sub_ok":"@trace/cond_sub_bad"]++;
     if(matrix_ok.size()==1&&sub_dedup.size()==1){
      auto& matrix=matrix_ok.front();
      auto& sub=sub_dedup.begin()->second;
      bool agree=true;
      if(matrix.first.implicit_subject||sub.first.implicit_subject)
       agree=matrix.first.subject_features.person==sub.first.subject_features.person&&matrix.first.subject_features.number==sub.first.subject_features.number;
+     r.rejected_branches[agree?"@trace/cond_agree":"@trace/cond_disagree"]++;
      if(agree&&impl_->parse_research(sl,ts,begin,end,budget,false,&r.rejected_branches).empty()){
       Clause x=matrix.first;
       auto sub_clause=sub.first;
