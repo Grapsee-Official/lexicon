@@ -2011,7 +2011,7 @@ struct Engine::Impl {
      bool desire_shape=concept(x.predicate)=="hate"||concept(x.predicate)=="love"||concept(x.predicate)=="start"||concept(x.predicate)=="start_obj"||concept(x.predicate)=="need"||(concept(x.predicate)=="arrive"&&concept(a.predicate)=="be_identity");
      if(!activity_complement_support||!(x.experiencer_construction&&concept(x.predicate)=="like"&&
         x.subject_features.person==Person::First||desire_shape)||x.nominal_subject||x.has_object||x.has_location||
-        x.shared_subject||!x.modality.empty()||!x.clitic.empty()||!x.temporal.empty()||
+        x.shared_subject||!(x.modality.empty()||(x.modality=="progressive"&&(concept(x.predicate)=="start"||concept(x.predicate)=="start_obj")))||!x.clitic.empty()||!x.temporal.empty()||
         x.recipient||x.temporal_interval||!x.path_role.empty()||!a.controlled_infinitive||
         !a.shared_subject||a.activity_complement||a.purpose_clause||a.negative||
         a.passive||a.existential||a.experiencer_construction||a.recipient||!a.clitic.empty()||
