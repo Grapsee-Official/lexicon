@@ -4862,7 +4862,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
       for(const auto& entry:matrices){
        auto matrix=entry.second;auto& head=matrix.first;
        static const std::set<std::string> agentive={"work","study","travel","walk","run","leave","return","go","arrive","study_obj","sell","save_money","use"};
-       bool purpose_agentive=(marker.form->sense=="purpose"&&agentive.count(concept(head.predicate)))||(concept(head.predicate)=="go_path"&&head.path_role=="destination");
+       bool purpose_agentive=(marker.form->sense=="purpose"&&agentive.count(concept(head.predicate)))||(concept(head.predicate)=="go_path"&&head.path_role=="destination")||(marker.form->sense!="purpose"&&head.imperative&&(concept(head.predicate)=="go_path"||concept(head.predicate)=="come"));
        if(!purpose_agentive||
           (matrix.second!=Pos::VerbIntransitive&&matrix.second!=Pos::VerbTransitive)||
           head.subject=="implicit3"||head.passive||head.experiencer_construction||
