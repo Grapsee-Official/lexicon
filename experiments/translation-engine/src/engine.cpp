@@ -4652,7 +4652,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
      // unsplit clause is also complete, reject the scope ambiguity.
      auto b=i;if(b>begin&&ts[b-1].surface==",")--b;
      auto left=impl_->parse_research(sl,ts,begin,b,budget,punct=="?",&r.rejected_branches);
-     auto right=impl_->parse_research(sl,ts,i+1,end,budget,punct=="?",&r.rejected_branches,false,impl_->clause_chart_support&&sl==Language::BrazilianPortuguese?Tense::SubjunctiveFuture:Tense::None);
+     auto right=impl_->parse_research(sl,ts,i+1,end,budget,punct=="?"||(impl_->clause_chart_support&&sl==Language::BrazilianPortuguese),&r.rejected_branches,false,impl_->clause_chart_support&&sl==Language::BrazilianPortuguese?Tense::SubjunctiveFuture:Tense::None,nullptr,impl_->clause_chart_support&&sl==Language::BrazilianPortuguese);
       if(right.empty()&&impl_->clause_chart_support&&sl==Language::BrazilianPortuguese)
        right=impl_->parse_research(sl,ts,i+1,end,budget,punct=="?",&r.rejected_branches);
      if(left.empty()||right.empty())continue;
@@ -5001,7 +5001,7 @@ Result Engine::translate(std::string_view source,std::string_view target,std::st
    if(!handled&&impl_->clause_chart_support&&punct!="?"&&joins.size()==1&&joins[0].second=="if_condition"){
      ++r.rejected_branches["@trace/cond_entered"];
     auto matrices=impl_->parse_research(sl,ts,begin,joins[0].first,budget,false,&r.rejected_branches);
-    auto subs=impl_->parse_research(sl,ts,joins[0].end,end,budget,false,&r.rejected_branches,false,sl==Language::BrazilianPortuguese?Tense::SubjunctiveFuture:Tense::None,nullptr,false,nullptr,false);
+    auto subs=impl_->parse_research(sl,ts,joins[0].end,end,budget,true,&r.rejected_branches,false,sl==Language::BrazilianPortuguese?Tense::SubjunctiveFuture:Tense::None,nullptr,true,nullptr,false);
     std::vector<std::pair<Clause,Pos>> matrix_ok,sub_ok;
     for(auto& kv:matrices){
      auto& m=kv.second.first;
