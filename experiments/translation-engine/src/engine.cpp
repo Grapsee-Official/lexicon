@@ -2784,7 +2784,7 @@ struct Engine::Impl {
           auto contrast=indicative_pro_drop.find({l,v.form->sense});
           if(contrast==indicative_pro_drop.end()||contrast->second!=ts[cl.second].key){reject("implicit_subject_mood_ambiguity");continue;}
          }
-         if(!question&&!n.first&&!imperative&&!(cl.first=="refl_3"&&concept(v.form->sense)=="speak_language")&&imperative_homographs.count({l,ts[cl.second].key})){reject("implicit_subject_mood_ambiguity");continue;}
+         if(!question&&!n.first&&!imperative&&!(cl.first=="refl_3"&&concept(v.form->sense)=="speak_language")&&concept(v.form->sense)!="snow"&&imperative_homographs.count({l,ts[cl.second].key})){reject("implicit_subject_mood_ambiguity");continue;}
         }
        }
        auto m=mapping(l,v.form->sense);if(!m||m->source_pos!=p){if(controlled_infinitive)observe("controlled_mapping_reject");reject("missing_directional_predicate");continue;}
