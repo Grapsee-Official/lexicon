@@ -1070,6 +1070,8 @@ cases=[
 ("es","pt-BR","Es imposible que ella llegue tarde.","É impossível que ela chegue tarde."),
 ("es","pt-BR","Él llegó a ser médico.","Ele chegou a ser médico."),
 ("pt-BR","es","É impossível que ela chegue a ser professora.","Es imposible que ella llegue a ser profesora."),
+("es","pt-BR","Es posible que nieve mañana.","É possível que neve amanhã."),
+("pt-BR","es","Pode ser que neve hoje.",None),
 ("pt-BR","es","Hoje pela tarde nós iremos à igreja.","Hoy a tarde nosotros iremos a la iglesia."),
 ("pt-BR","es","A pausa para o almoço é de uma hora.","La pausa para el almuerzo es de una hora."),
 ("es","pt-BR","La puerta de la casa está cerrada, pero las ventanas están abiertas.","A porta da casa está fechada, mas as janelas estão abertas."),

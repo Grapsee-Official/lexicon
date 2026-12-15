@@ -2694,7 +2694,7 @@ struct Engine::Impl {
     if(l==Language::Spanish){Clause c;c.subject="you";c.subject_features.person=Person::Second;c.subject_features.number=Number::Singular;c.implicit_subject=true;c.temporal=st.temporal;subjects.push_back({c,st.next});}
     if(l==Language::Spanish){Clause c;c.subject="you_pl";c.subject_features.person=Person::Second;c.subject_features.number=Number::Plural;c.implicit_subject=true;c.temporal=st.temporal;subjects.push_back({c,st.next});}
     if(l==Language::BrazilianPortuguese){Clause c;c.subject="you";c.subject_features.person=Person::Second;c.subject_features.number=Number::Singular;c.implicit_subject=true;c.temporal=st.temporal;subjects.push_back({c,st.next});}
-    if(implicit_third_support&&!complement_head&&required_mood==Tense::None)for(auto n:{Number::Singular,Number::Plural}){
+    if(implicit_third_support&&!complement_head&&(required_mood==Tense::None||(activity_complement_support&&required_mood==Tense::SubjunctivePresent)))for(auto n:{Number::Singular,Number::Plural}){
      Clause c;c.subject="implicit3";c.subject_features.person=Person::Third;c.subject_features.number=n;c.implicit_subject=true;c.temporal=st.temporal;subjects.push_back({c,st.next});
     }
    }
@@ -2778,7 +2778,7 @@ struct Engine::Impl {
          // subject only when negation or a question supplies the mood
          // evidence that distinguishes them from imperative homographs.
          bool cessative_recent_ok=(v.modality=="cessative"||v.modality=="recent")&&(n.first||question);
-         if((!v.modality.empty()&&!cessative_recent_ok&&sf.number!=Number::Plural)||(vf.tense==Tense::SubjunctivePresent&&!imperative)){reject("implicit_subject_modal_scope");continue;}
+         if((!v.modality.empty()&&!cessative_recent_ok&&sf.number!=Number::Plural)||(vf.tense==Tense::SubjunctivePresent&&!imperative&&concept(v.form->sense)!="snow")){reject("implicit_subject_modal_scope");continue;}
          // A question, explicit negation, or attested imperative contrast supplies mood evidence.
          if(vf.tense==Tense::Present&&sf.number==Number::Singular&&!question&&!n.first&&!(cl.first=="refl_3"&&concept(v.form->sense)=="speak_language")){
           auto contrast=indicative_pro_drop.find({l,v.form->sense});
@@ -3362,7 +3362,7 @@ struct Engine::Impl {
                           std::vector<std::pair<Clause,Pos>> finite;
              for(auto& kv:subordinate){
               auto& rel=kv.second;
-              if(!rel.first.controlled_infinitive&&!rel.first.shared_subject&&!rel.first.implicit_subject&&rel.first.verb_features.tense==Tense::SubjunctivePresent&&!rel.first.passive&&!rel.first.experiencer_construction&&!rel.first.subject_infinitive&&!rel.first.finite_subject_clause&&!rel.first.existential)
+              if(!rel.first.controlled_infinitive&&!rel.first.shared_subject&&(!rel.first.implicit_subject||(rel.first.subject=="implicit3"&&concept(rel.first.predicate)=="snow"))&&rel.first.verb_features.tense==Tense::SubjunctivePresent&&!rel.first.passive&&!rel.first.experiencer_construction&&!rel.first.subject_infinitive&&!rel.first.finite_subject_clause&&!rel.first.existential)
                finite.push_back(rel);
              }
              {
