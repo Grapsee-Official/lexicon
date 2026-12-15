@@ -4017,7 +4017,7 @@ struct Engine::Impl {
    // permit context-dependent third-person omission.
   }else{
    Features req;req.number=sf.number;req.gender=sf.gender;
-   auto& pron=one(tl,c.subject,Pos::Pronoun,req);sf=pron.features;
+   auto& pron=one(tl,c.subject,Pos::Pronoun,req);if(!c.suppress_subject_pronoun)sf=pron.features;
    // Explicit pronoun insertion for first-person Spanish pro-drop is
    // a grammatical realization, not a gender or register inference.
    if(!c.shared_subject&&!c.imperative&&!c.suppress_subject_pronoun&&!(tl==Language::Spanish&&!c.interrogative.empty()&&c.subject=="you"))words.push_back(pron.surface);
@@ -4396,9 +4396,7 @@ struct Engine::Impl {
    words.push_back(one(tl,"if_condition",Pos::Conjunction,{}).surface);
    auto sub_clause=cond.clause;
    if(sl==Language::BrazilianPortuguese&&tl==Language::Spanish&&sub_clause.verb_features.tense==Tense::SubjunctiveFuture)sub_clause.verb_features.tense=Tense::SubjunctivePresent;
-   std::vector<std::string> sub;
-   try{sub=generate_research(sl,tl,sub_clause,cond.predicate_pos);}
-   catch(const Rejected& e){abstain(("conditional_sub:"+std::string(e.what())).c_str());}
+   auto sub=generate_research(sl,tl,sub_clause,cond.predicate_pos);
    words.insert(words.end(),sub.begin(),sub.end());
   }
   if(!c.trailing_place.empty())words.push_back(one(tl,c.trailing_place,Pos::Adverb,{}).surface);
