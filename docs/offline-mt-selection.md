@@ -38,3 +38,41 @@ verify approved hashes before activation and never translate over the network.
 Test cold restart, deletion, low storage and airplane mode on physical phones.
 Require license clearance for each redistributed pack and dependency, independent
 bilingual review and recorded device latency and memory before release.
+
+## Mobile integration evidence · 16 December 2026
+
+The Android and iOS Settings resource page, passage translator and paired reading
+editor now use the pinned Argos inventory. Select a source and destination and
+download the missing packs. Reverse directions may require separate files.
+Installation verifies SHA-256 before extracting only tokenizer and model files
+into staging, then renames the directory. Installed packs can be deleted from
+the app. Inference reads local files only. Android now allows internet access
+for manual downloads. The server sees the IP address and pack names.
+
+| Evidence | What passed |
+|---|---|
+| [Archive audit](https://github.com/Grapsee-Official/lexicon/actions/runs/49755239394) | All 100 sizes, digests, language directions and supported tokenizer formats |
+| [Native pack inference](https://github.com/Grapsee-Official/lexicon/actions/runs/49758726074) | One FLORES input per pack on Linux with the network disabled, no blank outputs or leaked SentencePiece boundaries |
+| [Android ARM64](https://github.com/Grapsee-Official/lexicon/actions/runs/49758725864/job/153287993719) | Native library compiled |
+| [Android app test](https://github.com/Grapsee-Official/lexicon/actions/runs/49761109003/job/153295957646) | Reused debug APKs from the preceding build after correcting the test-only installation flag. Checked routing across 50 codes, downloaded three packs, force-stopped, verified no active network, translated es→pt and es→en→fr, removed es→en and checked the unaffected pack |
+| [iOS simulator](https://github.com/Grapsee-Official/lexicon/actions/runs/49758725864/job/153287994027) | Unsigned Release app compiled and a separate native executable translated es→pt on the simulator |
+
+The combined build run above is red because the first Android installer lacked
+the test-only flag. Its corrected Android retry used the same APKs. The iOS
+probe used a pre-extracted archive and did not exercise the Swift download UI.
+The Android instrumentation invokes the pack and translation APIs directly.
+Neither job proves physical-device performance or UI usability.
+
+Build the iOS translation archive alongside the dictionary library before Xcode
+with `bash native/mt/build-ios.sh` (simulator default) or
+`PLATFORM_NAME=iphoneos ARCHS=arm64 bash native/mt/build-ios.sh` for device builds.
+The Android Gradle build invokes CMake automatically. Source pins are in
+`native/mt/CMakeLists.txt`. The fastBPE header and MIT notice are from
+[036711f](https://github.com/glample/fastBPE/tree/036711f8fdc3265d64e8e123a0761be12c5a8e74).
+The 15 BPE packs use lightweight punctuation processing around fastBPE, not the
+benchmark's full Moses pipeline. Long inputs are translated in bounded chunks.
+The Python benchmark scores do not certify these native differences.
+
+Release remains blocked on bilingual review, dependency and model clearance,
+and physical Android and iOS evidence. Check downloads, interrupted transfers,
+storage pressure, cold and warm latency, peak memory and cancellation on both.
