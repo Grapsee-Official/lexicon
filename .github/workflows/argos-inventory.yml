@@ -1,0 +1,34 @@
+name: Verify Argos pack formats
+on:
+  push:
+    branches: [codex/offline-mt-benchmark]
+    paths: ['.github/workflows/argos-inventory.yml','native/mt/catalog.jsonl']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: native/mt
+      - shell: python
+        run: |
+          import concurrent.futures, json, hashlib, subprocess, zipfile, pathlib
+          def inspect(row):
+              pair,url,size,digest=json.loads(row)
+              f=pathlib.Path(pair+'.zip')
+              subprocess.run(['curl','-fsSL','--retry','3',url,'-o',str(f)],check=True)
+              assert f.stat().st_size==size and hashlib.sha256(f.read_bytes()).hexdigest()==digest
+              with zipfile.ZipFile(f) as z:
+                  meta=json.loads(z.read(next(n for n in z.namelist() if n.endswith('/metadata.json'))))
+                  assert pair==meta['from_code']+'_'+meta['to_code']
+                  names=[n.split('/',1)[1] for n in z.namelist() if '/' in n]
+                  print(pair,meta.get('target_prefix',''),[n for n in names if n.endswith('.model')],flush=True)
+                  ok='sentencepiece.model' in names and not meta.get('target_prefix') and 'model/model.bin' in names
+              f.unlink()
+              return pair if not ok else None
+          with concurrent.futures.ThreadPoolExecutor(4) as pool:
+              invalid=list(filter(None,pool.map(inspect,open('native/mt/catalog.jsonl'))))
+          print('Unsupported',invalid)
+          assert not invalid
