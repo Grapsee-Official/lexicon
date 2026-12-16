@@ -1,0 +1,36 @@
+name: Offline native inference on every Argos pack
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/offline-mt/native/**', '.github/workflows/argos-native-probe.yml', 'native/mt/translate.cpp', 'native/mt/bpe.hpp', 'native/mt/catalog.jsonl']
+permissions:
+  contents: read
+jobs:
+  native-inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            native/mt
+            experiments/offline-mt
+            experiments/translation-engine/fixtures/frozen
+            scripts/offline-mt/native
+      - run: |
+          cp scripts/offline-mt/native/probe.cpp native/mt/smoke.cpp
+          cmake -S native/mt -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build build --parallel 3 --target mt_smoke
+      - working-directory: experiments/offline-mt
+        run: |
+          pip install sacrebleu==2.5.1
+          curl -fsSL --retry 2 https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz -o flores.tgz
+          echo 'b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6  flores.tgz' | sha256sum -c -
+          python corpus.py
+          python matrix.py
+          python ../../scripts/offline-mt/native/probe.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-pack-probes
+          path: experiments/offline-mt/native-results.jsonl

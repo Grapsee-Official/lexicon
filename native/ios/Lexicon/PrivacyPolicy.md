@@ -113,6 +113,15 @@ Each uploaded report **does not** contain:
 Crash reports are **aggregated and triaged**, not profiled. We use them to fix
 bugs.
 
+### Optional offline translation downloads
+
+When you choose Download in Settings or the translator, the app contacts
+argos-net.com over HTTPS. The host receives your IP address and the requested
+pack names. A translation through English can require two downloads. Your
+passage is processed locally. Installed packs work offline, are excluded from
+device backups and can be removed in Settings. Turning off dictionary sync
+does not prevent downloads you explicitly request.
+
 ### 4.2 Anonymous sync metadata
 
 Lexicon supports **optional delta-sync** of language-pack updates — i.e. when a
@@ -253,10 +262,7 @@ equivalent to setting both individual toggles to off.
 
 ### Nuclear option: airplane mode
 
-Because Lexicon is offline-first, simply enabling iOS Airplane Mode (or
-revoking Lexicon's "Local Network" / cellular / Wi-Fi permission via iOS
-Settings) prevents any and all network egress from the app. The dictionary
-keeps working.
+With Wi-Fi and cellular data off, the dictionary and installed translation packs keep working. Downloading additional packs requires connectivity.
 
 ---
 
@@ -371,6 +377,7 @@ The latest version of this policy is always available inside the app at
 Lexicon ships with the following third-party open-source components, none of
 which collect data:
 
+- **CTranslate2, SentencePiece, fastBPE and Ruy** — local translation and tokenization.
 - **SQLite** (public domain) — on-device dictionary store.
 - **zstd** (BSD-3-Clause) — delta-compressed language-pack downloads.
 - **Apple SwiftUI, Foundation, Speech, Vision** — first-party Apple frameworks.

@@ -1268,6 +1268,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
                 TextButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) } }) { Text("Manage system keyboards") }
             }
             3 -> {
+                PackManager(ink, colors.primary)
                 ChildParagraph(state.catalogInfo?.let { "${it.wordCount} installed dictionary entries" } ?: "Using the bundled starter dictionary.", ink)
                 state.catalogInfo?.let { ChildParagraph("${it.languages.size} languages · ${it.translationCount} translations", ink) }
                 Button(onClick = { navigate(ChildKind.LANGUAGES, 2) }) { Text("Offline Library & Downloads") }
@@ -2258,7 +2259,7 @@ private val helpDestinationLabels=listOf(
     "Backup & Restore","Accessibility & Reading Controls","Notifications & Reminders"
 )
 private val helpEntries=listOf(
-    HelpEntry("Translation","How do I translate a sentence?","Choose Translation Studio, then Passage Translation. Dictionary results are recorded equivalents, not generated sentences. The system translator requires a supported installed language pair.",ChildKind.TRANSLATION_STUDIO,9),
+    HelpEntry("Translation","How do I translate a sentence?","Choose Translation Studio, then Passage Translation. Dictionary results are recorded equivalents, not generated sentences. Choose the source and destination, then download the required Argos packs here or in Settings. Subsequent translations work offline.",ChildKind.TRANSLATION_STUDIO,9),
     HelpEntry("Communication","Can I keep a conversation?","Open the Correspondence Archive from the Conversation Translator and keep a named snapshot. Review speech transcription and translation before sending or saving.",ChildKind.CONVERSATION,0),
     HelpEntry("Camera and documents","Which documents can I read?","Use the acquisition shelf for plain text, Markdown, supported PDF, unprotected EPUB and DOCX. Extracted text does not retain original page layout. Check OCR and reading order before keeping a volume.",ChildKind.READING_LIBRARY,1),
     HelpEntry("Text selection","Can Lexicon replace selected text in another app?","Android replacement is available only when the original app supplies an editable text-selection handoff. On iOS, copy, share or import the text and paste a reviewed result yourself.",ChildKind.ONBOARDING,4),
@@ -2597,7 +2598,7 @@ private fun NativeLibrariesForm(ink:Color) {
     val context=LocalContext.current
     var status by rememberSaveable{mutableStateOf("")}
     Text("The tools behind the library",color=ink,fontFamily=DisplayFontFamily,fontSize=25.sp)
-    ChildParagraph("Lexicon uses native Kotlin and Jetpack Compose, Android platform services, SQLite, PDFBox Android, Google's bundled ML Kit text-recognition and language-identification libraries, and the project's C++ dictionary engine. License terms differ by dependency.",ink)
+    ChildParagraph("Lexicon uses native Kotlin and Jetpack Compose, Android platform services, SQLite, PDFBox Android, Google's bundled ML Kit text-recognition and language-identification libraries, and the project's C++ dictionary engine. Offline translation uses CTranslate2, SentencePiece, fastBPE, Ruy and separately downloaded Argos packs. License terms differ by dependency.",ink)
     ChildParagraph("The repository is the authoritative location for this build's dependency declarations. This list is not a complete legal attribution inventory.",ink)
     listOf("Native Android dependencies" to "https://github.com/Grapsee-Official/lexicon/blob/main/native/android/app/build.gradle.kts",
         "Project source" to "https://github.com/Grapsee-Official/lexicon").forEach { (title,url)->

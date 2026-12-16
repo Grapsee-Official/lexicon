@@ -1,0 +1,37 @@
+name: Audit offline MT results including empty outputs
+on:
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            experiments/offline-mt
+            experiments/translation-engine/fixtures/frozen
+            scripts/offline-mt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49748835392
+          pattern: mlkit-*
+          path: experiments/offline-mt/evidence
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49744143349
+          name: argos-evidence
+          path: experiments/offline-mt/evidence/argos-evidence
+      - working-directory: experiments/offline-mt
+        shell: bash
+        run: |
+          pip install sacrebleu==2.5.1
+          curl -fsSL --retry 2 https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz -o flores.tgz
+          echo 'b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6  flores.tgz' | sha256sum -c -
+          python corpus.py
+          python matrix.py
+          python ../../scripts/offline-mt/audit.py | tee -a "$GITHUB_STEP_SUMMARY"

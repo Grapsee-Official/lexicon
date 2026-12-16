@@ -1,0 +1,133 @@
+name: Native offline translation
+on:
+  push:
+    branches: [main]
+    paths: ['native/**', '.github/workflows/mobile-mt.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  runtime:
+    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[ios-only]')"
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [linux, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: native/mt
+      - name: Build native runtime
+        run: |
+          flags=()
+          case "${{ matrix.target }}" in
+            android) flags+=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DANDROID_STL=c++_shared);;
+          esac
+          cmake -S native/mt -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 "${flags[@]}"
+          cmake --build build --parallel 3
+      - if: matrix.target == 'linux'
+        run: |
+          read -r url sha < <(jq -r 'select(.[0]=="es_pt") | [.[1],.[3]]|@tsv' native/mt/catalog.jsonl)
+          curl -fsSL --retry 3 "$url" -o pack.zip
+          echo "$sha  pack.zip" | sha256sum -c -
+          unzip -q pack.zip -d pack
+          sudo unshare -n build/mt_smoke pack/*
+  android-app:
+    if: "!contains(github.event.head_commit.message, '[ios-only]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            native/android
+            native/cpp
+            native/mt
+      - uses: actions/download-artifact@v4
+        if: contains(github.event.head_commit.message, '[reuse-apks]')
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49758725864
+          name: android-emulator-apks
+          path: native/mt/test-apks
+      - uses: actions/setup-java@v4
+        if: "!contains(github.event.head_commit.message, '[reuse-apks]')"
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+        if: "!contains(github.event.head_commit.message, '[reuse-apks]')"
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0 ndk;26.3.11579264 cmake;3.22.1'
+      - working-directory: native/android
+        if: "!contains(github.event.head_commit.message, '[reuse-apks]')"
+        run: |
+          sh gradlew -Pandroid.injected.build.abi=x86_64 compileDebugKotlin compileDebugAndroidTestKotlin testDebugUnitTest assembleDebug assembleDebugAndroidTest --max-workers=2
+          find app/build -name '*.apk' -print
+          mkdir -p ../mt/test-apks
+          cp "$(find app/build -type f -name '*debug*.apk' ! -ipath '*androidtest*' -print -quit)" ../mt/test-apks/app.apk
+          cp "$(find app/build -type f -name '*.apk' -ipath '*androidtest*' -print -quit)" ../mt/test-apks/test.apk
+      - uses: actions/upload-artifact@v4
+        if: "!contains(github.event.head_commit.message, '[reuse-apks]')"
+        with:
+          name: android-emulator-apks
+          path: native/mt/test-apks/
+          retention-days: 5
+      - run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disk-size: 8192M
+          ram-size: 4096M
+          script: bash native/mt/android-test.sh
+  ios-app:
+    if: "!contains(github.event.head_commit.message, '[android-only]')"
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            native/ios
+            native/mt
+            native/cpp
+      - name: Build C++ engine for iOS simulator
+        run: |
+          SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          ARCH="$(uname -m)"
+          mkdir -p native/cpp/build-ios-sim native/ios/Lexicon/Engine/lib
+          for src in native/cpp/src/*.cpp; do
+            def=""
+            if [ "$(basename "$src")" = "hash_table.cpp" ]; then def="-DLEXICON_UNICODE_EXTERNAL"; fi
+            obj="native/cpp/build-ios-sim/$(basename "${src%.cpp}").o"
+            xcrun --sdk iphonesimulator clang++ -target "${ARCH}-apple-ios16.0-simulator" -isysroot "$SDK" -std=c++17 -O2 -fPIC ${def} -I native/cpp/include -c "$src" -o "$obj"
+          done
+          xcrun --sdk iphonesimulator clang -target "${ARCH}-apple-ios16.0-simulator" -isysroot "$SDK" -std=c99 -O2 -fPIC -DUTF8PROC_STATIC -c native/cpp/third_party/utf8proc/utf8proc.c -o native/cpp/build-ios-sim/utf8proc.o
+          xcrun --sdk iphonesimulator libtool -static -o native/ios/Lexicon/Engine/lib/liblexicon-engine.a native/cpp/build-ios-sim/*.o
+          cp -r native/cpp/include/lexicon native/ios/Lexicon/Engine/lib/
+      - name: Compile native SwiftUI Release (unsigned simulator validation)
+        working-directory: native/ios
+        run: |
+          ARCH="$(uname -m)"
+          bash ../mt/build-ios.sh
+          xcodebuild -project Lexicon.xcodeproj -scheme Lexicon -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -configuration Release -derivedDataPath "${RUNNER_TEMP}/DerivedData" ARCHS="$ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" OTHER_LDFLAGS='$(inherited) -llexicon-engine -lsqlite3 -lc++ -L$(SRCROOT)/Lexicon/Engine/lib' HEADER_SEARCH_PATHS='$(inherited) $(SRCROOT)/Lexicon $(SRCROOT)/Lexicon/Engine $(SRCROOT)/Lexicon/Engine/lib $(SRCROOT)/../cpp/include' build
+
+      - name: Run native inference in an iOS simulator
+        run: |
+          set -euo pipefail
+          read -r url sha < <(jq -r 'select(.[0]=="es_pt") | [.[1],.[3]]|@tsv' native/mt/catalog.jsonl)
+          curl -fsSL --retry 3 "$url" -o pack.zip
+          echo "$sha  pack.zip" | shasum -a 256 -c -
+          unzip -q pack.zip -d pack
+          sdk="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          xcrun --sdk iphonesimulator clang++ -std=c++17 -target "$(uname -m)-apple-ios16.0-simulator" \
+            -isysroot "$sdk" native/mt/smoke.cpp native/ios/Lexicon/Engine/lib/liblexora_mt.a \
+            -framework Foundation -o "$RUNNER_TEMP/mt-smoke"
+          device="$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name|startswith("iPhone"))][0].udid')"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl spawn "$device" "$RUNNER_TEMP/mt-smoke" "$PWD"/pack/*

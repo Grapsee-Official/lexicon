@@ -690,7 +690,7 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
     var pendingText by remember { mutableStateOf<Triple<String,String,com.lexicon.data.ImportedReadingText>?>(null) }
     val state by vm.uiState.collectAsState()
     val languages = remember(state.catalogInfo) {
-        (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) } + listOf(StudioLanguage("en","English")) +
+        (state.catalogInfo?.languages.orEmpty().map { StudioLanguage(it.code,it.name) } + Argos.languages +
             LexiconData.thirtySixLanguages.map { StudioLanguage(it.second,it.first) }).distinctBy { it.code }.sortedBy { it.name }
     }
     var original by rememberSaveable { mutableStateOf("") }
@@ -1294,9 +1294,10 @@ private fun ParallelDeviceTranslation(original:String,existing:String,sourceCode
     var job by remember{mutableStateOf<kotlinx.coroutines.Job?>(null)}
     var preview by remember{mutableStateOf<List<String>?>(null)}
     var status by remember{mutableStateOf("")}
-    androidx.compose.runtime.LaunchedEffect(refresh){
-        checked=false;ready=false
-        if(valid && android.os.Build.VERSION.SDK_INT>=31) ready=LocalPassageTranslator.ready(context,sourceCode,targetCode)
+    androidx.compose.runtime.LaunchedEffect(refresh,valid,sourceCode,targetCode){
+        checked=false
+        val packs = Argos.route(sourceCode,targetCode)
+        ready = valid && packs.isNotEmpty() && packs.all { it.installed(context) }
         checked=true
     }
     Column(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -1304,27 +1305,26 @@ private fun ParallelDeviceTranslation(original:String,existing:String,sourceCode
         Text("Prepare the facing leaf",color=ink,fontFamily=DisplayFontFamily,fontSize=22.sp)
         ChildParagraph("Optional local machine translation: up to 32 lines, 4,096 text units per line and 16,000 in the resulting text. Each original line remains paired with its own translation.",ink)
         ChildParagraph(when{
-            android.os.Build.VERSION.SDK_INT<31 -> "System translation requires Android 12 or newer."
             !valid -> "Choose two different languages and a passage within the limits."
             !checked -> "Checking installed resources…"
             ready -> "Installed on-device translation pair is available."
-            else -> "No installed provider reports this pair. You can still supply your own translation."
+            else -> "Choose a supported pair and download its packs, or supply your own translation."
         },ink)
         if(busy){
             androidx.compose.material3.LinearProgressIndicator(progress=completed.toFloat()/lines.size.coerceAtLeast(1),modifier=Modifier.fillMaxWidth())
             ChildParagraph(completed.toString()+" of "+lines.size+" lines translated",ink)
             OutlinedButton(onClick={job?.cancel();status="Preparation cancelled. Existing text is unchanged."}){Text("Cancel preparation")}
         }else{
-            if(valid && !ready && android.os.Build.VERSION.SDK_INT>=31)TextButton(onClick={refresh++}){Text("Check resources again")}
+            if(valid) PackControls(sourceCode,targetCode,ink) { refresh++ }
             Button(enabled=valid && ready && checked,onClick={
-                if(android.os.Build.VERSION.SDK_INT>=31){
+                if(ready){
                     busy=true;completed=0;preview=null;status=""
                     job=scope.launch{
                         try{
                             val translated=mutableListOf<String>()
                             var units=0
                             for((index,line) in lines.withIndex()){
-                                val result=LocalPassageTranslator.translate(context,sourceCode,targetCode,line)
+                                val result=Argos.translate(context,Argos.route(sourceCode,targetCode),line)
                                 val clean=result?.lineSequence()?.map{it.trim()}?.filter{it.isNotEmpty()}?.joinToString(" ").orEmpty()
                                 if(clean.isBlank() || '\u0000' in clean){status="No usable translation for line "+(index+1)+". Existing text is unchanged.";return@launch}
                                 units+=clean.length+if(index==0)0 else 1

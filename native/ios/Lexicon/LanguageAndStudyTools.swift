@@ -1322,6 +1322,7 @@ struct SettingsTools: View {
                 Button("Language Explorer") { open(.languages, 0) }
                 Text("Manage installed keyboards in iOS Settings → General → Keyboard.").font(.lexiconLong(15))
             case 3:
+                PackSettings()
                 Text(vm.catalogInfo.map { "\($0.wordCount) installed dictionary entries" } ??
                      "Using the bundled starter dictionary.").font(.lexiconLong(16))
                 if let info = vm.catalogInfo {
@@ -2534,7 +2535,7 @@ func helpArticleTitle(_ key:String)->String{
 }
 private let helpDestinationLabels=["Passage Translation","Conversation Translator","Import Book & Document","Text Selection","Writing Studio","Reading Library","Language Explorer","Install a catalogue","Personal Study Plan","Personal Collections","Profile","Privacy & Data Control","Backup & Restore","Accessibility & Reading Controls","Notifications & Reminders"]
 private let helpEntries:[HelpEntry]=[
-    HelpEntry(topic:"Translation",question:"How do I translate a sentence?",answer:"Choose Translation Studio, then Passage Translation. Dictionary results are recorded equivalents, not generated sentences. The system translator requires a supported installed language pair.",kind:.translationStudio,index:9),
+    HelpEntry(topic:"Translation",question:"How do I translate a sentence?",answer:"Choose Translation Studio, then Passage Translation. Dictionary results are recorded equivalents, not generated sentences. Choose the source and destination, then download the required Argos packs here or in Settings. Subsequent translations work offline.",kind:.translationStudio,index:9),
     HelpEntry(topic:"Communication",question:"Can I keep a conversation?",answer:"Open the Correspondence Archive from the Conversation Translator and keep a named snapshot. Review speech transcription and translation before sending or saving.",kind:.conversation,index:0),
     HelpEntry(topic:"Camera and documents",question:"Which documents can I read?",answer:"Use the acquisition shelf for plain text, Markdown, supported PDF, unprotected EPUB and DOCX. Extracted text does not retain original page layout. Check OCR and reading order before keeping a volume.",kind:.readingLibrary,index:1),
     HelpEntry(topic:"Text selection",question:"Can Lexicon replace selected text in another app?",answer:"Android replacement is available only when the original app supplies an editable text-selection handoff. On iOS, copy, share or import the text and paste a reviewed result yourself.",kind:.onboarding,index:4),
@@ -2924,7 +2925,7 @@ private struct NativeLibrariesForm:View {
     var body:some View {
         VStack(alignment:.leading,spacing:12){
             Text("The tools behind the library").font(.lexiconDisplay(25))
-            Text("Lexicon uses native SwiftUI, Apple platform frameworks, SQLite, ZIPFoundation and the project's C++ dictionary engine. License terms differ by dependency.").font(.lexiconLong(16))
+            Text("Lexicon uses native SwiftUI, Apple platform frameworks, SQLite, ZIPFoundation and the project's C++ dictionary engine. Offline translation uses CTranslate2, SentencePiece, fastBPE, Ruy and separately downloaded Argos packs. License terms differ by dependency.").font(.lexiconLong(16))
             Text("The repository is the authoritative location for this build's dependency declarations. This list is not a complete legal attribution inventory.").font(.lexiconLong(15))
             if let url=URL(string:"https://github.com/Grapsee-Official/lexicon/blob/main/native/ios/Lexicon.xcodeproj/project.pbxproj"){Link("Native iOS dependencies",destination:url)}
             if let url=URL(string:"https://github.com/Grapsee-Official/lexicon"){Link("Project source",destination:url)}

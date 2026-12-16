@@ -31,3 +31,4 @@
 #import "../../cpp/include/lexicon/c_api.h"
 
 #endif /* LEXICON_ENGINE_BRIDGING_HEADER_H */
+#import "../../../mt/translate.h"
