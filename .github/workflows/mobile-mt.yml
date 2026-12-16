@@ -5,6 +5,7 @@ on:
     paths: ['native/**', '.github/workflows/mobile-mt.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   runtime:
     if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[ios-only]')"
@@ -44,15 +45,25 @@ jobs:
             native/android
             native/cpp
             native/mt
+      - uses: actions/download-artifact@v4
+        if: contains(github.event.head_commit.message, '[reuse-apks]')
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49758725864
+          name: android-emulator-apks
+          path: native/mt/test-apks
       - uses: actions/setup-java@v4
+        if: "!contains(github.event.head_commit.message, '[reuse-apks]')"
         with:
           distribution: temurin
           java-version: '17'
           cache: gradle
       - uses: android-actions/setup-android@v3
+        if: "!contains(github.event.head_commit.message, '[reuse-apks]')"
         with:
           packages: 'platforms;android-34 build-tools;34.0.0 ndk;26.3.11579264 cmake;3.22.1'
       - working-directory: native/android
+        if: "!contains(github.event.head_commit.message, '[reuse-apks]')"
         run: |
           sudo chmod 666 /dev/kvm
           sh gradlew -Pandroid.injected.build.abi=x86_64 compileDebugKotlin compileDebugAndroidTestKotlin testDebugUnitTest assembleDebug assembleDebugAndroidTest --max-workers=2
@@ -61,6 +72,7 @@ jobs:
           cp "$(find app/build -type f -name '*debug*.apk' ! -ipath '*androidtest*' -print -quit)" ../mt/test-apks/app.apk
           cp "$(find app/build -type f -name '*.apk' -ipath '*androidtest*' -print -quit)" ../mt/test-apks/test.apk
       - uses: actions/upload-artifact@v4
+        if: "!contains(github.event.head_commit.message, '[reuse-apks]')"
         with:
           name: android-emulator-apks
           path: native/mt/test-apks/
