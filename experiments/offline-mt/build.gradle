@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' version '8.6.0' }
+android {
+    namespace 'mt.bench'
+    compileSdk 35
+    defaultConfig {
+        minSdk 24
+        targetSdk 35
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+}
+dependencies {
+    implementation 'com.google.mlkit:translate:17.0.3'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'junit:junit:4.13.2'
+}
