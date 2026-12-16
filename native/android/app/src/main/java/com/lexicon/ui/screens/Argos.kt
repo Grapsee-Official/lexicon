@@ -28,7 +28,7 @@ internal object Argos {
     data class Pack(val id: String, val url: String, val bytes: Long, val hash: String) {
         fun dir(context: Context) = File(context.noBackupFilesDir, "mt/$id-$hash")
         fun installed(context: Context) = dir(context).resolve("model/model.bin").isFile &&
-            dir(context).resolve("sentencepiece.model").isFile
+            (dir(context).resolve("sentencepiece.model").isFile || dir(context).resolve("bpe.model").isFile)
     }
     val packs = catalogNative().lineSequence().filter { it.isNotBlank() }.map {
         val a = JSONArray(it)
@@ -105,7 +105,7 @@ internal object Argos {
                         ensureActive()
                         val entry = zip.nextEntry ?: break
                         val name = entry.name.substringAfter('/', "")
-                        if (entry.isDirectory || !(name == "sentencepiece.model" ||
+                        if (entry.isDirectory || !(name == "sentencepiece.model" || name == "bpe.model" ||
                             name.matches(Regex("model/[a-zA-Z0-9_.-]+")))) continue
                         val file = stage.resolve(name)
                         check(file.canonicalPath.startsWith(stage.canonicalPath + "/"))
@@ -113,7 +113,7 @@ internal object Argos {
                         file.outputStream().use { zip.copyTo(it) }
                     }
                 }
-                check(stage.resolve("sentencepiece.model").isFile && stage.resolve("model/model.bin").isFile)
+                check((stage.resolve("sentencepiece.model").isFile || stage.resolve("bpe.model").isFile) && stage.resolve("model/model.bin").isFile)
                 ensureActive()
                 if (dest.exists()) check(dest.deleteRecursively())
                 check(stage.renameTo(dest))

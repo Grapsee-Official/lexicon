@@ -4,6 +4,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <mutex>
+#include "bpe.hpp"
 
 extern "C" char *lexora_translate(const char *directory, const char *text) {
   if (!directory || !text || !*text) return nullptr;
@@ -12,9 +13,12 @@ extern "C" char *lexora_translate(const char *directory, const char *text) {
     std::lock_guard<std::mutex> guard(gate);
     std::string root(directory);
     sentencepiece::SentencePieceProcessor tokenizer;
-    if (!tokenizer.Load(root + "/sentencepiece.model").ok()) return nullptr;
+    bool sp = tokenizer.Load(root + "/sentencepiece.model").ok();
     std::vector<std::string> tokens;
-    if (!tokenizer.Encode(text, &tokens).ok() || tokens.empty() || tokens.size() > 384)
+    if (sp) {
+      if (!tokenizer.Encode(text, &tokens).ok()) return nullptr;
+    } else tokens = ArgosBpe().encode(root + "/bpe.model", text);
+    if (tokens.empty() || tokens.size() > 384)
       return nullptr; // Reject long input instead of silently truncating it.
     ctranslate2::Translator model(root + "/model", ctranslate2::Device::CPU,
                                   ctranslate2::ComputeType::INT8);
@@ -25,7 +29,8 @@ extern "C" char *lexora_translate(const char *directory, const char *text) {
     auto output = model.translate_batch({tokens}, opts);
     const auto& pieces = output.at(0).hypotheses.at(0);
     std::string value;
-    if (pieces.size() >= 512 || !tokenizer.Decode(pieces, &value).ok() || value.empty())
+    if (!sp) value = ArgosBpe::decode(pieces);
+    if (pieces.size() >= 512 || (sp && !tokenizer.Decode(pieces, &value).ok()) || value.empty())
       return nullptr;
     return strdup(value.c_str());
   } catch (...) { return nullptr; }

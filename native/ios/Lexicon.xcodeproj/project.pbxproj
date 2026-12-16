@@ -43,6 +43,7 @@
                 3A0000000000000000000102 /* ReadingTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000102 /* ReadingTools.swift */; };
                 3A0000000000000000000101 /* WritingTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000101 /* WritingTools.swift */; };
                 3A0000000000000000000100 /* TranslationTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000100 /* TranslationTools.swift */; };
+                3A00000000000000000009F1 /* OfflinePacks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A00000000000000000009F1 /* OfflinePacks.swift */; };
 /* Swift sources — Engine */
                 3A0000000000000000000060 /* LexiconEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000060 /* LexiconEngine.swift */; };
                 3A0000000000000000000061 /* LexiconEditMenuInteraction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000061 /* LexiconEditMenuInteraction.swift */; };
@@ -132,6 +133,7 @@
                 2A0000000000000000000102 /* ReadingTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingTools.swift; sourceTree = "<group>"; };
                 2A0000000000000000000101 /* WritingTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WritingTools.swift; sourceTree = "<group>"; };
                 2A0000000000000000000100 /* TranslationTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationTools.swift; sourceTree = "<group>"; };
+                2A00000000000000000009F1 /* OfflinePacks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflinePacks.swift; sourceTree = "<group>"; };
 /* Swift sources — Engine */
                 2A0000000000000000000060 /* LexiconEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LexiconEngine.swift; sourceTree = "<group>"; };
                 2A0000000000000000000061 /* LexiconEditMenuInteraction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LexiconEditMenuInteraction.swift; sourceTree = "<group>"; };
@@ -213,6 +215,7 @@
                                 2A0000000000000000000102 /* ReadingTools.swift */,
                                 2A0000000000000000000101 /* WritingTools.swift */,
                                 2A0000000000000000000100 /* TranslationTools.swift */,
+                                2A00000000000000000009F1 /* OfflinePacks.swift */,
                                 1A0000000000000000000016 /* Info.plist */,
                                 1A0000000000000000000017 /* Assets.xcassets */,
                                 7E12A8400000000000000003 /* OfflineCatalog */,
@@ -345,11 +348,26 @@
                 };
 /* End PBXGroup section */
 
+/* Begin PBXShellScriptBuildPhase section */
+                5A00000000000000000009F1 /* Build offline translator */ = {
+                        isa = PBXShellScriptBuildPhase;
+                        buildActionMask = 2147483647;
+                        files = ();
+                        name = "Build offline translator";
+                        outputPaths = ("$(TARGET_BUILD_DIR)/liblexora_mt.a",);
+                        inputPaths = ("$(SRCROOT)/../mt/CMakeLists.txt", "$(SRCROOT)/../mt/translate.cpp", "$(SRCROOT)/../mt/bpe.hpp", "$(SRCROOT)/../mt/catalog.jsonl", "$(SRCROOT)/../mt/catalog.in", "$(SRCROOT)/../mt/translate.h", "$(SRCROOT)/../mt/build-ios.sh",);
+                        runOnlyForDeploymentPostprocessing = 0;
+                        shellPath = /bin/bash;
+                        shellScript = "bash \"$SRCROOT/../mt/build-ios.sh\"";
+                };
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXNativeTarget section */
                 1A000000000000000000000B /* Lexicon */ = {
                         isa = PBXNativeTarget;
                         buildConfigurationList = 1A0000000000000000000010 /* Build configuration list for PBXNativeTarget "Lexicon" */;
                         buildPhases = (
+                                5A00000000000000000009F1 /* Build offline translator */,
                                 1A000000000000000000000C /* Sources */,
                                 1A000000000000000000000D /* Frameworks */,
                                 1A000000000000000000000E /* Resources */,
@@ -430,6 +448,7 @@
                                 3A0000000000000000000102 /* ReadingTools.swift in Sources */,
                                 3A0000000000000000000101 /* WritingTools.swift in Sources */,
                                 3A0000000000000000000100 /* TranslationTools.swift in Sources */,
+                                3A00000000000000000009F1 /* OfflinePacks.swift in Sources */,
                                 3A0000000000000000000006 /* LexiconHeader.swift in Sources */,
                                 3A0000000000000000000005 /* Hero.swift in Sources */,
                                 3A0000000000000000000004 /* FloatingSearchBar.swift in Sources */,
@@ -615,6 +634,7 @@
                                 PRODUCT_BUNDLE_IDENTIFIER = com.lexicon.app;
                                 PRODUCT_NAME = "$(TARGET_NAME)";
                                 SWIFT_EMIT_LOC_STRINGS = YES;
+                                OTHER_LDFLAGS = ("$(inherited)", "-L$(TARGET_BUILD_DIR)", "-llexora_mt", "-lc++", "-framework", Foundation,);
                                 SWIFT_OBJC_BRIDGING_HEADER = "Lexicon/Engine/LexiconEngine-Bridging-Header.h";
                                 SWIFT_VERSION = 5.0;
                                 TARGETED_DEVICE_FAMILY = "1,2";
@@ -654,6 +674,7 @@
                                 PRODUCT_BUNDLE_IDENTIFIER = com.lexicon.app;
                                 PRODUCT_NAME = "$(TARGET_NAME)";
                                 SWIFT_EMIT_LOC_STRINGS = YES;
+                                OTHER_LDFLAGS = ("$(inherited)", "-L$(TARGET_BUILD_DIR)", "-llexora_mt", "-lc++", "-framework", Foundation,);
                                 SWIFT_OBJC_BRIDGING_HEADER = "Lexicon/Engine/LexiconEngine-Bridging-Header.h";
                                 SWIFT_VERSION = 5.0;
                                 TARGETED_DEVICE_FAMILY = "1,2";

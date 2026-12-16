@@ -25,7 +25,7 @@ jobs:
                   assert pair==meta['from_code']+'_'+meta['to_code']
                   names=[n.split('/',1)[1] for n in z.namelist() if '/' in n]
                   print(pair,meta.get('target_prefix',''),[n for n in names if n.endswith('.model')],flush=True)
-                  ok='sentencepiece.model' in names and not meta.get('target_prefix') and 'model/model.bin' in names
+                  ok=('sentencepiece.model' in names or 'bpe.model' in names) and not meta.get('target_prefix') and 'model/model.bin' in names
               f.unlink()
               return pair if not ok else None
           with concurrent.futures.ThreadPoolExecutor(4) as pool:

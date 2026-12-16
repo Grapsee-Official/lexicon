@@ -1319,6 +1319,7 @@ struct SettingsTools: View {
                 Button("Explore languages and writing systems") { open(.languages, 0) }
                 Text("Manage installed keyboards in iOS Settings → General → Keyboard.").font(.lexiconLong(15))
             case 3:
+                PackSettings()
                 Text(vm.catalogInfo.map { "\($0.wordCount) installed dictionary entries" } ??
                      "Using the bundled starter dictionary.").font(.lexiconLong(16))
                 if let info = vm.catalogInfo {

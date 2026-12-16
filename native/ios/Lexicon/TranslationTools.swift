@@ -2617,18 +2617,9 @@ struct TranslationWorkshopArtwork: View {
 
 struct DevicePassageTranslationPage: View {
     let route: ChildPage
-    var body: some View {
-        #if canImport(Translation)
-        if #available(iOS 18.0, *) { DevicePassageTranslationForm(route: route) }
-        else { Text("Passage translation requires iOS 18 or newer. Recorded dictionary equivalents remain available.").font(.lexiconLong(16)) }
-        #else
-        Text("This build does not include the system Translation framework. Recorded dictionary equivalents remain available.").font(.lexiconLong(16))
-        #endif
-    }
+    var body: some View { DevicePassageTranslationForm(route: route) }
 }
 
-#if canImport(Translation)
-@available(iOS 18.0, *)
 private struct DevicePassageTranslationForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
     @Environment(\.colorScheme) private var scheme
@@ -2639,17 +2630,9 @@ private struct DevicePassageTranslationForm: View {
     @State private var result = ""
     @State private var confirmReplace = false
     @State private var message = ""
-    @State private var availability: LanguageAvailability.Status?
+    @State private var installed = false
     @State private var refresh = 0
-    @State private var configuration: TranslationSession.Configuration?
-    @State private var operation: Operation?
-    private struct Operation {
-        let id = UUID()
-        let source: String
-        let target: String
-        let text: String
-        let prepare: Bool
-    }
+    @State private var operation: Task<Void, Never>?
 
     init(route: ChildPage) {
         self.route = route
@@ -2658,11 +2641,7 @@ private struct DevicePassageTranslationForm: View {
         _target = State(initialValue: route.targetCode ?? "")
     }
     private var p: LexiconPalette { lexiconPalette(scheme) }
-    private var languages: [StudioLanguage] {
-        var seen = Set<String>()
-        return ([StudioLanguage(code: "en", name: "English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code: $0.1, name: $0.0) })
-            .filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
-    }
+    private var languages: [StudioLanguage] { OfflinePack.languages }
     private func name(_ code: String) -> String { languages.first { $0.code == code }?.name ?? code }
     private var valid: Bool { !source.isEmpty && !target.isEmpty && source != target }
     private var manuscript: TranslationManuscript? { vm.manuscripts.first { $0.id == route.manuscriptId } }
@@ -2689,21 +2668,28 @@ private struct DevicePassageTranslationForm: View {
         }
         vm.navigateBack()
     }
-    private var installed: Bool { if case .installed? = availability { return true }; return false }
-    private var downloadable: Bool { if case .supported? = availability { return true }; return false }
     private var pairKey: String { source + "|" + target + "|" + String(refresh) }
-    private func reset() { result = ""; message = ""; availability = nil }
-    private func start(prepare: Bool) {
-        guard operation == nil, valid else { return }
+    private func reset() { result = ""; message = ""; installed = false }
+    private func start() {
+        guard operation == nil, valid, installed else { return }
         message = ""; result = ""
-        operation = Operation(source: source, target: target, text: draft, prepare: prepare)
-        configuration = TranslationSession.Configuration(source: Locale.Language(identifier: source), target: Locale.Language(identifier: target))
+        operation = Task {
+            do {
+                let translated = try await PackStore.shared.translate(draft, from: source, to: target)
+                guard !Task.isCancelled else { return }
+                result = translated
+            } catch {
+                guard !Task.isCancelled else { return }
+                message = "Check the installed packs or try a shorter passage."
+            }
+            operation = nil
+        }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             TranslationWorkshopArtwork(motif: .pairedLeaves)
-            Text("Machine translation uses Apple's system Translation framework. It is separate from recorded dictionary meanings.").font(.lexiconLong(15))
+            Text("Translate offline with downloaded Argos packs. Your text stays on this device.").font(.lexiconLong(15))
             Group {
                 Picker("Original language", selection: $source) {
                     Text("Choose language").tag("")
@@ -2722,15 +2708,14 @@ private struct DevicePassageTranslationForm: View {
             }.disabled(operation != nil)
             LocalLanguageSuggestions(text:draft,languages:languages,enabled:operation==nil){code in source=code;reset()}
             if route.key.count > 4096 { Text("Only the first 4096 characters were brought to this desk.").font(.lexiconLong(14)) }
-            Text(!valid ? "Choose two different languages." : installed ? "Installed on-device language pair is available." : downloadable ? "This pair needs language resources. Prepare it using Apple's system download prompt." : availability == nil ? "Checking system translation resources…" : "This language pair is not supported by the device translator.").font(.lexiconLong(15))
             if operation != nil {
                 ProgressView()
-                Button("Cancel") { operation = nil; configuration = nil; message = "Translation cancelled."; refresh += 1 }.buttonStyle(.bordered)
+                Button("Cancel") { operation?.cancel(); operation = nil; message = "Translation cancelled." }
             } else {
-                if downloadable { Button("Prepare languages") { start(prepare: true) }.buttonStyle(.borderedProminent) }
-                Button("Translate on device") { start(prepare: false) }.buttonStyle(.borderedProminent)
+                if valid { PackControls(from: source, to: target) { refresh += 1 } }
+                else { Text("Choose two different languages.") }
+                Button("Translate on device") { start() }.buttonStyle(.borderedProminent)
                     .disabled(!installed || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if valid { Button("Check availability again") { refresh += 1 } }
             }
             if !message.isEmpty { Text(message).font(.lexiconLong(14)) }
             if !result.isEmpty && operation == nil {
@@ -2765,41 +2750,16 @@ private struct DevicePassageTranslationForm: View {
         .onChange(of: target) { _ in reset() }
         .onChange(of: draft) { value in if value.count > 4096 { draft = String(value.prefix(4096)) }; result = ""; message = "" }
         .task(id: pairKey) {
-            availability = nil
-            guard valid else { return }
-            let status = await LanguageAvailability().status(from: Locale.Language(identifier: source), to: Locale.Language(identifier: target))
-            if !Task.isCancelled { availability = status }
-        }
-        .translationTask(configuration) { session in
-            guard let request = operation else { return }
-            do {
-                if request.prepare {
-                    try await session.prepareTranslation()
-                    if operation?.id == request.id && !Task.isCancelled { message = "Language preparation finished. Checking availability." }
-                } else {
-                    let status = await LanguageAvailability().status(from: Locale.Language(identifier: request.source), to: Locale.Language(identifier: request.target))
-                    guard operation?.id == request.id && !Task.isCancelled else { return }
-                    if case .installed = status {
-                        let response = try await session.translate(request.text)
-                        if operation?.id == request.id && !Task.isCancelled {
-                            if response.targetText.isEmpty || response.targetText.count > 16384 { message = "No usable translation was returned." }
-                            else { result = response.targetText }
-                        }
-                    } else { message = "Prepare this language pair before translating." }
-                }
-            } catch {
-                if operation?.id == request.id && !Task.isCancelled { message = "The system translator could not finish this request." }
-            }
-            if operation?.id == request.id { operation = nil; configuration = nil; refresh += 1 }
+            let packs = OfflinePack.route(source, target)
+            installed = !packs.isEmpty && packs.allSatisfy { $0.installed }
         }
         .inlineConfirmation("Replace existing leaf translation?", isPresented: $confirmReplace, titleVisibility: .visible) {
             Button("Replace translation", role: .destructive) { confirmReplace = false;  attach() }
             Button("Cancel", role: .cancel) { confirmReplace = false; }
         } message: { Text("The existing translation will be replaced with this machine translation. The original text and reading notes will stay unchanged.") }
-        .onDisappear { operation = nil; configuration = nil }
+        .onDisappear { operation?.cancel(); operation = nil }
     }
 }
-#endif
 
 
 private struct SavedCorrespondence: Codable, Identifiable {
