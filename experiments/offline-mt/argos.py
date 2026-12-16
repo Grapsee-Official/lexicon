@@ -8,7 +8,8 @@ if sys.argv[1] == 'download':
         for pair in ('es_pt','pt_es'):
             url = f'https://argos-net.com/v1/translate-{pair}-1_0.argosmodel'
             path = Path(pair+'.zip')
-            urllib.request.urlretrieve(url,path)
+            import subprocess
+            subprocess.run(['curl','-fsSL','--retry','2',url,'-o',str(path)],check=True)
             total += path.stat().st_size
             print(url,path.stat().st_size,hashlib.sha256(path.read_bytes()).hexdigest(),file=log)
             with zipfile.ZipFile(path) as z:
