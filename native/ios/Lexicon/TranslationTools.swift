@@ -5,9 +5,6 @@ import AVFoundation
 import UniformTypeIdentifiers
 import Vision
 import ImageIO
-#if canImport(Translation)
-import Translation
-#endif
 
 struct TranslationStudioForm: View {
     @EnvironmentObject private var vm: LexiconViewModel
@@ -2740,7 +2737,7 @@ private struct DevicePassageTranslationForm: View {
                 ShareLink(item: result).buttonStyle(.bordered)
                 Button("Keep in my notebook") {
                     let note = vm.addNote(category: .personal, title: "Passage · " + name(source) + " → " + name(target),
-                        body: "Original:\n" + draft + "\n\nMachine translation (Apple on-device):\n" + result)
+                        body: "Original:\n" + draft + "\n\nMachine translation (Argos offline):\n" + result)
                     TranslationHistoryItem.append(.init(wordId: note.id, original: draft, translationId: "device-passage", language: name(target), translated: result, date: Date(), source: name(source), kind: "Passage", saved: true), explicit: true)
                     vm.openChild(ChildPage(kind: .note, key: note.id))
                 }.buttonStyle(.borderedProminent)

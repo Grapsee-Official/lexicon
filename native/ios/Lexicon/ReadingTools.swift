@@ -6,9 +6,6 @@ import PDFKit
 import Vision
 import ZIPFoundation
 import CryptoKit
-#if canImport(Translation)
-import Translation
-#endif
 
 struct ReadingLanguageHypothesis: Identifiable {
     let code:String
@@ -979,7 +976,7 @@ struct ParallelReadingForm: View {
     private var p: LexiconPalette { lexiconPalette(scheme) }
     private var languages: [StudioLanguage] {
         let all = (vm.catalogInfo?.languages.map { StudioLanguage(code:$0.code,name:$0.name) } ?? []) +
-            [StudioLanguage(code:"en",name:"English")] + LexiconData.thirtySixLanguages.map { StudioLanguage(code:$0.1,name:$0.0) }
+            OfflinePack.languages + LexiconData.thirtySixLanguages.map { StudioLanguage(code:$0.1,name:$0.0) }
         var seen = Set<String>()
         return all.filter { seen.insert($0.code).inserted }.sorted { $0.name < $1.name }
     }
@@ -1105,23 +1102,15 @@ struct ParallelReadingForm: View {
                 }.buttonStyle(.borderedProminent)
                 Button("Discard import") { pendingText = nil }.buttonStyle(.bordered)
             }
-            #if canImport(Translation)
-            if #available(iOS 18.0, *) {
-                if !importBusy && pendingText == nil {
-                    let input=ParallelTranslationInput(original:session.original,existing:session.translation,source:session.sourceCode,target:session.targetCode,volumeId:session.volumeId)
-                    ParallelDeviceTranslation(input:input){proposed in
-                        guard session.original==input.original,session.translation==input.existing,session.sourceCode==input.source,
-                            session.targetCode==input.target,session.volumeId==input.volumeId else{return}
-                        update(proposed,original:false);session.machineAssisted=true
-                        session.status="Machine-translated draft inserted. Review and confirm the alignment."
-                    }.id(input)
-                }
-            } else {
-                Text("System translation requires iOS 18 or newer. You can supply both versions yourself.").font(.lexiconLong(14))
+            if !importBusy && pendingText == nil {
+                let input=ParallelTranslationInput(original:session.original,existing:session.translation,source:session.sourceCode,target:session.targetCode,volumeId:session.volumeId)
+                ParallelDeviceTranslation(input:input){proposed in
+                    guard session.original==input.original,session.translation==input.existing,session.sourceCode==input.source,
+                        session.targetCode==input.target,session.volumeId==input.volumeId else{return}
+                    update(proposed,original:false);session.machineAssisted=true
+                    session.status="Machine-translated draft inserted. Review and confirm the alignment."
+                }.id(input)
             }
-            #else
-            Text("System translation is unavailable in this build. You can supply both versions yourself.").font(.lexiconLong(14))
-            #endif
             if session.machineAssisted {Text("The translated text includes machine-generated wording. Review it against the original.").font(.lexiconLong(14))}
             Text("\(source.count) original lines · \(target.count) translated lines").font(.lexiconBody(13))
             if !source.isEmpty && !target.isEmpty && source.count != target.count { Text("The two texts need the same number of non-empty lines.").font(.lexiconLong(15)) }
@@ -1762,7 +1751,6 @@ struct ReadingBackupForm:View{
 }
 
 
-#if canImport(Translation)
 private struct ParallelTranslationInput:Hashable {
     let original:String
     let existing:String
@@ -1772,25 +1760,43 @@ private struct ParallelTranslationInput:Hashable {
     var lines:[String] { original.components(separatedBy:.newlines).filter{!$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty} }
     var valid:Bool { !source.isEmpty && !target.isEmpty && source != target && (1...32).contains(lines.count) && lines.allSatisfy{$0.utf16.count<=4096} }
 }
-@available(iOS 18.0, *)
 private struct ParallelDeviceTranslation:View {
     @Environment(\.colorScheme) private var scheme
     let input:ParallelTranslationInput
     let onApply:(String)->Void
-    @State private var availability:LanguageAvailability.Status?
-    @State private var configuration:TranslationSession.Configuration?
-    @State private var operation:UUID?
-    @State private var preparing=false
-    @State private var completed=0
-    @State private var refresh=0
-    @State private var preview:[String]?
-    @State private var status=""
-    private var installed:Bool { if case .installed = availability{return true};return false }
-    private var downloadable:Bool { if case .supported = availability{return true};return false }
-    private func begin(prepare:Bool) {
-        guard input.valid,operation==nil else{return}
-        operation=UUID();preparing=prepare;completed=0;preview=nil;status=""
-        configuration=TranslationSession.Configuration(source:Locale.Language(identifier:input.source),target:Locale.Language(identifier:input.target))
+    @State private var operation: Task<Void,Never>?
+    @State private var completed = 0
+    @State private var installed = false
+    @State private var preview: [String]?
+    @State private var status = ""
+    private func checkPacks() {
+        let packs = OfflinePack.route(input.source, input.target)
+        installed = !packs.isEmpty && packs.allSatisfy { $0.installed }
+    }
+    private func begin() {
+        guard input.valid, installed, operation == nil else { return }
+        completed = 0
+        preview = nil
+        status = ""
+        operation = Task {
+            defer { if !Task.isCancelled { operation = nil } }
+            do {
+                var results = [String]()
+                var units = 0
+                for line in input.lines {
+                    let value = try await PackStore.shared.translate(line, from: input.source, to: input.target)
+                    try Task.checkCancellation()
+                    let clean = value.components(separatedBy: .newlines).filter { !$0.isEmpty }.joined(separator: " ")
+                    units += clean.utf16.count + (results.isEmpty ? 0 : 1)
+                    guard units <= 16000 else { status = "The result exceeds the reading limit. Choose a shorter passage."; return }
+                    results.append(clean)
+                    completed = results.count
+                }
+                preview = results
+            } catch {
+                if !Task.isCancelled { status = "Translation could not finish. Existing text is unchanged." }
+            }
+        }
     }
     var body:some View {
         let p=lexiconPalette(scheme)
@@ -1798,16 +1804,13 @@ private struct ParallelDeviceTranslation:View {
             TranslationWorkshopArtwork(motif:.pairedLetters)
             Text("Prepare the facing leaf").font(.lexiconDisplay(22))
             Text("Optional local machine translation: up to 32 lines, 4,096 text units per line and 16,000 in the resulting text. Each original line remains paired with its own translation.").font(.lexiconLong(15))
-            Text(!input.valid ? "Choose two different languages and a passage within the limits." : installed ? "Installed on-device translation pair is available." : downloadable ? "Prepare the pair using Apple's system download prompt." : availability==nil ? "Checking translation resources…" : "This device does not support this pair. Supply your own translation instead.").font(.lexiconLong(14))
             if operation != nil {
-                if preparing {ProgressView("Preparing language resources…")}
-                else {ProgressView(value:Double(completed),total:Double(max(1,input.lines.count)));Text("\(completed) of \(input.lines.count) lines translated").font(.lexiconLong(14))}
-                Button("Cancel preparation"){operation=nil;configuration=nil;status="Preparation cancelled. Existing text is unchanged."}.buttonStyle(.bordered)
-            }else{
-                if downloadable {Button("Prepare language pair"){begin(prepare:true)}.buttonStyle(.bordered)}
-                Button("Prepare aligned machine translation"){begin(prepare:false)}.buttonStyle(.borderedProminent).disabled(!input.valid || !installed)
-                if input.valid && !installed {Button("Check resources again"){refresh+=1}}
-            }
+                ProgressView(value: Double(completed), total: Double(max(1,input.lines.count)))
+                Button("Cancel preparation") { operation?.cancel(); operation = nil; status = "Preparation cancelled. Existing text is unchanged." }
+            } else if input.valid {
+                PackControls(from: input.source, to: input.target, changed: checkPacks)
+                Button("Prepare aligned machine translation") { begin() }.buttonStyle(.borderedProminent).disabled(!installed)
+            } else { Text("Choose two different languages and a passage within the limits.") }
             if let preview {
                 Text("Review each proposed pair").font(.lexiconDisplay(20))
                 ForEach(Array(preview.enumerated()),id:\.offset){index,translated in
@@ -1823,40 +1826,7 @@ private struct ParallelDeviceTranslation:View {
             }
             if !status.isEmpty{Text(status).font(.lexiconLong(14))}
         }
-        .task(id:refresh){
-            availability=nil
-            if input.valid {
-                let value=await LanguageAvailability().status(from:Locale.Language(identifier:input.source),to:Locale.Language(identifier:input.target))
-                if !Task.isCancelled {availability=value}
-            }
-        }
-        .translationTask(configuration){session in
-            guard let id=operation else{return}
-            defer{if operation==id{operation=nil;configuration=nil;refresh+=1}}
-            do {
-                if preparing {
-                    try await session.prepareTranslation()
-                    if operation==id,!Task.isCancelled{status="Language preparation finished."}
-                }else{
-                    let available=await LanguageAvailability().status(from:Locale.Language(identifier:input.source),to:Locale.Language(identifier:input.target))
-                    guard operation==id,!Task.isCancelled else{return}
-                    guard case .installed=available else{status="Prepare the language pair first.";return}
-                    var results:[String]=[]
-                    var units=0
-                    for(index,line) in input.lines.enumerated(){
-                        guard operation==id,!Task.isCancelled else{return}
-                        let response=try await session.translate(line)
-                        guard operation==id,!Task.isCancelled else{return}
-                        let clean=response.targetText.components(separatedBy:.newlines).map{$0.trimmingCharacters(in:.whitespacesAndNewlines)}.filter{!$0.isEmpty}.joined(separator:" ")
-                        guard !clean.isEmpty,!clean.contains("\u{0}") else{status="No usable translation for line \(index+1). Existing text is unchanged.";return}
-                        units+=clean.utf16.count+(index==0 ? 0 : 1)
-                        guard units<=16000 else{status="The result exceeds the reading limit. Choose a shorter passage.";return}
-                        results.append(clean);completed=results.count
-                    }
-                    if operation==id,!Task.isCancelled{preview=results}
-                }
-            }catch{if operation==id,!Task.isCancelled{status="Translation could not finish. Existing text is unchanged."}}
-        }.onDisappear{operation=nil;configuration=nil}
+        .onAppear(perform: checkPacks)
+        .onDisappear { operation?.cancel(); operation = nil }
     }
 }
-#endif

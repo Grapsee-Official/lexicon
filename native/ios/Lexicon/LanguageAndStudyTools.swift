@@ -2525,7 +2525,7 @@ func helpArticleTitle(_ key:String)->String{
     return helpEntries[n].topic
 }
 private let helpEntries:[HelpEntry]=[
-    HelpEntry(topic:"Translation",question:"How do I translate a sentence?",answer:"Choose Translation Studio, then the passage translator. Dictionary results are recorded equivalents, not generated sentences. The system translator requires a supported installed language pair.",kind:.translationStudio,index:9),
+    HelpEntry(topic:"Translation",question:"How do I translate a sentence?",answer:"Choose Translation Studio, then the passage translator. Dictionary results are recorded equivalents, not generated sentences. Choose the source and destination, then download the required Argos packs here or in Settings. Subsequent translations work offline.",kind:.translationStudio,index:9),
     HelpEntry(topic:"Communication",question:"Can I keep a conversation?",answer:"Open the correspondence archive from the conversation translator and keep a named snapshot. Review speech transcription and translation before sending or saving.",kind:.conversation,index:0),
     HelpEntry(topic:"Camera and documents",question:"Which documents can I read?",answer:"Use the acquisition shelf for plain text, Markdown, supported PDF, unprotected EPUB and DOCX. Extracted text does not retain original page layout. Check OCR and reading order before keeping a volume.",kind:.readingLibrary,index:1),
     HelpEntry(topic:"Text selection",question:"Can Lexicon replace selected text in another app?",answer:"Android replacement is available only when the original app supplies an editable text-selection handoff. On iOS, copy, share or import the text and paste a reviewed result yourself.",kind:.onboarding,index:4),

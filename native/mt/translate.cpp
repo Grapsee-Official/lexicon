@@ -18,20 +18,42 @@ extern "C" char *lexora_translate(const char *directory, const char *text) {
     if (sp) {
       if (!tokenizer.Encode(text, &tokens).ok()) return nullptr;
     } else tokens = ArgosBpe().encode(root + "/bpe.model", text);
-    if (tokens.empty() || tokens.size() > 384)
-      return nullptr; // Reject long input instead of silently truncating it.
+    if (tokens.empty() || tokens.size() > 16384) return nullptr;
     ctranslate2::Translator model(root + "/model", ctranslate2::Device::CPU,
                                   ctranslate2::ComputeType::INT8);
     ctranslate2::TranslationOptions opts;
     opts.beam_size = 4;
     opts.max_input_length = 0;
     opts.max_decoding_length = 512;
-    auto output = model.translate_batch({tokens}, opts);
-    const auto& pieces = output.at(0).hypotheses.at(0);
+    // Keep each inference bounded. Prefer a sentence or whole-word break.
     std::string value;
-    if (!sp) value = ArgosBpe::decode(pieces);
-    if (pieces.size() >= 512 || (sp && !tokenizer.Decode(pieces, &value).ok()) || value.empty())
-      return nullptr;
+    for (size_t begin = 0; begin < tokens.size();) {
+      auto end = std::min(begin + 256, tokens.size());
+      if (end < tokens.size()) {
+        size_t word = 0;
+        for (auto i = end; i > begin + 128; --i) {
+          const auto& prev = tokens[i-1];
+          if (prev == "." || prev == "!" || prev == "?" || prev == "。" || prev == "।") {
+            word = i;
+            break;
+          }
+          if (!word && (sp ? tokens[i].rfind("▁", 0) == 0 :
+                        (prev.size() < 2 || prev.compare(prev.size()-2, 2, "@@") != 0)))
+            word = i;
+        }
+        if (word) end = word;
+      }
+      std::vector<std::string> chunk(tokens.begin()+begin, tokens.begin()+end);
+      auto output = model.translate_batch({chunk}, opts);
+      const auto& pieces = output.at(0).hypotheses.at(0);
+      std::string translated;
+      if (!sp) translated = ArgosBpe::decode(pieces);
+      if (pieces.size() >= 512 || (sp && !tokenizer.Decode(pieces, &translated).ok()) ||
+          translated.empty()) return nullptr;
+      if (!value.empty()) value += ' ';
+      value += translated;
+      begin = end;
+    }
     return strdup(value.c_str());
   } catch (...) { return nullptr; }
 }
