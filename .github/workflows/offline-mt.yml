@@ -5,14 +5,23 @@ on:
     paths: ['experiments/offline-mt/**', '.github/workflows/offline-mt.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   benchmark:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
-        engine: [argos]
+        include:
+          - {engine: mlkit, part: 0}
+          - {engine: mlkit, part: 1}
+          - {engine: mlkit, part: 2}
+          - {engine: mlkit, part: 3}
+          - {engine: mlkit, part: 4}
+          - {engine: mlkit, part: 5}
+          - {engine: mlkit, part: frozen}
+          - {engine: argos, part: full}
     defaults:
       run:
         working-directory: experiments/offline-mt
@@ -51,27 +60,71 @@ jobs:
           target: google_apis
           disk-size: 8192M
           ram-size: 4096M
-          script: cd experiments/offline-mt && bash android.sh
-      - if: matrix.engine == 'argos'
+          script: cd experiments/offline-mt && PART=${{ matrix.part }} PARTS=6 bash android.sh
+      - if: matrix.engine == 'argos' && !contains(github.event.head_commit.message, '[reuse-argos]')
         run: |
           pip install ctranslate2==4.6.0 sentencepiece==0.2.1
           pip install --no-deps argostranslate==1.11.0
           pip install sacremoses==0.1.1
           python multilingual.py download
           sudo unshare -n "$pythonLocation/bin/python" multilingual.py measure
-      - run: python pairs.py ${{ matrix.engine }} | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: matrix.engine == 'argos' && !contains(github.event.head_commit.message, '[reuse-argos]')
+        run: python pairs.py ${{ matrix.engine }} | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
-      - if: matrix.engine == 'argos'
+      - if: matrix.engine == 'argos' && !contains(github.event.head_commit.message, '[reuse-argos]')
         run: |
           python argos.py download
           sudo unshare -n "$pythonLocation/bin/python" argos.py measure
-      - run: python score.py ${{ matrix.engine }} | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: matrix.part == 'frozen' || (matrix.engine == 'argos' && !contains(github.event.head_commit.message, '[reuse-argos]'))
+        run: python score.py ${{ matrix.engine }} | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && (matrix.engine != 'argos' || !contains(github.event.head_commit.message, '[reuse-argos]'))
         with:
-          name: ${{ matrix.engine }}-evidence
+          name: ${{ matrix.engine }}-${{ matrix.part }}
           path: |
+            experiments/offline-mt/size
             experiments/offline-mt/*.log
             experiments/offline-mt/*.csv
             experiments/offline-mt/report.json
+  compare:
+    needs: benchmark
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            experiments/offline-mt
+            experiments/translation-engine/fixtures/frozen
+      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
+        if: contains(github.event.head_commit.message, '[reuse-argos]')
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49744143349
+          name: argos-evidence
+          path: argos-full
+      - shell: bash
+        run: |
+          set -euo pipefail
+          cd experiments/offline-mt
+          pip install sacrebleu==2.5.1
+          curl -fsSL --retry 2 https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz -o flores.tgz
+          echo 'b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6  flores.tgz' | sha256sum -c -
+          python corpus.py
+          python matrix.py
+          cat ../../mlkit-[0-5]/pairs.log > pairs.log
+          cp ../../mlkit-0/packs.log .
+          mkdir mlkit-evidence
+          cp -r ../../argos-full argos-evidence
+          cp ../../mlkit-frozen/report.json mlkit-evidence/
+          python pairs.py mlkit | tee -a "$GITHUB_STEP_SUMMARY" || failure=1
+          cp directions.csv mlkit-evidence/
+          python compare.py | tee -a "$GITHUB_STEP_SUMMARY"
+          test "${failure:-0}" == 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: matched-quality
+          path: experiments/offline-mt/*.csv

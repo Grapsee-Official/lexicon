@@ -32,10 +32,11 @@ public class Benchmark {
             TranslateRemoteModel pack = new TranslateRemoteModel.Builder(lang).build();
             tasks.put(lang, manager.download(pack, new DownloadConditions.Builder().build()));
         }
+        long deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(10);
         try (PrintWriter out = new PrintWriter(app.openFileOutput("packs", 0))) {
             for (Map.Entry<String, Task<Void>> entry : tasks.entrySet()) {
                 try {
-                    Tasks.await(entry.getValue(), 10, TimeUnit.MINUTES);
+                    Tasks.await(entry.getValue(), Math.max(1, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
                     out.println(entry.getKey() + " ok");
                 } catch (Exception e) {
                     out.println(entry.getKey() + " " + e);
@@ -53,6 +54,9 @@ public class Benchmark {
             JSONObject probes = new JSONObject(in.readLine());
             List<String> languages = TranslateLanguage.getAllLanguages();
             for (String source : languages) {
+                int shard = Integer.parseInt(InstrumentationRegistry.getArguments().getString("part", "0"));
+                int count = Integer.parseInt(InstrumentationRegistry.getArguments().getString("parts", "1"));
+                if (languages.indexOf(source) % count != shard) continue;
                 JSONArray inputs = probes.getJSONArray(source);
                 for (String target : languages) {
                     if (source.equals(target)) continue;
