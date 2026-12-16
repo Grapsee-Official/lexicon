@@ -1265,6 +1265,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
                 TextButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) } }) { Text("Manage system keyboards") }
             }
             3 -> {
+                PackManager(ink, colors.primary)
                 ChildParagraph(state.catalogInfo?.let { "${it.wordCount} installed dictionary entries" } ?: "Using the bundled starter dictionary.", ink)
                 state.catalogInfo?.let { ChildParagraph("${it.languages.size} languages · ${it.translationCount} translations", ink) }
                 Button(onClick = { navigate(ChildKind.LANGUAGES, 2) }) { Text("View installed resources") }

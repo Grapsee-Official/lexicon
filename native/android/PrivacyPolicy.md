@@ -176,14 +176,7 @@ single optional feature and can be denied without breaking the app.
 
 * **Declared in:** `AndroidManifest.xml`
 * **Runtime requested:** Not a runtime permission — granted at install.
-* **Why:** Used **only** by the optional cloud sync client
-  (`com.lexicon.engine.DeltaSyncClient`) when the user has opted in to
-  cloud sync (Settings → Dictionary → Cloud sync, off by default). With
-  sync off, the app makes zero network requests at runtime. The
-  permission is still declared in the manifest because the sync code is
-  shipped in every build; turning sync on must not require a re-install.
-* **Denied / sync off?** The app is fully functional in offline mode.
-  Language-pack updates simply will not be fetched.
+* **Why:** When you choose Download, the app requests the selected language packs from argos-net.com over HTTPS. The host receives your IP address and the requested pack name. Translation text stays on your device. Installed packs work without a connection.
 
 ### 4.4 Permissions we do **not** request
 

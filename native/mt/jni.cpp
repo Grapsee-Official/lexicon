@@ -18,3 +18,7 @@ Java_com_lexicon_ui_screens_Argos_translateNative(JNIEnv *env, jobject, jbyteArr
   lexora_release(value);
   return result;
 }
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_lexicon_ui_screens_Argos_catalogNative(JNIEnv *env, jobject) {
+  return env->NewStringUTF(lexora_catalog());
+}

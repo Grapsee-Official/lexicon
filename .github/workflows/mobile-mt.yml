@@ -33,3 +33,31 @@ jobs:
           echo "$sha  pack.zip" | sha256sum -c -
           unzip -q pack.zip -d pack
           sudo unshare -n build/mt_smoke pack/*
+  android-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            native/android
+            native/cpp
+            native/mt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0 ndk;26.3.11579264 cmake;3.22.1'
+      - working-directory: native/android
+        run: |
+          sudo chmod 666 /dev/kvm
+          sh gradlew -Pandroid.injected.build.abi=x86_64 assembleDebug assembleDebugAndroidTest testDebugUnitTest --max-workers=2
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: bash native/mt/android-test.sh

@@ -142,3 +142,5 @@ set_target_properties(lexicon-engine PROPERTIES
     OUTPUT_NAME "lexicon-engine"
     SUFFIX ".so"
 )
+
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../../../../mt" "${CMAKE_CURRENT_BINARY_DIR}/mt")

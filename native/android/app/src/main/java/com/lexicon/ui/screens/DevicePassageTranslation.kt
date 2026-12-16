@@ -109,8 +109,7 @@ internal fun DevicePassageTranslationForm(vm: LexiconViewModel, route: ChildPage
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
-    val languages = (listOf(StudioLanguage("en", "English")) + LexiconData.thirtySixLanguages.map { StudioLanguage(it.second, it.first) })
-        .distinctBy { it.code }.sortedBy { it.name }
+    val languages = Argos.languages
     fun name(code: String) = languages.firstOrNull { it.code == code }?.name ?: code
     fun bounded(value: String) = value.take(4096).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
     var source by rememberSaveable { mutableStateOf(route.sourceCode.orEmpty()) }
@@ -151,12 +150,15 @@ internal fun DevicePassageTranslationForm(vm: LexiconViewModel, route: ChildPage
         ready = false
         checking = valid
         try {
-            if (valid && Build.VERSION.SDK_INT >= 31) ready = LocalPassageTranslator.ready(context, source, target)
+            if (valid) {
+                val packs = Argos.route(source, target)
+                ready = packs.isNotEmpty() && packs.all { it.installed(context) }
+            }
         } finally { checking = false }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TranslationWorkshopArtwork(TranslationMotif.pairedLeaves, accent, card)
-        ChildParagraph("Machine translation uses an installed Android on-device provider. It is separate from the dictionary's recorded meanings.", ink)
+        ChildParagraph("Translate offline with downloaded Argos packs. Your text stays on this device.", ink)
         if (!busy) {
             StudioLanguagePicker("Original language", name(source).ifBlank { "Choose language" }, languages, "Choose language", ink, accent) {
                 source = it; ready = false; result = ""; message = ""
@@ -171,26 +173,20 @@ internal fun DevicePassageTranslationForm(vm: LexiconViewModel, route: ChildPage
             supportingText = { Text(draft.length.toString() + " / 4096 text units") })
         LocalLanguageSuggestions(draft,languages,ink,enabled=!busy){code -> source=code;ready=false;result="";message=""}
         if (route.key.length > 4096) ChildParagraph("Only the first 4096 text units were brought to this desk.", ink)
-        ChildParagraph(when {
-            Build.VERSION.SDK_INT < 31 -> "System passage translation requires Android 12 or newer."
-            !valid -> "Choose two different languages."
-            checking -> "Checking installed translation resources…"
-            ready -> "Installed on-device language pair is available."
-            else -> "No installed on-device provider reports this pair. Use the dictionary instead or install language resources through your device settings if supported."
-        }, ink)
-        if (valid && !busy && Build.VERSION.SDK_INT >= 31) TextButton(onClick = { refresh++ }) { Text("Check availability again") }
+        if (!valid) ChildParagraph("Choose two different languages.", ink)
+        if (valid && !busy) PackControls(source, target, ink) { refresh++ }
         if (busy) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             OutlinedButton(onClick = { job?.cancel(); message = "Translation cancelled." }, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
         } else Button(enabled = ready && !checking && valid && draft.isNotBlank(), onClick = {
-            if (Build.VERSION.SDK_INT >= 31) {
+            if (ready) {
                 busy = true; result = ""; message = ""
                 job = scope.launch {
                     try {
-                        result = LocalPassageTranslator.translate(context, source, target, draft).orEmpty()
+                        result = Argos.translate(context, Argos.route(source, target), draft)
                         message = if (result.isEmpty()) "The device could not translate this passage. No substitute result was generated." else ""
                     } catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { message = "The device translator is unavailable." }
+                    catch (_: Exception) { message = "Check the installed packs or try a shorter passage." }
                     finally { busy = false }
                 }
             }
