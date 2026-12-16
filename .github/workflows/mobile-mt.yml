@@ -65,7 +65,6 @@ jobs:
       - working-directory: native/android
         if: "!contains(github.event.head_commit.message, '[reuse-apks]')"
         run: |
-          sudo chmod 666 /dev/kvm
           sh gradlew -Pandroid.injected.build.abi=x86_64 compileDebugKotlin compileDebugAndroidTestKotlin testDebugUnitTest assembleDebug assembleDebugAndroidTest --max-workers=2
           find app/build -name '*.apk' -print
           mkdir -p ../mt/test-apks
@@ -77,6 +76,7 @@ jobs:
           name: android-emulator-apks
           path: native/mt/test-apks/
           retention-days: 5
+      - run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
