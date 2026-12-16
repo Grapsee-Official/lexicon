@@ -28,6 +28,7 @@ android {
         externalNativeBuild {
             cmake {
                 // C++17 with the LLVM libc++ runtime (NDK default).
+                targets += listOf("lexicon-engine", "lexora_translate")
                 cppFlags += listOf("-std=c++17", "-fexceptions", "-frtti")
                 arguments += listOf(
                     "-DANDROID_STL=c++_shared",

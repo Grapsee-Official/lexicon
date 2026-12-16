@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   runtime:
+    if: "!contains(github.event.head_commit.message, '[android-only]') && !contains(github.event.head_commit.message, '[ios-only]')"
     strategy:
       fail-fast: false
       matrix:
@@ -33,6 +34,7 @@ jobs:
           unzip -q pack.zip -d pack
           sudo unshare -n build/mt_smoke pack/*
   android-app:
+    if: "!contains(github.event.head_commit.message, '[ios-only]')"
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -53,7 +55,7 @@ jobs:
       - working-directory: native/android
         run: |
           sudo chmod 666 /dev/kvm
-          sh gradlew -Pandroid.injected.build.abi=x86_64 assembleDebug assembleDebugAndroidTest testDebugUnitTest --max-workers=2
+          sh gradlew -Pandroid.injected.build.abi=x86_64 compileDebugKotlin compileDebugAndroidTestKotlin testDebugUnitTest assembleDebug assembleDebugAndroidTest --max-workers=2
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -61,6 +63,7 @@ jobs:
           target: google_apis
           script: bash native/mt/android-test.sh
   ios-app:
+    if: "!contains(github.event.head_commit.message, '[android-only]')"
     runs-on: macos-15
     timeout-minutes: 45
     steps:
