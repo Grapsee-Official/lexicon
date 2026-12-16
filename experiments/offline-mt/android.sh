@@ -8,11 +8,14 @@ instrument() {
 usage_kib() { adb shell run-as mt.bench du -sk . | awk '{print $1}'; }
 before=$(usage_kib)
 instrument download
+adb exec-out run-as mt.bench cat files/packs | tee packs.log
 adb shell am force-stop mt.bench
 echo $(( ($(usage_kib) - before) * 1024 )) > size
 adb shell cmd connectivity airplane-mode enable
 adb shell svc wifi disable
 adb shell svc data disable
 sleep 5
+instrument matrix
+adb exec-out run-as mt.bench cat files/pairs > pairs.log
 instrument measure
 adb exec-out run-as mt.bench cat files/results > results

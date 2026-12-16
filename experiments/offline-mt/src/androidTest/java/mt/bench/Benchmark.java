@@ -6,6 +6,9 @@ import android.os.Debug;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.google.android.gms.tasks.Tasks;
 import com.google.mlkit.nl.translate.*;
+import com.google.mlkit.common.model.DownloadConditions;
+import com.google.mlkit.common.model.RemoteModelManager;
+import com.google.android.gms.tasks.Task;
 import java.io.*;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -22,8 +25,57 @@ public class Benchmark {
     }
 
     @Test public void download() throws Exception {
-        try (Translator t = client("es", "pt")) {
-            Tasks.await(t.downloadModelIfNeeded(), 6, TimeUnit.MINUTES);
+        RemoteModelManager manager = RemoteModelManager.getInstance();
+        Map<String, Task<Void>> tasks = new LinkedHashMap<>();
+        for (String lang : TranslateLanguage.getAllLanguages()) {
+            if (lang.equals("en")) continue;
+            TranslateRemoteModel pack = new TranslateRemoteModel.Builder(lang).build();
+            tasks.put(lang, manager.download(pack, new DownloadConditions.Builder().build()));
+        }
+        try (PrintWriter out = new PrintWriter(app.openFileOutput("packs", 0))) {
+            for (Map.Entry<String, Task<Void>> entry : tasks.entrySet()) {
+                try {
+                    Tasks.await(entry.getValue(), 10, TimeUnit.MINUTES);
+                    out.println(entry.getKey() + " ok");
+                } catch (Exception e) {
+                    out.println(entry.getKey() + " " + e);
+                }
+                out.flush();
+            }
+        }
+    }
+
+    @Test public void matrix() throws Exception {
+        offline();
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(
+                InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("probes.json")));
+             PrintWriter out = new PrintWriter(app.openFileOutput("pairs", 0))) {
+            JSONObject probes = new JSONObject(in.readLine());
+            List<String> languages = TranslateLanguage.getAllLanguages();
+            for (String source : languages) {
+                JSONArray inputs = probes.getJSONArray(source);
+                for (String target : languages) {
+                    if (source.equals(target)) continue;
+                    JSONArray outputs = new JSONArray();
+                    JSONArray times = new JSONArray();
+                    String error = "";
+                    try (Translator t = client(source, target)) {
+                        for (int i = 0; i < inputs.length(); i++) {
+                            long start = System.nanoTime();
+                            String value = Tasks.await(t.translate(inputs.getString(i)), 45, TimeUnit.SECONDS);
+                            times.put((System.nanoTime() - start) / 1e6);
+                            outputs.put(value);
+                        }
+                    } catch (Exception e) {
+                        error = e.toString();
+                    }
+                    out.println(new JSONArray().put(source).put(target).put(outputs).put(times).put(error));
+                    out.flush();
+                }
+                offline();
+                android.util.Log.i("MTBench", "Finished " + source + " PSS " + Debug.getPss());
+            }
+            assertFalse(out.checkError());
         }
     }
 
@@ -38,7 +90,7 @@ public class Benchmark {
                 InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("input.jsonl")));
              PrintWriter out = new PrintWriter(app.openFileOutput("results", 0))) {
             String line;
-            int peak = 0;
+            long peak = 0;
             int n = 0;
             while ((line = in.readLine()) != null) {
                 JSONArray row = new JSONArray(line);
