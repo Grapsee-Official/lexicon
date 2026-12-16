@@ -31,8 +31,7 @@ is operated by Lexicon and is documented in §3 below.
 Lexicon is built around a hard design rule: **your words stay on your
 device**. We do not collect your search history, your saved words, your
 collections, your voice recordings, or the photographs you point at the
-image-search camera. The only data that ever leaves your device is the
-minimum needed to keep the dictionary up to date and to diagnose crashes.
+image-search camera. When you explicitly download translation packs, the app requests their files over HTTPS from argos-net.com. The host receives the requested pack names and your IP address. Translation text stays on your device.
 
 ### 2.1 Data that *does* leave the device
 

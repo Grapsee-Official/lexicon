@@ -82,7 +82,7 @@ Lexicon — Words. Wisdom. Worlds.
 Carry the world's words in your pocket. Lexicon is an offline-first multilingual dictionary designed for readers, writers, students, and the endlessly curious — a calm, beautiful reference that works whether you're online or miles from a signal.
 
 NO INTERNET? NO PROBLEM
-Every language pack ships pre-indexed on your device. Look up a word in English, Spanish, French, German, Italian, Portuguese, or Dutch in milliseconds — no spinning loader, no roaming charges, no privacy compromises. Airplane mode is a feature, not a limitation.
+Dictionary data is indexed on your device. For offline passage translation, download the required language packs in Settings. Look up a word in English, Spanish, French, German, Italian, Portuguese, or Dutch in milliseconds — no spinning loader, no roaming charges, no privacy compromises. Airplane mode is a feature, not a limitation.
 
 BUILT FOR DEEP READING
 • Word of the Day — a curated entry delivered fresh each morning, with etymology, examples, and a touch of literary context.
@@ -102,7 +102,7 @@ RICH ENTRIES, RENDERED WITH CARE
 Every entry includes phonetics, part of speech, multiple definitions, etymology, synonyms, antonyms, and example sentences drawn from literature and journalism. Long-form text is set in a serif designed for sustained reading — no eye strain, no clutter.
 
 PRIVATE BY DESIGN
-Lexicon collects no personal data. No accounts. No advertising SDKs. No analytics trackers. Anonymous crash reports (device model, OS version, stack trace — never your words, never your identity) can be disabled anytime in Settings. Crash logs are deleted after 30 days. That's the entire privacy story.
+Lexicon collects no personal data. No accounts. No advertising SDKs. No analytics trackers. Anonymous crash reports (device model, OS version, stack trace — never your words, never your identity) can be disabled anytime in Settings. Crash logs are deleted after 30 days. When you request translation packs, the download host sees your IP address and pack names. Translation text stays on the device.
 
 BEAUTIFUL ON EVERY DEVICE
 • iPhone — portrait-optimized, edge-to-edge, one-handed.

@@ -2583,7 +2583,7 @@ private fun NativeLibrariesForm(ink:Color) {
     val context=LocalContext.current
     var status by rememberSaveable{mutableStateOf("")}
     Text("The tools behind the library",color=ink,fontFamily=DisplayFontFamily,fontSize=25.sp)
-    ChildParagraph("Lexicon uses native Kotlin and Jetpack Compose, Android platform services, SQLite, PDFBox Android, Google's bundled ML Kit text-recognition and language-identification libraries, and the project's C++ dictionary engine. License terms differ by dependency.",ink)
+    ChildParagraph("Lexicon uses native Kotlin and Jetpack Compose, Android platform services, SQLite, PDFBox Android, Google's bundled ML Kit text-recognition and language-identification libraries, and the project's C++ dictionary engine. Offline translation uses CTranslate2, SentencePiece, fastBPE, Ruy and separately downloaded Argos packs. License terms differ by dependency.",ink)
     ChildParagraph("The repository is the authoritative location for this build's dependency declarations. This list is not a complete legal attribution inventory.",ink)
     listOf("Native Android dependencies" to "https://github.com/Grapsee-Official/lexicon/blob/main/native/android/app/build.gradle.kts",
         "Project source" to "https://github.com/Grapsee-Official/lexicon").forEach { (title,url)->

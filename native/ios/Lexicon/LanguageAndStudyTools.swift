@@ -2915,7 +2915,7 @@ private struct NativeLibrariesForm:View {
     var body:some View {
         VStack(alignment:.leading,spacing:12){
             Text("The tools behind the library").font(.lexiconDisplay(25))
-            Text("Lexicon uses native SwiftUI, Apple platform frameworks, SQLite, ZIPFoundation and the project's C++ dictionary engine. License terms differ by dependency.").font(.lexiconLong(16))
+            Text("Lexicon uses native SwiftUI, Apple platform frameworks, SQLite, ZIPFoundation and the project's C++ dictionary engine. Offline translation uses CTranslate2, SentencePiece, fastBPE, Ruy and separately downloaded Argos packs. License terms differ by dependency.").font(.lexiconLong(16))
             Text("The repository is the authoritative location for this build's dependency declarations. This list is not a complete legal attribution inventory.").font(.lexiconLong(15))
             if let url=URL(string:"https://github.com/Grapsee-Official/lexicon/blob/main/native/ios/Lexicon.xcodeproj/project.pbxproj"){Link("Native iOS dependencies",destination:url)}
             if let url=URL(string:"https://github.com/Grapsee-Official/lexicon"){Link("Project source",destination:url)}

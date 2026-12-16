@@ -56,11 +56,22 @@ jobs:
         run: |
           sudo chmod 666 /dev/kvm
           sh gradlew -Pandroid.injected.build.abi=x86_64 compileDebugKotlin compileDebugAndroidTestKotlin testDebugUnitTest assembleDebug assembleDebugAndroidTest --max-workers=2
+          find app/build -name '*.apk' -print
+          mkdir -p ../mt/test-apks
+          cp "$(find app/build -type f -name '*debug*.apk' ! -ipath '*androidtest*' -print -quit)" ../mt/test-apks/app.apk
+          cp "$(find app/build -type f -name '*.apk' -ipath '*androidtest*' -print -quit)" ../mt/test-apks/test.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-emulator-apks
+          path: native/mt/test-apks/
+          retention-days: 5
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
+          disk-size: 8192M
+          ram-size: 4096M
           script: bash native/mt/android-test.sh
   ios-app:
     if: "!contains(github.event.head_commit.message, '[android-only]')"
@@ -94,3 +105,17 @@ jobs:
           bash ../mt/build-ios.sh
           xcodebuild -project Lexicon.xcodeproj -scheme Lexicon -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -configuration Release -derivedDataPath "${RUNNER_TEMP}/DerivedData" ARCHS="$ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" OTHER_LDFLAGS='$(inherited) -llexicon-engine -lsqlite3 -lc++ -L$(SRCROOT)/Lexicon/Engine/lib' HEADER_SEARCH_PATHS='$(inherited) $(SRCROOT)/Lexicon $(SRCROOT)/Lexicon/Engine $(SRCROOT)/Lexicon/Engine/lib $(SRCROOT)/../cpp/include' build
 
+      - name: Run native inference in an iOS simulator
+        run: |
+          set -euo pipefail
+          read -r url sha < <(jq -r 'select(.[0]=="es_pt") | [.[1],.[3]]|@tsv' native/mt/catalog.jsonl)
+          curl -fsSL --retry 3 "$url" -o pack.zip
+          echo "$sha  pack.zip" | shasum -a 256 -c -
+          unzip -q pack.zip -d pack
+          sdk="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          xcrun --sdk iphonesimulator clang++ -std=c++17 -target "$(uname -m)-apple-ios16.0-simulator" \
+            -isysroot "$sdk" native/mt/smoke.cpp native/ios/Lexicon/Engine/lib/liblexora_mt.a \
+            -framework Foundation -o "$RUNNER_TEMP/mt-smoke"
+          device="$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name|startswith("iPhone"))][0].udid')"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl spawn "$device" "$RUNNER_TEMP/mt-smoke" "$PWD"/pack/*
