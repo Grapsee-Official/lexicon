@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [mlkit]
+        engine: [argos]
     defaults:
       run:
         working-directory: experiments/offline-mt
@@ -55,7 +55,14 @@ jobs:
       - if: matrix.engine == 'argos'
         run: |
           pip install ctranslate2==4.6.0 sentencepiece==0.2.1
-          curl -sSL -D - -o /dev/null https://argos-net.com/v1/translate-es_pt-1_0.argosmodel
+          pip install --no-deps argostranslate==1.11.0
+          pip install sacremoses==0.1.1
+          python multilingual.py download
+          sudo unshare -n "$pythonLocation/bin/python" multilingual.py measure
+      - run: python pairs.py ${{ matrix.engine }} | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - if: matrix.engine == 'argos'
+        run: |
           python argos.py download
           sudo unshare -n "$pythonLocation/bin/python" argos.py measure
       - run: python score.py ${{ matrix.engine }} | tee -a "$GITHUB_STEP_SUMMARY"
@@ -66,5 +73,5 @@ jobs:
           name: ${{ matrix.engine }}-evidence
           path: |
             experiments/offline-mt/*.log
-            experiments/offline-mt/review.csv
+            experiments/offline-mt/*.csv
             experiments/offline-mt/report.json

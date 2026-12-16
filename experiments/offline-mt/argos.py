@@ -4,7 +4,7 @@ from corpus import rows
 
 if sys.argv[1] == 'download':
     total = 0
-    with open('models.log','w') as log:
+    with open('frozen-models.log','w') as log:
         for pair in ('es_pt','pt_es'):
             url = f'https://argos-net.com/v1/translate-{pair}-1_0.argosmodel'
             path = Path(pair+'.zip')
