@@ -33,11 +33,11 @@ with ThreadPoolExecutor(4) as pool, open('native-results.jsonl','w') as out:
             proc = subprocess.run(['sudo','unshare','-n','../../build/mt_smoke',str(root),probes[src][0]],
                                   timeout=90, text=True, stdout=subprocess.PIPE)
             value = proc.stdout.strip()
-            if proc.returncode or not value:
+            if proc.returncode or not value or '▁' in value:
                 errors.append(code)
             score = CHRF().sentence_score(value,[probes[dst][0]]).score
             print(code,round(score,2),flush=True)
             print(json.dumps([code,probes[src][0],value,probes[dst][0],score]),file=out,flush=True)
         path.unlink()
-print('Packs with failed or empty output:',errors)
+print('Packs with failed, empty or improperly decoded output:',errors)
 assert not errors

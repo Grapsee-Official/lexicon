@@ -27,7 +27,7 @@ class OfflinePackTest {
         val input = "Buenos días, ¿cómo estás?"
         assertTrue(Argos.translate(app, direct, input).contains("Bom dia"))
         val answer = Argos.translate(app, pivot, input)
-        assertTrue(answer, answer.isNotBlank() && answer != input)
+        assertTrue(answer, answer.isNotBlank() && answer != input && '▁' !in answer)
         Argos.remove(app, pivot.first())
         assertFalse(pivot.first().installed(app))
         assertTrue(runCatching { Argos.translate(app, pivot, input) }.isFailure)

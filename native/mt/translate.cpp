@@ -50,6 +50,17 @@ extern "C" char *lexora_translate(const char *directory, const char *text) {
       if (!sp) translated = ArgosBpe::decode(pieces);
       if (pieces.size() >= 512 || (sp && !tokenizer.Decode(pieces, &translated).ok()) ||
           translated.empty()) return nullptr;
+      // Some Argos targets use pieces absent from the source vocabulary.
+      // SentencePiece leaves their U+2581 boundaries in the decoded string.
+      if (sp) {
+        size_t pos = 0;
+        while ((pos = translated.find("▁", pos)) != std::string::npos) {
+          translated.replace(pos, 3, " ");
+          ++pos;
+        }
+        translated.erase(0, translated.find_first_not_of(" "));
+        if (translated.empty()) return nullptr;
+      }
       if (!value.empty()) value += ' ';
       value += translated;
       begin = end;
