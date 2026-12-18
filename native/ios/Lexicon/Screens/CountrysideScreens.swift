@@ -294,8 +294,8 @@ struct CollectionsHubScreen: View {
                             Image(countrysideImageName(art, isDark: isDark, scene: collectionScene(art)))
                                 .resizable()
                                 .scaledToFit()
-                                .frame(width: geo.size.width * 0.66, height: geo.size.height * 0.52, alignment: .trailing)
-                                .padding(.trailing, 6).padding(.top, 4)
+                                .frame(width: geo.size.width * 0.79, height: geo.size.height * 0.62, alignment: .trailing)
+                                .paperWash(0.05, 0.32)
                                 .frame(maxHeight: .infinity, alignment: .top)
                                 .accessibilityHidden(true)
                         }
@@ -452,10 +452,10 @@ struct MyNotesScreen: View {
                             GeometryReader { card in
                                 ZStack(alignment: .bottomTrailing) {
                                 CountrysidePainting(name: countrysideImageName(note.illustration ?? "ill-note-flowers", isDark: isDark, scene: noteScene(note.category)),
-                                    fadeLeft: 0.10, fadeBottom: 0.06)
-                                    .frame(width: card.size.width * (dynamicTypeSize >= .xxLarge ? 0.29 : 0.36),
-                                           height: card.size.height * 0.40)
-                                    .padding(.trailing, 4)
+                                    fadeLeft: 0, fadeBottom: 0)
+                                    .frame(width: card.size.width * (dynamicTypeSize >= .xxLarge ? 0.49 : 0.60),
+                                           height: 90)
+                                    .paperWash(0.31, 0.61)
                                     .frame(maxHeight: .infinity, alignment: .center)
                                     .accessibilityHidden(true)
 
@@ -988,13 +988,12 @@ struct QuickTemplatesScreen: View {
                         ForEach(showAllTemplates || !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || filter != "All" ? filtered : Array(filtered.prefix(4))) { tpl in
                             VStack(spacing: 0) {
                                 ZStack(alignment: .topTrailing) {
-                                    // Full watercolor aspect, never a fixed-height
-                                    // thumbnail; the native star sits on blank paper.
+                                    // Keep the complete 2:1 painting beneath the independent star button.
                                     Image(countrysideImageName(tpl.illustration, isDark: isDark, scene: templateScene(tpl.illustration)))
                                         .resizable()
-                                        .scaledToFit().padding(.trailing, 40)
+                                        .scaledToFit()
                                         .frame(maxWidth: .infinity)
-                                        .aspectRatio(370.0 / 152.0, contentMode: .fit)
+                                        .aspectRatio(2, contentMode: .fit)
                                         .accessibilityHidden(true)
                                     Button { vm.toggleTemplateStar(tpl.id) } label: {
                                         Image(systemName: tpl.starred ? "star.fill" : "star")

@@ -93,6 +93,7 @@ import com.lexicon.ui.components.BotanicalSectionTitle
 import com.lexicon.ui.components.CountrysideFilterPills
 import com.lexicon.ui.components.CountrysideHeroHeader
 import com.lexicon.ui.components.CountrysidePainting
+import com.lexicon.ui.components.paperWash
 import com.lexicon.ui.components.rememberCountrysidePainter
 import com.lexicon.ui.components.CountrysideQuoteBanner
 import com.lexicon.ui.components.CountrysideSearchPill
@@ -274,9 +275,9 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                                         alignment = Alignment.CenterEnd,
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
-                                            .padding(top = 4.dp, end = 6.dp)
-                                            .fillMaxHeight(.52f)
-                                            .fillMaxWidth(.66f),
+                                            .fillMaxHeight(.62f)
+                                            .fillMaxWidth(.79f)
+                                            .paperWash(.05f, .32f),
                                     )
                                     Column(
                                         modifier = Modifier
@@ -631,9 +632,9 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
                                         CountrysidePainting(
                                             rememberCountrysidePainter(artRes, 112.dp),
                                             Modifier.align(Alignment.CenterEnd)
-                                                .padding(end = 4.dp)
-                                                .height(64.dp)
-                                                .fillMaxWidth(if (config.fontScale >= 1.3f) .29f else .36f),
+                                                .height(90.dp)
+                                                .fillMaxWidth(if (config.fontScale >= 1.3f) .49f else .60f)
+                                                .paperWash(.31f, .61f),
                                             fadeLeft = 0f, fadeBottom = 0f,
                                         )
 
@@ -1234,26 +1235,25 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                                         .border(1.dp, border, RoundedCornerShape(16.dp))
                                         .clickable { viewModel.openChild(ChildPage(ChildKind.TEMPLATE, tpl.id)) },
                                 ) {
-                                    // Keep the star target clear of the painted silhouette.
-                                    Box(modifier = Modifier.fillMaxWidth().aspectRatio(370f / 152f)) {
+                                    // Match the 2:1 artwork. The star keeps its own hit area above it.
+                                    Box(modifier = Modifier.fillMaxWidth().aspectRatio(2f)) {
                                         Image(
                                             painter = rememberCountrysidePainter(artRes, 200.dp),
                                             contentDescription = null,
                                             contentScale = ContentScale.Fit,
-                                            modifier = Modifier.fillMaxSize().padding(end = 40.dp),
+                                            modifier = Modifier.fillMaxSize(),
                                         )
                                         Box(
                                             modifier = Modifier
                                                 .align(Alignment.TopEnd)
                                                 .padding(2.dp)
-                                                // No badge/cream patch: accessible native tap target.
                                                 .size(44.dp)
                                                 .clickable(role = Role.Button) {
                                                     viewModel.toggleTemplateStar(tpl.id)
                                                 },
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            Box(Modifier.size(22.dp).clip(CircleShape).background(cardBg),
+                                            Box(Modifier.size(22.dp).clip(CircleShape).background(if (isDark) DarkCard else Color(0xFFFFF8EA)),
                                                 contentAlignment = Alignment.Center) {
                                                 Icon(
                                                     imageVector = if (tpl.starred) Icons.Filled.Star else Icons.Outlined.StarOutline,
