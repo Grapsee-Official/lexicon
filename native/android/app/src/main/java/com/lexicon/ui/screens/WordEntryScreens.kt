@@ -148,7 +148,7 @@ fun WordDetailProfileScreen(viewModel: LexiconViewModel) {
         item(key = "word") {
             BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
                 val w = maxWidth
-                val enlarged = word.word.length > 10 || word.phonetic.length > 18 || w < 280.dp || androidx.compose.ui.platform.LocalConfiguration.current.fontScale >= 1.3f
+                val enlarged = word.word.length > 12 || word.phonetic.length > 20 || w < 300.dp || androidx.compose.ui.platform.LocalConfiguration.current.fontScale >= 1.3f
                 val artHeight = (w * .47f).coerceIn(130.dp, 260.dp)
                 val meadowRes = resolveCountrysideDrawable("ill_thumb_meadow", dark, "detail-meadow")
                 val approvedMeadow = isApprovedCountrysidePainting(meadowRes)
@@ -168,7 +168,7 @@ fun WordDetailProfileScreen(viewModel: LexiconViewModel) {
                                 modifier = Modifier.weight(1f, fill = false))
                             Box(Modifier.size(44.dp).clip(CircleShape).background(card).clickable(role = Role.Button) { viewModel.pronounce(word.word, word.language) },
                                 contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Outlined.VolumeUp, "Pronounce word", tint = accent) }
-                            Box(Modifier.size(44.dp).clickable(role = Role.Button) { viewModel.toggleSave(word.id) }, contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(44.dp).clip(CircleShape).background(card).clickable(role = Role.Button) { viewModel.toggleSave(word.id) }, contentAlignment = Alignment.Center) {
                                 Icon(if (state.savedWordIds.contains(word.id)) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                                     "Bookmark word", tint = accent, modifier = Modifier.size(20.dp))
                             }

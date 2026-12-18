@@ -21,7 +21,7 @@ struct WordDetailProfileScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var pageWidth: CGFloat = 390
-    private var enlarged: Bool { vm.detailWord.word.count > 10 || vm.detailWord.phonetic.count > 18 || pageWidth < 310 || dynamicTypeSize >= .xxLarge }
+    private var enlarged: Bool { vm.detailWord.word.count > 12 || vm.detailWord.phonetic.count > 20 || pageWidth < 336 || dynamicTypeSize >= .xxLarge }
     var body: some View {
         let p = lexiconPalette(scheme)
         let word = vm.detailWord
@@ -33,7 +33,7 @@ struct WordDetailProfileScreen: View {
                     onHistoryClick: { vm.openChild(ChildPage(kind: .history)) }, onBack: { vm.navigateBack() })
                 VStack(alignment: .leading, spacing: 7) {
                     let artHeight = min(260, max(130, (pageWidth - 36) * 0.47))
-                    ZStack(alignment: .trailing) {
+                    ZStack(alignment: .bottomTrailing) {
                         if !enlarged {
                             CountrysidePainting(name: countrysideImageName("ill-thumb-meadow", isDark: scheme == .dark, scene: "detail-meadow"),
                                 fadeLeft: 0.13, fadeBottom: 0.09)
@@ -53,6 +53,7 @@ struct WordDetailProfileScreen: View {
                                 Button { vm.toggleSave(word.id) } label: {
                                     Image(systemName: vm.isSaved(word.id) ? "bookmark.fill" : "bookmark")
                                         .foregroundStyle(p.primary).frame(width: 44, height: 44)
+                                        .background(p.card, in: Circle())
                                 }.buttonStyle(.plain).accessibilityLabel("Bookmark word")
                             }
                             Text(word.partOfSpeechLabel).font(.lexiconLong(13).italic())
