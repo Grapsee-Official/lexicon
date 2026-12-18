@@ -85,6 +85,7 @@ import com.lexicon.data.ScreenRoute
 import com.lexicon.data.WordEntry
 import com.lexicon.ui.components.BotanicalSectionTitle
 import com.lexicon.ui.components.isApprovedCountrysidePainting
+import com.lexicon.ui.components.paperWash
 import com.lexicon.ui.components.CountrysideHeroHeader
 import com.lexicon.ui.components.CountrysidePainting
 import com.lexicon.ui.components.CountrysideQuoteBanner
@@ -147,14 +148,14 @@ fun WordDetailProfileScreen(viewModel: LexiconViewModel) {
         item(key = "word") {
             BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
                 val w = maxWidth
-                val enlarged = w < 280.dp || androidx.compose.ui.platform.LocalConfiguration.current.fontScale >= 1.3f
+                val enlarged = word.word.length > 10 || word.phonetic.length > 18 || w < 280.dp || androidx.compose.ui.platform.LocalConfiguration.current.fontScale >= 1.3f
                 val artHeight = (w * .47f).coerceIn(130.dp, 260.dp)
                 val meadowRes = resolveCountrysideDrawable("ill_thumb_meadow", dark, "detail-meadow")
                 val approvedMeadow = isApprovedCountrysidePainting(meadowRes)
-                val meadow = rememberCountrysidePainter(meadowRes, w * .56f)
+                val meadow = rememberCountrysidePainter(meadowRes, w * .64f)
                 Box(Modifier.fillMaxWidth().heightIn(min = artHeight)) {
                     if (!enlarged) {
-                        CountrysidePainting(meadow, Modifier.align(Alignment.BottomEnd).fillMaxWidth(if (approvedMeadow) .44f else .56f).height(artHeight),
+                        CountrysidePainting(meadow, Modifier.align(Alignment.BottomEnd).fillMaxWidth(.64f).height(artHeight).paperWash(.30f, .58f),
                             fadeLeft = if (approvedMeadow) 0f else .13f,
                             fadeBottom = if (approvedMeadow) 0f else .09f)
                     }
@@ -296,12 +297,12 @@ private fun IllustratedDailyWordScreen(viewModel: LexiconViewModel) {
             BoxWithConstraints(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)) {
                 val pageWidth = maxWidth
                 val fontScale = androidx.compose.ui.platform.LocalConfiguration.current.fontScale
-                val enlarged = fontScale >= 1.3f || pageWidth < 300.dp
+                val enlarged = word.word.length > 12 || fontScale >= 1.3f || pageWidth < 300.dp
                 val artHeight = (pageWidth * .47f).coerceIn(150.dp, 290.dp)
                 Box(Modifier.fillMaxWidth().heightIn(min = artHeight)) {
                 if (!enlarged) CountrysidePainting(
                     rememberCountrysidePainter(bridgeRes, pageWidth * .76f),
-                    Modifier.align(Alignment.BottomEnd).fillMaxWidth(if (approvedBridge) .46f else .76f).height(artHeight),
+                    Modifier.align(Alignment.BottomEnd).fillMaxWidth(.76f).height(artHeight).paperWash(.39f, .63f),
                     fadeLeft = if (approvedBridge) 0f else .14f,
                     fadeBottom = if (approvedBridge) 0f else .10f,
                 )

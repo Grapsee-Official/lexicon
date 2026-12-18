@@ -205,18 +205,17 @@ fun HomeNightScene(
     val largeText = stackedLayout ?: referenceHeroStacks(configuration.screenWidthDp.toFloat(), configuration.fontScale)
     val painting = painterResource(if (dark) R.drawable.hero_dark else R.drawable.hero_light)
     val quiet = com.lexicon.ui.theme.LocalQuietArtwork.current
-    Canvas(modifier) {
+    Canvas(if (largeText) modifier else modifier.paperWash(.39f, .60f)) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
         val header = headerInset.toPx().coerceIn(0f, size.height)
         val content = (size.height - header).coerceAtLeast(1f)
         val hero = measuredHeroHeight.toPx().takeIf { it > 0f }?.coerceAtMost(content)
             ?: (content * if (extendsBehindTags) 0.86f else 1f)
-        // The headline occupies the leading 45.5%. Leave Search its own baseline.
-        val room = (hero - 60.dp.toPx()).coerceAtLeast(1f)
-        val width = minOf(size.width * (if (largeText) .85f else .54f), room * 1.5f) *
-            (if (quiet) .65f else 1f)
+        // The book and pen sit beneath the search capsule, clear of the tags.
+        val room = if (largeText) (hero - 60.dp.toPx()).coerceAtLeast(1f) else hero
+        val width = minOf(size.width * .88f, room * 1.5f) * (if (quiet) .65f else 1f)
         val height = width / 1.5f
-        translate(left = size.width - width, top = header + (room - height) / 2f) {
+        translate(left = size.width - width, top = header + room - height) {
             with(painting) { draw(size = Size(width, height)) }
         }
     }

@@ -13,7 +13,29 @@ struct WordOfTheDayCard: View {
     @State private var measuredWidth: CGFloat = 390
 
     @Environment(\.quietArtwork) private var quietArtwork
-    private var landscapeHeight: CGFloat { quietArtwork ? 32 : min(76, max(44, measuredWidth * 0.15)) }
+    private var beside: Bool {
+        !quietArtwork && measuredWidth >= 320 && dynamicTypeSize <= .large &&
+            (word.definitions.first ?? "").count <= 72
+    }
+    private var landscapeHeight: CGFloat {
+        beside ? 0 : (quietArtwork ? 32 : min(76, max(44, measuredWidth * 0.15)))
+    }
+
+    @ViewBuilder private func meadow(width: CGFloat, height: CGFloat) -> some View {
+        if quietArtwork {
+            landscape.frame(width: width, height: landscapeHeight, alignment: .bottomTrailing)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+        } else if beside {
+            landscape.frame(width: width, height: height, alignment: .bottomTrailing)
+                .paperWash(0.55, 0.82)
+        } else {
+            landscape.frame(width: width, height: height, alignment: .bottomTrailing)
+                .mask(LinearGradient(stops: [
+                    .init(color: .clear, location: max(0, 1 - (landscapeHeight + 12) / height)),
+                    .init(color: .black, location: 1 - landscapeHeight * 0.60 / height)
+                ], startPoint: .top, endPoint: .bottom))
+        }
+    }
     private var landscape: some View {
         Image(isDark ? "wotd-bg-dark" : "wotd-bg-light")
             .resizable().renderingMode(.original).scaledToFit()
@@ -155,8 +177,7 @@ struct WordOfTheDayCard: View {
                     ZStack(alignment: .leading) {
                         rightBg
 
-                        landscape.frame(width: rightW, height: landscapeHeight, alignment: .bottomTrailing)
-                            .frame(maxHeight: .infinity, alignment: .bottom)
+                        meadow(width: rightW, height: height)
 
                         VStack(alignment: .leading, spacing: shortDefinition ? 10 : 0) {
                             Text(word.definitions.first ?? "")
@@ -164,7 +185,7 @@ struct WordOfTheDayCard: View {
                                 .foregroundStyle(defColor)
                                 .lineSpacing(editorial ? 1.5 : 2.5)
                                 .lineLimit(6)
-                                .frame(width: max(1, rightW - 23), alignment: .leading)
+                                .frame(width: max(1, rightW - (beside ? totalW * 0.21 + 13 : 23)), alignment: .leading)
 
                             if !shortDefinition { Spacer(minLength: 4) }
 

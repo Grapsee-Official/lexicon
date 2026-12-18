@@ -19,7 +19,15 @@ func countrysideImageName(_ base: String, isDark: Bool, scene: String? = nil) ->
     return isDark ? "hero-dark" : "hero-light"
 }
 
-/// Fit the complete painting while keeping the artwork separate from the UI.
+extension View {
+    func paperWash(_ clearUntil: CGFloat, _ fullAt: CGFloat) -> some View {
+        mask(LinearGradient(stops: [
+            .init(color: .clear, location: clearUntil),
+            .init(color: .black.opacity(0.24), location: (clearUntil + fullAt) / 2),
+            .init(color: .black, location: fullAt)
+        ], startPoint: .leading, endPoint: .trailing))
+    }
+}
 struct CountrysidePainting: View {
     let name: String
     var fadeLeft: CGFloat = 0.12
@@ -34,7 +42,7 @@ struct CountrysidePainting: View {
             let painting = Image(name).resizable().renderingMode(.original).scaledToFit()
                 .frame(width: w, height: h)
             Group {
-                if name.hasPrefix("paint-") || (fadeLeft == 0 && fadeBottom == 0) {
+                if fadeLeft == 0 && fadeBottom == 0 {
                     painting
                 } else {
                     painting
@@ -118,7 +126,9 @@ struct CountrysideHeroHeader: View {
             Image(systemName: "clock.arrow.circlepath")
                 .font(.system(size: min(29, max(18, measuredWidth * 37 / 832)), weight: .regular))
                 .foregroundStyle(isDark ? LexiconColors.accentDark : Color(hex: "6C5738"))
-                .frame(width: 44, height: 44).contentShape(Rectangle())
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color(hex: isDark ? "0F1622" : "FFF6E6").opacity(0.8)))
+                .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel("Search history")
     }
     private var scene: String? {
@@ -137,8 +147,8 @@ struct CountrysideHeroHeader: View {
     private var artworkName: String { countrysideImageName(illustrationBase, isDark: isDark, scene: scene) }
     @ViewBuilder private var painting: some View {
         if let frontispiece { HeritageFrontispiece(scene:frontispiece) }
-        else { CountrysidePainting(name: artworkName, fadeLeft: preserveComposition ? 0 : 0.14,
-                            fadeBottom: preserveComposition ? 0 : 0.12,
+        else { CountrysidePainting(name: artworkName, fadeLeft: preserveComposition || artworkName.hasPrefix("paint-") ? 0 : 0.14,
+                            fadeBottom: preserveComposition || artworkName.hasPrefix("paint-") ? 0 : 0.12,
                             alignment: preserveComposition ? .center : .bottomTrailing) }
     }
 
@@ -151,16 +161,6 @@ struct CountrysideHeroHeader: View {
                     if showPainting { painting.frame(maxWidth: .infinity, alignment: .trailing).frame(height: height) }
                     if let bottomContent { bottomContent() }
                 }
-            } else if artworkName.hasPrefix("paint-") {
-                VStack(spacing: 0) {
-                    HStack(spacing: 6) {
-                        copy
-                        painting.frame(width: measuredWidth * 0.39, height: height)
-                        if showHistory && title != "Search" { history }
-                    }
-                    .padding(.horizontal, inset).padding(.top, 8)
-                    if let bottomContent { bottomContent() }
-                }
             } else {
                 VStack(spacing: 0) {
                     copy.frame(width: measuredWidth * (title == "Quick Templates" ? 0.60 : 0.50) - inset, alignment: .leading)
@@ -170,7 +170,9 @@ struct CountrysideHeroHeader: View {
                     if let bottomContent { bottomContent() }
                 }
                 .background(alignment: .topTrailing) {
-                    painting.frame(width: measuredWidth * 0.76, height: height + overlap)
+                    painting.frame(width: measuredWidth * 0.73, height: height + overlap)
+                        .paperWash(title == "Quick Templates" ? 0.39 : 0.25,
+                                   title == "Quick Templates" ? 0.62 : 0.49)
                 }
             }
         }
@@ -420,12 +422,6 @@ struct CountrysideQuoteBanner: View {
                     painting.frame(maxWidth: .infinity, alignment: .trailing)
                         .frame(height: min(180, max(90, measuredWidth * 0.36)))
                 }
-            } else if usesWatercolorMaster {
-                HStack(spacing: 8) {
-                    copy.frame(maxWidth: .infinity)
-                    painting.frame(width: measuredWidth * 0.40, height: bannerHeight)
-                }
-                .padding(.horizontal, 10).padding(.vertical, 6)
             } else {
                 copy.frame(width: max(1, measuredWidth * 0.55 - 20))
                     .padding(.leading, 19).padding(.trailing, 5).padding(.vertical, 6)
@@ -433,8 +429,9 @@ struct CountrysideQuoteBanner: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background {
                         GeometryReader { geo in
-                            CountrysidePainting(name: paintingName, fadeLeft: 0.24, fadeBottom: 0)
-                                .frame(width: geo.size.width * (usesWatercolorMaster ? 1 : 0.72), height: geo.size.height)
+                            CountrysidePainting(name: paintingName, fadeLeft: usesWatercolorMaster ? 0 : 0.24, fadeBottom: 0)
+                                .frame(width: geo.size.width * 0.67, height: geo.size.height)
+                                .paperWash(0.25, 0.52)
                                 .frame(maxWidth: .infinity, alignment: .trailing)
                         }.allowsHitTesting(false)
                         .overlay(alignment: .bottomLeading) {
@@ -1540,7 +1537,35 @@ private func engravingLayers(_ id:Int) -> [EngravingLayer] {
 struct HeritageFrontispiece:View {
     let scene:Int
     @Environment(\.colorScheme) private var scheme
-    var body:some View {
+    @Environment(\.quietArtwork) private var quietArtwork
+    private var vista: String {
+        switch engravingScenes[scene]?.setting {
+        case "g": return "detail-meadow"
+        case "l": return "daily-bridge"
+        case "w": return "search-quote"
+        case "a": return "study-quote"
+        default: return "notes-quote"
+        }
+    }
+    var body: some View {
+        if quietArtwork {
+            engraving
+        } else {
+            GeometryReader { geo in
+                ZStack(alignment: .bottomLeading) {
+                    CountrysidePainting(name: countrysideImageName("ill-hero-cottage",
+                        isDark: scheme == .dark, scene: vista), fadeLeft: 0, fadeBottom: 0.10)
+                        .frame(width: geo.size.width * 0.79, height: geo.size.height)
+                        .paperWash(0.12, 0.59)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    if scheme == .dark { NocturneAtmosphere() }
+                    engraving.frame(width: geo.size.width * 0.61, height: geo.size.height * 0.78)
+                }
+            }.allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+
+    private var engraving: some View {
         let layers = engravingLayers(scene)
         let dark = scheme == .dark
         let palette = dark ? engravingNight : engravingDay

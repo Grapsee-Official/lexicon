@@ -80,7 +80,14 @@ fun WordOfTheDayCard(
     // Give unusually long entries room, while matching the regular card to
     // the reference's proportions at ordinary phone widths.
     val referenceHeight = maxWidth * (175f / 531f)
-    val landscapeHeight = if (com.lexicon.ui.theme.LocalQuietArtwork.current) 32.dp else (maxWidth * .15f).coerceIn(44.dp, 76.dp)
+    val quiet = com.lexicon.ui.theme.LocalQuietArtwork.current
+    val beside = shortDefinition && maxWidth >= 320.dp && fontScale <= 1.05f && !quiet
+    val landscapeHeight = when {
+        beside -> 0.dp
+        quiet -> 32.dp
+        else -> (maxWidth * .15f).coerceIn(44.dp, 76.dp)
+    }
+    val copyInset = if (beside) maxWidth * .21f else 4.dp
     val cardHeight = landscapeHeight + when {
         accessible -> (128.dp * config.fontScale).coerceIn(190.dp, 320.dp)
         definition.length > 95 -> maxOf(140.dp, referenceHeight * 1.18f)
@@ -221,14 +228,20 @@ fun WordOfTheDayCard(
                     .background(rightBg),
             ) {
                 Image(painterResource(if (isDark) R.drawable.wotd_bg_dark else R.drawable.wotd_bg_light), null,
-                    Modifier.align(Alignment.BottomEnd).fillMaxWidth().height(landscapeHeight),
+                    Modifier.align(Alignment.BottomEnd).fillMaxWidth()
+                        .height(if (quiet) landscapeHeight else cardHeight)
+                        .then(when {
+                            quiet -> Modifier
+                            beside -> Modifier.paperWash(.55f, .82f)
+                            else -> Modifier.drawWithPaperHorizon(landscapeHeight)
+                        }),
                     contentScale = ContentScale.Fit, alignment = Alignment.BottomEnd)
 
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(bottom = landscapeHeight)
-                        .padding(start = 13.dp, top = if (isDark && !accessible) 11.dp else 13.dp, bottom = if (isDark && !accessible) 10.dp else 12.dp, end = 4.dp),
+                        .padding(start = 13.dp, top = if (isDark && !accessible) 11.dp else 13.dp, bottom = if (isDark && !accessible) 10.dp else 12.dp, end = copyInset),
                     verticalArrangement = if (shortDefinition) Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
                         else Arrangement.SpaceBetween,
                 ) {

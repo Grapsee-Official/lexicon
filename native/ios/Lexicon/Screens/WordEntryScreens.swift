@@ -21,7 +21,7 @@ struct WordDetailProfileScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var pageWidth: CGFloat = 390
-    private var enlarged: Bool { pageWidth < 310 || dynamicTypeSize >= .xxLarge }
+    private var enlarged: Bool { vm.detailWord.word.count > 10 || vm.detailWord.phonetic.count > 18 || pageWidth < 310 || dynamicTypeSize >= .xxLarge }
     var body: some View {
         let p = lexiconPalette(scheme)
         let word = vm.detailWord
@@ -37,7 +37,8 @@ struct WordDetailProfileScreen: View {
                         if !enlarged {
                             CountrysidePainting(name: countrysideImageName("ill-thumb-meadow", isDark: scheme == .dark, scene: "detail-meadow"),
                                 fadeLeft: 0.13, fadeBottom: 0.09)
-                                .frame(width: (pageWidth - 36) * 0.44, height: artHeight)
+                                .frame(width: (pageWidth - 36) * 0.64, height: artHeight)
+                                .paperWash(0.30, 0.58)
                         }
                         VStack(alignment: .leading, spacing: 7) {
                             Text(word.word.lowercased()).font(.lexiconDisplay(min(54, max(30, (pageWidth - 36) * 0.105))))
@@ -159,7 +160,7 @@ private struct IllustratedDailyWordScreen: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var isDark: Bool { scheme == .dark }
     @State private var pageWidth: CGFloat = 390
-    private var enlarged: Bool { dynamicTypeSize >= .xxLarge || pageWidth < 300 }
+    private var enlarged: Bool { vm.detailWord.word.count > 12 || dynamicTypeSize >= .xxLarge || pageWidth < 300 }
     private var artHeight: CGFloat { min(290, max(150, pageWidth * 0.47)) }
 
     var body: some View {
@@ -173,7 +174,8 @@ private struct IllustratedDailyWordScreen: View {
                     if !enlarged {
                         CountrysidePainting(name: countrysideImageName("ill-hero-bridge", isDark: isDark, scene: "daily-bridge"),
                             fadeLeft: 0.14, fadeBottom: 0.10)
-                            .frame(width: pageWidth * 0.46, height: artHeight)
+                            .frame(width: pageWidth * 0.76, height: artHeight)
+                            .paperWash(0.39, 0.63)
                     }
 
                     VStack(alignment: .leading, spacing: 6) {

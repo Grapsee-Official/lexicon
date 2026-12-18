@@ -92,10 +92,32 @@ import com.lexicon.ui.theme.OldWoodGold
 import com.lexicon.ui.theme.SearchPillLight
 import com.lexicon.ui.theme.WarmGrey
 
-/**
- * Paint independently of text and controls. Fit preserves the complete image.
- * Feather the actual painted bounds with alpha, not a solid paper-colored veil.
- */
+// At larger type sizes the path rises gently from the foot of the card.
+internal fun Modifier.drawWithPaperHorizon(band: Dp) =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val horizon = (size.height - band.toPx()).coerceAtLeast(0f)
+            drawRect(Brush.verticalGradient(
+                colors = listOf(Color.Transparent, Color.Black),
+                startY = (horizon - 12.dp.toPx()).coerceAtLeast(0f),
+                endY = horizon + band.toPx() * .40f
+            ), blendMode = BlendMode.DstIn)
+        }
+
+// Keep ink legible without painting an opaque rectangle over the paper grain.
+// Stops are relative to the art frame, including its transparent margins.
+internal fun Modifier.paperWash(clearUntil: Float, fullAt: Float) =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            drawRect(Brush.horizontalGradient(
+                clearUntil to Color.Transparent,
+                (clearUntil + fullAt) / 2f to Color.Black.copy(alpha = .24f),
+                fullAt to Color.Black
+            ), blendMode = BlendMode.DstIn)
+        }
+
 @Composable
 fun CountrysidePainting(
     painter: Painter,
@@ -137,7 +159,7 @@ fun CountrysidePainting(
                 startY = size.height - paintedHeight * fadeBottom, endY = size.height
             ), blendMode = BlendMode.DstIn)
         }
-    }, contentScale = ContentScale.Fit, alignment = Alignment.BottomEnd)
+    }, contentScale = ContentScale.Fit, alignment = alignment)
 }
 
 @Composable
@@ -165,7 +187,7 @@ fun resolveCountrysideDrawable(baseName: String, isDark: Boolean, scene: String?
         ?: if (isDark) R.drawable.hero_dark else R.drawable.hero_light
 }
 
-/** Approved art already contains organic alpha edges; never mask them again. */
+/** Transparent masters retain their own watercolour edges inside the page wash. */
 @Composable
 fun isApprovedCountrysidePainting(resId: Int): Boolean =
     LocalContext.current.resources.getResourceEntryName(resId).startsWith("paint_")
@@ -255,7 +277,9 @@ fun CountrysideHeroHeader(
             }
         }
         val history: @Composable (Modifier) -> Unit = { position ->
-            Box(position.size(44.dp).clickable(role = Role.Button) { onHistoryClick() },
+            Box(position.size(44.dp).background(
+                if (isDark) Color(0xCC0F1622) else Color(0xCCFFF6E6), CircleShape
+            ).clickable(role = Role.Button) { onHistoryClick() },
                 contentAlignment = Alignment.Center) {
                 Icon(Icons.Outlined.History, contentDescription = "Search history",
                     tint = if (isDark) DarkAccent else Color(0xFF6C5738),
@@ -278,19 +302,11 @@ fun CountrysideHeroHeader(
                 if (showPainting) painting(Modifier.fillMaxWidth().height(height))
                 bottomContent?.invoke()
             }
-        } else if (approved) {
-            Column(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().padding(start = inset, end = inset, top = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    copy(Modifier.weight(1f).padding(end = 6.dp))
-                    painting(Modifier.fillMaxWidth(.44f).height(height))
-                    if (showHistory && title != "Search") history(Modifier)
-                }
-                bottomContent?.invoke()
-            }
         } else {
             Box(Modifier.fillMaxWidth()) {
-                painting(Modifier.align(Alignment.TopEnd).fillMaxWidth(.76f).height(height + overlap))
+                val longTitle = title == "Quick Templates"
+                painting(Modifier.align(Alignment.TopEnd).fillMaxWidth(.73f).height(height + overlap)
+                    .paperWash(if (longTitle) .39f else .25f, if (longTitle) .62f else .49f))
                 Column(Modifier.fillMaxWidth()) {
                     Box(Modifier.fillMaxWidth().heightIn(min = height)) {
                         copy(Modifier.align(Alignment.CenterStart).fillMaxWidth(if (title == "Quick Templates") .60f else .50f)
@@ -607,7 +623,7 @@ fun CountrysideQuoteBanner(
         }
         val bannerHeight = (width * ratio).coerceIn(64.dp, 180.dp)
         val stacked = fontScale >= 1.3f || width.value / fontScale.coerceAtLeast(1f) < 260f
-        val painter = rememberCountrysidePainter(resId, width * if (stacked || approved) 1f else .66f)
+        val painter = rememberCountrysidePainter(resId, width * if (stacked) 1f else .67f)
         val copy: @Composable (Modifier) -> Unit = { position ->
             Column(position, horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
@@ -627,18 +643,11 @@ fun CountrysideQuoteBanner(
                 Image(painter, null, Modifier.fillMaxWidth().height((width * .36f).coerceIn(90.dp, 180.dp)),
                     contentScale = ContentScale.Fit, alignment = Alignment.BottomEnd)
             }
-        } else if (approved) {
-            Row(surface.heightIn(min = bannerHeight).padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                copy(Modifier.weight(1f).padding(end = 8.dp))
-                Image(painter, null, Modifier.fillMaxWidth(.43f).height(bannerHeight),
-                    contentScale = ContentScale.Fit)
-            }
         } else {
             Box(surface.heightIn(min = bannerHeight)) {
                 Box(Modifier.matchParentSize(), contentAlignment = Alignment.BottomEnd) {
                     CountrysidePainting(painter,
-                        Modifier.fillMaxWidth(if (approved) 1f else .72f).fillMaxHeight(),
+                        Modifier.fillMaxWidth(.67f).fillMaxHeight().paperWash(.25f, .52f),
                         fadeLeft = if (approved) 0f else .24f, fadeBottom = 0f)
                 }
                 if (!approved) LeafSprig(color = attrColor.copy(alpha = .62f),

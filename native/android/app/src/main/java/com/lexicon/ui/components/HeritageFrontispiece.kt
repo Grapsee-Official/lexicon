@@ -1,6 +1,10 @@
 package com.lexicon.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -928,6 +932,31 @@ private fun engravingLayers(id:Int):List<EngravingLayer> {
 
 @Composable
 internal fun HeritageFrontispiece(scene:Int,isDark:Boolean,modifier:Modifier = Modifier) {
+    if (com.lexicon.ui.theme.LocalQuietArtwork.current) {
+        HeritageEngraving(scene, isDark, modifier)
+        return
+    }
+    val vista = when (engravingScenes[scene]?.setting) {
+        "g" -> "detail-meadow"
+        "l" -> "daily-bridge"
+        "w" -> "search-quote"
+        "a" -> "study-quote"
+        else -> "notes-quote"
+    }
+    val resource = resolveCountrysideDrawable("ill_hero_cottage", isDark, vista)
+    val background = rememberCountrysidePainter(resource)
+    Box(modifier) {
+        CountrysidePainting(background, Modifier.align(Alignment.BottomEnd)
+            .fillMaxWidth(.79f).fillMaxHeight().paperWash(.12f, .59f),
+            fadeLeft = 0f, fadeBottom = .10f)
+        if (isDark) NocturneAtmosphere(Modifier.matchParentSize())
+        HeritageEngraving(scene, isDark, Modifier.align(Alignment.BottomStart)
+            .fillMaxWidth(.61f).fillMaxHeight(.78f))
+    }
+}
+
+@Composable
+private fun HeritageEngraving(scene: Int, isDark: Boolean, modifier: Modifier) {
     val layers = remember(scene) { engravingLayers(scene) }
     val palette = if (isDark) engravingNight else engravingDay
     Canvas(modifier) {
