@@ -1569,7 +1569,7 @@ struct HeritageFrontispiece:View {
         let layers = engravingLayers(scene)
         let dark = scheme == .dark
         let palette = dark ? engravingNight : engravingDay
-        Canvas { context,size in
+        return Canvas { context,size in
             let scale = min(size.width/640,size.height/280)
             var local = context
             local.translateBy(x:(size.width-640*scale)/2,y:(size.height-280*scale)/2)
