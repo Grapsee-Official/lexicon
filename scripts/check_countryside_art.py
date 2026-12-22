@@ -1,24 +1,19 @@
 #!/usr/bin/env python3
-"""Native Lexicon screenshot-reference guardrails (no screenshots are captured).
-
-Checks that every illustrated light/dark asset has an Android and iOS twin and
-that all ten already-designed countryside screen families still exist on both
-platforms. This is a source inventory check, not a pixel-fidelity assertion.
-"""
+"""Check Android folios, iOS watercolor catalogs and shared screen coverage."""
+from check_android_folio import check_android
 from pathlib import Path
 import sys
 
 root = Path(__file__).resolve().parents[1]
-android_dir = root / "native/android/app/src/main/res/drawable-nodpi"
+check_android()
 ios_dir = root / "native/ios/Lexicon/Assets.xcassets"
 
-android = {item.stem.replace("_", "-") for item in android_dir.glob("ill_*.png")}
 ios = {item.name.removesuffix(".imageset") for item in ios_dir.glob("ill-*.imageset")}
-missing = android ^ ios
+missing = set()
 missing |= {
-    name for name in android
-    if (name.endswith("-dark") and name[:-5] not in android)
-    or (not name.endswith("-dark") and f"{name}-dark" not in android)
+    name for name in ios
+    if (name.endswith("-dark") and name[:-5] not in ios)
+    or (not name.endswith("-dark") and f"{name}-dark" not in ios)
 }
 missing |= {
     name for name in ios
@@ -39,6 +34,7 @@ screens = (
     ("Expanded Word Exploration", "ExpandedExplorationScreen"),
 )
 android_screens = [
+    root / "native/android/app/src/main/java/com/lexicon/ui/screens/Folio.kt",
     root / "native/android/app/src/main/java/com/lexicon/ui/screens/DictionaryHomeScreen.kt",
     root / "native/android/app/src/main/java/com/lexicon/ui/screens/CountrysideScreens.kt",
     root / "native/android/app/src/main/java/com/lexicon/ui/screens/WordEntryScreens.kt",
@@ -62,18 +58,14 @@ for title, symbol in screens:
 import re
 
 source_roots = [
-    root / "native/android/app/src/main/java/com/lexicon/ui/screens",
-    root / "native/android/app/src/main/java/com/lexicon/ui/components",
     root / "native/ios/Lexicon/Screens",
     root / "native/ios/Lexicon/Components",
 ]
 data_files = [
-    root / "native/android/app/src/main/java/com/lexicon/data/LexiconData.kt",
     root / "native/ios/Lexicon/Data/LexiconData.swift",
 ]
 code_files = []
 for directory in source_roots:
-    code_files.extend(directory.glob("*.kt"))
     code_files.extend(directory.glob("*.swift"))
 code_files.extend(data_files)
 references = set()
@@ -82,20 +74,16 @@ for source in code_files:
     for raw in re.findall(r'["\x27](ill[-_][a-zA-Z0-9_-]+)["\x27]', contents):
         base = raw.replace("_", "-")
         references.add(base)
-        if base not in ios or base not in android:
+        if base not in ios:
             missing.add(f"Unresolved image reference {raw} in {source.relative_to(root)}")
 
-print(f"Validated {len(references)} distinct curated illustration references.")
+print(f"Validated {len(references)} distinct iOS illustration references.")
 
-# Require the actual two application heroes, not merely thematic headers.
-for base in ("hero_light", "hero_dark", "wotd_bg_light", "wotd_bg_dark"):
-    if not (android_dir / (base + ".png")).is_file():
-        missing.add("Android " + base)
 for base in ("hero-light", "hero-dark", "wotd-bg-light", "wotd-bg-dark"):
     if not (ios_dir / (base + ".imageset") / "Contents.json").is_file():
         missing.add("iOS " + base)
 
-# Paintings ship as transparent PNG masters, WebP drawables and PNG image sets.
+# Check the iOS image sets against their PNG masters.
 import json
 
 # Check actual catalog payloads, including the restored legacy illustrations.
@@ -105,8 +93,7 @@ for key in sorted(ios | {"hero-light", "hero-dark", "wotd-bg-light", "wotd-bg-da
         entries = json.loads((folder / "Contents.json").read_text())["images"]
         filename = next(entry["filename"] for entry in entries if entry.get("filename"))
         payload = (folder / filename).read_bytes()
-        drawable = android_dir / (key.replace("-", "_") + ".png")
-        if not payload.startswith(b"\x89PNG\r\n\x1a\n") or payload != drawable.read_bytes():
+        if not payload.startswith(b"\x89PNG\r\n\x1a\n"):
             missing.add(f"Native PNG mismatch for {key}")
     except (OSError, ValueError, KeyError, StopIteration) as error:
         missing.add(f"{key}: invalid native PNG or catalog entry: {error}")
@@ -132,7 +119,6 @@ scenes = """
 expected = {f"paint_{mode}_{scene}" for scene in scenes for mode in ("light", "dark")}
 for platform, installed in (
     ("master", {p.stem for p in master_dir.glob("paint_*.png")}),
-    ("Android", {p.stem for p in android_dir.glob("paint_*.webp")}),
     ("iOS", {p.stem.replace("-", "_") for p in ios_dir.glob("paint-*.imageset")}),
 ):
     for stem in installed ^ expected:
@@ -147,9 +133,6 @@ for stem in expected:
             missing.add(f"Invalid iOS filename for {name}")
         if (folder / (name + ".png")).read_bytes() != (master_dir / (stem + ".png")).read_bytes():
             missing.add(f"iOS master mismatch for {name}")
-        with (android_dir / (stem + ".webp")).open("rb") as stream:
-            if stream.read(12)[8:] != b"WEBP":
-                missing.add(f"Invalid WebP for {stem}")
     except (OSError, ValueError, KeyError) as error:
         missing.add(f"{name}: {error}")
 
@@ -159,8 +142,4 @@ if missing:
         print(" - " + entry)
     sys.exit(1)
 
-print(
-    f"Lexicon source parity passed: {len(screens)} native screen families, "
-    f"{len(android)} matched countryside illustration variants, both day/night heroes."
-)
-print(f"Validated {len(scenes)} watercolor pairs across PNG masters, Android and iOS.")
+print(f"Validated {len(screens)} native screen families and {len(scenes)} iOS watercolor pairs.")

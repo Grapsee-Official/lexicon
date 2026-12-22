@@ -73,6 +73,7 @@ import kotlinx.coroutines.launch
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun DictionaryScreen(viewModel: LexiconViewModel) {
+    val reduceMotion = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("appearance",0).getBoolean("reduceMotion",false)
     val sections = remember { LexiconData.getAlphabetSections() }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -122,7 +123,7 @@ fun DictionaryScreen(viewModel: LexiconViewModel) {
                 activeIndex = activeSection,
                 onLetterTap = { i ->
                     scope.launch {
-                        listState.animateScrollToItem(sectionHeaderIndices[i])
+                        if (reduceMotion) listState.scrollToItem(sectionHeaderIndices[i]) else listState.animateScrollToItem(sectionHeaderIndices[i])
                     }
                 },
             )

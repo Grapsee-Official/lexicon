@@ -63,7 +63,7 @@ internal object Argos {
     suspend fun remove(context: Context, pack: Pack) = withContext(Dispatchers.IO) {
         disk.withLock { check(pack.dir(context).deleteRecursively()) }
     }
-    suspend fun install(context: Context, pack: Pack) = withContext(Dispatchers.IO) {
+    suspend fun install(context: Context, pack: Pack, progress: suspend (Long) -> Unit = {}) = withContext(Dispatchers.IO) {
         disk.withLock {
             if (pack.installed(context)) return@withLock
             val dest = pack.dir(context)
@@ -94,6 +94,7 @@ internal object Argos {
                                 check(total <= pack.bytes)
                                 digest.update(buffer, 0, n)
                                 output.write(buffer, 0, n)
+                                progress(total)
                             }
                             check(total == pack.bytes)
                         }

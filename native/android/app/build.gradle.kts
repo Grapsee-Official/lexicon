@@ -4,12 +4,15 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val homePreview = providers.gradleProperty("homePreview").orNull == "true"
+
 android {
     namespace = "com.lexicon"
     compileSdk = 34
 
     defaultConfig {
         applicationId = "com.lexicon"
+        manifestPlaceholders["launcherLabel"] = "@string/app_name"
         minSdk = 24
         targetSdk = 34
         versionCode = 1
@@ -41,8 +44,9 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
-            applicationIdSuffix = ".debug"
-            versionNameSuffix = "-debug"
+            applicationIdSuffix = if (homePreview) ".debug.home" else ".debug"
+            versionNameSuffix = if (homePreview) "-preview-14" else "-debug"
+            if (homePreview) manifestPlaceholders["launcherLabel"] = "Lexora Preview 14"
         }
         release {
             isMinifyEnabled = false

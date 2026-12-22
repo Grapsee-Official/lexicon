@@ -40,7 +40,10 @@ internal fun LexiconViewModel.openSearchAcquisition(kind: String) {
 
 /** A native, reviewable search draft. Never falls back to network recognition. */
 @Composable
-internal fun VoiceSearchForm(vm: LexiconViewModel, ink: Color, accent: Color) {
+internal fun VoiceSearchForm(vm: LexiconViewModel, ink: Color, accent: Color, useText: (String) -> Unit = {
+    vm.setDiscoveryDraft(it)
+    vm.openSearch()
+}) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val defaultLocale = Locale.getDefault()
@@ -151,7 +154,7 @@ internal fun VoiceSearchForm(vm: LexiconViewModel, ink: Color, accent: Color) {
         OutlinedTextField(value = draft, onValueChange = { draft = bounded(it) }, label = { Text("Reviewed search text") }, enabled = !listening && !permissionPending, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)
         if (message.isNotBlank()) Text(message, color = ink)
         Button(enabled = draft.isNotBlank() && !listening && !permissionPending, onClick = {
-            vm.setDiscoveryDraft(draft.trim()); vm.openSearch()
+            useText(draft.trim())
         }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Use text in dictionary search") }
     }
 }

@@ -69,7 +69,7 @@ internal fun DevicePassageTranslationForm(vm: LexiconViewModel, route: ChildPage
         } finally { checking = false }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.pairedLeaves, accent, card)
+        TranslationWorkshopArtwork(TranslationMotif.pairedLeaves)
         ChildParagraph("Translate offline with downloaded Argos packs. Your text stays on this device.", ink)
         if (!busy) {
             StudioLanguagePicker("Original language", name(source).ifBlank { "Choose language" }, languages, "Choose language", ink, accent) {

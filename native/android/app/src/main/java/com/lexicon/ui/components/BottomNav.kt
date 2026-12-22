@@ -1,261 +1,76 @@
 package com.lexicon.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.lexicon.R
-import com.lexicon.data.LexiconViewModel
-import com.lexicon.data.TabKey
-import com.lexicon.data.ScreenRoute
-import com.lexicon.ui.AccessibilityAudit
-import com.lexicon.ui.enforceTouchTarget
-import com.lexicon.ui.iconButton
-import com.lexicon.ui.theme.BrandGreen
-import com.lexicon.ui.theme.CardSurface
-import com.lexicon.ui.theme.DarkAccent
-import com.lexicon.ui.theme.DarkCard
-import com.lexicon.ui.theme.DarkChipBorder
-import com.lexicon.ui.theme.DarkHighlight
-import com.lexicon.ui.theme.DeepForest
-import com.lexicon.ui.theme.LexiconTextStyles
-import com.lexicon.ui.theme.PrimaryForeground
-import com.lexicon.ui.theme.WarmGrey
+import com.lexicon.data.*
+import com.lexicon.ui.screens.gardenTab
+import com.lexicon.ui.theme.*
 
-/**
- * BottomNav — Floating capsule navigation bar with custom heritage vector icons:
- *   - Light Mode: elevated warm cream capsule, BrandGreen active state + solid
- *     BrandGreen center Search circle with white magnifier.
- *   - Dark Mode: sleek nocturnal capsule (#141B25) with 1dp border, antique gold
- *     (#D4A45A) icons/labels, and a refined dark circular Search button outlined
- *     in antique gold with a golden magnifying glass (exact match to Dark PNG!).
- */
 @Composable
-fun BottomNav(
-    viewModel: LexiconViewModel,
-    modifier: Modifier = Modifier,
-    referencePageWidth: Dp? = null,
-) {
+fun BottomNav(viewModel: LexiconViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val compactLabels = LocalConfiguration.current.screenWidthDp < 400 || LocalConfiguration.current.fontScale >= 1.2f
-    // Reference editorial tools retain the Dictionary's visual selection.
-    // Keep the actual route and navigation history independent of this ink state.
-    val activeTab = when (state.route) {
-        ScreenRoute.MY_NOTES, ScreenRoute.STUDY_LISTS,
-        ScreenRoute.QUICK_TEMPLATES, ScreenRoute.SEARCH_DISCOVERY -> TabKey.DICTIONARY
+    val night = state.isDark
+    val active = state.childPage?.gardenTab() ?: when (state.route) {
+        ScreenRoute.MORE -> TabKey.EXPLORE
+        ScreenRoute.SEARCH_DISCOVERY, ScreenRoute.STUDY_LISTS, ScreenRoute.MY_NOTES,
+        ScreenRoute.QUICK_TEMPLATES -> TabKey.DICTIONARY
         else -> state.activeTab
     }
-    val isDark = state.isDark
-
-    val homeNight = isDark && state.route == ScreenRoute.HOME
-    val reference = referencePageWidth?.takeIf { homeNight }
-    val sealDiameter = reference?.let { (it * (66f / 591f)).coerceIn(36.dp, 66.dp) }
-        ?: if (homeNight) 48.dp else 44.dp
-    val sealTarget = maxOf(sealDiameter, 48.dp)
-    val capsuleInset = reference?.let { (it * (19f / 591f)).coerceIn(10.dp, 22.dp) }
-        ?: if (homeNight) 12.dp else 16.dp
-    val barBg = if (homeNight) Color(0xFF0C151C).copy(alpha = 0.95f)
-        else if (isDark) DarkCard.copy(alpha = 0.96f) else CardSurface.copy(alpha = 0.96f)
-    val barBorder = if (homeNight) Color(0xFFB6A486).copy(alpha = 0.12f)
-        else if (isDark) DarkChipBorder else DeepForest.copy(alpha = 0.10f)
-    val activeColor = if (homeNight) Color(0xFFDDBD87) else if (isDark) DarkAccent else BrandGreen
-    val inactiveColor = if (homeNight) Color(0xFFC6A77A) else if (isDark) DarkAccent.copy(alpha = 0.78f) else DeepForest.copy(alpha = 0.88f)
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .wrapContentHeight(Alignment.Bottom)
-            .navigationBarsPadding(),
-    ) {
-        Row(
-            modifier = Modifier
-            .padding(horizontal = capsuleInset, vertical = 6.dp)
-            .fillMaxWidth()
-            .then(
-                if (!isDark) {
-                    Modifier.shadow(
-                        elevation = 6.dp,
-                        shape = RoundedCornerShape(50),
-                        ambientColor = DeepForest.copy(alpha = 0.14f),
-                        spotColor = DeepForest.copy(alpha = 0.14f),
-                    )
-                } else Modifier
-            )
-            .clip(RoundedCornerShape(50))
-            .background(barBg)
-            .border(1.dp, barBorder, RoundedCornerShape(50))
-            .padding(horizontal = 9.dp, vertical = if (homeNight) 4.dp else 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            BottomNavItem(
-                label = "Home",
-                modifier = Modifier.weight(1f),
-                iconRes = R.drawable.heritage_nav_home,
-                isActive = activeTab == TabKey.HOME,
-                activeColor = activeColor,
-                inactiveColor = inactiveColor,
-                dotColor = if (isDark) DarkHighlight else BrandGreen,
-                compact = compactLabels,
-            ) {
-                viewModel.setActiveTab(TabKey.HOME)
-            }
-
-            BottomNavItem(
-                label = "Dictionary",
-                modifier = Modifier.weight(1f),
-                iconRes = R.drawable.heritage_nav_dictionary,
-                isActive = activeTab == TabKey.DICTIONARY,
-                activeColor = activeColor,
-                inactiveColor = inactiveColor,
-                dotColor = if (isDark) DarkHighlight else BrandGreen,
-                compact = compactLabels,
-            ) {
-                viewModel.setActiveTab(TabKey.DICTIONARY)
-            }
-
-            // Reserve a symmetric slot: the actual search circle floats above
-            // the capsule and must NOT be clipped by its rounded background.
-            Box(Modifier.weight(1f).height(sealTarget))
-
-            BottomNavItem(
-                label = "Collections",
-                modifier = Modifier.weight(1f),
-                iconRes = R.drawable.heritage_nav_collections,
-                isActive = activeTab == TabKey.COLLECTIONS,
-                activeColor = activeColor,
-                inactiveColor = inactiveColor,
-                dotColor = if (isDark) DarkHighlight else BrandGreen,
-                compact = compactLabels,
-            ) {
-                viewModel.setActiveTab(TabKey.COLLECTIONS)
-            }
-
-            BottomNavItem(
-                label = "Explore",
-                modifier = Modifier.weight(1f),
-                iconRes = R.drawable.heritage_nav_explore,
-                isActive = activeTab == TabKey.EXPLORE,
-                activeColor = activeColor,
-                inactiveColor = inactiveColor,
-                dotColor = if (isDark) DarkHighlight else BrandGreen,
-                compact = compactLabels,
-            ) {
-                viewModel.setActiveTab(TabKey.EXPLORE)
-            }
-        }
-
-        // Floating search button, overlaid OUTSIDE the clipped capsule.
-        // Matches the raised, bookish search seal in both original UI boards.
-        Box(
-            modifier = Modifier
-                .align(if (homeNight) Alignment.Center else Alignment.TopCenter)
-                .offset(y = if (homeNight) 0.dp else (-7).dp)
-                .size(sealTarget)
-                .iconButton(AccessibilityAudit.Descriptions.SearchFab)
-                .clickable(role = Role.Button) { viewModel.openSearch() },
-            contentAlignment = Alignment.Center,
-        ) {
-          Box(
-            modifier = Modifier.size(sealDiameter)
-                .then(
-                    if (!isDark) Modifier.shadow(
-                        elevation = 6.dp,
-                        shape = CircleShape,
-                        ambientColor = DeepForest.copy(alpha = 0.16f),
-                        spotColor = DeepForest.copy(alpha = 0.16f),
-                    ) else Modifier
-                )
-                .clip(CircleShape)
-                .background(if (homeNight) Color(0xFF0A131B) else if (isDark) Color(0xFF101620) else BrandGreen)
-                .border(
-                    width = if (homeNight) 1.dp else if (isDark) 1.5.dp else 3.dp,
-                    color = if (homeNight) Color(0xFFD0AD75).copy(alpha = 0.72f)
-                        else if (isDark) DarkAccent.copy(alpha = 0.70f) else CardSurface,
-                    shape = CircleShape,
-                ),
-            contentAlignment = Alignment.Center,
-          ) {
-            Icon(
-                painter = painterResource(R.drawable.heritage_nav_search),
-                contentDescription = null,
-                tint = if (isDark) DarkHighlight else PrimaryForeground,
-                modifier = Modifier.size(if (homeNight) sealDiameter * 0.44f else 24.dp),
-            )
-          }
-        }
+    val exploring = state.route == ScreenRoute.EXPLORE || state.childPage?.kind == ChildKind.EXPLORE
+    val paper = when {
+        night -> DarkDeep
+        exploring -> Color(0xFFFBF5E9)
+        else -> Color(0xFFFDEDD6)
     }
-}
-
-@Composable
-private fun BottomNavItem(
-    label: String,
-    modifier: Modifier = Modifier,
-    iconRes: Int,
-    isActive: Boolean,
-    activeColor: Color,
-    inactiveColor: Color,
-    dotColor: Color,
-    compact: Boolean,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier = modifier
-            .semantics { selected = isActive }
-            .clickable(role = Role.Tab) { onClick() }
-            .padding(horizontal = 1.dp, vertical = 3.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            tint = if (isActive) activeColor else inactiveColor,
-            modifier = Modifier.size(19.dp),
-        )
-        Text(
-            text = label,
-            color = if (isActive) activeColor else inactiveColor,
-            style = if (compact) LexiconTextStyles.NavLabel.copy(fontSize = 9.sp) else LexiconTextStyles.NavLabel,
-            maxLines = 2,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        Box(
-            modifier = Modifier
-                .size(3.5.dp)
-                .clip(CircleShape)
-                .background(if (isActive) dotColor else Color.Transparent),
-        )
+    val accent = if (night) DarkHighlight else Color(0xFF536535)
+    val dock = if (night) DarkMidnightPaper else if (exploring) Color(0xFFFFFAF0) else Color(0xFFFCF1DC)
+    val line = if (night) DarkSecondary else Color(0xFFE7DCC5)
+    Box(modifier.fillMaxWidth().background(paper).navigationBarsPadding().padding(9.dp, 7.dp)) {
+        Row(Modifier.fillMaxWidth().shadow(6.dp, CircleShape).background(dock, CircleShape)
+            .border(1.dp, line, CircleShape).padding(5.dp, 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf(TabKey.HOME, TabKey.DICTIONARY, TabKey.SEARCH, TabKey.COLLECTIONS, TabKey.EXPLORE).forEach { tab ->
+                val label = tab.name.lowercase().replaceFirstChar { it.uppercase() }
+                val current = active == tab
+                val icon = when (tab) {
+                    TabKey.HOME -> if (current) Icons.Filled.Home else Icons.Outlined.Home
+                    TabKey.DICTIONARY -> if (current) Icons.AutoMirrored.Filled.MenuBook else Icons.AutoMirrored.Outlined.MenuBook
+                    TabKey.COLLECTIONS -> if (current) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder
+                    TabKey.SEARCH -> Icons.Outlined.Search
+                    else -> if (current) Icons.Filled.Explore else Icons.Outlined.Explore
+                }
+                Column(Modifier.weight(if (tab == TabKey.COLLECTIONS || tab == TabKey.DICTIONARY) 1.2f else 1f)
+                    .heightIn(min = 54.dp).clip(CircleShape).semantics { selected = current }
+                    .clickable(role = Role.Tab) {
+                        if (tab == TabKey.SEARCH) viewModel.openSearch() else viewModel.setActiveTab(tab)
+                    }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    if (tab == TabKey.SEARCH) {
+                        Icon(icon, label, Modifier.size(48.dp).background(if (night) DarkDeep else accent, CircleShape)
+                            .border(1.dp, accent, CircleShape).padding(11.dp), tint = if (night) accent else Color.White)
+                    } else {
+                        Icon(icon, null, Modifier.size(23.dp), tint = accent)
+                        Text(label, fontSize = 11.sp, lineHeight = 16.sp, fontFamily = BodyFontFamily,
+                            color = if (current || night) accent else Color(0xFF36392F),
+                            fontWeight = if (current) androidx.compose.ui.text.font.FontWeight.Bold else null)
+                    }
+                }
+            }
+        }
     }
 }

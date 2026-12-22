@@ -102,6 +102,10 @@ data class LexiconUiState(
     val errorBanner: String? = null,
     val isDark: Boolean = false,
     val followsSystemTheme: Boolean = false,
+    val highContrast: Boolean = false,
+    val largeTargets: Boolean = false,
+    val privateFocus: Boolean = false,
+    val activityEnabled: Boolean = true,
     val quietArtwork: Boolean = false,
 )
 
@@ -215,6 +219,10 @@ class LexiconViewModel : ViewModel() {
                     dayStreak = store.loadDayStreak(),
                     isDark = isDark,
                     followsSystemTheme = context.getSharedPreferences("appearance", Context.MODE_PRIVATE).getBoolean("system", false),
+                    highContrast = context.getSharedPreferences("appearance",0).getBoolean("contrast",false),
+                    largeTargets = context.getSharedPreferences("appearance",0).getBoolean("largeTargets",false),
+                    privateFocus = context.getSharedPreferences("activity",0).getBoolean("focus",false),
+                    activityEnabled = context.getSharedPreferences("activity",0).getBoolean("enabled",true),
                     quietArtwork = context.getSharedPreferences("appearance",Context.MODE_PRIVATE).getBoolean("quietArtwork",false),
                 )
             }
@@ -328,7 +336,7 @@ class LexiconViewModel : ViewModel() {
                 ScreenRoute.MORE, ScreenRoute.EXPLORE -> TabKey.EXPLORE
             }
             val resolvedWord = word ?: if (to == ScreenRoute.WORD_OF_THE_DAY) LexiconData.featuredWord() else s.detailWord
-            val viewedWord = if (!s.recordsViewedHistory) null else word ?: if (to == ScreenRoute.WORD_OF_THE_DAY) resolvedWord else null
+            val viewedWord = if (!s.recordsViewedHistory || s.privateFocus || !s.activityEnabled) null else word ?: if (to == ScreenRoute.WORD_OF_THE_DAY) resolvedWord else null
             val nextViewed = if (viewedWord != null) {
                 (listOf(viewedWord.id) + s.recentlyViewedIds.filter { it != viewedWord.id }).take(8)
             } else s.recentlyViewedIds
@@ -429,6 +437,18 @@ class LexiconViewModel : ViewModel() {
         openChild(ChildPage(ChildKind.SETTINGS, index = index))
     }
 
+    fun displayAccess(contrast:Boolean, largeTargets:Boolean) {
+        speechContext?.getSharedPreferences("appearance",0)?.edit()
+            ?.putBoolean("contrast",contrast)?.putBoolean("largeTargets",largeTargets)?.apply()
+        _uiState.update { it.copy(highContrast=contrast,largeTargets=largeTargets) }
+    }
+
+    fun activityPreference(focus:Boolean, enabled:Boolean) {
+        val context = speechContext ?: return
+        ActivityPrivacy(context).update(focus, enabled)
+        _uiState.update { it.copy(privateFocus=focus,activityEnabled=enabled) }
+    }
+
     fun setQuietArtwork(quiet:Boolean) {
         speechContext?.getSharedPreferences("appearance",Context.MODE_PRIVATE)?.edit()?.putBoolean("quietArtwork",quiet)?.apply()
         _uiState.update { it.copy(quietArtwork=quiet) }
@@ -457,7 +477,8 @@ class LexiconViewModel : ViewModel() {
             TabKey.DICTIONARY -> ScreenRoute.DICTIONARY_HOME
             TabKey.SEARCH -> ScreenRoute.SEARCH_DISCOVERY
             TabKey.COLLECTIONS -> ScreenRoute.COLLECTIONS
-            TabKey.EXPLORE, TabKey.MORE -> ScreenRoute.EXPLORE
+            TabKey.EXPLORE -> ScreenRoute.EXPLORE
+            TabKey.MORE -> ScreenRoute.MORE
         }
         _uiState.update {
             it.copy(
@@ -539,7 +560,7 @@ class LexiconViewModel : ViewModel() {
 
     private fun pronunciationTag(language:String):String? {
         val base = language.substringBefore(" (").trim()
-        return if (base.equals("English", true)) "en-GB" else
+        return if (base.equals("English", true)) speechContext?.getSharedPreferences("language_pair",0)?.getString("pronunciation","en-GB") ?: "en-GB" else
             LexiconData.thirtySixLanguages.firstOrNull { it.first.equals(base, true) }?.second?.let {
                 when (it) { "no" -> "nb-NO"; "zh" -> "zh-CN"; else -> it }
             }
@@ -1107,7 +1128,8 @@ class LexiconViewModel : ViewModel() {
 
     fun addRecentSearch(query: String) {
         val trimmed = query.trim()
-        if (trimmed.isEmpty() || !_uiState.value.recordsSearchHistory) return
+        val state = _uiState.value
+        if (trimmed.isEmpty() || !state.recordsSearchHistory || state.privateFocus || !state.activityEnabled) return
         _uiState.update { s ->
             val next = (listOf(trimmed) + s.recentSearches.filter {
                 !it.equals(trimmed, ignoreCase = true)

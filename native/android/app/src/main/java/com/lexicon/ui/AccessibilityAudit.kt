@@ -19,7 +19,7 @@ object AccessibilityAudit {
         const val MENU = "Open navigation menu"
         const val SEARCH = "Search for a word"
         const val SEARCH_FAB = "Search for a word"
-        const val NOTIFICATIONS = "Word of the Day"
+        const val NOTIFICATIONS = "Notifications"
         const val PROFILE = "Open profile"
         const val VOLUME = "Pronounce word"
         const val BOOKMARK_SAVE = "Save word"

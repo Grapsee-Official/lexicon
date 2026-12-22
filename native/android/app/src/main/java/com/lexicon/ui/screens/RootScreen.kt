@@ -88,10 +88,7 @@ import com.lexicon.data.WordEntry
 import kotlinx.coroutines.yield
 import com.lexicon.data.ScreenRoute
 import com.lexicon.ui.components.BottomNav
-import com.lexicon.ui.components.CountrysideMaterialOverlay
 import com.lexicon.ui.components.LexiconHeader
-import com.lexicon.ui.components.SearchModal
-import com.lexicon.ui.components.WordDetailSheet
 import com.lexicon.ui.theme.DarkBackground
 import com.lexicon.ui.theme.LexiconTextStyles
 import com.lexicon.ui.theme.WarmCream
@@ -101,7 +98,7 @@ fun RootScreen(viewModel: LexiconViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val route = state.route
     val isHome = route == ScreenRoute.HOME && state.childPage == null
-    val bg = if (state.isDark) DarkBackground else if (isHome) WarmCream else Color(0xFFF3EBDD)
+    val bg = if (state.isDark) DarkBackground else if (isHome) WarmCream else Color(0xFFFDEDD6)
     val pageStates = rememberSaveableStateHolder()
     val livePages = state.readingHistory.map { it.pageId }.toSet() + state.pageId
     var retainedPages by remember { mutableStateOf(emptySet<String>()) }
@@ -118,6 +115,7 @@ fun RootScreen(viewModel: LexiconViewModel) {
     }
     // Focused external-app handoffs (Selected Text, Share Inbox, device passage,
     // text handoff) are tasks, not browsing: hide the dock there.
+    val immersiveGuild = state.childPage == ChildPage(ChildKind.EXPLORE, "guild")
     val focusedHandoff = state.childPage?.let { child ->
         (child.kind == ChildKind.TRANSLATION_STUDIO && child.index in setOf(5, 6, 9)) ||
             (child.kind == ChildKind.TRANSLATION && child.index == 2)
@@ -128,19 +126,16 @@ fun RootScreen(viewModel: LexiconViewModel) {
             .fillMaxSize()
             .background(bg),
     ) {
-        if (!isHome && !state.quietArtwork) {
-            if (!state.isDark) Image(painterResource(R.drawable.paper_texture), null,
-                Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, alpha = .20f)
-            CountrysideMaterialOverlay(isDark = state.isDark, modifier = Modifier.fillMaxSize())
-        }
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         // Keep each real history entry's native scroll and saveable form state.
         // Avoid animating an outgoing screen against the incoming mutable word.
-        Box(Modifier.weight(1f).then(if (isHome) Modifier else Modifier.widthIn(max = 640.dp)).fillMaxWidth()) {
+        Box(Modifier.weight(1f).then(if (isHome || immersiveGuild) Modifier else Modifier.widthIn(max = 640.dp)).fillMaxWidth()) {
             pageStates.SaveableStateProvider(state.pageId) {
             val child = state.childPage
             if (child != null) {
-                ChildReadingScreen(viewModel, child)
+                if (child.kind == ChildKind.EXPLORE) ExploreScreen(viewModel, child)
+                else if (child.gardenTab() != null) GardenPage(viewModel, child)
+                else ChildReadingScreen(viewModel, child)
             } else when (route) {
                 ScreenRoute.HOME -> HomeScreen(viewModel = viewModel)
                 ScreenRoute.DICTIONARY_HOME -> DictionaryHomeScreen(viewModel = viewModel)
@@ -155,17 +150,15 @@ fun RootScreen(viewModel: LexiconViewModel) {
                 ScreenRoute.SEARCH_DISCOVERY -> SearchDiscoveryScreen(viewModel = viewModel)
                 ScreenRoute.SEARCH_RESULTS -> SearchResultsScreen(viewModel = viewModel)
                 ScreenRoute.EXPANDED_EXPLORATION -> ExpandedExplorationScreen(viewModel = viewModel)
-                ScreenRoute.MORE, ScreenRoute.EXPLORE -> Column(Modifier.fillMaxSize()) {
-                    LexiconHeader(viewModel = viewModel)
-                    ExploreScreen(viewModel = viewModel)
-                }
+                ScreenRoute.MORE -> GardenPage(viewModel, ChildPage(ChildKind.SETTINGS))
+                ScreenRoute.EXPLORE -> ExploreScreen(viewModel)
             }
             }
         }
 
         // All non-Home destinations reserve the dock's actual measured height.
         // Home owns its own dock; no duplicate navigation while scrolling.
-        if (!isHome && !focusedHandoff) {
+        if (!isHome && !immersiveGuild && !focusedHandoff && state.childPage?.kind != ChildKind.ONBOARDING) {
             BottomNav(viewModel = viewModel, modifier = Modifier.widthIn(max = 640.dp))
         }
         }
@@ -185,8 +178,6 @@ fun RootScreen(viewModel: LexiconViewModel) {
             }
         }
 
-        WordDetailSheet(viewModel = viewModel)
-        SearchModal(viewModel = viewModel)
     }
 }
 
@@ -253,7 +244,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.PRACTICE -> if(page.index == 3) "Daily Review Desk" else if (page.index in 1..2) "Review Session" else "Flashcards & Practice"
         ChildKind.TEMPLATE -> template?.title ?: "Template"
         ChildKind.TEMPLATE_DRAFT -> "Write from template"
-        ChildKind.HISTORY -> if (page.index == 1) "Activity History" else "Search history"
+        ChildKind.HISTORY -> if (page.index >= 1) "Activity History" else "Search history"
         ChildKind.SETTINGS -> when(page.index){16->helpArticleTitle(page.key);18->familySourceTitle(page.key);else->settingsPageNames.getOrElse(page.index){"Settings"}}
         ChildKind.ONBOARDING -> when (page.index) {
             1 -> "Native Language"
@@ -308,11 +299,13 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.LANGUAGES -> when (page.index) {
             1 -> "Language Pair Manager"
             2 -> "Offline Library & Downloads"
+            4 -> "Offline dictionary catalogue"
             3 -> "Install a catalogue"
             else -> "Language Explorer"
         }
         ChildKind.LANGUAGE -> if (page.index < 0) "Offline Pack Detail" else catalogLanguage?.name ?: LexiconData.thirtySixLanguages.firstOrNull { it.second == page.key }?.first ?: if (page.key == "en") "English" else entries.firstOrNull { it.second.code == page.key }?.second?.language ?: "Language"
         ChildKind.SOURCES -> "Word sources"
+        ChildKind.EXPLORE -> "Explore"
         ChildKind.PROFILE -> "Profile"
     }
     val subtitle = when (page.kind) {
@@ -378,7 +371,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE -> if (page.key == "Etymology") "ill_books_daisies" else "ill_hero_bridge"
         ChildKind.IDIOM -> if (page.key.isEmpty()) "ill_exp_idioms" else "ill_exp_phrases"
         ChildKind.IDIOM_PASSAGE -> if (page.index == 0) "ill_open_book_meadow" else "ill_exp_examples"
-        ChildKind.HISTORY -> if (page.index == 1) "ill_thumb_books" else "ill_col_bookmarks"
+        ChildKind.HISTORY -> if (page.index >= 1) "ill_thumb_books" else "ill_col_bookmarks"
         ChildKind.READING_LIBRARY -> when (page.index) {
             0 -> "ill_hero_books"
             1 -> "ill_tpl_write"
@@ -484,7 +477,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     var shelfSort by rememberSaveable { mutableStateOf("Recently saved") }
     var shelfLimit by rememberSaveable { mutableStateOf(50) }
     var shelfExportStatus by rememberSaveable { mutableStateOf("") }
-    val ids = if (page.kind == ChildKind.COLLECTION && page.index == 0) (if (page.key == "Favorites") state.favoriteWordIds else state.savedWordIds).distinct() else emptyList()
+    val ids = if (page.kind == ChildKind.COLLECTION && page.index <= 0) (if (page.key == "Favorites") state.favoriteWordIds else state.savedWordIds).distinct() else emptyList()
     var loaded by remember(ids,state.catalogInfo) { mutableStateOf<List<WordEntry>?>(null) }
     LaunchedEffect(ids,state.catalogInfo) {
         val records = ArrayList<WordEntry>()
@@ -531,7 +524,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 onHistoryClick = { vm.openChild(if (page.kind in setOf(ChildKind.TRANSLATION_STUDIO, ChildKind.TRANSLATION)) ChildPage(ChildKind.TRANSLATION_STUDIO, index = 4) else ChildPage(ChildKind.HISTORY)) },
                 onBack = { vm.navigateBack() },
                 showHistory = !(page.kind == ChildKind.TRANSLATION_STUDIO && page.index == 4) && page.kind !in setOf(ChildKind.HISTORY, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT, ChildKind.NEW_NOTE, ChildKind.NEW_STUDY_LIST, ChildKind.NEW_TEMPLATE, ChildKind.EDIT_STUDY_LIST, ChildKind.EDIT_TEMPLATE),
-                forceStacked = true, preserveComposition = true, frontispiece = heritageScene(page),
+                frontispiece = heritageScene(page),
                 showPainting = page.kind != ChildKind.PROFILE &&
                     !(page.kind == ChildKind.TRANSLATION_STUDIO && page.index == 5))
         }
@@ -710,7 +703,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 val groups = listOf("Synonyms" to word.synonyms,"Antonyms" to word.antonyms,"Related words" to word.relatedWords)
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TranslationWorkshopArtwork(TranslationMotif.meaningBranches, accent, MaterialTheme.colorScheme.surface)
+                        TranslationWorkshopArtwork(TranslationMotif.meaningBranches)
                         Text("A FAMILY OF MEANINGS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         Text(word.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 32.sp)
                         ChildParagraph(word.language + " · " + word.partOfSpeechLabel,ink)
@@ -742,7 +735,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             } else if (page.index == 4) {
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TranslationWorkshopArtwork(TranslationMotif.originScroll, accent, MaterialTheme.colorScheme.surface)
+                        TranslationWorkshopArtwork(TranslationMotif.originScroll)
                         Text("THROUGH THE CENTURIES",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         Text(word.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 32.sp)
                         ChildParagraph(word.language + " · " + word.partOfSpeechLabel,ink)
@@ -773,7 +766,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     ?: LexiconData.thirtySixLanguages.firstOrNull { it.first.equals(word.language,true) }?.second
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TranslationWorkshopArtwork(TranslationMotif.fieldNotebook, accent, MaterialTheme.colorScheme.surface)
+                        TranslationWorkshopArtwork(TranslationMotif.fieldNotebook)
                         Text("WORDS IN THEIR HABITAT",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         Text(word.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 32.sp)
                         ChildParagraph(word.language + " · " + word.partOfSpeechLabel,ink)
@@ -809,7 +802,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                         var repeatCount by rememberSaveable(word.id) { mutableStateOf(1) }
                         LaunchedEffect(word.id,word.language) { vm.loadPronunciationVoices(word.language) }
                         val voiceId = selectedVoice.takeIf { id -> voices.any { it.first == id } }
-                        TranslationWorkshopArtwork(TranslationMotif.bellFlower, accent, MaterialTheme.colorScheme.surface)
+                        TranslationWorkshopArtwork(TranslationMotif.bellFlower)
                         Text("THE SOUND OF WORDS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         Text(word.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 36.sp)
                         ChildParagraph(word.language,ink)
@@ -1022,7 +1015,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     }
                 }
             }
-            ChildKind.HISTORY -> if (page.index == 1) {
+            ChildKind.HISTORY -> if (page.index >= 1) {
                 item { ActivityHistoryForm(vm, ink, accent, card, rule) }
             } else {
                 item { row("Activity History", "Search, translations, and notes", true) { vm.openChild(ChildPage(ChildKind.HISTORY, index = 1)) } }
@@ -1034,6 +1027,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     vm.resolveWord(id)?.let { entry -> row(entry.word, "Word profile", true) { vm.openWord(entry) } }
                 } }
             }
+            ChildKind.EXPLORE -> Unit
             ChildKind.PROFILE -> item { ProfileScreen(vm, ink, accent, card, rule) }
             ChildKind.SETTINGS -> item { SettingsTools(vm, page.index, ink,page.key) }
             ChildKind.ONBOARDING -> item { WelcomeForm(vm, page.index, ink, accent, card, rule) }
@@ -1094,7 +1088,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             }
             ChildKind.LANGUAGES -> if (page.index == 3) {
                 item { LocalCatalogueInstallForm(vm,ink,accent) }
-            } else if (page.index == 2) {
+            } else if (page.index == 4) {
                 val info = state.catalogInfo
                 val names = (info?.languages.orEmpty().map { it.code to it.name } + listOf("en" to "English") +
                     LexiconData.thirtySixLanguages.map { it.second to it.first }).distinctBy { it.first }.sortedBy { it.second }
@@ -1102,7 +1096,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 val starter = LexiconData.dictionary.flatMap { LexiconData.translationsFor(it) }.groupingBy { it.code }.eachCount()
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TranslationWorkshopArtwork(TranslationMotif.catalogueCabinet, accent, card)
+                        TranslationWorkshopArtwork(TranslationMotif.catalogueCabinet)
                         Text("THE OFFLINE CATALOGUE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         ChildParagraph("Local resources, kept together in one verified dictionary volume.",ink)
                         Text("Integrity and storage",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
@@ -1144,7 +1138,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 val installed = info?.languages.orEmpty().associateBy { it.code }
                 val starter = entries.groupingBy { it.second.code }.eachCount()
                 item {
-                    TranslationWorkshopArtwork(TranslationMotif.atlasCompass, accent, card)
+                    TranslationWorkshopArtwork(TranslationMotif.atlasCompass)
                     Text("THE SCHOLAR'S ATLAS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp,modifier = Modifier.padding(horizontal = 18.dp))
                     ChildParagraph("Explore the languages of the world, one volume at a time. The atlas includes planned languages as well as resources present on this device.",ink)
                     ChildParagraph(if (state.catalogLoading) "Checking bundled dictionary…" else installed.size.toString() + " catalog languages · " + names.size + " atlas entries",ink)
@@ -1181,7 +1175,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 if (page.index == 0) {
                     item {
                         Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TranslationWorkshopArtwork(TranslationMotif.languageLeaf, accent, card)
+                            TranslationWorkshopArtwork(TranslationMotif.languageLeaf)
                             Text("A LANGUAGE IN THE ATLAS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                             ChildParagraph("Language group: " + atlasFamily(page.key),ink)
                             ChildParagraph("Principal writing system: " + atlasScript(page.key),ink)
@@ -1197,7 +1191,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 }
                 if (page.index < 0) {
                     val info = state.catalogInfo
-                    item { TranslationWorkshopArtwork(TranslationMotif.sealedVolume, accent, card) }
+                    item { TranslationWorkshopArtwork(TranslationMotif.sealedVolume) }
                     item { ChildParagraph("THE OFFLINE VOLUME RECORD",accent) }
                     if (catalogLanguage != null && info != null) {
                         item { ChildParagraph(catalogLanguage.name, ink) }

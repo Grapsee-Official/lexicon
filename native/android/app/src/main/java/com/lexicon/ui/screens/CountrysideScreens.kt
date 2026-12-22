@@ -94,7 +94,6 @@ import com.lexicon.ui.components.CountrysideFilterPills
 import com.lexicon.ui.components.CountrysideHeroHeader
 import com.lexicon.ui.components.CountrysidePainting
 import com.lexicon.ui.components.paperWash
-import com.lexicon.ui.components.rememberCountrysidePainter
 import com.lexicon.ui.components.CountrysideQuoteBanner
 import com.lexicon.ui.components.CountrysideSearchPill
 import com.lexicon.ui.components.LeafSprig
@@ -149,6 +148,8 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
 
     val query = state.browse.collectionQuery
     val filter = state.collectionFilter
+    val shelfPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("personal_shelves",0)
+    val personalShelves = remember(shelfPrefs) { readShelves(shelfPrefs) }
     val showAllRecent = state.browse.collectionShowAll
     var showCategoryPicker by remember { mutableStateOf(false) }
 
@@ -212,6 +213,9 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
+        item(key = "explore-saved") {
+            ExploreBookmarksLink(viewModel)
+        }
 
         // My Collections 2x2 Grid (Favorites, Bookmarks, My Notes, Study List)
         item(key = "grid") {
@@ -268,16 +272,10 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                                         .border(1.dp, border, RoundedCornerShape(16.dp))
                                         .clickable(role = Role.Button) { spec.onClick() },
                                 ) {
-                                    Image(
-                                        painter = painterResource(artRes),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Fit,
-                                        alignment = Alignment.CenterEnd,
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .fillMaxHeight(.62f)
-                                            .fillMaxWidth(.79f)
-                                            .paperWash(.05f, .32f),
+                                    com.lexicon.ui.components.WatercolorScene(
+                                        artRes, Modifier.align(Alignment.TopEnd)
+                                            .fillMaxHeight(.62f).fillMaxWidth(.79f),
+                                        left = .3f, right = .09f
                                     )
                                     Column(
                                         modifier = Modifier
@@ -329,6 +327,18 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
             }
         }
 
+        personalShelves.filter { it.title.contains(query, true) }.forEach { shelf ->
+            item(key = "shelf-" + shelf.id) {
+                Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(cardBg).border(1.dp, border, RoundedCornerShape(16.dp))
+                    .clickable { viewModel.openChild(ChildPage(ChildKind.COLLECTION, shelf.id, 3)) }
+                    .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(shelf.title, Modifier.weight(1f), color = fg, fontFamily = DisplayFontFamily, fontSize = 17.sp)
+                    Text("${shelf.words.size} words", color = accent, fontSize = 12.sp)
+                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = accent)
+                }
+            }
+        }
         item(key = "create-collection") {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
@@ -440,7 +450,7 @@ fun CollectionsHubScreen(viewModel: LexiconViewModel) {
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Image(
-                                painter = painterResource(thumbRes),
+                                painter = thumbRes,
                                 contentDescription = null,
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier
@@ -629,15 +639,11 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
                                             .border(1.dp, border, RoundedCornerShape(16.dp))
                                             .clickable { viewModel.openChild(ChildPage(ChildKind.NOTE, note.id)) },
                                     ) {
-                                        CountrysidePainting(
-                                            rememberCountrysidePainter(artRes, 112.dp),
-                                            Modifier.align(Alignment.CenterEnd)
-                                                .height(90.dp)
-                                                .fillMaxWidth(if (config.fontScale >= 1.3f) .49f else .60f)
-                                                .paperWash(.31f, .61f),
-                                            fadeLeft = 0f, fadeBottom = 0f,
+                                        com.lexicon.ui.components.WatercolorScene(
+                                            artRes, Modifier.align(Alignment.CenterEnd).height(90.dp)
+                                                .fillMaxWidth(if (config.fontScale >= 1.3f) .49f else .60f),
+                                            left = .32f, right = .12f
                                         )
-
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -780,337 +786,6 @@ fun MyNotesScreen(viewModel: LexiconViewModel) {
 }
 
 /**
- * Page 6: Study Lists — Custom vocabulary lists, learning progress, revision and practice sessions.
- */
-@Composable
-fun StudyListsScreen(viewModel: LexiconViewModel) {
-    LaunchedEffect(viewModel) {
-        while (true) {
-            viewModel.refreshStudyDay()
-            kotlinx.coroutines.delay(30_000L)
-        }
-    }
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val isDark = state.isDark
-    val bg = if (isDark) DarkBackground else WarmCream
-    val cardBg = if (isDark) DarkCard else Color(0xFFFFF8EA).copy(alpha = .17f)
-    val border = if (isDark) DarkChipBorder else OldWoodGold.copy(alpha = .28f)
-    val fg = if (isDark) DarkForeground else DeepForest
-    val muted = if (isDark) DarkMutedForeground else WarmGrey
-    val accent = if (isDark) DarkAccent else OldWoodGold
-
-    val query = state.browse.studyQuery
-    var showStudyFilter by remember { mutableStateOf(false) }
-    val showAllLists = state.browse.studyShowAll
-    val studyFilter = state.browse.studyFilter
-    var expandedListMenu by remember { mutableStateOf<String?>(null) }
-    val totalWords = state.studyLists.sumOf { it.totalWords }
-    val overallPct = if (totalWords > 0) (state.studyLists.sumOf { it.completedWords } * 100) / totalWords else 0
-    val booksRes = resolveCountrysideDrawable("ill_books_daisies", isDark, "study-books")
-
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            ,
-        contentPadding = PaddingValues(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(key = "hero") {
-            CountrysideHeroHeader(
-                title = "Study List",
-                subtitle = "Learn, practice and grow one word at a time.",
-                illustrationBase = "ill_hero_cottage",
-                isDark = isDark,
-                onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
-                onBack = if (state.routeHistory.isNotEmpty()) ({ viewModel.navigateBack() }) else null,
-                onLogoToggleTheme = { viewModel.toggleTheme() },
-                heroHeight = 142.dp,
-                bottomContent = {
-                    CountrysideSearchPill(
-                        value = query,
-                        onValueChange = { viewModel.updateBrowse { previous -> previous.copy(studyQuery = it) } },
-                        placeholder = "Search your study lists...",
-                        isDark = isDark,
-                        showFilter = true,
-                        onFilterClick = { showStudyFilter = !showStudyFilter },
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                },
-            )
-        }
-        if (showStudyFilter) item(key = "inline-filter") {
-            InlineLibraryFilter("Study lists",listOf("All lists","In progress","Completed"),studyFilter,fg,
-                onChoose = { option -> viewModel.updateBrowse { previous -> previous.copy(studyFilter = option) }; showStudyFilter = false },
-                onClose = { showStudyFilter = false })
-        }
-
-        // 4 Stat Cards (Active Lists, Total Words, Overall Progress, Day Streak)
-        item(key = "stats") {
-            val stats = listOf(
-                Triple(Icons.AutoMirrored.Outlined.MenuBook, "${state.studyLists.size}", "Active Lists"),
-                Triple(Icons.Outlined.CheckCircleOutline, "$totalWords", "Total Words"),
-                Triple(Icons.Outlined.BarChart, "$overallPct%", "Overall Progress"),
-                Triple(Icons.Outlined.StarOutline, "${state.dayStreak}", "Day Streak"),
-            )
-            val fontScale = androidx.compose.ui.platform.LocalConfiguration.current.fontScale
-            BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                val columns = if (fontScale >= 1.4f || maxWidth < 270.dp) 2 else 4
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    stats.chunked(columns).forEach { group ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            group.forEach { (ic, num, label) ->
-                                Column(Modifier.weight(1f).heightIn(min = 65.dp)
-                                    .clip(RoundedCornerShape(14.dp)).background(cardBg)
-                                    .border(1.dp, border, RoundedCornerShape(14.dp))
-                                    .padding(vertical = 9.dp, horizontal = 3.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-                                    Icon(ic, null, tint = if (isDark) DarkAccent else BrandGreen, modifier = Modifier.size(18.dp))
-                                    Text(num, color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 15.sp))
-                                    Text(label, color = muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                        style = TextStyle(fontFamily = BodyFontFamily, fontSize = 9.5.sp))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Today's Study Card (6/10 circular progress ring + Keep going! + stacked books art)
-        item(key = "todays_study") {
-            val ringColor = if (isDark) DarkAccent else BrandGreen
-            val enlarged = androidx.compose.ui.platform.LocalConfiguration.current.fontScale >= 1.3f
-            val trackColor = border
-            val progress = (state.todayStudiedWords.toFloat() / state.todayGoalWords.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(cardBg)
-                    .border(1.dp, border, RoundedCornerShape(18.dp))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                BotanicalSectionTitle(
-                    title = "Today’s Study",
-                    isDark = isDark,
-                    actionLabel = "View details",
-                    onAction = {
-                        // Details = the first unfinished list's detail page (its
-                        // Continue practice row opens Practice). Previously two
-                        // openChild calls buried the detail under Practice.
-                        state.studyLists.firstOrNull {
-                            it.wordIds.isNotEmpty() && it.completedWords < it.wordIds.size
-                        }?.let {
-                            viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, it.id))
-                        }
-                    },
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(modifier = Modifier.size(if (enlarged) 100.dp else 76.dp), contentAlignment = Alignment.Center) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawArc(
-                                color = trackColor,
-                                startAngle = 0f,
-                                sweepAngle = 360f,
-                                useCenter = false,
-                                style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round),
-                            )
-                            drawArc(
-                                color = ringColor,
-                                startAngle = -90f,
-                                sweepAngle = 360f * progress,
-                                useCenter = false,
-                                style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round),
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "${state.todayStudiedWords}/${state.todayGoalWords}",
-                                color = fg,
-                                style = TextStyle(fontFamily = BodyFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
-                            )
-                            Text("words", color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 9.5.sp))
-                        }
-                    }
-
-                    Box(Modifier.width(1.dp).height(66.dp).background(border))
-
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(if (progress >= 1f) "Goal reached!" else "Keep going!", color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 15.sp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        Text(
-                            text = "“Small steps\nlead to big progress.”",
-                            color = muted,
-                            style = TextStyle(fontFamily = LongFontFamily, fontSize = 10.5.sp, lineHeight = 14.sp),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        )
-                    }
-
-                    if (!enlarged) CountrysidePainting(
-                        rememberCountrysidePainter(booksRes, 112.dp),
-                        Modifier.width(112.dp).height(88.dp), fadeLeft = 0f, fadeBottom = 0f,
-                    )
-                }
-            }
-        }
-
-        // Your Study Lists (4 rows with progress bar + Play session button)
-        item(key = "lists") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BotanicalSectionTitle(
-                    title = "Your Study Lists",
-                    isDark = isDark,
-                    actionLabel = if (query.isBlank() && studyFilter == "All lists") { if (showAllLists) "Show less" else "View all" } else null,
-                    onAction = { viewModel.updateBrowse { previous -> previous.copy(studyShowAll = !showAllLists) } },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    val visibleStudyLists = state.studyLists.filter {
-                        (query.isBlank() || it.title.contains(query, ignoreCase = true)) &&
-                            when (studyFilter) {
-                                "In progress" -> it.completedWords < it.totalWords
-                                "Completed" -> it.totalWords > 0 && it.completedWords >= it.totalWords
-                                else -> true
-                            }
-                    }
-                    if (visibleStudyLists.isEmpty()) {
-                        Text("No study lists match your search.", color = muted,
-                            style = TextStyle(fontFamily = BodyFontFamily, fontSize = 13.sp),
-                            modifier = Modifier.padding(12.dp))
-                    }
-                    (if (showAllLists || query.isNotBlank() || studyFilter != "All lists") visibleStudyLists else visibleStudyLists.take(4)).forEach { sl ->
-                            val scene = when (sl.thumbnail) {
-                                "ill_thumb_lavender" -> "study-vocab"
-                                "ill_thumb_cottage" -> "study-exam"
-                                "ill_thumb_books" -> "study-advanced"
-                                "ill_thumb_meadow" -> "study-travel"
-                                else -> null
-                            }
-                            val thumbRes = resolveCountrysideDrawable(sl.thumbnail, isDark, scene)
-                            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                            val fontScale = androidx.compose.ui.platform.LocalConfiguration.current.fontScale
-                            val narrow = maxWidth < 330.dp || fontScale >= 1.2f
-                            val barWidth = (maxWidth * .23f).coerceIn(52.dp, 112.dp)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(cardBg)
-                                    .border(1.dp, border, RoundedCornerShape(14.dp))
-                                    .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, sl.id)) }
-                                    .padding(5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                            ) {
-                                Image(
-                                    painter = rememberCountrysidePainter(thumbRes, 60.dp),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .width(if (narrow) 48.dp else 60.dp)
-                                        .height(if (narrow) 48.dp else 44.dp)
-                                        .clip(RoundedCornerShape(9.dp)),
-                                )
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(sl.title, color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 13.5.sp), maxLines = if (narrow) 3 else 2, overflow = TextOverflow.Ellipsis)
-                                    Text("${sl.totalWords} words • ${sl.percentComplete}% complete", color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 9.5.sp, lineHeight = 12.sp))
-                                    if (narrow) StudyListProgress(sl.percentComplete, border, ringTint = if (isDark) DarkAccent else BrandGreen, modifier = Modifier.fillMaxWidth())
-                                }
-                                if (!narrow) StudyListProgress(sl.percentComplete, border, ringTint = if (isDark) DarkAccent else BrandGreen, modifier = Modifier.width(barWidth))
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, sl.id)); viewModel.openChild(ChildPage(ChildKind.PRACTICE, sl.id)) },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Box(Modifier.size(26.dp).clip(CircleShape).background(if (isDark) DarkAccent else BrandGreen), contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Filled.PlayArrow, contentDescription = "Practice ${sl.title}", tint = if (isDark) DarkBackground else Color.White, modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                                Box {
-                                    Icon(
-                                        Icons.Outlined.MoreVert, contentDescription = "Manage list",
-                                        tint = muted,
-                                        modifier = Modifier.size(24.dp).clickable { expandedListMenu = sl.id },
-                                    )
-                                    DropdownMenu(
-                                        expanded = expandedListMenu == sl.id,
-                                        onDismissRequest = { expandedListMenu = null },
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text("Manage progress") },
-                                            onClick = { expandedListMenu = null; viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, sl.id)) },
-                                        )
-                                        if (sl.id.startsWith("sl_custom_")) {
-                                            DropdownMenuItem(
-                                                text = { Text("Edit or delete list") },
-                                                onClick = {
-                                                    expandedListMenu = null
-                                                    viewModel.openChild(ChildPage(ChildKind.EDIT_STUDY_LIST, sl.id))
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            }
-                        }
-                }
-            }
-        }
-
-        item(key = "quote") {
-            CountrysideQuoteBanner(
-                quote = "Knowledge is a journey, not a destination.",
-                attribution = "Lexora",
-                illustrationBase = "ill_banner_bridge",
-                isDark = isDark,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-        item(key = "new_study_list") {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                .clip(RoundedCornerShape(14.dp)).background(cardBg)
-                .border(1.dp, border, RoundedCornerShape(14.dp))
-                .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.NEW_STUDY_LIST)) }
-                .padding(14.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Icons.Outlined.Add, null, tint = accent)
-                Text("New study list", color = fg, modifier = Modifier.weight(1f),
-                    style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 16.sp))
-                Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = accent)
-            }
-        }
-    }
-
-
-
-
-}
-
-@Composable
-private fun StudyListProgress(percent: Int, track: Color, ringTint: Color, modifier: Modifier = Modifier) {
-    val progress = percent.coerceIn(0, 100) / 100f
-    Box(modifier.height(5.dp).clip(CircleShape).background(track)) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(progress).clip(CircleShape).background(ringTint))
-    }
-}
-
-/**
  * Page 7: Quick Templates — Ready-made learning and writing templates, plus custom template creation.
  */
 @Composable
@@ -1237,8 +912,9 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                                 ) {
                                     // Match the 2:1 artwork. The star keeps its own hit area above it.
                                     Box(modifier = Modifier.fillMaxWidth().aspectRatio(2f)) {
-                                        Image(
-                                            painter = rememberCountrysidePainter(artRes, 200.dp),
+                                        if (isDark) NightVignette(artRes, Modifier.fillMaxSize())
+                                        else Image(
+                                            painter = artRes,
                                             contentDescription = null,
                                             contentScale = ContentScale.Fit,
                                             modifier = Modifier.fillMaxSize(),
@@ -1333,7 +1009,7 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
                             Text("New template", color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 15.sp))
                             Text("Create a custom template for your needs.", color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 10.5.sp))
                         }
-                        Image(rememberCountrysidePainter(floralsRes, 96.dp), null,
+                        Image(floralsRes, null,
                             Modifier.fillMaxWidth(.28f).height(56.dp), contentScale = ContentScale.Fit)
                 }
             }
@@ -1352,298 +1028,6 @@ fun QuickTemplatesScreen(viewModel: LexiconViewModel) {
 
 
 }
-
-/**
- * Page 8: Search & Discovery — Search suggestions, recent searches, filters, language selection & search history.
- */
-@Composable
-fun SearchDiscoveryScreen(viewModel: LexiconViewModel) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val isDark = state.isDark
-    val bg = if (isDark) DarkBackground else WarmCream
-    val cardBg = if (isDark) DarkCard else Color(0xFFFFF8EA).copy(alpha = .17f)
-    val border = if (isDark) DarkChipBorder else OldWoodGold.copy(alpha = .28f)
-    val fg = if (isDark) DarkForeground else DeepForest
-    val muted = if (isDark) DarkMutedForeground else WarmGrey
-
-    val draft = state.discoveryDraft
-    var selectedFilter by remember { mutableStateOf<QuadFilterSpec?>(null) }
-
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            ,
-        contentPadding = PaddingValues(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(key = "hero") {
-            CountrysideHeroHeader(
-                title = "Search",
-                subtitle = "Find any word, explore its meaning, and discover more.",
-                illustrationBase = "ill_hero_cottage",
-                isDark = isDark,
-                onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
-                onBack = if (state.routeHistory.isNotEmpty()) ({ viewModel.navigateBack() }) else null,
-                onLogoToggleTheme = { viewModel.toggleTheme() },
-                heroHeight = 142.dp,
-                bottomContent = {
-                    CountrysideSearchPill(
-                        value = draft,
-                        onValueChange = viewModel::setDiscoveryDraft,
-                        placeholder = "Search for a word...",
-                        isDark = isDark,
-                        showMicOnly = true,
-                        onCaptureRequest = { kind -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = if (kind == "camera") 1 else 11)) },
-                        onSubmit = {
-                            if (draft.isNotBlank()) viewModel.submitSearch(draft)
-                        },
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                },
-            )
-        }
-
-        item(key = "scope_tabs") {
-            CountrysideFilterPills(
-                items = listOf(
-                    "All" to null,
-                    "Words" to Icons.AutoMirrored.Outlined.MenuBook,
-                    "Meanings" to Icons.AutoMirrored.Outlined.List,
-                    "Examples" to Icons.Outlined.FormatQuote,
-                    "Idioms" to Icons.Outlined.StarOutline,
-                ),
-                selected = state.searchScopeTab,
-                isDark = isDark,
-                onSelect = { viewModel.setSearchScopeTab(it) },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-
-        // Live Results OR Recent Searches / Idioms list
-        item(key = "recent_or_live") {
-            val trimmed = draft.trim()
-            if (trimmed.isNotEmpty() && state.searchScopeTab != "Idioms") {
-                val matches = viewModel.searchWords(trimmed, limit = 6)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BotanicalSectionTitle(
-                        title = "Suggestions (${matches.size})",
-                        isDark = isDark,
-                        actionLabel = "Dictionary Search",
-                        onAction = { viewModel.submitSearch(trimmed) },
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                    Column(
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(cardBg)
-                            .border(1.dp, border, RoundedCornerShape(16.dp)),
-                    ) {
-                        if (matches.isEmpty()) {
-                            Text(
-                                text = "No offline match for “$trimmed” with current filters.",
-                                color = muted,
-                                style = TextStyle(fontFamily = BodyFontFamily, fontSize = 12.sp),
-                                modifier = Modifier.padding(16.dp),
-                            )
-                        } else {
-                            matches.forEachIndexed { i, w ->
-                                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(border))
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            viewModel.addRecentSearch(w.word)
-                                            viewModel.openWord(w)
-                                        }
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(w.word.lowercase(), color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 15.sp))
-                                        Text("${w.partOfSpeech.label()}  •  ${w.phonetic}", color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontStyle = FontStyle.Italic, fontSize = 11.sp))
-                                    }
-                                    Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = muted, modifier = Modifier.size(18.dp))
-                                }
-                            }
-                        }
-                    }
-                }
-            } else if (state.searchScopeTab == "Idioms") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BotanicalSectionTitle(
-                        title = "Countryside Idioms & Phrases",
-                        isDark = isDark,
-                        actionLabel = "All Words",
-                        onAction = { viewModel.setSearchScopeTab("All") },
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                    Column(
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(cardBg)
-                            .border(1.dp, border, RoundedCornerShape(16.dp)),
-                    ) {
-                        val idiomMatches = LexiconData.idiomsAndPhrases.filter { ip ->
-                            trimmed.isEmpty() ||
-                                ip.phrase.contains(trimmed, ignoreCase = true) ||
-                                ip.meaning.contains(trimmed, ignoreCase = true) ||
-                                ip.example.contains(trimmed, ignoreCase = true)
-                        }
-                        if (idiomMatches.isEmpty()) {
-                            Text("No matching idioms. Try another expression.", color = muted,
-                                style = TextStyle(fontFamily = BodyFontFamily, fontSize = 13.sp),
-                                modifier = Modifier.padding(14.dp))
-                        }
-                        idiomMatches.forEachIndexed { idx, ip ->
-                            if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(border))
-                            Column(
-                                modifier = Modifier.fillMaxWidth()
-                                    .clickable(role = Role.Button) { viewModel.openChild(ChildPage(ChildKind.IDIOM, ip.id)) }
-                                    .padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                            ) {
-                                Text("${ip.phrase} (${ip.kind})", color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 14.sp))
-                                Text(ip.meaning, color = muted, style = TextStyle(fontFamily = BodyFontFamily, fontSize = 11.sp))
-                            }
-                        }
-                    }
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BotanicalSectionTitle(
-                        title = "Recent Searches",
-                        isDark = isDark,
-                        actionLabel = if (state.recentSearches.isEmpty()) null else "Clear All",
-                        isClearAction = true,
-                        onAction = { viewModel.clearRecentSearches() },
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                    Column(
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(cardBg)
-                            .border(1.dp, border, RoundedCornerShape(16.dp)),
-                    ) {
-                        if (state.recentSearches.isEmpty()) {
-                            Text(
-                                text = "Your search history is clear. Tap any word or filter below to explore.",
-                                color = muted,
-                                style = TextStyle(fontFamily = BodyFontFamily, fontSize = 12.sp),
-                                modifier = Modifier.padding(16.dp),
-                            )
-                        } else {
-                            state.recentSearches.take(5).forEachIndexed { idx, term ->
-                                val entry = LexiconData.getWordById(term)
-                                if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(border))
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { viewModel.submitSearch(term) }
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Icon(Icons.Outlined.History, contentDescription = null, tint = muted, modifier = Modifier.size(18.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(term.lowercase(), color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 15.sp))
-                                        Text(
-                                            text = entry?.let { "${it.partOfSpeech.label()}  •  ${it.phonetic}" } ?: "Search again for word details",
-                                            color = muted,
-                                            style = TextStyle(fontFamily = BodyFontFamily, fontStyle = FontStyle.Italic, fontSize = 10.5.sp),
-                                        )
-                                    }
-                                    Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = muted, modifier = Modifier.size(18.dp))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Search Filters (4 interactive tiles: Language, Part of Speech, Difficulty, Sort By)
-        item(key = "search_filters") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BotanicalSectionTitle(
-                    title = "Search Filters",
-                    isDark = isDark,
-                    actionLabel = null,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-                val filters = listOf(
-                    QuadFilterSpec(Icons.Outlined.Language, "Language", state.filterLanguage, "language"),
-                    QuadFilterSpec(Icons.AutoMirrored.Outlined.MenuBook, "Part of Speech", state.filterPos, "pos"),
-                    QuadFilterSpec(Icons.Outlined.BarChart, "Difficulty", state.filterDifficulty, "difficulty"),
-                    QuadFilterSpec(Icons.Outlined.StarOutline, "Sort By", state.filterSort, "sort"),
-                )
-                val fontScale = androidx.compose.ui.platform.LocalConfiguration.current.fontScale
-                BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    val columns = if (fontScale >= 1.4f || maxWidth < 270.dp) 2 else 4
-                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        filters.chunked(columns).forEach { group ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                group.forEach { f ->
-                                    Column(Modifier.weight(1f).heightIn(min = 65.dp)
-                                        .clip(RoundedCornerShape(13.dp)).background(cardBg)
-                                        .border(1.dp, border, RoundedCornerShape(13.dp))
-                                        .clickable(role = Role.Button) { selectedFilter = f }
-                                        .padding(vertical = 8.dp, horizontal = 3.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-                                        Icon(f.icon, null, tint = if (isDark) DarkAccent else BrandGreen, modifier = Modifier.size(17.dp))
-                                        Text(f.title, color = muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                            style = TextStyle(fontFamily = BodyFontFamily, fontSize = 9.5.sp))
-                                        Text("${f.value} ⌄", color = fg, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                            style = TextStyle(fontFamily = BodyFontFamily, fontSize = 9.5.sp))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        selectedFilter?.let { filter ->
-            item(key = "inline-search-filter") {
-                val options = viewModel.searchFilterOptions(filter.key)
-                var optionQuery by rememberSaveable(filter.key) { mutableStateOf("") }
-                Column(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    if(options.size > 12) OutlinedTextField(optionQuery,{ optionQuery = it.take(120) },
-                        label={ Text("Find " + filter.title.lowercase()) },singleLine=true,modifier=Modifier.fillMaxWidth())
-                    InlineLibraryFilter(filter.title,options.filter { it.contains(optionQuery,true) }.take(100),filter.value,fg,
-                        onChoose = { option -> viewModel.selectSearchFilter(filter.key,option); selectedFilter = null },
-                        onClose = { selectedFilter = null })
-                }
-            }
-        }
-        item(key = "quote") {
-            CountrysideQuoteBanner(
-                quote = "A word is a doorway to a bigger world.",
-                attribution = "Lexora",
-                illustrationBase = "ill_banner_bridge",
-                isDark = isDark,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-    }
-
-}
-
-private data class QuadFilterSpec(
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val title: String,
-    val value: String,
-    val key: String,
-)
-
 
 /** Non-modal filter controls belong to the scrollable catalogue itself. */
 @Composable

@@ -104,8 +104,7 @@ fun LexiconHeader(
     val wordmarkColor = if (isDark) DarkForeground else BrandGreen
     val taglineColor = if (homeNight) Color(0xFFC9BDA9) else if (isDark) DarkForeground.copy(alpha = 0.76f) else DeepForest.copy(alpha = 0.70f)
     val dotColor = if (isDark) DarkHighlight else OldWoodGold
-    val markRes = if (homeNight) R.drawable.ref_home_crest else if (isDark) R.drawable.lexicon_mark_dark else R.drawable.lexicon_mark
-    val avatarRes = if (homeNight) R.drawable.ref_home_avatar else if (isDark) R.drawable.avatar_dark else R.drawable.avatar_default
+    var notifications by remember { mutableStateOf(false) }
 
     Row(
         modifier = modifier
@@ -135,7 +134,7 @@ fun LexiconHeader(
         Spacer(Modifier.width(4.dp))
 
         Image(
-            painter = rememberCountrysidePainter(markRes, crestWidth),
+            painter = com.lexicon.ui.screens.folioPainter("crest",isDark),
             contentDescription = null,
             modifier = Modifier
                 .size(width = crestWidth, height = crestHeight)
@@ -173,9 +172,10 @@ fun LexiconHeader(
                 .clip(CircleShape)
                 .iconButton(AccessibilityAudit.Descriptions.Bell)
                 .enforceTouchTarget()
-                .clickable(role = Role.Button) { viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY, word = LexiconData.featuredWord()) },
+                .clickable(role = Role.Button) { notifications = true },
             contentAlignment = Alignment.Center,
         ) {
+            if (notifications) NotificationPopover(viewModel) { notifications = false }
             Icon(
                 imageVector = Icons.Outlined.Notifications,
                 contentDescription = null,
@@ -208,7 +208,7 @@ fun LexiconHeader(
                 .clickable(role = Role.Button) { viewModel.openProfile() },
         ) {
             Image(
-                painter = rememberCountrysidePainter(avatarRes, avatarSize),
+                painter = com.lexicon.ui.screens.folioPainter("avatar",isDark),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -273,7 +273,7 @@ fun LexiconSidebar(viewModel: LexiconViewModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Image(
-                painter = rememberCountrysidePainter(if (isDark) R.drawable.avatar_dark else R.drawable.avatar_default, 44.dp),
+                painter = com.lexicon.ui.screens.folioPainter("avatar",isDark),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(44.dp).clip(CircleShape),
@@ -295,6 +295,7 @@ fun LexiconSidebar(viewModel: LexiconViewModel) {
         SidebarRow(Icons.Outlined.Info, "Activity History") { go(ChildPage(ChildKind.HISTORY, index = 1)) }
         SidebarRow(Icons.Outlined.Lock, "App permissions") { goSettings(4) }
         SidebarGroup("Application preferences", ink, accent)
+        SidebarRow(Icons.Outlined.Settings, "More") { viewModel.setSidebarOpen(false); viewModel.navigate(com.lexicon.data.ScreenRoute.MORE) }
         SidebarRow(Icons.Outlined.Settings, "Settings") { goSettings(0) }
         SidebarRow(Icons.Outlined.Visibility, "Switch to " + if (isDark) "Daylight" else "Moonlight") { viewModel.toggleTheme() }
         SidebarRow(Icons.Outlined.Visibility, "Appearance & Themes") { goSettings(1) }

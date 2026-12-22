@@ -82,8 +82,15 @@ class MainActivity : ComponentActivity() {
         val firstOrdinaryLaunch = savedInstanceState == null && intent.action == Intent.ACTION_MAIN &&
             !profile.contains("setupSeen") && !profile.contains("name") && !profile.contains("language") &&
             getSharedPreferences("lexicon_prefs",MODE_PRIVATE).all.isEmpty() &&
-            (!BuildConfig.DEBUG || intent.extras == null)
+            (!BuildConfig.DEBUG || listOf("lexicon_screen","lexora_theme","lexora_tab").none { intent.hasExtra(it) })
         viewModel.attachPrefs(applicationContext)
+        val homePreview = BuildConfig.DEBUG && BuildConfig.APPLICATION_ID.endsWith(".debug.home")
+        // A preview update can inherit the previous APK's system theme preference.
+        if (homePreview && intent.action == Intent.ACTION_MAIN && savedInstanceState == null &&
+            !profile.getBoolean("folioPreview4Seen", false)) {
+            viewModel.setDarkMode(false)
+            profile.edit().putBoolean("folioPreview4Seen", true).apply()
+        }
         if (intent.action == Intent.ACTION_PROCESS_TEXT && callingActivity != null) {
             originalProcessCaller = callingActivity
             originalProcessText = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
@@ -139,13 +146,35 @@ class MainActivity : ComponentActivity() {
                     "dictionary" -> viewModel.setActiveTab(TabKey.DICTIONARY)
                     "search" -> viewModel.setActiveTab(TabKey.SEARCH)
                     "collections" -> viewModel.setActiveTab(TabKey.COLLECTIONS)
-                    "more", "explore" -> viewModel.setActiveTab(TabKey.EXPLORE)
+                    "more" -> viewModel.setActiveTab(TabKey.MORE)
+                    "explore" -> viewModel.setActiveTab(TabKey.EXPLORE)
                     "profile" -> viewModel.openProfile()
                     "sidebar" -> viewModel.setSidebarOpen(true)
                 }
             }
             args.getString("lexicon_screen")?.lowercase()?.let { scr ->
                 when (scr) {
+                    "welcome" -> viewModel.openChild(ChildPage(ChildKind.ONBOARDING))
+                    "settings" -> viewModel.openSettingsPage(0)
+                    "appearance", "access" -> viewModel.openSettingsPage(1)
+                    "input" -> viewModel.openSettingsPage(2)
+                    "privacy" -> viewModel.openSettingsPage(4)
+                    "help" -> viewModel.openSettingsPage(8)
+                    "history" -> viewModel.openChild(ChildPage(ChildKind.HISTORY, index = 1))
+                    "shelf" -> viewModel.openChild(ChildPage(ChildKind.COLLECTION, "Bookmarks"))
+                    "list_detail" -> viewModel.uiState.value.studyLists.firstOrNull()?.let { viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, it.id)) }
+                    "editor" -> viewModel.uiState.value.notes.firstOrNull()?.let { viewModel.openChild(ChildPage(ChildKind.NOTE_EDITOR, it.id)) } ?: viewModel.openChild(ChildPage(ChildKind.NEW_NOTE))
+                    "flashcards" -> viewModel.openChild(ChildPage(ChildKind.PRACTICE))
+                    "progress" -> viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, index = 2))
+                    "plan" -> viewModel.openChild(ChildPage(ChildKind.STUDY_LIST, index = 3))
+                    "reading" -> viewModel.openChild(ChildPage(ChildKind.READING_LIBRARY))
+                    "book" -> viewModel.openChild(ChildPage(ChildKind.READING_LIBRARY, "113", 2))
+                    "reader" -> viewModel.openChild(ChildPage(ChildKind.READING_LIBRARY, "113", 3))
+                    "languages" -> viewModel.openChild(ChildPage(ChildKind.LANGUAGES))
+                    "italian" -> viewModel.openChild(ChildPage(ChildKind.LANGUAGE, "it"))
+                    "downloads" -> viewModel.openChild(ChildPage(ChildKind.LANGUAGES, index = 2))
+                    "phrases" -> viewModel.openChild(ChildPage(ChildKind.IDIOM))
+                    "builder" -> viewModel.openChild(ChildPage(ChildKind.WORD_ACTIONS, index = 2))
                     "1", "dictionary_home", "dict_home" -> viewModel.navigate(ScreenRoute.DICTIONARY_HOME)
                     "2", "wotd", "word_of_the_day" -> viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY, word = LexiconData.serendipityEntry)
                     "3", "word_detail", "detail" -> viewModel.navigate(ScreenRoute.WORD_DETAIL, word = LexiconData.serendipityEntry)
@@ -169,7 +198,8 @@ class MainActivity : ComponentActivity() {
                     "selected_text" -> viewModel.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, key = "serendipity", index = 5))
                     "draft_editor" -> viewModel.openChild(ChildPage(ChildKind.DRAFT_EDITOR, key = "", index = 0))
                     "home", "library", "library_article" -> viewModel.setActiveTab(TabKey.HOME)
-                    "more", "explore" -> viewModel.setActiveTab(TabKey.EXPLORE)
+                    "more" -> viewModel.setActiveTab(TabKey.MORE)
+                    "explore" -> viewModel.setActiveTab(TabKey.EXPLORE)
                     "profile" -> viewModel.openProfile()
                     "sidebar" -> viewModel.setSidebarOpen(true)
                 }

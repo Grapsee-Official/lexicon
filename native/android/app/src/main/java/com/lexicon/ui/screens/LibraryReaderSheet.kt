@@ -72,7 +72,6 @@ fun LibraryReaderScreen(
     val secondary = if (isDark) DarkMutedForeground else WarmGrey
     val accent = if (isDark) DarkAccent else BrandGreen
     val surface = if (isDark) DarkCard else CardSurface
-    val context = LocalContext.current
     val readerScrollState = key(selectedArticle?.id) { rememberScrollState() }
 
     BackHandler {
@@ -123,25 +122,19 @@ fun LibraryReaderScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(shape)
-                            .background(if (isDark) Color(0xFF1A2532) else Color(0xFFFFFBF5))
+                            .background(if (isDark) DarkCard else Color(0xFFFFFBF5))
                             .border(1.dp, accent.copy(alpha = 0.15f), shape)
                             .clickable(role = Role.Button) { onSelect(article) }
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        val drawable = if (isDark) "${article.thumbnail}_dark" else article.thumbnail
-                        val id = context.resources.getIdentifier(drawable, "drawable", context.packageName)
-                            .takeIf { it != 0 }
-                            ?: context.resources.getIdentifier(article.thumbnail, "drawable", context.packageName)
-                        if (id != 0) {
-                            Image(
-                                painter = painterResource(id),
-                                contentDescription = null,
-                                modifier = Modifier.size(76.dp).clip(RoundedCornerShape(10.dp)),
-                                contentScale = ContentScale.Crop,
-                            )
-                        }
+                        Image(
+                            painter = folioPainter(article.thumbnail, isDark),
+                            contentDescription = null,
+                            modifier = Modifier.size(76.dp).clip(RoundedCornerShape(10.dp)),
+                            contentScale = ContentScale.Fit,
+                        )
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(
                                 article.title,
@@ -201,19 +194,12 @@ fun LibraryReaderScreen(
                         )
                     }
                 }
-                val drawable = selectedArticle.thumbnail +
-                    if (isDark) "_dark" else ""
-                val id = context.resources.getIdentifier(drawable, "drawable", context.packageName)
-                    .takeIf { it != 0 }
-                    ?: context.resources.getIdentifier(selectedArticle.thumbnail, "drawable", context.packageName)
-                if (id != 0) {
-                    Image(
-                        painter = painterResource(id),
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxWidth().height(175.dp),
-                        contentScale = ContentScale.Fit,
-                    )
-                }
+                Image(
+                    painter = folioPainter(selectedArticle.thumbnail,isDark),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxWidth().height(175.dp),
+                    contentScale = ContentScale.Fit,
+                )
                 Text(
                     selectedArticle.excerpt,
                     color = secondary,

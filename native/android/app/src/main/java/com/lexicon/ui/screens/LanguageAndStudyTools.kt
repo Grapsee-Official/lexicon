@@ -89,7 +89,7 @@ internal fun LanguagePairForm(vm:LexiconViewModel, initialSource:String?, ink: C
         else -> "No local records identified"
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.pairedLetters, accent, androidx.compose.material3.MaterialTheme.colorScheme.surface)
+        TranslationWorkshopArtwork(TranslationMotif.pairedLetters)
         Text("A TABLE OF CORRESPONDENCE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp)
         ChildParagraph("Keep the languages you return to most often. A saved pair is a preference, not a promise of offline sentence translation.",ink)
         LanguagePairChoice("Native language",native,choices) {
@@ -150,7 +150,7 @@ internal fun WordBuilderForm(vm:LexiconViewModel, initial:String, ink:Color,acce
     val candidate = prefix.trim() + base.trim() + suffix.trim()
     val matches = remember(submitted,state.catalogInfo) { if (submitted.isEmpty()) emptyList() else vm.translationEntries(submitted) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.rootHerbarium, accent, androidx.compose.material3.MaterialTheme.colorScheme.surface)
+        TranslationWorkshopArtwork(TranslationMotif.rootHerbarium)
         Text("THE ROOTS OF WORDS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp)
         ChildParagraph("Join a prefix, a base and a suffix, then compare the resulting spelling with recorded dictionary entries. Spelling alone does not establish grammatical validity or historical origin.",ink)
         OutlinedTextField(prefix,{ prefix = it.take(40); submitted = "" },label = { Text("Prefix") },singleLine = true,modifier = Modifier.fillMaxWidth())
@@ -307,7 +307,7 @@ internal fun RecallLeaf(vm:LexiconViewModel,entry:WordEntry,ink:Color,accent:Col
     fun normalized(value:String) = java.text.Normalizer.normalize(value.trim(),java.text.Normalizer.Form.NFC)
     Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.memoryLeaf, accent, androidx.compose.material3.MaterialTheme.colorScheme.surface)
+        TranslationWorkshopArtwork(TranslationMotif.memoryLeaf)
         Text("A LEAF FOR REMEMBRANCE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         if (practiceWords.isNotEmpty()) {
             listOf("Meaning","Spelling","Recognition").forEach { option ->
@@ -414,7 +414,7 @@ internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,
         queue = ArrayList(next); return true
     }
     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.hourglass, accent, androidx.compose.material3.MaterialTheme.colorScheme.surface)
+        TranslationWorkshopArtwork(TranslationMotif.hourglass)
         Text("THE QUIET REVIEW DESK",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         if (state.catalogLoading && queue.isEmpty()) ChildParagraph("Checking dictionary resources…",ink)
         if (!started) {
@@ -496,7 +496,7 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (mode) {
             1 -> {
-                TranslationWorkshopArtwork(TranslationMotif.seasonsCalendar, accent, androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                TranslationWorkshopArtwork(TranslationMotif.seasonsCalendar)
                 Text("A PACE OF YOUR OWN",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                 Text("A little learning, often",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
                 ChildParagraph("Choose a gentle daily target. This also sets the maximum number of leaves offered in a new review session.",ink)
@@ -533,7 +533,7 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
                 val attempts = records.sumOf { it.attempts.toLong() }
                 val recalled = records.sumOf { it.recalled.toLong() }
                 val due = words.count { journal.due(it.id) && it.definitions.isNotEmpty() }
-                TranslationWorkshopArtwork(TranslationMotif.gardenGrowth, accent, androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                TranslationWorkshopArtwork(TranslationMotif.gardenGrowth)
                 Text("THE GARDEN OF REMEMBRANCE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                 Text("What has taken root",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
                 ChildParagraph(records.size.toString() + " distinct words reviewed · " + due + " due or not yet reviewed",ink)
@@ -581,7 +581,7 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
                     val date = java.util.Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR,offset) }
                     weekdays[date.get(Calendar.DAY_OF_WEEK)-1] in days
                 }
-                TranslationWorkshopArtwork(TranslationMotif.seasonsCalendar, accent, androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                TranslationWorkshopArtwork(TranslationMotif.seasonsCalendar)
                 Text("A PAGE FOR EVERY SEASON",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                 Text("Your next quiet hour",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
                 ChildParagraph("Study language: " + (languages.firstOrNull { it.code == preferred }?.name ?: "All languages"),ink)
@@ -610,7 +610,7 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
     }
 }
 
-private data class PersonalShelf(val id:String,val title:String,val description:String,val words:List<String>,
+internal data class PersonalShelf(val id:String,val title:String,val description:String,val words:List<String>,
     val phrases:List<String> = emptyList(),val notes:List<String> = emptyList(),val category:String = "Personal",
     val language:String = "",val cover:String = "Sage")
 private const val SHELF_BACKUP_BYTES = 4*1024*1024
@@ -648,7 +648,7 @@ private fun checkedShelves(store:android.content.SharedPreferences):List<Persona
     require(raw.toByteArray(Charsets.UTF_8).size<=SHELF_BACKUP_BYTES)
     return decodeShelves(org.json.JSONArray(raw))
 }
-private fun writeShelves(store:android.content.SharedPreferences,rows:List<PersonalShelf>):Boolean=runCatching {
+internal fun writeShelves(store:android.content.SharedPreferences,rows:List<PersonalShelf>):Boolean=runCatching {
     checkedShelves(store)
     require(rows.size<=100 && rows.distinctBy{it.id}.size==rows.size && rows.all{it.validForBackup()})
     val json=org.json.JSONArray()
@@ -713,7 +713,7 @@ private fun readCollectionBackup(data:ByteArray):List<PersonalShelf> {
     }
 }
 
-private fun readShelves(store:android.content.SharedPreferences):List<PersonalShelf> {
+internal fun readShelves(store:android.content.SharedPreferences):List<PersonalShelf> {
     val data = runCatching { org.json.JSONArray(store.getString("shelves","[]")) }.getOrElse { org.json.JSONArray() }
     return (0 until minOf(data.length(),100)).mapNotNull { index ->
         val item = data.optJSONObject(index) ?: return@mapNotNull null
@@ -782,7 +782,7 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
                     "note" -> state.notes.firstOrNull { it.id == page.key }?.title
                     else -> null
                 }
-                TranslationWorkshopArtwork(TranslationMotif.sealedVolume,accent,card)
+                TranslationWorkshopArtwork(TranslationMotif.sealedVolume)
                 if (label == null) ChildParagraph("This item is no longer available.",ink)
                 else {
                     Text("A PLACE FOR YOUR DISCOVERY",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
@@ -815,7 +815,7 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
                 }
             }
             1 -> {
-                TranslationWorkshopArtwork(TranslationMotif.bookshelf, accent, androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                TranslationWorkshopArtwork(TranslationMotif.bookshelf)
                 Text("THE PERSONAL BOOKCASE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                 ChildParagraph("Keep the words, expressions and thoughts that you wish to return to.",ink)
                 Button(enabled = shelves.size < 100,onClick = { vm.openChild(ChildPage(ChildKind.COLLECTION,index = 2)) },modifier = Modifier.fillMaxWidth()) { Text("Create & Edit Collection") }
@@ -829,7 +829,7 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
                 }
             }
             2 -> if (page.key.isNotBlank() && shelf == null) ChildParagraph("This volume no longer exists.",ink) else {
-                TranslationWorkshopArtwork(TranslationMotif.sealedVolume, accent, androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                TranslationWorkshopArtwork(TranslationMotif.sealedVolume)
                 Text("BINDING A PERSONAL VOLUME",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                 OutlinedTextField(title,{ title = it.take(100) },label = { Text("Name") },modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(description,{ description = it.take(500) },label = { Text("Description") },modifier = Modifier.fillMaxWidth(),maxLines = 5)
@@ -874,7 +874,7 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
                     if (persist(next)) { if (shelf != null) vm.navigateBack() else vm.openChild(ChildPage(ChildKind.COLLECTION,updated.id,3)) }
                 },modifier = Modifier.fillMaxWidth()) { Text("Save collection") }
             }
-            3 -> if (shelf == null) ChildParagraph("This collection is unavailable.",ink) else {
+            3,5 -> if (shelf == null) ChildParagraph("This collection is unavailable.",ink) else {
                 volume(shelf)
                 if (shelf.description.isNotBlank()) ChildParagraph(shelf.description,ink)
                 picker("Contents",section,listOf("Words","Phrases","Notes")) { section = it; query = "" }
@@ -946,7 +946,7 @@ internal fun ActivityHistoryForm(vm:LexiconViewModel,ink:Color,accent:Color,card
     var pending by remember { mutableStateOf<Pair<String,String>?>(null) }
     val history = remember(revision) { readTranslationHistory(translations).sortedByDescending { it.date } }
     val drafts = remember(revision) { WritingDeskStore(context).load() }
-    val books = remember(revision) { reading.getStringSet("books",emptySet()).orEmpty().filter { reading.getLong(it+":opened",0) > 0 }.sortedByDescending { reading.getLong(it+":opened",0) } }
+    val books = remember(revision) { (reading.getStringSet("books",emptySet()).orEmpty()+classics.map{it.id}).filter { reading.getLong(it+":opened",0) > 0 }.sortedByDescending { reading.getLong(it+":opened",0) } }
     val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT)
     fun matches(vararg values:String) = values.any { it.contains(query.trim(),true) }
     fun within(date:Long):Boolean {
@@ -966,7 +966,7 @@ internal fun ActivityHistoryForm(vm:LexiconViewModel,ink:Color,accent:Color,card
         }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.archive, accent, androidx.compose.material3.MaterialTheme.colorScheme.surface)
+        TranslationWorkshopArtwork(TranslationMotif.archive)
         Text("THE JOURNAL OF DISCOVERIES",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         ChildParagraph("Return to words, correspondence, reading places and manuscripts kept on this device. This is an index of existing records, not a record of every action.",ink)
         StudioLanguagePicker("Activity",section,listOf("Searches","Viewed words","Translations","Reading","Writing","Notes").map { StudioLanguage(it,it) },"",ink,accent) { section = it; query = ""; period = "Any date"; pair = "All pairs" }
@@ -1006,7 +1006,7 @@ internal fun ActivityHistoryForm(vm:LexiconViewModel,ink:Color,accent:Color,card
                 val rows = books.filter { id -> within(reading.getLong(id+":opened",0)) && matches(reading.getString(id+":title","").orEmpty(),reading.getString(id+":language","").orEmpty()) }
                 if (rows.isEmpty()) ChildParagraph("No matching recently opened books.",ink)
                 rows.forEach { id ->
-                    leaf(reading.getString(id+":title","Untitled volume").orEmpty(),"Last opened "+format.format(java.util.Date(reading.getLong(id+":opened",0)))+" · Section "+(reading.getInt(id+":page",0)+1),
+                    leaf(classics.find { it.id==id }?.title ?: reading.getString(id+":title","Untitled volume").orEmpty(),"Last opened "+format.format(java.util.Date(reading.getLong(id+":opened",0)))+" · Section "+(reading.getInt(id+":page",0)+1),
                         { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,3)) },{ pending = "Reading" to id })
                 }
             }
@@ -1241,7 +1241,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
         else -> TranslationMotif.quillInk
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if(mode<17) TranslationWorkshopArtwork(motif, colors.primary, colors.surface)
+        if(mode<17) TranslationWorkshopArtwork(motif)
         when (mode) {
             0 -> listOf("Reading and language" to listOf(1, 2, 7),
                 "On this device" to listOf(3, 4, 5), "Support" to listOf(6, 8)).forEach { (group, pages) ->
@@ -1485,7 +1485,7 @@ internal fun NotebookEditor(vm:LexiconViewModel,note:com.lexicon.data.NoteItem,i
         edit(androidx.compose.ui.text.input.TextFieldValue(next,androidx.compose.ui.text.TextRange(start+value.length)))
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.quillInk, accent, androidx.compose.material3.MaterialTheme.colorScheme.surface)
+        TranslationWorkshopArtwork(TranslationMotif.quillInk)
         Text("THE PRIVATE NOTEBOOK",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         ChildParagraph("First kept: "+note.dateLabel,ink)
         note.updatedAt?.let { ChildParagraph("Last edited: "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)),ink) }
@@ -1542,7 +1542,7 @@ internal fun StudyVolumeDetails(vm:LexiconViewModel,list:com.lexicon.data.StudyL
     val learned = list.completedWords.coerceIn(0,total)
     val formatter = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT)
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.reader, accent, androidx.compose.material3.MaterialTheme.colorScheme.surface)
+        TranslationWorkshopArtwork(TranslationMotif.reader)
         Text("THE STUDY VOLUME",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         Text(list.title,color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
         if (total > 0) androidx.compose.material3.LinearProgressIndicator(progress = learned.toFloat()/total,modifier = Modifier.fillMaxWidth(),color = accent)
@@ -2231,8 +2231,8 @@ private fun QuietArtworkControl(vm:LexiconViewModel,quiet:Boolean,ink:Color) {
     }
     ChildParagraph("Shorter shared page illustrations, fewer secondary engravings and no interior paper texture. The countryside palette and original artwork are retained; return to full illustrations at any time.",ink)
 }
-private data class HelpEntry(val topic:String,val question:String,val answer:String,val kind:ChildKind,val index:Int)
-private val helpGuideKeys=listOf("translation","communication","documents","text-selection","writing","reading","languages","offline-storage","study","personal-library","profile","privacy","backup","accessibility","reminders")
+internal data class HelpEntry(val topic:String,val question:String,val answer:String,val kind:ChildKind,val index:Int)
+internal val helpGuideKeys=listOf("translation","communication","documents","text-selection","writing","reading","languages","offline-storage","study","personal-library","profile","privacy","backup","accessibility","reminders")
 private val helpGuideSteps=listOf(
     listOf("Select the source and destination languages.","Enter a passage and check whether the device supports the requested translation pair.","Read the result beside the original before copying or keeping it."),
     listOf("Choose the languages of both participants.","Check the recognized or typed text before accepting a turn.","Keep a named conversation snapshot only when you want it retained."),
@@ -2258,7 +2258,7 @@ private val helpDestinationLabels=listOf(
     "Personal Study Plan","Personal Collections","Profile","Privacy & Data Control",
     "Backup & Restore","Accessibility & Reading Controls","Notifications & Reminders"
 )
-private val helpEntries=listOf(
+internal val helpEntries=listOf(
     HelpEntry("Translation","How do I translate a sentence?","Choose Translation Studio, then Passage Translation. Dictionary results are recorded equivalents, not generated sentences. Choose the source and destination, then download the required Argos packs here or in Settings. Subsequent translations work offline.",ChildKind.TRANSLATION_STUDIO,9),
     HelpEntry("Communication","Can I keep a conversation?","Open the Correspondence Archive from the Conversation Translator and keep a named snapshot. Review speech transcription and translation before sending or saving.",ChildKind.CONVERSATION,0),
     HelpEntry("Camera and documents","Which documents can I read?","Use the acquisition shelf for plain text, Markdown, supported PDF, unprotected EPUB and DOCX. Extracted text does not retain original page layout. Check OCR and reading order before keeping a volume.",ChildKind.READING_LIBRARY,1),
@@ -2270,9 +2270,9 @@ private val helpEntries=listOf(
     HelpEntry("Study","How are review dates calculated?","Review words and choose a self-assessed recall rating. The learning journal records review dates and intervals. Daily goals count distinct reviewed words in the study lists.",ChildKind.STUDY_LIST,3),
     HelpEntry("Personal library","How do collections and notebooks relate?","A collection keeps references to dictionary entries, phrases and notes. Removing a reference from a collection does not remove the original record. Restore notes before relinking imported collections.",ChildKind.COLLECTION,1),
     HelpEntry("Profile","Do I need an account?","The local profile and preferred languages work without a cloud account. No synchronization service is connected. Keep portable backups of records you wish to transfer.",ChildKind.ONBOARDING,5),
-    HelpEntry("Privacy","Can I stop recording discovery history?","Privacy & Data Control has separate switches for recent searches and viewed words, plus deletion controls. Saving a note or collection is a separate deliberate action.",ChildKind.SETTINGS,4),
+    HelpEntry("Privacy","Can I stop recording discovery history?","Use Private focus mode in Privacy & Data to pause automatic history. You can also clear recent activity there. Saving a note or collection is a separate deliberate action.",ChildKind.SETTINGS,4),
     HelpEntry("Backup","What can I move between devices?","Use the Notebook Backup, Vocabulary Backup, Learning Journal Backup, Collection Backup, Writing Backup and Reading Volume Backup pages. Each archive explains which records it includes. These unencrypted files must be kept private.",ChildKind.SETTINGS,5),
-    HelpEntry("Accessibility","How can I reduce visual clutter?","Choose Quiet Artwork to shorten the shared page illustrations and omit secondary decoration and paper textures. The day and night palettes remain. Reading Preferences and operating-system accessibility settings are separate controls.",ChildKind.SETTINGS,7),
+    HelpEntry("Accessibility","How can I reduce visual clutter?","Choose subtle illustrations in Appearance & Accessibility to soften the artwork. The day and night palettes remain. Reading Preferences and operating-system accessibility settings are separate controls.",ChildKind.SETTINGS,7),
     HelpEntry("Reminders","How do I change study reminders?","Choose practice days in Learning Goals and a local reminder time in Notifications & Reminders. Notifications require system permission and delivery time is subject to the operating system.",ChildKind.SETTINGS,6)
 )
 @Composable

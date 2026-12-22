@@ -219,7 +219,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
         when (route.index) {
             0 -> {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TranslationWorkshopArtwork(TranslationMotif.bookshelf, accent, card)
+                    TranslationWorkshopArtwork(TranslationMotif.bookshelf)
                     Text("THE PERSONAL LIBRARY",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.4.sp)
                     Text("Volumes waiting to be opened",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
                     ChildParagraph("Return to your own books, revisit a marked passage, or bring a new manuscript into your library.",ink)
@@ -263,7 +263,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
             }
             1 -> {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TranslationWorkshopArtwork(TranslationMotif.importBook, accent, card)
+                    TranslationWorkshopArtwork(TranslationMotif.importBook)
                     Text("THE ACQUISITION SHELF",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                     Text("Bring a volume into the library",color = ink,fontFamily = DisplayFontFamily,fontSize = 25.sp)
                     if (incoming != null) {
@@ -329,7 +329,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                     }
                     pendingImport?.let { (filename,document) ->
                         Text("THE ACQUISITION LEAF",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
-                        TranslationWorkshopArtwork(TranslationMotif.sealedVolume,accent,card)
+                        TranslationWorkshopArtwork(TranslationMotif.sealedVolume)
                         ChildParagraph(filename + " · " + document.description,ink)
                         ChildParagraph(document.text.length.toString() + " text units · " + document.text.toByteArray(Charsets.UTF_8).size + " UTF-8 bytes",ink)
                         ChildParagraph("Review the extracted text before keeping it. You can still adjust the title, author and language above. No volume has been created yet.",ink)
@@ -370,11 +370,17 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                 val position = index.coerceIn(sections.indices)
                 androidx.compose.runtime.LaunchedEffect(id,route.index) {
                     index = store.getInt(id + ":page",0).coerceIn(sections.indices)
-                    if (route.index == 3) store.edit().putLong(id + ":opened",System.currentTimeMillis()).apply()
+                    if (route.index == 3 && state.activityEnabled && !state.privateFocus) {
+                        store.edit().putLong("$id:opened", System.currentTimeMillis()).putInt("$id:historyPage", index).apply()
+                    } else if (!store.contains("$id:historyPage") && store.contains("$id:opened")) {
+                        store.edit().putInt("$id:historyPage", index).apply()
+                    }
                 }
                 fun move(to: Int) {
                     index = to
-                    store.edit().putInt(id + ":page", to).apply()
+                    store.edit().putInt(id + ":page", to).apply {
+                        if (route.index == 3 && state.activityEnabled && !state.privateFocus) putInt("$id:historyPage", to)
+                    }.apply()
                 }
                 val volumeTitle = title ?: "Untitled volume"
                 Text(volumeTitle, color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
@@ -385,7 +391,7 @@ internal fun ReadingLibraryForm(vm: LexiconViewModel, route: ChildPage, ink: Col
                     BookPassageNotes(vm, id, volumeTitle, sections, store, ink, accent, card, rule, bookLanguage)
                 } else if (route.index == 2) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TranslationWorkshopArtwork(TranslationMotif.sealedVolume, accent, card)
+                        TranslationWorkshopArtwork(TranslationMotif.sealedVolume)
                         Text("THE VOLUME RECORD",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         ChildParagraph(author.ifBlank { "Author not recorded" },ink)
                         ChildParagraph((languages.firstOrNull { it.code == bookLanguage }?.name ?: "Language not specified") + " · " + store.getString(id + ":format","").orEmpty().ifBlank { "UTF-8 reading text" },ink)
@@ -591,7 +597,7 @@ internal fun PassageForm(vm: LexiconViewModel, initial: String, ink: Color, acce
     val visible = filtered.take(shown)
     val entries = remember(visible,source,state.catalogInfo) { visible.map { token -> token to vm.translationEntries(token,name(source)).take(5) } }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.selection, accent, card)
+        TranslationWorkshopArtwork(TranslationMotif.selection)
         Text("READING BETWEEN THE LINES",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         ChildParagraph("Keep the original passage while exploring its recorded words and possible meanings. No contextual interpretation is invented.",ink)
         StudioLanguagePicker("Passage language",name(source) ?: "Not specified",languages,"Not specified",ink,accent) { source = it; submitted = ""; shown = 10 }
@@ -754,7 +760,7 @@ internal fun ParallelReadingForm(vm: LexiconViewModel, ink: Color, accent: Color
         else status = "Unable to save this volume. The existing archive is unchanged."
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.pairedLeaves, accent, card)
+        TranslationWorkshopArtwork(TranslationMotif.pairedLeaves)
         Text("TWO LEAVES OF THE SAME BOOK",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         if (!reading) {
             Text("The paired bookshelf",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
@@ -878,7 +884,7 @@ internal fun ReaderPreferencesForm(ink: Color,accent:Color,card:Color,rule:Color
     val paper = when(theme) { "Daylight" -> Color(0xFFF3EBDD); "Moonlight" -> Color(0xFF1A1F28); else -> card }
     val readerInk = when(theme) { "Daylight" -> Color(0xFF31462F); "Moonlight" -> Color(0xFFF3EBDD); else -> ink }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.readingWindow, accent, card)
+        TranslationWorkshopArtwork(TranslationMotif.readingWindow)
         Text("BESIDE THE READING WINDOW",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.4.sp)
         Text("Make the page your own",color = ink,fontFamily = DisplayFontFamily,fontSize = 25.sp)
         ChildParagraph("Choose the type, spacing and light that suit the books you read. These preferences apply to your personal-library reader, not the entire application.",ink)
@@ -947,7 +953,7 @@ private fun BookPassageNotes(vm: LexiconViewModel, id: String, title: String, se
         store.edit().putString(key, json.toString()).apply()
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.quillInk, accent, card)
+        TranslationWorkshopArtwork(TranslationMotif.quillInk)
         Text("THE READER'S JOURNAL",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         Text("Highlighted passages",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
         OutlinedTextField(search,{ search = it.take(160) },label = { Text("Find a highlight") },singleLine = true,modifier = Modifier.fillMaxWidth())
@@ -1301,7 +1307,7 @@ private fun ParallelDeviceTranslation(original:String,existing:String,sourceCode
         checked=true
     }
     Column(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        TranslationWorkshopArtwork(TranslationMotif.pairedLetters,accent,card)
+        TranslationWorkshopArtwork(TranslationMotif.pairedLetters)
         Text("Prepare the facing leaf",color=ink,fontFamily=DisplayFontFamily,fontSize=22.sp)
         ChildParagraph("Optional local machine translation: up to 32 lines, 4,096 text units per line and 16,000 in the resulting text. Each original line remains paired with its own translation.",ink)
         ChildParagraph(when{

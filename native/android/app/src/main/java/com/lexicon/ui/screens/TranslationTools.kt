@@ -2,11 +2,7 @@ package com.lexicon.ui.screens
 
 import com.lexicon.data.OcrScript
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.platform.testTag
@@ -116,6 +112,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import com.lexicon.data.LexiconViewModel
 
@@ -162,7 +159,7 @@ internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, in
         preferences.edit().putString("studioRecentPairs", updated).apply()
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        CorrespondenceArtwork(accent, card, rule)
+        TranslationWorkshopArtwork(TranslationMotif.pairedLetters)
         Text("THE CORRESPONDENCE DESK", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.5.sp)
         Column(Modifier.fillMaxWidth().border(1.dp, rule, RoundedCornerShape(14.dp))
             .background(card, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -248,91 +245,6 @@ internal fun TranslationStudioForm(vm: LexiconViewModel, initialText: String, in
         Text("Letters & manuscripts", color = ink, fontFamily = DisplayFontFamily, fontSize = 20.sp)
         listOf(3 to "Document Translation Import", 4 to "Translation History", 5 to "Selected Text Companion", 6 to "Share to Lexora").forEach { (index, title) ->
             OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, index = index)) }, modifier = Modifier.fillMaxWidth()) { Text(title) }
-        }
-    }
-}
-
-@Composable
-private fun CorrespondenceArtwork(accent: Color, paper: Color, rule: Color) {
-    val strokes = remember {
-        listOf(
-            listOf(Offset(22f, 73f), Offset(98f, 61f), Offset(110f, 103f), Offset(33f, 115f), Offset(22f, 73f)),
-            listOf(Offset(22f, 73f), Offset(65f, 94f), Offset(98f, 61f)),
-            listOf(Offset(67f, 73f), Offset(60f, 35f), Offset(133f, 18f), Offset(145f, 77f), Offset(108f, 86f)),
-            listOf(Offset(76f, 46f), Offset(124f, 34f)),
-            listOf(Offset(78f, 54f), Offset(116f, 44f)),
-            listOf(Offset(81f, 62f), Offset(126f, 51f)),
-            listOf(Offset(145f, 106f), Offset(159f, 78f), Offset(173f, 55f), Offset(188f, 40f)),
-            listOf(Offset(159f, 78f), Offset(148f, 69f), Offset(145f, 58f), Offset(155f, 62f), Offset(159f, 78f)),
-            listOf(Offset(172f, 57f), Offset(162f, 47f), Offset(162f, 34f), Offset(172f, 44f), Offset(172f, 57f)),
-            listOf(Offset(178f, 52f), Offset(182f, 35f), Offset(195f, 28f), Offset(190f, 41f), Offset(178f, 52f)),
-            listOf(Offset(157f, 85f), Offset(171f, 73f), Offset(186f, 73f), Offset(177f, 82f), Offset(157f, 85f))
-        )
-    }
-    Canvas(Modifier.fillMaxWidth().height(104.dp)) {
-        val scale = minOf(size.width / 216f, size.height / 128f)
-        val origin = Offset((size.width - 216f * scale) / 2, (size.height - 128f * scale) / 2)
-        fun point(x: Float, y: Float) = origin + Offset(x * scale, y * scale)
-        drawOval(accent.copy(alpha = .09f), point(10f, 18f), Size(196f * scale, 98f * scale))
-        strokes.forEachIndexed { index, points ->
-            val path = Path().apply {
-                points.forEachIndexed { position, offset ->
-                    val p = point(offset.x, offset.y)
-                    if (position == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
-                }
-            }
-            if (index == 0) drawPath(path, paper)
-            if (index >= 7) drawPath(path, accent.copy(alpha = .22f))
-            drawPath(path, accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.45f * scale))
-        }
-        drawCircle(rule, 7f * scale, point(65f, 94f))
-        drawCircle(accent, 4f * scale, point(65f, 94f))
-    }
-}
-
-@Composable
-private fun TranslationPageArtwork(accent: Color, paper: Color, marginalia: Boolean = false) {
-    val strokes = remember(marginalia) {
-        if (marginalia) listOf(
-            listOf(Offset(41f, 19f), Offset(153f, 19f), Offset(153f, 106f), Offset(41f, 106f), Offset(41f, 19f)),
-            listOf(Offset(64f, 20f), Offset(64f, 106f)),
-            listOf(Offset(77f, 39f), Offset(135f, 39f)),
-            listOf(Offset(77f, 51f), Offset(135f, 51f)),
-            listOf(Offset(77f, 63f), Offset(118f, 63f)),
-            listOf(Offset(77f, 75f), Offset(105f, 75f)),
-            listOf(Offset(118f, 95f), Offset(124f, 76f), Offset(174f, 31f), Offset(185f, 29f), Offset(187f, 40f), Offset(137f, 88f), Offset(118f, 95f)),
-            listOf(Offset(124f, 76f), Offset(137f, 88f)),
-            listOf(Offset(169f, 36f), Offset(181f, 46f)),
-            listOf(Offset(118f, 95f), Offset(129f, 91f))
-        ) else listOf(
-            listOf(Offset(16f, 32f), Offset(42f, 22f), Offset(78f, 27f), Offset(107f, 42f), Offset(136f, 27f), Offset(172f, 22f), Offset(200f, 32f), Offset(200f, 96f), Offset(169f, 88f), Offset(136f, 92f), Offset(107f, 106f), Offset(78f, 92f), Offset(45f, 88f), Offset(16f, 96f), Offset(16f, 32f)),
-            listOf(Offset(107f, 42f), Offset(107f, 106f)),
-            listOf(Offset(27f, 47f), Offset(47f, 39f), Offset(72f, 42f), Offset(94f, 52f)),
-            listOf(Offset(27f, 58f), Offset(47f, 50f), Offset(72f, 53f), Offset(94f, 63f)),
-            listOf(Offset(27f, 69f), Offset(47f, 61f), Offset(72f, 64f), Offset(94f, 74f)),
-            listOf(Offset(120f, 52f), Offset(144f, 42f), Offset(169f, 39f), Offset(189f, 47f)),
-            listOf(Offset(120f, 63f), Offset(144f, 53f), Offset(169f, 50f), Offset(189f, 58f)),
-            listOf(Offset(120f, 74f), Offset(144f, 64f), Offset(169f, 61f), Offset(189f, 69f)),
-            listOf(Offset(164f, 23f), Offset(164f, 54f), Offset(171f, 49f), Offset(178f, 56f), Offset(178f, 25f))
-        )
-    }
-    Canvas(Modifier.fillMaxWidth().height(88.dp)) {
-        val scale = minOf(size.width / 216f, size.height / 128f)
-        val origin = Offset((size.width - 216f * scale) / 2, (size.height - 128f * scale) / 2)
-        drawOval(accent.copy(alpha = .10f), origin + Offset(3f, 19f) * scale, Size(210f * scale, 94f * scale))
-        strokes.forEachIndexed { index, points ->
-            val path = Path().apply {
-                val first = origin + points.first() * scale
-                moveTo(first.x, first.y)
-                points.drop(1).forEach { point ->
-                    val next = origin + point * scale
-                    lineTo(next.x, next.y)
-                }
-            }
-            val detail = index == if (marginalia) 6 else 8
-            if (index == 0 || detail) drawPath(path, paper)
-            if (detail) drawPath(path, accent.copy(alpha = .22f))
-            drawPath(path, accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f * scale))
         }
     }
 }
@@ -430,7 +342,7 @@ internal fun ConversationTranslator(vm: LexiconViewModel, ink: Color, accent: Co
         }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(if (voice) TranslationMotif.voice else TranslationMotif.conversation, accent, card)
+        TranslationWorkshopArtwork(if (voice) TranslationMotif.voice else TranslationMotif.conversation)
         Text(if (voice) "THE LANTERN ROOM" else "THE CORRESPONDENCE JOURNAL",
             color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.4.sp)
         ChildParagraph("Choose a recorded dictionary equivalent or review a machine-translated passage before sending. Both languages stay visible.", ink)
@@ -725,7 +637,7 @@ private fun ScanReviewForm(vm: LexiconViewModel, draft: ScanDraft, ink: Color, a
     val passage = selected.ifBlank { field.text }.trim()
     val language = languages.firstOrNull { it.code == source }?.name ?: "Not specified"
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.review, accent, card)
+        TranslationWorkshopArtwork(TranslationMotif.review)
         Text("THE MANUSCRIPT CORRECTOR", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.3.sp)
         ChildParagraph("Read the captured words as a manuscript. Correct any letters or punctuation before keeping or looking up the passage.", ink)
         if (draft.truncated) ChildParagraph("This scan reached the local page limit. Scan a smaller portion for the remaining text.", ink)
@@ -919,7 +831,7 @@ private fun ScanCaptureForm(vm: LexiconViewModel, ink: Color, accent: Color, car
         onDispose { active = false; attempt += 1 }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.capture, accent, card)
+        TranslationWorkshopArtwork(TranslationMotif.capture)
         Text("A WINDOW INTO THE PRINTED PAGE", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.2.sp)
         StudioLanguagePicker("Reading language", languages.firstOrNull { it.code == source }?.name ?: "Not specified",
             languages, "Not specified", ink, accent) { if (!reading) source = it }
@@ -1018,7 +930,7 @@ internal fun DocumentTranslationForm(vm: LexiconViewModel, route: ChildPage, ink
         uri?.let(::importUri)
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.importBook, accent, card)
+        TranslationWorkshopArtwork(TranslationMotif.importBook)
         Text("THE ACQUISITION SHELF", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.4.sp)
         ChildParagraph("Bring a letter, a manuscript or a passage into the private reading room.", ink)
         if (!loading) OcrScriptPicker("PDF printed script",pdfScript,ink,accent) { pdfScript = it }
@@ -1146,7 +1058,7 @@ internal fun BilingualDocumentReader(vm: LexiconViewModel, route: ChildPage, ink
     val translation = doc.translatedSections[position]
     val scale = LocalConfiguration.current.fontScale
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.reader, accent, card)
+        TranslationWorkshopArtwork(TranslationMotif.reader)
         Text("THE READING ROOM", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.3.sp)
         Text(doc.name, fontFamily = DisplayFontFamily, fontSize = 24.sp, color = ink)
         ManuscriptKeepControls(vm, doc.id, ink)
@@ -1265,7 +1177,7 @@ private fun ManuscriptAnnotations(vm: LexiconViewModel, doc: TranslationManuscri
     var message by rememberSaveable(doc.id, position) { mutableStateOf("") }
     var confirmClear by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.notes, accent, card)
+        TranslationWorkshopArtwork(TranslationMotif.notes)
         Text("THE READER'S MARGINALIA", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.3.sp)
         ManuscriptLeaf(Modifier.fillMaxWidth(), "ORIGINAL · LEAF " + (position + 1), doc.name, doc.sections[position], false, true, ink, accent, card, rule)
         Text("Personal reading note", color = ink, fontFamily = DisplayFontFamily, fontSize = 22.sp)
@@ -1352,7 +1264,7 @@ internal fun writeTranslationHistory(preferences: android.content.SharedPreferen
 
 internal fun recordTranslationHistory(context: android.content.Context, item: TranslationHistoryItem, explicit: Boolean = false) {
     val preferences = context.getSharedPreferences("translation_history", android.content.Context.MODE_PRIVATE)
-    if (!explicit && !preferences.getBoolean("recordWords",true)) return
+    if (!explicit && (!preferences.getBoolean("recordWords",true) || !com.lexicon.data.ActivityPrivacy(context).recording)) return
     val existing = readTranslationHistory(preferences)
     val previous = existing.firstOrNull { it.identity == item.identity }
     val updated = item.copy(saved = item.saved || previous?.saved == true)
@@ -1387,7 +1299,7 @@ internal fun TranslationHistoryForm(vm: LexiconViewModel, ink: Color, accent: Co
     }.sortedByDescending { it.date }
     val dateFormat = remember { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.archive, accent, card)
+        TranslationWorkshopArtwork(TranslationMotif.archive)
         Text("THE CORRESPONDENCE ARCHIVE", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.4.sp)
         ChildParagraph("Find words you have explored and manuscripts or letters you explicitly kept. Saved notes remain separate from this index.", ink)
         OutlinedTextField(query, { query = it.take(256) }, label = { Text("Search the archive") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -1496,8 +1408,8 @@ internal fun SelectedTextCompanion(vm: LexiconViewModel, route: ChildPage, ink: 
         mode = ""; status = ""; limit = 12
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (shared) TranslationWorkshopArtwork(TranslationMotif.inbox, accent, card)
-        else Watercolor(if (state.isDark) com.lexicon.R.drawable.paint_dark_companion_header else com.lexicon.R.drawable.paint_light_companion_header, 84)
+        if (shared) TranslationWorkshopArtwork(TranslationMotif.inbox)
+        else Watercolor(folioPainter("companion_header",state.isDark), 84)
         Text(if (shared) "THE INCOMING LETTER" else "A NOTE IN THE MARGIN",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         ChildParagraph(if (shared) "Read the text shared with Lexora. Nothing is fetched from a shared link." else
             "Keep your place in the original reading. Explore the selected words without inventing their surrounding context.",ink)
@@ -1680,7 +1592,7 @@ internal fun TranslationResultForm(vm: LexiconViewModel, word: WordEntry, transl
         copied = label
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        TranslationPageArtwork(accent, card)
+        TranslationWorkshopArtwork(TranslationMotif.reader)
         Text("A BILINGUAL FOLIO", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.5.sp)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val original: @Composable (Modifier) -> Unit = { modifier ->
@@ -1800,7 +1712,7 @@ internal fun TranslationNuanceForm(vm: LexiconViewModel, word: WordEntry, transl
         if (rows.isEmpty()) null else group.copy(records = rows)
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationPageArtwork(accent, card, marginalia = true)
+        TranslationWorkshopArtwork(TranslationMotif.notes)
         Text("THE SCHOLAR'S MARGINALIA", color = accent, fontFamily = DisplayFontFamily, fontSize = 12.sp, letterSpacing = 1.2.sp)
         Text(word.word + " · " + studioLanguageName(word.language) + " → " + translation.language,
             fontFamily = DisplayFontFamily, fontSize = 23.sp, color = ink)
@@ -1878,7 +1790,7 @@ internal fun ShareInboxForm(vm: LexiconViewModel, route: ChildPage, ink: Color, 
             OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 1)) },modifier = Modifier.fillMaxWidth()) { Text("Choose an image") }
         }
     } else Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.inbox, accent, card)
+        TranslationWorkshopArtwork(TranslationMotif.inbox)
         Text("THE INCOMING LETTER",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.4.sp)
         Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -1924,7 +1836,7 @@ internal fun TextHandoffForm(vm: LexiconViewModel, word: WordEntry, translation:
     val mayReplace = activity?.canReplaceOriginalSelection(word.word) == true
     val bilingual = bilingualNoteBody(word,translation)
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.returnLetter, accent, card)
+        TranslationWorkshopArtwork(TranslationMotif.returnLetter)
         Text("THE RETURNING LETTER",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.4.sp)
         ChildParagraph("Review both words before carrying the result back to your conversation or manuscript.",ink)
         ManuscriptLeaf(Modifier.fillMaxWidth(),"I · ORIGINAL",word.language,word.word,false,true,ink,accent,card,rule)
@@ -1965,455 +1877,28 @@ internal fun TextHandoffForm(vm: LexiconViewModel, word: WordEntry, translation:
 
 internal enum class TranslationMotif {
     conversation, voice, capture, review, importBook, reader, notes, archive, selection, inbox, returnLetter, writingDesk, bookshelf, boundVolume, readingWindow, proof, clarity,
-    atlasCompass, languageLeaf, pairedLetters, catalogueCabinet, sealedVolume, rootHerbarium, memoryLeaf, hourglass, gardenGrowth, seasonsCalendar, waxSeal, brassKey, bellFlower, readingSpectacles, openGuide, pairedLeaves, quillInk, storyHearth, meaningBranches, originScroll, fieldNotebook;
-
-    fun strokes(): List<List<Offset>> = when (this) {
-        meaningBranches -> listOf(
-            listOf(Offset(108f, 110f), Offset(108f, 86f), Offset(105f, 64f), Offset(108f, 40f), Offset(108f, 17f)),
-            listOf(Offset(108f, 91f), Offset(85f, 80f), Offset(61f, 68f), Offset(39f, 44f)),
-            listOf(Offset(61f, 68f), Offset(48f, 69f), Offset(30f, 63f)),
-            listOf(Offset(85f, 80f), Offset(82f, 58f), Offset(72f, 42f)),
-            listOf(Offset(105f, 64f), Offset(128f, 52f), Offset(152f, 38f), Offset(179f, 24f)),
-            listOf(Offset(128f, 52f), Offset(130f, 30f), Offset(140f, 16f)),
-            listOf(Offset(108f, 90f), Offset(135f, 82f), Offset(161f, 68f), Offset(183f, 63f)),
-            listOf(Offset(135f, 82f), Offset(144f, 99f), Offset(161f, 112f)),
-            listOf(Offset(39f, 44f), Offset(24f, 34f), Offset(25f, 47f), Offset(39f, 52f), Offset(39f, 44f)),
-            listOf(Offset(72f, 42f), Offset(61f, 24f), Offset(56f, 35f), Offset(62f, 46f), Offset(72f, 42f)),
-            listOf(Offset(108f, 17f), Offset(98f, 8f), Offset(94f, 19f), Offset(107f, 27f), Offset(108f, 17f)),
-            listOf(Offset(140f, 16f), Offset(151f, 9f), Offset(153f, 20f), Offset(143f, 27f), Offset(140f, 16f)),
-            listOf(Offset(179f, 24f), Offset(193f, 14f), Offset(197f, 25f), Offset(186f, 36f), Offset(179f, 24f)),
-            listOf(Offset(183f, 63f), Offset(198f, 55f), Offset(200f, 65f), Offset(190f, 77f), Offset(183f, 63f)),
-            listOf(Offset(30f, 63f), Offset(15f, 59f), Offset(19f, 72f), Offset(30f, 72f), Offset(30f, 63f)),
-            listOf(Offset(161f, 112f), Offset(173f, 115f), Offset(171f, 102f), Offset(161f, 96f), Offset(161f, 112f)),
-            listOf(Offset(83f, 113f), Offset(108f, 110f), Offset(132f, 114f))
-        )
-        originScroll -> listOf(
-            listOf(Offset(45f, 23f), Offset(156f, 23f), Offset(170f, 30f), Offset(173f, 44f), Offset(164f, 52f), Offset(151f, 52f)),
-            listOf(Offset(45f, 23f), Offset(32f, 29f), Offset(27f, 40f), Offset(31f, 51f), Offset(43f, 55f), Offset(54f, 47f), Offset(54f, 33f), Offset(45f, 23f)),
-            listOf(Offset(54f, 40f), Offset(54f, 93f), Offset(62f, 105f), Offset(160f, 105f)),
-            listOf(Offset(151f, 52f), Offset(151f, 93f), Offset(145f, 100f)),
-            listOf(Offset(160f, 105f), Offset(175f, 104f), Offset(183f, 94f), Offset(178f, 83f), Offset(164f, 80f), Offset(151f, 88f)),
-            listOf(Offset(164f, 80f), Offset(164f, 94f), Offset(173f, 96f)),
-            listOf(Offset(69f, 42f), Offset(135f, 42f)),
-            listOf(Offset(69f, 50f), Offset(121f, 50f)),
-            listOf(Offset(69f, 61f), Offset(137f, 61f)),
-            listOf(Offset(69f, 69f), Offset(129f, 69f)),
-            listOf(Offset(69f, 80f), Offset(108f, 80f)),
-            listOf(Offset(88f, 93f), Offset(98f, 86f), Offset(107f, 93f), Offset(98f, 99f), Offset(88f, 93f)),
-            listOf(Offset(98f, 86f), Offset(98f, 82f)),
-            listOf(Offset(20f, 115f), Offset(53f, 115f), Offset(85f, 116f), Offset(117f, 115f), Offset(151f, 116f), Offset(196f, 115f)),
-            listOf(Offset(15f, 95f), Offset(24f, 87f), Offset(30f, 95f), Offset(24f, 102f), Offset(15f, 95f)),
-            listOf(Offset(190f, 38f), Offset(198f, 30f), Offset(204f, 38f), Offset(198f, 45f), Offset(190f, 38f))
-        )
-        fieldNotebook -> listOf(
-            listOf(Offset(17f, 100f), Offset(48f, 88f), Offset(69f, 91f), Offset(97f, 81f), Offset(122f, 83f), Offset(150f, 72f), Offset(179f, 80f), Offset(204f, 70f)),
-            listOf(Offset(17f, 108f), Offset(43f, 102f), Offset(70f, 105f), Offset(99f, 95f), Offset(131f, 98f), Offset(163f, 86f), Offset(204f, 83f)),
-            listOf(Offset(39f, 87f), Offset(39f, 39f), Offset(26f, 54f), Offset(15f, 76f), Offset(39f, 69f), Offset(60f, 76f), Offset(51f, 53f), Offset(39f, 39f)),
-            listOf(Offset(175f, 80f), Offset(175f, 26f), Offset(161f, 43f), Offset(148f, 65f), Offset(175f, 57f), Offset(198f, 65f), Offset(188f, 43f), Offset(175f, 26f)),
-            listOf(Offset(73f, 43f), Offset(108f, 36f), Offset(141f, 43f), Offset(141f, 91f), Offset(109f, 86f), Offset(73f, 92f), Offset(73f, 43f)),
-            listOf(Offset(108f, 36f), Offset(109f, 86f)),
-            listOf(Offset(80f, 51f), Offset(101f, 46f)),
-            listOf(Offset(80f, 59f), Offset(101f, 54f)),
-            listOf(Offset(80f, 68f), Offset(101f, 63f)),
-            listOf(Offset(116f, 46f), Offset(134f, 51f)),
-            listOf(Offset(116f, 55f), Offset(134f, 60f)),
-            listOf(Offset(116f, 64f), Offset(134f, 69f)),
-            listOf(Offset(116f, 73f), Offset(129f, 77f)),
-            listOf(Offset(83f, 97f), Offset(109f, 91f), Offset(135f, 96f)),
-            listOf(Offset(17f, 115f), Offset(197f, 115f)),
-            listOf(Offset(83f, 19f), Offset(88f, 13f), Offset(96f, 13f), Offset(100f, 19f)),
-            listOf(Offset(113f, 19f), Offset(119f, 12f), Offset(126f, 12f), Offset(130f, 19f))
-        )
-        conversation -> listOf(
-            listOf(Offset(25f, 28f), Offset(121f, 28f), Offset(121f, 78f), Offset(76f, 78f), Offset(51f, 95f), Offset(51f, 78f), Offset(25f, 78f), Offset(25f, 28f)),
-            listOf(Offset(96f, 48f), Offset(190f, 48f), Offset(190f, 97f), Offset(170f, 97f), Offset(170f, 111f), Offset(148f, 97f), Offset(96f, 97f), Offset(96f, 48f)),
-            listOf(Offset(42f, 43f), Offset(99f, 43f)),
-            listOf(Offset(42f, 55f), Offset(83f, 55f)),
-            listOf(Offset(113f, 63f), Offset(175f, 63f)),
-            listOf(Offset(113f, 75f), Offset(160f, 75f))
-        )
-        voice -> listOf(
-            listOf(Offset(80f, 43f), Offset(135f, 43f), Offset(145f, 96f), Offset(70f, 96f), Offset(80f, 43f)),
-            listOf(Offset(91f, 43f), Offset(91f, 30f), Offset(98f, 22f), Offset(116f, 22f), Offset(124f, 30f), Offset(124f, 43f)),
-            listOf(Offset(79f, 103f), Offset(136f, 103f)),
-            listOf(Offset(108f, 86f), Offset(97f, 79f), Offset(98f, 70f), Offset(108f, 57f), Offset(116f, 70f), Offset(119f, 79f), Offset(108f, 86f)),
-            listOf(Offset(53f, 48f), Offset(44f, 59f), Offset(42f, 73f), Offset(47f, 85f)),
-            listOf(Offset(160f, 48f), Offset(169f, 59f), Offset(171f, 73f), Offset(166f, 85f))
-        )
-        capture -> listOf(
-            listOf(Offset(49f, 33f), Offset(49f, 20f), Offset(71f, 20f)),
-            listOf(Offset(145f, 20f), Offset(167f, 20f), Offset(167f, 42f)),
-            listOf(Offset(167f, 87f), Offset(167f, 108f), Offset(145f, 108f)),
-            listOf(Offset(71f, 108f), Offset(49f, 108f), Offset(49f, 87f)),
-            listOf(Offset(76f, 28f), Offset(130f, 28f), Offset(145f, 44f), Offset(145f, 99f), Offset(76f, 99f), Offset(76f, 28f)),
-            listOf(Offset(130f, 28f), Offset(130f, 44f), Offset(145f, 44f)),
-            listOf(Offset(85f, 56f), Offset(134f, 56f)),
-            listOf(Offset(85f, 67f), Offset(134f, 67f)),
-            listOf(Offset(85f, 78f), Offset(119f, 78f))
-        )
-        review -> listOf(
-            listOf(Offset(60f, 23f), Offset(143f, 23f), Offset(143f, 105f), Offset(60f, 105f), Offset(60f, 23f)),
-            listOf(Offset(76f, 43f), Offset(124f, 43f)),
-            listOf(Offset(76f, 56f), Offset(124f, 56f)),
-            listOf(Offset(76f, 69f), Offset(113f, 69f)),
-            listOf(Offset(76f, 82f), Offset(106f, 82f)),
-            listOf(Offset(121f, 77f), Offset(132f, 90f), Offset(161f, 59f))
-        )
-        importBook -> listOf(
-            listOf(Offset(32f, 82f), Offset(118f, 82f), Offset(118f, 102f), Offset(32f, 102f), Offset(32f, 82f)),
-            listOf(Offset(42f, 61f), Offset(107f, 61f), Offset(107f, 82f), Offset(42f, 82f), Offset(42f, 61f)),
-            listOf(Offset(53f, 43f), Offset(112f, 43f), Offset(112f, 61f), Offset(53f, 61f), Offset(53f, 43f)),
-            listOf(Offset(154f, 25f), Offset(154f, 76f)),
-            listOf(Offset(139f, 62f), Offset(154f, 77f), Offset(169f, 62f)),
-            listOf(Offset(131f, 94f), Offset(178f, 94f), Offset(178f, 80f))
-        )
-        reader -> listOf(
-            listOf(Offset(27f, 32f), Offset(62f, 23f), Offset(106f, 36f), Offset(151f, 23f), Offset(189f, 32f), Offset(189f, 93f), Offset(152f, 84f), Offset(106f, 102f), Offset(62f, 84f), Offset(27f, 93f), Offset(27f, 32f)),
-            listOf(Offset(106f, 36f), Offset(106f, 102f)),
-            listOf(Offset(41f, 48f), Offset(63f, 41f), Offset(91f, 49f)),
-            listOf(Offset(41f, 61f), Offset(63f, 54f), Offset(91f, 62f)),
-            listOf(Offset(122f, 49f), Offset(151f, 41f), Offset(175f, 48f)),
-            listOf(Offset(122f, 62f), Offset(151f, 54f), Offset(175f, 61f)),
-            listOf(Offset(150f, 24f), Offset(150f, 50f), Offset(158f, 45f), Offset(165f, 52f), Offset(165f, 26f))
-        )
-        notes -> listOf(
-            listOf(Offset(51f, 21f), Offset(132f, 21f), Offset(145f, 36f), Offset(145f, 104f), Offset(51f, 104f), Offset(51f, 21f)),
-            listOf(Offset(132f, 21f), Offset(132f, 36f), Offset(145f, 36f)),
-            listOf(Offset(67f, 47f), Offset(124f, 47f)),
-            listOf(Offset(67f, 60f), Offset(124f, 60f)),
-            listOf(Offset(67f, 73f), Offset(106f, 73f)),
-            listOf(Offset(117f, 97f), Offset(125f, 79f), Offset(162f, 40f), Offset(176f, 53f), Offset(138f, 92f), Offset(117f, 97f)),
-            listOf(Offset(125f, 79f), Offset(138f, 92f))
-        )
-        archive -> listOf(
-            listOf(Offset(47f, 41f), Offset(166f, 41f), Offset(166f, 104f), Offset(47f, 104f), Offset(47f, 41f)),
-            listOf(Offset(41f, 25f), Offset(172f, 25f), Offset(172f, 41f), Offset(41f, 41f), Offset(41f, 25f)),
-            listOf(Offset(67f, 58f), Offset(146f, 58f), Offset(146f, 84f), Offset(67f, 84f), Offset(67f, 58f)),
-            listOf(Offset(93f, 71f), Offset(120f, 71f))
-        )
-        selection -> listOf(
-            listOf(Offset(84f, 21f), Offset(147f, 21f)),
-            listOf(Offset(70f, 39f), Offset(147f, 39f)),
-            listOf(Offset(70f, 57f), Offset(147f, 57f)),
-            listOf(Offset(70f, 75f), Offset(119f, 75f)),
-            listOf(Offset(70f, 93f), Offset(119f, 93f)),
-            listOf(Offset(61f, 34f), Offset(52f, 34f), Offset(52f, 80f), Offset(61f, 80f)),
-            listOf(Offset(159f, 34f), Offset(168f, 34f), Offset(168f, 62f), Offset(159f, 62f)),
-            listOf(Offset(121f, 78f), Offset(150f, 78f), Offset(150f, 102f), Offset(121f, 102f), Offset(121f, 78f))
-        )
-        inbox -> listOf(
-            listOf(Offset(44f, 54f), Offset(80f, 38f), Offset(136f, 38f), Offset(174f, 54f), Offset(174f, 101f), Offset(44f, 101f), Offset(44f, 54f)),
-            listOf(Offset(44f, 54f), Offset(109f, 82f), Offset(174f, 54f)),
-            listOf(Offset(76f, 58f), Offset(76f, 24f), Offset(141f, 24f), Offset(141f, 58f)),
-            listOf(Offset(89f, 37f), Offset(127f, 37f)),
-            listOf(Offset(89f, 47f), Offset(119f, 47f))
-        )
-        returnLetter -> listOf(
-            listOf(Offset(41f, 59f), Offset(126f, 59f), Offset(126f, 102f), Offset(41f, 102f), Offset(41f, 59f)),
-            listOf(Offset(41f, 59f), Offset(83f, 83f), Offset(126f, 59f)),
-            listOf(Offset(163f, 83f), Offset(163f, 52f), Offset(154f, 40f), Offset(137f, 40f)),
-            listOf(Offset(148f, 29f), Offset(137f, 40f), Offset(148f, 51f))
-        )
-        writingDesk -> listOf(
-            listOf(Offset(25f, 89f), Offset(190f, 89f), Offset(190f, 98f), Offset(25f, 98f), Offset(25f, 89f)),
-            listOf(Offset(40f, 98f), Offset(40f, 113f)),
-            listOf(Offset(175f, 98f), Offset(175f, 113f)),
-            listOf(Offset(57f, 62f), Offset(126f, 62f), Offset(126f, 89f), Offset(57f, 89f), Offset(57f, 62f)),
-            listOf(Offset(137f, 69f), Offset(164f, 69f), Offset(164f, 89f), Offset(137f, 89f), Offset(137f, 69f)),
-            listOf(Offset(152f, 69f), Offset(161f, 44f), Offset(184f, 25f), Offset(178f, 46f), Offset(152f, 69f))
-        )
-        bookshelf -> listOf(
-            listOf(Offset(34f, 25f), Offset(179f, 25f), Offset(179f, 103f), Offset(34f, 103f), Offset(34f, 25f)),
-            listOf(Offset(34f, 65f), Offset(179f, 65f)),
-            listOf(Offset(48f, 32f), Offset(64f, 32f), Offset(64f, 65f), Offset(48f, 65f), Offset(48f, 32f)),
-            listOf(Offset(72f, 40f), Offset(88f, 40f), Offset(88f, 65f), Offset(72f, 65f), Offset(72f, 40f)),
-            listOf(Offset(101f, 35f), Offset(117f, 35f), Offset(117f, 65f), Offset(101f, 65f), Offset(101f, 35f)),
-            listOf(Offset(58f, 76f), Offset(153f, 76f), Offset(153f, 91f), Offset(58f, 91f), Offset(58f, 76f))
-        )
-        boundVolume -> listOf(
-            listOf(Offset(55f, 24f), Offset(157f, 24f), Offset(157f, 103f), Offset(55f, 103f), Offset(55f, 24f)),
-            listOf(Offset(70f, 24f), Offset(70f, 103f)),
-            listOf(Offset(85f, 43f), Offset(140f, 43f), Offset(140f, 77f), Offset(85f, 77f), Offset(85f, 43f)),
-            listOf(Offset(96f, 55f), Offset(129f, 55f)),
-            listOf(Offset(96f, 65f), Offset(122f, 65f))
-        )
-        readingWindow -> listOf(
-            listOf(Offset(57f, 100f), Offset(57f, 52f), Offset(64f, 34f), Offset(82f, 22f), Offset(107f, 18f), Offset(132f, 22f), Offset(150f, 34f), Offset(157f, 52f), Offset(157f, 100f), Offset(57f, 100f)),
-            listOf(Offset(107f, 18f), Offset(107f, 100f)),
-            listOf(Offset(57f, 61f), Offset(157f, 61f)),
-            listOf(Offset(48f, 101f), Offset(166f, 101f)),
-            listOf(Offset(69f, 92f), Offset(82f, 78f), Offset(100f, 90f)),
-            listOf(Offset(116f, 92f), Offset(135f, 79f), Offset(148f, 88f))
-        )
-        proof -> listOf(
-            listOf(Offset(50f, 23f), Offset(142f, 23f), Offset(142f, 104f), Offset(50f, 104f), Offset(50f, 23f)),
-            listOf(Offset(65f, 42f), Offset(121f, 42f)),
-            listOf(Offset(65f, 57f), Offset(102f, 57f)),
-            listOf(Offset(65f, 73f), Offset(116f, 73f)),
-            listOf(Offset(65f, 89f), Offset(103f, 89f)),
-            listOf(Offset(118f, 81f), Offset(133f, 94f), Offset(166f, 57f))
-        )
-        atlasCompass -> listOf(
-            listOf(Offset(27f, 37f), Offset(61f, 24f), Offset(106f, 36f), Offset(152f, 24f), Offset(189f, 37f), Offset(189f, 96f), Offset(152f, 83f), Offset(106f, 95f), Offset(61f, 83f), Offset(27f, 96f), Offset(27f, 37f)),
-            listOf(Offset(61f, 24f), Offset(61f, 83f)),
-            listOf(Offset(106f, 36f), Offset(106f, 95f)),
-            listOf(Offset(152f, 24f), Offset(152f, 83f)),
-            listOf(Offset(34f, 71f), Offset(45f, 58f), Offset(55f, 61f), Offset(69f, 47f), Offset(81f, 52f), Offset(95f, 42f)),
-            listOf(Offset(115f, 71f), Offset(129f, 58f), Offset(139f, 63f), Offset(151f, 48f), Offset(163f, 52f), Offset(177f, 40f)),
-            listOf(Offset(100f, 16f), Offset(108f, 3f), Offset(116f, 16f), Offset(108f, 30f), Offset(100f, 16f)),
-            listOf(Offset(108f, 3f), Offset(108f, 30f)),
-            listOf(Offset(95f, 16f), Offset(121f, 16f)),
-            listOf(Offset(35f, 86f), Offset(49f, 78f)),
-            listOf(Offset(164f, 78f), Offset(181f, 87f))
-        )
-        languageLeaf -> listOf(
-            listOf(Offset(49f, 22f), Offset(150f, 22f), Offset(169f, 40f), Offset(169f, 105f), Offset(49f, 105f), Offset(49f, 22f)),
-            listOf(Offset(150f, 22f), Offset(150f, 40f), Offset(169f, 40f)),
-            listOf(Offset(63f, 38f), Offset(89f, 38f)),
-            listOf(Offset(63f, 50f), Offset(143f, 50f)),
-            listOf(Offset(63f, 61f), Offset(130f, 61f)),
-            listOf(Offset(63f, 72f), Offset(136f, 72f)),
-            listOf(Offset(94f, 99f), Offset(106f, 89f), Offset(120f, 89f), Offset(134f, 79f), Offset(151f, 85f)),
-            listOf(Offset(106f, 89f), Offset(103f, 78f), Offset(115f, 83f), Offset(106f, 89f)),
-            listOf(Offset(134f, 79f), Offset(136f, 68f), Offset(147f, 72f), Offset(134f, 79f))
-        )
-        pairedLetters -> listOf(
-            listOf(Offset(22f, 40f), Offset(89f, 26f), Offset(96f, 81f), Offset(29f, 94f), Offset(22f, 40f)),
-            listOf(Offset(22f, 40f), Offset(61f, 64f), Offset(89f, 26f)),
-            listOf(Offset(29f, 94f), Offset(50f, 57f)),
-            listOf(Offset(96f, 81f), Offset(72f, 57f)),
-            listOf(Offset(126f, 31f), Offset(190f, 44f), Offset(181f, 101f), Offset(117f, 87f), Offset(126f, 31f)),
-            listOf(Offset(126f, 31f), Offset(150f, 66f), Offset(190f, 44f)),
-            listOf(Offset(117f, 87f), Offset(143f, 58f)),
-            listOf(Offset(181f, 101f), Offset(160f, 64f)),
-            listOf(Offset(90f, 99f), Offset(104f, 108f), Offset(121f, 101f)),
-            listOf(Offset(104f, 108f), Offset(104f, 95f)),
-            listOf(Offset(102f, 20f), Offset(112f, 11f), Offset(125f, 17f))
-        )
-        catalogueCabinet -> listOf(
-            listOf(Offset(42f, 21f), Offset(174f, 21f), Offset(174f, 105f), Offset(42f, 105f), Offset(42f, 21f)),
-            listOf(Offset(36f, 15f), Offset(180f, 15f), Offset(180f, 21f), Offset(36f, 21f), Offset(36f, 15f)),
-            listOf(Offset(49f, 28f), Offset(167f, 28f), Offset(167f, 61f), Offset(49f, 61f), Offset(49f, 28f)),
-            listOf(Offset(49f, 68f), Offset(167f, 68f), Offset(167f, 98f), Offset(49f, 98f), Offset(49f, 68f)),
-            listOf(Offset(94f, 40f), Offset(122f, 40f), Offset(122f, 51f), Offset(94f, 51f), Offset(94f, 40f)),
-            listOf(Offset(94f, 79f), Offset(122f, 79f), Offset(122f, 90f), Offset(94f, 90f), Offset(94f, 79f)),
-            listOf(Offset(53f, 105f), Offset(53f, 112f)),
-            listOf(Offset(163f, 105f), Offset(163f, 112f)),
-            listOf(Offset(30f, 45f), Offset(30f, 91f), Offset(24f, 102f)),
-            listOf(Offset(186f, 45f), Offset(186f, 91f), Offset(192f, 102f))
-        )
-        sealedVolume -> listOf(
-            listOf(Offset(64f, 23f), Offset(145f, 23f), Offset(159f, 37f), Offset(159f, 104f), Offset(64f, 104f), Offset(53f, 94f), Offset(53f, 33f), Offset(64f, 23f)),
-            listOf(Offset(64f, 23f), Offset(64f, 104f)),
-            listOf(Offset(71f, 31f), Offset(138f, 31f), Offset(151f, 42f), Offset(151f, 94f), Offset(71f, 94f), Offset(71f, 31f)),
-            listOf(Offset(87f, 49f), Offset(135f, 49f)),
-            listOf(Offset(87f, 60f), Offset(129f, 60f)),
-            listOf(Offset(87f, 71f), Offset(114f, 71f)),
-            listOf(Offset(139f, 78f), Offset(149f, 73f), Offset(159f, 78f), Offset(163f, 88f), Offset(159f, 98f), Offset(149f, 103f), Offset(139f, 98f), Offset(135f, 88f), Offset(139f, 78f)),
-            listOf(Offset(143f, 88f), Offset(148f, 93f), Offset(156f, 83f)),
-            listOf(Offset(145f, 102f), Offset(142f, 113f), Offset(149f, 109f), Offset(156f, 113f), Offset(153f, 102f))
-        )
-        rootHerbarium -> listOf(
-            listOf(Offset(107f, 110f), Offset(108f, 75f), Offset(105f, 49f), Offset(109f, 15f)),
-            listOf(Offset(108f, 34f), Offset(94f, 24f), Offset(74f, 26f), Offset(85f, 42f), Offset(108f, 34f)),
-            listOf(Offset(108f, 53f), Offset(125f, 37f), Offset(145f, 38f), Offset(133f, 55f), Offset(108f, 53f)),
-            listOf(Offset(106f, 69f), Offset(86f, 51f), Offset(66f, 53f), Offset(79f, 72f), Offset(106f, 69f)),
-            listOf(Offset(107f, 83f), Offset(125f, 67f), Offset(145f, 70f), Offset(131f, 88f), Offset(107f, 83f)),
-            listOf(Offset(107f, 94f), Offset(92f, 107f), Offset(79f, 112f)),
-            listOf(Offset(107f, 97f), Offset(120f, 107f), Offset(136f, 112f)),
-            listOf(Offset(106f, 103f), Offset(102f, 115f)),
-            listOf(Offset(39f, 30f), Offset(54f, 30f)),
-            listOf(Offset(39f, 35f), Offset(50f, 35f)),
-            listOf(Offset(162f, 58f), Offset(181f, 58f)),
-            listOf(Offset(162f, 63f), Offset(175f, 63f))
-        )
-        memoryLeaf -> listOf(
-            listOf(Offset(51f, 31f), Offset(142f, 21f), Offset(151f, 98f), Offset(60f, 109f), Offset(51f, 31f)),
-            listOf(Offset(63f, 39f), Offset(132f, 31f)),
-            listOf(Offset(66f, 51f), Offset(128f, 44f)),
-            listOf(Offset(69f, 63f), Offset(113f, 58f)),
-            listOf(Offset(89f, 94f), Offset(102f, 79f), Offset(111f, 67f)),
-            listOf(Offset(102f, 79f), Offset(89f, 77f), Offset(93f, 85f), Offset(102f, 79f)),
-            listOf(Offset(111f, 67f), Offset(126f, 64f), Offset(119f, 75f), Offset(111f, 67f)),
-            listOf(Offset(151f, 44f), Offset(168f, 42f), Offset(176f, 48f), Offset(170f, 87f), Offset(154f, 90f)),
-            listOf(Offset(160f, 56f), Offset(165f, 58f), Offset(164f, 69f))
-        )
-        hourglass -> listOf(
-            listOf(Offset(80f, 18f), Offset(136f, 18f), Offset(136f, 26f), Offset(80f, 26f), Offset(80f, 18f)),
-            listOf(Offset(80f, 102f), Offset(136f, 102f), Offset(136f, 110f), Offset(80f, 110f), Offset(80f, 102f)),
-            listOf(Offset(85f, 26f), Offset(86f, 42f), Offset(97f, 55f), Offset(108f, 64f), Offset(119f, 73f), Offset(130f, 86f), Offset(131f, 102f)),
-            listOf(Offset(131f, 26f), Offset(130f, 42f), Offset(119f, 55f), Offset(108f, 64f), Offset(97f, 73f), Offset(86f, 86f), Offset(85f, 102f)),
-            listOf(Offset(92f, 42f), Offset(124f, 42f)),
-            listOf(Offset(94f, 96f), Offset(108f, 85f), Offset(122f, 96f)),
-            listOf(Offset(108f, 70f), Offset(108f, 80f)),
-            listOf(Offset(65f, 100f), Offset(57f, 87f), Offset(47f, 79f), Offset(34f, 78f)),
-            listOf(Offset(57f, 87f), Offset(60f, 75f), Offset(70f, 78f), Offset(57f, 87f)),
-            listOf(Offset(151f, 100f), Offset(159f, 85f), Offset(171f, 78f), Offset(183f, 77f)),
-            listOf(Offset(159f, 85f), Offset(155f, 73f), Offset(145f, 76f), Offset(159f, 85f))
-        )
-        gardenGrowth -> listOf(
-            listOf(Offset(34f, 102f), Offset(182f, 102f)),
-            listOf(Offset(66f, 102f), Offset(66f, 63f)),
-            listOf(Offset(108f, 102f), Offset(108f, 44f)),
-            listOf(Offset(150f, 102f), Offset(150f, 24f)),
-            listOf(Offset(66f, 76f), Offset(49f, 63f), Offset(39f, 65f), Offset(49f, 80f), Offset(66f, 76f)),
-            listOf(Offset(66f, 66f), Offset(77f, 53f), Offset(87f, 55f), Offset(78f, 70f), Offset(66f, 66f)),
-            listOf(Offset(108f, 65f), Offset(92f, 51f), Offset(82f, 53f), Offset(92f, 69f), Offset(108f, 65f)),
-            listOf(Offset(108f, 48f), Offset(121f, 35f), Offset(132f, 38f), Offset(123f, 53f), Offset(108f, 48f)),
-            listOf(Offset(150f, 48f), Offset(133f, 34f), Offset(125f, 35f), Offset(135f, 52f), Offset(150f, 48f)),
-            listOf(Offset(150f, 29f), Offset(161f, 15f), Offset(176f, 17f), Offset(166f, 32f), Offset(150f, 29f)),
-            listOf(Offset(44f, 108f), Offset(72f, 108f)),
-            listOf(Offset(90f, 108f), Offset(126f, 108f)),
-            listOf(Offset(145f, 108f), Offset(176f, 108f))
-        )
-        seasonsCalendar -> listOf(
-            listOf(Offset(48f, 25f), Offset(168f, 25f), Offset(168f, 104f), Offset(48f, 104f), Offset(48f, 25f)),
-            listOf(Offset(48f, 43f), Offset(168f, 43f)),
-            listOf(Offset(74f, 17f), Offset(74f, 34f)),
-            listOf(Offset(142f, 17f), Offset(142f, 34f)),
-            listOf(Offset(59f, 53f), Offset(157f, 53f)),
-            listOf(Offset(59f, 69f), Offset(157f, 69f)),
-            listOf(Offset(59f, 85f), Offset(157f, 85f)),
-            listOf(Offset(59f, 101f), Offset(157f, 101f)),
-            listOf(Offset(59f, 53f), Offset(59f, 101f)),
-            listOf(Offset(73f, 53f), Offset(73f, 101f)),
-            listOf(Offset(87f, 53f), Offset(87f, 101f)),
-            listOf(Offset(101f, 53f), Offset(101f, 101f)),
-            listOf(Offset(115f, 53f), Offset(115f, 101f)),
-            listOf(Offset(129f, 53f), Offset(129f, 101f)),
-            listOf(Offset(143f, 53f), Offset(143f, 101f)),
-            listOf(Offset(157f, 53f), Offset(157f, 101f)),
-            listOf(Offset(104f, 72f), Offset(110f, 79f), Offset(125f, 60f))
-        )
-        waxSeal -> listOf(
-            listOf(Offset(54f, 25f), Offset(163f, 25f), Offset(163f, 97f), Offset(54f, 97f), Offset(54f, 25f)),
-            listOf(Offset(63f, 34f), Offset(153f, 34f), Offset(153f, 88f), Offset(63f, 88f), Offset(63f, 34f)),
-            listOf(Offset(70f, 45f), Offset(144f, 45f)),
-            listOf(Offset(70f, 56f), Offset(127f, 56f)),
-            listOf(Offset(70f, 67f), Offset(108f, 67f)),
-            listOf(Offset(145f, 65f), Offset(155f, 60f), Offset(166f, 65f), Offset(170f, 76f), Offset(166f, 87f), Offset(155f, 92f), Offset(145f, 87f), Offset(141f, 76f), Offset(145f, 65f)),
-            listOf(Offset(150f, 76f), Offset(155f, 69f), Offset(160f, 76f), Offset(155f, 83f), Offset(150f, 76f)),
-            listOf(Offset(150f, 92f), Offset(146f, 109f), Offset(155f, 104f), Offset(164f, 109f), Offset(160f, 92f))
-        )
-        brassKey -> listOf(
-            listOf(Offset(59f, 22f), Offset(73f, 17f), Offset(89f, 22f), Offset(99f, 35f), Offset(99f, 52f), Offset(89f, 64f), Offset(73f, 69f), Offset(59f, 64f), Offset(49f, 52f), Offset(49f, 35f), Offset(59f, 22f)),
-            listOf(Offset(66f, 33f), Offset(79f, 30f), Offset(87f, 37f), Offset(87f, 49f), Offset(79f, 56f), Offset(66f, 53f), Offset(61f, 43f), Offset(66f, 33f)),
-            listOf(Offset(92f, 57f), Offset(146f, 94f), Offset(153f, 84f), Offset(163f, 91f), Offset(156f, 101f), Offset(170f, 110f), Offset(164f, 119f), Offset(91f, 68f)),
-            listOf(Offset(42f, 83f), Offset(54f, 95f), Offset(66f, 97f)),
-            listOf(Offset(54f, 95f), Offset(57f, 84f), Offset(67f, 89f), Offset(54f, 95f)),
-            listOf(Offset(42f, 83f), Offset(30f, 78f), Offset(22f, 82f))
-        )
-        bellFlower -> listOf(
-            listOf(Offset(108f, 21f), Offset(108f, 10f)),
-            listOf(Offset(95f, 25f), Offset(121f, 25f), Offset(132f, 44f), Offset(137f, 78f), Offset(145f, 88f), Offset(71f, 88f), Offset(79f, 78f), Offset(84f, 44f), Offset(95f, 25f)),
-            listOf(Offset(77f, 88f), Offset(77f, 96f), Offset(139f, 96f), Offset(139f, 88f)),
-            listOf(Offset(98f, 97f), Offset(100f, 106f), Offset(108f, 111f), Offset(116f, 106f), Offset(118f, 97f)),
-            listOf(Offset(66f, 35f), Offset(59f, 48f), Offset(59f, 65f)),
-            listOf(Offset(48f, 29f), Offset(38f, 47f), Offset(38f, 69f)),
-            listOf(Offset(150f, 35f), Offset(157f, 48f), Offset(157f, 65f)),
-            listOf(Offset(168f, 29f), Offset(178f, 47f), Offset(178f, 69f)),
-            listOf(Offset(44f, 103f), Offset(53f, 99f), Offset(65f, 104f)),
-            listOf(Offset(151f, 104f), Offset(163f, 99f), Offset(172f, 103f))
-        )
-        readingSpectacles -> listOf(
-            listOf(Offset(25f, 54f), Offset(39f, 45f), Offset(65f, 45f), Offset(84f, 55f), Offset(88f, 73f), Offset(78f, 90f), Offset(57f, 96f), Offset(37f, 89f), Offset(25f, 74f), Offset(25f, 54f)),
-            listOf(Offset(128f, 55f), Offset(147f, 45f), Offset(173f, 45f), Offset(187f, 54f), Offset(187f, 74f), Offset(175f, 89f), Offset(155f, 96f), Offset(138f, 90f), Offset(128f, 73f), Offset(128f, 55f)),
-            listOf(Offset(88f, 60f), Offset(98f, 54f), Offset(118f, 54f), Offset(128f, 60f)),
-            listOf(Offset(25f, 54f), Offset(11f, 37f)),
-            listOf(Offset(187f, 54f), Offset(202f, 37f)),
-            listOf(Offset(36f, 63f), Offset(45f, 55f), Offset(61f, 55f)),
-            listOf(Offset(139f, 63f), Offset(147f, 55f), Offset(164f, 55f)),
-            listOf(Offset(72f, 105f), Offset(108f, 110f), Offset(144f, 105f))
-        )
-        openGuide -> listOf(
-            listOf(Offset(30f, 32f), Offset(62f, 23f), Offset(108f, 37f), Offset(153f, 23f), Offset(186f, 32f), Offset(186f, 101f), Offset(153f, 91f), Offset(108f, 106f), Offset(62f, 91f), Offset(30f, 101f), Offset(30f, 32f)),
-            listOf(Offset(108f, 37f), Offset(108f, 106f)),
-            listOf(Offset(43f, 47f), Offset(65f, 41f), Offset(95f, 50f)),
-            listOf(Offset(43f, 60f), Offset(65f, 54f), Offset(95f, 63f)),
-            listOf(Offset(43f, 73f), Offset(65f, 67f), Offset(95f, 76f)),
-            listOf(Offset(131f, 49f), Offset(151f, 41f), Offset(173f, 47f)),
-            listOf(Offset(131f, 62f), Offset(151f, 54f), Offset(173f, 60f)),
-            listOf(Offset(131f, 75f), Offset(151f, 67f), Offset(173f, 73f)),
-            listOf(Offset(107f, 16f), Offset(114f, 5f), Offset(121f, 16f), Offset(114f, 27f), Offset(107f, 16f))
-        )
-        pairedLeaves -> listOf(
-            listOf(Offset(25f, 24f), Offset(92f, 24f), Offset(92f, 103f), Offset(25f, 103f), Offset(25f, 24f)),
-            listOf(Offset(124f, 24f), Offset(191f, 24f), Offset(191f, 103f), Offset(124f, 103f), Offset(124f, 24f)),
-            listOf(Offset(38f, 37f), Offset(79f, 37f)),
-            listOf(Offset(38f, 49f), Offset(79f, 49f)),
-            listOf(Offset(38f, 61f), Offset(79f, 61f)),
-            listOf(Offset(38f, 73f), Offset(79f, 73f)),
-            listOf(Offset(38f, 85f), Offset(70f, 85f)),
-            listOf(Offset(137f, 37f), Offset(178f, 37f)),
-            listOf(Offset(137f, 49f), Offset(178f, 49f)),
-            listOf(Offset(137f, 61f), Offset(178f, 61f)),
-            listOf(Offset(137f, 73f), Offset(178f, 73f)),
-            listOf(Offset(137f, 85f), Offset(169f, 85f)),
-            listOf(Offset(97f, 49f), Offset(119f, 49f)),
-            listOf(Offset(113f, 43f), Offset(119f, 49f), Offset(113f, 55f)),
-            listOf(Offset(119f, 75f), Offset(97f, 75f)),
-            listOf(Offset(103f, 69f), Offset(97f, 75f), Offset(103f, 81f))
-        )
-        quillInk -> listOf(
-            listOf(Offset(89f, 91f), Offset(89f, 104f), Offset(136f, 104f), Offset(136f, 91f), Offset(128f, 78f), Offset(97f, 78f), Offset(89f, 91f)),
-            listOf(Offset(96f, 70f), Offset(129f, 70f), Offset(129f, 78f), Offset(96f, 78f), Offset(96f, 70f)),
-            listOf(Offset(109f, 82f), Offset(125f, 56f), Offset(144f, 31f), Offset(173f, 13f), Offset(164f, 38f), Offset(148f, 61f), Offset(126f, 72f), Offset(109f, 82f)),
-            listOf(Offset(109f, 82f), Offset(173f, 13f)),
-            listOf(Offset(142f, 45f), Offset(159f, 43f)),
-            listOf(Offset(132f, 58f), Offset(149f, 57f)),
-            listOf(Offset(36f, 99f), Offset(71f, 99f)),
-            listOf(Offset(41f, 90f), Offset(76f, 90f)),
-            listOf(Offset(34f, 107f), Offset(75f, 107f))
-        )
-        storyHearth -> listOf(
-            listOf(Offset(46f, 104f), Offset(46f, 48f), Offset(108f, 15f), Offset(170f, 48f), Offset(170f, 104f), Offset(46f, 104f)),
-            listOf(Offset(37f, 48f), Offset(108f, 8f), Offset(179f, 48f)),
-            listOf(Offset(65f, 104f), Offset(65f, 57f), Offset(92f, 57f), Offset(92f, 104f)),
-            listOf(Offset(124f, 61f), Offset(151f, 61f), Offset(151f, 84f), Offset(124f, 84f), Offset(124f, 61f)),
-            listOf(Offset(137f, 61f), Offset(137f, 84f)),
-            listOf(Offset(124f, 72f), Offset(151f, 72f)),
-            listOf(Offset(139f, 25f), Offset(139f, 13f), Offset(152f, 13f), Offset(152f, 32f)),
-            listOf(Offset(49f, 112f), Offset(168f, 112f)),
-            listOf(Offset(31f, 100f), Offset(31f, 69f), Offset(19f, 86f), Offset(31f, 80f), Offset(41f, 86f)),
-            listOf(Offset(186f, 100f), Offset(186f, 67f), Offset(173f, 86f), Offset(186f, 80f), Offset(199f, 86f))
-        )
-        clarity -> listOf(
-            listOf(Offset(45f, 31f), Offset(171f, 31f), Offset(171f, 97f), Offset(45f, 97f), Offset(45f, 31f)),
-            listOf(Offset(62f, 46f), Offset(153f, 46f)),
-            listOf(Offset(62f, 60f), Offset(133f, 60f)),
-            listOf(Offset(62f, 74f), Offset(111f, 74f)),
-            listOf(Offset(62f, 88f), Offset(85f, 88f))
-        )
-    }
+    atlasCompass, languageLeaf, pairedLetters, catalogueCabinet, sealedVolume, rootHerbarium, memoryLeaf, hourglass, gardenGrowth, seasonsCalendar, waxSeal, brassKey, bellFlower, readingSpectacles, openGuide, pairedLeaves, quillInk, storyHearth, meaningBranches, originScroll, fieldNotebook
 }
 
 @Composable
-internal fun TranslationWorkshopArtwork(motif: TranslationMotif, accent: Color, paper: Color) {
+internal fun TranslationWorkshopArtwork(motif: TranslationMotif) {
     if (com.lexicon.ui.theme.LocalQuietArtwork.current) return
-    val strokes = remember(motif) { motif.strokes() }
-    Canvas(Modifier.fillMaxWidth().height(84.dp)) {
-        val scale = minOf(size.width / 216f, size.height / 128f)
-        val origin = Offset((size.width - 216f * scale) / 2, (size.height - 128f * scale) / 2)
-        drawOval(accent.copy(alpha = .09f), origin + Offset(14f, 23f) * scale, Size(188f * scale, 88f * scale))
-        strokes.forEach { points ->
-            val path = Path().apply {
-                val first = origin + points.first() * scale
-                moveTo(first.x, first.y)
-                points.drop(1).forEach { point ->
-                    val next = origin + point * scale
-                    lineTo(next.x, next.y)
-                }
-                if (points.first() == points.last()) close()
-            }
-            if (points.first() == points.last()) {
-                drawPath(path, paper)
-                drawPath(path, accent.copy(alpha = .10f))
-            }
-            drawPath(path, accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6f * scale))
-        }
+    val subject = when (motif) {
+        TranslationMotif.atlasCompass, TranslationMotif.conversation, TranslationMotif.voice,
+        TranslationMotif.languageLeaf, TranslationMotif.pairedLetters -> "geography"
+        TranslationMotif.proof, TranslationMotif.clarity, TranslationMotif.inbox, TranslationMotif.notes,
+        TranslationMotif.quillInk, TranslationMotif.returnLetter, TranslationMotif.writingDesk,
+        TranslationMotif.fieldNotebook, TranslationMotif.originScroll -> "literature"
+        TranslationMotif.bellFlower, TranslationMotif.gardenGrowth, TranslationMotif.pairedLeaves,
+        TranslationMotif.rootHerbarium, TranslationMotif.meaningBranches -> "science"
+        TranslationMotif.seasonsCalendar, TranslationMotif.storyHearth, TranslationMotif.readingWindow -> "cottage"
+        TranslationMotif.sealedVolume, TranslationMotif.boundVolume, TranslationMotif.catalogueCabinet,
+        TranslationMotif.bookshelf, TranslationMotif.archive -> "books"
+        else -> "vocabulary"
     }
+    val night = androidx.compose.material3.MaterialTheme.colorScheme.background.luminance() < .4f
+    Watercolor(folioPainter(subject, night), 80)
 }
-
 
 private data class SavedCorrespondence(val id:String,val title:String,val savedAt:Long,val session:ConversationSession)
 private class CorrespondenceShelf(context:android.content.Context) {
@@ -2539,7 +2024,7 @@ internal fun CorrespondenceArchive(vm:LexiconViewModel,ink:Color,accent:Color,ca
         }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.archive,accent,card)
+        TranslationWorkshopArtwork(TranslationMotif.archive)
         Text("LETTERS KEPT UNDER SEAL",color=accent,fontFamily=DisplayFontFamily,fontSize=12.sp,letterSpacing=1.3.sp)
         ChildParagraph("Keep a complete private snapshot of exchanged turns, the language direction and any unfinished letter. These snapshots are excluded from device backup and are saved only when you choose.",ink)
         if (records == null) ChildParagraph("The archive cannot be read. Existing stored data has not been overwritten.",ink)

@@ -31,209 +31,6 @@ import com.lexicon.ui.components.*
 import com.lexicon.ui.theme.*
 
 /** Dictionary Home from the supplied Cotswolds watercolor reference. */
-@Composable
-fun DictionaryHomeScreen(viewModel: LexiconViewModel) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val dark = state.isDark
-    val bg = if (dark) DarkBackground else WarmCream
-    val card = if (dark) DarkCard else Color(0xFFFFF2DF).copy(alpha = .72f)
-    val border = if (dark) DarkChipBorder else OldWoodGold.copy(alpha = .28f)
-    val fg = if (dark) DarkForeground else DeepForest
-    val muted = if (dark) DarkMutedForeground else WarmGrey
-    val highlight = if (dark) DarkAccent else BrandGreen
-    val draft = state.browse.dictionaryDraft
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(13.dp),
-    ) {
-        item {
-            CountrysideHeroHeader(
-                title = "Dictionary", subtitle = "Look up any word, anytime.",
-                illustrationBase = "ill_hero_cottage", isDark = dark,
-                onHistoryClick = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
-                onBack = if (state.routeHistory.isNotEmpty()) ({ viewModel.navigateBack() }) else null,
-                onLogoToggleTheme = { viewModel.toggleTheme() }, heroHeight = 148.dp,
-                bottomContent = {
-                    CountrysideSearchPill(
-                        value = draft, onValueChange = { value -> viewModel.updateBrowse { it.copy(dictionaryDraft = value) } },
-                        placeholder = "Search for a word...", isDark = dark,
-                        showFilter = true,
-                        onFilterClick = { viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY) },
-                        onSubmit = {
-                            if (draft.isBlank()) viewModel.navigate(ScreenRoute.SEARCH_DISCOVERY)
-                            else viewModel.lookupCategoryTerm(draft)
-                        }, modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                },
-            )
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BotanicalSectionTitle(
-                    title = "Popular Searches", isDark = dark,
-                    actionLabel = if (state.popularSearches.isEmpty()) "Restore" else "Clear All",
-                    isClearAction = state.popularSearches.isNotEmpty(),
-                    onAction = {
-                        if (state.popularSearches.isEmpty()) viewModel.restorePopularSearches()
-                        else viewModel.clearPopularSearches()
-                    },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (state.popularSearches.isEmpty()) {
-                        Text("Restore suggestions or search above.", color = muted)
-                    }
-                    state.popularSearches.forEach { word ->
-                        Box(
-                            Modifier.clip(RoundedCornerShape(28.dp)).background(card)
-                                .border(1.dp, border, RoundedCornerShape(28.dp))
-                                .clickable(role = Role.Button) { viewModel.lookupCategoryTerm(word) }
-                                .padding(horizontal = 13.dp, vertical = 9.dp),
-                        ) {
-                            Text(word, color = fg,
-                                style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 12.5.sp))
-                        }
-                    }
-                }
-            }
-        }
-        item {
-            CountrysideQuoteBanner(
-                quote = "Words are doors to new worlds.", attribution = "Lexora",
-                illustrationBase = "ill_books_daisies", isDark = dark,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BotanicalSectionTitle(
-                    title = "Recently Searched", isDark = dark,
-                    actionLabel = "View all",
-                    onAction = { viewModel.openChild(ChildPage(ChildKind.HISTORY)) },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    if (state.recentSearches.isEmpty()) {
-                        Text("Search for a word to begin your journey.", color = muted,
-                            modifier = Modifier.padding(16.dp))
-                    }
-                    state.recentSearches.take(3).forEach { word ->
-                        val entry = LexiconData.getWordById(word)
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
-                                .background(card).border(1.dp, border, RoundedCornerShape(17.dp))
-                                .clickable(role = Role.Button) { viewModel.lookupCategoryTerm(word) }
-                                .heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(Icons.Outlined.History, contentDescription = null,
-                                tint = highlight, modifier = Modifier.size(20.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(word, color = fg,
-                                    style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 16.sp))
-                                Text(
-                                    entry?.let { it.partOfSpeech.label() + " · " + it.phonetic }
-                                        ?: "Search again for details",
-                                    color = muted,
-                                    style = TextStyle(fontFamily = BodyFontFamily,
-                                        fontSize = 10.5.sp, fontStyle = FontStyle.Italic),
-                                )
-                            }
-                            Icon(Icons.Outlined.ChevronRight, contentDescription = null,
-                                tint = fg, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-            }
-        }
-        item {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(18.dp)).background(card)
-                    .border(1.dp, border, RoundedCornerShape(18.dp)).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Outlined.Lightbulb, null, tint = highlight, modifier = Modifier.size(19.dp))
-                    Text("Quick Access", color = fg, style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 17.sp))
-                }
-                Text("Jump to useful tools and features.", color = muted,
-                    style = TextStyle(fontFamily = BodyFontFamily, fontSize = 11.sp))
-                val fontScale = androidx.compose.ui.platform.LocalConfiguration.current.fontScale
-                val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
-                val columns = if (fontScale >= 1.3f || screenWidth < 340) 2 else 4
-                val tiles =
-                    listOf(
-                        Triple("Word of the Day", Icons.AutoMirrored.Outlined.MenuBook, ScreenRoute.WORD_OF_THE_DAY),
-                        Triple("Favourite Words", Icons.Outlined.StarOutline, ScreenRoute.COLLECTIONS),
-                        Triple("Bookmarks", Icons.Outlined.BookmarkBorder, ScreenRoute.COLLECTIONS),
-                        Triple("Search history", Icons.Outlined.History, ScreenRoute.SEARCH_DISCOVERY),
-                    )
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    tiles.chunked(columns).forEach { group ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    group.forEach { (title, icon, route) ->
-                        Column(
-                            Modifier.weight(1f).heightIn(min = 62.dp)
-                                .clip(RoundedCornerShape(14.dp)).background(bg.copy(alpha = 0.55f))
-                                .border(1.dp, border, RoundedCornerShape(14.dp))
-                                .clickable(role = Role.Button) {
-                                    when (title) {
-                                        "Favourite Words" -> viewModel.openCollectionFilter("Favorites")
-                                        "Bookmarks" -> viewModel.openCollectionFilter("Bookmarks")
-                                        "Search history" -> viewModel.openChild(ChildPage(ChildKind.HISTORY))
-                                        else -> viewModel.navigate(route)
-                                    }
-                                }
-                                .padding(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(icon, contentDescription = null, tint = highlight,
-                                modifier = Modifier.size(23.dp))
-                            Spacer(Modifier.height(6.dp))
-                            Text(title, color = fg,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                style = TextStyle(fontFamily = BodyFontFamily,
-                                    fontSize = 10.sp, lineHeight = 12.sp))
-                        }
-                    }
-                    }
-                    }
-                }
-            }
-        }
-        item {
-            // The concluding landscape sits directly on the page.
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                val paintingWidth = maxWidth.coerceAtMost(640.dp)
-                Image(
-                    painter = rememberCountrysidePainter(resolveCountrysideDrawable("ill_banner_church", dark, "dictionary-panorama"), paintingWidth),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .width(paintingWidth)
-                        .aspectRatio(1440f / 450f),
-                )
-            }
-        }
-    }
-}
-
-
 // Editorial lookup prompts, not an exhaustive subject index.
 private val categoryLookupTerms = mapOf(
     "vocabulary" to listOf("serendipity", "eloquence", "ephemeral", "limerence", "ethereal", "solitude"),
@@ -311,8 +108,7 @@ fun CategoryDetailScreen(viewModel: LexiconViewModel) {
     val surface = if (dark) DarkCard else Color(0xFFFFF8EA).copy(alpha = .55f)
     val border = if (dark) DarkChipBorder else OldWoodGold.copy(alpha = .27f)
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val darkArt = if (dark) ctx.resources.getIdentifier("ref_home_" + category.id, "drawable", ctx.packageName) else 0
-    val res = if (darkArt != 0) darkArt else resolveCountrysideDrawable(category.illustration, dark, "home-" + category.id.replace('_', '-'))
+    val res = folioPainter(category.id,dark)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)) {
         item {
@@ -327,7 +123,7 @@ fun CategoryDetailScreen(viewModel: LexiconViewModel) {
                 }
                 Text(category.subtitle, color = muted, modifier = Modifier.padding(start = 10.dp),
                     style = TextStyle(fontFamily = LongFontFamily, fontSize = 14.sp))
-                Image(rememberCountrysidePainter(res, 220.dp), null,
+                Image(res, null,
                     Modifier.fillMaxWidth().height(130.dp), contentScale = ContentScale.Fit)
             }
         }

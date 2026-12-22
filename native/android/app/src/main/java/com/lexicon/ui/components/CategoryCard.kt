@@ -37,6 +37,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lexicon.data.Category
 import com.lexicon.data.LexiconViewModel
 import com.lexicon.data.TabKey
+import com.lexicon.ui.theme.DarkAccent
+import com.lexicon.ui.theme.DarkCard
 import com.lexicon.ui.theme.CardSurface
 import com.lexicon.ui.theme.DarkForeground
 import com.lexicon.ui.theme.DarkMutedForeground
@@ -63,34 +65,11 @@ fun CategoryCard(
     val artHeight = shelfArtworkHeight ?: if (largeText) 100.dp else 74.dp
     val referenceTitle = referenceShelfWidth?.value?.let { (it * 14.5f / 117f).coerceIn(9.5f, 14.5f) }
     val referenceSubtitle = referenceShelfWidth?.value?.let { (it * 10.5f / 117f).coerceIn(8f, 11f) }
-    val ctx = LocalContext.current
-    // All ten known categories have separate light and dark native vectors.
-    // Keep the original artwork only as a fallback for future categories.
-    val boardRes = if (!isDark) ctx.resources.getIdentifier("ref_light_home_" + category.id, "drawable", ctx.packageName) else 0
-    val lightRes = if (!isDark) ctx.resources.getIdentifier(
-        "${category.illustration}_light", "drawable", ctx.packageName
-    ) else 0
-    val resId = if (isDark) when (category.id) {
-        "vocabulary" -> R.drawable.ref_home_vocabulary
-        "geography" -> R.drawable.ref_home_geography
-        "literature" -> R.drawable.ref_home_literature
-        "science" -> R.drawable.ref_home_science
-        "history" -> R.drawable.ref_home_history
-        "mythology" -> R.drawable.ref_home_mythology
-        "philosophy" -> R.drawable.ref_home_philosophy
-        "art_architecture" -> R.drawable.ref_home_art_architecture
-        "nature" -> R.drawable.ref_home_nature
-        "culture_traditions" -> R.drawable.ref_home_culture_traditions
-        else -> 0
-    } else if (boardRes != 0) boardRes else if (lightRes != 0) lightRes else
-        ctx.resources.getIdentifier(category.illustration, "drawable", ctx.packageName)
-    // Let the underlying page ink show through the bookplate rather than
-    // introducing a second opaque rectangle around the original art.
-    val surface = if (isDark) Color(0xFF101B23).copy(alpha = 0.32f) else CardSurface
-    val lowerSurface = if (isDark) Color(0xFF101B23).copy(alpha = 0.12f) else Color(0xFFF8F1E6)
+    val surface = if (isDark) DarkCard.copy(alpha = 0.32f) else CardSurface
+    val lowerSurface = if (isDark) DarkCard.copy(alpha = 0.12f) else Color(0xFFF8F1E6)
     val ink = if (isDark) DarkForeground else DeepForest
-    val muted = if (isDark) Color(0xFFB4AD9E) else WarmGrey
-    val border = if (isDark) Color(0xFFB6A486).copy(alpha = 0.10f) else Color(0xFFA58A61).copy(alpha = 0.15f)
+    val muted = if (isDark) DarkMutedForeground else WarmGrey
+    val border = if (isDark) DarkAccent.copy(alpha = 0.10f) else Color(0xFFA58A61).copy(alpha = 0.15f)
     val shape = RoundedCornerShape(if (isDark) 10.dp else 12.dp)
 
     Column(
@@ -110,21 +89,8 @@ fun CategoryCard(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top,
     ) {
-        if (resId != 0) {
-            // Reference vectors already contain their edge and color treatment.
-            val painting = if (boardRes != 0) rememberCountrysidePainter(resId, referenceShelfWidth ?: artHeight)
-                else if (isDark) rememberCountrysidePainter(resId, referenceShelfWidth ?: artHeight)
-                else rememberPreparedArtwork(resId, ArtworkTreatment.BOOKPLATE)
-            Image(
-                painter = painting,
-                contentDescription = null,
-                modifier = Modifier.fillMaxWidth().height(artHeight),
-                contentScale = ContentScale.Fit,
-                alignment = Alignment.Center,
-            )
-        } else {
-            Spacer(Modifier.height(artHeight))
-        }
+        Image(com.lexicon.ui.screens.folioPainter(category.id,isDark), null,
+            Modifier.fillMaxWidth().height(artHeight), contentScale = ContentScale.Fit)
         Spacer(Modifier.height(if (isDark && !largeText) 0.dp else 5.dp))
         Column(
             modifier = Modifier.fillMaxWidth(),

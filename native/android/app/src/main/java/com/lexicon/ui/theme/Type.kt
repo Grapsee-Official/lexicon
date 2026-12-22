@@ -9,15 +9,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.lexicon.R
 
-val DisplayFontFamily = FontFamily(
-    Font(R.font.playfair_display, FontWeight.Normal, FontStyle.Normal),
-    Font(R.font.playfair_display, FontWeight.Medium, FontStyle.Normal),
-    Font(R.font.playfair_display, FontWeight.SemiBold, FontStyle.Normal),
-    Font(R.font.playfair_display, FontWeight.Bold, FontStyle.Normal),
-    Font(R.font.playfair_display_italic, FontWeight.Normal, FontStyle.Italic),
-    Font(R.font.playfair_display_italic, FontWeight.Medium, FontStyle.Italic),
-)
-
 val BodyFontFamily = FontFamily(
     Font(R.font.inter, FontWeight.Normal, FontStyle.Normal),
     Font(R.font.inter, FontWeight.Medium, FontStyle.Normal),
@@ -30,6 +21,8 @@ val LongFontFamily = FontFamily(
     Font(R.font.lora, FontWeight.SemiBold, FontStyle.Normal),
     Font(R.font.lora_italic, FontWeight.Normal, FontStyle.Italic),
 )
+
+val DisplayFontFamily = LongFontFamily
 
 val LexiconTypography = Typography(
     displayMedium = TextStyle(
