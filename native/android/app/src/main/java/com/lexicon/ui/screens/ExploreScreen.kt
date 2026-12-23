@@ -101,7 +101,7 @@ internal fun ExploreScreen(viewModel: LexiconViewModel, page: ChildPage? = null)
         Expedition(viewModel, state, page, context)
     }
     with(expedition) {
-        if (key == "guild") {
+        if (destination == "guild") {
             GuildScreen()
             return
         }
@@ -459,10 +459,13 @@ private fun Expedition.Feed(scroll: ScrollState) {
                 Title("Lexora", 25, color = green)
                 Caption("Explore")
             }
+            IconButton(onClick = { open("saved") }) {
+                Icon(if (saved.isEmpty()) Icons.Outlined.BookmarkBorder else Icons.Outlined.Bookmark,
+                    "Saved from Explore", tint = green)
+            }
             SearchButton(Modifier.shadow(3.dp, CircleShape).background(card, CircleShape).border(1.dp, line, CircleShape))
         }
     }
-    GuildEntrance()
     val pager = rememberPagerState { catalog.trails.size }
     HorizontalPager(pager, Modifier.padding(horizontal = 14.dp).clip(RoundedCornerShape(21.dp))
         .border(1.dp, line, RoundedCornerShape(21.dp))) { i ->
@@ -497,6 +500,7 @@ private fun Expedition.Feed(scroll: ScrollState) {
         }
     }
     Column(Modifier.padding(horizontal = 16.dp)) {
+        GuildEntrance()
         Section("Explore tools", "tools")
         catalog.tools.take(4).chunked(2).forEach { two ->
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(9.dp)) {

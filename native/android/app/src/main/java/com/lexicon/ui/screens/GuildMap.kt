@@ -10,51 +10,146 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlin.math.*
 import kotlin.random.Random
 
+// The road, landmarks and touch targets share the same survey coordinates.
+private val stops = listOf(.15f to .72f, .32f to .44f, .17f to .17f, .58f to .18f, .82f to .48f, .61f to .79f)
+private val surveyInk = Color(0xFF765B3D)
+private val parchment = Color(0xFFFFEDC4)
+private val moss = Color(0xFF365846)
+
 @Composable
-internal fun Expedition.GuildMap(r: GuildRecord, sector:Int, modifier:Modifier, select: ((Int)->Unit)? = null) {
-    val marks=listOf(.15f to .73f,.32f to .44f,.17f to .17f,.58f to .18f,.82f to .48f,.61f to .8f)
-    BoxWithConstraints(modifier.aspectRatio(1.48f).clip(RoundedCornerShape(18.dp)).background(
-        Brush.radialGradient(listOf(Color(0xFFF5E2B8),Color(0xFFE7CA92))))) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w=size.width
-            val h=size.height
-            val dice=Random(368)
-            val river=Path().apply{
-                moveTo(.43f*w,0f);cubicTo(.65f*w,.4f*h,.29f*w,.37f*h,.4f*w,.62f*h)
-                cubicTo(.52f*w,.95f*h,.22f*w,.78f*h,.28f*w,h)
+internal fun Expedition.GuildMap(r: GuildRecord, sector: Int, modifier: Modifier, select: ((Int) -> Unit)? = null) {
+    val frame = RoundedCornerShape(18.dp)
+    BoxWithConstraints(modifier.aspectRatio(1.48f).clip(frame).border(1.dp, surveyInk.copy(.4f), frame)
+        .background(Brush.radialGradient(listOf(Color(0xFFF8EBCB), Color(0xFFEACF99))))) {
+        Canvas(Modifier.fillMaxSize()) { valley(r.decisions.length) }
+        if (select != null) stops.forEachIndexed { i, (x, y) ->
+            val reached = i <= r.region
+            val status = when {
+                i < r.decisions.length -> "Complete"
+                !reached -> "Locked"
+                r.member -> "Current region"
+                else -> "Start"
             }
-            drawPath(river,Color(0xFF987857),style=androidx.compose.ui.graphics.drawscope.Stroke(.037f*w))
-            drawPath(river,Color(0xFF8DB7B5),style=androidx.compose.ui.graphics.drawscope.Stroke(.032f*w))
-            repeat(290) {
-                val x=dice.nextFloat()*w
-                val y=dice.nextFloat()*h
-                val k=w*(.009f+dice.nextFloat()*.011f)
-                if(y<h*.22f && x>w*.46f){
-                    val peak=Path().apply {moveTo(x-k*2,y);lineTo(x,y-3*k);lineTo(x+2*k,y);close()}
-                    drawPath(peak,Color(0xFFB29877));drawLine(Color(0xFF765D46),Offset(x,y-3*k),Offset(x+2*k,y),1.6f)
-                } else if((x<.34f*w && y<.6f*h)||(x>.63f*w && y>.36f*h)){
-                    drawCircle(Color(0xFF768254),k,Offset(x,y)); drawCircle(Color(0xFFABB075),k*.8f,Offset(x-k*.2f,y-k*.2f))
-                }
+            val fill = when {
+                i == sector -> Color(0xFF883F30)
+                reached -> moss
+                else -> parchment
             }
-            marks.zipWithNext().forEachIndexed { i,(a,b) ->
-                drawLine(if(i<r.decisions.length)Color(0xFF305D47) else Color(0xFF855131),
-                    Offset(w*a.first,h*a.second),Offset(w*b.first,h*b.second),w*.006f,
-                    pathEffect=PathEffect.dashPathEffect(floatArrayOf(w*.017f,w*.012f)))
-            }
-        }
-        if (select != null) marks.forEachIndexed { i,(x,y) ->
-            Box(Modifier.offset(maxWidth*x-24.dp,maxHeight*y-24.dp).size(48.dp)
-                .semantics{contentDescription=AlderRoad.provinces[i].place}
-                .clip(CircleShape).clickable{select(i)}.padding(7.dp)
-                .background(if(sector==i)Color(0xFF893F2B) else Color(0xFF355345),CircleShape)
-                .border(1.dp,Color(0xFFFFE9B3),CircleShape),contentAlignment=Alignment.Center){
-                Title((i+1).toString(),17,color=Color.White)
+            Box(Modifier.offset(maxWidth * x - 24.dp, maxHeight * y - 24.dp).size(48.dp)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = "${AlderRoad.provinces[i].place}, $status"
+                    selected = sector == i
+                }.clip(CircleShape).clickable(role = Role.Button) { select(i) }.padding(5.dp)
+                .then(if (i == sector) Modifier.border(1.dp, fill, CircleShape) else Modifier)
+                .padding(3.dp).background(fill, CircleShape)
+                .border(1.dp, if (reached || sector == i) parchment else surveyInk, CircleShape),
+                contentAlignment = Alignment.Center) {
+                Title((i + 1).toString(), 16, color = if (reached || sector == i) parchment else surveyInk)
             }
         }
     }
+}
+
+private fun DrawScope.valley(completed: Int) {
+    val w = size.width
+    val h = size.height
+    val dice = Random(368)
+    fun point(x: Float, y: Float) = Offset(x * w, y * h)
+    val river = Path().apply {
+        moveTo(.43f*w, -.04f*h)
+        cubicTo(.62f*w, .33f*h, .27f*w, .43f*h, .4f*w, .62f*h)
+        cubicTo(.52f*w, .95f*h, .22f*w, .78f*h, .28f*w, 1.06f*h)
+    }
+    fun trace(path: Path, color: Color, width: Float) = drawPath(path, color, style = Stroke(width*w))
+    trace(river, surveyInk.copy(.13f), .068f)
+    trace(river, parchment, .048f)
+    trace(river, surveyInk, .036f)
+    trace(river, Color(0xFF83B3B3), .032f)
+    trace(river, Color(0xFFB5D2C6), .021f)
+    trace(river, parchment.copy(.45f), .003f)
+
+    // Small groves, sorted from ridge to foreground to keep the ink outlines visible.
+    for ((cx, cy) in listOf(.07f to .38f, .26f to .23f, .7f to .57f, .92f to .36f, .5f to .94f)) {
+        val center = point(cx, cy)
+        drawCircle(Brush.radialGradient(listOf(moss.copy(.18f), Color.Transparent), center, w*.14f), w*.14f, center)
+        List(31) {
+            val angle = dice.nextFloat() * 2f * PI.toFloat()
+            val radius = sqrt(dice.nextFloat()) * w * .116f
+            center + Offset(cos(angle), sin(angle)) * radius
+        }.sortedBy { it.y }.forEach { p ->
+            val k = w * (.012f + dice.nextFloat() * .011f)
+            translate(p.x, p.y) {
+                drawLine(surveyInk, Offset.Zero, Offset(0f, k*.46f), k*.2f)
+                val tree = Path().apply {
+                    moveTo(0f, -2*k)
+                    lineTo(-.56f*k, -.76f*k); lineTo(-.31f*k, -.8f*k)
+                    lineTo(-.78f*k, 0f); lineTo(.78f*k, 0f)
+                    lineTo(.31f*k, -.8f*k); lineTo(.56f*k, -.76f*k); close()
+                }
+                drawPath(tree, if (dice.nextBoolean()) Color(0xFF82935B) else Color(0xFFADB56F))
+                drawPath(tree, moss.copy(.85f), style = Stroke(k*.1f))
+                drawLine(parchment.copy(.6f), Offset(0f, -k*1.37f), Offset(-k*.22f, -k*.32f), k*.11f)
+            }
+        }
+    }
+    repeat(10) { i ->
+        val k = w * (.04f + dice.nextFloat()*.045f)
+        translate(w*(.58f + i*.049f), h*(.13f + dice.nextFloat()*.12f)) {
+            val ridge = Path().apply {
+                moveTo(-k, 0f); lineTo(-.36f*k, -.74f*k); lineTo(0f, -1.46f*k)
+                lineTo(.35f*k, -.82f*k); lineTo(k, 0f)
+            }
+            drawPath(ridge, Color(0xFFD6BE95))
+            drawPath(Path().apply {
+                moveTo(0f, -1.46f*k); lineTo(-.14f*k, -.45f*k); lineTo(.19f*k, -.68f*k)
+                lineTo(.33f*k, -.2f*k); lineTo(k, 0f); close()
+            }, Color(0xFF9E876B))
+            drawPath(Path().apply {
+                moveTo(-.36f*k, -.74f*k); lineTo(0f, -1.46f*k); lineTo(.35f*k, -.82f*k)
+                lineTo(.13f*k, -.93f*k); lineTo(0f, -.7f*k); lineTo(-.1f*k, -.97f*k); close()
+            }, Color(0xFFFFF9EB))
+            drawPath(ridge, surveyInk, style = Stroke(.0022f*w))
+        }
+    }
+    repeat(650) { drawCircle(surveyInk.copy(.12f), w*.0018f, point(dice.nextFloat(), dice.nextFloat())) }
+    stops.zipWithNext().forEachIndexed { i, (a, b) ->
+        val start = point(a.first, a.second)
+        val end = point(b.first, b.second)
+        val bend = (end - start).let { Offset(-it.y, it.x) } * .27f
+        val c1 = start + (end - start)*.33f + bend
+        val c2 = end - (end - start)*.33f - bend
+        val path = Path().apply {
+            moveTo(start.x, start.y)
+            cubicTo(c1.x, c1.y, c2.x, c2.y, end.x, end.y)
+        }
+        trace(path, parchment.copy(.88f), .016f)
+        if (i < completed) trace(path, moss, .007f)
+        else drawPath(path, surveyInk, style = Stroke(.005f*w, cap = StrokeCap.Round,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(.012f*w, .011f*w))))
+    }
+    val compass = point(.872f, .815f)
+    drawCircle(surveyInk, w*.05f, compass, style = Stroke(.002f*w))
+    repeat(8) { i ->
+        rotate(45f*i, compass) {
+            val tip = compass - Offset(0f, w * if (i%2 == 0) .077f else .041f)
+            for (side in listOf(-1, 1)) {
+                val wing = Path().apply {
+                    moveTo(compass.x, compass.y); lineTo(tip.x, tip.y)
+                    lineTo(compass.x+side*w*.011f, compass.y-w*.01f); close()
+                }
+                drawPath(wing, if (side < 0) surveyInk else parchment)
+                drawPath(wing, surveyInk, style = Stroke(w*.0016f))
+            }
+        }
+    }
+    drawCircle(moss, w*.009f, compass)
 }

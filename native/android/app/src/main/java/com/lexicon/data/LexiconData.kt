@@ -361,7 +361,7 @@ object LexiconData {
             relatedWords = listOf("numinously", "numen"),
             didYouKnow = "Popularised in 1917 to describe the hush felt in ancient libraries, cathedrals, and groves.",
         ),
-    )
+    ) + ValleyGlossary.entries
 
     // Canonical Home order; one original illustration for both themes.
     val categories: List<Category> = listOf(

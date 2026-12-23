@@ -115,7 +115,7 @@ fun RootScreen(viewModel: LexiconViewModel) {
     }
     // Focused external-app handoffs (Selected Text, Share Inbox, device passage,
     // text handoff) are tasks, not browsing: hide the dock there.
-    val immersiveGuild = state.childPage == ChildPage(ChildKind.EXPLORE, "guild")
+    val immersiveGuild = state.childPage?.let { it.kind == ChildKind.EXPLORE && it.key.substringBefore('/') == "guild" } == true
     val focusedHandoff = state.childPage?.let { child ->
         (child.kind == ChildKind.TRANSLATION_STUDIO && child.index in setOf(5, 6, 9)) ||
             (child.kind == ChildKind.TRANSLATION && child.index == 2)

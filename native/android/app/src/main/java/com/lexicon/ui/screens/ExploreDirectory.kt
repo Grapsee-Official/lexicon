@@ -35,6 +35,9 @@ internal fun Expedition.shortcuts(): List<LexoraShortcut> = listOf(
     LexoraShortcut("Writing", "Draft editor", "Blank manuscript") { native(ChildKind.DRAFT_EDITOR) },
     LexoraShortcut("Reading", "Reading Library", "Books and manuscripts") { native(ChildKind.READING_LIBRARY) },
     LexoraShortcut("Reading", "From the Library", "Read articles") { vm.openLibrary() },
+    LexoraShortcut("Adventures", "Adventurers’ Guild", "Notice board and solo adventures") { open("guild") },
+    LexoraShortcut("Adventures", "Map of the valley", "Walk Alderwick, Heron Hall and Thorn Ferry") { open("guild/map") },
+    LexoraShortcut("Adventures", "Field journal", "Search discoveries and personal notes") { open("guild/journal") },
     LexoraShortcut("Reading", "Reading preferences", "Typography") { native(ChildKind.READING_LIBRARY, 7) }
 )
 

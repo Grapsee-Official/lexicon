@@ -611,6 +611,12 @@ internal class Folio(val vm: LexiconViewModel, val s: LexiconUiState, val u: Dp,
     val w=s.detailWord
     val saved=w.id in s.savedWordIds
     val context=LocalContext.current
+    val facts = listOf(
+        Triple("Language", w.language.substringBefore(" ("), Icons.AutoMirrored.Outlined.MenuBook),
+        Triple("Origin", w.originPeriod, Icons.Outlined.Language),
+        Triple("Frequency", w.frequency, Icons.Outlined.StarOutline),
+        Triple("Level", w.level, Icons.Outlined.Spa),
+    ).filter { it.second.isNotBlank() }
     val reference=w.id=="serendipity" && !night
     val share={
         val intent=Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,w.word+" — "+w.definitions.joinToString("\n"))
@@ -626,7 +632,7 @@ internal class Folio(val vm: LexiconViewModel, val s: LexiconUiState, val u: Dp,
                     if(night) Moonrise(Modifier.fillMaxWidth().height(u*389), wideTitle=true) else WatercolorScene(folioPainter("bridge",false),Modifier.align(Alignment.TopEnd)
                         .padding(top=u*62).size(u*355,u*327))
                     Column(Modifier.padding(start=u*35,top=u*77).width(u*331)) {
-                        Label(if(daily) "Word of the Day" else "Dictionary",19,true,green)
+                        Label(if(daily) "Word of the Day" else if(facts.size == 1) "${facts.single().second} dictionary" else "Dictionary",19,true,green)
                         Gap(17)
                         Label(w.word,if(w.word.length>11) 32 else 42,true,green)
                         Row(verticalAlignment=Alignment.CenterVertically) {
@@ -639,11 +645,12 @@ internal class Folio(val vm: LexiconViewModel, val s: LexiconUiState, val u: Dp,
                         Gap(20)
                     }
                 }
-                Row(Modifier.padding(horizontal=u*30),horizontalArrangement=Arrangement.spacedBy(u*10)) {
-                    listOf("Language","Origin","Frequency","Level").forEachIndexed { i,name ->
+                if (facts.size > 1) Row(Modifier.padding(horizontal=u*30),horizontalArrangement=Arrangement.spacedBy(u*10)) {
+                    facts.forEach { (name, value, icon) ->
                         Column(Modifier.weight(1f).frame().heightIn(min=u*110).padding(u*8),horizontalAlignment=Alignment.CenterHorizontally) {
-                            Symbol(listOf(Icons.AutoMirrored.Outlined.MenuBook,Icons.Outlined.Language,Icons.Outlined.StarOutline,Icons.Outlined.Spa)[i],null)
-                            Label(name,16);Label(listOf(w.language.substringBefore(" ("),w.originPeriod,w.frequency,w.level)[i].ifBlank{"—"},15,color=green)
+                            Symbol(icon,null)
+                            Label(name,16)
+                            Label(value,15,color=green)
                         }
                     }
                 }
@@ -668,9 +675,9 @@ internal class Folio(val vm: LexiconViewModel, val s: LexiconUiState, val u: Dp,
         }
     }
     Column(Modifier.padding(horizontal=u*31),verticalArrangement=Arrangement.spacedBy(u*8)) {
-        Section(inset=14) {
+        if (w.definitions.size > 1) Section(inset=14) {
             SectionTitle("Meanings")
-            val meanings=if(w.definitions.size>1) w.definitions.drop(1) else w.definitions
+            val meanings=w.definitions.drop(1)
             meanings.forEachIndexed { i,value ->
                 Row(Modifier.clickable {vm.openChild(ChildPage(ChildKind.WORD_SECTION,"Meanings"),w)}) {
                     Label((i+1).toString(),16,color=green,mod=Modifier.frame(22,wash).padding(horizontal=u*13,vertical=u*5))

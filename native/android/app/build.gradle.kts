@@ -45,8 +45,8 @@ android {
         debug {
             isMinifyEnabled = false
             applicationIdSuffix = if (homePreview) ".debug.home" else ".debug"
-            versionNameSuffix = if (homePreview) "-preview-14" else "-debug"
-            if (homePreview) manifestPlaceholders["launcherLabel"] = "Lexora Preview 14"
+            versionNameSuffix = if (homePreview) "-preview-21" else "-debug"
+            if (homePreview) manifestPlaceholders["launcherLabel"] = "Lexora Preview 21"
         }
         release {
             isMinifyEnabled = false
