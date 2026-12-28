@@ -1,0 +1,2 @@
+21d00a44e99bcbebb5e6285972aaa32710a071d1cabd5ffaf6168a28c360dba4  before-settings/settings.png
+e23cc696a8ac11e7a98a70d9b4879428dd512b068d2d696b7bbe2da2edba0149  before-settings/sidebar.png

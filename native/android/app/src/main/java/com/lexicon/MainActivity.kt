@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
                     "phrases" -> viewModel.openChild(ChildPage(ChildKind.IDIOM))
                     "builder" -> viewModel.openChild(ChildPage(ChildKind.WORD_ACTIONS, index = 2))
                     "1", "dictionary_home", "dict_home" -> viewModel.navigate(ScreenRoute.DICTIONARY_HOME)
-                    "2", "wotd", "word_of_the_day" -> viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY, word = LexiconData.serendipityEntry)
+                    "2", "wotd", "word_of_the_day" -> viewModel.navigate(ScreenRoute.WORD_OF_THE_DAY)
                     "3", "word_detail", "detail" -> viewModel.navigate(ScreenRoute.WORD_DETAIL, word = LexiconData.serendipityEntry)
                     "4", "collections" -> viewModel.navigate(ScreenRoute.COLLECTIONS)
                     "5", "notes", "my_notes" -> viewModel.navigate(ScreenRoute.MY_NOTES)

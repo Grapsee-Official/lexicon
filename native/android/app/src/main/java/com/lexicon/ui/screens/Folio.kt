@@ -18,9 +18,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.res.painterResource
+import com.lexicon.R
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -32,12 +37,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.lexicon.R
 import com.lexicon.ui.theme.*
 import com.lexicon.data.*
 import com.lexicon.ui.components.VoiceSearchForm
-import com.lexicon.ui.components.featherWatercolor
-import com.lexicon.ui.components.WatercolorScene
 import com.lexicon.ui.theme.BodyFontFamily
 import com.lexicon.ui.theme.LongFontFamily
 
@@ -52,213 +54,287 @@ internal fun artSheet(id: Int): ImageBitmap {
     }
 }
 @Composable
-internal fun folioPainter(subject: String, night: Boolean): BitmapPainter {
-    val category = when {
-        subject == "vocabulary" || subject.contains("dictionaries") -> 0
-        subject == "geography" || subject == "culture_traditions" -> 1
-        subject == "literature" || subject.contains("writing") || subject.contains("quill") -> 2
-        subject == "science" || subject == "nature" -> 3
-        else -> -1
+internal fun folioPainter(subject: String, night: Boolean): Painter {
+    val scene = when(subject) {
+        "avatar", "crest" -> Moon.Leaf
+        "article_1" -> Moon.Library
+        "article_2" -> Moon.Willow
+        "article_3" -> Moon.Robin
+        else -> nightSubject(subject)
     }
-    val rect = when {
-        category >= 0 && night -> intArrayOf(R.drawable.lexora_night_atlas,38+158*category,961,136,110)
-        category >= 0 -> intArrayOf(R.drawable.lexora_daylight_atlas,44+192*category,1166,167,135)
-        night && subject == "avatar" -> intArrayOf(R.drawable.lexora_night_atlas,620,88,56,56)
-        night && subject == "crest" -> intArrayOf(R.drawable.lexora_night_atlas,96,81,76,68)
-        night && subject.startsWith("article") -> intArrayOf(R.drawable.lexora_night_atlas,when(subject.last()){'1'->41;'2'->335;else->568},1219,81,142)
-        night -> return nightSubject(subject).painter()
-        subject == "avatar" -> intArrayOf(R.drawable.lexora_daylight_atlas,755,107,68,68)
-        subject == "crest" -> intArrayOf(R.drawable.lexora_daylight_atlas,115,98,96,85)
-        subject.startsWith("article") -> intArrayOf(R.drawable.lexora_daylight_atlas,when(subject.last()){'1'->55;'2'->409;else->693},1478,98,168)
-        subject.contains("template-vocab") -> intArrayOf(R.drawable.folio_dictionary,355,510,320,166)
-        subject.contains("template-exam") -> intArrayOf(R.drawable.folio_search,297,57,411,230)
-        subject.contains("template-travel") || subject == "art_architecture" -> intArrayOf(R.drawable.folio_daily,388,1240,288,154)
-        subject.contains("hero") || subject.contains("header") -> intArrayOf(R.drawable.folio_search,299,54,405,233)
-        subject.contains("book") || subject.contains("study") || subject.contains("library") || subject == "philosophy" -> intArrayOf(R.drawable.folio_study,433,570,244,169)
-        subject.contains("flower") || subject.contains("nature") -> intArrayOf(R.drawable.folio_study,39,1129,110,74)
-        subject.contains("cottage") || subject.contains("history") -> intArrayOf(R.drawable.folio_search,287,54,415,233)
-        subject.contains("bridge") -> intArrayOf(R.drawable.folio_daily,358,102,346,312)
-        else -> intArrayOf(R.drawable.folio_dictionary,35,1249,641,109)
-    }
-    return BitmapPainter(artSheet(rect[0]), IntOffset(rect[1],rect[2]),IntSize(rect[3],rect[4]))
+    return if (night) scene.painter() else daylightSubject(scene)
 }
 
-internal class Folio(val vm: LexiconViewModel, val s: LexiconUiState, val u: Dp, val sheet: ImageBitmap,val sourceId:Int) {
+internal enum class PageArt {
+    Dictionary, Search, Result, Study, Daily, Collection, Editor, History, Profile, More, Access,
+    Input, Privacy, Help, Appearance, Settings, Flashcards, ListDetail, Progress, Planner, Week,
+    Shelf, Garden, Reader, Packs, Explorer, Italiano, Phrases, Roots
+}
+
+internal class Folio(val vm: LexiconViewModel, val s: LexiconUiState, val u: Dp, val sourceId:PageArt) {
     val night = s.isDark
     val paper = if(night) DarkDeep else Color(0xFFFDEDD6)
     val ink = if(s.highContrast) (if(night) Color.White else Color.Black) else if(night) DarkForeground else Color(0xFF1D343A)
-    val green = if(s.highContrast) (if(night) Color(0xFFFFE5AC) else Color(0xFF182604)) else if(night) DarkAccent else Color(0xFF505C38)
-    val line = if(s.highContrast) (if(night) Color(0xFF9EA99A) else Color(0xFF797159)) else if(night) DarkSecondary.copy(alpha=.66f) else Color(0xFFE7D4B5)
-    val surface = if(night) DarkMidnightPaper else Color(0xFFFCF0DE)
-    val wash = if(night) DarkPrimary else Color(0xFFF1E5CA)
-    val onFill = if(night) DarkDeep else Color.White
-    fun fill(day:Color) = if(night) DarkAccent else day
-    fun size(n:Int) = (u.value*n).sp
-    fun Modifier.frame(radius:Int=25, bg:Color=surface) = clip(RoundedCornerShape(u*radius))
-        .background(bg).border(u,line,RoundedCornerShape(u*radius))
+    val green = if(s.highContrast) (if(night) DarkHighlight else Color(0xFF182604)) else if(night) DarkAccent else Color(0xFF505C38)
+    val line = if(s.highContrast) (if(night) DarkMutedForeground else Color(0xFF797159)) else if(night) s.nightPaper.detail.copy(.24f) else Color(0xFFDDBE90)
+    val surface = if(night) s.nightPaper.base else Color(0xFFFFF4E2)
+    val wash = if(night) s.nightPaper.top else Color(0xFFF1E5CA)
+    val onFill = if(night) DarkForeground else Color.White
+    fun fill(day:Color) = if(night) DarkSelected else day
+    fun size(n:Int) = (u.value*n).coerceAtLeast(if (night) 13f else 12f).sp
+    fun Modifier.frame(radius:Int=25, bg:Color=if (night) surface else surface.copy(alpha=.48f)) : Modifier {
+        val shape = RoundedCornerShape(u * radius)
+        val clipped = clip(shape)
+        return when {
+            night && bg == surface -> clipped.nightPanel(s.nightPaper, shape, s.highContrast)
+            night && bg == DarkSelected -> clipped
+                .background(Brush.verticalGradient(listOf(DarkSelected, DarkSecondary)))
+                .border(1.dp, if (s.highContrast) DarkForeground else DarkAccent, shape)
+            else -> clipped.background(bg).border(u, line, shape)
+        }
+    }
     @Composable fun Label(value:String, n:Int=18, serif:Boolean=false, color:Color=ink, mod:Modifier=Modifier, italic:Boolean=false) {
-        Text(value,mod,color,fontSize=size(n),fontFamily=if(serif) LongFontFamily else BodyFontFamily,
-            fontStyle=if(italic) FontStyle.Italic else FontStyle.Normal,lineHeight=size(n+n/3))
+        val typeSize = size(n)
+        Text(value,mod,color,fontSize=typeSize,fontFamily=if(serif) LongFontFamily else BodyFontFamily,
+            fontStyle=if(italic) FontStyle.Italic else FontStyle.Normal,
+            lineHeight = if (night) typeSize * 1.36f else size(n+n/3))
     }
     @Composable fun Gap(n:Int) = Spacer(Modifier.height(u*n))
-    @Composable fun Picture(y:Int,h:Int, mod:Modifier=Modifier) {
-        Art(sheet,0,y,sheet.width,h,mod.fillMaxWidth().height(u*h))
-    }
     @Composable fun Symbol(icon:ImageVector, label:String?, n:Int=26, mod:Modifier=Modifier) =
-        Icon(icon,label,mod.size(u*n),tint=green)
+        Icon(icon,label,mod.size(maxOf(u*n,18.dp)),tint=green)
     @Composable fun ButtonIcon(icon:ImageVector, label:String, click:()->Unit) {
-        Box(Modifier.size(if(s.largeTargets) maxOf(u*60,48.dp) else u*60).clip(CircleShape).clickable(role=Role.Button,onClick=click),contentAlignment=Alignment.Center) {
+        Box(Modifier.size(if(s.largeTargets) 56.dp else 48.dp).clip(CircleShape).clickable(role=Role.Button,onClick=click),contentAlignment=Alignment.Center) {
             Symbol(icon,label,30)
         }
     }
     @Composable fun Heading(title:String, link:String="", action:()->Unit={}) {
-        Row(Modifier.fillMaxWidth().heightIn(min=u*58),verticalAlignment=Alignment.CenterVertically) {
-            Sprig(Modifier.size(u*32,u*40),night)
-            Label(title,25,true,ink,Modifier.padding(start=u*12).weight(1f))
-            if(link.isNotEmpty()) Row(Modifier.clickable(onClick=action).padding(vertical=u*12),verticalAlignment=Alignment.CenterVertically) {
-                Label(link,16,color=green)
+        Row(Modifier.fillMaxWidth().heightIn(min=if (night) 48.dp else 42.dp),verticalAlignment=Alignment.CenterVertically) {
+            Sprig(Modifier.size(18.dp,24.dp),night)
+            Label(title,if (night) 38 else 34,true,ink,Modifier.padding(start=u*12).weight(1f))
+            if(link.isNotEmpty()) Row(Modifier.widthIn(max=u*285).heightIn(min=48.dp).clickable(role=Role.Button,onClick=action).padding(vertical=u*12),verticalAlignment=Alignment.CenterVertically) {
+                Label(link,16,color=green,mod=Modifier.weight(1f,fill=false))
                 Spacer(Modifier.width(u*10))
                 Symbol(if(link=="Clear All") Icons.Outlined.DeleteOutline else Icons.AutoMirrored.Outlined.ArrowForward,null,21)
             }
         }
     }
     @Composable fun Chip(value:String, active:Boolean=false, icon:ImageVector?=null, click:()->Unit) {
-        Row(Modifier.frame(36,if(active) fill(Color(0xFF626C43)) else surface).clickable(onClick=click)
+        Box(Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).semantics { selected = active }.clickable(role=Role.Button,onClick=click),
+            contentAlignment=Alignment.Center) {
+        Row(Modifier.frame(36,if(active) fill(Color(0xFF626C43)) else surface)
             .padding(horizontal=u*17,vertical=u*11),verticalAlignment=Alignment.CenterVertically) {
             if(icon!=null) Icon(icon,null,Modifier.padding(end=u*9).size(u*22),tint=if(active) onFill else green)
             Label(value,16,color=if(active) onFill else ink)
         }
+        }
     }
     @Composable fun Section(mod: Modifier=Modifier, inset:Int=18, content:@Composable ColumnScope.()->Unit) {
-        Column(mod.fillMaxWidth().frame().padding(horizontal=u*18,vertical=u*inset),verticalArrangement=Arrangement.spacedBy(u*10),content=content)
+        val sheet = if (night && sourceId == PageArt.Daily) Modifier.padding(bottom = 4.dp)
+            else Modifier.frame().padding(horizontal = u * 18, vertical = u * inset)
+        Column(mod.fillMaxWidth().then(sheet), verticalArrangement = Arrangement.spacedBy(u*10), content = content)
     }
     @Composable fun Header(title:String, subtitle:String, query:String, hint:String, change:(String)->Unit,
                            submit:()->Unit, tools:ImageVector, toolLabel:String, tool:()->Unit) {
         val result=s.route==ScreenRoute.SEARCH_RESULTS
         val history=s.route!=ScreenRoute.SEARCH_DISCOVERY
         fun openHistory() = vm.openChild(ChildPage(ChildKind.HISTORY,index=if(s.route==ScreenRoute.STUDY_LISTS) 1 else 0))
-        // Follow each painting down past its field. Keep the fence, flowers and
-        // natural watercolor wash at the sides of the interactive search bar.
-        val fieldTop = when (s.route) {
-            ScreenRoute.SEARCH_DISCOVERY -> 289
-            ScreenRoute.STUDY_LISTS -> 290
-            ScreenRoute.SEARCH_RESULTS -> 294
-            else -> 292
+        Column(Modifier.fillMaxWidth()) {
+            PageHeading(title,subtitle,back=result) {
+                if(history) ButtonIcon(Icons.Outlined.History,"History"){openHistory()}
+            }
+            LookupField(query, hint, change, submit) {
+                if (!result || query.isEmpty()) ButtonIcon(tools, toolLabel, tool)
+            }
         }
-        val statusBand = 52
-        val headerHeight = 316
-        Box(Modifier.fillMaxWidth().height(u*headerHeight)) {
-            if(!night) {
-                Picture(statusBand,fieldTop + 87 - statusBand,Modifier
-                    .wrapContentHeight(Alignment.Top,unbounded = true)
-                    .featherWatercolor(top = 0f, bottom = .14f)
-                    .semantics { contentDescription="$title. $subtitle" })
-                if(history) Box(Modifier.align(Alignment.TopEnd).size(u*92,u*88)
-                    .semantics {contentDescription="History"}.clickable {openHistory()})
-            } else {
-                Moonrise(Modifier.fillMaxWidth().height(u*246), wideTitle=result)
-                Column(Modifier.padding(start=u*36,top=u*35).width(u*280)) {
-                    Label(title,36,true,ink)
-                    Gap(9)
-                    Label(subtitle,18,true)
-                }
-                if(history) Box(Modifier.align(Alignment.TopEnd).padding(u*12)) {
-                    ButtonIcon(Icons.Outlined.History,"History"){openHistory()}
-                }
-            }
-            Row(Modifier.padding(start=u*30,end=u*26).offset(y=u*(fieldTop-statusBand-1))
-                .fillMaxWidth().height(u*68).frame(40,surface).padding(horizontal=u*11),
-                verticalAlignment=Alignment.CenterVertically) {
-                ButtonIcon(Icons.Outlined.Search,"Submit search",submit)
-                BasicTextField(query,change,Modifier.weight(1f).semantics{contentDescription=hint}
-                    .onPreviewKeyEvent { event ->
-                        // Submit hardware Enter on release so the same key cannot
-                        // activate the first button on the newly opened page.
-                        val key = event.nativeKeyEvent
-                        when (key.keyCode) {
-                            android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                                if (key.action == android.view.KeyEvent.ACTION_UP && !key.isCanceled) submit()
-                                true
-                            }
-                            else -> false
+    }
+
+    @Composable fun LookupField(
+        query: String, hint: String, change: (String) -> Unit, submit: () -> Unit,
+        trailing: @Composable () -> Unit
+    ) {
+        val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+        Row(Modifier.padding(horizontal=u*30).fillMaxWidth().heightIn(min=50.dp)
+            .then(if (sourceId == PageArt.Dictionary && night) Modifier else Modifier.shadow(4.dp, CircleShape)).then(if (night) Modifier.nightSearch(CircleShape,s.highContrast)
+                else Modifier.background(surface,CircleShape)).padding(horizontal=3.dp),verticalAlignment=Alignment.CenterVertically) {
+            ButtonIcon(Icons.Outlined.Search,"Submit search") { if (query.isBlank()) focusRequester.requestFocus() else submit() }
+            BasicTextField(query,change,Modifier.weight(1f).heightIn(min = 48.dp).focusRequester(focusRequester).semantics{contentDescription=hint}
+                .onPreviewKeyEvent { event ->
+                    // Submit hardware Enter on release so the same key cannot
+                    // activate the first button on the newly opened page.
+                    val key = event.nativeKeyEvent
+                    when (key.keyCode) {
+                        android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                            if (key.action == android.view.KeyEvent.ACTION_UP && !key.isCanceled) submit()
+                            true
                         }
-                    },singleLine=true,
-                    textStyle=TextStyle(color=ink,fontFamily=BodyFontFamily,fontSize=size(19)),
-                    keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={submit()}),
-                    cursorBrush=SolidColor(green),decorationBox={ field -> Box {
-                        if(query.isEmpty()) Label(hint,18,color=green.copy(alpha=.74f))
-                        field()
-                    }})
-                if(query.isNotEmpty()) ButtonIcon(Icons.Outlined.Close,"Clear"){change("")}
-                if(!result || query.isEmpty()) ButtonIcon(tools,toolLabel,tool)
-            }
+                        else -> false
+                    }
+                },singleLine=true,
+                textStyle=TextStyle(color=ink,fontFamily=BodyFontFamily,fontSize=15.sp),
+                keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={submit()}),
+                cursorBrush=SolidColor(green),decorationBox={ field -> Box(contentAlignment = Alignment.CenterStart) {
+                    if(query.isEmpty()) Text(hint,color=if (night) DarkMutedForeground else green.copy(alpha=.89f),fontSize=15.sp,fontFamily=BodyFontFamily)
+                    field()
+                }})
+            if(query.isNotEmpty()) ButtonIcon(Icons.Outlined.Close,"Clear"){change("")}
+            trailing()
         }
     }
 }
 
 @Composable internal fun Sprig(modifier:Modifier, night:Boolean) {
-    if(night) {
-        val atlas=artSheet(R.drawable.night_home)
-        Canvas(modifier) {
-            drawImage(atlas, srcOffset=IntOffset(252,829),srcSize=IntSize(34,34),
-                dstSize=IntSize(size.width.toInt(),size.height.toInt()),blendMode=BlendMode.Lighten)
-        }
-    }
-    else Art(artSheet(R.drawable.folio_search),30,461,29,39,modifier)
+    Image(painterResource(R.drawable.foliole),null,modifier,
+        colorFilter = if (night) ColorFilter.tint(DarkAccent) else null)
 }
 
-@Composable internal fun FolioPage(vm:LexiconViewModel, source:Int, body:@Composable Folio.()->Unit) {
+/** A single, content-sized toolbar for working pages. Only record metadata
+ * belongs under the title. The rule meets the margins of the content below. */
+@Composable
+internal fun IndexBar(
+    title: String,
+    detail: String,
+    accent: Color,
+    ink: Color,
+    leading: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    val night = MaterialTheme.colorScheme.background == DarkBackground
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp)
+            .padding(start = if (leading == null) 16.dp else 4.dp, end = 6.dp, top = 4.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            leading?.invoke()
+            Column(Modifier.weight(1f).padding(vertical = 6.dp, horizontal = 3.dp)) {
+                val font = when {
+                    title.length > 23 -> 20
+                    title.length > 15 -> 22
+                    night && title.length <= 11 -> 28
+                    else -> 25
+                }
+                Text(title, Modifier.semantics { heading() }, color = ink, fontFamily = if (night) ChapterFontFamily else LongFontFamily,
+                    fontSize = font.sp, lineHeight = (font + if (night) 8 else 4).sp)
+                if (detail.isNotBlank()) Text(detail.replace("\n", " · "), Modifier.padding(top = 3.dp),
+                    color = accent, fontFamily = BodyFontFamily, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+        }
+        if (night) {
+            ChapterRule(Modifier.padding(horizontal = 18.dp).fillMaxWidth())
+        } else Spacer(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(1.dp)
+            .background(Brush.horizontalGradient(listOf(accent.copy(.64f),accent.copy(.23f),accent.copy(.06f)))))
+    }
+}
+
+@Composable internal fun Folio.PageHeading(
+    title: String, subtitle: String, back: Boolean = true, onBack: () -> Unit = vm::navigateBack,
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    if (sourceId != PageArt.Shelf) {
+        val detail = when (sourceId) {
+            PageArt.Daily, PageArt.Collection, PageArt.Garden, PageArt.Italiano -> subtitle
+            else -> ""
+        }
+        IndexBar(title, detail, green, ink,
+            leading = if (back) ({ ButtonIcon(Icons.AutoMirrored.Outlined.ArrowBack,"Back",onBack) }) else null,
+            actions = actions)
+        return
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val titleWidth = maxWidth * .49f - 16.dp
+        val titleSize = when {
+            title.length > 16 -> 19.sp
+            title.length > 10 || titleWidth < 150.dp -> 22.sp
+            else -> 25.sp
+        }
+        val measure = androidx.compose.ui.text.rememberTextMeasurer()
+        val titleFamily = if (night) ChapterFontFamily else LongFontFamily
+        val longest = title.split(" ").maxOf {
+            measure.measure(it, TextStyle(fontFamily=titleFamily,fontSize=titleSize)).size.width
+        }
+        val wideText = LocalDensity.current.fontScale > 1.2f || title.length > 32 ||
+            longest > with(LocalDensity.current) { titleWidth.roundToPx() }
+        val height = (maxWidth * .45f).coerceIn(142.dp, 224.dp)
+        val wide = title.length > 11 || subtitle.length > 27 || wideText
+        Box(Modifier.fillMaxWidth().heightIn(min = height)) {
+            HeaderWash(Modifier.align(Alignment.BottomEnd).fillMaxWidth().height(height), wide)
+            Column(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().heightIn(min=46.dp).padding(horizontal=6.dp),
+                    verticalAlignment=Alignment.CenterVertically) {
+                    if (back) ButtonIcon(Icons.AutoMirrored.Outlined.ArrowBack,"Back",onBack)
+                    Spacer(Modifier.weight(1f))
+                    Row(Modifier.drawBehind {
+                        val r = size.height * .52f
+                        if (size.width > 0f) {
+                            val count = (size.width / size.height).toInt().coerceAtLeast(1)
+                            repeat(count) { i ->
+                                val point = androidx.compose.ui.geometry.Offset(size.width * (i + .5f) / count, center.y)
+                                drawCircle(Brush.radialGradient(0f to paper, .48f to paper.copy(.92f),
+                                    1f to Color.Transparent, center=point, radius=r),r,point)
+                            }
+                        }
+                    },verticalAlignment=Alignment.CenterVertically,content=actions)
+                }
+                Column(Modifier.padding(start=16.dp,end=8.dp)
+                    .then(if (wideText) Modifier.fillMaxWidth() else Modifier.width(titleWidth))
+                    .heightIn(min=if(wideText) 0.dp else height-60.dp)
+                    .padding(bottom=12.dp),verticalArrangement=Arrangement.Center) {
+                    Text(title,color=if (night) ink else green,fontFamily=titleFamily,
+                        fontSize=titleSize,lineHeight=if (night) 31.sp else 26.sp)
+                    if(subtitle.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(subtitle,color=if (night) DarkMutedForeground else ink,fontFamily=LongFontFamily,
+                            fontStyle=if (night) FontStyle.Italic else FontStyle.Normal,fontSize=14.sp,lineHeight=19.sp)
+                    }
+                }
+                if(wideText) Spacer(Modifier.height(height))
+            }
+        }
+    }
+}
+
+@Composable internal fun FolioPage(vm:LexiconViewModel, source:PageArt, body:@Composable Folio.()->Unit) {
     val s by vm.uiState.collectAsStateWithLifecycle()
-    val sheet=artSheet(source)
-    val density=LocalDensity.current.density
-    CompositionLocalProvider(LocalDensity provides Density(density,1f)) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(if(s.isDark) DarkDeep else Color(0xFFFDEDD6))
-            .imePadding()) {
-            val f=Folio(vm,s,maxWidth/709f,sheet,source)
-            val scroll = rememberScrollState()
-            val sky = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-            if (!s.isDark && sky > 0.dp && (source != R.drawable.folio_daily || s.detailWord.id == "serendipity")) {
-                // Keep the treetops under the system inset. Mask the reference
-                // clock and battery so Android supplies the only status icons.
-                Art(sheet, 0, 0, sheet.width, 52, Modifier.fillMaxWidth().height(sky)
-                    .graphicsLayer { alpha = (1f - scroll.value / sky.toPx()).coerceIn(0f, 1f) }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(Brush.horizontalGradient(
-                            .15f to f.paper, .34f to Color.Transparent,
-                            .74f to Color.Transparent, .81f to f.paper
-                        ))
-                    })
-            }
-            Column(Modifier.fillMaxSize().then(
-                    if (s.isDark) Modifier.nightScroll(scroll, sky)
-                    else Modifier.statusBarsPadding().verticalScroll(scroll)
-                )) {
-                f.body()
-                f.Gap(14)
-            }
+    BoxWithConstraints(Modifier.fillMaxSize().folioPaper(s.isDark, s.highContrast)
+        .imePadding()) {
+        val f=Folio(vm,s,maxWidth/709f,source)
+        Column(Modifier.fillMaxSize().then(if(source == PageArt.Daily) Modifier.testTag("word-profile-scroll") else Modifier)
+            .illustratedScroll(rememberScrollState(),WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),f.paper)) {
+            f.body()
+            f.Gap(20)
         }
     }
 }
 
 @Composable internal fun Sheet(title:String, dismiss:()->Unit, body:@Composable ColumnScope.()->Unit) {
     Dialog(onDismissRequest=dismiss) {
-        Surface(shape=RoundedCornerShape(23.dp),color=MaterialTheme.colorScheme.surface) {
-            Column(Modifier.fillMaxWidth().heightIn(max=520.dp).verticalScroll(rememberScrollState()).padding(18.dp),
-                verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text(title,Modifier.weight(1f),fontFamily=LongFontFamily,fontSize=20.sp)
-                    IconButton(onClick=dismiss){Icon(Icons.Outlined.Close,"Close")}
+        val colors = MaterialTheme.colorScheme
+        Surface(shape = RoundedCornerShape(20.dp), color = colors.surface,
+            border = BorderStroke(1.dp, colors.primary.copy(alpha = .34f))) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).imePadding()) {
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, Modifier.weight(1f).semantics { heading() }, fontFamily = DisplayFontFamily,
+                        fontSize = 22.sp, lineHeight = 28.sp, maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    IconButton(onClick = dismiss) { Icon(Icons.Outlined.Close, "Close", tint = colors.primary) }
                 }
-                body()
+                HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = colors.primary.copy(alpha = .32f))
+                Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    body()
+                }
             }
         }
     }
 }
 
 @Composable internal fun Option(text:String, click:()->Unit) {
-    Text(text,Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick=click).padding(12.dp),
-        fontFamily=BodyFontFamily,fontSize=15.sp)
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
+        .clickable(role = Role.Button, onClick = click).padding(horizontal = 6.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(text, Modifier.weight(1f), fontFamily = LongFontFamily, fontSize = 17.sp, lineHeight = 23.sp)
+        Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+    }
 }
 
 @Composable internal fun VoicePanel(vm:LexiconViewModel, dismiss:()->Unit) {
@@ -271,152 +347,113 @@ internal class Folio(val vm: LexiconViewModel, val s: LexiconUiState, val u: Dp,
     }
 }
 
-@Composable fun DictionaryHomeScreen(viewModel:LexiconViewModel) = Lookup(viewModel,false)
-@Composable fun SearchDiscoveryScreen(viewModel:LexiconViewModel) = Lookup(viewModel,true)
+@Composable internal fun Folio.FilterOptions(filter: String, title: String, close: () -> Unit) {
+    Sheet(title, close) {
+        var find by remember(filter) { mutableStateOf("") }
+        val options=vm.searchFilterOptions(filter)
+        if(options.size>10) OutlinedTextField(find,{find=it},label={Text("Find an option")})
+        val matches = options.filter { it.contains(find, true) }
+        if (matches.isEmpty()) Text("No matching options.")
+        matches.forEach { value ->
+            Option(value) { vm.selectSearchFilter(filter, value); close() }
+        }
+    }
+}
 
-@Composable private fun Lookup(vm:LexiconViewModel, discovery:Boolean) =
-    FolioPage(vm,if(discovery) R.drawable.folio_search else R.drawable.folio_dictionary) {
-        val q=if(discovery) s.discoveryDraft else s.browse.dictionaryDraft
-        val focus=LocalFocusManager.current
-        var filter by rememberSaveable { mutableStateOf("") }
-        var voice by remember {mutableStateOf(false)}
-        if(voice) VoicePanel(vm){voice=false}
-        LaunchedEffect(discovery) { if(!discovery) vm.setSearchScopeTab("All") }
-        fun submit(text:String) {
-            focus.clearFocus()
-            if(text.isNotBlank()) vm.submitSearch(text)
-        }
-        Header(if(discovery) "Search" else "Dictionary",if(discovery) "Find any word, explore its meaning, and discover more." else "Look up any word, anytime.",
-            q,"Search for a word...",{if(discovery) vm.setDiscoveryDraft(it) else vm.updateBrowse { b-> b.copy(dictionaryDraft=it) }},
-            {submit(q)},if(discovery) Icons.Outlined.Mic else Icons.Outlined.Tune,if(discovery) "Voice search" else "Search filters") {
-            if(discovery) voice=true else filter="filters"
-        }
-        if(filter.isNotEmpty()) Sheet(if(filter=="filters") "Search filters" else "Choose "+filter,{filter=""}) {
-            if(filter=="filters") {
-                listOf("language","pos","difficulty","sort").forEachIndexed { i,k ->
-                    Option(listOf("Language","Part of Speech","Difficulty","Sort by")[i]+" · "+listOf(s.filterLanguage,s.filterPos,s.filterDifficulty,s.filterSort)[i]) {filter=k}
-                }
-            } else {
-                var find by remember(filter) { mutableStateOf("") }
-                val options=vm.searchFilterOptions(filter)
-                if(options.size>10) OutlinedTextField(find,{find=it},label={Text("Find an option")})
-                options.filter { it.contains(find,true) }.take(100).forEach { v ->
-                    Option(v) {vm.selectSearchFilter(filter,v);filter=""}
-                }
+@Composable fun SearchDiscoveryScreen(viewModel: LexiconViewModel) = FolioPage(viewModel, PageArt.Search) {
+    val q = s.discoveryDraft
+    val focus = LocalFocusManager.current
+    var filter by rememberSaveable { mutableStateOf("") }
+    var voice by remember { mutableStateOf(false) }
+    if (voice) VoicePanel(vm) { voice = false }
+    fun submit(text: String) {
+        focus.clearFocus()
+        if (text.isNotBlank()) vm.submitSearch(text)
+    }
+    Header("Search", "Find any word, explore its meaning, and discover more.",
+        q, "Search for a word...", vm::setDiscoveryDraft, { submit(q) },
+        Icons.Outlined.Mic, "Voice search") { voice = true }
+    val labels = mapOf("language" to "Language", "pos" to "Part of Speech",
+        "difficulty" to "Difficulty", "sort" to "Sort By")
+    if (filter.isNotEmpty()) FilterOptions(filter, labels.getValue(filter)) { filter = "" }
+    Column(Modifier.padding(horizontal = u * 31)) {
+        Gap(9)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(u*11)) {
+            listOf("All","Words","Meanings","Examples","Idioms").forEachIndexed { i,t ->
+                Chip(t,s.searchScopeTab==t,listOf(null,Icons.AutoMirrored.Outlined.MenuBook,Icons.AutoMirrored.Outlined.List,Icons.Outlined.FormatQuote,Icons.Outlined.StarOutline)[i]) {vm.setSearchScopeTab(t)}
             }
         }
-        Column(Modifier.padding(horizontal=u*31)) {
-            if(discovery) {
-                Gap(9)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(u*11)) {
-                    listOf("All","Words","Meanings","Examples","Idioms").forEachIndexed { i,t ->
-                        Chip(t,s.searchScopeTab==t,listOf(null,Icons.AutoMirrored.Outlined.MenuBook,Icons.AutoMirrored.Outlined.List,Icons.Outlined.FormatQuote,Icons.Outlined.StarOutline)[i]) {vm.setSearchScopeTab(t)}
-                    }
-                }
-                Gap(20)
-            } else if(q.isBlank()) {
-                Heading("Popular Searches",if(s.popularSearches.isEmpty()) "Restore" else "Clear All") {
-                    if(s.popularSearches.isEmpty()) vm.restorePopularSearches() else vm.clearPopularSearches()
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(u*10)) {
-                    s.popularSearches.forEach { term -> Chip(term){submit(term)} }
-                }
-                Gap(21)
-                if(!night) Art(sheet,32,504,647,176,Modifier.fillMaxWidth().height(u*176))
-                else NightQuote("Words are doors to new worlds.")
-                Gap(13)
-            }
-            if(q.isNotBlank()) {
-                Heading("Search results")
-                Matches(q){submit(it)}
-            } else {
-                val hasHistory=s.recentSearches.isNotEmpty()
-                val terms=if(hasHistory) s.recentSearches else listOf("serendipity","tranquility","eloquence","nostalgia","wanderlust")
-                Heading(if(!hasHistory) "Suggested Words" else if(discovery) "Recent Searches" else "Recently Searched",
-                    if(discovery && hasHistory) "Clear All" else if(!discovery) "View all" else "") {
-                    if(discovery) vm.clearRecentSearches() else if(hasHistory) vm.openChild(ChildPage(ChildKind.HISTORY)) else vm.openSearch()
-                }
-                RowList(terms.take(if(discovery) 5 else 3),discovery){submit(it)}
-            }
-            Gap(22)
-            if(discovery) {
-                Heading("Search Filters")
-                val keys=listOf("language","pos","difficulty","sort")
-                val values=listOf(s.filterLanguage,s.filterPos,s.filterDifficulty,s.filterSort)
+        Gap(20)
+        if (q.isNotBlank()) {
+            Heading("Search results")
+            Matches(q)
+        } else {
+            val hasHistory = s.recentSearches.isNotEmpty()
+            val terms = if (hasHistory) s.recentSearches else LexiconData.dictionary
+                .asSequence().map { it.word }.filterNot { it.lowercase() in s.popularSearches }
+                .distinct().take(5).toList()
+            Heading(if (hasHistory) "Recent Searches" else "Browse words",
+                if (hasHistory) "Clear All" else "") { vm.clearRecentSearches() }
+            RowList(terms.take(5), true, hasHistory, ::submit)
+        }
+        Gap(22)
+        Heading("Search Filters")
+        val keys = if (s.searchScopeTab == "Idioms") listOf("language", "sort") else labels.keys.toList()
+        val values=if (s.searchScopeTab == "Idioms") listOf(s.filterLanguage, s.filterSort) else listOf(s.filterLanguage,s.filterPos,s.filterDifficulty,s.filterSort)
+        Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            val icons = listOf(Icons.Outlined.Language,Icons.AutoMirrored.Outlined.MenuBook,
+                Icons.Outlined.BarChart,Icons.Outlined.StarOutline)
+            keys.indices.chunked(2).forEach { pair ->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(u*12)) {
-                    keys.forEachIndexed { i,k ->
-                        Column(Modifier.weight(1f).frame(22).clickable{filter=k}.padding(vertical=u*13),
-                            horizontalAlignment=Alignment.CenterHorizontally) {
-                            Symbol(listOf(Icons.Outlined.Language,Icons.AutoMirrored.Outlined.MenuBook,Icons.Outlined.BarChart,Icons.Outlined.StarOutline)[i],null)
+                    pair.forEach { i ->
+                        Column(Modifier.weight(1f).frame(22).clickable { filter=keys[i] }
+                            .padding(vertical=u*13),horizontalAlignment=Alignment.CenterHorizontally) {
+                            Symbol(icons[labels.keys.indexOf(keys[i])],null)
                             Gap(5)
-                            Label(listOf("Language","Part of Speech","Difficulty","Sort By")[i],15)
+                            Label(labels.getValue(keys[i]),15)
                             Label(values[i]+" ⌄",14,color=green)
                         }
                     }
                 }
-                Gap(27)
-                if(!night) Art(sheet,31,1131,649,196,Modifier.fillMaxWidth().height(u*196))
-                else NightQuote("A word is a doorway to a bigger world.")
-            } else {
-                Section {
-                    Label("Quick Access",21,true,green)
-                    Label("Jump to useful tools and features.",15)
-                    Row(horizontalArrangement=Arrangement.spacedBy(u*10)) {
-                        listOf("Word of\nthe Day","Favourite\nWords","Bookmarks","History").forEachIndexed { i,t ->
-                            Column(Modifier.weight(1f).frame(19).clickable {
-                                when(i) {
-                                    0 -> vm.navigate(ScreenRoute.WORD_OF_THE_DAY)
-                                    1,2 -> vm.openChild(ChildPage(ChildKind.COLLECTION,if(i==1) "Favorites" else "Bookmarks"))
-                                    else -> vm.openChild(ChildPage(ChildKind.HISTORY))
-                                }
-                            }.height(u*92),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                                Symbol(listOf(Icons.AutoMirrored.Outlined.MenuBook,Icons.Outlined.StarOutline,Icons.Outlined.BookmarkBorder,Icons.Outlined.History)[i],null)
-                                Gap(6); Label(t,15)
-                            }
-                        }
-                    }
-                }
-                Gap(14)
-                if(!night) Art(sheet,33,1247,645,114,Modifier.fillMaxWidth().height(u*114).featherWatercolor(top=.035f,bottom=.14f)) else Nocturne(Moon.Fields,Modifier.fillMaxWidth().height(u*114))
             }
         }
-    }
-
-@Composable private fun Folio.NightQuote(text:String) {
-    Box(Modifier.fillMaxWidth().frame().heightIn(min=u*172),contentAlignment=Alignment.CenterStart) {
-        NightInset(nightBanner,Modifier.matchParentSize())
-        Label(text,22,true,ink,Modifier.fillMaxWidth(.5f).padding(u*26),true)
+        Gap(27)
     }
 }
 
-@Composable private fun Folio.RowList(terms:List<String>,joined:Boolean,open:(String)->Unit) {
-    Column(if(joined) Modifier.frame() else Modifier,verticalArrangement=Arrangement.spacedBy(if(joined) 0.dp else u*7)) {
+@Composable private fun Folio.RowList(terms:List<String>,joined:Boolean,history:Boolean=true,open:(String)->Unit) {
+    val grouped = joined || night
+    Column(if(grouped) Modifier.frame() else Modifier,verticalArrangement=Arrangement.spacedBy(if(grouped) 0.dp else u*7)) {
         terms.forEachIndexed { i,t ->
             val entry=LexiconData.dictionary.firstOrNull {it.word.equals(t,true)}
-            Row(Modifier.fillMaxWidth().then(if(joined) Modifier else Modifier.frame()).clickable {open(t)}
-                .heightIn(min=u*79).padding(horizontal=u*30,vertical=u*8),verticalAlignment=Alignment.CenterVertically) {
-                Symbol(Icons.Outlined.History,null,31)
+            Row(Modifier.fillMaxWidth().then(if(grouped) Modifier else Modifier.frame()).clickable {open(t)}
+                .heightIn(min=if (night) 57.dp else u*79).padding(horizontal=u*30,vertical=u*8),verticalAlignment=Alignment.CenterVertically) {
+                Symbol(if(history) Icons.Outlined.History else Icons.AutoMirrored.Outlined.MenuBook,null,31)
                 Column(Modifier.weight(1f).padding(horizontal=u*38)) {
-                    Label(t,21,true)
-                    if(entry!=null) Label(entry.partOfSpeechLabel.lowercase()+"  ·  "+entry.phonetic,16,color=green,italic=true)
+                    Label(t,if (night) 34 else 30,true)
+                    if(entry!=null) Label(entry.partOfSpeechLabel.lowercase()+"  ·  "+entry.phonetic,16,color=if (night) s.nightPaper.detail else green,italic=true)
                 }
                 Symbol(Icons.Outlined.ChevronRight,null)
             }
-            if(joined && i<terms.lastIndex) HorizontalDivider(Modifier.padding(horizontal=u*20),u,line)
+            if(grouped && i<terms.lastIndex) HorizontalDivider(Modifier.padding(start=if(night) 52.dp else u*20,end=u*20),u,line)
         }
     }
 }
 
-@Composable private fun Folio.Matches(q:String,open:(String)->Unit) {
+@Composable private fun Folio.Matches(q:String) {
     if(s.searchScopeTab=="Idioms") {
-        val idioms=LexiconData.idiomsAndPhrases.filter { it.phrase.contains(q,true)||it.meaning.contains(q,true) }
+        val idioms = LexiconData.expressionsMatching(q, s.filterLanguage, s.filterSort == "Alphabetical")
         if(idioms.isEmpty()) Label("No matching idioms.",18)
-        idioms.forEach { phrase -> Option(phrase.phrase){vm.openChild(ChildPage(ChildKind.IDIOM,phrase.id))} }
+        idioms.forEach { phrase ->
+            HorizontalDivider(color = line)
+            PreferenceRow(s, Icons.Outlined.FormatQuote, phrase.phrase,
+                phrase.language + " · " + phrase.meaning) { vm.openChild(ChildPage(ChildKind.IDIOM, phrase.id)) }
+        }
     } else {
         val hits=remember(q,s.searchScopeTab,s.filterLanguage,s.filterPos,s.filterDifficulty,s.filterSort,s.catalogInfo) {vm.searchWords(q,8)}
         if(hits.isEmpty()) Label("No matches. Try another word or change your filters.",18)
         hits.forEach { word ->
-            Row(Modifier.fillMaxWidth().clickable {open(word.word)}.padding(vertical=u*14),verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable {vm.addRecentSearch(word.word); vm.openWord(word)}.padding(vertical=u*14),verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Label(word.word,23,true)
                     Label(word.definitions.firstOrNull().orEmpty(),16)
@@ -428,105 +465,101 @@ internal class Folio(val vm: LexiconViewModel, val s: LexiconUiState, val u: Dp,
     }
 }
 
-@Composable fun StudyListsScreen(viewModel:LexiconViewModel) = FolioPage(viewModel,R.drawable.folio_study) {
-    val query=s.browse.studyQuery
-    val filter=s.browse.studyFilter
-    val lists=s.studyLists.filter { it.title.contains(query,true) && when(filter) {
-        "In progress" -> it.completedWords in 1 until it.totalWords
-        "Completed" -> it.totalWords>0 && it.completedWords>=it.totalWords
-        else -> true
-    }}
-    var panel by rememberSaveable {mutableStateOf("")}
-    val total=s.studyLists.sumOf{it.totalWords}
-    val completed=s.studyLists.sumOf{it.completedWords}
-    val progress=if(total==0) 0 else completed*100/total
-    val focus=LocalFocusManager.current
-    LaunchedEffect(vm) { while(true){vm.refreshStudyDay();kotlinx.coroutines.delay(60000)} }
-    Header("Study List","Learn, practice and grow one word at a time.",query,"Search your study lists...",
-        {vm.updateBrowse { b->b.copy(studyQuery=it) }},{focus.clearFocus()},Icons.Outlined.Tune,"Filter lists"){panel="Filter"}
-    if(panel=="Filter") Sheet("Study lists",{panel=""}) {
-        listOf("All lists","In progress","Completed").forEach { name ->
-            Option(name){vm.updateBrowse {it.copy(studyFilter=name)};panel=""}
-        }
-        Option("Create study list"){panel="";vm.openChild(ChildPage(ChildKind.NEW_STUDY_LIST))}
-    } else if(panel=="Today") Sheet("Today’s Study",{panel=""}) {
-        Text("${s.todayStudiedWords} of ${s.todayGoalWords} words · ${s.dayStreak} day streak")
-        Option("Flashcards & Review"){panel="";vm.openChild(ChildPage(ChildKind.PRACTICE))}
-        listOf("Learning goals","Learning progress","Personal study plan").forEachIndexed { i,label ->
-            Option(label){panel="";vm.openChild(ChildPage(ChildKind.STUDY_LIST,index=i+1))}
-        }
-    } else s.studyLists.firstOrNull {it.id==panel}?.let { list ->
-        Sheet(list.title,{panel=""}) {
-            Option("Study list details"){panel="";vm.openChild(ChildPage(ChildKind.STUDY_LIST,list.id))}
-            Option("Edit list"){panel="";vm.openChild(ChildPage(ChildKind.EDIT_STUDY_LIST,list.id))}
-            Option("Review words"){panel="";vm.openChild(ChildPage(ChildKind.PRACTICE,list.id,1))}
+@Composable
+fun StudyListsScreen(viewModel: LexiconViewModel) = FolioPage(viewModel, PageArt.Study) {
+    val query = s.browse.studyQuery
+    val filter = s.browse.studyFilter
+    var panel by rememberSaveable { mutableStateOf("") }
+    val lists = s.studyLists.filter { list ->
+        list.title.contains(query.trim(), true) && when (filter) {
+            "In progress" -> list.completedWords in 1 until list.totalWords
+            "Completed" -> list.totalWords > 0 && list.completedWords >= list.totalWords
+            else -> true
         }
     }
-    Column(Modifier.padding(horizontal=u*31)) {
-        Gap(9)
-        Row(horizontalArrangement=Arrangement.spacedBy(u*10)) {
-            val counts=listOf(s.studyLists.count {it.completedWords<it.totalWords}.toString(),total.toString(),"$progress%",s.dayStreak.toString())
-            listOf("Active Lists","Total Words","Overall Progress","Day Streak").forEachIndexed { i,name ->
-                Column(Modifier.weight(1f).height(u*120).frame().clickable{panel="Today"},
-                    verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
-                    Symbol(listOf(Icons.AutoMirrored.Outlined.MenuBook,Icons.Outlined.CheckCircleOutline,Icons.Outlined.BarChart,Icons.Outlined.StarOutline)[i],null,32)
-                    Gap(6);Label(counts[i],21);Gap(4);Label(name,14,color=green)
-                }
-            }
+    fun create() = vm.openChild(ChildPage(ChildKind.NEW_STUDY_LIST))
+    LaunchedEffect(vm) {
+        while (true) {
+            vm.refreshStudyDay()
+            kotlinx.coroutines.delay(60000)
         }
-        Gap(14)
-        Box(Modifier.fillMaxWidth().height(u*226).frame().clickable{panel="Today"}) {
-            if(!night) Art(sheet,427,568,252,173,Modifier.align(Alignment.BottomEnd).size(u*252,u*173).featherWatercolor(top=.14f,bottom=.05f,left=.14f))
-            else Nocturne(Moon.Books,Modifier.align(Alignment.BottomEnd).size(u*245,u*165))
-            Column(Modifier.padding(horizontal=u*16,vertical=u*7)) {
-                Heading("Today’s Study","View details"){panel="Today"}
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.width(u*155).height(u*140),contentAlignment=Alignment.Center) {
-                        CircularProgressIndicator(progress={s.todayStudiedWords.toFloat().div(s.todayGoalWords.coerceAtLeast(1)).coerceIn(0f,1f)},
-                            modifier=Modifier.size(u*128),color=green,trackColor=line,strokeWidth=u*10,strokeCap=StrokeCap.Round)
-                        Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                            Label("${s.todayStudiedWords}/${s.todayGoalWords}",26); Label("words",15)
-                        }
+    }
+    PageHeading("Study Lists", "", back = s.routeHistory.isNotEmpty()) {
+        ButtonIcon(Icons.Outlined.History, "Study history") { vm.openChild(ChildPage(ChildKind.HISTORY, index = 1)) }
+        ButtonIcon(Icons.Outlined.Add, "Create study list", ::create)
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PreferenceSearch("Search your study lists...", query) { value ->
+            vm.updateBrowse { it.copy(studyQuery = value) }
+        }
+        LibraryFilters(s, listOf("All lists", "In progress", "Completed"), filter) { value ->
+            vm.updateBrowse { it.copy(studyFilter = value) }
+        }
+        if (query.isBlank() && filter == "All lists") {
+            LibrarySummary(
+                "Today’s study",
+                "${s.todayStudiedWords} of ${s.todayGoalWords} words studied",
+                s.todayStudiedWords.toFloat() / s.todayGoalWords.coerceAtLeast(1), "Open practice",
+            ) { panel = "Today" }
+        }
+        SettingsSection("Your study lists", s.libraryInk)
+        Column {
+            val expanded = s.browse.studyShowAll || query.isNotBlank() || filter != "All lists"
+            lists.take(if (expanded) lists.size else 5).forEach { list ->
+                val starter = LexiconData.defaultStudyLists.any { it.id == list.id && it.title == list.title }
+                HorizontalDivider(color = s.libraryLine)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 66.dp).clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button) { vm.openChild(ChildPage(ChildKind.STUDY_LIST, list.id)) }
+                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(list.title, fontFamily = LongFontFamily, color = s.libraryInk, fontSize = 22.sp, lineHeight = 28.sp)
+                        Text(
+                            settingsCount(R.plurals.library_words, list.totalWords) +
+                                (if (starter) " · Starter list" else ""),
+                            fontSize = 14.sp, lineHeight = 20.sp, color = s.libraryAccent,
+                        )
+                        if (list.completedWords > 0) Text(
+                            "${list.completedWords} of ${list.totalWords} studied in order",
+                            fontSize = 13.sp, lineHeight = 18.sp, color = s.libraryAccent,
+                        )
                     }
-                    Spacer(Modifier.padding(horizontal=u*19).width(u).height(u*120).background(line))
-                    Column(Modifier.width(u*193),horizontalAlignment=Alignment.CenterHorizontally) {
-                        Label(if(s.todayStudiedWords>=s.todayGoalWords) "Goal reached!" else "Keep going!",22,true)
-                        Gap(14);Label("“Small steps lead to big progress.”",17,true,green)
+                    if (list.totalWords > 0) ButtonIcon(Icons.Outlined.PlayCircle, "Study " + list.title) {
+                        vm.openChild(ChildPage(ChildKind.PRACTICE, list.id, if (list.completedWords >= list.totalWords) 1 else 0))
+                    }
+                    Box {
+                        ButtonIcon(Icons.Outlined.MoreVert, "Options for " + list.title) { panel = list.id }
+                        FolioMenu(panel == list.id, { panel = "" }, buildList {
+                            add("Study list details" to { vm.openChild(ChildPage(ChildKind.STUDY_LIST, list.id)) })
+                            add("Edit list" to { vm.openChild(ChildPage(ChildKind.EDIT_STUDY_LIST, list.id)) })
+                            if (list.totalWords > 0) add("Review words" to { vm.openChild(ChildPage(ChildKind.PRACTICE, list.id, 1)) })
+                        })
                     }
                 }
             }
-        }
-        Gap(10)
-        Heading("Your Study Lists",if(s.browse.studyShowAll) "Show less" else "View all"){vm.updateBrowse {it.copy(studyShowAll=!it.studyShowAll)}}
-        Gap(6)
-        lists.take(if(s.browse.studyShowAll) Int.MAX_VALUE else 4).forEach { list ->
-            val index=s.studyLists.indexOf(list)%4
-            Row(Modifier.fillMaxWidth().heightIn(min=u*86).frame().clickable {vm.openChild(ChildPage(ChildKind.STUDY_LIST,list.id))}
-                .padding(u*5),verticalAlignment=Alignment.CenterVertically) {
-                val thumb=Modifier.size(u*110,u*76).clip(RoundedCornerShape(u*15))
-                if(!night) Art(sheet,39,listOf(830,930,1030,1129)[index],109,76,thumb)
-                else Nocturne(listOf(Moon.Lavender,Moon.Cottage,Moon.Books,Moon.Leaf)[index],thumb)
-                Column(Modifier.weight(1f).padding(horizontal=u*17)) {
-                    Label(list.title,20,true)
-                    Gap(5);Label("${list.totalWords} words · ${list.percentComplete}% complete",14,color=green)
-                }
-                Box(Modifier.width(u*161).height(u*8).clip(CircleShape).background(line)) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth((list.percentComplete/100f).coerceIn(0f,1f)).background(green))
-                }
-                Spacer(Modifier.width(u*16))
-                ButtonIcon(Icons.Outlined.PlayCircle,"Study "+list.title){vm.openChild(ChildPage(ChildKind.PRACTICE,list.id,if(list.completedWords>=list.totalWords) 1 else 0))}
-                ButtonIcon(Icons.Outlined.MoreVert,"Options for "+list.title){panel=list.id}
+            if (!expanded && lists.size > 5) TextButton(onClick = {
+                vm.updateBrowse { it.copy(studyShowAll = true) }
+            }) { Text("Show all study lists") }
+            if (lists.isEmpty()) {
+                Text("No study lists match.", color = s.libraryInk, fontSize = 16.sp)
+                if (query.isNotBlank() || filter != "All lists") TextButton(onClick = {
+                    vm.updateBrowse { it.copy(studyQuery = "", studyFilter = "All lists") }
+                }) { Text("Clear filters") }
+                else LibraryButton(s, "Create study list", ::create)
             }
-            Gap(9)
         }
-        if(lists.isEmpty()) Label("No study lists match.",18)
-        if(!night) Art(sheet,31,1223,651,152,Modifier.fillMaxWidth().height(u*152))
-        else NightQuote("Knowledge is a journey, not a destination.")
-        if(s.browse.studyShowAll || lists.isEmpty()) Option("Create study list"){vm.openChild(ChildPage(ChildKind.NEW_STUDY_LIST))}
+    }
+    if (panel == "Today") Sheet("Today’s study", { panel = "" }) {
+        Option("Flashcards & Review") { panel = ""; vm.openChild(ChildPage(ChildKind.PRACTICE)) }
+        listOf("Learning goals", "Learning progress", "Personal study plan").forEachIndexed { index, label ->
+            Option(label) { panel = ""; vm.openChild(ChildPage(ChildKind.STUDY_LIST, index = index + 1)) }
+        }
     }
 }
 
-@Composable fun SearchResultsScreen(viewModel:LexiconViewModel)=FolioPage(viewModel,R.drawable.folio_result) {
+@Composable fun SearchResultsScreen(viewModel:LexiconViewModel)=FolioPage(viewModel,PageArt.Result) {
     var q by rememberSaveable(s.searchQuery){mutableStateOf(s.searchQuery)}
     val hits=remember(q,s.searchScopeTab,s.filterLanguage,s.filterPos,s.filterDifficulty,s.filterSort,s.catalogInfo){vm.searchWords(q,8)}
     val focus=LocalFocusManager.current
@@ -540,7 +573,7 @@ internal class Folio(val vm: LexiconViewModel, val s: LexiconUiState, val u: Dp,
             Heading("Search history","View all"){vm.openChild(ChildPage(ChildKind.HISTORY))}
             RowList(s.recentSearches,true){vm.submitSearch(it)}
         } else if(s.searchScopeTab=="Idioms" || hits.isEmpty()) {
-            Matches(q){vm.submitSearch(it)}
+            Matches(q)
             Option("Change search filters"){vm.setDiscoveryDraft(q);vm.openSearch()}
         } else {
             val w=hits.first()
@@ -553,34 +586,47 @@ internal class Folio(val vm: LexiconViewModel, val s: LexiconUiState, val u: Dp,
             }
             Column(Modifier.fillMaxWidth().frame(30).padding(horizontal=u*27,vertical=u*17)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Label(w.word.lowercase(),39,true,ink,Modifier.weight(1f).clickable {vm.openWord(w)})
+                    val openWord = Modifier.weight(1f).clickable { vm.openWord(w) }
+                    if (night) Text(w.word, openWord, color = ink, fontFamily = LongFontFamily,
+                        fontSize = 28.sp, lineHeight = 34.sp)
+                    else Label(w.word.lowercase(),39,true,ink,openWord)
                     Label(w.partOfSpeechLabel.lowercase(),18,color=green,mod=Modifier.frame(26,wash).padding(horizontal=u*17,vertical=u*7),italic=true)
                 }
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Label(w.phonetic,20)
+                    Label(w.phonetic,20, color = if (night) s.nightPaper.detail else ink, mod = Modifier.weight(1f, fill = false))
                     ButtonIcon(Icons.AutoMirrored.Outlined.VolumeUp,"Pronounce"){vm.pronounce(w.word,w.language)}
                 }
                 HorizontalDivider(thickness=u,color=line)
                 Gap(13)
-                Label(w.definitions.firstOrNull().orEmpty(),25,true,ink,Modifier.clickable {vm.openWord(w)})
+                val meaning = w.definitions.firstOrNull().orEmpty()
+                val openDetails = Modifier.clickable { vm.openWord(w) }
+                if (night) Text(meaning, openDetails, color = ink, fontFamily = LongFontFamily,
+                    fontSize = 18.sp, lineHeight = 25.sp)
+                else Label(meaning,25,true,ink,openDetails)
                 Gap(17)
                 w.examples.firstOrNull()?.let { example ->
                     Row(Modifier.fillMaxWidth().frame(21,wash).padding(u*18)) {
                         Symbol(Icons.Outlined.FormatQuote,null,30)
-                        Label("“$example”",21,true,ink,Modifier.padding(start=u*20),true)
+                        if (night) Text("“$example”", Modifier.padding(start = 8.dp), color = s.nightPaper.detail,
+                            fontFamily = LongFontFamily, fontStyle = FontStyle.Italic, fontSize = 16.sp, lineHeight = 22.sp)
+                        else Label("“$example”",21,true,ink,Modifier.padding(start=u*20),true)
                     }
                 }
                 Gap(12)
                 listOf("Synonyms","Antonyms","Etymology","Related Words").forEach { title ->
                     val values=w.sectionItems(title)
-                    if(values.isNotEmpty()) Row(Modifier.fillMaxWidth().heightIn(min=u*82).clickable{expanded=title}.padding(vertical=u*10),
+                    if(values.isNotEmpty()) Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable{expanded=title}.padding(vertical=u*10),
                         verticalAlignment=Alignment.CenterVertically) {
                         Sprig(Modifier.size(u*30,u*39),night)
                         Column(Modifier.weight(1f).padding(horizontal=u*16)) {
-                            Label(title,22,true)
+                            if (night) Text(title, Modifier.padding(bottom = 3.dp), color = green,
+                                fontFamily = BodyFontFamily, fontSize = 14.sp, lineHeight = 19.sp)
+                            else Label(title,22,true)
                             if(title=="Related Words") Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(u*8)) {
                                 values.forEach { term -> Chip(term){vm.submitSearch(term,true)} }
-                            } else Label(values.take(3).joinToString(", "),18,true)
+                            } else if (night) Text(values.take(3).joinToString(", "), color = ink,
+                                fontFamily = LongFontFamily, fontSize = 16.sp, lineHeight = 22.sp)
+                            else Label(values.take(3).joinToString(", "),18,true)
                         }
                         Symbol(Icons.Outlined.ChevronRight,null)
                     }
@@ -593,8 +639,6 @@ internal class Folio(val vm: LexiconViewModel, val s: LexiconUiState, val u: Dp,
                 }
             }
             Gap(12)
-            if(!night) Art(sheet,30,1197,650,160,Modifier.fillMaxWidth().height(u*160))
-            else NightQuote("Discover the beauty in every word.")
             if(hits.size>1) {
                 Heading("Other matches")
                 hits.drop(1).forEach { match -> Option(match.word+" · "+match.language){vm.openWord(match)} }
@@ -604,10 +648,7 @@ internal class Folio(val vm: LexiconViewModel, val s: LexiconUiState, val u: Dp,
     }
 }
 
-@Composable fun WordOfTheDayScreen(viewModel:LexiconViewModel) = WordPage(viewModel,true)
-@Composable fun WordDetailProfileScreen(viewModel:LexiconViewModel) = WordPage(viewModel,false)
-
-@Composable private fun WordPage(vm:LexiconViewModel,daily:Boolean)=FolioPage(vm,R.drawable.folio_daily) {
+@Composable fun WordDetailProfileScreen(viewModel: LexiconViewModel) = FolioPage(viewModel, PageArt.Daily) {
     val w=s.detailWord
     val saved=w.id in s.savedWordIds
     val context=LocalContext.current
@@ -617,73 +658,60 @@ internal class Folio(val vm: LexiconViewModel, val s: LexiconUiState, val u: Dp,
         Triple("Frequency", w.frequency, Icons.Outlined.StarOutline),
         Triple("Level", w.level, Icons.Outlined.Spa),
     ).filter { it.second.isNotBlank() }
-    val reference=w.id=="serendipity" && !night
     val share={
         val intent=Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,w.word+" — "+w.definitions.joinToString("\n"))
         context.startActivity(Intent.createChooser(intent,"Share word"))
     }
-    Box(Modifier.fillMaxWidth()) {
-        if(reference) {
-            Picture(52,494,Modifier.semantics {contentDescription="Word of the Day. ${w.word}, ${w.phonetic}. ${w.partOfSpeechLabel}. ${w.definitions.first()}. ${w.language}, ${w.originPeriod}, ${w.frequency}, ${w.level}"})
-            Box(Modifier.offset(u*283,u*124).size(u*78,u*85).semantics{contentDescription="Pronounce"}.clickable{vm.pronounce(w.word,w.language)})
-        } else {
-            Column {
-                Box(Modifier.fillMaxWidth()) {
-                    if(night) Moonrise(Modifier.fillMaxWidth().height(u*389), wideTitle=true) else WatercolorScene(folioPainter("bridge",false),Modifier.align(Alignment.TopEnd)
-                        .padding(top=u*62).size(u*355,u*327))
-                    Column(Modifier.padding(start=u*35,top=u*77).width(u*331)) {
-                        Label(if(daily) "Word of the Day" else if(facts.size == 1) "${facts.single().second} dictionary" else "Dictionary",19,true,green)
-                        Gap(17)
-                        Label(w.word,if(w.word.length>11) 32 else 42,true,green)
-                        Row(verticalAlignment=Alignment.CenterVertically) {
-                            Label(w.phonetic,20,true,green,Modifier.weight(1f),true)
-                            ButtonIcon(Icons.AutoMirrored.Outlined.VolumeUp,"Pronounce"){vm.pronounce(w.word,w.language)}
-                        }
-                        Label(w.partOfSpeechLabel,18,color=green,mod=Modifier.frame(25,wash).padding(horizontal=u*15,vertical=u*6))
-                        Gap(15)
-                        Label(w.definitions.firstOrNull().orEmpty(),22,true)
-                        Gap(20)
-                    }
-                }
-                if (facts.size > 1) Row(Modifier.padding(horizontal=u*30),horizontalArrangement=Arrangement.spacedBy(u*10)) {
-                    facts.forEach { (name, value, icon) ->
-                        Column(Modifier.weight(1f).frame().heightIn(min=u*110).padding(u*8),horizontalAlignment=Alignment.CenterHorizontally) {
-                            Symbol(icon,null)
-                            Label(name,16)
-                            Label(value,15,color=green)
-                        }
-                    }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal=u*20,vertical=u*2)) {
-            if(reference) {
-                Box(Modifier.size(u*65).semantics{contentDescription="Back"}.clickable {vm.navigateBack()})
-                Spacer(Modifier.weight(1f))
-                Box(Modifier.size(u*57,u*62).semantics{contentDescription=if(saved) "Remove bookmark" else "Bookmark"}.clickable {vm.toggleSave(w.id)},contentAlignment=Alignment.Center) {
-                    if(saved) Box(Modifier.offset(x=u*6).size(u*39).background(Color(0xFFFAF2E4),CircleShape),contentAlignment=Alignment.Center) {
-                        Symbol(Icons.Filled.Bookmark,null,37)
-                    }
-                }
-                Box(Modifier.size(u*54,u*62).semantics{contentDescription="Share"}.clickable(onClick=share))
-            } else {
-                ButtonIcon(Icons.AutoMirrored.Outlined.ArrowBack,"Back"){vm.navigateBack()}
-                Spacer(Modifier.weight(1f))
-                ButtonIcon(if(saved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,"Bookmark"){vm.toggleSave(w.id)}
-                ButtonIcon(Icons.Outlined.Share,"Share",share)
-            }
-        }
+    PageHeading(w.word, w.language) {
+        ButtonIcon(if(saved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+            if(saved) "Remove bookmark" else "Bookmark"){vm.toggleSave(w.id)}
+        ButtonIcon(Icons.Outlined.Share,"Share",share)
     }
-    Column(Modifier.padding(horizontal=u*31),verticalArrangement=Arrangement.spacedBy(u*8)) {
-        if (w.definitions.size > 1) Section(inset=14) {
-            SectionTitle("Meanings")
-            val meanings=w.definitions.drop(1)
-            meanings.forEachIndexed { i,value ->
-                Row(Modifier.clickable {vm.openChild(ChildPage(ChildKind.WORD_SECTION,"Meanings"),w)}) {
-                    Label((i+1).toString(),16,color=green,mod=Modifier.frame(22,wash).padding(horizontal=u*13,vertical=u*5))
-                    Column(Modifier.padding(start=u*18)) {
-                        Label(value,19,true)
-                        w.examples.getOrNull(i)?.let { Label("“$it”",16,color=green) }
+    Column(Modifier.padding(horizontal=u*31),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            if (night) Text(w.partOfSpeechLabel, fontFamily = LongFontFamily, fontStyle = FontStyle.Italic,
+                fontSize = 17.sp, color = green)
+            else Label(w.partOfSpeechLabel,21,true,green,Modifier.frame(25,wash).padding(8.dp))
+            Label(w.phonetic,21,true,green,Modifier.weight(1f).padding(start=10.dp),true)
+            ButtonIcon(Icons.AutoMirrored.Outlined.VolumeUp,"Pronounce"){vm.pronounce(w.word,w.language)}
+        }
+        Section {
+            Heading("Meanings","Details"){vm.openChild(ChildPage(ChildKind.WORD_SECTION,"Meanings"),w)}
+            SelectionContainer {
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    w.definitions.forEachIndexed { i,value ->
+                        if (night) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (w.definitions.size > 1) Text((i + 1).toString().padStart(2,'0'),
+                                Modifier.padding(top = 2.dp), color = green, fontSize = 15.sp, fontFamily = LongFontFamily, fontStyle = FontStyle.Italic)
+                            Text(value, Modifier.weight(1f), color = ink, fontSize = 17.sp,
+                                lineHeight = 24.sp, fontFamily = LongFontFamily)
+                        } else Label(if(w.definitions.size==1) value else "${i+1}.  $value",27,true)
+                    }
+                }
+            }
+        }
+        if (night && facts.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().ledgerEdges(s.highContrast).padding(vertical = 8.dp)) {
+                facts.chunked(if (LocalDensity.current.fontScale > 1.15f) 1 else 2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        pair.forEach { (name, value, icon) ->
+                            Row(Modifier.weight(1f).padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(icon, null, Modifier.size(19.dp), tint = green)
+                                Column(Modifier.padding(start = 10.dp)) {
+                                    Text(name, color = DarkMutedForeground, fontSize = 12.sp, lineHeight = 17.sp)
+                                    Text(value, color = ink, fontFamily = LongFontFamily, fontSize = 16.sp, lineHeight = 22.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else facts.chunked(2).forEach { pair ->
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                pair.forEach { (name,value,icon) ->
+                    Row(Modifier.weight(1f).frame().padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Symbol(icon,null)
+                        Column(Modifier.padding(start=8.dp)) { Label(name,18,color=green); Label(value,21,true) }
                     }
                 }
             }
@@ -691,33 +719,32 @@ internal class Folio(val vm: LexiconViewModel, val s: LexiconUiState, val u: Dp,
         listOf("Synonyms","Antonyms").forEach { title ->
             val terms=w.sectionItems(title)
             if(terms.isNotEmpty()) Section(inset=9) {
-                SectionTitle(title)
+                Row(Modifier.fillMaxWidth().testTag("word-section:$title").clickable {
+                    vm.openChild(ChildPage(ChildKind.WORD_SECTION,title),w)
+                }.heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
+                    SectionTitle(title)
+                    Spacer(Modifier.weight(1f))
+                    Symbol(Icons.Outlined.ChevronRight,null)
+                }
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(u*12)) {
                     terms.forEach { term -> Chip(term){vm.submitSearch(term,true)} }
                 }
             }
         }
-        Row(horizontalArrangement=Arrangement.spacedBy(u*13)) {
-            if(reference) {
-                Art(sheet,31,999,345,216,Modifier.weight(1.19f).height(u*216).semantics{contentDescription="Etymology. "+w.etymology}
-                    .clickable {vm.openChild(ChildPage(ChildKind.WORD_SECTION,"Etymology"),w)})
-                Art(sheet,389,999,289,223,Modifier.weight(1f).height(u*223).semantics{contentDescription="Usage Examples. "+w.examples.joinToString()}
-                    .clickable {vm.openChild(ChildPage(ChildKind.WORD_SECTION,"Usage Examples"),w)})
-            } else {
-                if(w.etymology.isNotBlank()) Section(Modifier.weight(1f)){SectionTitle("Etymology"); Label(w.etymology,17,true)}
-                if(w.examples.isNotEmpty()) Section(Modifier.weight(1f)){SectionTitle("Usage Examples");w.examples.take(2).forEach { Label(it,17,true,italic=true) }}
+        for ((name,values) in listOf("Etymology" to listOf(w.etymology).filter {it.isNotBlank()}, "Usage Examples" to w.examples)) {
+            if(values.isNotEmpty()) Section {
+                Heading(name,"Details"){vm.openChild(ChildPage(ChildKind.WORD_SECTION,name),w)}
+                SelectionContainer { Label(values.joinToString("\n\n"),23,true,italic=name=="Usage Examples") }
             }
         }
-        if(reference) Art(sheet,31,1238,648,159,Modifier.fillMaxWidth().height(u*159).semantics{contentDescription=w.didYouKnow})
-        else if(w.didYouKnow.isNotBlank()) Section {
+        if(w.didYouKnow.isNotBlank()) Section {
             SectionTitle("Did You Know?")
             Label(w.didYouKnow,17)
-            if(night && w.id=="serendipity") Nocturne(Moon.Coast,Modifier.fillMaxWidth().aspectRatio(6f))
         }
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(u*12)) {
             Chip("Add to study"){vm.openChild(ChildPage(ChildKind.ADD_TO_STUDY),w)}
             Chip("Translations"){vm.openWordExpanded(w)}
-            Chip("Word tools"){vm.openChild(ChildPage(ChildKind.WORD_ACTIONS),w)}
+            TextButton({vm.openChild(ChildPage(ChildKind.WORD_ACTIONS),w)},Modifier.testTag("word-keep")) { Label("Word tools",19,color=green) }
             Chip("Sources"){vm.openChild(ChildPage(ChildKind.SOURCES),w)}
         }
     }
@@ -726,6 +753,6 @@ internal class Folio(val vm: LexiconViewModel, val s: LexiconUiState, val u: Dp,
 @Composable private fun Folio.SectionTitle(title:String) {
     Row(verticalAlignment=Alignment.CenterVertically) {
         Sprig(Modifier.size(u*25,u*30),night)
-        Label(title,20,true,ink,Modifier.padding(start=u*12))
+        Label(title,if (night) 32 else 20,true,ink,Modifier.padding(start=u*12))
     }
 }

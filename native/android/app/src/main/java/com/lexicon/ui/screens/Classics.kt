@@ -1,5 +1,8 @@
 package com.lexicon.ui.screens
 
+import com.lexicon.ui.theme.DarkDeep
+import com.lexicon.ui.theme.DarkHighlight
+import com.lexicon.ui.theme.DarkPrimary
 import android.content.SharedPreferences
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -25,9 +28,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.*
-import com.lexicon.R
 import com.lexicon.data.*
-import com.lexicon.ui.components.featherWatercolor
 import com.lexicon.ui.theme.LongFontFamily
 import java.util.Locale
 import kotlinx.coroutines.*
@@ -39,10 +40,6 @@ internal data class Classic(
     val title: String,
     val author: String,
     val synopsis: String,
-    val x: Int,
-    val y: Int,
-    val width: Int,
-    val height: Int,
 )
 
 internal val classics =
@@ -52,40 +49,24 @@ internal val classics =
             "The Secret Garden",
             "Frances Hodgson Burnett",
             "At a lonely Yorkshire manor, Mary Lennox finds a hidden garden and begins to bring it back to life.",
-            59,
-            702,
-            210,
-            226,
         ),
         Classic(
             "1342",
             "Pride and Prejudice",
             "Jane Austen",
             "Elizabeth Bennet meets Mr Darcy and begins to question her first impressions of him and of herself.",
-            49,
-            1144,
-            235,
-            270,
         ),
         Classic(
             "45",
             "Anne of Green Gables",
             "L. M. Montgomery",
             "An imaginative orphan arrives at Green Gables and transforms life for the two siblings who take her in.",
-            300,
-            1144,
-            230,
-            270,
         ),
         Classic(
             "289",
             "The Wind in the Willows",
             "Kenneth Grahame",
             "Mole discovers a life of friendship and adventure with Rat, Badger and the irrepressible Mr Toad.",
-            546,
-            1144,
-            235,
-            270,
         ),
     )
 
@@ -104,7 +85,7 @@ private fun chapterLabel(index: Int, titles: List<String>): String {
 }
 
 private fun Classic.position(store: SharedPreferences) =
-    store.getInt("$id:page", if (id == "113") 9 else 0)
+    store.getInt("$id:page", 0)
 
 private fun Classic.progress(store: SharedPreferences, index: Int, count: Int) =
     (index + store.getFloat("$id:fraction", 0f)) / count
@@ -114,19 +95,24 @@ private fun Folio.book(id: String = "", index: Int = 2) =
 
 @Composable
 private fun Folio.Cover(b: Classic, mod: Modifier) {
-    if(night) {
-        val picture=when(b.id){"113"->Moon.Secret;"1342"->Moon.Pride;"45"->Moon.Anne;else->Moon.Willows}
-        Nocturne(picture,mod.semantics{contentDescription=b.title},b.width.toFloat()/b.height)
-        return
+    val (dayBinding,scene) = when(b.id) {
+        "113" -> Color(0xff354c36) to Moon.Garden
+        "1342" -> Color(0xff3d5661) to Moon.Manor
+        "45" -> Color(0xff804932) to Moon.Meadow
+        else -> Color(0xff535731) to Moon.Willow
     }
-    Paint(
-        b.x,
-        b.y,
-        b.width,
-        b.height,
-        mod.featherWatercolor(.025f, .035f, .03f, .025f).semantics { contentDescription = b.title },
-        artSheet(R.drawable.folio_shelf),
-    )
+    val binding = if (night) DarkPrimary else dayBinding
+    val gilt = if (night) DarkHighlight else Color(0xfff8dfaa)
+    val shape = RoundedCornerShape(7.dp,3.dp,3.dp,7.dp)
+    Column(mod.background(Brush.horizontalGradient(0f to binding,.07f to (if (night) DarkDeep else Color(0xff23190f)),
+        .12f to binding,1f to binding),shape).padding(start=7.dp,top=4.dp,bottom=4.dp,end=4.dp)
+        .border(1.dp,gilt.copy(alpha=.75f),RoundedCornerShape(2.dp)).padding(4.dp),
+        horizontalAlignment=Alignment.CenterHorizontally) {
+        Text(b.title, color=gilt, fontFamily=LongFontFamily, fontSize=13.sp, lineHeight=15.sp,
+            textAlign=TextAlign.Center, modifier=Modifier.padding(vertical=5.dp))
+        Illustration(scene,Modifier.fillMaxWidth().aspectRatio(1.45f))
+        Sprig(Modifier.size(18.dp),true)
+    }
 }
 
 @Composable
@@ -142,11 +128,10 @@ internal fun Folio.Bookshelf() {
     val chapters = recent.chapters()
     val index = recent.position(store)
     val progress = recent.progress(store, index, chapters.size)
-    val showRecent = query.isBlank() && tab == "All"
+    val showRecent = store.getLong(recent.id + ":opened",0L) > 0L && query.isBlank() && tab == "All"
     Front(
         "Reading Library",
         "Return to the stories you love.",
-        455,
         "Search your library…",
         query,
         { query = it },
@@ -159,26 +144,12 @@ internal fun Folio.Bookshelf() {
             Line("Continue reading", 43, Modifier.padding(start = u * 16))
             Ruler()
             Box(Modifier.fillMaxWidth().frame(38).clickable { book(recent.id) }) {
-                if (night) Nocturne(
-                    Moon.Garden,
-                    Modifier.align(Alignment.CenterEnd).width(u * 235),
-                    235f / 256f,
-                    left = .64f,
-                ) else Paint(
-                    601,
-                    679,
-                    191,
-                    264,
-                    Modifier.align(Alignment.CenterEnd)
-                        .width(u * 190)
-                        .featherWatercolor(.05f, .05f, .24f),
-                )
                 Row(
                     Modifier.fillMaxWidth().padding(start = u * 21, top = u * 12, bottom = u * 12),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Cover(recent, Modifier.width(u * 207))
-                    Column(Modifier.padding(start = u * 16).width(u * 344)) {
+                    Column(Modifier.weight(1f).padding(horizontal = u * 24)) {
                         Line(recent.title, 28)
                         Line(recent.author, 21)
                         Gap(5)
@@ -247,12 +218,7 @@ internal fun Folio.Bookshelf() {
                         Modifier.weight(1f).clickable { book(b.id) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        if (night) {
-                            Box(Modifier.fillMaxWidth(.95f).aspectRatio(b.width.toFloat() / b.height)) {
-                                Cover(b, Modifier.fillMaxSize().padding(bottom = u * 24))
-                                Line(b.title, 19, Modifier.align(Alignment.BottomCenter), green)
-                            }
-                        } else Cover(b, Modifier.fillMaxWidth(.95f))
+                        Cover(b, Modifier.fillMaxWidth(.95f))
                         Line(b.author, 21)
                     }
                 }
@@ -263,6 +229,9 @@ internal fun Folio.Bookshelf() {
         val docs =
             documents.filter { store.getString("$it:title", "").orEmpty().contains(query, true) }
         if (tab == "All" || tab == "Documents") {
+            if (results.isEmpty() && docs.isEmpty() && !showRecent) {
+                Label(if (query.isBlank()) "No documents imported yet." else "Nothing matches your search.", 23, true)
+            }
             docs.forEach { id ->
                 Label(
                     store.getString("$id:title", "Document").orEmpty(),
@@ -281,7 +250,7 @@ internal fun Folio.Bookshelf() {
                 true,
             )
         Gap(5)
-        Banner(30, 1490, 768, 230, "Highlights & notes") { panel = "Highlights & notes" }
+        Banner("Highlights & notes") { panel = "Highlights & notes" }
     }
     if (panel == "Highlights & notes") ReadingNotes(null) { panel = "" }
     else if (panel.isNotEmpty())
@@ -346,7 +315,6 @@ internal fun Folio.BookDetail(id: String) {
     Front(
         b.title,
         b.author,
-        435,
         if (progress > 0) "Continue reading" else "Start reading",
         "",
         {},
@@ -356,7 +324,6 @@ internal fun Folio.BookDetail(id: String) {
             store.edit().putBoolean("$id:saved", saved).apply()
         },
         saved,
-        id != "113",
         reading = true,
     )
     Column(Modifier.padding(horizontal = u * 36)) {
@@ -416,7 +383,7 @@ internal fun Folio.BookDetail(id: String) {
             HorizontalDivider(color = line)
         }
         Gap(30)
-        Banner(39, 1280, 861, 236, "Highlights & notes") { notes = true }
+        Banner("Highlights & notes") { notes = true }
     }
     if (notes) ReadingNotes(id) { notes = false }
 }
@@ -586,7 +553,7 @@ internal fun Folio.Reader(id: String) {
         val progress = (index + fraction) / titles.size
         Column(
             Modifier.fillMaxSize()
-                .background(Brush.horizontalGradient(listOf(paper, surface, paper)))
+                .then(if (night) Modifier else Modifier.background(Brush.horizontalGradient(listOf(paper, surface, paper))))
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = u * 26),
@@ -598,7 +565,7 @@ internal fun Folio.Reader(id: String) {
                     b.title.uppercase(Locale.ENGLISH),
                     Modifier.weight(1f).clickable { panel = "Chapters" },
                     fontSize = size(19),
-                    letterSpacing = size(3),
+                    letterSpacing = (u.value * 3).sp,
                     fontFamily = LongFontFamily,
                     color = green,
                     textAlign = TextAlign.Center,
@@ -639,7 +606,7 @@ internal fun Folio.Reader(id: String) {
                         color = if (night) ink else Color(0xFF211F18),
                         fontFamily = if (store.getString("readerFont","Literary serif")=="System serif") androidx.compose.ui.text.font.FontFamily.Serif else LongFontFamily,
                         fontSize = size(font),
-                        lineHeight = size(if(store.getBoolean("openLineSpacing",false)) font*17/10 else font*7/5),
+                        lineHeight = size(if(store.getBoolean("openLineSpacing",false)) font*17/10 else if (night) font*3/2 else font*7/5),
                     )
                 SelectionContainer {
                     Column(

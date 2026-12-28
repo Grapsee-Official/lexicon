@@ -173,13 +173,13 @@ internal fun Expedition.TrailProgress() {
             else if (last.missed.isNotEmpty()) Action("Review missed cards") { practise(last.missed.map { catalog.entries.getValue(it) }) }
         }
         Section("Reading", "tools4", "Library")
-        val completed = catalog.reading.filter { canOpen(it.id) && it.id in read }
-        val available = catalog.reading.count { canOpen(it.id) }
+        val completed = catalog.reading.filter { it.id in read }
+        val available = catalog.reading.size
         Meter("${completed.size} of $available pieces read", "${catalog.walks.indices.count { finishedWalk(it) }} of ${catalog.walks.size} journeys complete",
             completed.size.toFloat() / available)
         Section("Market lessons", "tools0", "Languages")
         LessonLinks("lesson", catalog.locales.indices.toList())
-        val train = trainLanguages.filter { it == 1 || "editions2" in editions }
+        val train = trainLanguages
         if (train.any { prefs.contains("best:travel:$it") || prefs.contains("round:travel:$it") }) {
             Section("Train lessons", "editions2", "Pocketbook")
             LessonLinks("travel", train)
@@ -234,7 +234,7 @@ internal fun Expedition.Review(scroll: ScrollState) {
         } else {
             val word = catalog.entries.getValue(round.deck[cursor])
             Section("Card ${cursor + 1} of ${round.deck.size}")
-            Column(Modifier.fillMaxWidth().panel { revealed = true }.padding(16.dp),
+            Column(Modifier.fillMaxWidth().panel(if (revealed) null else ({ revealed = true })).padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Painting(word.art, Modifier.size(70.dp), true)
                 Title(word.title, 30)

@@ -1,5 +1,9 @@
 package com.lexicon.ui.components
 
+import com.lexicon.ui.theme.DarkAccent
+import com.lexicon.ui.theme.DarkForeground
+import com.lexicon.ui.theme.DarkWotdLeft
+import com.lexicon.ui.theme.DarkWotdRight
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,10 +33,10 @@ fun WordOfTheDayCard(word: WordEntry, viewModel: LexiconViewModel, modifier: Mod
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val night = state.isDark
     val sheet = artSheet(if (night) R.drawable.night_home else R.drawable.lexora_daylight_atlas)
-    val gold = Color(0xFFEAC789)
+    val gold = if (night) DarkAccent else Color(0xFFEAC789)
     val label = if (night) gold else Color(0xFFFFDF9F)
-    val ink = if (night) Color(0xFFEFE3D2) else Color(0xFF252C24)
-    val paper = if (night) Color(0xFF0E171F) else Color(0xFFFCF6EC)
+    val ink = if (night) DarkForeground else Color(0xFF252C24)
+    val paper = if (night) DarkWotdRight else Color(0xFFFCF6EC)
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val u = maxWidth / 776f
         fun type(n:Int) = (n * u.value).sp
@@ -45,18 +49,18 @@ fun WordOfTheDayCard(word: WordEntry, viewModel: LexiconViewModel, modifier: Mod
             else Art(sheet, 578, 808, 239, 251, scene)
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.width(u * 300).fillMaxHeight()
-                    .background(if (night) Color(0xFF0C161D) else Color(0xFF677350))
+                    .background(if (night) DarkWotdLeft else Color(0xFF677350))
                     .padding(start = u * 30, end = u * 10),
                     verticalArrangement = Arrangement.spacedBy(u * 14, Alignment.CenterVertically)) {
                     Text("WORD OF THE DAY", color = label, fontSize = type(18), fontFamily = BodyFontFamily)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(word.word, Modifier.weight(1f, fill = false), fontFamily = LongFontFamily,
-                            fontSize = type(if (word.word.length > 10) 35 else 40), color = Color.White)
+                            fontSize = type(if (word.word.length > 10) 35 else 40), color = if (night) DarkForeground else Color.White)
                         Icon(Icons.AutoMirrored.Outlined.VolumeUp, "Pronounce " + word.word,
                             Modifier.size(u * 45).clickable { viewModel.pronounce(word.word,word.language) }
                                 .padding(u * 10), tint = label)
                     }
-                    Text(word.phonetic, color = Color.White, fontSize = type(18))
+                    Text(word.phonetic, color = if (night) DarkForeground else Color.White, fontSize = type(18))
                     Text(word.partOfSpeechLabel.lowercase(), color = label, fontSize = type(19))
                 }
                 Column(Modifier.padding(start = u * 39).width(u * 218)) {

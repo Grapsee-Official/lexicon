@@ -1,5 +1,7 @@
 package com.lexicon.ui.screens
 
+import com.lexicon.ui.theme.DarkAccent
+import com.lexicon.ui.theme.DarkSelected
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -40,15 +42,16 @@ private val vellum = Color(0xFFFFF5DD)
 
 @Composable
 internal fun Expedition.GuildButton(label:String, primary:Boolean=false, enabled:Boolean=true, tap:()->Unit) {
-    val bg = if (primary) pine else card
+    val bg = if (!primary) card else if (night) DarkSelected else pine
+    val foreground = if (!primary || night) ink else vellum
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(bg)
-        .border(1.dp,if (primary) pine else line,RoundedCornerShape(13.dp))
+        .border(1.dp,if (primary && night) DarkAccent else if (primary) bg else line,RoundedCornerShape(13.dp))
         .clickable(enabled=enabled,role=Role.Button,onClick=tap)
         .heightIn(min=if(state.largeTargets) 56.dp else 48.dp).padding(horizontal=16.dp,vertical=8.dp),
         verticalAlignment=Alignment.CenterVertically) {
         Text(label,Modifier.weight(1f),fontFamily=LongFontFamily,fontSize=16.sp,lineHeight=21.sp,
-            color=if(primary) vellum.copy(alpha=if(enabled) 1f else .6f) else ink)
-        Icon(Icons.Outlined.ChevronRight,null,Modifier.size(19.dp),tint=if(primary) vellum else green)
+            color=foreground.copy(alpha=if(enabled) 1f else .6f))
+        Icon(Icons.Outlined.ChevronRight,null,Modifier.size(19.dp),tint=if(primary) foreground else green)
     }
 }
 
@@ -58,7 +61,7 @@ private fun Expedition.Pick(label: String, values: List<String>, selected: Int, 
     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         values.forEachIndexed { i, value ->
             FilterChip(selected=i==selected,onClick={choose(i)},label={ Text(value) },
-                colors=FilterChipDefaults.filterChipColors(selectedContainerColor=pine,selectedLabelColor=vellum,labelColor=ink))
+                colors=FilterChipDefaults.filterChipColors(selectedContainerColor=if(night) DarkSelected else pine,selectedLabelColor=if(night) ink else vellum,labelColor=ink))
         }
     }
 }
@@ -190,7 +193,7 @@ internal fun Expedition.GuildScreen() {
             }
         }
     }
-    BoxWithConstraints(Modifier.fillMaxSize().background(paper)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(if (night) Color.Transparent else paper)) {
         val split = cinematic && maxWidth > maxHeight
         val compactKit = room == Room.OUTFIT && maxHeight < 680.dp
         val maxPanel = when {
@@ -207,7 +210,7 @@ internal fun Expedition.GuildScreen() {
                 if (split || room == Room.ROAD) 0f else panelTop, scene, r) { cloak, i ->
                 ledger.save(if (cloak) r.copy(cloth = i) else r.copy(gear = i))
             }
-            val shade = if (night) Color(0xDB172319) else Color(0xE6FFF6DE)
+            val shade = if (night) paper.copy(.86f) else Color(0xE6FFF6DE)
             Box(Modifier.fillMaxWidth().height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 18.dp)
                 .background(Brush.verticalGradient(0f to shade, .48f to shade.copy(alpha = .65f), 1f to shade.copy(alpha = 0f))))
         }
@@ -235,7 +238,7 @@ internal fun Expedition.GuildScreen() {
             if(cinematic && (!split || room == Room.ROAD)) Spacer(Modifier.weight(1f))
             if(room==Room.ROAD) {
                 Caption("Alderwick  ·  The south road",
-                    Modifier.align(Alignment.CenterHorizontally).padding(bottom=24.dp).background(pine,CircleShape).padding(18.dp,10.dp),14,vellum)
+                    Modifier.align(Alignment.CenterHorizontally).padding(bottom=24.dp).background(if (night) card else pine,CircleShape).padding(18.dp,10.dp),14,if (night) green else vellum)
             } else savedRooms.SaveableStateProvider(when (room) {
                 Room.TASK -> "task-$solo-${r.day}-${r.decisions.length}"
                 Room.ENTRY -> "entry-$entryId"
@@ -352,8 +355,8 @@ internal fun Expedition.GuildScreen() {
                                     Caption(r.affiliation, size=14, color=green)
                                 }
                                 Box(Modifier.size(58.dp).graphicsLayer {scaleX=stamp.value;scaleY=stamp.value;rotationZ=-9f}
-                                    .background(Color(0xFF943E2B),CircleShape).padding(4.dp).border(1.dp,Color(0xFFEAC481),CircleShape),
-                                    contentAlignment=Alignment.Center){Title(road.letters[r.rank].toString(),25,color=vellum)}
+                                    .background(if (night) DarkSelected else Color(0xFF943E2B),CircleShape).padding(4.dp).border(1.dp,if (night) DarkAccent else Color(0xFFEAC481),CircleShape),
+                                    contentAlignment=Alignment.Center){Title(road.letters[r.rank].toString(),25,color=if (night) ink else vellum)}
                             }
                             if(room==Room.SEAL) {
                                 Caption("“There. Let the wax cool, ${r.name}. The first letter is yours.”",size=15)

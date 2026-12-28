@@ -3,6 +3,9 @@ package com.lexicon
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -61,21 +64,17 @@ class NestedNavigationTest {
         compose.onNodeWithTag("word-keep").performClick()
         compose.onNodeWithTag("child:WORD_ACTIONS").performScrollToNode(hasTestTag("child-action:Write a word note"))
         compose.onNodeWithTag("child-action:Write a word note").performClick()
-        compose.onNodeWithTag("child:NEW_NOTE").performScrollToNode(hasTestTag("child-editor-title"))
-        compose.onNodeWithTag("child-editor-title").performTextReplacement("Countryside regression note")
-        compose.onNodeWithTag("child:NEW_NOTE").performScrollToNode(hasTestTag("child-editor-body"))
-        compose.onNodeWithTag("child-editor-body").performTextReplacement("A real saved passage.")
-        compose.onNodeWithTag("child:NEW_NOTE").performScrollToNode(hasTestTag("child-editor-save"))
-        compose.onNodeWithTag("child-editor-save").performClick()
-        compose.onNodeWithTag("child:NOTE").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Note title").performScrollTo()
+            .performTextReplacement("Countryside regression note")
+        compose.onNodeWithContentDescription("Note body").performScrollTo()
+            .performTextReplacement("A real saved passage.")
+        compose.onNodeWithText("Done").performScrollTo().performClick()
         compose.runOnIdle {
             val note = vm.uiState.value.notes.first()
             assertEquals("Countryside regression note", note.title)
             assertEquals("A real saved passage.", note.body)
-            assertEquals(note.id, vm.uiState.value.childPage?.key)
+            assertEquals(ChildKind.WORD_ACTIONS, vm.uiState.value.childPage?.kind)
         }
-        compose.onNodeWithTag("child:NOTE").performScrollToNode(hasTestTag("reading-back"))
-        compose.onNodeWithTag("reading-back").performClick()
         compose.onNodeWithTag("child:WORD_ACTIONS").assertIsDisplayed()
     }
 

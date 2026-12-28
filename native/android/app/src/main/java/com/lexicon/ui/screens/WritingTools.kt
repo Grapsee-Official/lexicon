@@ -26,6 +26,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Intent
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -160,33 +169,52 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
         if (text.isNotBlank()) vm.openChild(ChildPage(ChildKind.WRITING_STUDIO,key = text,index = index,sourceCode = language))
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.notes)
-        Text("AN OPEN MANUSCRIPT",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
-        ChildParagraph(if (dirty) "Unsaved changes · Save your manuscript before leaving the desk." else "Saved manuscript",ink)
-        StudioLanguagePicker("Writing language",languages.firstOrNull { it.code == language }?.name ?: "Unspecified",languages,"",ink,accent) { language = it }
-        LocalLanguageSuggestions(field.text,languages,ink){language=it}
-        Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(title,{ title = draftPrefix(it,160) },label = { Text("Manuscript title") },singleLine = true,
-                modifier = Modifier.fillMaxWidth(),textStyle = TextStyle(fontFamily = DisplayFontFamily,fontSize = 23.sp,color = ink,lineHeight = 34.sp,lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)))
-            OutlinedTextField(field,::change,label = { Text("Your own words") },minLines = 9,maxLines = 22,
-                modifier = Modifier.fillMaxWidth(),textStyle = TextStyle(fontFamily = LongFontFamily,fontSize = 18.sp,lineHeight = 34.sp,color = ink,lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)))
-            Text("$wordCount whitespace-delimited words · " + field.text.length + " / 16,000 text units",color = accent,fontSize = 12.sp)
-            Row {
-                TextButton(enabled = undo.isNotEmpty(),onClick = {
-                    redo = (redo + field).takeLast(24); field = undo.last(); undo = undo.dropLast(1); status = ""
-                }) { Text("Undo") }
-                TextButton(enabled = redo.isNotEmpty(),onClick = {
-                    undo = (undo + field).takeLast(24); field = redo.last(); redo = redo.dropLast(1); status = ""
-                }) { Text("Redo") }
-                TextButton(onClick = {
-                    val pasted = clipboard.getText()?.text.orEmpty()
-                    val next = field.text.replaceRange(start,end,pasted)
-                    change(TextFieldValue(next,TextRange(start + pasted.length)))
-                }) { Text("Paste") }
+        Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                StudioLanguagePicker("Writing language",languages.firstOrNull { it.code == language }?.name ?: "Unspecified",languages,"",ink,accent) { language = it }
+            }
+            Button(enabled = field.text.isNotBlank() || title.isNotBlank(),onClick = { save() },modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Save",fontSize = 16.sp)
             }
         }
-        Text("Bring a written leaf",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
+        LocalLanguageSuggestions(field.text,languages,ink){language=it}
+        Column(Modifier.fillMaxWidth().background(workPaper(ink),workShape).border(1.dp,rule,workShape).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BasicTextField(title,{ title = draftPrefix(it,160); status = "" },singleLine = true,cursorBrush = SolidColor(accent),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("draft-title").semantics { contentDescription = "Draft title" },
+                textStyle = TextStyle(fontFamily = DisplayFontFamily,fontSize = 25.sp,color = ink,lineHeight = 34.sp),
+                decorationBox = { edit -> androidx.compose.foundation.layout.Box {
+                    if (title.isEmpty()) Text("Untitled draft",fontFamily = LongFontFamily,fontSize = 25.sp,lineHeight = 34.sp,color = ink.copy(.65f))
+                    edit()
+                } })
+            HorizontalDivider(color = rule)
+            BasicTextField(field,::change,minLines = 6,maxLines = 18,modifier = Modifier.fillMaxWidth().testTag("draft-body").semantics { contentDescription = "Draft body" },
+                cursorBrush = SolidColor(accent),textStyle = TextStyle(fontFamily = LongFontFamily,fontSize = 18.sp,lineHeight = 29.sp,color = ink),
+                decorationBox = { edit -> androidx.compose.foundation.layout.Box {
+                    if (field.text.isEmpty()) Text("Start writing…",color = ink.copy(.65f),fontFamily = LongFontFamily,fontSize = 18.sp,lineHeight = 29.sp)
+                    edit()
+                } })
+            HorizontalDivider(color = rule)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (wordCount == 1) "1 word" else "$wordCount words", Modifier.weight(1f),color = accent,fontSize = 13.sp)
+                ToolIcon(Icons.Outlined.Undo,"Undo",accent,undo.isNotEmpty()) {
+                    redo = (redo + field).takeLast(24); field = undo.last(); undo = undo.dropLast(1); status = ""
+                }
+                ToolIcon(Icons.Outlined.Redo,"Redo",accent,redo.isNotEmpty()) {
+                    undo = (undo + field).takeLast(24); field = redo.last(); redo = redo.dropLast(1); status = ""
+                }
+                ToolIcon(Icons.Outlined.ContentPaste,"Paste",accent) {
+                    val pasted = clipboard.getText()?.text
+                    if (pasted.isNullOrEmpty()) status = "No text on the clipboard"
+                    else change(TextFieldValue(field.text.replaceRange(start,end,pasted),TextRange(start + pasted.length)))
+                }
+            }
+        }
+        if (wasSaved || title.isNotBlank() || field.text.isNotBlank()) {
+            Text((if (dirty) "Unsaved changes" else "Saved on this device") + " · ${field.text.length} / 16,000",color = accent,fontSize = 14.sp)
+        }
+        if (status.isNotBlank()) ChildParagraph(status,ink)
+        Text("Import text",color = ink,fontFamily = DisplayFontFamily,fontSize = 21.sp)
         if (!fileBusy) OcrScriptPicker("PDF printed script",pdfScript,ink,accent) { pdfScript = it }
         OutlinedButton(enabled = !fileBusy && pendingFile == null,onClick = {
             runCatching { importer.launch(readingDocumentMimeTypes) }.onFailure { status = "The document picker could not open." }
@@ -208,41 +236,54 @@ internal fun WritingDraftForm(vm: LexiconViewModel, route: ChildPage, ink: Color
             },modifier = Modifier.fillMaxWidth()) { Text(if (end > start) "Replace selected text" else "Insert at cursor") }
             TextButton(onClick = { pendingFile = null }) { Text("Discard extracted text") }
         }
-        Button(enabled = field.text.isNotBlank() || title.isNotBlank(),onClick = { save() },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Save manuscript") }
-        if (status.isNotBlank()) ChildParagraph(status,ink)
-        Text("Words in the margin",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
-        if (selected.isNotBlank()) ChildParagraph("Selected: " + selected.take(120) + if (selected.length > 120) "…" else "",ink)
-        else ChildParagraph("Touch and hold a word or passage to select it for dictionary help.",ink)
-        OutlinedButton(enabled = selected.isNotBlank() && selected.length <= 4096,onClick = {
-            vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = selected,index = 5,sourceCode = language))
-        },modifier = Modifier.fillMaxWidth()) { Text("Selected Text Companion") }
-        OutlinedButton(enabled = selected.isNotBlank(),onClick = { clipboard.setText(AnnotatedString(selected)); status = "Selection copied." },
-            modifier = Modifier.fillMaxWidth()) { Text("Copy selection") }
-        Text("The editor's annotations",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
-        if (language != "en") ChildParagraph("The current wording rules cover English only. Your original language remains unchanged.",ink)
-        listOf(1 to "Review tone",2 to "Check punctuation and spacing",3 to "Explore clearer wording").forEach { (index,label) ->
-            OutlinedButton(enabled = field.text.isNotBlank() && language == "en",onClick = { inspect(index) },modifier = Modifier.fillMaxWidth()) { Text(label) }
+
+        if (selected.isNotBlank()) {
+            Text("Selection",color = ink,fontFamily = DisplayFontFamily,fontSize = 21.sp)
+            ChildParagraph(selected.take(120) + if (selected.length > 120) "…" else "",ink)
+            if (selected.length <= 4096) WorkLink("Look up selection", ink, accent) {
+                vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,key = selected,index = 5,sourceCode = language))
+            } else ChildParagraph("Select up to 4,096 characters for a lookup.", ink)
+            WorkLink("Copy selection", ink, accent) {
+                clipboard.setText(AnnotatedString(selected))
+                status = "Selection copied."
+            }
         }
-        OutlinedButton(enabled = field.text.isNotBlank(),onClick = { inspect(7) },modifier = Modifier.fillMaxWidth()) { Text("Find dictionary alternatives") }
-        ChildParagraph("Editorial tools create separate suggestions. They never overwrite this manuscript automatically.",ink)
-        Text("Keep or carry your words",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
-        OutlinedButton(enabled = field.text.isNotBlank(),onClick = {
-            vm.addNote(NoteCategory.PERSONAL,title.trim().ifEmpty { "Untitled manuscript" },field.text).let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
-        },modifier = Modifier.fillMaxWidth()) { Text("Keep a separate copy in Notes") }
-        OutlinedButton(enabled = field.text.isNotBlank() && !fileBusy,onClick = {
-            exportPayload = field.text
-            val filename = title.trim().replace(Regex("[^\\p{L}\\p{N} _-]"),"_").take(80).ifBlank { "lexora-manuscript" }
-            runCatching { exporter.launch(filename + ".txt") }.onFailure { exportPayload = null; status = "The document picker could not open." }
-        },modifier = Modifier.fillMaxWidth()) { Text("Export as text file") }
-        OutlinedButton(enabled = field.text.isNotBlank(),onClick = { clipboard.setText(AnnotatedString(field.text)); status = "Manuscript copied." },modifier = Modifier.fillMaxWidth()) { Text("Copy manuscript") }
-        OutlinedButton(enabled = field.text.isNotBlank(),onClick = {
-            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"; putExtra(Intent.EXTRA_TEXT,field.text)
-            },"Share manuscript"))
-        },modifier = Modifier.fillMaxWidth()) { Text("Share manuscript") }
-        OutlinedButton(enabled = field.text.isNotBlank() || title.isNotBlank(),onClick = {
-            if (save()) vm.navigateBack()
-        },modifier = Modifier.fillMaxWidth()) { Text("Save and return") }
+        if (field.text.isNotBlank()) {
+            Text(if (selected.isBlank()) "Review draft" else "Review selection",
+                color = ink,fontFamily = DisplayFontFamily,fontSize = 21.sp)
+            if (language == "en") {
+                listOf(1 to "Tone",2 to "Punctuation and spacing",3 to "Clearer wording").forEach { (index,label) ->
+                    WorkLink(label, ink, accent) { inspect(index) }
+                }
+            } else ChildParagraph("Tone, punctuation and wording checks are available in English.",ink)
+            WorkLink("Dictionary alternatives", ink, accent) { inspect(7) }
+            Text("Keep a copy",color = ink,fontFamily = DisplayFontFamily,fontSize = 21.sp)
+            WorkLink("Save in Notes", ink, accent) {
+                val note = vm.addNote(NoteCategory.PERSONAL,title.trim().ifEmpty { "Untitled manuscript" },field.text)
+                vm.openChild(ChildPage(ChildKind.NOTE,note.id))
+            }
+            if (!fileBusy) WorkLink("Export text file", ink, accent) {
+                exportPayload = field.text
+                val filename = title.trim().replace(Regex("[^\\p{L}\\p{N} _-]"),"_").take(80).ifBlank { "lexora-manuscript" }
+                runCatching { exporter.launch(filename + ".txt") }
+                    .onFailure { exportPayload = null; status = "The document picker could not open." }
+            }
+            WorkLink("Copy draft", ink, accent) {
+                clipboard.setText(AnnotatedString(field.text))
+                status = "Manuscript copied."
+            }
+            WorkLink("Share draft", ink, accent) {
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT,field.text)
+                }
+                runCatching { context.startActivity(Intent.createChooser(send,"Share manuscript")) }
+                    .onFailure { status = "No sharing app available." }
+            }
+        }
+        if (field.text.isNotBlank() || title.isNotBlank()) {
+            WorkLink("Save and return", ink, accent) { if (save()) vm.navigateBack() }
+        }
     }
 }
 
@@ -444,7 +485,6 @@ internal fun WritingRevisionForm(vm: LexiconViewModel, page: ChildPage, ink: Col
         status = ""
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(when (page.index) { 1 -> TranslationMotif.quillInk; 2 -> TranslationMotif.proof; else -> TranslationMotif.clarity })
         Text(when(page.index) { 1 -> "THE EDITOR'S CORRESPONDENCE"; 2 -> "MARGINAL CORRECTIONS"; else -> "THE CLEARER EXPRESSION" },
             color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         ChildParagraph(editorialPurpose(page.index),ink)
@@ -585,7 +625,6 @@ internal fun GuidedWritingForm(vm: LexiconViewModel, route: ChildPage, ink: Colo
         else -> if (mode == 6) "Give the scene a place, a character and a change that matters." else "Acknowledge the reader, answer the actual question and state your next step."
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(when (mode) { 4 -> TranslationMotif.returnLetter; 5 -> TranslationMotif.pairedLetters; else -> TranslationMotif.storyHearth })
         Text(when(mode) { 4 -> "THE CORRESPONDENCE TABLE"; 5 -> "THE PERSONAL LETTER"; else -> "THE STORYTELLER'S WINDOW" },color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         StudioLanguagePicker("Intention",kind,correspondenceKinds(mode).map { StudioLanguage(it,it) },"",ink,accent) { kind = it; checks = arrayListOf() }
         ChildParagraph(prompt,ink)
@@ -805,11 +844,10 @@ internal fun WritingBackupForm(ink:Color) {
             if(pending==null)status="This writing archive is invalid or exceeds its limits."
         }
     }
-    Text("Your words, kept together",color=ink,fontFamily=DisplayFontFamily,fontSize=25.sp)
-    ChildParagraph("Carry saved manuscripts, titles, languages and last edited dates between devices. Unsaved sessions are excluded. This is an unencrypted private file; no text is uploaded.",ink)
-    if(rows==null)ChildParagraph("The writing store is unreadable. Nothing has been overwritten.",ink)
+    SettingsBody("Carry saved manuscripts, titles, languages and last edited dates between devices. Unsaved sessions are excluded. This is an unencrypted private file; no text is uploaded.",ink)
+    if(rows==null)SettingsBody("The writing store is unreadable. Nothing has been overwritten.",ink)
     else{
-        ChildParagraph("${rows.orEmpty().size} saved drafts · 50 drafts and 4 MiB maximum",ink)
+        SettingsBody(settingsCount(com.lexicon.R.plurals.settings_backup_drafts, rows.orEmpty().size) + " · up to 50 drafts and 4 MiB per file",ink)
         Button(enabled=!busy && rows.orEmpty().isNotEmpty(),onClick={
             val bytes=runCatching{writingArchive(store.checkedLoad())}.getOrNull()
             if(bytes==null)status="Unable to export the complete writing desk."
@@ -819,9 +857,9 @@ internal fun WritingBackupForm(ink:Color) {
         pending?.let{imported->
             val ids=rows.orEmpty().map{it.id.lowercase(java.util.Locale.ROOT)}.toSet()
             val missing=imported.filter{it.id.lowercase(java.util.Locale.ROOT) !in ids}
-            ChildParagraph("${imported.size} drafts · ${missing.size} new · ${imported.size-missing.size} existing IDs skipped. Existing manuscripts are never replaced.",ink)
-            missing.take(10).forEach{ChildParagraph(it.title.ifBlank{"Untitled manuscript"},ink)}
-            if(missing.size>10)ChildParagraph("And ${missing.size-10} more drafts.",ink)
+            SettingsBody("${imported.size} drafts · ${missing.size} new · ${imported.size-missing.size} existing IDs skipped. Existing manuscripts are never replaced.",ink)
+            missing.take(10).forEach{SettingsBody(it.title.ifBlank{"Untitled manuscript"},ink)}
+            if(missing.size>10)SettingsBody("And ${missing.size-10} more drafts.",ink)
             Button(enabled=!busy && missing.isNotEmpty() && ids.size+missing.size<=50,onClick={
                 busy=true
                 scope.launch {
@@ -835,7 +873,7 @@ internal fun WritingBackupForm(ink:Color) {
         }
     }
     if(busy)androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
-    if(status.isNotBlank())ChildParagraph(status,ink)
+    if(status.isNotBlank())SettingsBody(status,ink)
 }
 
 @Composable
@@ -855,7 +893,6 @@ internal fun WritingStudioDesk(vm: LexiconViewModel, ink: Color, accent: Color, 
     }
     fun open(index: Int) = vm.openChild(ChildPage(ChildKind.WRITING_STUDIO,index = index))
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.writingDesk)
         Text("THE LITERARY WRITING ROOM",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.4.sp)
         Text("A place for your own words",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
         ChildParagraph("Begin with a thought, a letter or a scene. Keep your voice; use the dictionary and editorial tools only when you need them.",ink)
@@ -951,7 +988,6 @@ internal fun VocabularyRevisionForm(vm:LexiconViewModel,page:ChildPage,ink:Color
     val preview=if(chosen!=null && replacement in synonyms) field.text.replaceRange(start,end,replacement) else null
     fun reset(){searched=false;chosenId="";replacement="";status=""}
     Column(Modifier.fillMaxWidth().padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.meaningBranches)
         Text("THE THESAURUS MARGIN",color=accent,fontFamily=DisplayFontFamily,fontSize=12.sp,letterSpacing=1.3.sp)
         ChildParagraph("Select an exact occurrence in this working copy, choose its recorded dictionary sense and inspect its synonyms. A related word is not necessarily a valid replacement in every sentence.",ink)
         StudioLanguagePicker("Language",languageName ?: "Choose language",languages,"",ink,accent){language=it;reset()}

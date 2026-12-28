@@ -1,5 +1,7 @@
 package com.lexicon.ui.components
 
+import com.lexicon.ui.theme.DarkBackground
+import com.lexicon.ui.theme.DarkMutedForeground
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,24 +20,10 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,8 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,11 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.lexicon.R
-import com.lexicon.data.ChildKind
-import com.lexicon.data.ChildPage
 import com.lexicon.data.LexiconViewModel
-import com.lexicon.data.LexiconData
 import com.lexicon.data.ScreenRoute
 import com.lexicon.data.TabKey
 import com.lexicon.ui.AccessibilityAudit
@@ -72,8 +54,6 @@ import com.lexicon.ui.theme.DarkHighlight
 import com.lexicon.ui.theme.DeepForest
 import com.lexicon.ui.theme.LexiconTextStyles
 import com.lexicon.ui.theme.OldWoodGold
-import com.lexicon.ui.theme.CardSurface
-import com.lexicon.ui.theme.DarkCard
 
 /**
  * Exact header layout from the Light & Dark reference PNGs:
@@ -100,9 +80,9 @@ fun LexiconHeader(
     val symbolSize = reference?.let { (it * (25f / 591f)).coerceIn(15.dp, 25.dp) } ?: 21.dp
     val gap = reference?.let { (it * (8f / 591f)).coerceIn(4.dp, 9.dp) } ?: 8.dp
 
-    val iconTint = if (homeNight) Color(0xFFD0AD75) else if (isDark) DarkAccent.copy(alpha = 0.88f) else DeepForest.copy(alpha = 0.72f)
+    val iconTint = if (homeNight) DarkAccent else if (isDark) DarkAccent.copy(alpha = 0.88f) else DeepForest.copy(alpha = 0.72f)
     val wordmarkColor = if (isDark) DarkForeground else BrandGreen
-    val taglineColor = if (homeNight) Color(0xFFC9BDA9) else if (isDark) DarkForeground.copy(alpha = 0.76f) else DeepForest.copy(alpha = 0.70f)
+    val taglineColor = if (homeNight) DarkMutedForeground else if (isDark) DarkForeground.copy(alpha = 0.76f) else DeepForest.copy(alpha = 0.70f)
     val dotColor = if (isDark) DarkHighlight else OldWoodGold
     var notifications by remember { mutableStateOf(false) }
 
@@ -216,122 +196,6 @@ fun LexiconHeader(
         }
     }
 
-}
-
-/**
- * Sidebar — quiet application-management panel opened by the header hamburger.
- * Language/device, privacy and preferences only: discovery lives in Explore
- * and is deliberately not duplicated here. Restrained botanical ornament,
- * no scenic illustration panel.
- */
-@Composable
-fun LexiconSidebar(viewModel: LexiconViewModel) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val isDark = state.isDark
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val displayName = remember(context) {
-        context.getSharedPreferences("personal_profile", android.content.Context.MODE_PRIVATE)
-            .getString("name", "").orEmpty().ifBlank { "Curious Soul" }
-    }
-    val ink = if (isDark) DarkForeground else DeepForest
-    val accent = if (isDark) DarkAccent else BrandGreen
-    val muted = if (isDark) DarkForeground.copy(alpha = 0.68f) else DeepForest.copy(alpha = 0.62f)
-    fun go(page: ChildPage) { viewModel.setSidebarOpen(false); viewModel.openChild(page) }
-    fun goSettings(index: Int) { viewModel.setSidebarOpen(false); viewModel.openSettingsPage(index) }
-
-    Column(
-        modifier = Modifier
-            .width(300.dp)
-            .fillMaxHeight()
-            .background(if (isDark) DarkCard else CardSurface)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.weight(1f)) {
-                Text("Lexora", color = ink, style = LexiconTextStyles.BrandWordmark)
-                Text("Your quiet corners", color = muted, style = LexiconTextStyles.BrandTagline)
-            }
-            LeafSprig(modifier = Modifier.size(22.dp), color = if (isDark) DarkAccent else OldWoodGold)
-            Spacer(Modifier.width(6.dp))
-            Box(
-                modifier = Modifier.size(40.dp).enforceTouchTarget()
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button) { viewModel.setSidebarOpen(false) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Outlined.Close, contentDescription = "Close menu", tint = ink, modifier = Modifier.size(20.dp))
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        // Identity shortcut (opens the local Profile; no account is required).
-        Row(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                .clickable(role = Role.Button) { viewModel.openProfile() }
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Image(
-                painter = com.lexicon.ui.screens.folioPainter("avatar",isDark),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(44.dp).clip(CircleShape),
-            )
-            Spacer(Modifier.width(10.dp))
-            Column {
-                Text(displayName, color = ink, style = LexiconTextStyles.SectionAction, maxLines = 1)
-                Text("${state.savedWordIds.size} saved words · On this device", color = muted, style = LexiconTextStyles.BrandTagline)
-            }
-        }
-        SidebarGroup("Language and device", ink, accent)
-        SidebarRow(Icons.Outlined.Storage, "Offline Library & Downloads") { go(ChildPage(ChildKind.LANGUAGES, index = 2)) }
-        SidebarRow(Icons.Outlined.Storage, "Offline Storage") { goSettings(3) }
-        SidebarRow(Icons.Outlined.Language, "Language & Input") { goSettings(2) }
-        SidebarRow(Icons.Outlined.Language, "Language Pair Manager") { go(ChildPage(ChildKind.LANGUAGES, index = 1)) }
-        SidebarRow(Icons.Outlined.Info, "Text Selection") { go(ChildPage(ChildKind.ONBOARDING, index = 4)) }
-        SidebarGroup("Privacy and personal control", ink, accent)
-        SidebarRow(Icons.Outlined.Lock, "Privacy & Data Control") { goSettings(4) }
-        SidebarRow(Icons.Outlined.Info, "Activity History") { go(ChildPage(ChildKind.HISTORY, index = 1)) }
-        SidebarRow(Icons.Outlined.Lock, "App permissions") { goSettings(4) }
-        SidebarGroup("Application preferences", ink, accent)
-        SidebarRow(Icons.Outlined.Settings, "More") { viewModel.setSidebarOpen(false); viewModel.navigate(com.lexicon.data.ScreenRoute.MORE) }
-        SidebarRow(Icons.Outlined.Settings, "Settings") { goSettings(0) }
-        SidebarRow(Icons.Outlined.Visibility, "Switch to " + if (isDark) "Daylight" else "Moonlight") { viewModel.toggleTheme() }
-        SidebarRow(Icons.Outlined.Visibility, "Appearance & Themes") { goSettings(1) }
-        SidebarRow(Icons.Outlined.Visibility, "Accessibility & Reading Controls") { goSettings(7) }
-        SidebarRow(Icons.Outlined.Notifications, "Notifications & Reminders") { goSettings(6) }
-        SidebarRow(Icons.Outlined.Info, "Help & About") { goSettings(8) }
-        SidebarRow(Icons.Outlined.Info, "Welcome to Lexora") { go(ChildPage(ChildKind.ONBOARDING, index = 0)) }
-        Spacer(Modifier.height(10.dp))
-        Text("No account needed. Your words stay on this device.", color = muted, style = LexiconTextStyles.BrandTagline)
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
-@Composable
-private fun SidebarGroup(title: String, ink: Color, accent: Color) {
-    Text(
-        text = title.uppercase(),
-        color = accent,
-        style = LexiconTextStyles.WotdLabel,
-        modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
-    )
-}
-
-@Composable
-private fun SidebarRow(icon: ImageVector, label: String, onClick: () -> Unit) {
-    val isDark = MaterialTheme_isDark()
-    Row(
-        modifier = Modifier.fillMaxWidth().height(48.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(role = Role.Button) { onClick() },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = if (isDark) DarkAccent else BrandGreen, modifier = Modifier.size(19.dp))
-        Spacer(Modifier.width(12.dp))
-        Text(label, color = if (isDark) DarkForeground else DeepForest, style = LexiconTextStyles.SectionAction, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
 }
 
 @Composable

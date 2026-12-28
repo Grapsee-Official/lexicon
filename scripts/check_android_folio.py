@@ -1,4 +1,6 @@
-"""Validate the Android source sheets and their packaged dimensions."""
+"""Protect Home and the original night subjects. Reject retired UI artwork."""
+import hashlib
+import json
 from pathlib import Path
 import struct
 import zipfile
@@ -14,44 +16,14 @@ SHEETS = {
     "night_ink": (1254, 1254),
     "night_paths": (1536, 1024),
     "night_horizons": (1536, 1024),
-    "folio_settings": (934, 1684),
-    "folio_access": (934, 1684),
-    "folio_input": (852, 1846),
-    "folio_privacy": (852, 1846),
-    "folio_help": (852, 1846),
-    "folio_collection": (852, 1846),
-    "folio_editor": (852, 1846),
-    "folio_list_detail": (934, 1684),
-    "folio_history": (934, 1684),
-    "folio_more": (852, 1846),
-    "folio_profile": (852, 1846),
-    "folio_appearance": (852, 1846),
 
-    "folio_planner": (852, 1846),
-    "folio_week": (934, 1684),
-    "folio_progress": (852, 1846),
-    "folio_flashcards": (934, 1684),
-    "folio_roots": (934, 1684),
-    "folio_phrases": (852, 1846),
-    "folio_packs": (852, 1846),
-    "folio_italiano": (852, 1846),
-    "folio_explorer": (828, 1899),
-    "folio_reader": (934, 1684),
-    "folio_garden": (934, 1684),
-    "folio_shelf": (828, 1899),
     "lexora_daylight_atlas": (864, 1821),
-    "lexora_night_atlas": (709, 1536),
-    "folio_daily": (709, 1536),
-    "folio_dictionary": (709, 1536),
-    "folio_result": (709, 1536),
-    "folio_search": (709, 1536),
-    "folio_study": (711, 1536),
 }
 
 
 def check_png(data, name):
     if data[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", data[16:24]) != SHEETS[name]:
-        raise ValueError(f"{name} does not match the source rectangle grid")
+        raise ValueError(f"{name} dimensions changed")
 
 
 def check_books(bundle=None):
@@ -72,17 +44,65 @@ def check_books(bundle=None):
 
 
 def check_android(apk=None):
+    audit = json.loads((ROOT / "docs/restoration/artwork-provenance.json").read_text())
+    banned = ("folio_", "lexora_night_atlas", "explore_brand.", "explore_leaf.")
+    digests = {entry["sha256"] for entry in audit["before"]
+               if Path(entry["path"]).name.startswith(banned)}
+    # A withdrawn painting must not return under a different filename.
+    digests.update(item["sha256"] for item in audit["withdrawnExports"])
+    for entry in audit["before"]:
+        if Path(entry["path"]).stem in SHEETS:
+            if hashlib.sha256((ROOT / entry["path"]).read_bytes()).hexdigest() != entry["sha256"]:
+                raise ValueError(f"Preserved file changed: {entry['path']}")
+
+    reviewed = {}
+    for item in audit["watercolors"]:
+        master, output = ROOT / item["master"], ROOT / item["path"]
+        if hashlib.sha256(master.read_bytes()).hexdigest() != item["masterSha256"]:
+            raise ValueError(f"Unreviewed master {master}")
+        if hashlib.sha256(output.read_bytes()).hexdigest() != item["sha256"]:
+            raise ValueError(f"Unreviewed export {output}")
+        reviewed[output.name] = item["sha256"]
+    if not reviewed:
+        raise ValueError("No reviewed watercolors")
+
+    def reject(path, data):
+        name = Path(path).name
+        if name.startswith(("paint_", "wash_")) and reviewed.get(name) != hashlib.sha256(data).hexdigest():
+            raise ValueError(f"Unreviewed watercolor {path}")
+        if Path(path).name.startswith(banned) or hashlib.sha256(data).hexdigest() in digests:
+            raise ValueError(f"Retired artwork found in {path}")
+
+    for folder in (RES, RES.parent / "assets"):
+        for path in folder.rglob("*"):
+            if path.suffix.lower() in (".png", ".webp", ".jpg", ".jpeg"):
+                reject(path, path.read_bytes())
+    for path in (RES.parent / "java").rglob("*.kt"):
+        source = path.read_text()
+        if "R.drawable.folio_" in source or "R.drawable.lexora_night_atlas" in source:
+            raise ValueError(f"Reference drawable in {path}")
+        if path.name not in {"IllustratedHome.kt", "WordOfTheDayCard.kt"} and any(
+            symbol in source for symbol in ("R.drawable.lexora_daylight_atlas", "R.drawable.night_home")
+        ):
+            raise ValueError(f"Home artwork used outside Home in {path}")
+
     check_books()
     for name in SHEETS:
         check_png((RES / "drawable-nodpi" / (name + ".png")).read_bytes(), name)
-    old = ("paint_", "ill_", "ref_", "heritage_nav_", "hero_", "wotd_", "cat_", "home_night_")
+    old = ("ill_", "ref_", "heritage_nav_", "hero_", "wotd_", "cat_", "home_night_")
     legacy = [p for p in RES.glob("drawable*/*") if p.name.startswith(old)]
     if legacy:
         raise ValueError(f"Retired Android artwork found: {legacy}")
     if apk:
         with zipfile.ZipFile(apk) as bundle:
             check_books(bundle)
+            for path in bundle.namelist():
+                if path.lower().endswith((".png", ".webp", ".jpg", ".jpeg")):
+                    reject(path, bundle.read(path))
             entries = [p for p in bundle.namelist() if p.startswith("res/drawable")]
+            missing = reviewed.keys() - {Path(p).name for p in entries}
+            if missing:
+                raise ValueError(f"Missing packaged watercolors {missing}")
             for name in SHEETS:
                 matches = [p for p in entries if p.endswith("/" + name + ".png")]
                 if len(matches) != 1:
@@ -94,7 +114,7 @@ def check_android(apk=None):
             for path in entries:
                 if Path(path).name.startswith(old):
                     raise ValueError(f"Unexpected legacy artwork {path}")
-    print(f"Verified {len(SHEETS)} Android artwork sheets and 138 book chapters.")
+    print(f"Verified {len(reviewed)} watercolors, {len(SHEETS)} Android artwork sheets and 138 book chapters.")
 
 
 if __name__ == "__main__":

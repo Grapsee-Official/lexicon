@@ -95,7 +95,7 @@ internal fun Expedition.Directory() {
     Column(Modifier.padding(horizontal = 16.dp)) {
         if (library) {
             val unfinished = history.firstOrNull { id ->
-                canOpen(id) && id !in read && catalog.entries[id] in catalog.reading
+                id !in read && catalog.entries[id] in catalog.reading
             }
             if (unfinished != null && query.isBlank() && filter == 0) {
                 Section("Continue reading")
@@ -122,7 +122,7 @@ internal fun Expedition.Directory() {
             else -> emptyList()
         }
         if (labels.isNotEmpty()) Choices(labels, filter) { filter = it }
-        val reading = catalog.reading.filter { canOpen(it.id) }
+        val reading = catalog.reading
         val texts = reading + catalog.stories + catalog.walks
         val vocabulary = catalog.words + catalog.expressions + catalog.roots + catalog.phrases
         val features = tools + catalog.locales + catalog.decks + catalog.places
@@ -140,14 +140,14 @@ internal fun Expedition.Directory() {
             }
             "search" -> if (query.isBlank()) {
                 Section(if (history.isEmpty()) "Suggested reading" else "Recently visited")
-                history.filter { canOpen(it) }.take(5).mapNotNull { catalog.entries[it] }.ifEmpty { reading.take(4) }
+                history.take(5).mapNotNull { catalog.entries[it] }.ifEmpty { reading.take(4) }
             } else {
                 Section("Search results")
                 when (filter) {
                     1 -> texts
                     2 -> vocabulary
                     3 -> features
-                    else -> catalog.entries.values.filter { canOpen(it.id) }
+                    else -> catalog.entries.values.toList()
                 }.sortedBy { if (it.title.startsWith(query.trim(), true)) 0 else 1 }
             }
             "saved" -> saved.mapNotNull { catalog.entries[it] }.filter {
@@ -293,7 +293,7 @@ internal fun Expedition.Reader(item: DiscoveryEntry) {
                 size = if (size >= 24) 16 else size + 2
                 prefs.edit().putInt("readerSize", size).apply()
             }.padding(vertical = 14.dp))
-            Painting(R.drawable.explore_leaf, Modifier.size(37.dp, 22.dp), true)
+            Sprig(Modifier.size(37.dp, 22.dp), night)
             Speak(item.body)
         }
         val story = buildAnnotatedString {
@@ -338,7 +338,7 @@ internal fun Expedition.Reader(item: DiscoveryEntry) {
                 in catalog.companion -> catalog.stories[(catalog.companion.indexOf(item) + 1) % catalog.stories.size]
                 in catalog.curios -> catalog.curios[(curiosity + 1) % catalog.curios.size]
                 in catalog.trails -> catalog.trails[(trail + 1) % catalog.trails.size]
-                in catalog.bonus -> catalog.bonus.getOrNull(catalog.bonus.indexOf(item) + 1)?.takeIf { canOpen(it.id) } ?: catalog.editions.first()
+                in catalog.bonus -> catalog.bonus.getOrNull(catalog.bonus.indexOf(item) + 1) ?: catalog.editions.first()
                 else -> catalog.stories.first()
             })
         }

@@ -1,10 +1,15 @@
 package com.lexicon.ui.screens
 
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
+
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
@@ -43,15 +49,11 @@ import com.lexicon.data.NoteCategory
 import com.lexicon.data.TemplateCategory
 import com.lexicon.data.sectionItems
 import com.lexicon.data.noteCategory
-import com.lexicon.ui.components.CountrysideHeroHeader
-import com.lexicon.ui.components.heritageScene
-import com.lexicon.ui.components.HeritageFrontispiece
+import com.lexicon.ui.components.LibraryToolbar
 import com.lexicon.ui.components.VoiceSearchForm
 import com.lexicon.ui.components.LeafSprig
 import com.lexicon.ui.theme.DisplayFontFamily
 import com.lexicon.ui.theme.LongFontFamily
-import com.lexicon.ui.theme.DarkAccent
-import com.lexicon.ui.theme.DarkCard
 import com.lexicon.ui.theme.DarkChipBorder
 import com.lexicon.ui.theme.DarkForeground
 import com.lexicon.ui.theme.DeepForest
@@ -78,7 +80,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -110,7 +111,7 @@ fun RootScreen(viewModel: LexiconViewModel) {
     BackHandler(enabled = state.menuOpen) {
         viewModel.setSidebarOpen(false)
     }
-    BackHandler(enabled = state.routeHistory.isNotEmpty()) {
+    BackHandler(enabled = !state.menuOpen && state.routeHistory.isNotEmpty()) {
         viewModel.navigateBack()
     }
     // Focused external-app handoffs (Selected Text, Share Inbox, device passage,
@@ -124,12 +125,18 @@ fun RootScreen(viewModel: LexiconViewModel) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(bg),
+            .then(if (state.isDark && !isHome) Modifier.nightPage(state.nightPaper, state.highContrast) else Modifier.background(bg)),
     ) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().then(if (state.menuOpen) Modifier.clearAndSetSemantics {} else Modifier),
+            horizontalAlignment = Alignment.CenterHorizontally) {
         // Keep each real history entry's native scroll and saveable form state.
         // Avoid animating an outgoing screen against the incoming mutable word.
-        Box(Modifier.weight(1f).then(if (isHome || immersiveGuild) Modifier else Modifier.widthIn(max = 640.dp)).fillMaxWidth()) {
+        // Standalone work and setup pages have no dock to reserve the system bar.
+        val standalone = focusedHandoff || state.childPage?.kind == ChildKind.ONBOARDING
+        val pageInsets = if (standalone) Modifier.navigationBarsPadding().imePadding() else Modifier
+        Box(Modifier.weight(1f)
+            .then(if (isHome || immersiveGuild) Modifier else Modifier.widthIn(max = 640.dp))
+            .fillMaxWidth().then(pageInsets)) {
             pageStates.SaveableStateProvider(state.pageId) {
             val child = state.childPage
             if (child != null) {
@@ -158,26 +165,12 @@ fun RootScreen(viewModel: LexiconViewModel) {
 
         // All non-Home destinations reserve the dock's actual measured height.
         // Home owns its own dock; no duplicate navigation while scrolling.
-        if (!isHome && !immersiveGuild && !focusedHandoff && state.childPage?.kind != ChildKind.ONBOARDING) {
+        if (!isHome && !immersiveGuild && !standalone) {
             BottomNav(viewModel = viewModel, modifier = Modifier.widthIn(max = 640.dp))
         }
         }
 
-        if (state.menuOpen) {
-            Box(
-                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))
-                    .clickable { viewModel.setSidebarOpen(false) },
-            ) {
-                Box(
-                    modifier = Modifier.align(Alignment.CenterStart)
-                        .clickable(enabled = false) { }
-                        .widthIn(max = 320.dp),
-                ) {
-                    com.lexicon.ui.components.LexiconSidebar(viewModel = viewModel)
-                }
-            }
-        }
-
+        if (state.menuOpen) NavigationDrawer(viewModel)
     }
 }
 
@@ -197,7 +190,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     }
     val catalogLanguage = state.catalogInfo?.languages?.firstOrNull { it.code == page.key }
     val catalogWords = remember(page, state.catalogInfo) {
-        if (page.kind == ChildKind.LANGUAGE && page.index >= 0 && catalogLanguage != null) vm.catalogWords(page.key, page.index, 100) else emptyList()
+        if (page.kind == ChildKind.LANGUAGE && catalogLanguage != null) vm.catalogWords(page.key, page.index.coerceAtLeast(0), if (page.index < 0) 1 else 100) else emptyList()
     }
     val sources = remember(page.kind, word.id, state.catalogInfo) {
         if (page.kind in setOf(ChildKind.SOURCES, ChildKind.WORD_ACTIONS)) vm.wordSources(word) else emptyList()
@@ -210,12 +203,12 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
     val title = when (page.kind) {
         ChildKind.COLLECTION -> when (page.index) {
             1 -> "Personal Collections"
-            2 -> "Create & Edit Collection"
+            2 -> if (page.key.isBlank()) "New collection" else "Edit collection"
             3 -> "Collection Detail"
             4 -> "Keep in a Collection"
             else -> page.key
         }
-        ChildKind.IDIOM -> if (page.key.isEmpty()) "Phrase & Idiom Explorer" else idiom?.phrase ?: "Idiom"
+        ChildKind.IDIOM -> if (page.key.isEmpty()) "Phrase & Idiom Explorer" else "Expression"
         ChildKind.IDIOM_PASSAGE -> if (page.index == 0) "Meaning" else "Usage example"
         ChildKind.WORD_SECTION -> page.key
         ChildKind.WORD_PASSAGE -> page.key + " · " + (page.index + 1)
@@ -244,7 +237,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.PRACTICE -> if(page.index == 3) "Daily Review Desk" else if (page.index in 1..2) "Review Session" else "Flashcards & Practice"
         ChildKind.TEMPLATE -> template?.title ?: "Template"
         ChildKind.TEMPLATE_DRAFT -> "Write from template"
-        ChildKind.HISTORY -> if (page.index >= 1) "Activity History" else "Search history"
+        ChildKind.HISTORY -> when (page.index) { 0 -> "Search history"; 2 -> "Manage history"; else -> "Activity History" }
         ChildKind.SETTINGS -> when(page.index){16->helpArticleTitle(page.key);18->familySourceTitle(page.key);else->settingsPageNames.getOrElse(page.index){"Settings"}}
         ChildKind.ONBOARDING -> when (page.index) {
             1 -> "Native Language"
@@ -276,18 +269,18 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             else -> "Writing Studio"
         }
         ChildKind.DRAFT_EDITOR -> "Draft Editor"
-        ChildKind.CONVERSATION -> when(page.index) { 1 -> "Live Voice Interpreter"; 2 -> "Correspondence Archive"; 3 -> "Kept Correspondence"; else -> "Conversation Translator" }
+        ChildKind.CONVERSATION -> when(page.index) { 1 -> "Voice interpreter"; 2 -> "Correspondence Archive"; 3 -> "Kept Correspondence"; else -> "Conversation" }
         ChildKind.TRANSLATION_STUDIO -> when (page.index) {
             1 -> "Camera Translator"
             2 -> "Scan Review"
-            3 -> "Document Translation Import"
+            3 -> "Import document"
             7 -> "Bilingual Document Reader"
             8 -> "Manuscript Annotations"
             9 -> "Passage Translation"
             10 -> "Search Bilingual Manuscript"
             11 -> "Voice Search"
             4 -> "Translation History"
-            5 -> "Selected Text Companion"
+            5 -> "Selected text"
             6 -> "Share to Lexora"
             else -> "Translation Studio"
         }
@@ -314,147 +307,17 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         ChildKind.NOTE -> note?.category?.label.orEmpty()
         ChildKind.STUDY_LIST, ChildKind.PRACTICE, ChildKind.EDIT_STUDY_LIST -> list?.let { it.completedWords.toString() + " of " + it.totalWords + " learned" }.orEmpty()
         ChildKind.TEMPLATE -> template?.category?.label.orEmpty()
-        ChildKind.HISTORY -> "Return to words you have discovered."
-        ChildKind.SETTINGS, ChildKind.ONBOARDING -> ""
-        ChildKind.READING_LIBRARY -> if (page.index == 0) "Your books and documents" else ""
-        ChildKind.WRITING_STUDIO, ChildKind.DRAFT_EDITOR -> "A quiet place to write"
-        ChildKind.CONVERSATION -> when(page.index) { 1 -> "Speak, review, and choose an equivalent"; 2 -> "Letters kept under seal"; 3 -> "Read the saved exchange"; else -> "An exchange of words, letter by letter." }
-        ChildKind.TRANSLATION_STUDIO -> when (page.index) {
-            0 -> "Two languages, one quiet desk."
-            3 -> "A private shelf for your manuscripts"
-            7 -> "Read the original at your own pace"
-            8 -> "Notes and translations for this leaf"
-            9 -> "A passage in another language, on your device"
-            11 -> "Speak and review your search on this device"
-            4 -> "Your recent offline word translations"
-            5 -> "Look up or keep a selection"
-            6 -> "Read, translate, or save shared text"
-            else -> "Read printed words on this device"
-        }
         ChildKind.LANGUAGES, ChildKind.LANGUAGE -> if (state.catalogInfo != null) "Offline dictionary" else "Available offline word translations"
         ChildKind.COLLECTION -> "Your saved words"
-        ChildKind.IDIOM, ChildKind.IDIOM_PASSAGE -> idiom?.phrase.orEmpty()
-        else -> "Your private notebook"
+        ChildKind.IDIOM_PASSAGE -> idiom?.phrase.orEmpty()
+        else -> ""
     }
-    val art = when (page.kind) {
-        ChildKind.NOTE -> if (page.index == 1) "ill_tpl_write" else note?.illustration ?: "ill_hero_notes"
-        ChildKind.NOTE_EDITOR -> "ill_tpl_write"
-        ChildKind.NEW_NOTE -> "ill_note_flowers"
-        ChildKind.TEMPLATE -> template?.illustration ?: "ill_tpl_write"
-        ChildKind.TEMPLATE_DRAFT -> "ill_hero_notes"
-        ChildKind.EDIT_TEMPLATE -> "ill_tpl_exam"
-        ChildKind.NEW_TEMPLATE -> "ill_hero_books"
-        ChildKind.STUDY_LIST -> when (page.index) {
-            1 -> "ill_teacup_books"
-            2 -> "ill_col_favorites"
-            3 -> "ill_books_daisies"
-            else -> list?.thumbnail ?: "ill_books_daisies"
-        }
-        ChildKind.PRACTICE -> if (page.index in 1..2) "ill_tpl_exam" else "ill_col_studylist"
-        ChildKind.EDIT_STUDY_LIST -> "ill_tpl_write"
-        ChildKind.WORD_ACTIONS -> when (page.index) {
-            1 -> "ill_note_lantern"
-            2 -> "ill_builder_tile"
-            4 -> "ill_exp_etymology"
-            5 -> "ill_exp_examples"
-            else -> "ill_hero_books"
-        }
-        ChildKind.NEW_STUDY_LIST -> "ill_col_studylist"
-        ChildKind.ADD_TO_STUDY -> "ill_col_bookmarks"
-        ChildKind.COLLECTION -> when (page.index) {
-            1 -> "ill_hero_books"
-            2 -> "ill_tpl_write"
-            3 -> "ill_books_daisies"
-            4 -> "ill_col_bookmarks"
-            else -> if (page.key == "Favorites") "ill_col_favorites" else "ill_col_bookmarks"
-        }
-        ChildKind.WORD_SECTION, ChildKind.WORD_PASSAGE -> if (page.key == "Etymology") "ill_books_daisies" else "ill_hero_bridge"
-        ChildKind.IDIOM -> if (page.key.isEmpty()) "ill_exp_idioms" else "ill_exp_phrases"
-        ChildKind.IDIOM_PASSAGE -> if (page.index == 0) "ill_open_book_meadow" else "ill_exp_examples"
-        ChildKind.HISTORY -> if (page.index >= 1) "ill_thumb_books" else "ill_col_bookmarks"
-        ChildKind.READING_LIBRARY -> when (page.index) {
-            0 -> "ill_hero_books"
-            1 -> "ill_tpl_write"
-            2 -> "ill_books_daisies"
-            3 -> "ill_open_book_meadow"
-            4 -> "ill_exp_examples"
-            5 -> "ill_hero_bridge"
-            6 -> "ill_col_notes"
-            7 -> "ill_teacup_books"
-            else -> "ill_hero_cottage"
-        }
-        ChildKind.WRITING_STUDIO -> when (page.index) {
-            0 -> "ill_hero_notes"
-            1 -> "ill_tpl_write"
-            2 -> "ill_tpl_exam"
-            3 -> "ill_exp_examples"
-            4 -> "ill_col_notes"
-            5 -> "ill_thumb_lavender"
-            6 -> "ill_hero_cottage"
-            else -> "ill_hero_cottage"
-        }
-        ChildKind.DRAFT_EDITOR -> "ill_tpl_write"
-        ChildKind.CONVERSATION -> if (page.index == 3) "ill_hero_notes" else if (page.index == 1) "ill_note_lantern" else "ill_hero_bridge"
-        ChildKind.TRANSLATION_STUDIO -> when (page.index) {
-            0 -> "ill_tpl_write"
-            1 -> "ill_hero_cottage"
-            2 -> "ill_exp_examples"
-            3 -> "ill_hero_books"
-            4 -> "ill_thumb_lavender"
-            5 -> "ill_exp_etymology"
-            6 -> "ill_hero_notes"
-            7 -> "ill_open_book_meadow"
-            8 -> "ill_col_notes"
-            9 -> "ill_open_book_meadow"
-            else -> "ill_hero_cottage"
-        }
-        ChildKind.TRANSLATION -> when (page.index) {
-            0 -> "ill_open_book_meadow"
-            1 -> "ill_exp_etymology"
-            else -> "ill_hero_books"
-        }
-        ChildKind.ONBOARDING -> when (page.index) {
-            0 -> "ill_hero_cottage"
-            1 -> "ill_hero_books"
-            2 -> "ill_open_book_meadow"
-            3 -> "ill_col_favorites"
-            4 -> "ill_hero_bridge"
-            5 -> "ill_hero_notes"
-            else -> "ill_hero_cottage"
-        }
-        ChildKind.LANGUAGES -> when (page.index) {
-            1 -> "ill_banner_bridge"
-            2 -> "ill_hero_books"
-            else -> "ill_exp_languages"
-        }
-        ChildKind.LANGUAGE -> if (page.index < 0) "ill_thumb_books" else "ill_exp_languages"
-        ChildKind.SOURCES -> "ill_exp_etymology"
-        ChildKind.SETTINGS -> when (page.index) {
-            0 -> "ill_hero_cottage"
-            1 -> "ill_note_lantern"
-            2 -> "ill_open_book_meadow"
-            3 -> "ill_hero_books"
-            4 -> "ill_col_notes"
-            5 -> "ill_thumb_lavender"
-            6 -> "ill_teacup_books"
-            7 -> "ill_exp_examples"
-            8 -> "ill_books_daisies"
-            9 -> "ill_hero_notes"
-            10 -> "ill_col_studylist"
-            11 -> "ill_thumb_books"
-            12 -> "ill_col_studylist"
-            13 -> "ill_hero_books"
-            14 -> "ill_tpl_write"
-            15 -> "ill_hero_books"
-            else -> "ill_hero_cottage"
-        }
-        else -> "ill_hero_cottage"
-    }
-    val ink = if (state.isDark) DarkForeground else DeepForest
-    val accent = if (state.isDark) DarkAccent else BrandGreen
-    val card = if (state.isDark) DarkCard.copy(alpha = .55f) else Color(0xFFFFF8EA).copy(alpha = .36f)
-    val rule = if (state.isDark) DarkChipBorder else OldWoodGold.copy(alpha = .32f)
+    val ink = if (state.isDark && state.highContrast) Color.White else if (state.isDark) DarkForeground else DeepForest
+    val accent = if (state.isDark) com.lexicon.ui.theme.DarkHighlight else BrandGreen
+    val card = if (state.isDark) state.nightPaper.base else Color(0xFFFFF8EA).copy(alpha = .36f)
+    val rule = if (state.isDark && state.highContrast) ink else if (state.isDark) DarkChipBorder else OldWoodGold.copy(alpha = .32f)
     val context = LocalContext.current
+    var showFileDetails by rememberSaveable(page) { mutableStateOf(false) }
     var languageQuery by rememberSaveable { mutableStateOf("") }
     var languageEntryQuery by rememberSaveable { mutableStateOf("") }
     var languageEntryScope by rememberSaveable { mutableStateOf("Words") }
@@ -506,27 +369,21 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
         }
     }
     var confirm by remember(page) { mutableStateOf("") }
+    var listFilter by rememberSaveable(page.key) { mutableStateOf("") }
     var removeWordId by remember(page) { mutableStateOf("") }
     val row: @Composable (String, String?, Boolean, () -> Unit) -> Unit = { heading, sub, arrow, action ->
         ChildLink(heading, sub, ink, accent, card, rule, arrow, action)
     }
     val childListState = rememberLazyListState()
     LaunchedEffect(confirm) { if (confirm.isNotEmpty()) childListState.scrollToItem(1) }
-    LazyColumn(Modifier.fillMaxSize().testTag("child:" + page.kind.name), state = childListState, contentPadding = PaddingValues(bottom = 24.dp),
+    LazyColumn(Modifier.fillMaxSize().folioPaper(state.isDark, state.highContrast).testTag("child:" + page.kind.name), state = childListState, contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            if ((page.kind == ChildKind.READING_LIBRARY && page.index == 3) || (page.kind == ChildKind.TRANSLATION_STUDIO && page.index == 7)) {
-                Column {
-                    TextButton(onClick = { vm.navigateBack() }) { Text(if (page.kind == ChildKind.TRANSLATION_STUDIO) "Back to manuscripts" else "Back to book") }
-                    HeritageFrontispiece(heritageScene(page), state.isDark, Modifier.fillMaxWidth().height(88.dp))
-                }
-            } else CountrysideHeroHeader(title, subtitle, art, state.isDark,
+            LibraryToolbar(title, state.isDark, subtitle = subtitle,
                 onHistoryClick = { vm.openChild(if (page.kind in setOf(ChildKind.TRANSLATION_STUDIO, ChildKind.TRANSLATION)) ChildPage(ChildKind.TRANSLATION_STUDIO, index = 4) else ChildPage(ChildKind.HISTORY)) },
                 onBack = { vm.navigateBack() },
-                showHistory = !(page.kind == ChildKind.TRANSLATION_STUDIO && page.index == 4) && page.kind !in setOf(ChildKind.HISTORY, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT, ChildKind.NEW_NOTE, ChildKind.NEW_STUDY_LIST, ChildKind.NEW_TEMPLATE, ChildKind.EDIT_STUDY_LIST, ChildKind.EDIT_TEMPLATE),
-                frontispiece = heritageScene(page),
-                showPainting = page.kind != ChildKind.PROFILE &&
-                    !(page.kind == ChildKind.TRANSLATION_STUDIO && page.index == 5))
+                showHistory = page.kind != ChildKind.SETTINGS && !(page.kind == ChildKind.TRANSLATION_STUDIO && page.index == 4) && page.kind !in setOf(ChildKind.HISTORY, ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT, ChildKind.NEW_NOTE, ChildKind.NEW_STUDY_LIST, ChildKind.NEW_TEMPLATE, ChildKind.EDIT_STUDY_LIST, ChildKind.EDIT_TEMPLATE),
+            )
         }
         if (confirm.isNotEmpty()) item(key = "inline-confirmation") {
             if (confirm.isNotEmpty()) InlineConfirmation(
@@ -601,7 +458,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     item {
                         Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("THE BOOK OF EXPRESSIONS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
-                            ChildParagraph("Discover the expressions that carry more than their individual words. The current curated collection is English.",ink)
+                            ChildParagraph("Discover the expressions that carry more than their individual words. Browse English and Italian phrases.",ink)
                             OutlinedTextField(phraseQuery,{ phraseQuery = it.take(160) },label = { Text("Find an expression") },singleLine = true,modifier = Modifier.fillMaxWidth())
                             StudioLanguagePicker("Kind",phraseKind,(listOf("All expressions")+LexiconData.idiomsAndPhrases.map { it.kind }.distinct().sorted()).map { StudioLanguage(it,it) },"",ink,accent) { phraseKind = it }
                         }
@@ -610,38 +467,25 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     val phrases = LexiconData.idiomsAndPhrases.filter {
                         (phraseKind == "All expressions" || it.kind == phraseKind) && listOf(it.phrase,it.kind,it.meaning,it.example).any { text -> text.contains(query,ignoreCase = true) }
                     }
-                    item { ChildParagraph(phrases.size.toString() + " of " + LexiconData.idiomsAndPhrases.size + " recorded English expressions",ink) }
+                    item { ChildParagraph(phrases.size.toString() + " of " + LexiconData.idiomsAndPhrases.size + " recorded expressions",ink) }
                     if (phrases.isEmpty()) item { ChildParagraph("No matching phrases.", ink) }
                     phrases.forEach { phrase -> item {
                         row(phrase.phrase, phrase.kind + " · " + phrase.meaning, true) { vm.openChild(ChildPage(ChildKind.IDIOM, phrase.id)) }
                     } }
                 } else if (idiom == null) item { ChildParagraph("This phrase is unavailable.", ink) }
                 else {
-                    item {
-                        Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("AN EXPRESSION FROM THE LIBRARY",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp)
-                            Text(idiom.phrase,color = ink,fontFamily = DisplayFontFamily,fontSize = 30.sp)
-                            ChildParagraph(idiom.kind + " · English",ink)
-                            Text("What it means",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
-                            ChildParagraph(idiom.meaning,ink)
-                            Text("In a sentence",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
-                            ChildParagraph(idiom.example,ink)
-                            Button(onClick = { vm.pronounce(idiom.phrase) },modifier = Modifier.fillMaxWidth()) { Text("Hear the expression") }
-                            OutlinedButton(onClick = { vm.pronounce(idiom.phrase,"English",true) },modifier = Modifier.fillMaxWidth()) { Text("Hear slowly") }
-                            ChildParagraph("Literal readings, historical origins and cross-language equivalents are not recorded for this entry. Do not infer an idiom's meaning by translating its words individually.",ink)
-                        }
-                    }
-                    item { row("Study the meaning",null,true) { vm.openChild(ChildPage(ChildKind.IDIOM_PASSAGE,idiom.id,0)) } }
-                    item { row("Study the usage example",null,true) { vm.openChild(ChildPage(ChildKind.IDIOM_PASSAGE,idiom.id,1)) } }
-                    item { row("Explore the words in context","Dictionary senses, not a new interpretation",true) { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,idiom.example,4,sourceCode = "en")) } }
+                    item { ExpressionEntry(vm, idiom, ink, accent, rule) }
+                    item { row("Study the meaning", "Choose the matching definition", true) { vm.openChild(ChildPage(ChildKind.IDIOM_PASSAGE, idiom.id, 0)) } }
+                    item { row("Study the usage example", "Find the expression in a sentence", true) { vm.openChild(ChildPage(ChildKind.IDIOM_PASSAGE, idiom.id, 1)) } }
+                    item { row("Explore the words in context","Dictionary senses, not a new interpretation",true) { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,idiom.example,4,sourceCode = idiom.code)) } }
                     item { row("Keep in a Collection",null,true) { vm.openChild(ChildPage(ChildKind.COLLECTION,idiom.id,4,shareKind = "phrase")) } }
                     item { row("Keep the expression in Notes",null,true) {
                         vm.addNote(NoteCategory.WORD_NOTE,idiom.phrase,idiom.meaning + "\n\n" + idiom.example).let { vm.openChild(ChildPage(ChildKind.NOTE,it.id)) }
                     } }
                     item { row("Copy expression",null,false) { clipboard.setText(AnnotatedString(idiom.phrase)) } }
                     item { ChildParagraph("Other expressions in the collection",accent) }
-                    LexiconData.idiomsAndPhrases.filter { it.id != idiom.id && it.kind == idiom.kind }.forEach { related -> item {
-                        row(related.phrase,"Same catalogue category, not necessarily equivalent",true) { vm.openChild(ChildPage(ChildKind.IDIOM,related.id)) }
+                    LexiconData.idiomsAndPhrases.filter { it.id != idiom.id && it.kind == idiom.kind && it.code == idiom.code }.forEach { related -> item {
+                        row(related.phrase, related.meaning, true) { vm.openChild(ChildPage(ChildKind.IDIOM,related.id)) }
                     } }
                 }
             }
@@ -649,7 +493,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 if (idiom == null) item { ChildParagraph("This phrase is unavailable.", ink) }
                 else {
                     val passage = if (page.index == 0) idiom.meaning else idiom.example
-                    item { ChildParagraph(passage, ink) }
+                    item { ExpressionPractice(vm, idiom, page.index == 1, ink, accent, rule) }
                     item { row("Copy passage", null, false) { clipboard.setText(AnnotatedString(passage)) } }
                     item { row("Save to notes", null, true) {
                         vm.addNote(NoteCategory.WORD_NOTE, idiom.phrase, passage).let { vm.openChild(ChildPage(ChildKind.NOTE, it.id)) }
@@ -682,15 +526,12 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 if (note == null) item { ChildParagraph("This note has been removed.", ink) }
                 else if (page.index == 1) item { NotebookAttachmentDetail(vm,note.id,page.attachmentId,ink,accent) }
                 else {
-                    item { ChildParagraph(note.body.ifBlank { "This note is empty." }, ink) }
+                    item { Folio(vm, state, 0.5.dp, PageArt.Editor).NoteReading(note) }
                     note.linkedWordIds.forEach { id -> item { vm.resolveWord(id)?.let { entry -> row(entry.word,"Linked vocabulary · "+entry.language,true) { vm.openWord(entry) } } ?: ChildParagraph("Unavailable linked vocabulary: "+id,ink) } }
                     note.attachments.forEach { attachment -> item(key = "note-attachment:" + attachment.id) {
                         row(attachment.name,"Attached reading text",true) { vm.openChild(ChildPage(ChildKind.NOTE,note.id,index = 1,attachmentId = attachment.id)) }
                     } }
                     item { row("Keep in a Collection",null,true) { vm.openChild(ChildPage(ChildKind.COLLECTION,note.id,4,shareKind = "note")) } }
-                    item { row("Edit note", note.dateLabel, true) { vm.openChild(ChildPage(ChildKind.NOTE_EDITOR, note.id)) } }
-                    item { row(if (note.bookmarked) "Remove bookmark" else "Bookmark note", null, false) { vm.toggleNoteBookmark(note.id) } }
-                    item { row("Copy note", null, false) { clipboard.setText(AnnotatedString(note.body)) } }
                     if (note.body.isNotBlank()) item { row("Explore note vocabulary", "Open the selected-text companion", true) {
                         vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, note.body.take(4096).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }, 5, inputTruncated = note.body.length > 4096))
                     } }
@@ -703,7 +544,6 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 val groups = listOf("Synonyms" to word.synonyms,"Antonyms" to word.antonyms,"Related words" to word.relatedWords)
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TranslationWorkshopArtwork(TranslationMotif.meaningBranches)
                         Text("A FAMILY OF MEANINGS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         Text(word.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 32.sp)
                         ChildParagraph(word.language + " · " + word.partOfSpeechLabel,ink)
@@ -735,7 +575,6 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             } else if (page.index == 4) {
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TranslationWorkshopArtwork(TranslationMotif.originScroll)
                         Text("THROUGH THE CENTURIES",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         Text(word.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 32.sp)
                         ChildParagraph(word.language + " · " + word.partOfSpeechLabel,ink)
@@ -756,7 +595,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 val roots = LexiconData.morphemeRoots.filter { root -> root.derivatives.any { it.equals(word.word,true) } }
                 if (roots.isNotEmpty()) {
                     item { ChildParagraph("Recorded root notebook connections",accent) }
-                    roots.forEach { root -> item { row(root.root,root.meaning + " · " + root.origin,true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS,index = 2),word) } } }
+                    roots.forEach { root -> item { row(root.root,root.meaning + " · " + root.origin,true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS, key = root.root, index = 2),word) } } }
                 }
                 if (sources.isNotEmpty()) item { row("Word sources","Attribution for the original entry",true) { vm.openChild(ChildPage(ChildKind.SOURCES),word) } }
                 else item { ChildParagraph("No separate source record is available.",ink) }
@@ -766,7 +605,6 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     ?: LexiconData.thirtySixLanguages.firstOrNull { it.first.equals(word.language,true) }?.second
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TranslationWorkshopArtwork(TranslationMotif.fieldNotebook)
                         Text("WORDS IN THEIR HABITAT",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         Text(word.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 32.sp)
                         ChildParagraph(word.language + " · " + word.partOfSpeechLabel,ink)
@@ -802,7 +640,6 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                         var repeatCount by rememberSaveable(word.id) { mutableStateOf(1) }
                         LaunchedEffect(word.id,word.language) { vm.loadPronunciationVoices(word.language) }
                         val voiceId = selectedVoice.takeIf { id -> voices.any { it.first == id } }
-                        TranslationWorkshopArtwork(TranslationMotif.bellFlower)
                         Text("THE SOUND OF WORDS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         Text(word.word,color = ink,fontFamily = DisplayFontFamily,fontSize = 36.sp)
                         ChildParagraph(word.language,ink)
@@ -840,7 +677,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 item { row("Pronunciation Studio", "Listen at two speeds", true) {
                     vm.openChild(ChildPage(ChildKind.WORD_ACTIONS, index = 1), word)
                 } }
-                item { row("Word Builder", null, true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS, index = 2), word) } }
+                item { row("Word Builder", null, true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS, key = word.word, index = 2), word) } }
                 item { row("Word Relationships", null, true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS, index = 3), word) } }
                 item { row("Etymology Journey", null, true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS, index = 4), word) } }
                 item { row("Usage & Context", null, true) { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS, index = 5), word) } }
@@ -896,25 +733,11 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     }) { Text("Create study list") }
                 }
             }
-            ChildKind.NEW_TEMPLATE -> item {
-                var heading by rememberSaveable { mutableStateOf("") }
-                var description by rememberSaveable { mutableStateOf("") }
-                var category by rememberSaveable { mutableStateOf(TemplateCategory.LEARNING) }
-                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(heading, { heading = it }, label = { Text("Template name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(description, { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
-                    Text("Category", color = ink, fontFamily = DisplayFontFamily)
-                    TemplateCategory.entries.forEach { choice ->
-                        OutlinedButton(onClick = { category = choice }, modifier = Modifier.fillMaxWidth()) {
-                            Text((if (category == choice) "✓ " else "") + choice.label)
-                        }
-                    }
-                    Button(enabled = heading.isNotBlank(), onClick = {
-                        val created = vm.createCustomTemplate(heading, description, category)
-                        vm.navigateBack()
-                        vm.openChild(ChildPage(ChildKind.TEMPLATE, created.id))
-                    }) { Text("Create template") }
-                }
+            ChildKind.NEW_TEMPLATE, ChildKind.EDIT_TEMPLATE -> item {
+                if (page.kind == ChildKind.EDIT_TEMPLATE && template?.id?.startsWith("tpl_") != true)
+                    ChildParagraph("This template cannot be edited.", ink)
+                else Folio(vm, state, 0.5.dp, PageArt.Editor).TemplateDesk(
+                    template.takeIf { page.kind == ChildKind.EDIT_TEMPLATE })
             }
             ChildKind.NOTE_EDITOR, ChildKind.TEMPLATE_DRAFT -> {
                 val valid = if (page.kind == ChildKind.NOTE_EDITOR) note != null else template != null
@@ -922,7 +745,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 else if (page.kind == ChildKind.NOTE_EDITOR && note != null) item { NotebookEditor(vm,note,ink,accent,card,rule) }
                 else item {
                     ChildEditor(note?.title ?: template?.title.orEmpty(),
-                        note?.body ?: template?.let { it.sampleWords.joinToString(", ").ifBlank { it.subtitle } }.orEmpty()) { heading, body ->
+                        note?.body ?: template?.draftText().orEmpty()) { heading, body ->
                         if (page.kind == ChildKind.NOTE_EDITOR && note != null) {
                             vm.updateNote(note.id, heading, body); vm.navigateBack()
                         } else if (template != null) {
@@ -936,40 +759,34 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             ChildKind.EDIT_STUDY_LIST -> {
                 if (list == null) item { ChildParagraph("This study list no longer exists.", ink) }
                 else {
+                    val matches = list.wordIds.distinct().map { id -> id to (vm.resolveWord(id)?.word ?: id) }
+                        .filter { it.second.contains(listFilter.trim(), true) }
                     item {
-                        var name by rememberSaveable(list.id) { mutableStateOf(list.title) }
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        var name by rememberSaveable(list.id, list.title) { mutableStateOf(list.title) }
+                        val sheet = Folio(vm, state, 0.5.dp, PageArt.ListDetail)
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             OutlinedTextField(name, { name = it }, modifier = Modifier.fillMaxWidth(), label = { Text("List name") }, singleLine = true)
-                            Button(enabled = name.isNotBlank() && name.trim() != list.title, onClick = { vm.renameStudyList(list.id, name) }) { Text("Save name") }
+                            if (name.trim().length > 160) SettingsBody("Use up to 160 characters.", ink)
+                            else if (name.isNotBlank() && name.trim() != list.title) {
+                                LibraryButton(state, "Save name") { vm.renameStudyList(list.id, name) }
+                            }
+                            SettingsSection("Words in this list", ink)
+                            sheet.PreferenceSearch("Find a word in this list", listFilter) { listFilter = it }
+                            if (matches.isEmpty()) SettingsBody(if (listFilter.isBlank()) "This list is empty." else "No matching words.", ink)
                         }
                     }
-                    item { ChildParagraph("Remove words below. Learned progress adjusts automatically.", ink) }
-                    list.wordIds.distinct().forEach { id -> item(key = "remove:" + id) {
-                        val name = vm.resolveWord(id)?.word ?: id
-                        row("Remove " + name, null, false) { removeWordId = id; confirm = "remove_word" }
+                    matches.forEach { (id, name) -> item(key = "remove:" + id) {
+                        val sheet = Folio(vm, state, 0.5.dp, PageArt.ListDetail)
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(name, Modifier.weight(1f), color = ink, fontFamily = LongFontFamily, fontSize = 19.sp)
+                            sheet.ButtonIcon(androidx.compose.material.icons.Icons.Outlined.Delete, "Remove " + name) {
+                                removeWordId = id
+                                confirm = "remove_word"
+                            }
+                        }
+                        androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = rule)
                     } }
                     if (list.id.startsWith("sl_custom_")) item { row("Delete study list", null, false) { confirm = "delete_list" } }
-                }
-            }
-            ChildKind.EDIT_TEMPLATE -> {
-                if (template == null || !template.id.startsWith("tpl_")) item { ChildParagraph("This template cannot be edited.", ink) }
-                else item {
-                    var heading by rememberSaveable(template.id) { mutableStateOf(template.title) }
-                    var description by rememberSaveable(template.id) { mutableStateOf(template.subtitle) }
-                    var samples by rememberSaveable(template.id) { mutableStateOf(template.sampleWords.joinToString(", ")) }
-                    var category by rememberSaveable(template.id) { mutableStateOf(template.category) }
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(heading, { heading = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Template name") }, singleLine = true)
-                        OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 3)
-                        OutlinedTextField(samples, { samples = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Sample words, separated by commas") }, minLines = 2)
-                        TemplateCategory.entries.forEach { choice ->
-                            OutlinedButton(onClick = { category = choice }, modifier = Modifier.fillMaxWidth()) { Text((if (category == choice) "✓ " else "") + choice.label) }
-                        }
-                        Button(enabled = heading.isNotBlank(), onClick = {
-                            vm.updateCustomTemplate(template.id, heading, description, category, samples)
-                            vm.navigateBack()
-                        }) { Text("Save template") }
-                    }
                 }
             }
             ChildKind.STUDY_LIST -> if (page.index in 1..3) {
@@ -1005,9 +822,18 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
             ChildKind.TEMPLATE -> {
                 if (template == null) item { ChildParagraph("This template is no longer available.", ink) }
                 else {
-                    item { ChildParagraph(template.subtitle, ink) }
-                    item { row("Write from template", "Open an editable note", true) { vm.openChild(ChildPage(ChildKind.TEMPLATE_DRAFT, template.id)) } }
-                    template.sampleWords.forEach { term -> item { row(term, "Look up in the dictionary", true) { vm.lookupSelectedText(term) } } }
+                    item {
+                        Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (template.subtitle.isNotBlank()) ChildParagraph(template.subtitle, ink)
+                            LibraryButton(state, "Write from template") {
+                                vm.openChild(ChildPage(ChildKind.TEMPLATE_DRAFT, template.id))
+                            }
+                        }
+                    }
+                    if (template.sampleWords.isNotEmpty()) item {
+                        SettingsSection("Words to look up", ink, Modifier.padding(horizontal = 18.dp))
+                    }
+                    template.sampleWords.forEach { term -> item { row(term, "Open dictionary entry", true) { vm.lookupSelectedText(term) } } }
                     item { row(if (template.starred) "Unstar template" else "Star template", null, false) { vm.toggleTemplateStar(template.id) } }
                     if (template.id.startsWith("tpl_")) {
                         item { row("Edit template", null, true) { vm.openChild(ChildPage(ChildKind.EDIT_TEMPLATE, template.id)) } }
@@ -1079,13 +905,7 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                     item { TranslationResultForm(vm, word, translation, ink, accent, card, rule) }
                 }
             }
-            ChildKind.SOURCES -> {
-                if (sources.isEmpty()) item { ChildParagraph("No source page is recorded for this entry.", ink) }
-                else {
-                    item { ChildParagraph("Wiktionary contributors. Source pages include attribution and revision history.", ink) }
-                    sources.forEach { source -> item { row("Copy source link", source, false) { clipboard.setText(AnnotatedString(source)) } } }
-                }
-            }
+            ChildKind.SOURCES -> item { EntrySources(vm, word, sources, ink, accent, rule) }
             ChildKind.LANGUAGES -> if (page.index == 3) {
                 item { LocalCatalogueInstallForm(vm,ink,accent) }
             } else if (page.index == 4) {
@@ -1096,7 +916,6 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 val starter = LexiconData.dictionary.flatMap { LexiconData.translationsFor(it) }.groupingBy { it.code }.eachCount()
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TranslationWorkshopArtwork(TranslationMotif.catalogueCabinet)
                         Text("THE OFFLINE CATALOGUE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                         ChildParagraph("Local resources, kept together in one verified dictionary volume.",ink)
                         Text("Integrity and storage",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
@@ -1138,14 +957,13 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 val installed = info?.languages.orEmpty().associateBy { it.code }
                 val starter = entries.groupingBy { it.second.code }.eachCount()
                 item {
-                    TranslationWorkshopArtwork(TranslationMotif.atlasCompass)
                     Text("THE SCHOLAR'S ATLAS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp,modifier = Modifier.padding(horizontal = 18.dp))
                     ChildParagraph("Explore the languages of the world, one volume at a time. The atlas includes planned languages as well as resources present on this device.",ink)
                     ChildParagraph(if (state.catalogLoading) "Checking bundled dictionary…" else installed.size.toString() + " catalog languages · " + names.size + " atlas entries",ink)
                 }
                 item { row("Language Pair Manager", "Choose preferred directions", true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 1)) } }
                 item { row("Offline Library & Downloads", "Inspect bundled dictionary resources", true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 2)) } }
-                item { row("Phrase & Idiom Explorer", "Browse recorded English expressions", true) { vm.openChild(ChildPage(ChildKind.IDIOM)) } }
+                item { row("Phrase & Idiom Explorer", "Browse recorded expressions", true) { vm.openChild(ChildPage(ChildKind.IDIOM)) } }
                 item {
                     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(languageQuery,{ languageQuery = it.take(100) },label = { Text("Find a language") },singleLine = true,modifier = Modifier.fillMaxWidth())
@@ -1175,7 +993,6 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 if (page.index == 0) {
                     item {
                         Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TranslationWorkshopArtwork(TranslationMotif.languageLeaf)
                             Text("A LANGUAGE IN THE ATLAS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                             ChildParagraph("Language group: " + atlasFamily(page.key),ink)
                             ChildParagraph("Principal writing system: " + atlasScript(page.key),ink)
@@ -1191,24 +1008,49 @@ private fun ChildReadingScreen(vm: LexiconViewModel, page: ChildPage) {
                 }
                 if (page.index < 0) {
                     val info = state.catalogInfo
-                    item { TranslationWorkshopArtwork(TranslationMotif.sealedVolume) }
-                    item { ChildParagraph("THE OFFLINE VOLUME RECORD",accent) }
-                    if (catalogLanguage != null && info != null) {
-                        item { ChildParagraph(catalogLanguage.name, ink) }
-                        item { ChildParagraph(catalogLanguage.wordCount.toString() + " dictionary entries · " + catalogLanguage.translationCount + " translation records", ink) }
-                        item { ChildParagraph(if (info.developmentOnly) "Development catalog with partial coverage." else if (info.complete) "Bundled catalog accepted by the coverage and integrity checks." else "Coverage gate has not passed.", ink) }
-                        item { ChildParagraph("Shared catalog size: " + android.text.format.Formatter.formatFileSize(context,info.fileSizeBytes) + " · schema " + info.schemaVersion,ink) }
-                        item { ChildParagraph("SHA-256 of the shared catalog: " + info.sha256,ink) }
-                        item { ChildParagraph("Languages share one local SQLite catalog. Individual pack sizes, download versions and independent deletion are not supported.",ink) }
-                        val sample = vm.catalogWords(page.key,0,1).firstOrNull()
-                        if (sample != null) item { row("Inspect a recorded entry",sample.word,true) { vm.openWord(sample) } }
-                    } else {
-                        val count = entries.count { it.second.code == page.key }
-                        item { ChildParagraph(if (page.key == "en") "Bundled starter English dictionary." else if (count > 0) count.toString() + " starter equivalents · included with Lexora" else "No local dictionary records identified for this language.",ink) }
-                        item { ChildParagraph("No separate pack is installed. No download source is configured.",ink) }
+                    val starter = entries.filter { it.second.code == page.key }
+                    val english = page.key == "en" && info == null
+                    val available = catalogLanguage != null || english || starter.isNotEmpty()
+                    val languageName = catalogLanguage?.name ?: locale.displayLanguage.ifBlank { page.key }
+                    item {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(languageName, color = ink, fontFamily = DisplayFontFamily, fontSize = 28.sp, lineHeight = 34.sp)
+                            Text(when {
+                                catalogLanguage != null -> "${catalogLanguage.wordCount} entries · ${catalogLanguage.translationCount} translations"
+                                english -> "English starter dictionary"
+                                starter.isNotEmpty() -> "${starter.size} starter translations"
+                                else -> "No local entries for this language"
+                            }, color = accent, fontFamily = LongFontFamily, fontSize = 17.sp, lineHeight = 24.sp)
+                        }
                     }
-                    item { ChildParagraph("Pronunciation depends on an installed device voice. Dictionary availability does not guarantee a speech voice or sentence translation.",ink) }
-                    item { row("Return to language profile",null,true) { vm.openChild(ChildPage(ChildKind.LANGUAGE,page.key,0)) } }
+                    if (catalogLanguage != null && info != null) {
+                        item { ChildParagraph(when {
+                            info.developmentOnly -> "This development catalogue has partial coverage."
+                            info.complete -> "This language is part of the verified offline catalogue."
+                            else -> "This catalogue has not passed all coverage checks."
+                        }, ink) }
+                    }
+                    item { row(if (available) "Browse $languageName" else "Open language profile", null, true) {
+                        vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key, 0))
+                    } }
+                    if (info != null && catalogLanguage != null) {
+                        val sample = catalogWords.firstOrNull()
+                        if (sample != null) item { row("Inspect a recorded entry", sample.word, true) { vm.openWord(sample) } }
+                        item { row(if (showFileDetails) "Hide file details" else "Catalogue file details",
+                            android.text.format.Formatter.formatFileSize(context, info.fileSizeBytes) + " · shared across languages", false) {
+                            showFileDetails = !showFileDetails
+                        } }
+                        if (showFileDetails) item {
+                            ChildParagraph("SQLite schema ${info.schemaVersion} · SHA-256\n${info.sha256}\n\nLanguages cannot be removed individually from this file.", ink)
+                        }
+                    } else {
+                        item { ChildParagraph("Separate dictionary downloads are unavailable. You can install a trusted local catalogue instead.", ink) }
+                        item { row("Install a catalogue", "Choose a folder on this device", true) {
+                            vm.openChild(ChildPage(ChildKind.LANGUAGES, index = 3))
+                        } }
+                    }
+                    item { ChildParagraph("Pronunciation uses your device’s voices. Passage translation requires separate language packs.", ink) }
                     item { row("Offline Library & Downloads",null,true) { vm.openChild(ChildPage(ChildKind.LANGUAGES,index = 2)) } }
                 } else if (catalogLanguage != null) {
                     item { row("Offline Pack Detail", null, true) { vm.openChild(ChildPage(ChildKind.LANGUAGE, page.key, -1)) } }

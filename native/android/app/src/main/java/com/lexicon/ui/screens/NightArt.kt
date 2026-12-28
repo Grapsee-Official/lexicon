@@ -20,7 +20,7 @@ import com.lexicon.ui.components.featherWatercolor
 import com.lexicon.ui.theme.*
 
 // Each plate contains complete watercolour night scenes. Index by subject,
-// independently of the dimensions and text placement of the daytime sheets.
+// independently of the native layout.
 internal enum class Moon(val atlas: Int, val cell: Int) {
     Fields(R.drawable.night_horizons, 0),
     Crossing(R.drawable.night_horizons, 1),
@@ -128,63 +128,6 @@ internal fun nightSubject(subject: String): Moon {
     }
 }
 
-internal val Folio.nightScene: Moon
-    get() =
-        when (sourceId) {
-            R.drawable.folio_settings -> Moon.Mill
-            R.drawable.folio_access -> Moon.Porch
-            R.drawable.folio_input -> Moon.Post
-            R.drawable.folio_privacy -> Moon.Gate
-            R.drawable.folio_help -> Moon.Shop
-            R.drawable.folio_appearance -> Moon.Roses
-            R.drawable.folio_more -> Moon.Lantern
-            R.drawable.folio_profile ->
-                if (s.childPage?.kind == ChildKind.ONBOARDING) Moon.Manor else Moon.Roses
-            R.drawable.folio_history -> Moon.Willow
-            R.drawable.folio_editor -> Moon.Ink
-            R.drawable.folio_collection -> Moon.Journal
-            R.drawable.folio_list_detail -> Moon.Study
-            R.drawable.folio_flashcards -> Moon.Church
-            R.drawable.folio_progress -> Moon.Progress
-            R.drawable.folio_planner,
-            R.drawable.folio_week -> Moon.Planner
-            R.drawable.folio_shelf -> Moon.Library
-            R.drawable.folio_garden -> Moon.Garden
-            R.drawable.folio_explorer -> Moon.Atlas
-            R.drawable.folio_italiano -> if (s.childPage?.key == "it") Moon.Tuscany else Moon.Atlas
-            R.drawable.folio_packs -> Moon.Satchel
-            R.drawable.folio_phrases -> Moon.Robin
-            R.drawable.folio_roots -> Moon.Quill
-            R.drawable.folio_dictionary -> Moon.Cottage
-            R.drawable.folio_result -> Moon.Ink
-            R.drawable.folio_study -> Moon.Study
-            R.drawable.folio_search -> Moon.Lantern
-            R.drawable.folio_daily ->
-                when (s.route) {
-                    ScreenRoute.WORD_OF_THE_DAY -> Moon.Brook
-                    ScreenRoute.EXPANDED_EXPLORATION -> Moon.Atlas
-                    else -> Moon.Willow
-                }
-            else -> Moon.Manor
-        }
-
-internal val Folio.nightBanner
-    get() =
-        when (sourceId) {
-            R.drawable.folio_garden -> Moon.Arch
-            R.drawable.folio_packs,
-            R.drawable.folio_result -> Moon.Meadow
-            R.drawable.folio_explorer,
-            R.drawable.folio_dictionary,
-            R.drawable.folio_progress -> Moon.BridgeBooks
-            R.drawable.folio_week,
-            R.drawable.folio_planner,
-            R.drawable.folio_roots -> Moon.Lane
-            else -> Moon.River
-        }
-
-// Measure the vignette inside the available space before applying the mask.
-// Otherwise a tall image in a wide slot has unmasked edges inside the letterbox.
 @Composable
 internal fun NightVignette(
     art: Painter,
@@ -214,9 +157,4 @@ internal fun Folio.Nocturne(scene: Moon, mod: Modifier, ratio: Float? = null, le
         left = if (panorama) .075f else left,
         edge = if (panorama) .09f else .18f,
     )
-}
-
-@Composable
-internal fun Folio.Moonrise(mod: Modifier, wideTitle: Boolean = false) {
-    NightLandscape(nightScene, mod, s.quietArtwork, wideTitle)
 }

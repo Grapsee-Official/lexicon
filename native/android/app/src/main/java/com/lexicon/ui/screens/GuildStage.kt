@@ -1,5 +1,9 @@
 package com.lexicon.ui.screens
 
+import androidx.compose.material3.MaterialTheme
+import com.lexicon.ui.theme.DarkBackground
+import com.lexicon.ui.theme.DarkForeground
+import com.lexicon.ui.theme.DarkPrimary
 import android.media.MediaPlayer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -123,6 +127,7 @@ internal fun GuildStage(
 /** Both the painting and its six touch targets use the same scale, including on short phones. */
 @Composable
 private fun KitPainting(modifier: Modifier, panelTop: Float, record: GuildRecord, choose: (Boolean, Int) -> Unit) {
+    val night = MaterialTheme.colorScheme.background == DarkBackground
     val art = ImageBitmap.imageResource(R.drawable.guild_kit)
     BoxWithConstraints(modifier.clipToBounds().background(Color(0xFF372419))) {
         val height = panelTop.takeIf { it > 0f } ?: constraints.maxHeight.toFloat()
@@ -147,8 +152,8 @@ private fun KitPainting(modifier: Modifier, panelTop: Float, record: GuildRecord
             }.size(48.dp).semantics { contentDescription = label }
                 .selectable(selected, role = Role.RadioButton) { choose(cloak, index) }, contentAlignment = Alignment.Center) {
                 if (selected) Icon(Icons.Outlined.Check, null,
-                    Modifier.size(25.dp).background(Color(0xF5FFF3D9), CircleShape).padding(4.dp), tint = Color(0xFF234D42))
-                else Box(Modifier.size(10.dp).background(Color(0xC3FFF3D9), CircleShape))
+                    Modifier.size(25.dp).background(if (night) DarkForeground else Color(0xF5FFF3D9), CircleShape).padding(4.dp), tint = if (night) DarkPrimary else Color(0xFF234D42))
+                else Box(Modifier.size(10.dp).background(if (night) DarkForeground.copy(.78f) else Color(0xC3FFF3D9), CircleShape))
             }
         }
     }

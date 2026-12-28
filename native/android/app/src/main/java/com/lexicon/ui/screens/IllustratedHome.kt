@@ -1,6 +1,19 @@
 package com.lexicon.ui.screens
 
+import com.lexicon.ui.theme.DarkAccent
+import com.lexicon.ui.theme.DarkCard
+import com.lexicon.ui.theme.DarkDeep
+import com.lexicon.ui.theme.DarkForeground
+import com.lexicon.ui.theme.DarkHighlight
+import com.lexicon.ui.theme.DarkMutedForeground
+import com.lexicon.ui.theme.DarkPrimary
+import com.lexicon.ui.theme.DarkSecondary
 import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Search
+import com.lexicon.ui.components.BottomNav
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -24,7 +37,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.lexicon.BuildConfig
 import com.lexicon.R
 import com.lexicon.data.*
 import androidx.compose.ui.res.painterResource
@@ -44,8 +56,8 @@ private val daylight = HomePalette(
     Color(0xFFF9F1E5), Color(0xFFFDF8F0), Color(0xFF574F44), Color(0xFF795F39),
 )
 private val moonlight = HomePalette(
-    Color(0xFF071119), Color(0xFFF0D89A), Color(0xFFF0E3CF), Color(0xFF26313A),
-    Color(0xFF0B151B), Color(0xFF0F171D), Color(0xFFBBAD9C), Color(0xFFD4A45A),
+    DarkDeep, DarkHighlight, DarkForeground, DarkSecondary,
+    DarkCard, DarkPrimary, DarkMutedForeground, DarkAccent,
 )
 
 // Each source uses its own pixel coordinates on a shared 864-unit layout.
@@ -62,26 +74,26 @@ private fun Modifier.action(label: String, onClick: () -> Unit) =
     semantics { contentDescription = label }.clickable(role = Role.Button, onClick = onClick)
 
 @Composable
-internal fun IllustratedHome(vm: LexiconViewModel, night: Boolean, isCapture: Boolean) {
+internal fun IllustratedHome(vm: LexiconViewModel, night: Boolean) {
     val palette = if (night) moonlight else daylight
     // The painted labels and their controls share one coordinate system.
     // Keep this density override local to Home, never the reader or search.
     val density = LocalDensity.current.density
     CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 1f)) {
         Box(Modifier.fillMaxSize().background(palette.paper).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
-            IllustratedPage(vm, night, isCapture, palette)
+            IllustratedPage(vm, night, palette)
         }
     }
 }
 
 @Composable
-private fun IllustratedPage(vm: LexiconViewModel, night: Boolean, isCapture: Boolean, palette: HomePalette) {
+private fun IllustratedPage(vm: LexiconViewModel, night: Boolean, palette: HomePalette) {
     val leaf = palette.leaf
     val rule = palette.rule
     val ink = palette.ink
     val sheet = artSheet(if (night) R.drawable.night_home else R.drawable.lexora_daylight_atlas)
     val state by vm.uiState.collectAsStateWithLifecycle()
-    val daily = if (isCapture || (BuildConfig.DEBUG && BuildConfig.APPLICATION_ID.endsWith(".debug.home"))) LexiconData.wordOfTheDay else LexiconData.featuredWord()
+    val daily = LexiconData.featuredWord()
     var notifications by remember { mutableStateOf(false) }
     var voice by remember { mutableStateOf(false) }
     if (voice) VoicePanel(vm) { voice = false }
@@ -111,12 +123,27 @@ private fun IllustratedPage(vm: LexiconViewModel, night: Boolean, isCapture: Boo
                         }
                         Box(Modifier.width(u * 124).fillMaxHeight().action("Profile") { vm.openProfile() })
                     }
-                    Row(Modifier.offset(u * 43, u * 528).size(u * 625, u * 90).clip(CircleShape)) {
+                    if (night) {
+                        Row(Modifier.offset(u * 38, u * 521).size(u * 640, u * 106)
+                            .clip(CircleShape).nightSearch(CircleShape, state.highContrast),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button) { vm.openSearch() }
+                                .padding(start = u * 26), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.Search, null, Modifier.size(u * 43), tint = leaf)
+                                Text("Search for a word...", Modifier.padding(start = u * 18),
+                                    fontFamily = BodyFontFamily, color = palette.muted, fontSize = type(25))
+                            }
+                            Icon(Icons.Outlined.PhotoCamera, null, Modifier.size(u * 100)
+                                .action("Camera search") { vm.openSearchAcquisition("camera") }.padding(u * 29), tint = leaf)
+                            Icon(Icons.Outlined.Mic, null, Modifier.size(u * 100)
+                                .action("Voice search") { voice = true }.padding(u * 29), tint = leaf)
+                        }
+                    } else Row(Modifier.offset(u * 43, u * 528).size(u * 625, u * 90).clip(CircleShape)) {
                         Box(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button) { vm.openSearch() },
                             contentAlignment = Alignment.CenterStart) {
-                            Text("Search for a word...", fontFamily = BodyFontFamily, color = if (night) Color(0xFF9D9488) else Color(0xFFB59D7C),
+                            Text("Search for a word...", fontFamily = BodyFontFamily, color = Color(0xFFB59D7C),
                                 fontSize = type(22), modifier = Modifier.padding(start = u * 84)
-                                    .width(u * 255).background(if (night) palette.card else Color(0xFFFCFBF9)).padding(horizontal = u * 6, vertical = u * 6))
+                                    .width(u * 255).background(Color(0xFFFCFBF9)).padding(horizontal = u * 6, vertical = u * 6))
                         }
                         Box(Modifier.width(u * 74).fillMaxHeight().action("Camera search") { vm.openSearchAcquisition("camera") })
                         Box(Modifier.width(u * 78).fillMaxHeight().action("Voice search") { voice = true })
@@ -132,13 +159,14 @@ private fun IllustratedPage(vm: LexiconViewModel, night: Boolean, isCapture: Boo
                             Text(tag.label, color = leaf, fontFamily = BodyFontFamily, fontSize = type(20))
                         }
                     }
-                    Art(sheet, if (night) 686 else 697, if (night) 712 else 718, 72, if (night) 58 else 57, Modifier.size(u * 72, u * 57)
-                        .action("All categories", directory))
+                    val categories = Modifier.size(u * 72, u * 57).action("All categories", directory)
+                    if (night) Icon(Icons.Outlined.GridView, null, categories.padding(u * 7), tint = leaf)
+                    else Art(sheet, 697, 718, 72, 57, categories)
                 }
                 Spacer(Modifier.height(gap * .5f))
-                if (daily.id == LexiconData.wordOfTheDay.id) {
+                if (!night && daily.id == LexiconData.wordOfTheDay.id) {
                     Box(Modifier.fillMaxWidth().height(u * 295)) {
-                        Art(sheet, 0, if (night) 780 else 787, sheet.width, if (night) 292 else 295, Modifier.fillMaxSize()
+                        Art(sheet, 0, 787, sheet.width, 295, Modifier.fillMaxSize()
                             .action("Word of the day. ${daily.word}. ${daily.definitions.first()}", openDaily))
                         Box(Modifier.offset(u * 274, u * 85).size(u * 78, u * 86)
                             .action("Pronounce ${daily.word}") { vm.pronounce(daily.word) })
@@ -209,15 +237,16 @@ private fun IllustratedPage(vm: LexiconViewModel, night: Boolean, isCapture: Boo
                 }
                 Spacer(Modifier.height(gap * .4f))
             }
-            Box(Modifier.fillMaxWidth().height(u * 158), contentAlignment = Alignment.Center) {
-                Row(Modifier.size(u * 810, u * 120).shadow(if (night) 0.dp else u * 12, CircleShape,
+            if (night) {
+                BottomNav(vm)
+            } else Box(Modifier.fillMaxWidth().height(u * 158), contentAlignment = Alignment.Center) {
+                Row(Modifier.size(u * 810, u * 120).shadow(u * 12, CircleShape,
                     ambientColor = Color(0xFFAC8754), spotColor = Color(0xFFB39672))
-                    .background(palette.dock, CircleShape)
-                    .then(if (night) Modifier.border(u * 1.5f, rule, CircleShape) else Modifier)) {
+                    .background(palette.dock, CircleShape)) {
                     val tabs = listOf(TabKey.HOME, TabKey.DICTIONARY, TabKey.SEARCH, TabKey.COLLECTIONS, TabKey.EXPLORE)
                     tabs.forEachIndexed { i, tab ->
                         val label = tab.name.lowercase().replaceFirstChar { it.uppercase() }
-                        val center = if (night) listOf(103,251,408,568,734)[i] else listOf(103,254,412,575,744)[i]
+                        val center = listOf(103,254,412,575,744)[i]
                         Column(Modifier.weight(listOf(152f,151f,165f,161f,181f)[i]).fillMaxHeight()
                             .clip(CircleShape).clickable(role = Role.Tab) {
                                 if (tab == TabKey.SEARCH) vm.openSearch() else vm.setActiveTab(tab)
@@ -226,17 +255,15 @@ private fun IllustratedPage(vm: LexiconViewModel, night: Boolean, isCapture: Boo
                             if (tab == TabKey.SEARCH) {
                                 Spacer(Modifier.height(u * 4))
                                 val seal = Modifier.size(u * 93).clip(CircleShape).semantics { contentDescription = label }
-                                if (night) Art(sheet, 359, 1675, 97, 98, seal)
-                                else Art(sheet, 366, 1682, 93, 93, seal)
+                                Art(sheet, 366, 1682, 93, 93, seal)
                             } else {
                                 Spacer(Modifier.height(u * 19))
                                 val icon = Modifier.size(u * 48, u * 47).clip(CircleShape)
                                 if (tab == TabKey.EXPLORE) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Explore, null, icon, tint = leaf)
-                                else if (night) Art(sheet, center - 24, 1694, 48, 47, icon)
                                 else Art(sheet, center - 24, 1698, 48, 47, icon)
                                 Spacer(Modifier.height(u * 5))
                                 Text(label, fontFamily = BodyFontFamily, fontSize = type(18), lineHeight = type(27),
-                                    color = if (i == 0 || night) leaf else palette.muted)
+                                    color = if (i == 0) leaf else palette.muted)
                                 if (i == 0) Box(Modifier.padding(top = u * 5).size(u * 8).background(leaf, CircleShape))
                             }
                         }

@@ -1,7 +1,15 @@
 package com.lexicon.ui.screens
 
+import com.lexicon.ui.theme.DarkAccent
+import com.lexicon.ui.theme.DarkForeground
+import com.lexicon.ui.theme.DarkHighlight
+import com.lexicon.ui.theme.DarkRule
+import com.lexicon.ui.theme.DarkSecondary
+import com.lexicon.ui.theme.DarkSelected
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -15,123 +23,41 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
-import com.lexicon.R
 import com.lexicon.StudyReminder
 import com.lexicon.data.*
-import com.lexicon.ui.components.featherWatercolor
 import com.lexicon.ui.theme.LongFontFamily
 import java.util.Calendar
-import kotlinx.coroutines.*
 import org.json.JSONArray
 
+private val Folio.studyCover get() = if (night) DarkSecondary else Color(0xFF253F35)
+private val Folio.studyOnCover get() = if (night) DarkForeground else Color(0xFFFFF1D6)
+
 @Composable
-private fun Folio.StudyPainting(
-    title: String,
-    subtitle: String,
-    bottom: Int,
-    history: () -> Unit,
-    bookmark: Boolean? = null,
-) {
-    val scale = 828f / sheet.width
-    val flash = bookmark != null
-    val h = u * ((bottom - 60) * scale)
-    Box(Modifier.fillMaxWidth().height(h)) {
-        if (!night) {
-            Paint(
-                0,
-                60,
-                sheet.width,
-                bottom - 60,
-                Modifier.fillMaxWidth()
-                    .semantics { contentDescription = "$title. $subtitle" }
-                    .featherWatercolor(0f, .05f),
-            )
-        } else {
-            Moonrise(Modifier.matchParentSize(), wideTitle = true)
-            Column(
-                Modifier.padding(start = u * 36, top = if (flash) u * 78 else u * 56)
-                    .fillMaxWidth(.49f)
-            ) {
-                Label(title, if (flash) 46 else 39, true, ink)
-                Gap(14)
-                Label(subtitle, 25, true, italic = flash)
-            }
-        }
-        if (flash)
-            Box(
-                Modifier.align(Alignment.TopStart)
-                    .padding(start = u * 19)
-                    .size(u * 70)
-                    .semantics { contentDescription = "Back" }
-                    .clickable { vm.navigateBack() },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (night) Symbol(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null, 42)
-            }
-        val y =
-            when (bottom) {
-                428 -> 114
-                335 -> 95
-                else -> 100
-            }
-        Box(
-            Modifier.align(Alignment.TopEnd)
-                .offset(x = -u * 22, y = u * ((y - 60) * scale - 34))
-                .size(u * 68)
-                .semantics {
-                    contentDescription =
-                        if (!flash) "Study history"
-                        else if (bookmark == true) "Unpin deck" else "Pin deck"
-                }
-                .clickable(onClick = history),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (flash && (night || bookmark == true))
-                Symbol(
-                    if (bookmark == true) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                    null,
-                    41,
-                    Modifier.background(paper, CircleShape),
-                )
-            else if (night) Symbol(Icons.Outlined.History, null, 40)
-        }
-    }
+private fun StudyCaption(text: String, color: Color) {
+    if (MaterialTheme.colorScheme.background == com.lexicon.ui.theme.DarkBackground) {
+        Text(text, color = color, fontFamily = LongFontFamily, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+            fontSize = 14.sp, lineHeight = 20.sp)
+    } else Text(text, color = color, fontSize = 13.sp, lineHeight = 19.sp)
 }
 
 @Composable
-private fun Folio.CalendarMenu(label: String, items: List<String>, select: (String) -> Unit) {
-    var show by remember { mutableStateOf(false) }
-    Box(Modifier.padding(horizontal = u * 32)) {
-        Row(
-            Modifier.fillMaxWidth()
-                .height(u * 65)
-                .shadow(u * 7, CircleShape)
-                .background(surface, CircleShape)
-                .clickable { show = true }
-                .padding(horizontal = u * 28),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Symbol(Icons.Outlined.CalendarToday, null, 33)
-            Line(label, 25, Modifier.weight(1f).padding(start = u * 23), green, true)
-            Symbol(Icons.Outlined.ExpandMore, null, 37)
-        }
-        DropdownMenu(show, { show = false }, Modifier.background(surface)) {
-            items.forEach { item ->
-                DropdownMenuItem(
-                    text = { Text(item, fontFamily = LongFontFamily, color = ink) },
-                    onClick = {
-                        show = false
-                        select(item)
-                    },
-                )
-            }
-        }
+private fun Folio.StudyButton(label: String, click: () -> Unit) {
+    Button(
+        onClick = click,
+        modifier = Modifier.heightIn(min = if (s.largeTargets) 56.dp else 48.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (night) DarkSelected else studyCover,
+            contentColor = if (night) onFill else studyOnCover,
+        ),
+    ) {
+        Text(label, modifier = Modifier.weight(1f, fill = false), textAlign = TextAlign.Center)
+        Spacer(Modifier.width(8.dp))
+        Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp))
     }
 }
 
@@ -142,9 +68,7 @@ private fun Folio.StudyHistory(data: StudyData, dismiss: () -> Unit) {
         if (active.isEmpty()) Text("Reviews and completed study tasks will appear here.")
         active.asReversed().forEach { day ->
             Text(day.day, fontFamily = LongFontFamily)
-            Text(
-                "${day.count} reviews · ${day.remembered} remembered · ${data.completed(day.day).size} tasks done"
-            )
+            Text("${day.count} reviews · ${day.remembered} remembered · ${data.completed(day.day).size} tasks done")
         }
         Option("Learning progress") {
             dismiss()
@@ -158,293 +82,103 @@ private fun Folio.StudyHistory(data: StudyData, dismiss: () -> Unit) {
 }
 
 @Composable
-private fun Folio.StudyAction(label: String, click: () -> Unit) {
-    Row(
-        Modifier.background(fill(Color(0xFF69783C)), CircleShape)
-            .clickable(onClick = click)
-            .padding(horizontal = u * 38, vertical = u * 11),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Line(label, 25, color = onFill)
-        Icon(
-            Icons.AutoMirrored.Outlined.ArrowForward,
-            null,
-            Modifier.padding(start = u * 14).size(u * 28),
-            onFill,
-        )
+private fun Folio.StudyLinks() {
+    PreferencePanel(s, "Study tools") {
+        PreferenceRow(s, Icons.Outlined.Insights, "Learning progress", click = { studyPage(2) })
+        HorizontalDivider(color = line)
+        PreferenceRow(s, Icons.Outlined.CalendarToday, "Personal study plan", click = { studyPage(3) })
     }
 }
 
 @Composable
-internal fun Folio.Flashcards(tall: Boolean) {
+internal fun Folio.Flashcards() {
     val data = studyData()
     val deck = data.recent
-    var pinned by remember { mutableStateOf(data.prefs.getBoolean("pinned:" + deck.id, false)) }
-    var panel by remember { mutableStateOf("") }
+    val pinned = data.prefs.getBoolean("pinned:" + deck.id, false)
     val learned = deck.cards.count { it.id in data.mastered }
-    val percent = percentOf(learned, deck.cards.size)
-    StudyPainting(
-        "Flashcards & Review",
-        "Learn, recall and retain words that truly matter.",
-        420,
-        {
-            pinned = !pinned
-            data.prefs.edit().putBoolean("pinned:" + deck.id, pinned).apply()
-        },
-        pinned,
-    )
-    if (tall) Gap(19)
-    Column(Modifier.padding(horizontal = u * 42)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(u * 14)) {
-            listOf("Flashcards", "Review", "Spaced\nRepetition", "My Decks").forEachIndexed {
-                i,
-                label ->
-                val rect =
-                    listOf(
-                        intArrayOf(66, 437, 167, 120),
-                        intArrayOf(287, 436, 159, 121),
-                        intArrayOf(501, 435, 151, 100),
-                        intArrayOf(708, 437, 155, 118),
-                    )[i]
-                Column(
-                    Modifier.weight(1f)
-                        .height(u * (if (tall) 195 else 174))
-                        .shadow(u * 7, RoundedCornerShape(u * 26))
-                        .frame(26, if (i == 0) wash else surface)
-                        .then(
-                            if (i == 0) Modifier.border(u * 2, green, RoundedCornerShape(u * 26))
-                            else Modifier
-                        )
-                        .clickable {
-                            when (i) {
-                                0 -> review(deck.id)
-                                1 -> review("review")
-                                2 -> panel = "Spaced repetition"
-                                else -> panel = "My decks"
-                            }
-                        },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    if(night) Nocturne(listOf(Moon.Cards,Moon.Calendar,Moon.Chart,Moon.Deck)[i],Modifier.width(u*(if(tall)148 else 133)),1.4f) else Paint(
-                        rect[0],
-                        rect[1],
-                        rect[2],
-                        rect[3],
-                        Modifier.width(u * (if (tall) 148 else 133))
-                            .featherWatercolor(.08f, .07f, .09f, .09f),
-                    )
-                    Text(
-                        label,
-                        fontSize = size(24),
-                        lineHeight = size(25),
-                        fontFamily = LongFontFamily,
-                        color = ink,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
-        Gap(if (tall) 40 else 26)
-        Box(
-            Modifier.fillMaxWidth()
-                .height(u * (if (tall) 235 else 218))
-                .shadow(u * 7, RoundedCornerShape(u * 32))
-                .frame(32)
-                .clickable { review(deck.id) }
+    val hasReviewed = deck.cards.any { data.records[it.id] != null }
+    var filter by rememberSaveable { mutableStateOf("Starter decks") }
+    var schedule by rememberSaveable { mutableStateOf(false) }
+    val choices = when (filter) {
+        "My decks" -> data.decks.filter { it in data.lists || data.prefs.getBoolean("pinned:" + it.id, false) }
+        else -> data.topics + data.italian
+    }
+    PageHeading("Flashcards & Review", "") {
+        ButtonIcon(
+            if (pinned) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+            if (pinned) "Unpin ${deck.title}" else "Pin ${deck.title}",
+        ) { data.prefs.edit().putBoolean("pinned:" + deck.id, !pinned).apply() }
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).cover(s, studyCover, RoundedCornerShape(20.dp)).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if(night) Nocturne(Moon.Books,Modifier.align(Alignment.CenterStart).width(u*250),1.18f) else Paint(
-                50,
-                648,
-                287,
-                237,
-                Modifier.align(Alignment.CenterStart)
-                    .width(u * (if (tall) 263 else 253))
-                    .featherWatercolor(.04f, .06f, .04f, .08f),
+            StudyCaption(if (hasReviewed) "Last practised deck" else "Start with a deck", studyOnCover)
+            Text(deck.title, fontSize = 30.sp, lineHeight = 36.sp, fontFamily = LongFontFamily, color = studyOnCover)
+            StudyCaption("${deck.cards.size} cards · $learned mastered", studyOnCover)
+            LinearProgressIndicator(
+                progress = { learned.toFloat() / deck.cards.size.coerceAtLeast(1) },
+                modifier = Modifier.fillMaxWidth().height(3.dp),
+                color = if (night) DarkAccent else Color(0xFFE4C783),
+                trackColor = studyOnCover.copy(alpha = .22f),
             )
-            if(night) Nocturne(Moon.Lavender,Modifier.align(Alignment.TopEnd).width(u*132),1.5f) else Paint(
-                705,
-                647,
-                179,
-                122,
-                Modifier.align(Alignment.TopEnd).width(u * 159).featherWatercolor(.04f, .1f, .06f),
+            Button(
+                onClick = { review(deck.id) },
+                colors = ButtonDefaults.buttonColors(containerColor = if (night) DarkSelected else studyOnCover, contentColor = if (night) DarkForeground else studyCover),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(if (hasReviewed) "Practise this deck" else "Start review") }
+        }
+        Column {
+            PreferenceRow(
+                s, Icons.Outlined.History, "Due for review",
+                if (data.due.size == 1) "1 card ready" else "${data.due.size} cards ready",
+                click = { if (data.due.isEmpty()) schedule = true else review("due") },
             )
-            Column(Modifier.padding(start = u * 265, top = u * 34, end = u * 30)) {
-                Text(
-                    "CONTINUE REVIEW",
-                    color = green,
-                    fontFamily = LongFontFamily,
-                    fontSize = size(17),
-                    letterSpacing = size(3),
+            HorizontalDivider(color = line)
+            PreferenceRow(
+                s, Icons.Outlined.DateRange, "Spaced repetition",
+                "See when cards return", click = { schedule = true },
+            )
+        }
+        Column {
+            SettingsSection("Browse decks", ink)
+            Tags(listOf("Starter decks", "My decks"), filter) { filter = it }
+            if (choices.isEmpty()) StudyCaption("Create a study list or pin a deck to see it here.", green)
+            choices.forEach { item ->
+                PreferenceRow(
+                    s, Icons.Outlined.Style, item.title,
+                    if (item.cards.size == 1) "1 card" else "${item.cards.size} cards",
+                    click = { review(item.id) },
                 )
-                Gap(9)
-                Line(deck.title, 34)
-                Gap(9)
-                Line("${deck.cards.size} cards   ·   $percent% mastered", 22)
-                Gap(15)
-                Meter(percent / 100f, Modifier.fillMaxWidth(.78f))
+                HorizontalDivider(color = line)
             }
-            Icon(
-                Icons.Filled.PlayArrow,
-                "Start review",
-                Modifier.align(Alignment.BottomEnd)
-                    .padding(end = u * 30, bottom = u * 24)
-                    .size(u * 61)
-                    .background(fill(Color(0xFF60712C)), CircleShape)
-                    .padding(u * 11),
-                onFill,
-            )
-        }
-        Gap(if (tall) 36 else 20)
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Spacer(
-                Modifier.size(u * 108, u * 2)
-                    .background(Brush.horizontalGradient(listOf(Color.Transparent, green)))
-            )
-            Line("Your Study Today", 30, Modifier.padding(horizontal = u * 22), green)
-            Spacer(
-                Modifier.size(u * 108, u * 2)
-                    .background(Brush.horizontalGradient(listOf(green, Color.Transparent)))
-            )
-        }
-        Gap(if (tall) 27 else 14)
-        val today = data.days.last()
-        val metrics =
-            listOf(
-                data.due.size.toString(),
-                if (today.count == 0) "—" else "${percentOf(today.remembered,today.count)}%",
-                data.streak.toString(),
-            )
-        Row(
-            Modifier.fillMaxWidth().clickable { studyPage(2) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            listOf("Cards to review", "Recall rate", "Day streak").forEachIndexed { i, label ->
-                if (i > 0) Spacer(Modifier.size(u * 2, u * 60).background(line))
-                Row(
-                    Modifier.weight(if (i == 0) 1.25f else 1f),
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    if (night)
-                        Symbol(
-                            listOf(
-                                Icons.Outlined.Style,
-                                Icons.Outlined.CheckCircleOutline,
-                                Icons.Outlined.LocalFireDepartment,
-                            )[i],
-                            null,
-                            46,
-                        )
-                    else
-                        Paint(
-                            listOf(84, 401, 685)[i],
-                            969,
-                            70,
-                            65,
-                            Modifier.width(u * 58).featherWatercolor(.08f, .09f, .06f, .08f),
-                        )
-                    Column(Modifier.padding(start = u * 9)) {
-                        Line(metrics[i], 32)
-                        Line(label, 19)
-                    }
-                }
-            }
-        }
-        Gap(if (tall) 49 else 31)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Line("Explore Decks", 33, Modifier.weight(1f))
-            Line(
-                "See All  →",
-                22,
-                Modifier.clickable { panel = "Explore decks" }.padding(u * 10),
-                green,
-                false,
-            )
-        }
-        Gap(if (tall) 19 else 10)
-        Row(horizontalArrangement = Arrangement.spacedBy(u * 13)) {
-            data.topics.forEachIndexed { i, topic ->
-                Column(
-                    Modifier.weight(1f)
-                        .height(u * (if (tall) 228 else 211))
-                        .shadow(u * 7, RoundedCornerShape(u * 26))
-                        .frame(26)
-                        .clickable { review(topic.id) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    if(night) Nocturne(listOf(Moon.Tea,Moon.Windmill,Moon.Letter,Moon.Nib)[i],Modifier.fillMaxWidth(.96f),1.43f) else Paint(
-                        listOf(52, 278, 495, 716)[i],
-                        1143,
-                        182,
-                        127,
-                        Modifier.fillMaxWidth(.96f).featherWatercolor(.05f, .06f, .06f, .06f),
-                    )
-                    Text(
-                        listOf(
-                            "Everyday\nPhrases",
-                            "Travel &\nPlaces",
-                            "Expressions\n& Idioms",
-                            "Academic\nWords",
-                        )[i],
-                        fontSize = size(21),
-                        lineHeight = size(24),
-                        fontFamily = LongFontFamily,
-                        color = ink,
-                        textAlign = TextAlign.Center,
-                    )
-                    Gap(6)
-                    Line("${topic.cards.size} cards", 18)
-                }
+            if (filter == "My decks") TextButton(onClick = { vm.navigate(ScreenRoute.STUDY_LISTS) }) {
+                Text("Manage study lists", color = green)
             }
         }
     }
-    Gap(if (tall) 27 else 14)
-    if(night) Nocturne(Moon.Crossing,Modifier.fillMaxWidth().height(u*122)) else Paint(0, 1382, 934, 137, Modifier.fillMaxWidth().featherWatercolor(.09f, .11f))
-    if (panel.isNotBlank())
-        Sheet(panel, { panel = "" }) {
-            if (panel == "Spaced repetition") {
-                Text(
-                    "${data.due.size} cards are ready. A missed card returns in ten minutes. Hard cards return tomorrow. Remembered cards start at three days and double up to 90 days."
-                )
-                if (data.due.isNotEmpty())
-                    Option("Review due cards") {
-                        panel = ""
-                        review("due")
-                    }
-                Option("Learning progress") {
-                    panel = ""
-                    studyPage(2)
-                }
-            } else {
-                val choices =
-                    if (panel == "My decks")
-                        data.decks.filter {
-                            it in data.lists || data.prefs.getBoolean("pinned:" + it.id, false)
-                        }
-                    else data.decks
-                choices
-                    .sortedByDescending { data.prefs.getBoolean("pinned:" + it.id, false) }
-                    .forEach { item ->
-                        Option(item.title + " · " + item.cards.size + " cards") {
-                            panel = ""
-                            review(item.id)
-                        }
-                    }
-                Option("Manage study lists") {
-                    panel = ""
-                    vm.navigate(ScreenRoute.STUDY_LISTS)
-                }
-                Option("Personal study plan") {
-                    panel = ""
-                    studyPage(3)
-                }
-            }
+    Spacer(Modifier.height(20.dp))
+    StudyLinks()
+    if (schedule) Sheet("Spaced repetition", { schedule = false }) {
+        Text(if (data.due.isEmpty()) "No cards are due right now." else "${data.due.size} cards ready to review.")
+        Text("Again brings a card back in ten minutes. Hard brings it back tomorrow. Remembered starts at three days for a new card, with longer intervals as recall improves.")
+        if (data.due.isNotEmpty()) Option("Review due cards") {
+            schedule = false
+            review("due")
         }
+        Option("Review all enrolled cards") {
+            schedule = false
+            review("review")
+        }
+        Option("Learning progress") {
+            schedule = false
+            studyPage(2)
+        }
+    }
 }
 
 @Composable
@@ -484,14 +218,14 @@ internal fun Folio.StudySession(page: ChildPage) {
     val session = "session:folio:" + page.key
     val cards = remember(page.key) { deck?.cards ?: data.sessionCards(page.key) }
     val byId = remember { cards.associateBy { it.id } }
-    val pending = remember {
-        val stored =
-            runCatching { JSONArray(prefs.getString(session, "[]")) }.getOrElse { JSONArray() }
-        (0 until stored.length()).map { stored.optString(it) }.filter { it in byId }
-    }
+    val pending = remember(page.key) { pendingReview(prefs, page.key, byId.keys) }
     val limit = if (page.key == "italian") cards.size else s.todayGoalWords.coerceIn(1, 50)
     var queue by rememberSaveable {
-        mutableStateOf(ArrayList(pending.ifEmpty { cards.take(limit).map { it.id } }))
+        mutableStateOf(ArrayList(pending.ifEmpty {
+            val ids = cards.map { it.id }
+            if (page.key == "due" || page.key == "review") ids.take(limit)
+            else reviewBatch(ids, ids.associateWith(data.journal::record), limit)
+        }))
     }
     val length = rememberSaveable {
         if (pending.isEmpty()) queue.size
@@ -518,15 +252,7 @@ internal fun Folio.StudySession(page: ChildPage) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Meter(if (length == 0) 0f else 1 - queue.size.toFloat() / length, Modifier.fillMaxWidth())
-        Gap(66)
-        if(night) Nocturne(Moon.Church,Modifier.fillMaxWidth(.8f),1.6f) else Paint(
-            434,
-            109,
-            486,
-            304,
-            Modifier.fillMaxWidth(.8f).featherWatercolor(.21f, .1f, .19f, .08f),
-        )
-        Gap(24)
+        Spacer(Modifier.height(24.dp))
         if (card == null) {
             Line(if (length > 0) "Review complete" else "No cards ready", 39)
             Gap(18)
@@ -537,33 +263,33 @@ internal fun Folio.StudySession(page: ChildPage) {
                 true,
             )
             Gap(30)
-            StudyAction("Learning progress") { studyPage(2) }
+            StudyButton("Learning progress") { studyPage(2) }
             Gap(25)
             Chip("Back", false) { vm.navigateBack() }
         } else {
             Column(
-                Modifier.fillMaxWidth()
-                    .frame(38)
-                    .clickable { revealed = !revealed }
-                    .padding(u * 38),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).cover(s, studyCover, RoundedCornerShape(20.dp))
+                    .heightIn(min = 240.dp).padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(u * 20),
+                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
             ) {
-                Line(card.language, 23, color = green, serif = false)
+                StudyCaption(card.language, studyOnCover)
                 Text(
                     card.word,
-                    color = ink,
-                    fontSize = size(49),
+                    color = studyOnCover,
+                    fontSize = 34.sp,
                     fontFamily = LongFontFamily,
-                    lineHeight = size(59),
+                    lineHeight = 40.sp,
                     textAlign = TextAlign.Center,
                 )
-                ButtonIcon(Icons.AutoMirrored.Outlined.VolumeUp, "Listen") {
-                    vm.pronounce(card.word, card.language)
+                IconButton(onClick = { vm.pronounce(card.word, card.language) }) {
+                    Icon(Icons.AutoMirrored.Outlined.VolumeUp, "Listen", tint = studyOnCover)
                 }
-                Ruler()
-                if (revealed) Label(card.definition, 31, true)
-                else Line("Tap to reveal", 25, color = green)
+                if (revealed) {
+                    HorizontalDivider(color = studyOnCover.copy(alpha = .35f))
+                    Text(card.definition, color = studyOnCover, fontFamily = LongFontFamily,
+                        fontSize = 22.sp, lineHeight = 30.sp, textAlign = TextAlign.Center)
+                }
             }
             Gap(34)
             if (revealed) {
@@ -571,8 +297,8 @@ internal fun Folio.StudySession(page: ChildPage) {
                     listOf("Again", "Hard", "Remembered").forEachIndexed { rating, label ->
                         Box(
                             Modifier.weight(if (rating == 2) 1.55f else 1f)
-                                .height(u * 90)
-                                .frame(38, if (rating == 2) fill(Color(0xFF65733F)) else surface)
+                                .heightIn(min=48.dp)
+                                .frame(28, if (rating == 2) fill(Color(0xFF65733F)) else surface)
                                 .clickable {
                                     if (queue.firstOrNull() != card.id) return@clickable
                                     val next = queue.drop(1)
@@ -607,609 +333,323 @@ internal fun Folio.StudySession(page: ChildPage) {
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Line(label, 24, color = if (rating == 2) onFill else green)
+                            Text(label, color = if (rating == 2) onFill else green,
+                                fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(6.dp))
                         }
                     }
                 }
                 if (failure) Label("Could not save the review. Please try again.", 23, true)
-            } else StudyAction("Show answer") { revealed = true }
+            } else StudyButton("Show answer") { revealed = true }
         }
     }
-}
-
-@Composable
-private fun Folio.Flag(code: String) {
-    if (code == "en" || code == "it")
-        Art(
-            artSheet(R.drawable.folio_planner),
-            63,
-            if (code == "en") 728 else 810,
-            54,
-            54,
-            Modifier.size(u * 49).clip(CircleShape),
-        )
-    else Symbol(Icons.Outlined.Language, null, 47)
 }
 
 @Composable
 internal fun Folio.LearningProgress() {
     val data = studyData()
     var period by rememberSaveable { mutableStateOf("Week") }
-    var history by remember { mutableStateOf(false) }
-    var info by remember { mutableStateOf(false) }
-    val periods = listOf("Week", "Month", "All time")
-    val choices = listOf("This week", "Last 30 days", "All time")
-    val start = data.now.monday().key()
-    val bars = studyBars(data.days, period, start)
-    val since =
-        when (period) {
-            "Week" -> start
-            "Month" -> data.days.first().day
-            else -> ""
-        }
-    val reviewed =
-        data.records.values.filterNotNull().count { record ->
-            val last = Calendar.getInstance().apply { timeInMillis = record.last }
-            last.key() >= since
-        }
+    var selectedBar by rememberSaveable(period) { mutableIntStateOf(-1) }
+    var history by rememberSaveable { mutableStateOf(false) }
+    var info by rememberSaveable { mutableStateOf(false) }
+    val monday = data.now.monday()
+    val bars = studyBars(data.days, period, monday.key())
+    val since = when (period) {
+        "Week" -> monday.key()
+        "Month" -> data.days.first().day
+        else -> ""
+    }
+    val reviewed = data.records.values.filterNotNull().count { record ->
+        Calendar.getInstance().apply { timeInMillis = record.last }.key() >= since
+    }
     val mastered = data.mastered.size
     val total = data.enrolled.size
     val percent = percentOf(mastered, total)
-    StudyPainting("Learning Progress", "Every word is a step forward.", 350, { history = true })
-    CalendarMenu(choices[periods.indexOf(period)], choices) {
-        period = periods[choices.indexOf(it)]
+    val reviews = bars.sumOf { it.count }
+    val high = bars.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
+    val languages = data.enrolled.groupBy { it.language }.toList().sortedByDescending { it.second.size }
+
+    PageHeading("Learning Progress", "") {
+        ButtonIcon(Icons.Outlined.History, "Study history") { history = true }
     }
-    Column(Modifier.padding(horizontal = u * 33)) {
-        Gap(36)
-        Row(horizontalArrangement = Arrangement.spacedBy(u * 18)) {
-            periods.forEach { p ->
-                Box(
-                    Modifier.width(u * 147)
-                        .height(u * 57)
-                        .frame(34, if (period == p) fill(Color(0xFF748048)) else Color.Transparent)
-                        .semantics { selected = period == p }
-                        .clickable { period = p },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Line(p, 23, color = if (period == p) onFill else ink, serif = false)
-                }
-            }
-        }
-        Gap(36)
-        Row(
-            Modifier.fillMaxWidth()
-                .height(u * 134)
-                .frame(23)
-                .clickable { info = true }
-                .padding(horizontal = u * 24),
-            verticalAlignment = Alignment.CenterVertically,
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).cover(s, studyCover, RoundedCornerShape(20.dp))
+                .clickable(role = Role.Button, onClickLabel = "How mastery is measured") { info = true }
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Sprig(Modifier.size(u * 50, u * 67), night)
-            Column(Modifier.weight(1f).padding(start = u * 15)) {
-                Line("Vocabulary mastered", 32)
-                Gap(6)
-                Line("$mastered of $total words", 23, color = green, serif = false)
-            }
-            Spacer(Modifier.size(u * 2, u * 90).background(line))
-            Box(Modifier.width(u * 198), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(
-                    progress = { percent / 100f },
-                    modifier = Modifier.size(u * 105),
-                    strokeWidth = u * 12,
-                    trackColor = line,
-                    color = if (night) green else Color(0xFF75863B),
-                    strokeCap = StrokeCap.Round,
-                )
-                Line("$percent%", 27, color = green)
-            }
+            StudyCaption("Vocabulary mastered", studyOnCover)
+            Text("$mastered of $total", fontFamily = LongFontFamily, fontSize = 38.sp,
+                lineHeight = 45.sp, color = studyOnCover)
+            LinearProgressIndicator(
+                progress = { percent / 100f },
+                modifier = Modifier.fillMaxWidth().height(4.dp),
+                color = if (night) DarkAccent else Color(0xFFE4C783),
+                trackColor = studyOnCover.copy(alpha = .22f),
+            )
+            StudyCaption("$percent% mastered · ${data.streak} day streak", studyOnCover)
         }
-        Gap(31)
-        Title("Your activity")
-        Row(horizontalArrangement = Arrangement.spacedBy(u * 13)) {
-            listOf("Words reviewed", "Current streak").forEachIndexed { i, label ->
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsSection("Review activity", ink)
+            Tags(listOf("Week", "Month", "All time"), period) { period = it }
+            Text(
+                when (period) {
+                    "Week" -> monday.display("MMM d") + " – " + monday.shift(6).display("MMM d")
+                    "Month" -> "Last 30 days"
+                    else -> "All recorded cards"
+                },
+                fontFamily = LongFontFamily, fontSize = 21.sp, lineHeight = 27.sp, color = ink,
+            )
+            StudyCaption(
+                if (reviewed == 1) "1 distinct card reviewed" else "$reviewed distinct cards reviewed",
+                green,
+            )
+            if (period == "All time") StudyCaption("Daily review history covers the last 30 days.", green)
+            if (reviews == 0) {
+                HorizontalDivider(color = line)
+                StudyCaption("No review sessions recorded for this chart yet.", green)
+            } else {
+                val active = bars.getOrNull(selectedBar)
+                val activeDate = if (period == "Week") monday.shift(selectedBar.coerceAtLeast(0))
+                    else data.now.shift(-29 + selectedBar.coerceAtLeast(0) * 5)
+                val selectedDates = if (period == "Week") activeDate.display("EEE, MMM d")
+                    else activeDate.display("MMM d") + " – " + activeDate.shift(4).display("MMM d")
                 Row(
-                    Modifier.weight(1f)
-                        .height(u * 97)
-                        .frame(21)
-                        .clickable { history = true }
-                        .padding(horizontal = u * 25),
-                    verticalAlignment = Alignment.CenterVertically,
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    if (!night)
-                        Paint(
-                            if (i == 0) 60 else 459,
-                            852,
-                            67,
-                            65,
-                            Modifier.width(u * 59).featherWatercolor(.08f, .08f, .09f, .09f),
-                        )
-                    else
-                        Symbol(
-                            if (i == 0) Icons.AutoMirrored.Outlined.MenuBook
-                            else Icons.Outlined.LocalFireDepartment,
-                            null,
-                            48,
-                        )
-                    Spacer(
-                        Modifier.padding(horizontal = u * 21).size(u * 2, u * 60).background(line)
-                    )
-                    Column {
-                        Line(
-                            if (i == 0) "$reviewed"
-                            else if (data.streak == 1) "1 day" else "${data.streak} days",
-                            32,
-                            color = green,
-                        )
-                        Line(label, 20, color = green, serif = false)
+                    bars.forEachIndexed { index, bar ->
+                        val date = if (period == "Week") monday.shift(index) else data.now.shift(-29 + index * 5)
+                        val description = date.display("EEEE, MMM d") +
+                            (if (period == "Week") "" else " through " + date.shift(4).display("MMM d")) +
+                            ", ${bar.count} reviews"
+                        Column(
+                            Modifier.widthIn(min = if (s.largeTargets) 56.dp else 44.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (index == selectedBar) wash else Color.Transparent)
+                                .selectable(index == selectedBar, role = Role.RadioButton) { selectedBar = index }
+                                .semantics { contentDescription = description }
+                                .padding(horizontal = 7.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(Modifier.height(82.dp).width(24.dp), contentAlignment = Alignment.BottomCenter) {
+                                Box(
+                                    Modifier.fillMaxWidth().height(2.dp + (76.dp * (bar.count.toFloat() / high)))
+                                        .background(if (index == selectedBar) (if (night) DarkHighlight else studyCover) else if (night) DarkRule else green.copy(alpha = .52f),
+                                            RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)),
+                                )
+                            }
+                            Spacer(Modifier.height(5.dp))
+                            Text(if (period == "Week") studyDays[index] else bar.label, fontSize = 12.sp, color = green)
+                        }
                     }
                 }
-            }
-        }
-        Gap(31)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                Title(if (period == "Week") "Weekly activity" else "Last 30 days")
-            }
-            val n = bars.sumOf { it.count }
-            Line(if (n == 1) "1 review" else "$n reviews", 21, color = green, serif = false)
-        }
-        val high = bars.maxOf { it.count }.coerceAtLeast(1)
-        Row(
-            Modifier.fillMaxWidth()
-                .frame(25)
-                .clickable { history = true }
-                .padding(horizontal = u * 34, vertical = u * 10),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            bars.forEach { bar ->
-                Column(
-                    Modifier.weight(1f).height(u * 154),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Bottom,
-                ) {
-                    Line(bar.count.toString(), 21, color = green, serif = false)
-                    Box(
-                        Modifier.fillMaxWidth(.69f)
-                            .height(u * (bar.count.toFloat() / high * 93 + 3))
-                            .background(
-                                Brush.verticalGradient(
-                                    if (night) listOf(green, Color(0xFFA67F51))
-                                    else listOf(Color(0xFF9AA35D), Color(0xFFB6B274))
-                                ),
-                                RoundedCornerShape(topStart = u * 10, topEnd = u * 10),
-                            )
-                    )
-                    HorizontalDivider(color = green.copy(alpha = .48f), thickness = u)
-                    Gap(4)
-                    Line(bar.label, 20, color = green, serif = false)
-                }
-            }
-        }
-        Gap(25)
-        val languages =
-            data.enrolled.groupBy { it.language }.entries.sortedByDescending { it.value.size }
-        var showAll by rememberSaveable { mutableStateOf(false) }
-        Title(
-            "By language",
-            if (languages.size <= 2) "" else if (showAll) "Show less" else "View all",
-        ) {
-            showAll = !showAll
-        }
-        languages.take(if (showAll) languages.size else 2).forEach { (name, words) ->
-            val count = words.count { it.id in data.mastered }
-            val p = percentOf(count, words.size)
-            val code =
-                learningLanguageCode(
-                    name,
-                    s.catalogInfo?.languages.orEmpty().map { it.code to it.name },
+                StudyCaption(
+                    if (active == null) {
+                        if (reviews == 1) "1 review in chart" else "$reviews reviews in chart"
+                    }
+                    else "$selectedDates · ${active.count} " + if (active.count == 1) "review" else "reviews",
+                    green,
                 )
-            Row(
-                Modifier.fillMaxWidth()
-                    .frame(20)
-                    .clickable {
-                        if (code != null) vm.openChild(ChildPage(ChildKind.LANGUAGE, code))
-                        else openCards()
-                    }
-                    .padding(horizontal = u * 26, vertical = u * 9),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Flag(code.orEmpty())
-                Spacer(Modifier.padding(horizontal = u * 22).size(u * 2, u * 48).background(line))
-                Column(Modifier.width(u * 212)) {
-                    Line(name, 26)
-                    Line(
-                        "$count / ${words.size} " + if (words.size == 1) "word" else "words",
-                        19,
-                        color = green,
-                        serif = false,
-                    )
-                }
-                Meter(p / 100f, Modifier.weight(1f))
-                Line("$p%", 22, Modifier.width(u * 85), green, false, center = true)
             }
-            Gap(7)
         }
-        Gap(28)
-        Banner(33, 1527, 785, 122, "Review your words · Continue practising") { openCards() }
+        Column {
+            SettingsSection("By language", ink)
+            languages.forEach { (name, words) ->
+                val count = words.count { it.id in data.mastered }
+                val code = learningLanguageCode(name, s.catalogInfo?.languages.orEmpty().map { it.code to it.name })
+                val description = "$count of ${words.size} mastered"
+                if (code != null) {
+                    PreferenceRow(s, Icons.Outlined.Language, name, description) {
+                        vm.openChild(ChildPage(ChildKind.LANGUAGE, code))
+                    }
+                } else {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                        Text(name, color = ink)
+                        StudyCaption(description, green)
+                    }
+                }
+                HorizontalDivider(color = line)
+            }
+        }
+        StudyButton(if (data.due.isEmpty()) "Browse decks" else "Review due cards") {
+            if (data.due.isEmpty()) openCards() else review("due")
+        }
     }
     if (history) StudyHistory(data) { history = false }
-    if (info)
-        Sheet("Vocabulary mastered", { info = false }) {
-            Text(
-                "A card counts as mastered once its review interval reaches a week. Mastery and streak show your current standing. The date filter changes the review totals."
-            )
-            Text(
-                "Words reviewed counts distinct cards in the selected period. The chart includes repeats. Monthly and all-time views show the last 30 days in five-day groups, labelled by their start date."
-            )
-            Option("Review due cards") {
-                info = false
-                review("due")
-            }
-        }
+    if (info) Sheet("Vocabulary mastered", { info = false }) {
+        Text("A card counts as mastered once its review interval reaches one week. Changing the date range filters review activity. Mastery and streak show your current standing.")
+        Text("The chart counts repeat reviews. Distinct cards are counted by their latest review date.")
+    }
 }
 
 @Composable
-internal fun Folio.PersonalPlan(tall: Boolean) {
+internal fun Folio.PersonalPlan() {
     val data = studyData()
     val context = LocalContext.current
-    @Composable
-    fun planTitle(text: String, link: String = "", action: () -> Unit = {}) {
-        Row(
-            Modifier.height(u * (if (tall) 68 else 56)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Sprig(Modifier.size(u * 41, u * 49), night)
-            Line(text, if (tall) 32 else 30, Modifier.padding(start = u * 14).weight(1f))
-            if (link.isNotEmpty())
-                Line(
-                    link + "  →",
-                    22,
-                    Modifier.clickable(onClick = action).padding(vertical = u * 10),
-                    green,
-                    false,
-                )
-        }
-    }
     var week by rememberSaveable { mutableIntStateOf(0) }
     val monday = data.now.monday().shift(week * 7)
-    var day by rememberSaveable { mutableIntStateOf((data.now.get(Calendar.DAY_OF_WEEK) + 5) % 7) }
+    val todayIndex = (data.now.get(Calendar.DAY_OF_WEEK) + 5) % 7
+    var day by rememberSaveable { mutableIntStateOf(todayIndex) }
     val date = monday.shift(day)
     val key = date.key()
     val today = key == data.today
-    var panel by remember { mutableStateOf("") }
-    var done by remember(key) { mutableStateOf(data.completed(key)) }
-    var days by remember { mutableStateOf(data.practiceDays) }
-    var target by remember { mutableIntStateOf(data.target) }
+    var panel by rememberSaveable { mutableStateOf("") }
+    val done = data.completed(key)
+    val days = data.practiceDays
+    val target = data.target
+    val scheduled = studyDays[day] in days || done.isNotEmpty()
     val minutes = data.tasks.filter { it.id in done }.sumOf { it.minutes }
-    val percent = percentOf(minutes, target)
-    val upcoming = (1..14).map { date.shift(it) }.filter { it.display("EEE") in days }
-    fun select(d: Calendar) {
-        val offset =
-            (0..7).firstOrNull {
-                data.now.monday().shift((week + it) * 7).key() == d.monday().key()
-            } ?: 0
-        week += offset
-        day = (d.get(Calendar.DAY_OF_WEEK) + 5) % 7
-    }
-    fun taskName(task: PracticeTask) =
-        when (task.id) {
-            "review" -> "Italian · ${data.italian.cards.size} cards · ${task.minutes} min"
-            "vocabulary" ->
-                "English · ${minOf(s.todayGoalWords,data.all.cards.size)} words · ${task.minutes} min"
-            else -> "English · ${task.minutes} min"
-        }
+    val next = data.tasks.firstOrNull { it.id !in done }
+
     fun start(task: PracticeTask) {
         if (task.id == "reading") {
             val store = context.getSharedPreferences("reader_library", 0)
-            val recent = classics.maxBy { store.getLong(it.id + ":opened", 0) }
-            vm.openChild(ChildPage(ChildKind.READING_LIBRARY, recent.id, 3))
+            val ids = classics.map { it.id } + store.getStringSet("books", emptySet()).orEmpty()
+            val recent = ids.filter { store.getLong("$it:opened", 0L) > 0L }
+                .maxByOrNull { store.getLong("$it:opened", 0L) }
+            if (recent != null) vm.openChild(ChildPage(ChildKind.READING_LIBRARY, recent, 3))
+            else vm.openChild(ChildPage(ChildKind.READING_LIBRARY))
         } else review(task.deck)
     }
-    fun mark(task: PracticeTask) {
-        data.complete(key, task.id, task.id !in done)
-        done = data.completed(key)
+
+    PageHeading("Personal Study Plan", "") {
+        ButtonIcon(Icons.Outlined.History, "Study history") { panel = "History" }
     }
-    StudyPainting(
-        "Personal Study Plan",
-        "A little learning every day.",
-        if (tall) 428 else 335,
-        { panel = "History" },
-    )
-    val caption =
-        when (week) {
-            0 -> "This week"
-            1 -> "Next week"
-            -1 -> "Last week"
-            else -> monday.display("MMM d") + " – " + monday.shift(6).display("MMM d")
-        }
-    CalendarMenu(caption, listOf("Previous week", "This week", "Next week")) { label ->
-        week =
-            when (label) {
-                "Previous week" -> week - 1
-                "This week" -> 0
-                else -> week + 1
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+            .clip(RoundedCornerShape(20.dp)).cover(s, studyCover, RoundedCornerShape(20.dp))
+            .padding(horizontal = 3.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { week-- }) {
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous week", tint = studyOnCover)
             }
-        day = if (week == 0) (data.now.get(Calendar.DAY_OF_WEEK) + 5) % 7 else 0
-    }
-    Column(Modifier.padding(horizontal = u * 34)) {
-        Gap(if (tall) 13 else 8)
-        Row(horizontalArrangement = Arrangement.spacedBy(u * 9)) {
-            studyDays.forEachIndexed { i, name ->
-                val active = i == day
-                val d = monday.shift(i)
-                Column(
-                    Modifier.weight(1f)
-                        .height(u * (if (tall) 80 else 62))
-                        .frame(24, if (active) fill(Color(0xFF737F42)) else surface)
-                        .semantics {
-                            contentDescription = d.display("EEEE, MMM d")
-                            selected = active
-                        }
-                        .clickable { day = i },
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Line(name.take(1), 22, color = if (active) onFill else green)
-                    Line(
-                        d.get(Calendar.DAY_OF_MONTH).toString(),
-                        25,
-                        color = if (active) onFill else ink,
-                    )
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(monday.display("MMM d") + " – " + monday.shift(6).display("MMM d"),
+                    color = studyOnCover, fontFamily = LongFontFamily, fontSize = 20.sp,
+                    lineHeight = 25.sp, textAlign = TextAlign.Center)
+                if (week == 0) StudyCaption("This week", studyOnCover)
+            }
+            IconButton(onClick = { week++ }) {
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next week", tint = studyOnCover)
+            }
+        }
+        BoxWithConstraints {
+            val minimum = if (s.largeTargets) 56.dp else 48.dp
+            val width = maxOf(minimum, maxWidth / 7)
+            val density = LocalDensity.current
+            val strip = rememberScrollState()
+            val visibleWidth = with(density) { maxWidth.roundToPx() }
+            val stepWidth = with(density) { width.roundToPx() }
+            LaunchedEffect(day, visibleWidth, stepWidth, strip.maxValue) {
+                if (strip.maxValue != Int.MAX_VALUE) {
+                    val left = day * stepWidth
+                    if (left < strip.value) strip.scrollTo(left)
+                    else if (left + stepWidth > strip.value + visibleWidth) {
+                        strip.scrollTo((left + stepWidth - visibleWidth).coerceAtMost(strip.maxValue))
+                    }
+                }
+            }
+            Row(Modifier.horizontalScroll(strip).selectableGroup()) {
+                studyDays.forEachIndexed { index, name ->
+                    val current = monday.shift(index)
+                    val selected = index == day
+                    val tone = if (selected) studyCover else studyOnCover
+                    Column(
+                        Modifier.width(width).heightIn(min = minimum).padding(horizontal = 1.dp).clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) studyOnCover else Color.Transparent)
+                            .selectable(selected, role = Role.RadioButton) { day = index }
+                            .semantics {
+                                contentDescription = current.display("EEEE, MMM d") +
+                                    if (name in days) ", practice day" else ", rest day"
+                            }.padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(name, color = tone, fontSize = 12.sp, lineHeight = 17.sp)
+                        Text(current.get(Calendar.DAY_OF_MONTH).toString(), color = tone,
+                            fontFamily = LongFontFamily, fontSize = 21.sp, lineHeight = 25.sp)
+                    }
                 }
             }
         }
-        Gap(if (tall) 7 else 3)
-        val scheduled = studyDays[day] in days || done.isNotEmpty()
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                planTitle(if (today) "Today’s plan" else date.display("EEEE, MMM d"))
-            }
-            Line(
-                if (scheduled) "${done.size} of ${data.tasks.size} done" else "Rest day",
-                21,
-                color = green,
-                serif = false,
+        if (!today) TextButton(onClick = { week = 0; day = todayIndex }) {
+            Text("Return to today", color = studyOnCover)
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            SettingsSection(if (today) "Today’s plan" else date.display("EEEE, MMM d"), ink)
+            StudyCaption(
+                if (scheduled) "${done.size} of ${data.tasks.size} tasks done · $minutes of $target planned minutes"
+                else "Rest day",
+                green,
             )
-        }
-        Column(if (tall) Modifier else Modifier.frame(27).padding(horizontal = u * 12)) {
-            if (scheduled)
-                data.tasks.forEachIndexed { i, task ->
+            if (scheduled) {
+                Meter(minutes.toFloat().div(target).coerceIn(0f, 1f), Modifier.fillMaxWidth())
+                data.tasks.forEach { task ->
                     val complete = task.id in done
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .height(u * (if (tall) 74 else 63))
-                            .then(if (tall) Modifier.frame(21) else Modifier)
-                            .clickable { start(task) }
-                            .padding(horizontal = u * 22),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (tall) Flag(task.code)
-                        else
-                            Symbol(
-                                if (i == 1) Icons.Outlined.Style
-                                else Icons.AutoMirrored.Outlined.MenuBook,
-                                null,
-                                45,
-                            )
-                        Spacer(
-                            Modifier.padding(horizontal = u * 24)
-                                .size(u * 2, u * 47)
-                                .background(line)
-                        )
-                        Column(Modifier.weight(1f)) {
-                            Line(task.title, 26)
-                            Line(taskName(task), 19, color = green, serif = false)
+                    var actions by remember(key, task.id) { mutableStateOf(false) }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            PreferenceRow(
+                                s,
+                                if (complete) Icons.Outlined.CheckCircleOutline else Icons.Outlined.PlayCircleOutline,
+                                task.title,
+                                "${task.minutes} planned min" + if (complete) " · Done" else "",
+                                trailing = {},
+                            ) { start(task) }
                         }
-                        Box(
-                            Modifier.size(u * 62).clickable {
-                                if (complete) mark(task) else start(task)
-                            },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Symbol(
-                                if (complete) Icons.Filled.CheckCircle
-                                else Icons.Outlined.PlayCircleOutline,
-                                if (complete) "Undo " + task.title else "Start " + task.title,
-                                43,
-                            )
-                        }
-                        Box {
-                            var show by remember(key) { mutableStateOf(false) }
-                            ButtonIcon(Icons.Outlined.MoreHoriz, "Options for " + task.title) {
-                                show = true
-                            }
-                            DropdownMenu(show, { show = false }, Modifier.background(surface)) {
+                        if (key <= data.today) Box {
+                            ButtonIcon(Icons.Outlined.MoreVert, "Options for " + task.title) { actions = true }
+                            DropdownMenu(actions, { actions = false }, Modifier.background(surface)) {
                                 DropdownMenuItem(
-                                    text = { Text("Start practice", color = ink) },
+                                    text = { Text(if (complete) "Mark incomplete" else "Mark complete", color = ink) },
                                     onClick = {
-                                        show = false
-                                        start(task)
-                                    },
-                                )
-                                if (key <= data.today)
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                if (complete) "Mark incomplete"
-                                                else "Mark complete · ${task.minutes} min",
-                                                color = ink,
-                                            )
-                                        },
-                                        onClick = {
-                                            show = false
-                                            mark(task)
-                                        },
-                                    )
-                                DropdownMenuItem(
-                                    text = { Text("Adjust study plan", color = ink) },
-                                    onClick = {
-                                        show = false
-                                        panel = "Goals"
+                                        actions = false
+                                        data.complete(key, task.id, !complete)
                                     },
                                 )
                             }
                         }
                     }
-                    if (tall) Gap(7) else HorizontalDivider(color = line)
-                }
-            else
-                Label(
-                    "Enjoy a quiet day, or practise whenever you like.",
-                    24,
-                    true,
-                    mod = Modifier.padding(u * 18),
-                )
-            Gap(if (tall) 6 else 3)
-            Box(Modifier.align(Alignment.CenterHorizontally)) {
-                val next = data.tasks.firstOrNull { it.id !in done }
-                StudyAction(
-                    if (next == null) "View progress"
-                    else if (!scheduled) "Practise now" else "Continue studying"
-                ) {
-                    if (!scheduled) openCards() else if (next == null) studyPage(2) else start(next)
+                    HorizontalDivider(color = line)
                 }
             }
-            if (!tall) Gap(4)
-        }
-        Gap(if (tall) 7 else 1)
-        planTitle("Your study goals")
-        Column(
-            Modifier.fillMaxWidth()
-                .frame(23)
-                .clickable { panel = "Goals" }
-                .padding(horizontal = u * 24, vertical = u * 6)
-        ) {
-            val goals =
-                listOf("Daily target" to "$target min", "Weekly goal" to "${days.size} days")
-            if (tall)
-                Row(
-                    Modifier.fillMaxWidth().height(u * 72),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    goals.forEachIndexed { i, (label, value) ->
-                        if (i == 1) Spacer(Modifier.size(u * 2, u * 66).background(line))
-                        Row(
-                            Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Symbol(
-                                if (i == 0) Icons.Outlined.Timer else Icons.Outlined.DateRange,
-                                null,
-                                48,
-                            )
-                            Column(Modifier.padding(start = u * 22)) {
-                                Line(label, 24)
-                                Line(value, 32, color = green)
-                            }
-                        }
-                    }
-                }
-            else
-                goals.forEachIndexed { i, (label, value) ->
-                    if (i == 1) HorizontalDivider(color = line)
-                    Row(
-                        Modifier.fillMaxWidth().height(u * 38),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Symbol(
-                            if (i == 0) Icons.Outlined.CalendarToday else Icons.Outlined.Schedule,
-                            null,
-                            31,
-                        )
-                        Line(label, 24, Modifier.weight(1f).padding(start = u * 22))
-                        Line(value, 23, color = green)
-                    }
-                }
-            Gap(7)
-            HorizontalDivider(color = line)
-            val stamp = "$minutes / $target min" + if (today) " today" else ""
-            Row(
-                Modifier.fillMaxWidth().height(u * 42),
-                verticalAlignment = Alignment.CenterVertically,
+            StudyButton(
+                when {
+                    !scheduled -> "Browse flashcards"
+                    next == null -> "View progress"
+                    else -> "Start ${next.title.lowercase()}"
+                },
             ) {
-                Line(if (tall) "$percent%" else stamp, 21, color = green)
-                Meter(percent / 100f, Modifier.weight(1f).padding(horizontal = u * 20))
-                Line(if (tall) stamp else "$percent%", 21, color = green)
-            }
-        }
-        Gap(if (tall) 6 else 1)
-        planTitle("Coming up", "View week") { panel = "Week" }
-        Column(if (tall) Modifier else Modifier.frame().padding(horizontal = u * 15)) {
-            if (upcoming.isEmpty())
-                Label("Choose practice days to plan your next session.", 22, true)
-            upcoming.take(2).forEachIndexed { i, d ->
-                val title =
-                    if (d.key() == data.now.shift(1).key()) "Tomorrow" else d.display("EEEE")
-                if (i == 1 && !tall) HorizontalDivider(color = line)
-                Row(
-                    Modifier.fillMaxWidth()
-                        .height(u * (if (tall) 68 else 58))
-                        .then(if (tall) Modifier.frame(20) else Modifier)
-                        .clickable { select(d) }
-                        .padding(horizontal = u * 24),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (tall) {
-                        Symbol(Icons.Outlined.CalendarToday, null, 33)
-                        Spacer(
-                            Modifier.padding(horizontal = u * 26)
-                                .size(u * 2, u * 40)
-                                .background(line)
-                        )
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Line(title, 24)
-                        Line(
-                            if (d.get(Calendar.DAY_OF_WEEK) % 2 == 1) "Italian vocabulary"
-                            else "Reading practice",
-                            19,
-                            color = green,
-                            serif = false,
-                        )
-                    }
-                    Symbol(
-                        if (tall) Icons.Outlined.MoreHoriz
-                        else Icons.AutoMirrored.Outlined.ArrowForward,
-                        null,
-                        31,
-                    )
+                when {
+                    !scheduled -> openCards()
+                    next == null -> studyPage(2)
+                    else -> start(next)
                 }
-                if (tall) Gap(7)
             }
         }
-        Gap(if (tall) 10 else 6)
-        if (tall)
-            Banner(35, 1540, 783, 141, "Adjust study plan · Make it your own") { panel = "Goals" }
-        else Banner(36, 1366, 862, 145, "Adjust study plan · Make it your own") { panel = "Goals" }
+    }
+    Spacer(Modifier.height(20.dp))
+    PreferencePanel(s, "Study goals") {
+        PreferenceRow(s, Icons.Outlined.Tune, "Adjust study plan",
+            "$target min a day · ${days.size} days a week", click = { panel = "Goals" })
     }
     when (panel) {
         "History" -> StudyHistory(data) { panel = "" }
-        "Week" ->
-            Sheet(caption, { panel = "" }) {
-                studyDays.forEachIndexed { i, name ->
-                    val d = monday.shift(i)
-                    val status =
-                        if (name in days) "${data.completed(d.key()).size} of 3 done"
-                        else "Rest day"
-                    Option(d.display("EEE, MMM d") + "   ·   " + status) {
-                        day = i
-                        panel = ""
-                    }
-                }
-            }
         "Goals" ->
             Sheet("Adjust study plan", { panel = "" }) {
                 var minutesGoal by remember { mutableIntStateOf(target) }
                 var selectedDays by remember { mutableStateOf(days) }
                 var words by remember { mutableIntStateOf(s.todayGoalWords) }
                 fun update() {
-                    target = minutesGoal
-                    days = selectedDays
                     data.prefs
                         .edit()
-                        .putInt("targetMinutes", target)
-                        .putStringSet("practiceDays", days)
+                        .putInt("targetMinutes", minutesGoal)
+                        .putStringSet("practiceDays", selectedDays)
                         .apply()
                     vm.setDailyStudyGoal(words)
                     panel = if (StudyReminder.reschedule(context)) "" else "Reminder"
@@ -1239,7 +679,7 @@ internal fun Folio.PersonalPlan(tall: Boolean) {
                         Box(
                             Modifier.weight(1f)
                                 .padding(1.dp)
-                                .height(39.dp)
+                                .heightIn(min = 48.dp)
                                 .background(
                                     if (active) fill(Color(0xFF687649)) else Color.Transparent,
                                     CircleShape,
@@ -1263,12 +703,12 @@ internal fun Folio.PersonalPlan(tall: Boolean) {
                     }
                 }
                 Text(
-                    "Completed tasks count their planned minutes. Use the task menu to log reading. Practice days also control existing study reminders."
+                    "Use a task’s menu to log its planned minutes. Practice days also control study reminders."
                 )
                 Button(::update, Modifier.fillMaxWidth()) { Text("Save plan") }
-                Option("Language and reminder settings") {
+                Option("Reminder settings") {
                     panel = ""
-                    studyPage(1)
+                    vm.openSettingsPage(6)
                 }
             }
         "Reminder" ->

@@ -1,0 +1,26 @@
+Opening home
+Tapped Menu
+Tapped Offline library
+Available language pairs [36,596][499,652]
+Tapped English → Italian
+Tapped Download · 87.66 MB
+English → Italian is ready offline. [36,450][491,488]
+Opening home
+Opening translation_studio
+Tapped Passage on device
+Tapped From
+Tapped Search options
+Tapped English
+Tapped To
+Tapped Search options
+Tapped Italian
+Tapped Clear
+Tapped Enter a passage
+Ready offline [36,710][203,748]
+Active default network: none
+Tapped Translate on device
+Machine translation · Italian [36,1012][388,1050]
+Il giardino si apre a mezzogiorno. [36,1074][463,1112]
+Active default network: none
+
+Elapsed time between progress and result captures was 59.5 seconds.

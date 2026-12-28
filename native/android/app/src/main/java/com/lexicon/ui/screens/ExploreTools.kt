@@ -156,7 +156,6 @@ internal fun Expedition.lessonInProgress(mode: String, language: Int): TrailRoun
 @Composable
 internal fun Expedition.Lesson(scroll: ScrollState) {
     val travel = key == "travel"
-    if (travel && index != 1 && "editions2" !in editions) return Edition(2)
     val lang = catalog.languages.getOrNull(index) ?: return Unavailable()
     val answers = if (travel) railPhrases[index] ?: return Unavailable() else lang.drop(3)
     val englishClues = listOf("Greet a shopkeeper before noon.", "Show gratitude.", "Ask for directions to the market.",
@@ -290,13 +289,13 @@ internal fun Expedition.Builder(i: Int) {
         }
         Section("Explore roots", "tools1")
         catalog.roots.filter { it != entry }.take(2).forEach { EntryRow(it, true) }
-        Action("Open the full word builder") { native(ChildKind.WORD_ACTIONS, 2) }
+        Action("Open the full word builder") { vm.openChild(ChildPage(ChildKind.WORD_ACTIONS, key = word[0], index = 2)) }
     }
 }
 
 @Composable
 internal fun Expedition.Shop() {
-    Banner(catalog.shop.title, "Premium editions", catalog.shop.art)
+    Banner(catalog.shop.title, "The village library", catalog.shop.art)
     Column(Modifier.padding(horizontal = 16.dp)) {
         Section("Illustrated editions", "owned", "My editions")
         catalog.editions.forEach { edition ->
@@ -304,13 +303,12 @@ internal fun Expedition.Shop() {
                 verticalAlignment = Alignment.CenterVertically) {
                 Painting(edition.art, Modifier.width(110.dp).height(78.dp).clip(round))
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Caption(if (edition.id in editions) "IN YOUR LIBRARY" else "PREVIEW", size = 10, color = green)
+                    Caption(if (edition.id in editions) "IN YOUR LIBRARY" else "READ OFFLINE", size = 10, color = green)
                     Title(edition.title, 16)
                     Caption(edition.sub)
                 }
             }
         }
-        Prose("Try an edition for free. There’s no payment or subscription.", 15, Modifier.padding(12.dp))
     }
 }
 
@@ -324,7 +322,6 @@ internal fun Expedition.Edition(i: Int) {
         1 -> catalog.prompts.drop(1)
         else -> lessons.map { catalog.locales[it].title + " on the train" }
     }
-    var preview by rememberSaveable { mutableStateOf(false) }
     fun visit(j: Int) {
         when (i) {
             0 -> open(catalog.bonus[j].id)
@@ -332,40 +329,33 @@ internal fun Expedition.Edition(i: Int) {
             else -> open("travel", lessons[j])
         }
     }
-    Banner(item.title, if (access) "Your edition" else "Premium edition", item.art)
+    val section = when (i) {
+        0 -> "Chapters"
+        1 -> "Writing prompts"
+        else -> "Train lessons"
+    }
+    Banner(item.title, "The Lantern Shop", item.art)
     Column(Modifier.padding(16.dp)) {
         Prose(item.body)
-        Section("Inside the edition")
+        Section(section, "owned", "My editions")
         ListPanel {
             contents.forEachIndexed { j, title ->
                 if (j > 0) RuleLine()
-                val detail = when {
-                    !access && j != 0 -> "Premium"
-                    i == 2 && lessonInProgress("travel", lessons[j]) != null -> "Resume lesson"
-                    !access -> "Sample"
-                    else -> ""
+                val detail = when (i) {
+                    0 -> if (catalog.bonus[j].id in read) "Read again" else "Read chapter"
+                    1 -> if (prefs.getString("draft${j + 1}", "").isNullOrBlank()) "Begin writing" else "Continue writing"
+                    else -> when {
+                        lessonInProgress("travel", lessons[j]) != null -> "Resume lesson"
+                        prefs.contains("best:travel:${lessons[j]}") -> "Practise again"
+                        else -> "Start lesson"
+                    }
                 }
-                Option(title, detail) {
-                    if (j == 0 || access) visit(j) else preview = true
-                }
+                Option(title, detail, (j + 1).toString().padStart(2, '0')) { visit(j) }
             }
         }
-        if (access) {
-            Action("Open edition") { visit(0) }
-            ButtonText("My editions") { open("owned") }
+        Action(if (access) "Remove from My editions" else "Add to My editions") {
+            editions = store("editions", if (access) editions - item.id else editions + item.id)
         }
-        else if (preview) {
-            Section("Demo access")
-            Prose("Save the complete edition on this device for free.", 15)
-            Action("Add free edition") {
-                editions = editions + item.id
-                saved = saved + item.id
-                prefs.edit().putStringSet("editions", editions).putStringSet("saved", saved).apply()
-            }
-            ButtonText("Cancel") { preview = false }
-        } else {
-            Action("Try full edition free") { preview = true }
-            Caption("Demo access only. No payment or subscription.")
-        }
+        Caption("Your bookmarks, drafts and progress stay on this device when you remove an edition.")
     }
 }

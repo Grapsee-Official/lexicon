@@ -40,6 +40,18 @@ foreach(dep ct2 spm)
       file(WRITE "${pool}" "${patched}")
     endif()
   endif()
+  # Pass SentencePiece's path mapping as a single argument even in a checkout
+  # with spaces. add_compile_options handles the generator-specific quoting.
+  if(ANDROID AND dep STREQUAL "spm" AND CMAKE_SOURCE_DIR MATCHES " ")
+    set(spm_config "${spm_SOURCE_DIR}/CMakeLists.txt")
+    file(READ "${spm_config}" original)
+    string(REPLACE [=[string(APPEND CMAKE_CXX_FLAGS " -fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=''")]=]
+                   [=[add_compile_options("-fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=")]=]
+                   patched "${original}")
+    if(NOT original STREQUAL patched)
+      file(WRITE "${spm_config}" "${patched}")
+    endif()
+  endif()
   add_subdirectory(${${dep}_SOURCE_DIR} ${${dep}_BINARY_DIR} EXCLUDE_FROM_ALL)
 endforeach()
 set_target_properties(ctranslate2 sentencepiece-static PROPERTIES POSITION_INDEPENDENT_CODE ON)

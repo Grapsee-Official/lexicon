@@ -5,6 +5,7 @@ import androidx.annotation.Keep
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -125,10 +126,9 @@ internal object Argos {
 
 @Composable
 internal fun PackManager(ink: Color, accent: Color) {
-    var from by remember { mutableStateOf("en") }
-    var to by remember { mutableStateOf("") }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Offline translation", color = ink, style = MaterialTheme.typography.titleMedium)
+    var from by rememberSaveable { mutableStateOf("en") }
+    var to by rememberSaveable { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (source in listOf(true, false)) {
             val code = if (source) from else to
             StudioLanguagePicker(if (source) "From" else "To",
@@ -136,8 +136,18 @@ internal fun PackManager(ink: Color, accent: Color) {
                 Argos.languages, "Choose language", ink, accent) {
                 if (source) from = it else to = it
             }
+            if (source) HorizontalDivider(color = accent.copy(.22f))
         }
-        TextButton(onClick = { val old = from; from = to; to = old }) { Text("Swap languages") }
+        if (from.isNotBlank() && to.isNotBlank() && from != to) {
+            TextButton(onClick = { val old = from; from = to; to = old }) { Text("Swap languages") }
+        }
+        val hint = when {
+            from.isBlank() || to.isBlank() -> "Choose both languages to check available packs."
+            from == to -> "Choose two different languages."
+            Argos.route(from, to).isEmpty() -> "No offline translation route is available for this pair."
+            else -> null
+        }
+        if (hint != null) Box(Modifier.padding(horizontal = 10.dp)) { SettingsBody(hint, ink) }
         PackControls(from, to, ink) {}
     }
 }

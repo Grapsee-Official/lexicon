@@ -45,4 +45,91 @@
     <string name="cd_theme_toggle_dark">Switch to dark mode</string>
     <string name="cd_more_tags">More tags</string>
     <string name="cd_listen_to_word">Listen to word</string>
+    <plurals name="settings_saved_words">
+        <item quantity="one">%1$d saved word</item>
+        <item quantity="other">%1$d saved words</item>
+    </plurals>
+    <plurals name="settings_backup_journal">
+        <item quantity="one">%1$d recorded word</item>
+        <item quantity="other">%1$d recorded words</item>
+    </plurals>
+    <plurals name="settings_backup_collections">
+        <item quantity="one">%1$d collection</item>
+        <item quantity="other">%1$d collections</item>
+    </plurals>
+    <plurals name="settings_backup_drafts">
+        <item quantity="one">%1$d saved draft</item>
+        <item quantity="other">%1$d saved drafts</item>
+    </plurals>
+    <plurals name="settings_cache_eligible">
+        <item quantity="one">%1$d eligible file</item>
+        <item quantity="other">%1$d eligible files</item>
+    </plurals>
+    <plurals name="library_words">
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
+    </plurals>
+    <plurals name="library_notes">
+        <item quantity="one">%1$d note</item>
+        <item quantity="other">%1$d notes</item>
+    </plurals>
+    <plurals name="library_lists">
+        <item quantity="one">%1$d list</item>
+        <item quantity="other">%1$d lists</item>
+    </plurals>
+
+    <!-- Dictionary index -->
+    <string name="dict_history">History</string>
+    <string name="dict_search">Search for a word...</string>
+    <string name="dict_filters">Search filters</string>
+    <string name="dict_reset">Reset filters</string>
+    <string name="dict_language">Language</string>
+    <string name="dict_type">Part of speech</string>
+    <string name="dict_level">Difficulty</string>
+    <string name="dict_sort">Sort by</string>
+    <string name="dict_suggest">Word suggestions</string>
+    <string name="dict_clear">Clear suggestions</string>
+    <string name="dict_restore">Restore suggestions</string>
+    <string name="dict_pronounce">Pronounce %1$s</string>
+    <string name="dict_save">Bookmark %1$s</string>
+    <string name="dict_unsave">Remove bookmark for %1$s</string>
+    <string name="dict_read">Read entry</string>
+    <string name="dict_recent">Recently searched</string>
+    <string name="dict_browse">Browse words</string>
+    <string name="dict_bookmarks">Bookmarks</string>
+    <string name="dict_favourites">Favourites</string>
+    <string name="dict_results">Search results</string>
+    <string name="dict_none">No matches. Try a different spelling.</string>
+    <string name="dict_filtered_none">No matches with these filters.</string>
+
+    <!-- Daily word and its short archive -->
+    <string name="daily_archive">Browse daily words</string>
+    <string name="daily_back">Back</string>
+    <string name="daily_bookmark">Bookmark</string>
+    <string name="daily_remove">Remove bookmark</string>
+    <string name="daily_share">Share</string>
+    <string name="daily_listen">Pronounce</string>
+    <string name="daily_meanings">Meanings</string>
+    <string name="daily_usage">In use</string>
+    <string name="daily_origin">Word origins</string>
+    <string name="daily_synonyms">Synonyms</string>
+    <string name="daily_antonyms">Antonyms</string>
+    <string name="daily_related">Word family</string>
+    <string name="daily_note">Usage note</string>
+    <string name="daily_study">Add to study</string>
+    <string name="daily_translate">Translations</string>
+    <string name="daily_tools">Word tools</string>
+    <string name="daily_sources">Sources</string>
+    <string name="daily_frequency">%1$s frequency</string>
+    <string name="source_bundled">Lexora · Built-in dictionary</string>
+    <string name="source_local">Lexora · Offline catalogue</string>
+    <string name="source_title">Entry reference</string>
+    <string name="source_record">“%1$s” (%2$s). %3$s, version %4$s. Entry %5$s.</string>
+    <string name="source_unrecorded">No external source is recorded for this entry.</string>
+    <string name="source_link">Copy source link</string>
+    <string name="source_copy">Copy reference</string>
+    <string name="source_copied">Copied</string>
+    <string name="source_note_title">%1$s — Reference</string>
+    <string name="source_note">Save as a linked note</string>
+    <string name="source_origin">Read the word’s origin →</string>
 </resources>

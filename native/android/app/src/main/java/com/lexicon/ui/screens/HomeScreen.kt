@@ -13,11 +13,7 @@ import com.lexicon.data.LexiconViewModel
 fun HomeScreen(viewModel: LexiconViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    // Match the canonical Wanderlust reference during explicit debug captures;
-    // ordinary users retain the correctly rotating daily-word feature.
-    val isCapture = BuildConfig.DEBUG &&
-        ((context as? android.app.Activity)?.intent?.hasExtra("lexicon_screen") == true)
-    val libraryFixture = if (isCapture) (context as? android.app.Activity)
+    val libraryFixture = if (BuildConfig.DEBUG) (context as? android.app.Activity)
         ?.intent?.getStringExtra("lexicon_screen") else null
     // Library state lives in the ViewModel (mirrors iOS) so Explore can open
     // it directly; the debug-capture fixture seeds it once on first composition.
@@ -43,5 +39,5 @@ fun HomeScreen(viewModel: LexiconViewModel) {
         return
     }
 
-    IllustratedHome(viewModel, night = state.isDark, isCapture = isCapture)
+    IllustratedHome(viewModel, night = state.isDark)
 }

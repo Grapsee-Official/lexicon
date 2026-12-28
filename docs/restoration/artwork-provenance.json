@@ -1,0 +1,1903 @@
+{
+  "baseline": "07ceb50e5631717010e0c81cf7f07fbb75b90b38",
+  "before": [
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_brand.webp",
+      "sha256": "27d731b6f09bf23ffb8f8d6ff52b24fe430b6a9497102449cb43f25362f9d726",
+      "dimensions": [
+        167,
+        97
+      ],
+      "classification": "Unverified ornament, replace",
+      "users": [
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_bridge.webp",
+      "sha256": "75364a1358b64c0b1ffa9b4329dcd475c9cba55be5e5971bee385e1ba2a5433e",
+      "dimensions": [
+        1200,
+        780
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreReading.kt",
+        "ui/screens/ExploreScreen.kt",
+        "ui/screens/GuildFolio.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_c0.webp",
+      "sha256": "d58c6497ae4648f82036ea8d5f1e3554287ff2f407e6cfa4f7102639957690db",
+      "dimensions": [
+        440,
+        440
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_c1.webp",
+      "sha256": "d2013510d791a2e8563bdec606a313b28ca3762234ea4fba7e2903b16b726f73",
+      "dimensions": [
+        440,
+        440
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_c2.webp",
+      "sha256": "7579738296c074de31f1024b5f6a18fcc3da30402d72af3691777d242b11cf3d",
+      "dimensions": [
+        440,
+        440
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_c3.webp",
+      "sha256": "065f540c6d3b2fde6d6a5e89ef91838102cd818b67b7b466e200a0645f64d94e",
+      "dimensions": [
+        440,
+        440
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt",
+        "ui/screens/GuildFolio.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_c4.webp",
+      "sha256": "649383c9e02cfe0cdc88a4815b369fc9000581618b7def43b09d079364d0eb27",
+      "dimensions": [
+        440,
+        440
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_c5.webp",
+      "sha256": "79bf8c76d466c813ab2b1d26ce1444e2f10e8287746837e3f92dea20edb0c7f9",
+      "dimensions": [
+        440,
+        440
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_journal.webp",
+      "sha256": "ab7e8b5b339fc7015ac06ef67996f46987badf16fccf71bf38b743f241865cbe",
+      "dimensions": [
+        768,
+        339
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreNotebook.kt",
+        "ui/screens/ExploreReading.kt",
+        "ui/screens/ExploreScreen.kt",
+        "ui/screens/GuildFolio.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_keeper.webp",
+      "sha256": "895e112af4dedae0a57236d109f9b60e1f98cf644aa6417d51ee8209b66aa406",
+      "dimensions": [
+        301,
+        117
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_lanterns.webp",
+      "sha256": "040bd1fb7fd697b81562ac637c9134fd0bf6ff2cb75f022e9125eefed9950e53",
+      "dimensions": [
+        768,
+        339
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreJourneys.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_leaf.webp",
+      "sha256": "28f8901b9729d61b22e7c1e9e3dad852f849d9da58aea37cc1e1c8b74c7eba0d",
+      "dimensions": [
+        66,
+        40
+      ],
+      "classification": "Unverified ornament, replace",
+      "users": [
+        "ui/screens/ExploreReading.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_library.webp",
+      "sha256": "27ef9a7f6645bf61faaa4f05f9d729b5c398ef5707cb608b989e10ed26ce872c",
+      "dimensions": [
+        768,
+        339
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreJourneys.kt",
+        "ui/screens/ExploreReading.kt",
+        "ui/screens/ExploreScreen.kt",
+        "ui/screens/GuildFolio.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_market.webp",
+      "sha256": "92d0f47fc8baf12c0cf85e31dbe2cfd4b27223fb07e46046b55bc38bbec1bac5",
+      "dimensions": [
+        768,
+        339
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt",
+        "ui/screens/ExploreTools.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_o0.webp",
+      "sha256": "40dc08b71067b1d3ff3005070bec02c9321399b652ce21b1f13b194ad7cf3afd",
+      "dimensions": [
+        230,
+        230
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_o1.webp",
+      "sha256": "12c04e42896a3e0d9bb3cc12654bc682124be55345fa93b16f6adc059583e7bb",
+      "dimensions": [
+        230,
+        230
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_o2.webp",
+      "sha256": "0841a2fa57906cf752ac30d1c3d7c0ad760aacbf8ccd6bc70a6ee1d33fb40cb3",
+      "dimensions": [
+        230,
+        230
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_o3.webp",
+      "sha256": "07d515c0fb585f2a171622384f25b920c4b5db8f170624819fdc27ac4f95c9fd",
+      "dimensions": [
+        230,
+        230
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_o4.webp",
+      "sha256": "2fdcebf5fb5e8965a8dc6be95789c71691fbacea815d9c398cc1b1c8f9a87d09",
+      "dimensions": [
+        230,
+        230
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt",
+        "ui/screens/GuildFolio.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_o5.webp",
+      "sha256": "4a489149b1cc6e0e653cae35fc99e9dc2100476f704d6e87a2fe6e0b512e889c",
+      "dimensions": [
+        230,
+        230
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_o6.webp",
+      "sha256": "d5c975615a2a6ccfb31c4621990ea7cb32c4ef512b9eb496800a781aa734ce75",
+      "dimensions": [
+        230,
+        230
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt",
+        "ui/screens/GuildFolio.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_o7.webp",
+      "sha256": "0ca2a53abd70099e99107cd93380d7d72f77f0b1162bd849e0341c881bbf3f1e",
+      "dimensions": [
+        230,
+        230
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_o8.webp",
+      "sha256": "cadbd9311c441aab8e04eea17dbcaad95d74360df0462fb5f3596c22b211e8f3",
+      "dimensions": [
+        230,
+        230
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_s0.webp",
+      "sha256": "38945f723fba5f33812ab841d6f6cae5906f657c1567edde0ece457fc3e86255",
+      "dimensions": [
+        596,
+        396
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt",
+        "ui/screens/GuildFolio.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_s1.webp",
+      "sha256": "6abba792f24d52cf7088b064cfcbfe962a553da09691aed5f8b0925607b89bae",
+      "dimensions": [
+        596,
+        396
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_s2.webp",
+      "sha256": "3bbac69855235ec17ab6671688ca5cd36d1f68293a9c8b691d6da5fea82dc2ea",
+      "dimensions": [
+        596,
+        396
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreReading.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_s3.webp",
+      "sha256": "2b81bcdf0f0c75911c9f97fa96c235b2643aa2b2db291b37293c9e85e85cb9bb",
+      "dimensions": [
+        596,
+        396
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt",
+        "ui/screens/GuildFolio.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_s4.webp",
+      "sha256": "6fb6ab9ce43ff4f4fe404239dcd92dcd71c10ea471f12214f6ca8163792814e2",
+      "dimensions": [
+        596,
+        396
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt",
+        "ui/screens/GuildFolio.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_s5.webp",
+      "sha256": "681553cf98757003ce9a1c42944a9071b3c60b67da4d69a2764b4cfcdffb184b",
+      "dimensions": [
+        596,
+        396
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt",
+        "ui/screens/GuildFolio.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_s6.webp",
+      "sha256": "cce7c1d5607bd7068154557cb3816a4638eaa0b1d8264052cbb5ab9133caf92e",
+      "dimensions": [
+        596,
+        396
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt",
+        "ui/screens/GuildFolio.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_s7.webp",
+      "sha256": "705ff45c10dab2b80da3ecd377ee8596a7795d5a1c7203b654e69988d2d2a2b8",
+      "dimensions": [
+        596,
+        396
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_s8.webp",
+      "sha256": "9c2643ef8c98262f85c06ac3b30f593676ceb35c08e93f546bb91e5a52c4d6b0",
+      "dimensions": [
+        596,
+        396
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreJourneys.kt",
+        "ui/screens/ExploreScreen.kt",
+        "ui/screens/GuildFolio.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_sky.webp",
+      "sha256": "fff1e1d919f9df91f810e6fe29e1f89c5bec083ea0bb3709af966b316af3a6fc",
+      "dimensions": [
+        333,
+        100
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreScreen.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_valley.webp",
+      "sha256": "8df2a0a0c41678dd3251f81b3fdad93b118c719daae552b90f034302769079a8",
+      "dimensions": [
+        768,
+        339
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreJourneys.kt",
+        "ui/screens/ExplorePractice.kt",
+        "ui/screens/ExploreReading.kt",
+        "ui/screens/ExploreScreen.kt",
+        "ui/screens/ExploreTools.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/explore_workshop.webp",
+      "sha256": "25142ad2edde92d8ece89906261b5da5ce8cde4804df79673eb6475aaa6a44d5",
+      "dimensions": [
+        768,
+        339
+      ],
+      "classification": "Explore world illustration, retain",
+      "users": [
+        "ui/screens/ExploreCatalog.kt",
+        "ui/screens/ExploreDirectory.kt",
+        "ui/screens/ExplorePractice.kt",
+        "ui/screens/ExploreReading.kt",
+        "ui/screens/ExploreScreen.kt",
+        "ui/screens/ExploreTools.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_access.png",
+      "sha256": "11e24329a4d6a2a5f7e4c74eca309a3cc870a8e6b8b5649a465aea27719f4212",
+      "dimensions": [
+        934,
+        1684
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_appearance.png",
+      "sha256": "61f9386807afd53d3aa223313f0b5e80616afb5fc1d3d66e131183cdd2ecab59",
+      "dimensions": [
+        852,
+        1846
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_collection.png",
+      "sha256": "1a7bd7817bd1fbfbd43dd6259d7e14a3ec3e6f4fadcef597c72c7473d5dec2e6",
+      "dimensions": [
+        852,
+        1846
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_daily.png",
+      "sha256": "c0c2efeb2d3f98dba00d8978a473b723dd90f3a16e7775eacb97ff64e3eb0bf0",
+      "dimensions": [
+        709,
+        1536
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/Folio.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_dictionary.png",
+      "sha256": "0334388329fe3f326d4b3463a99cfa937a783ef332c7658485adb9e62af61d70",
+      "dimensions": [
+        709,
+        1536
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/Folio.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_editor.png",
+      "sha256": "b8ac18a02a4998bf03d842091f0506b5464774d28495db79527db12ae10e6efb",
+      "dimensions": [
+        852,
+        1846
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_explorer.png",
+      "sha256": "ae6ee2291ede0fc19b03c6eec1a1d259112e821634e6ab45cb6f21723b0917d4",
+      "dimensions": [
+        828,
+        1899
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/Discovery.kt",
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_flashcards.png",
+      "sha256": "e2e0acefccb34b4e8e1dd798d04eea71cfbe9173eca0365802a9290563da46a0",
+      "dimensions": [
+        934,
+        1684
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt",
+        "ui/screens/PersonalHub.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_garden.png",
+      "sha256": "05a4e11ba28a09608bea4aaf070b6a67bd04015a1349ce176bdc9b6603d332a4",
+      "dimensions": [
+        934,
+        1684
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_help.png",
+      "sha256": "fa6854039534ec652e02d850f36e3bd2d62d425c34057ae44d348229fefcaa8f",
+      "dimensions": [
+        852,
+        1846
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_history.png",
+      "sha256": "7cef49b3f9cee73faba077740328a223bdcf01490a864c4cb611e759c0e688d0",
+      "dimensions": [
+        934,
+        1684
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_input.png",
+      "sha256": "543a52b031ac8501c84ce0d19da96e224d82f74e81ab4d873ed641fd1a33dafb",
+      "dimensions": [
+        852,
+        1846
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_italiano.png",
+      "sha256": "71a2220d11d0149638dd3443b71bbe557981faaf5ec6eef1ef66f0570e312a36",
+      "dimensions": [
+        852,
+        1846
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_list_detail.png",
+      "sha256": "a15272171c41065abb30f7a1a2c35e351d013345d993d21f57f08054dbbfccad",
+      "dimensions": [
+        934,
+        1684
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_more.png",
+      "sha256": "7faf37013b604c2434079490ffdb17b464022cc1057467339f843aa1438102fe",
+      "dimensions": [
+        852,
+        1846
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_packs.png",
+      "sha256": "b94e83496ec0f65cd01cd835fcf5cb1dc0f0adf1356bca8193e506dba872bd49",
+      "dimensions": [
+        852,
+        1846
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_phrases.png",
+      "sha256": "18dd398bcb2fcd863a43994aac4dfc50a54ee6575f62b9efb8a4fa2315212b6a",
+      "dimensions": [
+        852,
+        1846
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_planner.png",
+      "sha256": "db2f75103152b2b9b812d92051e7e0ccae0a8cf486f67c6c2e93ff27421b857a",
+      "dimensions": [
+        852,
+        1846
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/LearningPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_privacy.png",
+      "sha256": "a7a6171776802dd4023a07d85ec3f4745a0fd9a0b784031c75c6283ccf9c8521",
+      "dimensions": [
+        852,
+        1846
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_profile.png",
+      "sha256": "1f2353889dcf7538f02d8559ae98dbb1b8d63fa65b2072134b46d3798ccd8cd6",
+      "dimensions": [
+        852,
+        1846
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_progress.png",
+      "sha256": "859618f4aee13ca772c07a91df10d9e9e9843e4a8ab448f3c43160c9b9ea3832",
+      "dimensions": [
+        852,
+        1846
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_reader.png",
+      "sha256": "7af9d33c630461dd97373d003aa31ac9cdacd19b3ad03156cf7ff0a35396de85",
+      "dimensions": [
+        934,
+        1684
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_result.png",
+      "sha256": "7f29142b379ed7c57a7ad4dbebd47e0257ee50790b8aec87d5cc233318fb2896",
+      "dimensions": [
+        709,
+        1536
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/Folio.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_roots.png",
+      "sha256": "13da90d1ca3a26b7197952de89efd9c9e7324821ab58a66da02895bce74b6e62",
+      "dimensions": [
+        934,
+        1684
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_search.png",
+      "sha256": "f9d8dcd7bd4642da655b6f52b9896cf5ac6e15d0754cc92b4bed979cae613574",
+      "dimensions": [
+        709,
+        1536
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/Folio.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_settings.png",
+      "sha256": "83234f323dee957f1a91715810493063eb5f654d66bfc40b4420160fa859d0a7",
+      "dimensions": [
+        934,
+        1684
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_shelf.png",
+      "sha256": "e9adcb5299a541ff4db5a40ce4a2fe3702363262577e683445466df8724045d2",
+      "dimensions": [
+        828,
+        1899
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/Classics.kt",
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_study.png",
+      "sha256": "080ba368cdf3031d432a419b3c2daec6921cb629d6b80e96c140e8bdc9e15f55",
+      "dimensions": [
+        711,
+        1536
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/Folio.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/folio_week.png",
+      "sha256": "991a5758d2ed4eb5d08ba65e26a79981af35c1603d30b9acfaa5a43ae3b42746",
+      "dimensions": [
+        934,
+        1684
+      ],
+      "classification": "UI screenshot, remove",
+      "users": [
+        "ui/screens/GardenPages.kt",
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/guild_kit.webp",
+      "sha256": "0afca273ea43407eb08c8dfa5f361753dc2f10e06dfb73f7120cb0dc7afaaa3e",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "classification": "Guild world, preserve",
+      "users": [
+        "ui/screens/GuildStage.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/guild_nell.webp",
+      "sha256": "68f6777615c60966327ec6f08bf7ec462b3b453dcce938c526beaa51afdf37db",
+      "dimensions": [
+        900,
+        2000
+      ],
+      "classification": "Guild world, preserve",
+      "users": [
+        "ui/screens/GuildStage.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/guild_road.webp",
+      "sha256": "273bd08cf59978c5ea10096166c0399730818da14f0cfb0822d50afa6f4c6f7e",
+      "dimensions": [
+        900,
+        2000
+      ],
+      "classification": "Guild world, preserve",
+      "users": [
+        "ui/screens/GuildFolio.kt",
+        "ui/screens/GuildStage.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/heron_clerks.webp",
+      "sha256": "7b9e948bb678a181f3edd8306dd7a812b2d5cd3dc7201ab772df142c2c070a6f",
+      "dimensions": [
+        640,
+        480
+      ],
+      "classification": "Guild world, preserve",
+      "users": [
+        "ui/screens/GuildWalk.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/heron_hall.webp",
+      "sha256": "527c883e6ee197d27a61d5a50fc920297904ea0302bf208d9f65975ff800203e",
+      "dimensions": [
+        1600,
+        1920
+      ],
+      "classification": "Guild world, preserve",
+      "users": [
+        "ui/screens/GuildWalk.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/heron_iris.webp",
+      "sha256": "f8bb18a0529cf2bd4a66884dc3c42d6759322f092cd67a5914c42b24ec3e47e9",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "classification": "Guild world, preserve",
+      "users": [
+        "ui/screens/GuildWalk.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/heron_reach_chart.webp",
+      "sha256": "3d05f4afad3a0d3d6f908e5cb5d6a9dc1fb314af90f5c48d04e2dcb4a4f0b272",
+      "dimensions": [
+        1600,
+        1920
+      ],
+      "classification": "Guild world, preserve",
+      "users": [
+        "ui/screens/HeronReach.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/lexora_daylight_atlas.png",
+      "sha256": "06a17e9945b11a5efc1d6daf4633c4b360454eeed9b478e0e1a578b484550073",
+      "dimensions": [
+        864,
+        1821
+      ],
+      "classification": "Home exception, preserve",
+      "users": [
+        "ui/components/WordOfTheDayCard.kt",
+        "ui/screens/Folio.kt",
+        "ui/screens/IllustratedHome.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/lexora_night_atlas.png",
+      "sha256": "68dc8f09bbd15e125bf5b02f9005929e1198f54ed3123ff5d0bf594fafcb7d6b",
+      "dimensions": [
+        709,
+        1536
+      ],
+      "classification": "UI screenshot, retire interior references",
+      "users": [
+        "ui/screens/Folio.kt"
+      ],
+      "action": "removed"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/night_haven.png",
+      "sha256": "ffd11151221aa223f98f2d807e46e1e095ffac76976af4970ddca821f98279c2",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "classification": "Independent night illustration sheet, retain",
+      "users": [
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/night_home.png",
+      "sha256": "e4a248d64c9b4832a3a50bfefe4098263dccaed8dc8cc92b8c3014d377628572",
+      "dimensions": [
+        852,
+        1846
+      ],
+      "classification": "Home exception, preserve",
+      "users": [
+        "ui/components/WordOfTheDayCard.kt",
+        "ui/screens/Folio.kt",
+        "ui/screens/IllustratedHome.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/night_horizons.png",
+      "sha256": "65dd22b8d9df6814706558e026d4914637e7713b481d0593f096f9e3f6dfd863",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "classification": "Independent night illustration sheet, retain",
+      "users": [
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/night_ink.png",
+      "sha256": "7cefc0a286155deda652fab23aebbd6c1947cf7a27562ee0b2c3e2032b95e4b1",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "classification": "Independent night illustration sheet, retain",
+      "users": [
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/night_lessons.png",
+      "sha256": "3f5d3caaa3df237891f94f6ac3a01087f116ac548b067a1f2a992fe9707229b4",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "classification": "Independent night illustration sheet, retain",
+      "users": [
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/night_paths.png",
+      "sha256": "f5f36b6f2e712097773a12d10b45461b36094c5036a6f7c991f1ef2af3b94a62",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "classification": "Independent night illustration sheet, retain",
+      "users": [
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/night_study.png",
+      "sha256": "c5d7ff02cba23fba06a87e99777b8c712226613e24be944bf2e490ab9bede36a",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "classification": "Independent night illustration sheet, retain",
+      "users": [
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/night_voyage.png",
+      "sha256": "841e51b03a3b848747d169d8831051693fb6444102304fe0cb6439fd50f26f0c",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "classification": "Independent night illustration sheet, retain",
+      "users": [
+        "ui/screens/NightArt.kt"
+      ],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
+      "sha256": "b335e05b000489433453654e99e1e6ed877005de46f32fc531cfcd5a18fc8605",
+      "dimensions": [
+        192,
+        192
+      ],
+      "classification": "Launcher, preserve",
+      "users": [],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png",
+      "sha256": "b335e05b000489433453654e99e1e6ed877005de46f32fc531cfcd5a18fc8605",
+      "dimensions": [
+        192,
+        192
+      ],
+      "classification": "Launcher, preserve",
+      "users": [],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/mipmap-mdpi/ic_launcher.png",
+      "sha256": "b335e05b000489433453654e99e1e6ed877005de46f32fc531cfcd5a18fc8605",
+      "dimensions": [
+        192,
+        192
+      ],
+      "classification": "Launcher, preserve",
+      "users": [],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png",
+      "sha256": "b335e05b000489433453654e99e1e6ed877005de46f32fc531cfcd5a18fc8605",
+      "dimensions": [
+        192,
+        192
+      ],
+      "classification": "Launcher, preserve",
+      "users": [],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+      "sha256": "b335e05b000489433453654e99e1e6ed877005de46f32fc531cfcd5a18fc8605",
+      "dimensions": [
+        192,
+        192
+      ],
+      "classification": "Launcher, preserve",
+      "users": [],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png",
+      "sha256": "b335e05b000489433453654e99e1e6ed877005de46f32fc531cfcd5a18fc8605",
+      "dimensions": [
+        192,
+        192
+      ],
+      "classification": "Launcher, preserve",
+      "users": [],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+      "sha256": "b335e05b000489433453654e99e1e6ed877005de46f32fc531cfcd5a18fc8605",
+      "dimensions": [
+        192,
+        192
+      ],
+      "classification": "Launcher, preserve",
+      "users": [],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png",
+      "sha256": "b335e05b000489433453654e99e1e6ed877005de46f32fc531cfcd5a18fc8605",
+      "dimensions": [
+        192,
+        192
+      ],
+      "classification": "Launcher, preserve",
+      "users": [],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+      "sha256": "b335e05b000489433453654e99e1e6ed877005de46f32fc531cfcd5a18fc8605",
+      "dimensions": [
+        192,
+        192
+      ],
+      "classification": "Launcher, preserve",
+      "users": [],
+      "action": "preserved"
+    },
+    {
+      "path": "native/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png",
+      "sha256": "b335e05b000489433453654e99e1e6ed877005de46f32fc531cfcd5a18fc8605",
+      "dimensions": [
+        192,
+        192
+      ],
+      "classification": "Launcher, preserve",
+      "users": [],
+      "action": "preserved"
+    }
+  ],
+  "encoder": "Version: ImageMagick 7.1.2-39 Q16-HDRI x86_64 c3c401152:20261225 https://imagemagick.org",
+  "watercolors": [
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_detail_meadow.webp",
+      "sha256": "21e0f6d1c6909b9deb3af5e4bcecc6c2d16de9c2850c9fd0a4e8d769e665843a",
+      "dimensions": [
+        960,
+        512
+      ],
+      "master": "artwork/approved-watercolors/paint_light_detail_meadow.png",
+      "masterSha256": "e07c55c5761b06c04eca415610ee766fc87f93303209d9faebe24259553d064d",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_explore_hero.webp",
+      "sha256": "616fc83c4ed86b5723bd76577ab4cbf749695eb00fe1c1ee69b54395ffbf2bd5",
+      "dimensions": [
+        960,
+        640
+      ],
+      "master": "artwork/approved-watercolors/paint_light_explore_hero.png",
+      "masterSha256": "6eae9214d595fc393c7a7dcc7b3c6496955ac43c82152b09464b8f3db6b5329e",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_notes_flowers.webp",
+      "sha256": "af159a9fd07f6117c59d5cf67d827d3086096524e05cd65a10389f84971bbb8d",
+      "dimensions": [
+        470,
+        274
+      ],
+      "master": "artwork/approved-watercolors/paint_light_notes_flowers.png",
+      "masterSha256": "56f54fc3cfa8d3a1e048903a4ee9f73cb27d6dfea9daa7581ca9e9529bea2c63",
+      "maxWidth": 470,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_notes_quill.webp",
+      "sha256": "b62914d8128fe712850663dd8cf98fdbba9cad94c26d60dc516917083491629a",
+      "dimensions": [
+        470,
+        274
+      ],
+      "master": "artwork/approved-watercolors/paint_light_notes_quill.png",
+      "masterSha256": "4a664211df59f7f0fa7393a6ebf544b85916d28ca65b1d3b7998db8db9f8ae56",
+      "maxWidth": 470,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_study_books.webp",
+      "sha256": "07b84f447740656955f9e14e62fd61306042fb37e8684038a630910f60815488",
+      "dimensions": [
+        720,
+        420
+      ],
+      "master": "artwork/approved-watercolors/paint_light_study_books.png",
+      "masterSha256": "f88b54cc862099574e47f332ddf2c164e91de279d671097cdd29d3786cf689ef",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_study_hero.webp",
+      "sha256": "4293bd28ba8489ee7d2b8b8c12d4a43013a917022598ee94cb89e42b122461b0",
+      "dimensions": [
+        960,
+        640
+      ],
+      "master": "artwork/approved-watercolors/paint_light_study_hero.png",
+      "masterSha256": "32d72d97e85a68a26b519f0c5364804161ab4965d9373e9fef2cfcd066066c91",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_study_quote.webp",
+      "sha256": "dcd7ebd9dc2cd562b1f9ea21087a7d0dc3c80ad7c161cbb71c87b7c03aaef9ff",
+      "dimensions": [
+        960,
+        512
+      ],
+      "master": "artwork/approved-watercolors/paint_light_study_quote.png",
+      "masterSha256": "3ced85e56da7292d73fe5dd1fc5f6bd7223302296c6ea71e8aa059d71af78159",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_study_vocab.webp",
+      "sha256": "84dfe2f6bf9d141391442b98e5b7cc34b869737647315157d50aee808ff4b742",
+      "dimensions": [
+        470,
+        274
+      ],
+      "master": "artwork/approved-watercolors/paint_light_study_vocab.png",
+      "masterSha256": "1b870c4faceec314cf4eeaef8f006778d5e960fec33cec2ae419218b99996bd3",
+      "maxWidth": 470,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/wash_atlas.webp",
+      "sha256": "b8deb7445e88b7e2a4eddf5ec8d512ce3bf40d7de9248d35776840b67a76195a",
+      "dimensions": [
+        960,
+        640
+      ],
+      "master": "artwork/restoration/wash_atlas.png",
+      "masterSha256": "62dcb9d16e4a2d00af505cacdcfb74ef542a789e8e37f83ed2ce80244bcb8ffa",
+      "maxWidth": 960,
+      "origin": "New standalone ImageGen painting for Lexora"
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/wash_library.webp",
+      "sha256": "1638bbeb4bea91e3a4b3110ad30fa3563e1a094bc4af34233594c89ffea0ba45",
+      "dimensions": [
+        960,
+        640
+      ],
+      "master": "artwork/restoration/wash_library.png",
+      "masterSha256": "f982989baf8decce08551aafcca0156bbc4cb7851b31533979df72f8e90dca0b",
+      "maxWidth": 960,
+      "origin": "New standalone ImageGen painting for Lexora"
+    }
+  ],
+  "ornament": {
+    "path": "native/android/app/src/main/res/drawable/foliole.xml",
+    "origin": "Hand-authored native leaf vector"
+  },
+  "withdrawnExports": [
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_collection_bookmarks.webp",
+      "sha256": "cead6cb88a55100c9feb0057e76592db83a72fd2d05d0bdc537ed16c610467e1",
+      "dimensions": [
+        470,
+        274
+      ],
+      "master": "artwork/approved-watercolors/paint_light_collection_bookmarks.png",
+      "masterSha256": "c73cf02809198aba96a2771d076a0218ac5e73010504a252096a2db0d4477d03",
+      "maxWidth": 470,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_collection_favorites.webp",
+      "sha256": "e215fb43004738c294360f248da0624f09dc2991e6ff406c169beaad3342e4f1",
+      "dimensions": [
+        470,
+        274
+      ],
+      "master": "artwork/approved-watercolors/paint_light_collection_favorites.png",
+      "masterSha256": "49062594a3e9d449216d38d1b6bd66d9a10325fdb74c3951540ad306cd3ef724",
+      "maxWidth": 470,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_collection_notes.webp",
+      "sha256": "bd0cb92c95161ff0980dc4a860e4486a06e272a640cfa7ae15767301adc58814",
+      "dimensions": [
+        470,
+        274
+      ],
+      "master": "artwork/approved-watercolors/paint_light_collection_notes.png",
+      "masterSha256": "83909e508cea9a63f46db13d87f612851cd00ad11ae28c6363692b61d68a153c",
+      "maxWidth": 470,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_collection_studylist.webp",
+      "sha256": "728b60533f9018561e20365a24099eda39d3cc31e89f8e0513631b285a4fb8ce",
+      "dimensions": [
+        470,
+        274
+      ],
+      "master": "artwork/approved-watercolors/paint_light_collection_studylist.png",
+      "masterSha256": "c067c01605d10a9c60f99709593d7eb49c0d70797c6f95b9764e7027b66e65af",
+      "maxWidth": 470,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_collections_hero.webp",
+      "sha256": "daf53d3671b305d2e07531af117f6cd5fdacd36f64ece23e394c27f10fa29178",
+      "dimensions": [
+        960,
+        640
+      ],
+      "master": "artwork/approved-watercolors/paint_light_collections_hero.png",
+      "masterSha256": "e5eb6639ea7387bc9564a5a94dc746b2b156c391f01a8e68be3e83ae02a0277b",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_collections_quote.webp",
+      "sha256": "164f818639bca5c4f19b463f5b1d8cfccc4278a551cfa49220395be011262d9f",
+      "dimensions": [
+        960,
+        512
+      ],
+      "master": "artwork/approved-watercolors/paint_light_collections_quote.png",
+      "masterSha256": "b41e0b9030098bf04b4d5006fee6ddd185d1ed0da97c9df61fe1157d6021760c",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_companion_header.webp",
+      "sha256": "37336dd4d08a166dbe8baf47928adc40b1f9016bee33081a4be9a739ead80e23",
+      "dimensions": [
+        960,
+        288
+      ],
+      "master": "artwork/approved-watercolors/paint_light_companion_header.png",
+      "masterSha256": "c57fa034d90c47266acc7b29057181016b44cfcc947e6d547b547a6b54cfc79b",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_daily_bay.webp",
+      "sha256": "f408c079322a698d5174eb6518fb0e065ad4e31c5d3a163352be158237b79d1b",
+      "dimensions": [
+        960,
+        512
+      ],
+      "master": "artwork/approved-watercolors/paint_light_daily_bay.png",
+      "masterSha256": "07e7923d6e842134501d8d58586624d7a0341018687442546092d8e693945819",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_daily_bridge.webp",
+      "sha256": "7f036983339e0e447ed46cb2ce8afc5a21e30ce4c6ad9dc4f17ef80aa9d07d6e",
+      "dimensions": [
+        960,
+        512
+      ],
+      "master": "artwork/approved-watercolors/paint_light_daily_bridge.png",
+      "masterSha256": "34d84860f17da8237474e8371ee28a9a6406fbdfe35252c993256a4f511ccebb",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_detail_hero.webp",
+      "sha256": "eb3b6983f7c9a7e362acb5eb9e8071f5e42bf889c607705c1f97ca7a15de5ad8",
+      "dimensions": [
+        960,
+        640
+      ],
+      "master": "artwork/approved-watercolors/paint_light_detail_hero.png",
+      "masterSha256": "84d97beff79c2238daf71dc7508dc7940cb20983a980f26cfa5965c327acb0e3",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_detail_quote.webp",
+      "sha256": "82b5a4c1d7c8506aaeaeb80a58e1bf18b458608122078221b2666c1466b3ca87",
+      "dimensions": [
+        960,
+        512
+      ],
+      "master": "artwork/approved-watercolors/paint_light_detail_quote.png",
+      "masterSha256": "88f64292da534830de2eee5dbf3e9069eb34c868bfc9e5744e07652ff0ed6dad",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_dictionary_panorama.webp",
+      "sha256": "5a109e7bd9598fac14e67ee3ad0963c2786cc56f85722eb3ebacaa4837d9115e",
+      "dimensions": [
+        960,
+        300
+      ],
+      "master": "artwork/approved-watercolors/paint_light_dictionary_panorama.png",
+      "masterSha256": "c54d548a5860d049684cd8f0ded1aefae5070ca8d7d11703b28bf95897f2bd2c",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_explore_bridge_letters.webp",
+      "sha256": "4650b5a2383ed56e445e6494faaeafa5df91d7dc03eb5856affab2aad47469f1",
+      "dimensions": [
+        960,
+        512
+      ],
+      "master": "artwork/approved-watercolors/paint_light_explore_bridge_letters.png",
+      "masterSha256": "ccb3fd778b36fe7f707fee85ec3b6306eca476c6ac572a292b6e4c06c12a01aa",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_explore_dictionaries.webp",
+      "sha256": "2116cbe7b6e6c70b1c50672334ce3226150f4c6d587a8a354a563d11089fd4ca",
+      "dimensions": [
+        960,
+        512
+      ],
+      "master": "artwork/approved-watercolors/paint_light_explore_dictionaries.png",
+      "masterSha256": "3939007c41e2cc112b726f16904741de5380552e6f5f5118a10db22d8e177a6f",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_explore_open_book_riverside.webp",
+      "sha256": "e82821db8874841f68e2ebc785a8489f5b20efff61979fccd0a936b75400f58d",
+      "dimensions": [
+        960,
+        512
+      ],
+      "master": "artwork/approved-watercolors/paint_light_explore_open_book_riverside.png",
+      "masterSha256": "84ceb2ccd00a5e428f58310d9bc0bfaa5880d14eaa7e26c1c314c303d153f812",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_explore_study_garden.webp",
+      "sha256": "aca94cc4537db4568d18bcd9f9d3ee69b3afbaf58ed0064eded05e69ac62d71e",
+      "dimensions": [
+        960,
+        512
+      ],
+      "master": "artwork/approved-watercolors/paint_light_explore_study_garden.png",
+      "masterSha256": "6915aea1b02af16009c38fca027218dc9ae589adc0cc04c784c9f320c58ad6d5",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_explore_writing_desk.webp",
+      "sha256": "8c439f10faf6033b250ab7a31f7e0d60eed3d792e68175f1922e16568123e1e2",
+      "dimensions": [
+        960,
+        512
+      ],
+      "master": "artwork/approved-watercolors/paint_light_explore_writing_desk.png",
+      "masterSha256": "29975a75c080559bf652d5231616c953cc7d87df7a102749b304e6b76f8a84f9",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_notes_books.webp",
+      "sha256": "fc5bd6569ec76ad6bf691648f8294270c793e3513d97e4b8d0bde780e9b5abd9",
+      "dimensions": [
+        720,
+        420
+      ],
+      "master": "artwork/approved-watercolors/paint_light_notes_books.png",
+      "masterSha256": "db40cca537a2667754d3fab0b9b025e7b374c939667e3c5cebe0b87398822776",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_notes_hero.webp",
+      "sha256": "343dc207b8423d17091e37cc0bdb2836d02848975ef2447901ac50d258923963",
+      "dimensions": [
+        960,
+        640
+      ],
+      "master": "artwork/approved-watercolors/paint_light_notes_hero.png",
+      "masterSha256": "e9294a649aa337b9af91df5eda6dfbf4d58edb2483352094d82e1d8042a4b7c0",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_notes_lantern.webp",
+      "sha256": "a778d21afb9e0b2d5c1595eacdb3bd3fda395803af4356f50668342a8b2f8944",
+      "dimensions": [
+        470,
+        274
+      ],
+      "master": "artwork/approved-watercolors/paint_light_notes_lantern.png",
+      "masterSha256": "cad7a453116ee3e440afbad4247d75b2e333caae9864a579541d35658e0bcc6c",
+      "maxWidth": 470,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_notes_quote.webp",
+      "sha256": "4fdb3a906fb64bb389e45003cb305cb6add1d79a241a2ed8b285bdfe9c3ddd23",
+      "dimensions": [
+        960,
+        512
+      ],
+      "master": "artwork/approved-watercolors/paint_light_notes_quote.png",
+      "masterSha256": "17a33c9b4472728c59c87ebf227e393afdb2970edac261b1078c936a5dc5464f",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_profile_library_card.webp",
+      "sha256": "c53e5d4ba750a3f1a59490de61c7e63e770d4313c0742f982f1bc77223c71a79",
+      "dimensions": [
+        960,
+        480
+      ],
+      "master": "artwork/approved-watercolors/paint_light_profile_library_card.png",
+      "masterSha256": "8ab70da4e3a50d9a247119ece179ca42b9a294c03ca49c7fdf08c56133c14c7e",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_result_hero.webp",
+      "sha256": "18684cad38fe7aabe988d5ee3fcc32084a1c6d781223e07953da4e7d9f7b2538",
+      "dimensions": [
+        960,
+        640
+      ],
+      "master": "artwork/approved-watercolors/paint_light_result_hero.png",
+      "masterSha256": "8ef3f30848f463c2bb468834fbf27c18c822c63b4c52f9acb8702ac25c153ec4",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_result_quote.webp",
+      "sha256": "05282cda0c8acac0502598effea54e38fd4b80e976d164fd929d1937a42e0599",
+      "dimensions": [
+        960,
+        512
+      ],
+      "master": "artwork/approved-watercolors/paint_light_result_quote.png",
+      "masterSha256": "91b63f052571fca1a2389ca26c166c0b8d213b93d9f8727ac2f765cd2ed728af",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_search_hero.webp",
+      "sha256": "8948db9d94dd45b6e96b0dbfa48ee81ed77e005e1404cc72ae476833e9af56e2",
+      "dimensions": [
+        960,
+        640
+      ],
+      "master": "artwork/approved-watercolors/paint_light_search_hero.png",
+      "masterSha256": "5cf332fb79e598b2b6b5f85f0c852dc6b23b2a27e2184b86878801e615f3828b",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_search_quote.webp",
+      "sha256": "0414afd21a485b819c03f65f4a98fafe75c620496582b52177472d36d85d86b3",
+      "dimensions": [
+        960,
+        512
+      ],
+      "master": "artwork/approved-watercolors/paint_light_search_quote.png",
+      "masterSha256": "a1908211f6eec18018b61a54a8568504da7b67bf5d562c51abe677c528db8a89",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_study_advanced.webp",
+      "sha256": "4111cf3cfb8a5d709ca2782e6a0dbbd2dad70f4ce15271553321860271019b6c",
+      "dimensions": [
+        470,
+        274
+      ],
+      "master": "artwork/approved-watercolors/paint_light_study_advanced.png",
+      "masterSha256": "a59409a7be4189c72961c445a2c8aedc2f63cd0ad61bf2982d349129bdb326b4",
+      "maxWidth": 470,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_study_exam.webp",
+      "sha256": "1fce72c1170b08dc76e9a85611298344ed7ac5923b897adeb19a1db98a0b763f",
+      "dimensions": [
+        470,
+        274
+      ],
+      "master": "artwork/approved-watercolors/paint_light_study_exam.png",
+      "masterSha256": "d1568b42a1252de9a3a9d60875efa7065f464093349ba3cf23273744b6a05045",
+      "maxWidth": 470,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_study_travel.webp",
+      "sha256": "c9f16cecc77949ecb5b99e413d58096a885f01576f76fd2837cdc630c2bbae72",
+      "dimensions": [
+        470,
+        274
+      ],
+      "master": "artwork/approved-watercolors/paint_light_study_travel.png",
+      "masterSha256": "31a4ac3e75b9b26405c232d78381019c1d00e3f13e919267aae93112fb293efa",
+      "maxWidth": 470,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_template_create.webp",
+      "sha256": "b4fcb75c6b6ca8667dcd49785a0e055a249323895e005d524f82306d55c04ac2",
+      "dimensions": [
+        470,
+        235
+      ],
+      "master": "artwork/approved-watercolors/paint_light_template_create.png",
+      "masterSha256": "0fc2428e7aaed58457d9bfdf59aa52470795ece99164ca2cd9ceb418c052bfd2",
+      "maxWidth": 470,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_template_exam.webp",
+      "sha256": "8c24b5d14ef90d247920dae4345bf39fe50d3284bae375ab5bb26c614bd34a0b",
+      "dimensions": [
+        470,
+        235
+      ],
+      "master": "artwork/approved-watercolors/paint_light_template_exam.png",
+      "masterSha256": "59c0d8766fb40ff088f19fe100c936917b48da971e1461924070e43b50d286f7",
+      "maxWidth": 470,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_template_travel.webp",
+      "sha256": "b47ed87644ccb8f10d056faedaeab3c38da1916fb4d68fed72397dd81c3302cc",
+      "dimensions": [
+        470,
+        235
+      ],
+      "master": "artwork/approved-watercolors/paint_light_template_travel.png",
+      "masterSha256": "504d65f0d4222d6f24d9391ac39082b150b469c167d3b9111d135225fb42a6b3",
+      "maxWidth": 470,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_template_vocab.webp",
+      "sha256": "87cca11b0e462b0b610e795be04cef1c43434e23ca38a4754713d63d30ac75fa",
+      "dimensions": [
+        470,
+        235
+      ],
+      "master": "artwork/approved-watercolors/paint_light_template_vocab.png",
+      "masterSha256": "1bb39fc18e36ceb54620f489fc539236d10beeb9289501fc7bc69a7ab6d8c53a",
+      "maxWidth": 470,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_template_writing.webp",
+      "sha256": "d46ade97fe76316eb508971b3c9654ce379ae0a3f5c6de390c54150321ec355c",
+      "dimensions": [
+        470,
+        235
+      ],
+      "master": "artwork/approved-watercolors/paint_light_template_writing.png",
+      "masterSha256": "c9bc02be65bd4d755a29aad39b7efb5af3ef539024c3d8a32ad31f341add1e50",
+      "maxWidth": 470,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_templates_hero.webp",
+      "sha256": "e20b1b2e140320ea2542337e1fab248cd97fa45fd01b9060fc75fb883fe89807",
+      "dimensions": [
+        960,
+        640
+      ],
+      "master": "artwork/approved-watercolors/paint_light_templates_hero.png",
+      "masterSha256": "20a10e5256c691dbb08dce67daffc16f673277434bb6a88f6d20e402b8170162",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_templates_quote.webp",
+      "sha256": "2edb8ab278f79225ad8d24bfe84db94017064a0c911d05e7a0d7952a8ec97dc6",
+      "dimensions": [
+        960,
+        512
+      ],
+      "master": "artwork/approved-watercolors/paint_light_templates_quote.png",
+      "masterSha256": "c7ce0bfc3f63d71f5b4c54706a2e51f1c6070aa4d5fd7e8f142d0aaea6bbe63e",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/wash_mill.webp",
+      "sha256": "6240b0acc6eb1751a183b9241cc5bfe346a34eaa06e58d3b7ffedae46f5b5311",
+      "dimensions": [
+        960,
+        640
+      ],
+      "master": "artwork/restoration/wash_mill.png",
+      "masterSha256": "0a4f268e2f239e16f055dc2a7a8ef97389d6a6a15b5e693aa0a8e4b08a7bc260",
+      "maxWidth": 960,
+      "origin": "New standalone ImageGen painting for Lexora",
+      "action": "Removed from Android after the layout review. Source master is outside runtime resources."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_dictionary_books.webp",
+      "sha256": "37e8f798f3cef00f8b43953d02aad8fa8ce72e9c6153826a0eafe42cc424d29e",
+      "dimensions": [
+        960,
+        512
+      ],
+      "master": "artwork/approved-watercolors/paint_light_dictionary_books.png",
+      "masterSha256": "26160b7de7d18bcb8c2388b619f73c12a2c86931356a60b99d8dbb07dd0f0e66",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Retired from the Dictionary in both themes. Original master retained outside Android."
+    },
+    {
+      "path": "native/android/app/src/main/res/drawable-nodpi/paint_light_dictionary_hero.webp",
+      "sha256": "9d6dd7377e99d5c05925b71a281d5debaea71be4062e297894d9454366d56291",
+      "dimensions": [
+        960,
+        640
+      ],
+      "master": "artwork/approved-watercolors/paint_light_dictionary_hero.png",
+      "masterSha256": "28b933741c37f94c732ce78e0557ac60c50e8ce46bcb6b42f50d90db95207c25",
+      "maxWidth": 960,
+      "origin": "Repository approved transparent master, see artwork/approved-watercolors/README.md",
+      "action": "Retired from the Dictionary in both themes. Original master retained outside Android."
+    }
+  ]
+}

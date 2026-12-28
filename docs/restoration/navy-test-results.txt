@@ -1,0 +1,85 @@
+package: name='com.lexicon.debug' versionCode='1' versionName='1.0.0-debug' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+sdkVersion:'24'
+targetSdkVersion:'34'
+native-code: 'arm64-v8a' 'x86_64'
+185449803 bytes
+Android/sdk_phone_x86_64/generic_x86_64:9/PSR1.180720.012/4923214:userdebug/test-keys
+9f468d5611ebd46a6efc719f67193349e02a937180985f1e2c3fd817d293c59b  Lexora-1.0.0-debug.apk
+tests = 67
+failures = 0
+errors = 0
+skipped = 0
+com.lexicon.data.NativeDictionaryContractTest 5
+com.lexicon.ui.screens.CounterMotionTest 3
+com.lexicon.ui.screens.CountrysideResponsiveGridTest 4
+com.lexicon.ui.screens.ExploreCatalogTest 4
+com.lexicon.ui.screens.ExploreLogicTest 7
+com.lexicon.ui.screens.GuildAssessmentTest 3
+com.lexicon.ui.screens.GuildGroundTest 4
+com.lexicon.ui.screens.GuildJourneyTest 8
+com.lexicon.ui.screens.GuildPortraitTest 2
+com.lexicon.ui.screens.GuildRescueTest 4
+com.lexicon.ui.screens.GuildWorldTest 5
+com.lexicon.ui.screens.NightArtTest 4
+com.lexicon.ui.screens.NightPaperTest 3
+com.lexicon.ui.screens.PersonalLibraryTest 3
+com.lexicon.ui.screens.SettingsPagesTest 3
+com.lexicon.ui.screens.StudyDataTest 5
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Verified 12 watercolors, 9 Android artwork sheets and 138 book chapters.
+
+com.lexicon.RestorationTest:.............
+com.lexicon.NestedNavigationTest:...
+com.lexicon.Phase1TextIntentTest:......
+
+Time: 49.874
+
+OK (22 tests)
+
+
+search_discovery   0 off-hue pixels of 1152000
+word_detail   0 off-hue pixels of 1152000
+word_of_the_day   0 off-hue pixels of 1152000
+translations   0 off-hue pixels of 1152000
+expanded_exploration   0 off-hue pixels of 1152000
+reader   0 off-hue pixels of 1152000
+shelf   0 off-hue pixels of 1152000
+search_results   0 off-hue pixels of 1152000
+collections   0 off-hue pixels of 1152000
+my_notes   0 off-hue pixels of 1152000
+editor   0 off-hue pixels of 1152000
+quick_templates   0 off-hue pixels of 1152000
+study_lists   0 off-hue pixels of 1152000
+list_detail   0 off-hue pixels of 1152000
+flashcards   0 off-hue pixels of 1152000
+progress   0 off-hue pixels of 1152000
+plan   0 off-hue pixels of 1152000
+history   0 off-hue pixels of 1152000
+languages   0 off-hue pixels of 1152000
+italian   0 off-hue pixels of 1152000
+downloads   0 off-hue pixels of 1152000
+phrases   0 off-hue pixels of 1152000
+builder   0 off-hue pixels of 1152000
+selected_text   0 off-hue pixels of 1152000
+translation_studio   0 off-hue pixels of 1152000
+draft_editor   0 off-hue pixels of 1152000
+conversation   0 off-hue pixels of 1152000
+voice_interpreter   0 off-hue pixels of 1152000
+document_translation   0 off-hue pixels of 1152000
+scan_review   0 off-hue pixels of 1152000
+settings   0 off-hue pixels of 1152000
+appearance   0 off-hue pixels of 1152000
+privacy   0 off-hue pixels of 1152000
+help   0 off-hue pixels of 1152000
+profile   0 off-hue pixels of 1152000
+input   0 off-hue pixels of 1152000
+more   0 off-hue pixels of 1152000
+welcome   0 off-hue pixels of 1152000
+Passed navy surface and hue checks on 38 whole-screen captures

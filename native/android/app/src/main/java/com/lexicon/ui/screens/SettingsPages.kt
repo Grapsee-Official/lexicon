@@ -8,8 +8,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.outlined.*
@@ -18,17 +16,16 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.lexicon.ui.theme.BodyFontFamily
+import com.lexicon.ui.theme.LongFontFamily
 import com.lexicon.BuildConfig
 import com.lexicon.data.*
-import com.lexicon.ui.components.featherWatercolor
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -39,7 +36,7 @@ internal fun matchesPreference(text: String, vararg fields: String): Boolean {
     return text.trim().split(Regex("\\s+")).all { haystack.contains(it, true) }
 }
 
-private fun Context.launchPreference(intent: Intent) {
+internal fun Context.launchPreference(intent: Intent) {
     runCatching { startActivity(intent) }
         .onFailure {
             Toast.makeText(this, "This action is unavailable on your device.", Toast.LENGTH_SHORT)
@@ -54,27 +51,8 @@ private fun Folio.GroupLabel(
     actions: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
     Gap(gap)
-    Row(Modifier.fillMaxWidth().height(u * 78), verticalAlignment = Alignment.CenterVertically) {
-        // Each folio has a different sprig beside its first section.
-        val top =
-            when (s.childPage?.index) {
-                0 -> 556
-                1,
-                7 -> 365
-                8 -> 477
-                else -> 433
-            }
-        if (night)
-            Sprig(Modifier.size(u * 43, u * 56).featherWatercolor(.14f, .14f, .14f, .14f), true)
-        else
-            Paint(
-                24,
-                top,
-                57,
-                if (top == 556) 74 else 68,
-                Modifier.width(u * 45).featherWatercolor(.08f, .08f, .08f, .08f),
-            )
-        Line(text, if (text.length > 20) 35 else 39, Modifier.weight(1f).padding(start = u * 12))
+    Row(Modifier.fillMaxWidth().heightIn(min = 42.dp), verticalAlignment = Alignment.CenterVertically) {
+        SettingsSection(text, ink, Modifier.weight(1f))
         if (actions.isNotEmpty()) {
             var open by remember { mutableStateOf(false) }
             Box {
@@ -86,126 +64,21 @@ private fun Folio.GroupLabel(
     Gap(5)
 }
 
-// Positions below are the vertical centres of the pen-and-ink icons on each supplied sheet.
-// Keep interactive labels, status and switch values in Compose.
-@Composable
-private fun Folio.Mark(y: Int, icon: ImageVector, color: Color = green) {
-    Box(Modifier.width(u * 115), contentAlignment = Alignment.Center) {
-        if (night || s.highContrast || y == 0) Icon(icon, null, Modifier.size(u * 51), tint = color)
-        else
-            Paint(
-                65,
-                y - 41,
-                84,
-                82,
-                Modifier.width(u * 76).featherWatercolor(.10f, .10f, .1f, .1f),
-            )
-    }
-}
-
 @Composable
 private fun Folio.Preference(
-    y: Int,
     icon: ImageVector,
     title: String,
     details: String = "",
-    height: Int = 111,
     checked: Boolean? = null,
     destructive: Boolean = false,
     click: () -> Unit,
-) {
-    val tone = if (!destructive) green else if (night) Color(0xffffa68c) else Color(0xff9a3214)
-    val act =
-        if (checked == null) Modifier.clickable(role = Role.Button, onClick = click)
-        else Modifier.toggleable(checked, role = Role.Switch, onValueChange = { click() })
-    Row(
-        Modifier.fillMaxWidth()
-            .heightIn(min = if (s.largeTargets) maxOf(56.dp, u * height) else u * height)
-            .then(act),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Mark(y, icon, tone)
-        Rule(true, if (details.isEmpty()) 54 else 65)
-        Column(
-            Modifier.weight(1f).padding(start = u * 29, end = u * 8, top = u * 8, bottom = u * 8)
-        ) {
-            Line(
-                title,
-                when {
-                    title.length > 25 -> 29
-                    title.length > 20 -> 31
-                    else -> 32
-                },
-                color = if (destructive) tone else ink,
-            )
-            if (details.isNotBlank()) {
-                Gap(4)
-                Line(details, if (details.length > 34) 20 else 22, color = ink, serif = false)
-            }
-        }
-        if (checked == null) Symbol(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, 40)
-        else
-            Box(
-                Modifier.padding(end = u * 10)
-                    .size(u * 85, u * 48)
-                    .frame(
-                        35,
-                        if (checked) fill(Color(0xff717b36)) else if (night) line else Color(0xffddcbb0),
-                    )
-                    .padding(u * 5),
-                contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
-            ) {
-                Box(Modifier.size(u * 38).background(Color(0xfffffaf0), CircleShape))
-            }
-    }
-}
+) = PreferenceRow(s, icon, title, details, checked, destructive, click = click)
 
 private fun Folio.offline() = vm.openChild(ChildPage(ChildKind.LANGUAGES, index = 2))
 
 @Composable
-private fun Folio.BookBanner(
-    title: String,
-    details: String,
-    x: Int,
-    y: Int,
-    w: Int,
-    h: Int,
-    about: Boolean = false,
-    click: () -> Unit,
-) {
-    // The whole stack, sprigs and the cast shadow fit inside the trailing slot.
-    Box(
-        Modifier.fillMaxWidth()
-            .frame(29, Color.Transparent)
-            .clickable(role = Role.Button, onClick = click)
-    ) {
-        val pad = if (about) 9 else 53
-        if(night) NightInset(Moon.BridgeBooks, Modifier.matchParentSize()) else Paint(
-            x,
-            y,
-            w,
-            h,
-            Modifier.align(Alignment.CenterEnd)
-                .padding(end = u * pad)
-                .width(u * (w * 828f / sheet.width))
-                .alpha(if (s.quietArtwork) .45f else 1f)
-                .featherWatercolor(.1f, .09f, .14f, .12f),
-        )
-        Row(
-            Modifier.fillMaxWidth()
-                .heightIn(min = u * (if (about) 154 else 133))
-                .padding(horizontal = u * 24),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (about) Sprig(Modifier.size(u * 51, u * 70), night)
-            Column(Modifier.weight(1f).padding(start = u * 8)) {
-                Line(title, if (about) 46 else 33, color = if (about) green else ink)
-                Gap(6)
-                Line(details, if (about) 20 else 22, serif = false)
-            }
-            if (!about) Symbol(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, 39)
-        }
-    }
+private fun Folio.PreferenceLink(title: String, details: String, click: () -> Unit) {
+    Panel { Preference(Icons.Outlined.FileDownload, title, details, click = click) }
 }
 
 private data class SettingDestination(
@@ -213,134 +86,77 @@ private data class SettingDestination(
     val title: String,
     val sub: String,
     val icon: ImageVector,
-    val y: Int,
     val keywords: String = "",
 )
 
 @Composable
 internal fun Folio.SettingsHome() {
     var query by rememberSaveable { mutableStateOf("") }
-    PersonalHeader("Settings", "A little care for your journey.", 441)
-    val preferences =
-        listOf(
-            SettingDestination(
-                1,
-                "Appearance & Accessibility",
-                "Themes, text size and readability",
-                Icons.Outlined.Visibility,
-                705,
-                "dark light contrast line spacing font artwork touch motion",
-            ),
-            SettingDestination(
-                2,
-                "Language & Input",
-                "Languages, keyboard and translation",
-                Icons.Outlined.Translate,
-                828,
-                "native pronunciation speech selection",
-            ),
-        )
-    val support =
-        listOf(
-            SettingDestination(
-                4,
-                "Privacy & Data",
-                "Offline storage, history and data controls",
-                Icons.Outlined.Shield,
-                1063,
-                "private focus delete clear export permissions policy",
-            ),
-            SettingDestination(
-                8,
-                "Help & About",
-                "Guides, support and app information",
-                Icons.AutoMirrored.Outlined.MenuBook,
-                1186,
-                "feedback faq licences version",
-            ),
-        )
-    val extra =
-        listOf(
-            SettingDestination(
-                6,
-                "Notifications",
-                "Reminders and daily words",
-                Icons.Outlined.NotificationsNone,
-                0,
-            ),
-            SettingDestination(
-                5,
-                "Backup & restore",
-                "Export notes and vocabulary",
-                Icons.Outlined.CloudUpload,
-                0,
-            ),
-            SettingDestination(
-                3,
-                "Storage",
-                "Dictionary and temporary files",
-                Icons.Outlined.Storage,
-                0,
-            ),
-        )
-    Column(Modifier.padding(horizontal = u * 31)) {
-        SearchPill("Search settings…", query, { query = it }, emptyList())
-        val groups =
-            listOf(
-                "Preferences" to preferences,
-                "Privacy & support" to support,
-                "More settings" to extra,
-            )
-        val downloads =
-            matchesPreference(query, "Offline ready Manage your downloaded languages packs")
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val history = when {
+        s.privateFocus -> "Private focus is on"
+        !s.activityEnabled -> "Activity history is off"
+        else -> "History and permissions"
+    }
+    val context = LocalContext.current
+    val notifications = listOfNotNull(
+        "Daily word".takeIf { com.lexicon.DailyWordReminder.enabled(context) },
+        "Study reminder".takeIf { com.lexicon.StudyReminder.enabled(context) },
+    ).joinToString(" · ").ifEmpty { "Reminders are off" }
+    val groups = listOf(
+        "Preferences" to listOf(
+            SettingDestination(1, "Appearance & accessibility", "Reading font, text size and motion",
+                Icons.Outlined.Visibility, "theme dark system light contrast spacing artwork touch display"),
+            SettingDestination(2, "Language & input", "Keyboard, speech and translation",
+                Icons.Outlined.Translate, "native pronunciation pair selection languages"),
+            SettingDestination(6, "Notifications", notifications, Icons.Outlined.NotificationsNone, "daily word study reminders schedule"),
+        ),
+        "Library & privacy" to listOf(
+            SettingDestination(4, "Privacy & data", history, Icons.Outlined.Shield, "private focus delete clear history permissions policy"),
+            SettingDestination(5, "Backup & restore", "Import or export local files", Icons.Outlined.FolderOpen,
+                "notes vocabulary journal collections writing reading"),
+            SettingDestination(3, "Storage", "Dictionary and temporary files", Icons.Outlined.Storage, "offline cache"),
+            SettingDestination(-1, "Offline library", "Download and manage language packs", Icons.Outlined.FileDownload, "downloaded languages"),
+        ),
+        "Support" to listOf(
+            SettingDestination(8, "Help & about", "Guides, feedback and app information",
+                Icons.AutoMirrored.Outlined.HelpOutline, "faq licences version licenses"),
+        ),
+    )
+    PersonalHeader("Settings", "")
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        PreferenceSearch("Search settings", query) { query = it }
+        if (query.isBlank()) {
+            GroupLabel("Theme")
+            ThemeChoices(vm, s)
+        }
         var found = false
-        groups.forEachIndexed { i, (group, items) ->
-            val rows =
-                items.filter { matchesPreference(query, group, it.title, it.sub, it.keywords) }
-            if (rows.isNotEmpty() && (i != 2 || query.isNotBlank())) {
+        groups.forEach { (group, items) ->
+            val rows = items.filter { matchesPreference(query, group, it.title, it.sub, it.keywords) }
+            if (rows.isNotEmpty()) {
                 found = true
-                GroupLabel(group, 35)
-                Gap(12)
+                GroupLabel(group)
                 Panel {
-                    rows.forEachIndexed { n, r ->
+                    rows.forEachIndexed { n, row ->
                         if (n > 0) Rule()
-                        Preference(r.y, r.icon, r.title, r.sub, 122) { vm.openSettingsPage(r.id) }
+                        Preference(row.icon, row.title, row.sub) {
+                            focus.clearFocus()
+                            if (row.id == -1) offline() else vm.openSettingsPage(row.id)
+                        }
                     }
                 }
             }
         }
-        if (downloads) {
-            Gap(45)
-            BookBanner(
-                "Offline ready",
-                "Manage your downloaded languages",
-                502,
-                1290,
-                331,
-                130,
-                click = ::offline,
-            )
-        }
-        if (!found && !downloads) {
-            Gap(28)
-            Label("No settings found. Try “font” or “history”.", 26, true)
-        }
-        if (query.isBlank()) {
-            Gap(36)
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = u * 207),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.weight(1f)) { Rule() }
-                Line("Lexora", 28, Modifier.padding(horizontal = u * 25), green, italic = true)
-                Box(Modifier.weight(1f)) { Rule() }
-            }
+        if (!found) {
+            GroupLabel("No matching settings")
+            TextButton(onClick = { query = ""; focus.clearFocus() }) { Text("Show all settings", color = green) }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Folio.SizeControl() {
+internal fun Folio.SizeControl() {
     val reader = LocalContext.current.getSharedPreferences("reader_library", 0)
     var points by remember {
         mutableIntStateOf(
@@ -353,60 +169,38 @@ private fun Folio.SizeControl() {
         points = value
         reader.edit().putInt("classicSize", value).putBoolean("largeType", value >= 39).apply()
     }
-    Row(
-        Modifier.heightIn(min = if (s.largeTargets) 64.dp else u * 106),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Mark(812, Icons.Outlined.FormatSize)
-        Rule(true)
-        Column(Modifier.weight(1f).padding(start = u * 27, end = u * 19, top = u * 5)) {
-            Line("Text size", 30)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Line("A", 25, color = green)
-                Slider(
-                    points.toFloat(),
-                    { update(it.roundToInt()) },
-                    Modifier.weight(1f)
-                        .height(if (s.largeTargets) 48.dp else u * 52)
-                        .semantics { contentDescription = "Reading text size" }
-                        .drawWithContent {
-                            val inset = (u * 16).toPx()
-                            val y = size.height / 2
-                            val end = size.width - inset
-                            val x = inset + (end - inset) * (points - 28) / 18f
-                            drawLine(
-                                line,
-                                Offset(inset, y),
-                                Offset(end, y),
-                                (u * 7).toPx(),
-                                StrokeCap.Round,
-                            )
-                            drawLine(
-                                green,
-                                Offset(inset, y),
-                                Offset(x, y),
-                                (u * 7).toPx(),
-                                StrokeCap.Round,
-                            )
-                            drawCircle(green, inset, Offset(x, y))
-                            drawCircle(surface, inset * .8f, Offset(x, y))
-                        },
-                    valueRange = 28f..46f,
-                    steps = 17,
-                )
-                Line("A", 41, color = green)
+    Column(Modifier.padding(horizontal = 5.dp, vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.FormatSize, null, Modifier.size(23.dp), tint = green)
+            Text("Text size", Modifier.weight(1f).padding(horizontal = 14.dp),
+                color = ink, fontSize = if (night) 17.sp else 16.sp, fontFamily = if (night) LongFontFamily else BodyFontFamily)
+            TextButton(onClick = { update(35) }, enabled = points != 35) {
+                Text(if (points == 35) "Default" else "Reset", color = green)
             }
         }
-        Rule(true)
-        Line(
-            if (points == 35) "Default" else "$points",
-            22,
-            Modifier.width(u * 130)
-                .clickable(onClickLabel = "Reset text size") { update(35) }
-                .padding(vertical = u * 26),
-            serif = false,
-            center = true,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("A", color = green, fontFamily = LongFontFamily, fontSize = 14.sp)
+            val slider = Modifier.weight(1f).padding(horizontal = 10.dp)
+                .heightIn(min = if (s.largeTargets) 56.dp else 48.dp)
+                .semantics { contentDescription = "Reading text size" }
+            if (night) {
+                Slider(value = points.toFloat(), onValueChange = { update(it.roundToInt()) },
+                    modifier = slider, valueRange = 28f..46f, steps = 17,
+                    thumb = {
+                        val circle = androidx.compose.foundation.shape.CircleShape
+                        Box(Modifier.size(19.dp).background(ink, circle).border(2.dp, green, circle))
+                    },
+                    track = { position ->
+                        Box(Modifier.fillMaxWidth().height(4.dp).background(line)) {
+                            Spacer(Modifier.fillMaxWidth((position.value - 28f) / 18f).fillMaxHeight().background(green))
+                        }
+                    })
+            } else Slider(points.toFloat(), { update(it.roundToInt()) }, slider,
+                valueRange = 28f..46f, steps = 17,
+                colors = SliderDefaults.colors(thumbColor = green, activeTrackColor = green,
+                    inactiveTrackColor = line, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent))
+            Text("A", color = green, fontFamily = LongFontFamily, fontSize = 25.sp)
+        }
     }
 }
 
@@ -421,12 +215,11 @@ internal fun Folio.ReadingAccess() {
     }
     var spacious by remember { mutableStateOf(reader.getBoolean("openLineSpacing", false)) }
     var menu by remember { mutableStateOf("") }
-    PersonalHeader("Appearance & Accessibility", "Comfort in every word.", 386)
+    PersonalHeader("Appearance & Accessibility", "Comfort in every word.")
     Column(Modifier.padding(horizontal = u * 30)) {
         GroupLabel("Appearance", 10)
         Panel {
             Preference(
-                492,
                 Icons.Outlined.LightMode,
                 "Theme",
                 when {
@@ -434,18 +227,15 @@ internal fun Folio.ReadingAccess() {
                     night -> "Dark"
                     else -> "Light"
                 },
-                91,
             ) {
                 vm.openSettingsPage(THEME_PICKER)
             }
             Rule()
             Box {
                 Preference(
-                    600,
                     Icons.Outlined.Image,
                     "Artwork",
                     if (s.quietArtwork) "Subtle illustrations" else "Full illustrations",
-                    91,
                 ) {
                     menu = "art"
                 }
@@ -478,11 +268,9 @@ internal fun Folio.ReadingAccess() {
             Rule()
             Box {
                 Preference(
-                    923,
                     Icons.Outlined.TextFormat,
                     "Reading font",
                     if (font == "Literary serif") "Classic serif" else font,
-                    92,
                 ) {
                     menu = "font"
                 }
@@ -502,11 +290,9 @@ internal fun Folio.ReadingAccess() {
             Rule()
             Box {
                 Preference(
-                    1027,
                     Icons.Outlined.FormatLineSpacing,
                     "Line spacing",
                     if (spacious) "Spacious" else "Comfortable",
-                    92,
                 ) {
                     menu = "spacing"
                 }
@@ -527,20 +313,16 @@ internal fun Folio.ReadingAccess() {
         GroupLabel("Accessibility", 25)
         Panel {
             Preference(
-                1226,
                 Icons.Outlined.Contrast,
                 "High contrast",
-                height = 91,
                 checked = s.highContrast,
             ) {
                 vm.displayAccess(!s.highContrast, s.largeTargets)
             }
             Rule()
             Preference(
-                1317,
                 Icons.Outlined.MotionPhotosOff,
                 "Reduce motion",
-                height = 91,
                 checked = motion,
             ) {
                 motion = !motion
@@ -548,10 +330,8 @@ internal fun Folio.ReadingAccess() {
             }
             Rule()
             Preference(
-                1409,
                 Icons.Outlined.TouchApp,
                 "Larger touch targets",
-                height = 91,
                 checked = s.largeTargets,
             ) {
                 vm.displayAccess(s.highContrast, !s.largeTargets)
@@ -603,32 +383,31 @@ internal fun Folio.InputPreferences() {
         keyboards = context.keyboardLanguages()
         onPauseOrDispose {}
     }
-    PersonalHeader("Language & Input", "Make every language\nfeel closer.", 426)
+    PersonalHeader("Language & Input", "Make every language\nfeel closer.")
     Column(Modifier.padding(horizontal = u * 32)) {
         GroupLabel("Languages", 0)
         Panel {
-            Preference(569, Icons.Outlined.Language, "App language", "English") {
+            Preference(Icons.Outlined.Language, "App language", "English") {
                 panel = "App language"
             }
             Rule()
-            Preference(689, Icons.Outlined.Translate, "Native language", name(native)) {
+            Preference(Icons.Outlined.Translate, "Native language", name(native)) {
                 vm.openChild(ChildPage(ChildKind.ONBOARDING, index = 1))
             }
             Rule()
-            Preference(805, Icons.Outlined.SwapHoriz, "Preferred translation", direction) {
+            Preference(Icons.Outlined.SwapHoriz, "Preferred translation", direction) {
                 vm.openChild(ChildPage(ChildKind.LANGUAGES, index = 1))
             }
         }
         GroupLabel("Input & pronunciation")
         Panel {
-            Preference(1037, Icons.Outlined.Keyboard, "Keyboard languages", keyboards) {
+            Preference(Icons.Outlined.Keyboard, "Keyboard languages", keyboards) {
                 context.launchPreference(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
             }
             Rule()
             Box {
                 val options = mapOf("en-GB" to "British English", "en-US" to "American English")
                 Preference(
-                    1150,
                     Icons.AutoMirrored.Outlined.VolumeUp,
                     "Pronunciation",
                     options.getValue(if (accent == "en-US") "en-US" else "en-GB"),
@@ -650,7 +429,6 @@ internal fun Folio.InputPreferences() {
             }
             Rule()
             Preference(
-                1266,
                 Icons.Outlined.TextFields,
                 "Text selection actions",
                 "Dictionary and translation",
@@ -659,13 +437,9 @@ internal fun Folio.InputPreferences() {
             }
         }
         GroupLabel("Offline languages")
-        BookBanner(
+        PreferenceLink(
             "Manage language packs",
             "Access languages without internet",
-            528,
-            1443,
-            230,
-            126,
         ) {
             offline()
         }
@@ -684,6 +458,12 @@ internal fun Folio.InputPreferences() {
 
 private fun Folio.clearActivity(context: Context) {
     context.getSharedPreferences("explore", 0).edit().remove("history").apply()
+    val discovery = context.getSharedPreferences("discovery", 0)
+    val editor = discovery.edit()
+    discovery.all.keys.filter {
+        it.startsWith("seen:") || it.startsWith("phrase:") || it.startsWith("built:")
+    }.forEach { editor.remove(it) }
+    editor.apply()
     vm.clearRecentSearches()
     vm.clearViewedHistory()
     val history = context.getSharedPreferences("translation_history", 0)
@@ -704,30 +484,11 @@ private fun Folio.clearActivity(context: Context) {
 internal fun Folio.PrivacyData() {
     val context = LocalContext.current
     var panel by remember { mutableStateOf("") }
-    PersonalHeader("Privacy & Data", "Your words, your privacy.", 433)
+    PersonalHeader("Privacy & Data", "Your words, your privacy.")
     Column(Modifier.padding(horizontal = u * 32)) {
-        GroupLabel(
-            "Privacy",
-            0,
-            listOf(
-                "Manage activity history" to
-                    {
-                        vm.openChild(ChildPage(ChildKind.HISTORY, index = 2))
-                    },
-                (if (s.recordsSearchHistory) "Stop recording searches" else "Record searches") to
-                    {
-                        vm.setHistoryRecording(!s.recordsSearchHistory, s.recordsViewedHistory)
-                    },
-                (if (s.recordsViewedHistory) "Stop recording viewed words"
-                else "Record viewed words") to
-                    {
-                        vm.setHistoryRecording(s.recordsSearchHistory, !s.recordsViewedHistory)
-                    },
-            ),
-        )
+        GroupLabel("Privacy", 0)
         Panel {
             Preference(
-                570,
                 Icons.Outlined.DarkMode,
                 "Private focus mode",
                 "Pause activity history",
@@ -737,7 +498,6 @@ internal fun Folio.PrivacyData() {
             }
             Rule()
             Preference(
-                689,
                 Icons.Outlined.History,
                 "Activity history",
                 if (s.privateFocus) "Paused by private focus mode"
@@ -749,23 +509,34 @@ internal fun Folio.PrivacyData() {
             }
             Rule()
             Preference(
-                805,
                 Icons.Outlined.Shield,
                 "App permissions",
                 "Review access and integrations",
             ) {
-                context.launchPreference(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", context.packageName, null),
-                    )
-                )
+                context.openAppPermissions()
+            }
+        }
+        GroupLabel("What gets recorded")
+        Panel {
+            Preference(Icons.Outlined.Search, "Record searches",
+                "Keep recent dictionary queries", checked = s.recordsSearchHistory) {
+                vm.setHistoryRecording(!s.recordsSearchHistory, s.recordsViewedHistory)
+            }
+            Rule()
+            Preference(Icons.Outlined.MenuBook, "Record viewed words",
+                "Include phrases, word forms, languages and Explore visits", checked = s.recordsViewedHistory) {
+                vm.setHistoryRecording(s.recordsSearchHistory, !s.recordsViewedHistory)
+            }
+            Rule()
+            Preference(Icons.Outlined.History, "Manage activity history",
+                if (s.privateFocus || !s.activityEnabled) "Recording is paused. Choices apply when you resume."
+                else "Find and remove individual records") {
+                vm.openChild(ChildPage(ChildKind.HISTORY, index = 2))
             }
         }
         GroupLabel("Data management")
         Panel {
             Preference(
-                1036,
                 Icons.Outlined.Download,
                 "Offline storage",
                 "Manage downloaded language packs",
@@ -774,7 +545,6 @@ internal fun Folio.PrivacyData() {
             }
             Rule()
             Preference(
-                1154,
                 Icons.Outlined.Upload,
                 "Export your data",
                 "Save a copy of your library",
@@ -783,7 +553,6 @@ internal fun Folio.PrivacyData() {
             }
             Rule()
             Preference(
-                1267,
                 Icons.Outlined.DeleteOutline,
                 "Clear activity history",
                 "Remove saved recent activity",
@@ -794,7 +563,7 @@ internal fun Folio.PrivacyData() {
         }
         Gap(38)
         Panel {
-            Preference(1423, Icons.Outlined.Description, "Privacy policy") {
+            Preference(Icons.Outlined.Description, "Privacy policy") {
                 context.launchPreference(
                     Intent(Intent.ACTION_VIEW, Uri.parse("https://lexicon.app/privacy"))
                 )
@@ -834,7 +603,7 @@ internal fun Folio.HelpAbout() {
         panel = ""
         vm.openChild(ChildPage(ChildKind.SETTINGS, helpGuideKeys[index], 16))
     }
-    PersonalHeader("Help & About", "A little guidance\nalong the way.", 350)
+    PersonalHeader("Help & About", "A little guidance\nalong the way.")
     val subjects =
         listOf(
             SettingDestination(
@@ -842,7 +611,6 @@ internal fun Folio.HelpAbout() {
                 "Getting started",
                 "Explore the essentials",
                 Icons.AutoMirrored.Outlined.MenuBook,
-                632,
                 "welcome onboarding",
             ),
             SettingDestination(
@@ -850,14 +618,12 @@ internal fun Folio.HelpAbout() {
                 "Offline & language packs",
                 "Download and manage languages",
                 Icons.Outlined.Download,
-                748,
             ),
             SettingDestination(
                 2,
                 "Phone-wide companion",
                 "Text selection and sharing",
                 Icons.Outlined.PhoneAndroid,
-                852,
             ),
         )
     val support =
@@ -867,7 +633,6 @@ internal fun Folio.HelpAbout() {
                 "Frequently asked questions",
                 "Find quick answers",
                 Icons.AutoMirrored.Outlined.HelpOutline,
-                1101,
                 "FAQ",
             ),
             SettingDestination(
@@ -875,26 +640,23 @@ internal fun Folio.HelpAbout() {
                 "Send feedback",
                 "Help us improve Lexora",
                 Icons.Outlined.ChatBubbleOutline,
-                1213,
                 "bug issue",
             ),
             SettingDestination(
                 5,
                 "About Lexora",
-                "Our story and open-source credits",
+                "Version, libraries and credits",
                 Icons.Outlined.Info,
-                1314,
                 "version licences licenses",
             ),
         )
     val guides =
         helpEntries.indices.filter { i ->
-            val item = helpEntries[i]
-            matchesPreference(query, item.topic, item.question, item.answer)
+            guideMatches(i, query)
         }
     Column(Modifier.padding(horizontal = u * 32)) {
         Gap(12)
-        SearchPill("Search for help…", query, { query = it }, emptyList())
+        PreferenceSearch("Search help", query) { query = it }
         var found = false
         for ((group, items) in
             listOf("Help centre" to subjects, "Support & information" to support)) {
@@ -902,16 +664,16 @@ internal fun Folio.HelpAbout() {
                 items.filter { matchesPreference(query, group, it.title, it.sub, it.keywords) }
             if (rows.isNotEmpty()) {
                 found = true
-                GroupLabel(group, 39)
-                Gap(13)
+                GroupLabel(group)
                 Panel {
                     rows.forEachIndexed { n, r ->
                         if (n > 0) Rule()
-                        Preference(r.y, r.icon, r.title, r.sub, 102) {
+                        Preference(r.icon, r.title, r.sub) {
                             when (r.id) {
                                 0 -> vm.openChild(ChildPage(ChildKind.ONBOARDING, index = 0))
                                 1 -> offline()
                                 2 -> vm.openChild(ChildPage(ChildKind.ONBOARDING, index = 4))
+                                3 -> vm.openChild(ChildPage(ChildKind.SETTINGS, "questions", 16))
                                 else -> panel = r.title
                             }
                         }
@@ -919,20 +681,7 @@ internal fun Folio.HelpAbout() {
                 }
             }
         }
-        if (query.isBlank()) {
-            Gap(58)
-            BookBanner(
-                "Lexora",
-                "Language, learning and discovery.",
-                456,
-                1439,
-                354,
-                149,
-                about = true,
-            ) {
-                panel = "About Lexora"
-            }
-        } else if (guides.isNotEmpty()) {
+        if (query.isNotBlank() && guides.isNotEmpty()) {
             GroupLabel("Guides")
             Panel {
                 guides.forEachIndexed { n, i ->
@@ -975,13 +724,12 @@ internal fun Folio.HelpAbout() {
                     Text(
                         "A personal library for discovering words, reading books and practising languages. Lexora brings these tools together on your device."
                     )
-                    Option("Open-source credits") {
+                    Option("Libraries & credits") {
                         panel = ""
                         vm.openSettingsPage(20)
                     }
                 }
-                else ->
-                    helpEntries.forEachIndexed { i, item -> Option(item.question) { openGuide(i) } }
+
             }
         }
 }

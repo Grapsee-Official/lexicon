@@ -12,6 +12,20 @@ import org.junit.Test
  */
 class NativeDictionaryContractTest {
     @Test
+    fun freshProfileHasNoInventedActivity() {
+        val state = LexiconUiState()
+        assertTrue(state.searchQuery.isEmpty())
+        assertTrue(state.notes.isEmpty())
+        assertTrue(state.savedWordIds.isEmpty())
+        assertTrue(state.favoriteWordIds.isEmpty())
+        assertTrue(state.recentSearches.isEmpty())
+        assertTrue(state.recentlyViewedIds.isEmpty())
+        assertTrue(state.templates.none { it.starred })
+        assertEquals(0, state.dayStreak)
+        assertEquals(0, state.todayStudiedWords)
+    }
+
+    @Test
     fun appendingAStudyWordKeepsProgressAndRejectsDuplicates() {
         val original = StudyListItem("list", "Words", 2, 2, "art", listOf("a", "b"))
         val added = original.appendingWord("c")

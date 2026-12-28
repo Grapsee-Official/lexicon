@@ -1,6 +1,8 @@
 package com.lexicon.ui.screens
 
 import android.content.Intent
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
@@ -69,20 +71,32 @@ internal fun DevicePassageTranslationForm(vm: LexiconViewModel, route: ChildPage
         } finally { checking = false }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.pairedLeaves)
-        ChildParagraph("Translate offline with downloaded Argos packs. Your text stays on this device.", ink)
         if (!busy) {
-            StudioLanguagePicker("Original language", name(source).ifBlank { "Choose language" }, languages, "Choose language", ink, accent) {
-                source = it; ready = false; result = ""; message = ""
+            LanguagePairBar(ink,accent,rule,if (valid) ({
+                val old = source
+                source = target; target = old; ready = false; result = ""; message = ""
+            }) else null, from = {
+                StudioLanguagePicker("From",name(source).ifBlank { "Choose" },languages,"Choose",ink,accent) {
+                    if (source != it) { source = it; ready = false; result = ""; message = "" }
+                }
+            }, to = {
+                StudioLanguagePicker("To",name(target).ifBlank { "Choose" },languages,"Choose",ink,accent) {
+                    if (target != it) { target = it; ready = false; result = ""; message = "" }
+                }
+            })
+        } else ChildParagraph(name(source) + " → " + name(target),ink)
+        DraftInput(draft,{ draft = bounded(it); result = ""; message = "" },"passage-input","Enter a passage",4096,ink,accent,rule,!busy) {
+            ToolIcon(Icons.Outlined.ContentPaste,"Paste",writingInk,!busy) {
+                val value = clipboard.getText()?.text
+                if (value.isNullOrBlank()) message = "No text on the clipboard"
+                else {
+                    draft = bounded(value); result = ""
+                    message = if (draft != value) "Only the first 4,096 text units fit." else ""
+                }
             }
-            StudioLanguagePicker("Destination language", name(target).ifBlank { "Choose language" }, languages, "Choose language", ink, accent) {
-                target = it; ready = false; result = ""; message = ""
-            }
-            OutlinedButton(onClick = { val old = source; source = target; target = old; ready = false; result = ""; message = "" }, enabled = valid, modifier = Modifier.fillMaxWidth()) { Text("Swap languages") }
-        } else ChildParagraph(name(source) + " → " + name(target), ink)
-        OutlinedTextField(draft, { draft = bounded(it); result = ""; message = "" }, enabled = !busy,
-            label = { Text("Original passage") }, minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth(),
-            supportingText = { Text(draft.length.toString() + " / 4096 text units") })
+            ToolIcon(Icons.Outlined.Close,"Clear",writingInk,!busy && draft.isNotEmpty()) { draft = ""; result = ""; message = "" }
+        }
+        Text("Offline translation · Your text stays on this device.",color = accent)
         LocalLanguageSuggestions(draft,languages,ink,enabled=!busy){code -> source=code;ready=false;result="";message=""}
         if (route.key.length > 4096) ChildParagraph("Only the first 4096 text units were brought to this desk.", ink)
         if (!valid) ChildParagraph("Choose two different languages.", ink)

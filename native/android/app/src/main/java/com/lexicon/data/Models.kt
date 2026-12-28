@@ -165,7 +165,15 @@ data class IdiomPhrase(
     val meaning: String,
     val example: String,
     val kind: String, // "Idiom" or "Phrase"
-)
+    val code: String = "en",
+) {
+    val language get() = if (code == "it") "Italian" else "English"
+
+    fun matches(query: String): Boolean {
+        val term = query.trim()
+        return phrase.contains(term, true) || meaning.contains(term, true) || example.contains(term, true)
+    }
+}
 
 data class MorphemeRoot(
     val root: String,
@@ -204,7 +212,7 @@ fun WordEntry.sectionItems(section: String): List<String> = when (section) {
     "Meanings" -> definitions
     "Synonyms" -> synonyms
     "Antonyms" -> antonyms
-    "Etymology" -> listOf(etymology)
+    "Etymology" -> listOfNotNull(etymology.takeIf { it.isNotBlank() })
     "Usage Examples" -> examples
     "Related Words" -> relatedWords
     else -> emptyList()

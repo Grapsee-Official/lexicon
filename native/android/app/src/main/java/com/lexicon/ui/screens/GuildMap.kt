@@ -1,5 +1,13 @@
 package com.lexicon.ui.screens
 
+import com.lexicon.ui.theme.DarkAccent
+import com.lexicon.ui.theme.DarkCard
+import com.lexicon.ui.theme.DarkHighlight
+import com.lexicon.ui.theme.DarkMutedForeground
+import com.lexicon.ui.theme.DarkPrimary
+import com.lexicon.ui.theme.DarkRule
+import com.lexicon.ui.theme.DarkSecondary
+import com.lexicon.ui.theme.DarkSelected
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -21,16 +29,17 @@ import kotlin.random.Random
 
 // The road, landmarks and touch targets share the same survey coordinates.
 private val stops = listOf(.15f to .72f, .32f to .44f, .17f to .17f, .58f to .18f, .82f to .48f, .61f to .79f)
-private val surveyInk = Color(0xFF765B3D)
-private val parchment = Color(0xFFFFEDC4)
-private val moss = Color(0xFF365846)
+private val dayInk = Color(0xFF765B3D)
+private val dayParchment = Color(0xFFFFEDC4)
+private val dayMoss = Color(0xFF365846)
 
 @Composable
 internal fun Expedition.GuildMap(r: GuildRecord, sector: Int, modifier: Modifier, select: ((Int) -> Unit)? = null) {
     val frame = RoundedCornerShape(18.dp)
-    BoxWithConstraints(modifier.aspectRatio(1.48f).clip(frame).border(1.dp, surveyInk.copy(.4f), frame)
-        .background(Brush.radialGradient(listOf(Color(0xFFF8EBCB), Color(0xFFEACF99))))) {
-        Canvas(Modifier.fillMaxSize()) { valley(r.decisions.length) }
+    val ground = if (night) listOf(wash, paper) else listOf(Color(0xFFF8EBCB), Color(0xFFEACF99))
+    BoxWithConstraints(modifier.aspectRatio(1.48f).clip(frame).border(1.dp, if (night) line else dayInk.copy(.4f), frame)
+        .background(Brush.radialGradient(ground))) {
+        Canvas(Modifier.fillMaxSize()) { valley(r.decisions.length, night) }
         if (select != null) stops.forEachIndexed { i, (x, y) ->
             val reached = i <= r.region
             val status = when {
@@ -40,9 +49,18 @@ internal fun Expedition.GuildMap(r: GuildRecord, sector: Int, modifier: Modifier
                 else -> "Start"
             }
             val fill = when {
+                night && i == sector -> green
+                night && reached -> DarkSelected
+                night -> paper
                 i == sector -> Color(0xFF883F30)
-                reached -> moss
-                else -> parchment
+                reached -> dayMoss
+                else -> dayParchment
+            }
+            val number = when {
+                night && i == sector -> paper
+                night -> ink
+                reached || sector == i -> dayParchment
+                else -> dayInk
             }
             Box(Modifier.offset(maxWidth * x - 24.dp, maxHeight * y - 24.dp).size(48.dp)
                 .semantics(mergeDescendants = true) {
@@ -51,15 +69,18 @@ internal fun Expedition.GuildMap(r: GuildRecord, sector: Int, modifier: Modifier
                 }.clip(CircleShape).clickable(role = Role.Button) { select(i) }.padding(5.dp)
                 .then(if (i == sector) Modifier.border(1.dp, fill, CircleShape) else Modifier)
                 .padding(3.dp).background(fill, CircleShape)
-                .border(1.dp, if (reached || sector == i) parchment else surveyInk, CircleShape),
+                .border(1.dp, number, CircleShape),
                 contentAlignment = Alignment.Center) {
-                Title((i + 1).toString(), 16, color = if (reached || sector == i) parchment else surveyInk)
+                Title((i + 1).toString(), 16, color = number)
             }
         }
     }
 }
 
-private fun DrawScope.valley(completed: Int) {
+private fun DrawScope.valley(completed: Int, night: Boolean) {
+    val surveyInk = if (night) DarkMutedForeground else dayInk
+    val parchment = if (night) DarkCard else dayParchment
+    val moss = if (night) DarkAccent else dayMoss
     val w = size.width
     val h = size.height
     val dice = Random(368)
@@ -73,8 +94,8 @@ private fun DrawScope.valley(completed: Int) {
     trace(river, surveyInk.copy(.13f), .068f)
     trace(river, parchment, .048f)
     trace(river, surveyInk, .036f)
-    trace(river, Color(0xFF83B3B3), .032f)
-    trace(river, Color(0xFFB5D2C6), .021f)
+    trace(river, if (night) DarkSelected else Color(0xFF83B3B3), .032f)
+    trace(river, if (night) DarkRule else Color(0xFFB5D2C6), .021f)
     trace(river, parchment.copy(.45f), .003f)
 
     // Small groves, sorted from ridge to foreground to keep the ink outlines visible.
@@ -95,7 +116,10 @@ private fun DrawScope.valley(completed: Int) {
                     lineTo(-.78f*k, 0f); lineTo(.78f*k, 0f)
                     lineTo(.31f*k, -.8f*k); lineTo(.56f*k, -.76f*k); close()
                 }
-                drawPath(tree, if (dice.nextBoolean()) Color(0xFF82935B) else Color(0xFFADB56F))
+                val shaded = dice.nextBoolean()
+                drawPath(tree, if (night) {
+                    if (shaded) DarkSecondary else DarkSelected
+                } else if (shaded) Color(0xFF82935B) else Color(0xFFADB56F))
                 drawPath(tree, moss.copy(.85f), style = Stroke(k*.1f))
                 drawLine(parchment.copy(.6f), Offset(0f, -k*1.37f), Offset(-k*.22f, -k*.32f), k*.11f)
             }
@@ -108,15 +132,15 @@ private fun DrawScope.valley(completed: Int) {
                 moveTo(-k, 0f); lineTo(-.36f*k, -.74f*k); lineTo(0f, -1.46f*k)
                 lineTo(.35f*k, -.82f*k); lineTo(k, 0f)
             }
-            drawPath(ridge, Color(0xFFD6BE95))
+            drawPath(ridge, if (night) DarkRule else Color(0xFFD6BE95))
             drawPath(Path().apply {
                 moveTo(0f, -1.46f*k); lineTo(-.14f*k, -.45f*k); lineTo(.19f*k, -.68f*k)
                 lineTo(.33f*k, -.2f*k); lineTo(k, 0f); close()
-            }, Color(0xFF9E876B))
+            }, if (night) DarkPrimary else Color(0xFF9E876B))
             drawPath(Path().apply {
                 moveTo(-.36f*k, -.74f*k); lineTo(0f, -1.46f*k); lineTo(.35f*k, -.82f*k)
                 lineTo(.13f*k, -.93f*k); lineTo(0f, -.7f*k); lineTo(-.1f*k, -.97f*k); close()
-            }, Color(0xFFFFF9EB))
+            }, if (night) DarkHighlight else Color(0xFFFFF9EB))
             drawPath(ridge, surveyInk, style = Stroke(.0022f*w))
         }
     }

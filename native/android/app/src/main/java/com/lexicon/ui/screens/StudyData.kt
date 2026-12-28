@@ -1,6 +1,7 @@
 package com.lexicon.ui.screens
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import com.lexicon.data.*
@@ -38,7 +39,6 @@ internal data class Deck(val id: String, val title: String, val cards: List<Stud
 internal data class PracticeTask(
     val id: String,
     val title: String,
-    val code: String,
     val minutes: Int,
     val deck: String,
 )
@@ -140,7 +140,7 @@ internal class StudyData(context: Context, val f: Folio) {
                 "idioms",
                 "Expressions & Idioms",
                 LexiconData.idiomsAndPhrases.map {
-                    StudyCard("practice:idiom:" + it.id, it.phrase, it.meaning)
+                    StudyCard("practice:idiom:" + it.id, it.phrase, it.meaning, it.language)
                 },
             ),
             Deck(
@@ -173,9 +173,9 @@ internal class StudyData(context: Context, val f: Folio) {
     val practiceDays = prefs.getStringSet("practiceDays", studyDays.toSet()).orEmpty().toSet()
     val tasks =
         listOf(
-            PracticeTask("vocabulary", "Daily vocabulary", "en", 5, "all"),
-            PracticeTask("review", "Flashcard review", "it", 5, "italian"),
-            PracticeTask("reading", "Reading practice", "en", 10, "reading"),
+            PracticeTask("vocabulary", "Daily vocabulary", 5, "all"),
+            PracticeTask("review", "Flashcard review", 5, "italian"),
+            PracticeTask("reading", "Reading practice", 10, "reading"),
         )
 
     fun completed(date: String) = prefs.getStringSet("done:$date", emptySet()).orEmpty().toSet()
@@ -196,7 +196,19 @@ internal class StudyData(context: Context, val f: Folio) {
 @Composable
 internal fun Folio.studyData(): StudyData {
     val context = LocalContext.current
-    return remember(s.studyLists, s.catalogInfo, s.dayStreak) { StudyData(context, this) }
+    val plan = remember(context) { context.getSharedPreferences("learning", Context.MODE_PRIVATE) }
+    val recall = remember(context) { context.getSharedPreferences("learning_recall", Context.MODE_PRIVATE) }
+    var change by remember { mutableIntStateOf(0) }
+    DisposableEffect(plan, recall) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> change++ }
+        plan.registerOnSharedPreferenceChangeListener(listener)
+        recall.registerOnSharedPreferenceChangeListener(listener)
+        onDispose {
+            plan.unregisterOnSharedPreferenceChangeListener(listener)
+            recall.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+    }
+    return remember(s.studyLists, s.catalogInfo, s.dayStreak, change) { StudyData(context, this) }
 }
 
 internal fun Folio.studyPage(index: Int) =
@@ -205,3 +217,12 @@ internal fun Folio.studyPage(index: Int) =
 internal fun Folio.openCards() = vm.openChild(ChildPage(ChildKind.PRACTICE))
 
 internal fun Folio.review(deck: String) = vm.openChild(ChildPage(ChildKind.PRACTICE, deck, 4))
+
+internal fun pendingReview(prefs: SharedPreferences, key: String, ids: Set<String>): List<String> {
+    val stored = runCatching { org.json.JSONArray(prefs.getString("session:folio:$key", "[]")) }
+        .getOrElse { org.json.JSONArray() }
+    return (0 until stored.length()).map { stored.optString(it) }.filter { it in ids }.distinct()
+}
+
+internal fun reviewBatch(ids: List<String>, records: Map<String, RecallRecord?>, limit: Int): List<String> =
+    ids.sortedBy { records[it]?.due ?: Long.MIN_VALUE }.take(limit)

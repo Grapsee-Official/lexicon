@@ -1,5 +1,7 @@
 package com.lexicon.ui.components
 
+import com.lexicon.ui.theme.DarkCard
+import com.lexicon.ui.theme.DarkDeep
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,11 +66,11 @@ fun FloatingSearchBar(
     val iconSize = referencePageWidth?.let { (it * (21f / 591f)).coerceIn(14.dp, 23.dp) } ?: 16.dp
     val verticalPadding = referencePageWidth?.let { (it * (12f / 591f)).coerceIn(7.dp, 14.dp) }
         ?: if (integrated) 11.dp else 9.dp
-    val bg = if (integrated) Color(0xFF0B151D)
+    val bg = if (integrated) DarkDeep
         else if (isDark) DarkSearchPill.copy(alpha = 0.95f) else SearchPillLight
-    val borderColor = if (integrated) Color(0xFFB6A486).copy(alpha = 0.19f)
+    val borderColor = if (integrated) DarkMutedForeground.copy(alpha = 0.19f)
         else if (isDark) DarkBorder else DeepForest.copy(alpha = 0.08f)
-    val iconColor = if (integrated) Color(0xFFD0AD75) else if (isDark) DarkAccent else OldWoodGold
+    val iconColor = if (integrated) DarkAccent else if (isDark) DarkAccent else OldWoodGold
     val textColor = if (isDark) DarkMutedForeground else OldWoodGold.copy(alpha = 0.85f)
 
     Box(
@@ -91,7 +93,7 @@ fun FloatingSearchBar(
                 )
                 .clip(RoundedCornerShape(50))
                 .then(if (integrated) Modifier.background(Brush.verticalGradient(
-                    listOf(Color(0xFF0D171F), bg)
+                    listOf(DarkCard, bg)
                 )) else Modifier.background(bg))
                 .border(1.dp, borderColor, RoundedCornerShape(50))
                 .padding(horizontal = 15.dp, vertical = verticalPadding),

@@ -61,7 +61,7 @@ data class LexiconUiState(
     /** Library reader overlay (mirrors iOS libraryOpen). */
     val libraryOpen: Boolean = false,
     val libraryArticleId: String? = null,
-    val searchQuery: String = "serendipity",
+    val searchQuery: String = "",
     val discoveryDraft: String = "",
     val collectionFilter: String = "All",
     val selectedCategoryId: String = "vocabulary",
@@ -70,8 +70,8 @@ data class LexiconUiState(
     val filterPos: String = "All Types",
     val filterDifficulty: String = "Any Level",
     val filterSort: String = "Relevance",
-    val savedWordIds: List<String> = listOf("serendipity", "ethereal", "tranquility"),
-    val favoriteWordIds: List<String> = listOf("serendipity", "solitude", "wanderlust", "eloquence"),
+    val savedWordIds: List<String> = emptyList(),
+    val favoriteWordIds: List<String> = emptyList(),
     val recentSearches: List<String> = emptyList(),
     val recentSearchDates: Map<String,Long> = emptyMap(),
     val recordsSearchHistory: Boolean = true,
@@ -80,14 +80,13 @@ data class LexiconUiState(
     val bookmarkedArticleIds: Set<String> = emptySet(),
     val recentlyViewedIds: List<String> = emptyList(),
     val recentlyViewedDates: Map<String,Long> = emptyMap(),
-    val notes: List<NoteItem> = LexiconData.defaultNotes,
+    val notes: List<NoteItem> = emptyList(),
     val studyLists: List<StudyListItem> = LexiconData.defaultStudyLists,
-    val templates: List<VocabTemplate> = LexiconData.defaultTemplates,
+    val templates: List<VocabTemplate> = LexiconData.defaultTemplates.map { it.copy(starred = false) },
     val todayStudiedWords: Int = 0,
     val todayGoalWords: Int = 10,
     val dayStreak: Int = 0,
     val wordBuilderOpen: Boolean = false,
-    val isOfflinePackReady: Boolean = true,
     val catalogInfo: CatalogInfo? = null,
     val catalogLoading: Boolean = false,
     val importedCatalogPresent: Boolean = false,
@@ -724,11 +723,18 @@ class LexiconViewModel : ViewModel() {
     }
 
     fun setSearchScopeTab(scope: String) {
-        _uiState.update { it.copy(searchScopeTab = scope) }
+        _uiState.update { state ->
+            val language = state.filterLanguage
+            val supported = LexiconData.idiomsAndPhrases.any { it.language == language }
+            state.copy(searchScopeTab = scope,
+                filterLanguage = if (scope == "Idioms" && !supported) "All Languages" else language)
+        }
     }
 
     fun searchFilterOptions(which: String): List<String> = when (which) {
-        "language" -> listOf("All Languages") + (LexiconData.dictionary
+        "language" -> if (_uiState.value.searchScopeTab == "Idioms") {
+            listOf("All Languages") + LexiconData.idiomsAndPhrases.map { it.language }.distinct().sorted()
+        } else listOf("All Languages") + (LexiconData.dictionary
             .map { it.language.substringBefore(" (") } + _uiState.value.catalogInfo?.languages.orEmpty().map { it.name }).distinct().sorted()
         "pos" -> listOf("All Types") + (if (catalog == null) LexiconData.dictionary.map { it.partOfSpeech.label() }
             else PartOfSpeech.entries.map { it.label() }).distinct().sorted()
@@ -863,6 +869,7 @@ class LexiconViewModel : ViewModel() {
             title = cleanTitle,
             body = cleanBody,
             dateLabel = today,
+            updatedAt = System.currentTimeMillis(),
             bookmarked = false,
             illustration = when (category) {
                 NoteCategory.WORD_NOTE -> "ill_note_flowers"
@@ -1088,11 +1095,12 @@ class LexiconViewModel : ViewModel() {
         prefs?.saveTodayStudied(_uiState.value.todayStudiedWords)
     }
 
-    fun createCustomTemplate(title: String, subtitle: String, category: TemplateCategory): VocabTemplate {
+    fun createCustomTemplate(title: String, subtitle: String, category: TemplateCategory, sampleText: String = ""): VocabTemplate {
         val tpl = VocabTemplate(
             id = "tpl_${java.util.UUID.randomUUID()}",
             title = title.trim().ifEmpty { "Countryside Journal" },
-            subtitle = subtitle.trim().ifEmpty { "Custom literary word study." },
+            subtitle = subtitle.trim(),
+            sampleWords = templateWords(sampleText),
             category = category,
             illustration = "ill_tpl_write",
             starred = true,
@@ -1104,9 +1112,7 @@ class LexiconViewModel : ViewModel() {
 
     fun updateCustomTemplate(id: String, title: String, subtitle: String, category: TemplateCategory, sampleText: String) {
         if (!id.startsWith("tpl_") || title.isBlank()) return
-        val seen = mutableSetOf<String>()
-        val words = sampleText.split(',', ';', '\n').map { it.trim() }
-            .filter { it.isNotEmpty() && seen.add(it.lowercase(Locale.ROOT)) }
+        val words = templateWords(sampleText)
         _uiState.update { s -> s.copy(templates = s.templates.map {
             if (it.id == id) it.copy(title = title.trim(), subtitle = subtitle.trim(), category = category, sampleWords = words) else it
         }) }
@@ -1270,3 +1276,8 @@ class LexiconViewModel : ViewModel() {
         super.onCleared()
     }
 }
+
+
+internal fun templateWords(text: String): List<String> =
+    text.split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+        .distinctBy { it.lowercase(Locale.ROOT) }

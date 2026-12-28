@@ -205,6 +205,9 @@ internal fun Expedition.GuildWalk(
                             val x = (unit * place.at.x - labelWidth / 2).coerceIn(0.dp, maxWidth - labelWidth)
                             val y = (unit * (place.at.y + 32) - 24.dp).coerceIn(0.dp, maxHeight - 48.dp)
                             val bg = when {
+                                night && selected -> green
+                                night && place == next -> wash
+                                night -> paper
                                 selected -> Color(0xFF20493D)
                                 place == next -> Color(0xFFFFDF90)
                                 else -> Color(0xF7FFF3D5)
@@ -214,11 +217,16 @@ internal fun Expedition.GuildWalk(
                                     .semantics { if (selected) stateDescription = if (moving) "Destination" else "You are here" }
                                     .clickable(role = Role.Button) { visit(place) }
                                     .clip(RoundedCornerShape(12.dp)).background(bg)
-                                    .border(1.dp, Color(0x99755330), RoundedCornerShape(12.dp))
+                                    .border(1.dp, if (night) green else Color(0x99755330), RoundedCornerShape(12.dp))
                                     .padding(horizontal = 7.dp, vertical = 3.dp),
                                     fontSize = with(LocalDensity.current) { 12.dp.toSp() },
                                     lineHeight = with(LocalDensity.current) { 14.dp.toSp() },
-                                    fontFamily = LongFontFamily, color = if (selected) Color.White else Color(0xFF302D1D))
+                                    fontFamily = LongFontFamily, color = when {
+                                        night && selected -> paper
+                                        night -> ink
+                                        selected -> Color.White
+                                        else -> Color(0xFF302D1D)
+                                    })
                             }
                         }
                     }

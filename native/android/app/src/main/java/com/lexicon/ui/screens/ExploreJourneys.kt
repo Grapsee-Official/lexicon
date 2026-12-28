@@ -14,11 +14,6 @@ import com.lexicon.data.*
 internal fun Expedition.finishedWalk(i: Int) = catalog.trails[i].id in read &&
     catalog.detours.slice(i * 2..i * 2 + 1).any { it.id in read }
 
-internal fun Expedition.canOpen(id: String) = when (id) {
-    "bonus1", "bonus2" -> "editions0" in editions
-    else -> true
-}
-
 @Composable
 internal fun Expedition.Unavailable() {
     Banner("This path has changed", "Explore", R.drawable.explore_valley)
@@ -109,7 +104,7 @@ internal fun Expedition.EditionShelf() {
     Column(Modifier.padding(horizontal = 16.dp)) {
         val owned = catalog.editions.filter { it.id in editions }
         Section("In your library")
-        if (owned.isEmpty()) Prose("Try a sample in the Lantern Shop. Once added, an edition stays here even if you remove its bookmark.")
+        if (owned.isEmpty()) Prose("Choose an edition in the Lantern Shop to keep it on this shelf.")
         owned.forEach { EntryRow(it, true) }
         Action("Visit the Lantern Shop") { open("shop") }
     }

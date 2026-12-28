@@ -24,6 +24,12 @@ val LongFontFamily = FontFamily(
 
 val DisplayFontFamily = LongFontFamily
 
+// Optical contrast for short chapter headings. Keep the wider Lora for reading.
+val ChapterFontFamily = FontFamily(
+    Font(R.font.playfair_display, FontWeight.Normal),
+    Font(R.font.playfair_display_italic, FontWeight.Normal, FontStyle.Italic),
+)
+
 val LexiconTypography = Typography(
     displayMedium = TextStyle(
         fontFamily = DisplayFontFamily,

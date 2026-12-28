@@ -22,7 +22,8 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.unit.*
 import com.lexicon.data.*
-import com.lexicon.ui.components.featherWatercolor
+import com.lexicon.R
+import com.lexicon.ui.theme.LongFontFamily
 import com.lexicon.ui.theme.BodyFontFamily
 import java.util.Calendar
 import java.util.Date
@@ -40,7 +41,7 @@ internal fun Folio.SearchPill(
     var show by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth()
-            .height(u * 73)
+            .heightIn(min=48.dp)
             .shadow(u * 7, CircleShape)
             .background(surface, CircleShape)
             .padding(horizontal = u * 21),
@@ -77,42 +78,28 @@ private fun Folio.RecordRow(
     icon: ImageVector,
     title: String,
     sub: String,
-    detail: String = "",
-    checked: Boolean = false,
+    iconLabel: String,
     iconAction: (() -> Unit)? = null,
     action: () -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth()
-            .height(u * 85)
-            .frame(24, Color.Transparent)
-            .clickable(onClick = action)
-            .padding(end = u * 16),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.width(u * 103)
-                .fillMaxHeight()
-                .then(
-                    if (iconAction != null)
-                        Modifier.clickable(onClickLabel = "Toggle bookmark", onClick = iconAction)
-                    else Modifier
-                ),
-            contentAlignment = Alignment.Center,
+    HorizontalDivider(color = s.libraryLine)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).heightIn(min = if (s.largeTargets) 65.dp else 54.dp)
+                .clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = action)
+                .padding(vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Symbol(icon, null, 36)
+            if (iconAction == null) Icon(icon, null, Modifier.padding(end = 12.dp), tint = s.libraryAccent)
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(title, color = s.libraryInk, fontFamily = LongFontFamily, fontSize = 21.sp, lineHeight = 26.sp)
+                if (sub.isNotBlank()) Text(sub, color = s.libraryAccent, fontSize = 14.sp, lineHeight = 20.sp,
+                    maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(17.dp), tint = s.libraryAccent)
         }
-        Rule(true, 55)
-        Column(Modifier.weight(1f).padding(horizontal = u * 22)) {
-            Line(title, 30)
-            Line(sub, 21, color = green, serif = false)
-        }
-        if (detail.isNotEmpty()) Line(detail, 21, Modifier.padding(end = u * 11), green, false)
-        if (checked)
-            Symbol(Icons.Outlined.CheckCircle, "Mastered", 39, Modifier.padding(end = u * 16))
-        Symbol(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, 35)
+        if (iconAction != null) ButtonIcon(icon, iconLabel, iconAction)
     }
-    Gap(8)
 }
 
 @Composable
@@ -152,10 +139,56 @@ internal fun Folio.ChooseWord(
     }
 }
 
+private data class CollectionRow(
+    val title: String,
+    val detail: String,
+    val icon: ImageVector,
+    val toggle: (() -> Unit)? = null,
+    val open: () -> Unit,
+)
+
+private fun collectionRows(
+    words: List<WordEntry>,
+    phrases: List<IdiomPhrase>,
+    notes: List<NoteItem>,
+    tab: String,
+    query: String,
+    sort: String,
+    vm: LexiconViewModel,
+    change: (String) -> Unit,
+): List<CollectionRow> {
+    val rows = mutableListOf<CollectionRow>()
+    if (tab == "Words" || tab == "All") for (word in words) {
+        rows += CollectionRow(
+            word.word,
+            listOf(word.partOfSpeechLabel, word.definitions.firstOrNull().orEmpty())
+                .filter(String::isNotBlank).joinToString(" · "),
+            Icons.Filled.Bookmark,
+            { change(word.id) },
+        ) { vm.openWord(word) }
+    }
+    if (tab == "Phrases" || tab == "All") for (phrase in phrases) {
+        rows += CollectionRow(phrase.phrase, phrase.meaning, Icons.Outlined.ChatBubbleOutline) {
+            vm.openChild(ChildPage(ChildKind.IDIOM, phrase.id))
+        }
+    }
+    if (tab == "Notes" || tab == "All") for (note in notes) {
+        rows += CollectionRow(note.title, notebookReadingText(note.body).text, Icons.Outlined.Edit) {
+            vm.openChild(ChildPage(ChildKind.NOTE_EDITOR, note.id))
+        }
+    }
+    val filtered = rows.filter { it.title.contains(query, true) || it.detail.contains(query, true) }
+    return when (sort) {
+        "A to Z" -> filtered.sortedBy { it.title.lowercase() }
+        "Z to A" -> filtered.sortedByDescending { it.title.lowercase() }
+        else -> filtered
+    }
+}
+
 @Composable
 internal fun Folio.CollectionDetail(page: ChildPage) {
     val store = LocalContext.current.getSharedPreferences("personal_shelves", 0)
-    var shelves by remember { mutableStateOf(readShelves(store)) }
+    val shelves = rememberPersonalShelves(store)
     val custom = page.index == 3
     val fav = page.key == "Favorites"
     val shelf = shelves.find { it.id == page.key }
@@ -178,17 +211,22 @@ internal fun Folio.CollectionDetail(page: ChildPage) {
     var limit by rememberSaveable(query, tab) { mutableIntStateOf(5) }
     var add by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    val entries by
-        produceState<List<WordEntry>?>(null, ids, s.catalogInfo) {
+    val words = key(ids, s.catalogInfo) {
+        produceState<List<WordEntry>?>(null) {
             value = withContext(Dispatchers.IO) { ids.distinct().mapNotNull(vm::resolveWord) }
-        }
-    val words = entries.orEmpty()
+        }.value
+    }
+    if (words == null) {
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        return
+    }
     val phrases = LexiconData.idiomsAndPhrases.filter { it.id in shelf?.phrases.orEmpty() }
     val notes =
         if (custom) s.notes.filter { it.id in shelf!!.notes }
         else s.notes.filter { note -> note.linkedWordIds.any { it in ids } }
-    val journal = rememberJournal()
-    val count = remember(words) { words.count { (journal.record(it.id)?.interval ?: 0) >= 7 } }
+    val context = LocalContext.current
+    val journal = remember(context) { RecallJournal(context) }
+    val count = words.count { (journal.record(it.id)?.interval ?: 0) >= 7 }
     fun manage() {
         vm.openChild(page.copy(index = if (custom) 5 else -1))
     }
@@ -207,16 +245,16 @@ internal fun Folio.CollectionDetail(page: ChildPage) {
                 if (it.id == shelf.id) it.copy(words = if (id in ids) ids - id else ids + id)
                 else it
             }
-        if (writeShelves(store, next)) shelves = next
-        else message = "Couldn’t update the collection."
+        if (!writeShelves(store, next)) message = "Couldn’t update the collection."
     }
     fun newNote() {
         vm.openChild(
             ChildPage(ChildKind.NEW_NOTE, NoteCategory.PERSONAL.name, sourceCode = shelf?.id)
         )
     }
-    val actions =
-        listOf(
+    val actions = buildList {
+        if (custom) add("Edit collection" to ::edit)
+        addAll(listOf(
             "Personal collections" to { vm.openChild(ChildPage(ChildKind.COLLECTION, index = 1)) },
             "Create study list" to
                 {
@@ -225,179 +263,58 @@ internal fun Folio.CollectionDetail(page: ChildPage) {
                     else vm.openChild(ChildPage(ChildKind.STUDY_LIST, created.id))
                 },
             "Manage & export" to ::manage,
-        )
-    PersonalHeader(
-        heading,
-        "${ids.size} saved words\n" +
-            listOf(label, shelf?.category?.plus(" collection") ?: "Personal collection")
-                .filter { it.isNotBlank() }
-                .joinToString(" · "),
-        426,
-        true,
-        actions,
-    )
-    val options = listOf("Saved order", "A to Z", "Z to A").map { it to { sort = it } }
-    Column(Modifier.padding(horizontal = u * 34)) {
-        SearchPill("Search this collection…", query, { query = it }, options)
-        Gap(24)
-        Row(Modifier.fillMaxWidth(.82f)) {
-            Tags(
-                if (custom) listOf("All", "Words", "Phrases", "Notes")
-                else listOf("All", "Words", "Notes"),
-                tab,
-            ) {
-                tab = it
-            }
+        ))
+    }
+    val stats = listOf(
+        settingsCount(R.plurals.library_words, words.size),
+        settingsCount(R.plurals.library_notes, notes.size),
+    ).joinToString(" · ")
+    PersonalHeader(heading, listOf(label, shelf?.category.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
+        actions)
+    Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        shelf?.description?.takeIf { it.isNotBlank() }?.let {
+            Text(it, color = s.libraryInk, fontFamily = LongFontFamily, fontSize = 18.sp, lineHeight = 25.sp)
         }
-        Gap(19)
+        Text(stats, color = s.libraryAccent, fontSize = 14.sp)
+        PreferenceSearch("Search this collection…", query) { query = it }
+        LibraryFilters(s, if (custom) listOf("All", "Words", "Phrases", "Notes") else listOf("All", "Words", "Notes"),
+            tab) { tab = it }
+        val results = collectionRows(words, phrases, notes, tab, query.trim(), sort, vm, ::change)
         var menu by remember { mutableStateOf(false) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-                Title(if (tab == "All") "Saved items" else "Saved " + tab.lowercase())
+                SettingsSection(if (tab == "All") "Saved items" else "Saved " + tab.lowercase(), s.libraryInk)
             }
-            Box {
-                Row(
-                    Modifier.clickable { menu = true }.padding(u * 12),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Symbol(Icons.Outlined.SwapVert, null, 32)
-                    Line(" Sort", 22, color = green, serif = false)
+            if (results.size > 1) Box {
+                TextButton(onClick = { menu = true }) {
+                    Text(sort, color = s.libraryAccent)
+                    Icon(Icons.Outlined.ExpandMore, "Sort entries", Modifier.size(18.dp), tint = s.libraryAccent)
                 }
-                FolioMenu(menu, { menu = false }, options)
+                FolioMenu(menu, { menu = false }, listOf("Saved order", "A to Z", "Z to A").map { it to { sort = it } })
             }
         }
-        data class Entry(
-            val title: String,
-            val detail: String,
-            val icon: ImageVector,
-            val toggle: (() -> Unit)? = null,
-            val open: () -> Unit,
-        )
-        val results =
-            buildList {
-                    if (tab == "Words" || tab == "All")
-                        words.forEach { w ->
-                            add(
-                                Entry(
-                                    w.word,
-                                    w.partOfSpeechLabel +
-                                        " · " +
-                                        w.definitions.firstOrNull().orEmpty(),
-                                    Icons.Filled.Bookmark,
-                                    { change(w.id) },
-                                ) {
-                                    vm.openWord(w)
-                                }
-                            )
-                        }
-                    if (tab == "Phrases" || tab == "All")
-                        phrases.forEach { p ->
-                            add(
-                                Entry(p.phrase, p.meaning, Icons.Outlined.ChatBubbleOutline) {
-                                    vm.openChild(ChildPage(ChildKind.IDIOM, p.id))
-                                }
-                            )
-                        }
-                    if (tab == "Notes" || tab == "All")
-                        notes.forEach { n ->
-                            add(
-                                Entry(n.title, n.body, Icons.Outlined.Edit) {
-                                    vm.openChild(ChildPage(ChildKind.NOTE_EDITOR, n.id))
-                                }
-                            )
-                        }
-                }
-                .filter { it.title.contains(query, true) || it.detail.contains(query, true) }
-                .let { rows ->
-                    when (sort) {
-                        "A to Z" -> rows.sortedBy { it.title.lowercase() }
-                        "Z to A" -> rows.sortedByDescending { it.title.lowercase() }
-                        else -> rows
-                    }
-                }
-        if (entries == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-        else if (results.isEmpty())
-            Label(
-                if (query.isEmpty()) "Nothing saved here yet." else "No matching entries.",
-                25,
-                true,
-                green,
-                Modifier.padding(u * 24),
+        Column(Modifier.fillMaxWidth()) {
+            if (results.isEmpty()) Text(
+                if (query.isBlank()) "Nothing saved here yet." else "No matching entries.",
+                color = s.libraryInk, fontSize = 16.sp, lineHeight = 23.sp,
             )
-        results.take(limit).forEach { e ->
-            RecordRow(e.icon, e.title, e.detail, iconAction = e.toggle, action = e.open)
+            results.take(limit).forEach { entry ->
+                RecordRow(entry.icon, entry.title, entry.detail, "Remove ${entry.title} from collection", entry.toggle, entry.open)
+            }
+            if (results.size > limit) TextButton(onClick = { limit += 25 }) { Text("Show more items") }
         }
-        if (results.size > 5)
-            Pill(if (limit >= results.size) "Show less" else "View more") {
-                limit = if (limit >= results.size) 5 else limit + 25
-            }
-        if (message.isNotEmpty()) Label(message, 22)
-        Gap(16)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            if (tab == "Notes" && custom) Pill("New note", icon = Icons.Outlined.Add) { newNote() }
-            else Pill("Add words", icon = Icons.Outlined.Add) { add = true }
-            Pill(if (custom) "Edit collection" else "Collections", icon = Icons.Outlined.Edit) {
-                edit()
-            }
-        }
-        Gap(19)
-        Title("Practise your words")
-        val percent = percentOf(count, words.size)
-        Row(
-            Modifier.fillMaxWidth()
-                .height(u * 107)
-                .frame(23, Color.Transparent)
-                .clickable { if (words.isEmpty()) add = true else review("shelf:" + page.key) }
-                .padding(horizontal = u * 24),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Symbol(Icons.Outlined.TrackChanges, null, 50, Modifier.padding(end = u * 24))
-            Rule(true)
-            Column(Modifier.weight(1f).padding(horizontal = u * 25)) {
-                Line("$count of ${words.size} mastered", 25)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Meter(percent / 100f, Modifier.weight(1f))
-                    Line("  $percent%", 21, serif = false)
-                }
-            }
-            Rule(true)
-            Line("Start review ", 21, Modifier.padding(start = u * 24), green, false)
-            Symbol(Icons.AutoMirrored.Outlined.ArrowForward, null, 30)
-        }
-        Gap(37)
-        Box(
-            Modifier.fillMaxWidth().frame().clickable {
-                if (custom && notes.isEmpty()) newNote()
-                else if (custom) {
-                    tab = "Notes"
-                    query = ""
-                } else vm.navigate(ScreenRoute.MY_NOTES)
-            }
-        ) {
-            if (!night)
-                Paint(
-                    36,
-                    1505,
-                    782,
-                    142,
-                    Modifier.fillMaxWidth().semantics { contentDescription = "Collection notes" },
-                )
-            else {
-                NightInset(Moon.River,Modifier.fillMaxWidth().aspectRatio(2.9f/.54f))
-                Column(Modifier.padding(u * 27)) {
-                    Line("Collection notes", 31, italic = true)
-                    Line("Revisit your thoughts →", 22, color = green)
-                }
+        if (message.isNotEmpty()) Text(message, color = s.libraryInk)
+        if (tab == "Notes") {
+            LibraryButton(s, "New note", ::newNote)
+        } else {
+            if (tab != "Phrases") LibraryButton(s, "Add words") { add = true }
+            if (tab != "Phrases" && words.isNotEmpty()) {
+                LibrarySummary("Review this collection", "$count of ${words.size} words mastered",
+                    count.toFloat() / words.size, "Start review") { review("shelf:" + page.key) }
             }
         }
     }
     if (add) ChooseWord("Add words", ids, { add = false }) { change(it.id) }
-}
-
-@Composable
-private fun rememberJournal(): RecallJournal {
-    val ctx = LocalContext.current
-    return remember(ctx) { RecallJournal(ctx) }
 }
 
 @Composable
@@ -426,80 +343,52 @@ internal fun Folio.ListDetail(id: String) {
             "Learning goals" to { studyPage(1) },
             "Study in order" to { vm.openChild(ChildPage(ChildKind.PRACTICE, id)) },
         )
-    PersonalHeader("Study List Detail", list.title, 393, list.title != "Daily Vocabulary", actions)
-    Column(Modifier.padding(horizontal = u * 32)) {
-        Row(
-            Modifier.fillMaxWidth()
-                .height(u * 177)
-                .shadow(u * 5, RoundedCornerShape(u * 29))
-                .frame(29)
-                .padding(horizontal = u * 16),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if(night) Nocturne(Moon.Lavender,Modifier.width(u*93),.72f) else Paint(48, 412, 111, 156, Modifier.width(u * 93).featherWatercolor(.1f, .1f, .1f, .1f))
-            Rule(true, 125)
-            Column(Modifier.weight(1f).padding(horizontal = u * 24)) {
-                Line(list.title, 33)
-                Line(
-                    "${items.map{it.language}.distinct().singleOrNull()?:"Vocabulary"} · ${items.size} words",
-                    22,
-                    serif = false,
-                )
-                Gap(16)
-                Meter(pct / 100f, Modifier.fillMaxWidth())
-                Gap(9)
-                Row {
-                    Line("$count of ${items.size} mastered", 21, Modifier.weight(1f), green, false)
-                    Line("$pct%", 21, color = green, serif = false)
-                }
-            }
-            Rule(true, 120)
-            Spacer(Modifier.width(u * 17))
-            val n = minOf(s.todayGoalWords, items.size)
-            Pill(
-                if (n == 0) "Add words" else "Review $n " + if (n == 1) "word" else "words",
-                true,
-            ) {
-                if (n == 0) add = true else review(id)
+    PersonalHeader(list.title, "", actions)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        val available = items.filter { it.id !in mastered }
+        val cards = data.lists.find { it.id == id }?.cards.orEmpty()
+        val pending = pendingReview(LocalContext.current.getSharedPreferences("learning_recall", 0),
+            id, cards.map { it.id }.toSet())
+        val n = pending.size.takeIf { it > 0 } ?: minOf(s.todayGoalWords, cards.size)
+        if (cards.isEmpty()) {
+            LibrarySummary("Start a vocabulary list", "Add dictionary words to practise them together.",
+                action = "Add words") { add = true }
+        } else {
+            LibrarySummary(
+                "$count of ${items.size} mastered",
+                settingsCount(R.plurals.library_words, available.size) + " still to learn",
+                pct / 100f, (if (pending.isEmpty()) "Review " else "Resume ") + settingsCount(R.plurals.library_words, n),
+            ) { review(id) }
+        }
+        PreferenceSearch("Find a word…", query) { query = it }
+        LibraryFilters(s, listOf("All", "To learn", "Mastered"), tab) { tab = it }
+        val filtered = items.filter { word ->
+            (tab == "All" || (word.id in mastered) == (tab == "Mastered")) &&
+                (word.word.contains(query.trim(), true) || word.definitions.any { it.contains(query.trim(), true) })
+        }.let { if (sort) it.sortedBy { word -> word.word.lowercase() } else it }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { SettingsSection("Your words", s.libraryInk) }
+            if (filtered.size > 1) TextButton(onClick = { sort = !sort }) {
+                Text(if (sort) "A to Z" else "List order", color = s.libraryAccent)
+                Icon(Icons.Outlined.SwapVert, "Change sort order", Modifier.size(18.dp), tint = s.libraryAccent)
             }
         }
-        Gap(23)
-        SearchPill(
-            "Find a word…",
-            query,
-            { query = it },
-            listOf("List order" to { sort = false }, "A to Z" to { sort = true }),
-        )
-        Gap(23)
-        Row(Modifier.fillMaxWidth(.64f)) {
-            Tags(listOf("All", "To review", "Mastered"), tab) { tab = it }
-        }
-        Gap(18)
-        Title("Your words", "+  Add words") { add = true }
-        val filtered =
-            items
-                .filter { w ->
-                    (tab == "All" || (w.id in mastered) == (tab == "Mastered")) &&
-                        (w.word.contains(query, true) ||
-                            w.definitions.any { it.contains(query, true) })
-                }
-                .let { if (sort) it.sortedBy { w -> w.word.lowercase() } else it }
-        if (filtered.isEmpty())
-            Label("No words in this view.", 24, true, green, Modifier.padding(u * 20))
-        filtered.take(limit).forEach { w ->
-            val learned = w.id in mastered
-            RecordRow(
-                if (w.id in s.savedWordIds) Icons.Filled.Bookmark
-                else Icons.Outlined.BookmarkBorder,
-                w.word,
-                w.partOfSpeechLabel + " · " + if (learned) "Mastered" else "To review",
-                checked = learned,
-                iconAction = { vm.toggleSave(w.id) },
-            ) {
-                vm.openWord(w)
+        Column {
+            if (filtered.isEmpty()) Text("No words in this view.", color = s.libraryAccent, fontSize = 16.sp)
+            filtered.take(limit).forEach { word ->
+                val kept = word.id in s.savedWordIds
+                RecordRow(
+                    if (kept) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                    word.word,
+                    listOf(word.partOfSpeechLabel, if (word.id in mastered) "Mastered" else "To learn")
+                        .filter { it.isNotBlank() }.joinToString(" · "),
+                    if (kept) "Remove bookmark ${word.word}" else "Bookmark ${word.word}",
+                    iconAction = { vm.toggleSave(word.id) },
+                ) { vm.openWord(word) }
             }
+            if (filtered.size > limit) TextButton(onClick = { limit += 12 }) { Text("Show more words") }
         }
-        if (filtered.size > limit) Pill("View more") { limit += 12 }
+        if (items.isNotEmpty()) LibraryButton(s, "Add words") { add = true }
     }
     if (add)
         ChooseWord("Add words", list.wordIds, { add = false }) { vm.addWordToStudyList(id, it.id) }
@@ -524,8 +413,10 @@ internal fun calendarGroup(date: Long, today: Calendar): String {
 }
 
 @Composable
-internal fun Folio.ActivityLog() {
+internal fun Folio.ActivityLog(searchOnly: Boolean) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var translation by remember { mutableStateOf<TranslationHistoryItem?>(null) }
     val today = remember { Calendar.getInstance() }
     val time = remember { android.text.format.DateFormat.getTimeFormat(context) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -533,7 +424,8 @@ internal fun Folio.ActivityLog() {
     var range by rememberSaveable { mutableStateOf("Any date") }
     var limit by rememberSaveable(query, tab, range) { mutableIntStateOf(14) }
     val rows =
-        remember(s.recentSearchDates, s.recentlyViewedDates, s.notes, s.catalogInfo) {
+        remember(searchOnly, s.recentSearches, s.recentSearchDates, s.recentlyViewedIds, s.recentlyViewedDates,
+            s.notes, s.catalogInfo, s.activityEnabled, s.privateFocus) {
             buildList {
                     val privacy = ActivityPrivacy(context)
                     val viewed =
@@ -560,6 +452,10 @@ internal fun Folio.ActivityLog() {
                                 vm.lookupCategoryTerm(term)
                             }
                         }
+                    if (searchOnly) {
+                        addAll(searches)
+                        return@buildList
+                    }
                     addAll(
                         (viewed + searches)
                             .sortedByDescending { it.date }
@@ -570,17 +466,7 @@ internal fun Folio.ActivityLog() {
                         .forEach { row ->
                             add(
                                 LogEntry("Translation", row.original, row.pair, row.date) {
-                                    val entry =
-                                        if (row.kind == "Word") vm.resolveWord(row.wordId) else null
-                                    if (entry != null)
-                                        vm.openChild(
-                                            ChildPage(ChildKind.TRANSLATION, row.translationId),
-                                            entry,
-                                        )
-                                    else
-                                        vm.openChild(
-                                            ChildPage(ChildKind.TRANSLATION_STUDIO, index = 4)
-                                        )
+                                    translation = row
                                 }
                             )
                         }
@@ -625,7 +511,7 @@ internal fun Folio.ActivityLog() {
     val visible =
         rows.filter {
             (tab == "All" || tab == it.group) &&
-                (it.title.contains(query, true) || it.sub.contains(query, true)) &&
+                (it.title.contains(query.trim(), true) || it.sub.contains(query.trim(), true)) &&
                 when (range) {
                     "Today" -> calendarGroup(it.date, today) == "Today"
                     "Last 7 days" ->
@@ -638,60 +524,110 @@ internal fun Folio.ActivityLog() {
     fun manage() {
         vm.openChild(ChildPage(ChildKind.HISTORY, index = 2))
     }
-    PersonalHeader(
-        "Activity History",
-        "Revisit your words and\ndiscoveries.",
-        395,
-        actions =
-            listOf("Manage history" to ::manage, "Privacy & data" to { vm.openSettingsPage(4) }),
-    )
-    Column(Modifier.padding(horizontal = u * 32)) {
-        SearchPill(
-            "Search your history…",
-            query,
-            { query = it },
-            listOf("Any date", "Today", "Last 7 days").map { it to { range = it } },
-        )
-        Gap(26)
-        Tags(listOf("All", "Dictionary", "Translation", "Reading", "Writing"), tab) { tab = it }
-        if (range != "Any date") Pill("$range  ×") { range = "Any date" }
-        if (visible.isEmpty()) {
-            Gap(45)
-            Label(
-                if (rows.isEmpty())
-                    "Words, translations, books and writing will appear here as you explore."
-                else "No matching activity.",
-                27,
-                true,
-                green,
-            )
+    PageHeading(if (searchOnly) "Search history" else "Activity History", "") {
+        ButtonIcon(Icons.Outlined.Tune, "Manage history", ::manage)
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (!s.activityEnabled || s.privateFocus) {
+            PreferenceRow(s, Icons.Outlined.VisibilityOff, "Activity recording is paused",
+                "Review privacy settings") { vm.openSettingsPage(4) }
         }
-        visible
-            .take(limit)
-            .groupBy { calendarGroup(it.date, today) }
-            .forEach { (group, entries) ->
-                Gap(24)
-                Title(group)
-                Gap(3)
-                entries.forEach { r ->
-                    val icon =
-                        when (r.group) {
-                            "Reading" -> Icons.AutoMirrored.Outlined.MenuBook
-                            "Writing" -> Icons.Outlined.Edit
-                            "Translation" -> Icons.Outlined.Translate
-                            else -> Icons.Outlined.Book
-                        }
-                    RecordRow(
-                        icon,
-                        r.title,
-                        r.sub,
-                        if (r.date > 0) time.format(Date(r.date)) else "",
-                        action = r.open,
-                    )
+        PreferenceSearch("Search your history…", query) { query = it }
+        if (searchOnly) {
+            PreferenceRow(s, Icons.Outlined.History, "Activity History", "View all activity") {
+                vm.openChild(ChildPage(ChildKind.HISTORY, index = 1))
+            }
+        } else {
+            Tags(listOf("All", "Dictionary", "Translation", "Reading", "Writing"), tab) { tab = it }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (visible.size == 1) "1 record" else "${visible.size} records",
+                color = green, modifier = Modifier.weight(1f), fontSize = 14.sp,
+            )
+            Box {
+                var chooseDate by remember { mutableStateOf(false) }
+                TextButton(onClick = { chooseDate = true }) {
+                    Text(range, color = green)
+                    Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp), tint = green)
+                }
+                DropdownMenu(chooseDate, { chooseDate = false }, Modifier.background(surface)) {
+                    listOf("Any date", "Today", "Last 7 days").forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option, color = ink) },
+                            onClick = {
+                                chooseDate = false
+                                range = option
+                            },
+                        )
+                    }
                 }
             }
-        if (visible.size > limit) Pill("View more") { limit += 14 }
-        Gap(27)
-        Pill("Manage history", icon = Icons.Outlined.Tune, action = ::manage)
+        }
+        if (visible.isEmpty()) {
+            HorizontalDivider(color = line)
+            Text(
+                if (searchOnly && rows.isEmpty()) "No dictionary searches recorded."
+                else if (rows.isEmpty()) "Your recent activity will appear here."
+                else "No activity matches these filters.",
+                color = ink, fontFamily = BodyFontFamily, fontSize = 16.sp, lineHeight = 23.sp,
+            )
+            if (searchOnly && rows.isEmpty()) {
+                TextButton(onClick = { vm.openSearch() }) { Text("Search the dictionary", color = green) }
+            }
+            if (query.isNotBlank() || tab != "All" || range != "Any date") {
+                TextButton(onClick = { query = ""; tab = "All"; range = "Any date" }) {
+                    Text("Clear filters", color = green)
+                }
+            }
+        }
+        visible.take(limit).groupBy { calendarGroup(it.date, today) }.forEach { (group, entries) ->
+            Column {
+                SettingsSection(group, ink, Modifier.padding(bottom = 6.dp))
+                entries.forEach { record ->
+                    val icon = when (record.group) {
+                        "Reading" -> Icons.AutoMirrored.Outlined.MenuBook
+                        "Writing" -> Icons.Outlined.Edit
+                        "Translation" -> Icons.Outlined.Translate
+                        else -> Icons.Outlined.Book
+                    }
+                    val details = if (record.date > 0) record.sub + " · " + time.format(Date(record.date))
+                        else record.sub
+                    HorizontalDivider(color = line.copy(alpha = .55f))
+                    PreferenceRow(s, icon, record.title, details, click = record.open)
+                }
+            }
+        }
+        if (visible.size > limit) TextButton(onClick = { limit += 14 }) { Text("Show older activity", color = green) }
+    }
+    translation?.let { entry ->
+        Sheet("Translation record", { translation = null }) {
+            Text(entry.pair, color = green, fontSize = 14.sp)
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(entry.original, color = ink, fontFamily = com.lexicon.ui.theme.LongFontFamily, fontSize = 25.sp)
+                    if (entry.translated.isNotBlank()) Text(entry.translated, color = ink, fontSize = 17.sp)
+                }
+            }
+            val word = if (entry.kind == "Word") vm.resolveWord(entry.wordId) else null
+            if (word != null && vm.translationsFor(word).any { it.identity == entry.translationId }) {
+                Option("Open dictionary record") {
+                    translation = null
+                    vm.openChild(ChildPage(ChildKind.TRANSLATION, entry.translationId), word)
+                }
+            } else if (entry.kind != "Word" && s.notes.any { it.id == entry.wordId }) {
+                Option("Open linked note") {
+                    translation = null
+                    vm.openChild(ChildPage(ChildKind.NOTE, entry.wordId))
+                }
+            }
+            Option("Copy record") {
+                clipboard.setText(AnnotatedString(listOf(entry.original, entry.pair, entry.translated)
+                    .filter { it.isNotBlank() }.joinToString("\n")))
+            }
+        }
     }
 }

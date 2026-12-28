@@ -106,7 +106,7 @@ internal object ExploreCatalog {
         DiscoveryEntry("bonus2", "One Last Window", "The Lantern Atlas", R.drawable.explore_s4, "At the harbour he found his old house. A child had left a space between two flowerpots on the sill.\n\nHe set the lantern there. For the first time in fifty years the flame stood straight.")
     )
     val featured = DiscoveryEntry("featured", "The Star Keeper", "Short story · Fantasy", R.drawable.explore_keeper, "At dusk, the youngest apprentice climbed the narrow stairs to wind the stars. Every night, one brass turn for each point of light.\n\nA small star above the orchard had stopped moving. She fetched the ladder, a pair of gloves and her smallest key. Only when she put her ear to the glass did she hear it singing.\n\nFar below, a child was learning the same tune on a flute. The star was waiting for him to catch up.\n\nShe put away the key. For the first time in three hundred years, the sky ran a little late.")
-    val shop = DiscoveryEntry("shop", "The Lantern Shop", "Premium editions", R.drawable.explore_lanterns, "Browse illustrated editions.")
+    val shop = DiscoveryEntry("shop", "The Lantern Shop", "Illustrated editions", R.drawable.explore_lanterns, "Browse illustrated editions.")
     val trailWords = listOf(
         listOf(0, 1, 2, 6, 8),
         listOf(1, 4, 6),

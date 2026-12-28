@@ -1,6 +1,12 @@
 package com.lexicon.ui.screens
 
+import com.lexicon.ui.theme.DarkAccent
+import com.lexicon.ui.theme.DarkHighlight
+import com.lexicon.ui.theme.DarkRule
+import com.lexicon.ui.theme.DarkSelected
 import java.util.Calendar
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -89,7 +95,6 @@ internal fun LanguagePairForm(vm:LexiconViewModel, initialSource:String?, ink: C
         else -> "No local records identified"
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.pairedLetters)
         Text("A TABLE OF CORRESPONDENCE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp)
         ChildParagraph("Keep the languages you return to most often. A saved pair is a preference, not a promise of offline sentence translation.",ink)
         LanguagePairChoice("Native language",native,choices) {
@@ -150,15 +155,14 @@ internal fun WordBuilderForm(vm:LexiconViewModel, initial:String, ink:Color,acce
     val candidate = prefix.trim() + base.trim() + suffix.trim()
     val matches = remember(submitted,state.catalogInfo) { if (submitted.isEmpty()) emptyList() else vm.translationEntries(submitted) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.rootHerbarium)
-        Text("THE ROOTS OF WORDS",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp)
-        ChildParagraph("Join a prefix, a base and a suffix, then compare the resulting spelling with recorded dictionary entries. Spelling alone does not establish grammatical validity or historical origin.",ink)
+        Text("Try a spelling", color = ink, fontFamily = DisplayFontFamily, fontSize = 24.sp)
+        ChildParagraph("Edit the base or add an ending, then check the spelling against your offline dictionary.",ink)
         OutlinedTextField(prefix,{ prefix = it.take(40); submitted = "" },label = { Text("Prefix") },singleLine = true,modifier = Modifier.fillMaxWidth())
         OutlinedTextField(base,{ base = it.take(80); submitted = "" },label = { Text("Base word") },singleLine = true,modifier = Modifier.fillMaxWidth())
         OutlinedTextField(suffix,{ suffix = it.take(40); submitted = "" },label = { Text("Suffix") },singleLine = true,modifier = Modifier.fillMaxWidth())
         Text(candidate.ifBlank { "Your spelling" },color = ink,fontFamily = DisplayFontFamily,fontSize = 28.sp)
         Button(enabled = base.isNotBlank(),onClick = { submitted = candidate }) { Text("Check spelling in dictionary") }
-        TextButton(onClick = { prefix = ""; suffix = ""; base = initial; submitted = "" }) { Text("Restore starting word") }
+        if (prefix.isNotEmpty() || suffix.isNotEmpty() || base != initial || submitted.isNotEmpty()) TextButton(onClick = { prefix = ""; suffix = ""; base = initial; submitted = "" }) { Text("Restore starting word") }
         if (submitted.isNotEmpty() && matches.isEmpty()) ChildParagraph("No matching offline entry. This is not proof that the spelling is invalid.",ink)
         matches.take(20).forEach { entry ->
             Text(entry.word + " · " + entry.language,color = ink,fontFamily = DisplayFontFamily,fontSize = 20.sp)
@@ -307,7 +311,6 @@ internal fun RecallLeaf(vm:LexiconViewModel,entry:WordEntry,ink:Color,accent:Col
     fun normalized(value:String) = java.text.Normalizer.normalize(value.trim(),java.text.Normalizer.Form.NFC)
     Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(12.dp)).border(1.dp,rule,RoundedCornerShape(12.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.memoryLeaf)
         Text("A LEAF FOR REMEMBRANCE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         if (practiceWords.isNotEmpty()) {
             listOf("Meaning","Spelling","Recognition").forEach { option ->
@@ -414,7 +417,6 @@ internal fun ReviewStudyList(vm:LexiconViewModel,listId:String,ids:List<String>,
         queue = ArrayList(next); return true
     }
     Column(Modifier.padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.hourglass)
         Text("THE QUIET REVIEW DESK",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         if (state.catalogLoading && queue.isEmpty()) ChildParagraph("Checking dictionary resources…",ink)
         if (!started) {
@@ -496,7 +498,6 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (mode) {
             1 -> {
-                TranslationWorkshopArtwork(TranslationMotif.seasonsCalendar)
                 Text("A PACE OF YOUR OWN",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                 Text("A little learning, often",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
                 ChildParagraph("Choose a gentle daily target. This also sets the maximum number of leaves offered in a new review session.",ink)
@@ -533,7 +534,6 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
                 val attempts = records.sumOf { it.attempts.toLong() }
                 val recalled = records.sumOf { it.recalled.toLong() }
                 val due = words.count { journal.due(it.id) && it.definitions.isNotEmpty() }
-                TranslationWorkshopArtwork(TranslationMotif.gardenGrowth)
                 Text("THE GARDEN OF REMEMBRANCE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                 Text("What has taken root",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
                 ChildParagraph(records.size.toString() + " distinct words reviewed · " + due + " due or not yet reviewed",ink)
@@ -581,7 +581,6 @@ internal fun LearningTools(vm: LexiconViewModel, mode: Int, ink: Color,accent:Co
                     val date = java.util.Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR,offset) }
                     weekdays[date.get(Calendar.DAY_OF_WEEK)-1] in days
                 }
-                TranslationWorkshopArtwork(TranslationMotif.seasonsCalendar)
                 Text("A PAGE FOR EVERY SEASON",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                 Text("Your next quiet hour",color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
                 ChildParagraph("Study language: " + (languages.firstOrNull { it.code == preferred }?.name ?: "All languages"),ink)
@@ -744,6 +743,7 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
     var query by rememberSaveable(page.key) { mutableStateOf("") }
     var sort by rememberSaveable { mutableStateOf("Alphabetical") }
     var section by rememberSaveable { mutableStateOf("Words") }
+    var showContents by rememberSaveable(page.key) { mutableStateOf(false) }
     var status by rememberSaveable { mutableStateOf("") }
     var deleting by remember { mutableStateOf(false) }
     val languages = remember(state.catalogInfo) {
@@ -761,7 +761,11 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
         StudioLanguagePicker(label,value,values.map { StudioLanguage(it,it) },"",ink,accent,change)
     }
     @Composable fun volume(item:PersonalShelf) {
-        val spine = when(item.cover) { "Leather" -> Color(0xFF8C634C); "Midnight" -> Color(0xFF334A5E); else -> Color(0xFF657D5A) }
+        val spine = if (state.isDark) when (item.cover) {
+            "Leather" -> DarkRule
+            "Midnight" -> DarkSelected
+            else -> DarkAccent
+        } else when(item.cover) { "Leather" -> Color(0xFF8C634C); "Midnight" -> Color(0xFF334A5E); else -> Color(0xFF657D5A) }
         Row(Modifier.fillMaxWidth().background(card,RoundedCornerShape(10.dp)).border(1.dp,rule,RoundedCornerShape(10.dp)).padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(9.dp,72.dp).background(spine,RoundedCornerShape(3.dp)))
@@ -782,7 +786,6 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
                     "note" -> state.notes.firstOrNull { it.id == page.key }?.title
                     else -> null
                 }
-                TranslationWorkshopArtwork(TranslationMotif.sealedVolume)
                 if (label == null) ChildParagraph("This item is no longer available.",ink)
                 else {
                     Text("A PLACE FOR YOUR DISCOVERY",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
@@ -815,7 +818,6 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
                 }
             }
             1 -> {
-                TranslationWorkshopArtwork(TranslationMotif.bookshelf)
                 Text("THE PERSONAL BOOKCASE",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                 ChildParagraph("Keep the words, expressions and thoughts that you wish to return to.",ink)
                 Button(enabled = shelves.size < 100,onClick = { vm.openChild(ChildPage(ChildKind.COLLECTION,index = 2)) },modifier = Modifier.fillMaxWidth()) { Text("Create & Edit Collection") }
@@ -829,50 +831,57 @@ internal fun PersonalCollections(vm:LexiconViewModel,page:ChildPage,ink:Color,ac
                 }
             }
             2 -> if (page.key.isNotBlank() && shelf == null) ChildParagraph("This volume no longer exists.",ink) else {
-                TranslationWorkshopArtwork(TranslationMotif.sealedVolume)
-                Text("BINDING A PERSONAL VOLUME",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
                 OutlinedTextField(title,{ title = it.take(100) },label = { Text("Name") },modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(description,{ description = it.take(500) },label = { Text("Description") },modifier = Modifier.fillMaxWidth(),maxLines = 5)
                 picker("Category",category,listOf("Personal","Literature","Study","Travel","Writing")) { category = it }
                 StudioLanguagePicker("Language",label(language),languages,"Any language",ink,accent) { language = it }
                 picker("Binding colour",cover,listOf("Sage","Leather","Midnight")) { cover = it }
-                volume(PersonalShelf("",title.ifBlank { "Untitled volume" },description,chosen,phrases,notes,category,language,cover))
-                ChildParagraph("Visibility: private on this device. Sharing exports a copy only.",ink)
-                picker("Contents",section,listOf("Words","Phrases","Notes")) { section = it; query = "" }
-                OutlinedTextField(query,{ query = it.take(160) },label = { Text("Find an item") },modifier = Modifier.fillMaxWidth())
-                when(section) {
-                    "Words" -> (state.savedWordIds+state.favoriteWordIds+chosen).distinct().forEach { id ->
-                        val word = vm.resolveWord(id)
-                        if (matches(word?.word ?: id,word?.language.orEmpty())) TextButton(onClick = { chosen = selected(chosen,id) }) {
-                            Text((if (id in chosen) "✓ " else "+ ")+(word?.word ?: "Unavailable entry: "+id)+(word?.let { " · "+it.language } ?: ""))
-                        }
+                Button(enabled = title.isNotBlank() && (shelf != null || shelves.size < 100),onClick = {
+                    val updated = PersonalShelf(shelf?.id ?: java.util.UUID.randomUUID().toString(),title.trim(),description.trim(),chosen,phrases,notes,category,language,cover)
+                    val next = if (shelf == null) shelves+updated else shelves.map { if (it.id == updated.id) updated else it }
+                    if (persist(next)) {
+                        vm.navigateBack()
+                        if (shelf == null) vm.openChild(ChildPage(ChildKind.COLLECTION, updated.id, 3))
                     }
-                    "Phrases" -> {
-                        LexiconData.idiomsAndPhrases.filter { matches(it.phrase,it.meaning) }.forEach { item ->
-                            TextButton(onClick = { phrases = selected(phrases,item.id) }) { Text((if (item.id in phrases) "✓ " else "+ ")+item.phrase) }
-                        }
-                        phrases.filter { id -> LexiconData.idiomsAndPhrases.none { it.id == id } }.forEach { id ->
-                            if (matches(id,"Unavailable phrase")) TextButton(onClick = { phrases = selected(phrases,id) }) {
-                                Text("Remove unavailable phrase · " + id.takeLast(12))
+                },modifier = Modifier.fillMaxWidth()) { Text("Save collection") }
+                PreferenceRow(state, Icons.Outlined.FolderOpen,
+                    if (showContents) "Hide contents" else "Choose collection contents",
+                    settingsCount(com.lexicon.R.plurals.library_words, chosen.size) + " · " +
+                        settingsCount(com.lexicon.R.plurals.library_notes, notes.size) +
+                        if (phrases.isEmpty()) "" else " · ${phrases.size} expressions",
+                ) { showContents = !showContents }
+                if (showContents) {
+                    picker("Contents",section,listOf("Words","Phrases","Notes")) { section = it; query = "" }
+                    OutlinedTextField(query,{ query = it.take(160) },label = { Text("Find an item") },modifier = Modifier.fillMaxWidth())
+                    when(section) {
+                        "Words" -> (state.savedWordIds+state.favoriteWordIds+chosen).distinct().forEach { id ->
+                            val word = vm.resolveWord(id)
+                            if (matches(word?.word ?: id,word?.language.orEmpty())) TextButton(onClick = { chosen = selected(chosen,id) }) {
+                                Text((if (id in chosen) "✓ " else "+ ")+(word?.word ?: "Unavailable entry: "+id)+(word?.let { " · "+it.language } ?: ""))
                             }
                         }
-                    }
-                    else -> {
-                        state.notes.filter { matches(it.title,it.body) }.forEach { item ->
-                            TextButton(onClick = { notes = selected(notes,item.id) }) { Text((if (item.id in notes) "✓ " else "+ ")+item.title) }
+                        "Phrases" -> {
+                            LexiconData.idiomsAndPhrases.filter { matches(it.phrase,it.meaning) }.forEach { item ->
+                                TextButton(onClick = { phrases = selected(phrases,item.id) }) { Text((if (item.id in phrases) "✓ " else "+ ")+item.phrase) }
+                            }
+                            phrases.filter { id -> LexiconData.idiomsAndPhrases.none { it.id == id } }.forEach { id ->
+                                if (matches(id,"Unavailable phrase")) TextButton(onClick = { phrases = selected(phrases,id) }) {
+                                    Text("Remove unavailable phrase · " + id.takeLast(12))
+                                }
+                            }
                         }
-                        notes.filter { id -> state.notes.none { it.id == id } }.forEach { id ->
-                            if (matches(id,"Unavailable note")) TextButton(onClick = { notes = selected(notes,id) }) {
-                                Text("Remove unavailable note · " + id.takeLast(12))
+                        else -> {
+                            state.notes.filter { matches(it.title,it.body) }.forEach { item ->
+                                TextButton(onClick = { notes = selected(notes,item.id) }) { Text((if (item.id in notes) "✓ " else "+ ")+item.title) }
+                            }
+                            notes.filter { id -> state.notes.none { it.id == id } }.forEach { id ->
+                                if (matches(id,"Unavailable note")) TextButton(onClick = { notes = selected(notes,id) }) {
+                                    Text("Remove unavailable note · " + id.takeLast(12))
+                                }
                             }
                         }
                     }
                 }
-                Button(enabled = title.isNotBlank() && (shelf != null || shelves.size < 100),onClick = {
-                    val updated = PersonalShelf(shelf?.id ?: java.util.UUID.randomUUID().toString(),title.trim(),description.trim(),chosen,phrases,notes,category,language,cover)
-                    val next = if (shelf == null) shelves+updated else shelves.map { if (it.id == updated.id) updated else it }
-                    if (persist(next)) { if (shelf != null) vm.navigateBack() else vm.openChild(ChildPage(ChildKind.COLLECTION,updated.id,3)) }
-                },modifier = Modifier.fillMaxWidth()) { Text("Save collection") }
             }
             3,5 -> if (shelf == null) ChildParagraph("This collection is unavailable.",ink) else {
                 volume(shelf)
@@ -944,9 +953,21 @@ internal fun ActivityHistoryForm(vm:LexiconViewModel,ink:Color,accent:Color,card
     var period by rememberSaveable { mutableStateOf("Any date") }
     var pair by rememberSaveable { mutableStateOf("All pairs") }
     var pending by remember { mutableStateOf<Pair<String,String>?>(null) }
-    val history = remember(revision) { readTranslationHistory(translations).sortedByDescending { it.date } }
-    val drafts = remember(revision) { WritingDeskStore(context).load() }
-    val books = remember(revision) { (reading.getStringSet("books",emptySet()).orEmpty()+classics.map{it.id}).filter { reading.getLong(it+":opened",0) > 0 }.sortedByDescending { reading.getLong(it+":opened",0) } }
+    val page = Folio(vm, state, 0.5.dp, PageArt.History)
+    val privacy = remember(context, state.activityEnabled, state.privateFocus, revision) {
+        com.lexicon.data.ActivityPrivacy(context)
+    }
+    val history = remember(privacy) {
+        readTranslationHistory(translations).filter { privacy.visible(it.date) }.sortedByDescending { it.date }
+    }
+    val drafts = remember(privacy) { WritingDeskStore(context).load().filter { privacy.visible(it.updated) } }
+    val books = remember(privacy) {
+        (reading.getStringSet("books", emptySet()).orEmpty() + classics.map { it.id })
+            .filter { id -> reading.getLong("$id:opened", 0).let { it > 0 && privacy.visible(it) } }
+            .sortedByDescending { reading.getLong("$it:opened", 0) }
+    }
+    fun bookTitle(id: String) = classics.find { it.id == id }?.title
+        ?: reading.getString("$id:title", "Untitled volume").orEmpty()
     val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT)
     fun matches(vararg values:String) = values.any { it.contains(query.trim(),true) }
     fun within(date:Long):Boolean {
@@ -958,20 +979,34 @@ internal fun ActivityHistoryForm(vm:LexiconViewModel,ink:Color,accent:Color,card
         return date >= start && date <= System.currentTimeMillis()
     }
     @Composable fun leaf(title:String,detail:String,open:(()->Unit)?,forget:(()->Unit)? = null) {
-        Column(Modifier.fillMaxWidth().background(card,RoundedCornerShape(10.dp)).border(1.dp,rule,RoundedCornerShape(10.dp)).padding(12.dp),verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(title,color = ink,fontFamily = DisplayFontFamily,fontSize = 21.sp)
-            ChildParagraph(detail,ink)
-            if (open != null) TextButton(onClick = open) { Text("Return to record") }
-            if (forget != null) TextButton(onClick = forget) { Text("Forget activity") }
+        page.Rule()
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp, lineHeight = 29.sp)
+            SettingsBody(detail, ink)
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val actions: @Composable () -> Unit = {
+                    if (open != null) TextButton(onClick = open) { Text("Open record") }
+                    if (forget != null) TextButton(onClick = forget) { Text("Forget activity") }
+                }
+                if (maxWidth.value < 270 * androidx.compose.ui.platform.LocalDensity.current.fontScale)
+                    Column { actions() }
+                else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { actions() }
+            }
         }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.archive)
-        Text("THE JOURNAL OF DISCOVERIES",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
-        ChildParagraph("Return to words, correspondence, reading places and manuscripts kept on this device. This is an index of existing records, not a record of every action.",ink)
-        StudioLanguagePicker("Activity",section,listOf("Searches","Viewed words","Translations","Reading","Writing","Notes").map { StudioLanguage(it,it) },"",ink,accent) { section = it; query = ""; period = "Any date"; pair = "All pairs" }
-        OutlinedTextField(query,{ query = it.take(160) },label = { Text("Find in this journal") },modifier = Modifier.fillMaxWidth(),singleLine = true)
-        if (section != "Notes") StudioLanguagePicker("Date",period,listOf("Any date","Today","Last 7 days").map { StudioLanguage(it,it) },"",ink,accent) { period = it }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!state.activityEnabled || state.privateFocus) {
+            SettingsBody("Recording is paused. You can still manage earlier activity.", ink)
+        }
+        WorkTabs(listOf("Searches", "Viewed words", "Translations", "Reading", "Writing", "Notes"),
+            section, ink, accent, "More activity types") {
+            section = it
+            query = ""
+            period = "Any date"
+            pair = "All pairs"
+        }
+        page.PreferenceSearch("Find in history", query) { query = it.take(160) }
+        WorkTabs(listOf("Any date", "Today", "Last 7 days"), period, ink, accent, "More date ranges") { period = it }
         when(section) {
             "Searches" -> {
                 ChildParagraph("The last eight distinct searches. Older records without dates appear only under Any date.",ink)
@@ -995,18 +1030,26 @@ internal fun ActivityHistoryForm(vm:LexiconViewModel,ink:Color,accent:Color,card
                 StudioLanguagePicker("Language pair",pair,(listOf("All pairs")+history.map { it.pair }.distinct().sorted()).map { StudioLanguage(it,it) },"",ink,accent) { pair = it }
                 val rows = history.filter { within(it.date) && (pair == "All pairs" || pair == it.pair) && matches(it.original,it.translated,it.pair) }
                 if (rows.isEmpty()) ChildParagraph("No matching translation records.",ink)
-                rows.forEach { row ->
+                var count by rememberSaveable(query, pair, period) { mutableStateOf(12) }
+                rows.take(count).forEach { row ->
                     val word = if (row.kind == "Word") vm.resolveWord(row.wordId) else null
+                    val open: (() -> Unit)? = when {
+                        word != null -> ({ vm.openChild(ChildPage(ChildKind.TRANSLATION, row.translationId), word) })
+                        row.kind != "Word" && state.notes.any { it.id == row.wordId } ->
+                            ({ vm.openChild(ChildPage(ChildKind.NOTE, row.wordId)) })
+                        else -> null
+                    }
                     leaf(row.original+" → "+row.translated,row.pair+" · "+row.kind+" · "+format.format(java.util.Date(row.date))+(if (row.saved) " · Saved" else ""),
-                        word?.let { { vm.openChild(ChildPage(ChildKind.TRANSLATION,row.translationId),it) } },{ pending = "Translations" to row.identity })
+                        open, { pending = "Translations" to row.identity })
                 }
+                if (rows.size > count) WorkLink("Show next ${minOf(12, rows.size - count)}", ink, accent) { count += 12 }
                 TextButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,index = 4)) }) { Text("Open Translation History") }
             }
             "Reading" -> {
-                val rows = books.filter { id -> within(reading.getLong(id+":opened",0)) && matches(reading.getString(id+":title","").orEmpty(),reading.getString(id+":language","").orEmpty()) }
+                val rows = books.filter { id -> within(reading.getLong(id+":opened",0)) && matches(bookTitle(id),reading.getString(id+":language","").orEmpty()) }
                 if (rows.isEmpty()) ChildParagraph("No matching recently opened books.",ink)
                 rows.forEach { id ->
-                    leaf(classics.find { it.id==id }?.title ?: reading.getString(id+":title","Untitled volume").orEmpty(),"Last opened "+format.format(java.util.Date(reading.getLong(id+":opened",0)))+" · Section "+(reading.getInt(id+":page",0)+1),
+                    leaf(bookTitle(id),"Last opened "+format.format(java.util.Date(reading.getLong(id+":opened",0)))+" · Section "+(reading.getInt(id+":historyPage", reading.getInt(id+":page",0))+1),
                         { vm.openChild(ChildPage(ChildKind.READING_LIBRARY,id,3)) },{ pending = "Reading" to id })
                 }
             }
@@ -1018,7 +1061,9 @@ internal fun ActivityHistoryForm(vm:LexiconViewModel,ink:Color,accent:Color,card
                 TextButton(onClick = { vm.openChild(ChildPage(ChildKind.WRITING_STUDIO)) }) { Text("Writing Studio") }
             }
             else -> {
-                val rows = state.notes.filter { matches(it.title,it.body) }
+                val rows = state.notes.filter { note ->
+                    note.updatedAt?.let { privacy.visible(it) && within(it) } == true && matches(note.title, note.body)
+                }
                 if (rows.isEmpty()) ChildParagraph("No matching notes.",ink)
                 rows.forEach { note -> leaf(note.title,note.updatedAt?.let { "Last edited "+format.format(java.util.Date(it)) } ?: "First kept "+note.dateLabel,{ vm.openChild(ChildPage(ChildKind.NOTE,note.id)) }) }
                 ChildParagraph("Notes are personal records, not disposable history. Remove them only from the note itself.",ink)
@@ -1033,7 +1078,7 @@ internal fun ActivityHistoryForm(vm:LexiconViewModel,ink:Color,accent:Color,card
                     "Searches" -> vm.forgetSearch(id)
                     "Viewed words" -> vm.forgetViewedWord(id)
                     "Translations" -> writeTranslationHistory(translations,readTranslationHistory(translations).filterNot { it.identity == id })
-                    "Reading" -> reading.edit().remove(id+":opened").apply()
+                    "Reading" -> reading.edit().remove(id+":opened").remove(id+":historyPage").apply()
                 }
                 revision++; pending = null
             }) { Text("Forget") } },dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } })
@@ -1195,7 +1240,7 @@ internal fun WelcomeForm(vm:LexiconViewModel,mode:Int,ink:Color,accent:Color,car
 internal val settingsPageNames = listOf(
     "Settings", "Appearance & Themes", "Language & Input", "Offline Storage",
     "Privacy & Data Control", "Backup & Restore", "Notifications & Reminders",
-    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup", "Collection Backup", "Writing Backup", "Reading Volume Backup", "Help Article", "Complete Library Directory", "Choose a Source Word", "Temporary Files", "Open-source Libraries",
+    "Accessibility & Reading Controls", "Help & About", "Notebook Backup", "Vocabulary Backup", "Manuscript Storage", "Learning Journal Backup", "Collection Backup", "Writing Backup", "Reading Volume Backup", "Help Article", "Complete Library Directory", "Choose a Source Word", "Temporary Files", "Libraries & credits",
 )
 
 @Composable
@@ -1206,7 +1251,10 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
     var message by remember { mutableStateOf("") }
     var reminders by remember { mutableStateOf(DailyWordReminder.enabled(context)) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { approved ->
-        if (approved) reminders = DailyWordReminder.enable(context)
+        if (approved) {
+            reminders = DailyWordReminder.enable(context)
+            if (!reminders) message = "The daily word reminder could not be scheduled."
+        }
         else message = "Notifications are disabled in system settings."
     }
     var studyReminder by remember { mutableStateOf(StudyReminder.enabled(context)) }
@@ -1219,29 +1267,8 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
         } else message = "Notifications are disabled in system settings."
     }
     fun navigate(kind: ChildKind, index: Int) { vm.openChild(ChildPage(kind, index = index)) }
-    val colors = androidx.compose.material3.MaterialTheme.colorScheme
-    val motif = when (mode) {
-        1 -> TranslationMotif.readingWindow
-        2 -> TranslationMotif.pairedLetters
-        3 -> TranslationMotif.catalogueCabinet
-        4 -> TranslationMotif.brassKey
-        5 -> TranslationMotif.waxSeal
-        6 -> TranslationMotif.bellFlower
-        7 -> TranslationMotif.readingSpectacles
-        8 -> TranslationMotif.openGuide
-        9 -> TranslationMotif.quillInk
-        10 -> TranslationMotif.rootHerbarium
-        11 -> TranslationMotif.sealedVolume
-        12 -> TranslationMotif.memoryLeaf
-        13 -> TranslationMotif.bookshelf
-        14 -> TranslationMotif.writingDesk
-        15 -> TranslationMotif.readingWindow
-        16 -> TranslationMotif.openGuide
-        17,18 -> TranslationMotif.openGuide
-        else -> TranslationMotif.quillInk
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if(mode<17) TranslationWorkshopArtwork(motif)
+    val inset = if (mode in 9..20) 18.dp else 0.dp
+    Column(Modifier.fillMaxWidth().padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (mode) {
             0 -> listOf("Reading and language" to listOf(1, 2, 7),
                 "On this device" to listOf(3, 4, 5), "Support" to listOf(6, 8)).forEach { (group, pages) ->
@@ -1268,11 +1295,20 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
                 TextButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) } }) { Text("Manage system keyboards") }
             }
             3 -> {
-                PackManager(ink, colors.primary)
-                ChildParagraph(state.catalogInfo?.let { "${it.wordCount} installed dictionary entries" } ?: "Using the bundled starter dictionary.", ink)
-                state.catalogInfo?.let { ChildParagraph("${it.languages.size} languages · ${it.translationCount} translations", ink) }
-                Button(onClick = { navigate(ChildKind.LANGUAGES, 2) }) { Text("Offline Library & Downloads") }
-                TextButton(onClick={navigate(ChildKind.SETTINGS,19)}){Text("Temporary Files")}
+                PreferencePanel(state, "Dictionary") {
+                    val catalog = state.catalogInfo
+                    val summary = if (catalog == null) "Bundled starter dictionary"
+                        else "${catalog.wordCount} entries · ${catalog.languages.size} languages · ${catalog.translationCount} translations"
+                    PreferenceRow(state, Icons.Outlined.FileDownload, "Offline library", summary) {
+                        navigate(ChildKind.LANGUAGES, 2)
+                    }
+                    PreferenceRow(state, Icons.Outlined.Storage, "Temporary files", "Review files before clearing") {
+                        navigate(ChildKind.SETTINGS, 19)
+                    }
+                }
+                PreferencePanel(state, "Offline translation") {
+                    PackManager(ink, if (state.isDark) com.lexicon.ui.theme.DarkHighlight else com.lexicon.ui.theme.BrandGreen)
+                }
             }
             4 -> {
                 ChildParagraph("Search history, translation history, notes, and imported books are stored on this device.", ink)
@@ -1301,27 +1337,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
                 TextButton(enabled = state.recentlyViewedIds.isNotEmpty(),onClick = { confirm = "viewed words" }) { Text("Clear recently viewed words") }
                 TextButton(enabled = state.recentSearches.isNotEmpty() || state.recentlyViewedIds.isNotEmpty(),onClick = { confirm = "dictionary activity" }) { Text("Clear both discovery histories") }
             }
-            5 -> {
-                ChildParagraph("Keep a private copy of your work outside this device. Backups are local files you choose to create; no account or cloud service is connected.", ink)
-                Text("Your notebook", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
-                ChildParagraph("Export or restore notes, their bookmarks and linked dictionary entries.", ink)
-                Button(onClick = { navigate(ChildKind.SETTINGS, 9) }, modifier = Modifier.fillMaxWidth()) { Text("Notebook Backup") }
-                Text("Your vocabulary", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
-                ChildParagraph("Keep saved words, favourites, custom study lists and templates in a separate portable record.", ink)
-                Button(onClick = { navigate(ChildKind.SETTINGS, 10) }, modifier = Modifier.fillMaxWidth()) { Text("Vocabulary Backup") }
-                Text("Your learning journal",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
-                ChildParagraph("Transfer recorded recall ratings and the next review dates without changing existing records.",ink)
-                Button(onClick = { navigate(ChildKind.SETTINGS, 12) },modifier = Modifier.fillMaxWidth()) { Text("Learning Journal Backup") }
-                Text("Your collections",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
-                ChildParagraph("Keep collection references and their notebook links in a separate portable record.",ink)
-                Button(onClick={navigate(ChildKind.SETTINGS,13)},modifier=Modifier.fillMaxWidth()){Text("Collection Backup")}
-                Text("Your writing",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
-                ChildParagraph("Keep saved drafts and the writing-desk record in a separate portable file.",ink)
-                Button(onClick={navigate(ChildKind.SETTINGS,14)},modifier=Modifier.fillMaxWidth()){Text("Writing Backup")}
-                Text("Your reading volumes",color = ink,fontFamily = DisplayFontFamily,fontSize = 23.sp)
-                ChildParagraph("Keep imported reading volumes and their records in a separate portable file.",ink)
-                Button(onClick={navigate(ChildKind.SETTINGS,15)},modifier=Modifier.fillMaxWidth()){Text("Reading Volume Backup")}
-            }
+            5 -> BackupDirectory(vm, state, ink)
             9 -> PortableNotesBackup(vm, ink)
             10 -> VocabularyBackup(vm, ink)
             11 -> ManuscriptStorage(vm, ink)
@@ -1329,61 +1345,83 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
             13 -> CollectionBackupForm(vm,ink)
             14 -> WritingBackupForm(ink)
             15 -> ReadingBackupForm(vm,key,ink)
-            16 -> HelpArticle(vm,key,ink)
+            16 -> if (key == "questions") HelpLibrary(vm, ink) else HelpArticle(vm,key,ink)
             17 -> FamilyDirectory(vm,ink)
             18 -> FamilySourceWord(vm,key,ink)
             19 -> CacheMaintenanceForm(ink)
-            20 -> NativeLibrariesForm(ink)
+            20 -> Folio(vm, state, 1.dp, PageArt.Help).LibraryIndex()
             6 -> {
-                ChildParagraph("Word of the Day · 9:00 AM local time", ink)
-                Button(onClick = {
-                    message = ""
-                    when {
-                        reminders -> { DailyWordReminder.disable(context); reminders = false }
-                        DailyWordReminder.allowed(context) -> {
-                            reminders = DailyWordReminder.enable(context)
-                            if (!reminders) message = "The daily word reminder could not be scheduled."
-                        }
-                        Build.VERSION.SDK_INT >= 33 -> ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        else -> message = "Notifications are disabled in system settings."
+                fun localTime(hour: Int, minute: Int): String {
+                    val time = Calendar.getInstance().apply {
+                        set(Calendar.HOUR_OF_DAY, hour)
+                        set(Calendar.MINUTE, minute)
                     }
-                }) { Text(if (reminders) "Turn off daily reminder" else "Turn on daily reminder") }
-                Text("Study reminder",color = ink,fontFamily = DisplayFontFamily,fontSize = 22.sp)
-                val time = remember(studyHour,studyMinute) {
-                    java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(Calendar.getInstance().apply {
-                        set(Calendar.HOUR_OF_DAY,studyHour); set(Calendar.MINUTE,studyMinute)
-                    }.time)
+                    return android.text.format.DateFormat.getTimeFormat(context).format(time.time)
                 }
-                val chosen = listOf("Mon","Tue","Wed","Thu","Fri","Sat","Sun").filter { it in StudyReminder.practiceDays(context) }
-                ChildParagraph(if (chosen.isEmpty()) "Paused until at least one practice day is chosen." else "Around " + time + " local time · " + chosen.joinToString(", "),ink)
-                OutlinedButton(onClick = {
-                    android.app.TimePickerDialog(context,{ _,hour,minute ->
-                        if (StudyReminder.setTime(context,hour,minute)) {
-                            studyHour = hour; studyMinute = minute; message = "Study reminder time saved."
-                        } else message = "Unable to reschedule the reminder. The previous time remains selected."
-                    },studyHour,studyMinute,android.text.format.DateFormat.is24HourFormat(context)).show()
-                },modifier = Modifier.fillMaxWidth()) { Text("Choose reminder time") }
-                TextButton(onClick = { navigate(ChildKind.STUDY_LIST, 1) }) { Text("Learning Goals") }
-                Button(onClick = {
-                    message = ""
-                    when {
-                        studyReminder -> { StudyReminder.disable(context); studyReminder = false }
-                        StudyReminder.allowed(context) -> {
-                            studyReminder = StudyReminder.enable(context)
-                            if (!studyReminder) message = "The study reminder could not be scheduled."
+                val days = StudyReminder.practiceDays(context)
+                val schedule = when (days.size) {
+                    0 -> "Paused until you select practice days"
+                    7 -> "Every day"
+                    else -> listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                        .filter { it in days }.joinToString(", ")
+                }
+                PreferencePanel(state, "Daily word") {
+                    PreferenceRow(state, Icons.Outlined.NotificationsNone, "Word of the Day",
+                        "Around " + localTime(9, 0), checked = reminders) {
+                        message = ""
+                        when {
+                            reminders -> { DailyWordReminder.disable(context); reminders = false }
+                            DailyWordReminder.allowed(context) -> {
+                                reminders = DailyWordReminder.enable(context)
+                                if (!reminders) message = "The daily word reminder could not be scheduled."
+                            }
+                            Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
+                                context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED ->
+                                ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            else -> message = "Allow notifications in Android settings to receive the daily word."
                         }
-                        Build.VERSION.SDK_INT >= 33 && !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled() -> askStudy.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        else -> message = "Enable study notifications in system settings."
                     }
-                }) { Text(if (studyReminder) "Turn off study reminder" else "Turn on study reminder") }
-                if (studyReminder) TextButton(onClick = { message = if (StudyReminder.reschedule(context)) "Study reminder schedule refreshed." else "Unable to refresh the reminder." }) { Text("Refresh study reminder schedule") }
-                TextButton(onClick = { navigate(ChildKind.STUDY_LIST, 3) }) { Text("Personal Study Plan") }
-                TextButton(onClick = {
-                    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                    runCatching { context.startActivity(intent) }
-                }) { Text("Open system notification settings") }
+                }
+                PreferencePanel(state, "Study schedule") {
+                    PreferenceRow(state, Icons.Outlined.Alarm, "Study reminder", schedule, checked = studyReminder) {
+                        message = ""
+                        when {
+                            studyReminder -> { StudyReminder.disable(context); studyReminder = false }
+                            StudyReminder.allowed(context) -> {
+                                studyReminder = StudyReminder.enable(context)
+                                if (!studyReminder) message = "The study reminder could not be scheduled."
+                            }
+                            Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
+                                context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED ->
+                                askStudy.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            else -> message = "Allow study reminders in Android settings."
+                        }
+                    }
+                    PreferenceRow(state, Icons.Outlined.Schedule, "Reminder time", localTime(studyHour, studyMinute)) {
+                        android.app.TimePickerDialog(context, { _, hour, minute ->
+                            if (StudyReminder.setTime(context, hour, minute)) {
+                                studyHour = hour
+                                studyMinute = minute
+                                message = "Study reminder time saved."
+                            } else message = "Could not change the reminder. The previous time is still selected."
+                        }, studyHour, studyMinute, android.text.format.DateFormat.is24HourFormat(context)).show()
+                    }
+                    PreferenceRow(state, Icons.Outlined.DateRange, "Practice days", "Edit your personal study plan") {
+                        navigate(ChildKind.STUDY_LIST, 3)
+                    }
+                    PreferenceRow(state, Icons.Outlined.School, "Learning goals") { navigate(ChildKind.STUDY_LIST, 1) }
+                    if (studyReminder) PreferenceRow(state, Icons.Outlined.Refresh, "Refresh schedule") {
+                        message = if (StudyReminder.reschedule(context)) "Schedule refreshed." else "Could not refresh the schedule."
+                    }
+                }
                 if (message.isNotEmpty()) ChildParagraph(message, ink)
+                PreferencePanel(state, "On this device") {
+                    PreferenceRow(state, Icons.Outlined.Settings, "Android notifications", "Manage permissions and sounds") {
+                        if (Build.VERSION.SDK_INT >= 26) context.launchPreference(
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                        else context.openAppPermissions()
+                    }
+                }
             }
             7 -> {
                 QuietArtworkControl(vm,state.quietArtwork,ink)
@@ -1400,7 +1438,7 @@ internal fun SettingsTools(vm: LexiconViewModel, mode: Int, ink: Color, key:Stri
                 TextButton(onClick = { navigate(ChildKind.ONBOARDING, 4) }) { Text("Text Selection") }
                 TextButton(onClick = { navigate(ChildKind.SETTINGS, 4) }) { Text("Privacy & Data Control") }
                 TextButton(onClick = { navigate(ChildKind.LANGUAGES, 2) }) { Text("Offline Library & Downloads") }
-                TextButton(onClick={navigate(ChildKind.SETTINGS,20)}){Text("Open-source Libraries")}
+                TextButton(onClick={navigate(ChildKind.SETTINGS,20)}){Text("Libraries & credits")}
                 HelpLibrary(vm,ink)
             }
         }
@@ -1485,7 +1523,6 @@ internal fun NotebookEditor(vm:LexiconViewModel,note:com.lexicon.data.NoteItem,i
         edit(androidx.compose.ui.text.input.TextFieldValue(next,androidx.compose.ui.text.TextRange(start+value.length)))
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.quillInk)
         Text("THE PRIVATE NOTEBOOK",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         ChildParagraph("First kept: "+note.dateLabel,ink)
         note.updatedAt?.let { ChildParagraph("Last edited: "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)),ink) }
@@ -1542,7 +1579,6 @@ internal fun StudyVolumeDetails(vm:LexiconViewModel,list:com.lexicon.data.StudyL
     val learned = list.completedWords.coerceIn(0,total)
     val formatter = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT)
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TranslationWorkshopArtwork(TranslationMotif.reader)
         Text("THE STUDY VOLUME",color = accent,fontFamily = DisplayFontFamily,fontSize = 12.sp,letterSpacing = 1.3.sp)
         Text(list.title,color = ink,fontFamily = DisplayFontFamily,fontSize = 26.sp)
         if (total > 0) androidx.compose.material3.LinearProgressIndicator(progress = learned.toFloat()/total,modifier = Modifier.fillMaxWidth(),color = accent)
@@ -1704,39 +1740,43 @@ private fun PortableNotesBackup(vm: LexiconViewModel, ink: Color) {
             if (raw == null) status = "The file could not be read as a supported UTF-8 backup." else review(raw)
         }
     }
-    ChildParagraph("Keep a private copy of your note text, categories, bookmarks, linked dictionary entries and extracted text attachments. The file is unencrypted; keep it somewhere private. Original note identifiers and dates are not transferred.", ink)
-    ChildParagraph("${state.notes.size} notes on this device", ink)
-    Button(enabled = !busy && state.notes.isNotEmpty(), onClick = {
+    SettingsBody("Keep a private copy of your note text, categories, bookmarks, linked dictionary entries and extracted text attachments. The file is unencrypted; keep it somewhere private. Original note identifiers and dates are not transferred.", ink)
+    SettingsBody(when (state.notes.size) {
+        0 -> "Create a note to enable export, or restore an existing backup below."
+        1 -> "1 note on this device"
+        else -> "${state.notes.size} notes on this device"
+    }, ink)
+    Button(modifier = Modifier.fillMaxWidth(), enabled = !busy && state.notes.isNotEmpty(), onClick = {
         encode()?.let { payload ->
             exportText = payload
             runCatching { export.launch("lexora-notebook.json") }.onFailure { exportText = null; status = "No document picker is available." }
         }
     }) { Text("Save notebook backup file") }
-    OutlinedButton(enabled = !busy && state.notes.isNotEmpty(), onClick = {
+    OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy && state.notes.isNotEmpty(), onClick = {
         encode()?.let { payload -> clipboard.setText(AnnotatedString(payload)); status = "Backup copied. Store it somewhere private." }
     }) { Text("Copy notes backup") }
-    Text("Restore a notebook", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
-    Button(enabled = !busy, onClick = {
+    SettingsSection("Restore a notebook", ink, Modifier.fillMaxWidth().padding(top = 10.dp))
+    Button(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
         runCatching { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
             .onFailure { status = "No document picker is available." }
     }) { Text("Open backup file") }
-    OutlinedButton(enabled = !busy, onClick = { review(clipboard.getText()?.text.orEmpty()) }) { Text("Review backup from clipboard") }
+    OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = { review(clipboard.getText()?.text.orEmpty()) }) { Text("Review backup from clipboard") }
     if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
     pending?.let { entries ->
         Text("Review your incoming notebook", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
-        ChildParagraph("${entries.size} distinct notes · ${entries.sumOf { it.linkedWordIds.size }} vocabulary links", ink)
-        if (legacy) ChildParagraph("This older backup contains note text only. Existing matching notes will be kept.", ink)
-        else ChildParagraph("Exact matching notes will be skipped. Different copies are added without overwriting local notes. Restored notes receive new local identifiers and today's date.", ink)
-        entries.take(5).forEach { ChildParagraph(it.title, ink) }
-        if (entries.size > 5) ChildParagraph("And ${entries.size - 5} more notes.", ink)
-        Button(enabled = !busy, onClick = {
+        SettingsBody("${entries.size} distinct notes · ${entries.sumOf { it.linkedWordIds.size }} vocabulary links", ink)
+        if (legacy) SettingsBody("This older backup contains note text only. Existing matching notes will be kept.", ink)
+        else SettingsBody("Exact matching notes will be skipped. Different copies are added without overwriting local notes. Restored notes receive new local identifiers and today's date.", ink)
+        entries.take(5).forEach { SettingsBody(it.title, ink) }
+        if (entries.size > 5) SettingsBody("And ${entries.size - 5} more notes.", ink)
+        Button(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
             val count = vm.restorePortableNotes(entries, legacy)
             status = "Added $count notes."
             pending = null
         }) { Text("Restore missing notes") }
         TextButton(onClick = { pending = null }) { Text("Cancel restore") }
     }
-    if (status.isNotEmpty()) ChildParagraph(status, ink)
+    if (status.isNotEmpty()) SettingsBody(status, ink)
 }
 
 private fun validPortableWordId(id: String): Boolean =
@@ -1857,39 +1897,40 @@ private fun VocabularyBackup(vm: LexiconViewModel, ink: Color) {
             busy = false; review(raw)
         }
     }
-    ChildParagraph("Transfer saved words, favourites, custom lists and templates between installations. This unencrypted file does not include notes, built-in list changes, recall history, completion counters or imported books.", ink)
+    SettingsBody("Transfer saved words, favourites, custom lists and templates between installations. This unencrypted file does not include notes, built-in list changes, recall history, completion counters or imported books.", ink)
     val hasContent = state.savedWordIds.isNotEmpty() || state.favoriteWordIds.isNotEmpty() ||
         state.studyLists.any { it.id.startsWith("sl_custom_") } || state.templates.any { it.id.startsWith("tpl_") }
-    Button(enabled = hasContent && !busy, onClick = {
+    if (!hasContent) SettingsBody("Save a word, list or template to create your first vocabulary backup.", ink)
+    Button(modifier = Modifier.fillMaxWidth(), enabled = hasContent && !busy, onClick = {
         encode()?.let {
             payload = it
             runCatching { exporter.launch("lexora-vocabulary.json") }.onFailure { payload = null; status = "No document picker is available." }
         }
     }) { Text("Save vocabulary backup file") }
-    OutlinedButton(enabled = hasContent && !busy, onClick = {
+    OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = hasContent && !busy, onClick = {
         encode()?.let { clipboard.setText(AnnotatedString(it)); status = "Vocabulary backup copied." }
     }) { Text("Copy vocabulary backup") }
-    Text("Restore vocabulary", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
-    Button(enabled = !busy, onClick = {
+    SettingsSection("Restore vocabulary", ink, Modifier.fillMaxWidth().padding(top = 10.dp))
+    Button(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
         runCatching { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
             .onFailure { status = "No document picker is available." }
     }) { Text("Open vocabulary backup file") }
-    OutlinedButton(enabled = !busy, onClick = { review(clipboard.getText()?.text) }) { Text("Review vocabulary from clipboard") }
+    OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = { review(clipboard.getText()?.text) }) { Text("Review vocabulary from clipboard") }
     if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
     pending?.let { backup ->
         Text("Review incoming vocabulary", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
-        ChildParagraph("${backup.savedWordIds.size} saved words · ${backup.favoriteWordIds.size} favourites · ${backup.studyLists.size} study lists · ${backup.templates.size} templates", ink)
-        ChildParagraph("Exact matches are skipped. Existing records and progress are not overwritten. New lists begin at zero progress; references remain linked by dictionary ID even when their dictionary is unavailable.", ink)
-        backup.studyLists.take(5).forEach { ChildParagraph(it.title + " · " + it.wordIds.size + " words", ink) }
-        backup.templates.take(5).forEach { ChildParagraph(it.title + " · " + it.category.label, ink) }
-        Button(enabled = !busy, onClick = {
+        SettingsBody("${backup.savedWordIds.size} saved words · ${backup.favoriteWordIds.size} favourites · ${backup.studyLists.size} study lists · ${backup.templates.size} templates", ink)
+        SettingsBody("Exact matches are skipped. Existing records and progress are not overwritten. New lists begin at zero progress; references remain linked by dictionary ID even when their dictionary is unavailable.", ink)
+        backup.studyLists.take(5).forEach { SettingsBody(it.title + " · " + it.wordIds.size + " words", ink) }
+        backup.templates.take(5).forEach { SettingsBody(it.title + " · " + it.category.label, ink) }
+        Button(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
             val result = vm.restorePortableVocabulary(backup)
             pending = null
             status = "Added ${result.saved} saved words, ${result.favorites} favourites, ${result.lists} lists and ${result.templates} templates."
         }) { Text("Merge vocabulary") }
         TextButton(onClick = { pending = null }) { Text("Cancel restore") }
     }
-    if (status.isNotEmpty()) ChildParagraph(status, ink)
+    if (status.isNotEmpty()) SettingsBody(status, ink)
 }
 
 
@@ -1932,13 +1973,13 @@ private fun ManuscriptStorage(vm: LexiconViewModel, ink: Color) {
         }
     }
     Text("THE PRIVATE ARCHIVE", color = ink, fontFamily = DisplayFontFamily, fontSize = 23.sp)
-    ChildParagraph("Export a complete working manuscript, including unsaved changes, to an unencrypted file. Restoring creates a new private volume; it never replaces an existing manuscript.",ink)
+    SettingsBody("Export a complete working manuscript, including unsaved changes, to an unencrypted file. Restoring creates a new private volume; it never replaces an existing manuscript.",ink)
     OutlinedButton(enabled=!busy && incoming==null && state.manuscripts.size<8,onClick={
         runCatching{importer.launch(arrayOf("application/json","text/plain"))}.onFailure{status="Unable to open the document picker."}
     },modifier=Modifier.fillMaxWidth()){Text("Choose manuscript copy")}
     incoming?.let { document ->
         Text(document.name,color=ink,fontFamily=DisplayFontFamily,fontSize=22.sp)
-        ChildParagraph(document.sections.size.toString()+" leaves · "+document.translatedSections.size+" translations · "+document.notes.size+" annotations · "+document.bookmarks.size+" bookmarks",ink)
+        SettingsBody(document.sections.size.toString()+" leaves · "+document.translatedSections.size+" translations · "+document.notes.size+" annotations · "+document.bookmarks.size+" bookmarks",ink)
         Button(enabled=!busy && state.manuscripts.size<8,onClick={
             if(vm.restoreManuscriptCopy(document)){incoming=null;status="A new private manuscript was restored."}
             else status="Unable to restore the copy within the eight-volume storage limit."
@@ -1946,16 +1987,16 @@ private fun ManuscriptStorage(vm: LexiconViewModel, ink: Color) {
         TextButton(onClick={incoming=null}){Text("Discard import")}
     }
     if(busy)androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
-    ChildParagraph("Only manuscripts you explicitly keep are restored after restart. Their snapshots include supplied translations, notes, bookmarks and reading position. These files are excluded from Android system backup.",ink)
-    ChildParagraph("${state.keptManuscriptIds.size} saved · ${state.manuscripts.size - state.keptManuscriptIds.size} session only",ink)
-    if (state.manuscriptStorageWarning) ChildParagraph("Some saved files could not be read. They remain in private storage. Removing the entire archive also removes these unreadable files.",ink)
-    if (state.manuscripts.isEmpty()) ChildParagraph("No readable manuscripts on the desk.",ink)
+    SettingsBody("Only manuscripts you explicitly keep are restored after restart. Their snapshots include supplied translations, notes, bookmarks and reading position. These files are excluded from Android system backup.",ink)
+    SettingsBody("${state.keptManuscriptIds.size} saved · ${state.manuscripts.size - state.keptManuscriptIds.size} session only",ink)
+    if (state.manuscriptStorageWarning) SettingsBody("Some saved files could not be read. They remain in private storage. Removing the entire archive also removes these unreadable files.",ink)
+    if (state.manuscripts.isEmpty()) SettingsBody("No readable manuscripts on the desk.",ink)
     state.manuscripts.forEach { manuscript ->
         val kept = manuscript.id in state.keptManuscriptIds
         val changed = manuscript.id in state.dirtyManuscriptIds
         Column(Modifier.fillMaxWidth().border(1.dp,ink.copy(alpha = .16f),RoundedCornerShape(12.dp)).padding(12.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(manuscript.name,color = ink,fontFamily = DisplayFontFamily,fontSize = 20.sp)
-            ChildParagraph("${manuscript.sections.size} leaves · " + if (!kept) "Session only" else if (changed) "Unsaved changes" else "Saved on this device",ink)
+            SettingsBody("${manuscript.sections.size} leaves · " + if (!kept) "Session only" else if (changed) "Unsaved changes" else "Saved on this device",ink)
             OutlinedButton(onClick = { vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO,manuscript.id,3)) },modifier = Modifier.fillMaxWidth()) { Text("Document Translation Import") }
             OutlinedButton(enabled=!busy,onClick={
                 val bytes=runCatching{shelf.exportCopy(manuscript)}.getOrNull()
@@ -1966,7 +2007,7 @@ private fun ManuscriptStorage(vm: LexiconViewModel, ink: Color) {
         }
     }
     OutlinedButton(enabled = !busy && (state.manuscripts.isNotEmpty() || state.manuscriptStorageWarning),onClick = { clearAll = true },modifier = Modifier.fillMaxWidth()) { Text("Remove entire manuscript archive") }
-    if (status.isNotEmpty()) ChildParagraph(status,ink)
+    if (status.isNotEmpty()) SettingsBody(status,ink)
     val pending = pendingId
     if (clearAll || pending != null) InlineConfirmation(
         onDismissRequest = { pendingId = null; clearAll = false },
@@ -2112,9 +2153,8 @@ private fun RecallBackupForm(ink:Color) {
             else {pending=data;preview=summary}
         }
     }
-    Text("A record of remembrance",color=ink,fontFamily=DisplayFontFamily,fontSize=25.sp)
-    ChildParagraph("Keep per-word self-assessed ratings, repetition intervals and review dates. This unencrypted file does not include study lists, daily activity totals, or unfinished review queues. Restore your vocabulary separately.",ink)
-    ChildParagraph("$count recorded words · up to 10,000 records and 4 MiB per file",ink)
+    SettingsBody("Keep per-word self-assessed ratings, repetition intervals and review dates. This unencrypted file does not include study lists, daily activity totals, or unfinished review queues. Restore your vocabulary separately.",ink)
+    SettingsBody(settingsCount(com.lexicon.R.plurals.settings_backup_journal, count) + " · up to 10,000 records and 4 MiB per file",ink)
     Button(enabled=!busy && count>0,onClick={
         val data=runCatching { journal.backupBytes() }.getOrNull()
         if(data==null) status="The journal contains unreadable records or exceeds the backup limit. Existing data is unchanged."
@@ -2126,7 +2166,7 @@ private fun RecallBackupForm(ink:Color) {
     if(busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
     preview?.let { (total,missing) ->
         Text("Review the journal",color=ink,fontFamily=DisplayFontFamily,fontSize=22.sp)
-        ChildParagraph("$total records · $missing not already on this device. Existing records are never overwritten; dictionary references may remain unresolved until their catalogue is installed.",ink)
+        SettingsBody("$total records · $missing not already on this device. Existing records are never overwritten; dictionary references may remain unresolved until their catalogue is installed.",ink)
         Button(enabled=!busy && missing>0,onClick={
             val data=pending
             if(data!=null) {
@@ -2137,7 +2177,7 @@ private fun RecallBackupForm(ink:Color) {
         },modifier=Modifier.fillMaxWidth()){Text("Restore missing ratings")}
         TextButton(onClick={pending=null;preview=null}){Text("Discard backup preview")}
     }
-    if(status.isNotBlank()) ChildParagraph(status,ink)
+    if(status.isNotBlank()) SettingsBody(status,ink)
 }
 
 
@@ -2178,11 +2218,10 @@ private fun CollectionBackupForm(vm:LexiconViewModel,ink:Color) {
             if(pending==null)status="This collection backup is invalid or exceeds its limits."
         }
     }
-    Text("The bookcase, carried with you",color=ink,fontFamily=DisplayFontFamily,fontSize=25.sp)
-    ChildParagraph("Export named collections, binding colours and exact dictionary references. Linked notebook notes are represented by content fingerprints, not their contents. Restore notebook notes separately, then relink them. Keep the unencrypted backup private.",ink)
-    if(rows==null)ChildParagraph("The existing collection store is unreadable. It has not been overwritten.",ink)
+    SettingsBody("Export named collections, binding colours and exact dictionary references. Linked notebook notes are represented by content fingerprints, not their contents. Restore notebook notes separately, then relink them. Keep the unencrypted backup private.",ink)
+    if(rows==null)SettingsBody("The existing collection store is unreadable. It has not been overwritten.",ink)
     else {
-        ChildParagraph(rows.orEmpty().size.toString()+" collections · 100 collections and 4 MiB maximum",ink)
+        SettingsBody(settingsCount(com.lexicon.R.plurals.settings_backup_collections, rows.orEmpty().size) + " · up to 100 collections and 4 MiB per file",ink)
         Button(enabled=!busy && rows.orEmpty().isNotEmpty(),onClick={
             val data=runCatching{collectionBackup(checkedShelves(store),CollectionNoteLinks(state.notes))}.getOrNull()
             if(data==null)status="Unable to export the complete bookcase within its limits."
@@ -2192,7 +2231,7 @@ private fun CollectionBackupForm(vm:LexiconViewModel,ink:Color) {
         pending?.let{imported->
             val existing=rows.orEmpty().map{it.id}.toSet()
             val missing=imported.filter{it.id !in existing}
-            ChildParagraph(imported.size.toString()+" collections · "+missing.size+" new · "+(imported.size-missing.size)+" existing IDs skipped. Existing collections will not be overwritten.",ink)
+            SettingsBody(imported.size.toString()+" collections · "+missing.size+" new · "+(imported.size-missing.size)+" existing IDs skipped. Existing collections will not be overwritten.",ink)
             Button(enabled=!busy && missing.isNotEmpty() && existing.size+missing.size<=100,onClick={
                 val result=runCatching{
                     val current=checkedShelves(store);val ids=current.map{it.id}.toSet();val links=CollectionNoteLinks(state.notes)
@@ -2207,7 +2246,7 @@ private fun CollectionBackupForm(vm:LexiconViewModel,ink:Color) {
             TextButton(onClick={pending=null}){Text("Discard backup preview")}
         }
         val unresolved=rows.orEmpty().sumOf{row->row.notes.count{it.startsWith(NOTE_REFERENCE_PREFIX)}}
-        ChildParagraph("$unresolved unresolved imported note references. Relinking uses the exact original ID with matching content, or a unique matching fingerprint.",ink)
+        SettingsBody("$unresolved unresolved imported note references. Relinking uses the exact original ID with matching content, or a unique matching fingerprint.",ink)
         OutlinedButton(enabled=!busy && unresolved>0,onClick={
             val result=runCatching{
                 val current=checkedShelves(store);val links=CollectionNoteLinks(state.notes);var repaired=0
@@ -2219,7 +2258,7 @@ private fun CollectionBackupForm(vm:LexiconViewModel,ink:Color) {
         },modifier=Modifier.fillMaxWidth()){Text("Relink restored notebook notes")}
     }
     if(busy)androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
-    if(status.isNotBlank())ChildParagraph(status,ink)
+    if(status.isNotBlank())SettingsBody(status,ink)
 }
 
 @Composable
@@ -2237,7 +2276,7 @@ private val helpGuideSteps=listOf(
     listOf("Select the source and destination languages.","Enter a passage and check whether the device supports the requested translation pair.","Read the result beside the original before copying or keeping it."),
     listOf("Choose the languages of both participants.","Check the recognized or typed text before accepting a turn.","Keep a named conversation snapshot only when you want it retained."),
     listOf("Choose an image or a supported document from the acquisition controls.","Review the extracted text and correct recognition errors.","Keep the reviewed text in the library, or send it to the translation tools."),
-    listOf("Select text with the host application's native selection controls.","Choose Lexicon where the operating system makes the action available, or share the selection.","Review the result; copy it back if the host does not permit replacement."),
+    listOf("Select text with the host application's native selection controls.","Choose Lexora where the operating system makes the action available, or share the selection.","Review the result; copy it back if the host does not permit replacement."),
     listOf("Open a draft or enter text in an editorial tool.","Review recorded alternatives and supported checks one at a time.","Keep only edits you accept; save the resulting draft separately."),
     listOf("Open a kept volume from the library.","Search Within a Volume or open Highlights & Reading Notes to return to a section.","Use Parallel Reading for aligned pairs and review generated translations before accepting them."),
     listOf("Open the language directory and choose a language.","Check the installed catalogue coverage and recorded entries.","Choose a preferred translation direction without assuming every word has an equivalent."),
@@ -2251,7 +2290,7 @@ private val helpGuideSteps=listOf(
     listOf("Choose a daily study goal and practice days.","Set the local reminder time in Notifications & Reminders.","Allow system notification permission; exact delivery depends on the operating system.")
 )
 private val helpGuideRelated=listOf(listOf(6,2),listOf(0,11),listOf(5,0),listOf(0,11),listOf(9,5),listOf(2,13),listOf(7,0),listOf(6,12),listOf(14,9),listOf(12,8),listOf(6,12),listOf(12,10),listOf(9,11),listOf(5,10),listOf(8,13))
-internal fun helpArticleTitle(key:String):String=helpEntries.getOrNull(helpGuideKeys.indexOf(key))?.topic ?: "The librarian's guide"
+internal fun helpArticleTitle(key:String):String=if (key == "questions") "Frequently asked questions" else helpEntries.getOrNull(helpGuideKeys.indexOf(key))?.topic ?: "The librarian's guide"
 private val helpDestinationLabels=listOf(
     "Passage Translation","Conversation Translator","Import Book & Document","Text Selection",
     "Writing Studio","Reading Library","Language Explorer","Install a catalogue",
@@ -2262,7 +2301,7 @@ internal val helpEntries=listOf(
     HelpEntry("Translation","How do I translate a sentence?","Choose Translation Studio, then Passage Translation. Dictionary results are recorded equivalents, not generated sentences. Choose the source and destination, then download the required Argos packs here or in Settings. Subsequent translations work offline.",ChildKind.TRANSLATION_STUDIO,9),
     HelpEntry("Communication","Can I keep a conversation?","Open the Correspondence Archive from the Conversation Translator and keep a named snapshot. Review speech transcription and translation before sending or saving.",ChildKind.CONVERSATION,0),
     HelpEntry("Camera and documents","Which documents can I read?","Use the acquisition shelf for plain text, Markdown, supported PDF, unprotected EPUB and DOCX. Extracted text does not retain original page layout. Check OCR and reading order before keeping a volume.",ChildKind.READING_LIBRARY,1),
-    HelpEntry("Text selection","Can Lexicon replace selected text in another app?","Android replacement is available only when the original app supplies an editable text-selection handoff. On iOS, copy, share or import the text and paste a reviewed result yourself.",ChildKind.ONBOARDING,4),
+    HelpEntry("Text selection","Can Lexora replace selected text in another app?","Android replacement is available only when the original app supplies an editable text-selection handoff. For read-only selections, copy the result and paste it where you need it.",ChildKind.ONBOARDING,4),
     HelpEntry("Writing","Are the editing suggestions generated by a language model?","The editorial tools offer recorded wording alternatives and English rule-based checks. Review every proposed edit. Vocabulary revision uses exact dictionary entries, not automatic rewriting.",ChildKind.WRITING_STUDIO,0),
     HelpEntry("Reading","How do I find a passage again?","Open the saved volume and choose Search Within a Volume, or open Highlights & Reading Notes. Reading positions refer to extracted sections rather than the original page numbers.",ChildKind.READING_LIBRARY,0),
     HelpEntry("Languages","Why is a word or language missing?","Dictionary coverage depends on the installed catalogue. A preferred translation direction does not guarantee that every word has a recorded equivalent. Review available local resources.",ChildKind.LANGUAGES,0),
@@ -2275,17 +2314,28 @@ internal val helpEntries=listOf(
     HelpEntry("Accessibility","How can I reduce visual clutter?","Choose subtle illustrations in Appearance & Accessibility to soften the artwork. The day and night palettes remain. Reading Preferences and operating-system accessibility settings are separate controls.",ChildKind.SETTINGS,7),
     HelpEntry("Reminders","How do I change study reminders?","Choose practice days in Learning Goals and a local reminder time in Notifications & Reminders. Notifications require system permission and delivery time is subject to the operating system.",ChildKind.SETTINGS,6)
 )
+internal fun guideMatches(index: Int, query: String): Boolean {
+    val item = helpEntries[index]
+    return matchesPreference(query, item.topic, item.question, item.answer,
+        helpDestinationLabels[index], *helpGuideSteps[index].toTypedArray())
+}
+
 @Composable
-private fun HelpLibrary(vm:LexiconViewModel,ink:Color) {
-    val context=LocalContext.current
-    var query by rememberSaveable{mutableStateOf("")}
-    var message by rememberSaveable{mutableStateOf("")}
-    Text("The librarian's guide",color=ink,fontFamily=DisplayFontFamily,fontSize=25.sp)
-    OutlinedTextField(query,{query=it.take(160)},label={Text("Search help topics")},singleLine=true,modifier=Modifier.fillMaxWidth())
-    val rows=helpEntries.filter{item->listOf(item.topic,item.question,item.answer).any{it.contains(query.trim(),true)}}
-    if(rows.isEmpty())ChildParagraph("No matching guide. Try a shorter phrase.",ink)
-    rows.forEach{item->
-        OutlinedButton(onClick={vm.openChild(ChildPage(ChildKind.SETTINGS,key=helpGuideKeys[helpEntries.indexOf(item)],index=16))},modifier=Modifier.fillMaxWidth()){Text(item.question)}
+private fun HelpLibrary(vm: LexiconViewModel, ink: Color) {
+    val context = LocalContext.current
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val page = Folio(vm, state, 1.dp, PageArt.Help)
+    var query by rememberSaveable { mutableStateOf("") }
+    var message by rememberSaveable { mutableStateOf("") }
+    page.PreferenceSearch("Search questions and steps", query) { query = it.take(160) }
+    val rows = helpEntries.indices.filter { guideMatches(it, query) }
+    if (rows.isEmpty()) ChildParagraph("No matching guide. Try a shorter phrase.", ink)
+    rows.forEach { i ->
+        val item = helpEntries[i]
+        PreferenceRow(state, Icons.Outlined.MenuBook, item.question, item.topic) {
+            vm.openChild(ChildPage(ChildKind.SETTINGS, helpGuideKeys[i], 16))
+        }
+        page.Rule()
     }
     TextButton(onClick={
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/Grapsee-Official/lexicon/issues"))) }
@@ -2303,7 +2353,13 @@ private fun HelpArticle(vm:LexiconViewModel,key:String,ink:Color){
     Text(item.question,color=ink,fontFamily=DisplayFontFamily,fontSize=25.sp)
     ChildParagraph(item.answer,ink)
     Text("How to proceed",color=ink,fontFamily=DisplayFontFamily,fontSize=20.sp)
-    helpGuideSteps[n].forEachIndexed{index,step->ChildParagraph((index+1).toString()+". "+step,ink)}
+    helpGuideSteps[n].forEachIndexed { index, step ->
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text((index + 1).toString().padStart(2, '0'), color = ink.copy(.75f),
+                fontFamily = DisplayFontFamily, fontSize = 20.sp)
+            ChildParagraph(step, ink)
+        }
+    }
     OutlinedButton(onClick={vm.openChild(ChildPage(item.kind,index=item.index))},modifier=Modifier.fillMaxWidth()){Text("Open "+helpDestinationLabels.getOrElse(helpEntries.indexOf(item)){"tools"})}
     Text("Related guides",color=ink,fontFamily=DisplayFontFamily,fontSize=20.sp)
     helpGuideRelated[n].forEach{related->
@@ -2441,7 +2497,7 @@ private fun FamilySourceWord(vm:LexiconViewModel,key:String,ink:Color) {
     matches.forEach { record ->
         OutlinedButton(onClick={
             if(translating)chosenId=record.id
-            else vm.openChild(ChildPage(ChildKind.WORD_ACTIONS,index=entry.context),record)
+            else vm.openChild(ChildPage(ChildKind.WORD_ACTIONS, key = if (entry.context == 2) record.word else "", index = entry.context), record)
         },modifier=Modifier.fillMaxWidth()){
             Column(Modifier.fillMaxWidth()){
                 Text(record.word+" · "+record.language,fontFamily=DisplayFontFamily,fontSize=18.sp)
@@ -2579,30 +2635,81 @@ private fun CacheMaintenanceForm(ink:Color) {
         }
     }
     androidx.compose.runtime.LaunchedEffect(Unit){refresh(false)}
-    Text("A tidy writing desk",color=ink,fontFamily=DisplayFontFamily,fontSize=25.sp)
-    ChildParagraph("Only ordinary files in this app's cache that have not been modified for at least 24 hours are eligible. Your notes, reading volumes, dictionaries, archives and other permanent records are excluded.",ink)
+    SettingsSection("Cache storage", ink, Modifier.fillMaxWidth())
+    SettingsBody("Only cached files unchanged for at least 24 hours can be cleared. Your notes, books, dictionaries and backups stay on this device.",ink)
     snapshot?.let {
-        ChildParagraph(it.count.toString()+" eligible files · "+android.text.format.Formatter.formatFileSize(context,it.bytes)+(if(it.limited)" · bounded scan" else ""),ink)
+        SettingsBody(settingsCount(com.lexicon.R.plurals.settings_cache_eligible, it.count) + " · "+android.text.format.Formatter.formatFileSize(context,it.bytes)+(if(it.limited)" · bounded scan" else ""),ink)
     }
     if(busy)androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
     OutlinedButton(enabled=!busy,onClick={refresh(false)},modifier=Modifier.fillMaxWidth()){Text("Refresh cache information")}
     if(confirm){
-        ChildParagraph("Remove the eligible temporary files? Recently modified files will be left untouched.",ink)
+        SettingsBody("Remove the eligible temporary files? Recently modified files will be left untouched.",ink)
         Button(enabled=!busy,onClick={refresh(true)},modifier=Modifier.fillMaxWidth()){Text("Remove old temporary files")}
         TextButton(onClick={confirm=false}){Text("Keep files")}
     }else OutlinedButton(enabled=!busy && (snapshot?.count ?: 0)>0,onClick={confirm=true},modifier=Modifier.fillMaxWidth()){Text("Clear old temporary files")}
-    if(status.isNotBlank())ChildParagraph(status,ink)
+    if(status.isNotBlank())SettingsBody(status,ink)
 }
 @Composable
-private fun NativeLibrariesForm(ink:Color) {
-    val context=LocalContext.current
-    var status by rememberSaveable{mutableStateOf("")}
-    Text("The tools behind the library",color=ink,fontFamily=DisplayFontFamily,fontSize=25.sp)
-    ChildParagraph("Lexicon uses native Kotlin and Jetpack Compose, Android platform services, SQLite, PDFBox Android, Google's bundled ML Kit text-recognition and language-identification libraries, and the project's C++ dictionary engine. Offline translation uses CTranslate2, SentencePiece, fastBPE, Ruy and separately downloaded Argos packs. License terms differ by dependency.",ink)
-    ChildParagraph("The repository is the authoritative location for this build's dependency declarations. This list is not a complete legal attribution inventory.",ink)
+private fun Folio.LibraryIndex() {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var status by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
+    var limit by rememberSaveable { mutableStateOf(12) }
+    var expanded by rememberSaveable { mutableStateOf("") }
+    val modules by androidx.compose.runtime.produceState<List<String>?>(null, context) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                context.assets.open("lexora-libraries.txt").bufferedReader().useLines { lines ->
+                    lines.filter { it.count { char -> char == ':' } == 2 }.toList()
+                }
+            } catch (_: java.io.IOException) { emptyList() }
+        }
+    }
+    Text("Android libraries", color = ink, fontFamily = DisplayFontFamily, fontSize = 25.sp)
+    SettingsBody("Versions resolved for this build. Each library has its own licence terms.", ink)
+    PreferenceSearch("Search libraries", query) {
+        query = it.take(160)
+        limit = 12
+        expanded = ""
+    }
+    val entries = modules
+    when {
+        entries == null -> androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+        entries.isEmpty() -> SettingsBody("The library index could not be read.", ink)
+        else -> {
+            val matches = entries.filter { matchesPreference(query, it) }
+            Text("${matches.size} of ${entries.size} libraries", color = green, fontFamily = LongFontFamily)
+            matches.take(limit).forEach { coordinate ->
+                val (group, name, version) = coordinate.split(':')
+                val open = expanded == coordinate
+                Rule()
+                PreferenceRow(s, if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    name, group, trailing = { Text(version, color = green, fontSize = 13.sp) }) {
+                    expanded = if (open) "" else coordinate
+                }
+                if (open) {
+                    androidx.compose.foundation.text.selection.SelectionContainer {
+                        Text(coordinate, color = ink, fontFamily = LongFontFamily)
+                    }
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(coordinate)) }) {
+                        Text("Copy dependency")
+                    }
+                }
+            }
+            if (matches.size > limit) {
+                OutlinedButton(onClick = { limit += 12 }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Show next ${minOf(12, matches.size - limit)}")
+                }
+            }
+        }
+    }
+    Rule()
+    SettingsSection("Platform & translation", ink, Modifier.fillMaxWidth())
+    SettingsBody("Android renders PDF pages with PdfRenderer. Offline translation uses CTranslate2, SentencePiece and separately downloaded Argos language packs. The library index excludes native engines and is not a complete licence inventory.", ink)
     listOf("Native Android dependencies" to "https://github.com/Grapsee-Official/lexicon/blob/main/native/android/app/build.gradle.kts",
         "Project source" to "https://github.com/Grapsee-Official/lexicon").forEach { (title,url)->
         OutlinedButton(onClick={runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)))}.onFailure{status="No browser is available."}},modifier=Modifier.fillMaxWidth()){Text(title)}
     }
-    if(status.isNotBlank())ChildParagraph(status,ink)
+    if(status.isNotBlank())SettingsBody(status,ink)
 }

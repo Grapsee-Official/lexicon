@@ -125,3 +125,28 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.5.2")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+abstract class WriteLibraryIndex : DefaultTask() {
+    @get:Input abstract val coordinates: ListProperty<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction fun writeIndex() {
+        outputDir.file("lexora-libraries.txt").get().asFile.apply {
+            parentFile.mkdirs()
+            writeText(coordinates.get().joinToString("\n"))
+        }
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val names = variant.runtimeConfiguration.incoming.artifacts.resolvedArtifacts.map { artifacts ->
+        artifacts.mapNotNull {
+            val module = it.id.componentIdentifier as? org.gradle.api.artifacts.component.ModuleComponentIdentifier
+            module?.let { id -> "${id.group}:${id.module}:${id.version}" }
+        }.distinct().sorted()
+    }
+    val writer = tasks.register<WriteLibraryIndex>("write${variant.name.replaceFirstChar { it.uppercaseChar() }}LibraryIndex") {
+        coordinates.set(names)
+    }
+    variant.sources.assets?.addGeneratedSourceDirectory(writer, WriteLibraryIndex::outputDir)
+}

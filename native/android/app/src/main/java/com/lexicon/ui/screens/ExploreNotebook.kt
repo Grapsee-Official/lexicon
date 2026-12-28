@@ -14,7 +14,6 @@ import com.lexicon.R
 import com.lexicon.data.*
 import com.lexicon.ui.theme.*
 
-private fun Expedition.promptAvailable(n: Int) = n in 0..1 || "editions1" in editions
 
 @Composable
 internal fun Expedition.WritingRoom() {
@@ -23,14 +22,12 @@ internal fun Expedition.WritingRoom() {
         Section("Writing prompts", "notebook", "My notes")
         catalog.prompts.forEachIndexed { n, prompt ->
             val draft = prefs.getString("draft$n", "").orEmpty()
-            val available = promptAvailable(n)
             val label = when {
-                !available -> "Letters from the Valley"
                 draft.isNotBlank() -> "Continue writing"
                 else -> "Begin writing"
             }
             Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().panel {
-                if (available) open("journal", n) else open("editions1")
+                open("journal", n)
             }.padding(16.dp)) {
                 Overline("Prompt ${n + 1}")
                 Prose(prompt, 16, Modifier.padding(vertical = 8.dp))
@@ -81,7 +78,6 @@ internal fun Expedition.Notebook() {
 @Composable
 internal fun Expedition.Journal() {
     if (index !in catalog.prompts.indices) return Unavailable()
-    if (!promptAvailable(index)) return Edition(1)
     Banner("Writing prompt ${index + 1}", "By the window", R.drawable.explore_journal)
     NotePaper("draft$index", catalog.prompts[index])
 }

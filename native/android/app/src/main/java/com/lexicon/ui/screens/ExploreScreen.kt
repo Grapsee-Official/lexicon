@@ -52,7 +52,7 @@ internal class Expedition(
     val index = page?.index ?: 0
     val night = state.isDark
     val paper = if (night) DarkDeep else Color(0xFFFBF5E9)
-    val card = if (night) DarkMidnightPaper else Color(0xFFFDF8ED)
+    val card = if (night) NightPaper.Explore.base else Color(0xFFFDF8ED)
     val ink = when {
         state.highContrast -> if (night) Color.White else Color.Black
         night -> DarkForeground
@@ -85,12 +85,13 @@ internal class Expedition(
     }
     fun native(kind: ChildKind, number: Int = 0) = vm.openChild(ChildPage(kind, index = number))
     fun rememberVisit() {
-        if (entry == null || key == "tools8" || !canOpen(key) || state.privateFocus || !state.activityEnabled || !state.recordsViewedHistory) return
+        if (entry == null || key == "tools8" || state.privateFocus || !state.activityEnabled || !state.recordsViewedHistory) return
         history = (listOf(key) + history.filterNot { it == key }).take(50)
         prefs.edit().putString("history", history.joinToString(",")).apply()
     }
-    fun Modifier.panel(onTap: (() -> Unit)? = null) = clip(round).background(card)
-        .border(1.dp, line, round).then(if (onTap == null) Modifier else Modifier.clickable(onClick = onTap))
+    fun Modifier.panel(onTap: (() -> Unit)? = null) = clip(round)
+        .then(if (night) Modifier.nightPanel(NightPaper.Explore, round, state.highContrast)
+            else Modifier.background(card).border(1.dp, line, round)).then(if (onTap == null) Modifier else Modifier.clickable(onClick = onTap))
 }
 
 @Composable
@@ -114,12 +115,11 @@ internal fun ExploreScreen(viewModel: LexiconViewModel, page: ChildPage? = null)
             }
             onDispose { vm.stopPronunciation() }
         }
-        Column(Modifier.fillMaxSize().background(paper).statusBarsPadding().imePadding()) {
+        Column(Modifier.fillMaxSize().background(if (night) Color.Transparent else paper).statusBarsPadding().imePadding()) {
             if (page != null) Toolbar()
             val scroll = rememberScrollState()
             Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(bottom = 22.dp)) {
-                if (!canOpen(key)) Edition(0)
-                else when (destination) {
+                when (destination) {
                     "" -> Feed(scroll)
                     "allTools" -> NativeTools()
                     "tools", "more", "stories", "curios", "words", "search", "saved" -> Directory()
@@ -153,19 +153,6 @@ internal fun ExploreScreen(viewModel: LexiconViewModel, page: ChildPage? = null)
                 }
             }
         }
-    }
-}
-
-@Composable
-internal fun ExploreBookmarksLink(viewModel: LexiconViewModel) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val color = if (state.isDark) DarkHighlight else Color(0xFF526332)
-    Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(round).clickable {
-        viewModel.openChild(ChildPage(ChildKind.EXPLORE, "saved"))
-    }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Outlined.Explore, null, tint = color)
-        Text("Saved from Explore", Modifier.weight(1f).padding(horizontal = 10.dp), fontFamily = LongFontFamily, color = color)
-        Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = color)
     }
 }
 
@@ -244,11 +231,13 @@ internal fun Expedition.Action(label: String, onTap: () -> Unit) {
 
 @Composable
 private fun Expedition.Pill(label: String, onTap: () -> Unit) {
-    Row(Modifier.shadow(3.dp, CircleShape).background(green, CircleShape).clip(CircleShape)
+    val labelColor = if (night) ink else paper
+    Row(Modifier.shadow(3.dp, CircleShape).background(if (night) DarkSelected else green, CircleShape)
+        .then(if (night) Modifier.border(1.dp, DarkAccent, CircleShape) else Modifier).clip(CircleShape)
         .clickable(onClick = onTap).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontFamily = LongFontFamily, color = paper, fontSize = 14.sp)
-        Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.padding(start = 9.dp).size(17.dp), tint = paper)
+        Text(label, fontFamily = LongFontFamily, color = labelColor, fontSize = 14.sp)
+        Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.padding(start = 9.dp).size(17.dp), tint = labelColor)
     }
 }
 
@@ -277,7 +266,6 @@ private fun nocturne(id: Int) = when (id) {
     R.drawable.explore_o8 -> Moon.Planner
     R.drawable.explore_c3 -> Moon.Lavender
     R.drawable.explore_c5 -> Moon.Robin
-    R.drawable.explore_leaf -> Moon.Leaf
     else -> Moon.Manor
 }
 
@@ -286,27 +274,20 @@ internal fun Expedition.Painting(id: Int, mod: Modifier, miniature: Boolean = fa
     val original = !night || id == R.drawable.explore_lanterns || id == R.drawable.explore_keeper
     val painter = when {
         original -> painterResource(id)
-        id == R.drawable.explore_brand -> folioPainter("crest", true)
         else -> nocturne(id).painter()
     }
     val art = mod.alpha(if (state.quietArtwork) .45f else 1f)
     if (!original) {
         NightVignette(painter, art, left = .1f, edge = .1f)
     } else {
-        // Multiply by the paper colour directly. PorterDuff tint replaces the ink on older Android.
-        val ornament = id == R.drawable.explore_brand || id == R.drawable.explore_leaf
-        val blend = if (miniature && !night) remember(id) {
+        // The original miniature paintings have opaque white paper. Multiply
+        // their pigments into the same paper as the surrounding card.
+        val paper = if (miniature && !night) remember(card) {
             ColorFilter.colorMatrix(ColorMatrix().apply {
-                // The crest and sprig were painted on cream paper. Match their edges to this page.
-                when (id) {
-                    R.drawable.explore_brand -> setToScale(251f / 252, 245f / 239, 233f / 221, 1f)
-                    R.drawable.explore_leaf -> setToScale(251f / 254, 245f / 243, 233f / 228, 1f)
-                    else -> setToScale(card.red, card.green, card.blue, 1f)
-                }
+                setToScale(card.red, card.green, card.blue, 1f)
             })
         } else null
-        Image(painter, null, if (ornament) art.featherWatercolor(.17f, .17f, .08f, .08f) else art,
-            contentScale = ContentScale.Fit, colorFilter = blend)
+        Image(painter, null, art, contentScale = ContentScale.Fit, colorFilter = paper)
     }
 }
 
@@ -317,7 +298,7 @@ internal fun Expedition.Section(title: String, link: String? = null, label: Stri
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Title(title)
             Box(Modifier.padding(horizontal = 10.dp).weight(1f).height(1.dp).background(line))
-            Painting(R.drawable.explore_leaf, Modifier.size(20.dp, 14.dp), true)
+            Sprig(Modifier.size(20.dp, 18.dp),night)
             Box(Modifier.padding(horizontal = 8.dp).weight(1f).height(1.dp).background(line))
         }
         if (link != null) ButtonText(label) { open(link) }
@@ -372,9 +353,9 @@ internal fun Expedition.Choices(labels: List<String>, active: Int, choose: (Int)
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.forEachIndexed { i, label ->
             val selected = i == active
-            Caption(label, Modifier.clip(CircleShape).background(if (selected) green else paper)
+            Caption(label, Modifier.clip(CircleShape).background(if (selected && night) DarkSelected else if (selected) green else paper)
                 .border(1.dp, if (selected) green else line, CircleShape).clickable { choose(i) }
-                .padding(horizontal = 15.dp, vertical = 11.dp), 13, if (selected) paper else green)
+                .padding(horizontal = 15.dp, vertical = 11.dp), 13, if (selected && night) ink else if (selected) paper else green)
         }
     }
 }
@@ -454,7 +435,9 @@ private fun Expedition.Feed(scroll: ScrollState) {
         if (!night) Painting(R.drawable.explore_sky, Modifier.fillMaxWidth(.62f).alpha(.46f).align(Alignment.TopEnd)
             .aspectRatio(3.33f).featherWatercolor(.1f, .3f, .25f))
         Row(Modifier.padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Painting(R.drawable.explore_brand, Modifier.size(70.dp, 46.dp), true)
+            if (night) NightVignette(Moon.Globe.painter(), Modifier.size(70.dp, 46.dp)
+                .alpha(if (state.quietArtwork) .45f else 1f))
+            else Image(daylightSubject(Moon.Globe), null, Modifier.size(70.dp, 46.dp))
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Title("Lexora", 25, color = green)
                 Caption("Explore")

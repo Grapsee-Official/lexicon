@@ -361,7 +361,7 @@ object LexiconData {
             relatedWords = listOf("numinously", "numen"),
             didYouKnow = "Popularised in 1917 to describe the hush felt in ancient libraries, cathedrals, and groves.",
         ),
-    ) + ValleyGlossary.entries
+    ) + ValleyGlossary.entries + SubjectIndex.entries
 
     // Canonical Home order; one original illustration for both themes.
     val categories: List<Category> = listOf(
@@ -413,45 +413,6 @@ object LexiconData {
         else -> emptyList()
     }
 
-    val defaultNotes: List<NoteItem> = listOf(
-        NoteItem(
-            id = "n1",
-            category = NoteCategory.WORD_NOTE,
-            title = "Serendipity",
-            body = "“The occurrence of something good or useful by chance.”",
-            dateLabel = "Sep 16, 2026",
-            bookmarked = false,
-            illustration = "ill_note_flowers",
-        ),
-        NoteItem(
-            id = "n2",
-            category = NoteCategory.STUDY,
-            title = "Etymology",
-            body = "From Latin 'serendipitas' and the Persian tale of Serendip...",
-            dateLabel = "Sep 15, 2026",
-            bookmarked = true,
-            illustration = "ill_col_bookmarks",
-        ),
-        NoteItem(
-            id = "n3",
-            category = NoteCategory.PERSONAL,
-            title = "Favourite Quote",
-            body = "“Words are bridges between minds.”",
-            dateLabel = "Sep 14, 2026",
-            bookmarked = false,
-            illustration = "ill_col_notes",
-        ),
-        NoteItem(
-            id = "n4",
-            category = NoteCategory.IDEA,
-            title = "App Feature",
-            body = "Add a daily word notification at morning tea.",
-            dateLabel = "Sep 13, 2026",
-            bookmarked = true,
-            illustration = "ill_note_lantern",
-        ),
-    )
-
     val defaultStudyLists: List<StudyListItem> = listOf(
         StudyListItem("sl1", "Daily Vocabulary", 4, 0, "ill_thumb_lavender", listOf("serendipity", "solitude", "ephemeral", "eloquence")),
         StudyListItem("sl2", "Exam Preparation", 4, 0, "ill_thumb_cottage", listOf("mellifluous", "quixotic", "ineffable", "halcyon")),
@@ -471,7 +432,69 @@ object LexiconData {
         IdiomPhrase("ip2", "Turn over a new leaf", "Begin anew with fresh resolve, like opening a clean page.", "With autumn arriving, he turned over a new leaf in his studies.", "Idiom"),
         IdiomPhrase("ip3", "Through thick and thin", "Remaining loyal or persevering in both easy and difficult circumstances.", "Old friends walk beside us through thick and thin.", "Phrase"),
         IdiomPhrase("ip4", "Halcyon days", "A period of calm, golden tranquility remembered fondly.", "Those meadow summers remain our halcyon days.", "Phrase"),
+        IdiomPhrase(
+            "moon",
+            "Once in a blue moon",
+            "Very rarely.",
+            "We meet once in a blue moon.",
+            "Idiom",
+        ),
+        IdiomPhrase(
+            "ice",
+            "Break the ice",
+            "Make people feel at ease.",
+            "A little music helped to break the ice.",
+            "Idiom",
+        ),
+        IdiomPhrase(
+            "road",
+            "Hit the road",
+            "Set out on a journey.",
+            "Let’s hit the road before dawn.",
+            "Idiom",
+        ),
+        IdiomPhrase(
+            "way",
+            "On the way",
+            "While travelling.",
+            "We stopped for tea on the way.",
+            "Phrase",
+        ),
+        IdiomPhrase(
+            "cloud",
+            "On cloud nine",
+            "Extremely happy.",
+            "He was on cloud nine after the concert.",
+            "Idiom",
+        ),
+        IdiomPhrase(
+            "it1",
+            "Voltare pagina",
+            "Make a fresh start.",
+            "È tempo di voltare pagina.",
+            "Idiom", "it"),
+        IdiomPhrase(
+            "it2",
+            "Una boccata d’aria",
+            "A breath of fresh air.",
+            "Usciamo a prendere una boccata d’aria.",
+            "Phrase", "it"),
+        IdiomPhrase(
+            "it3",
+            "Rompere il ghiaccio",
+            "Break the ice.",
+            "Una battuta per rompere il ghiaccio.",
+            "Idiom", "it"),
+        IdiomPhrase("it4", "Buon viaggio", "Have a good trip.", "Buon viaggio, Maria!", "Phrase", "it"),
+        IdiomPhrase("it5", "Al settimo cielo", "Over the moon.", "Sono al settimo cielo!", "Idiom", "it"),
     )
+
+    fun expressionsMatching(query: String, language: String = "All Languages", alphabetical: Boolean = false): List<IdiomPhrase> {
+        val matches = idiomsAndPhrases.filter {
+            (language == "All Languages" || language == it.language || language == it.code) && it.matches(query)
+        }
+        return if (alphabetical) matches.sortedBy { it.phrase.lowercase() } else matches
+    }
 
     val morphemeRoots: List<MorphemeRoot> = listOf(
         MorphemeRoot("sol-", "alone, single", "Latin solus", listOf("Solitude", "Solitary", "Soliloquy")),
@@ -480,12 +503,20 @@ object LexiconData {
         MorphemeRoot("phil-", "love, affinity", "Greek philos", listOf("Bibliophile", "Philology", "Philosophy")),
     )
 
-    /** The same UTC day and word sequence are used in Android and iOS. */
-    fun featuredWord(dayOffset: Int = 0): WordEntry {
-        val words = listOf(serendipityEntry, solitudeEntry, wordOfTheDay, dictionary[3])
-        val utcDay = (System.currentTimeMillis() / 86_400_000L).toInt()
-        return words[Math.floorMod(utcDay + dayOffset, words.size)]
-    }
+    internal const val DAY_MILLIS = 86_400_000L
+    // Keep the four most recent issues in order when extending the Android edition.
+    // 25 Dec 2026 was Serendipity, followed by Solitude, Wanderlust and Ephemeral.
+    private const val FIRST_ISSUE = 20_812L
+    private val rotation = (listOf(serendipityEntry, solitudeEntry) + dictionary).filter {
+        it.definitions.isNotEmpty() && it.examples.isNotEmpty() && it.etymology.isNotBlank()
+    }.distinctBy { it.id }
+    internal val dailyCount get() = rotation.size
+
+    internal fun wordForDay(utcDay: Long): WordEntry =
+        rotation[Math.floorMod(utcDay - FIRST_ISSUE, rotation.size.toLong()).toInt()]
+
+    fun featuredWord(dayOffset: Int = 0): WordEntry =
+        wordForDay(System.currentTimeMillis() / DAY_MILLIS + dayOffset)
 
     // 36 Languages Translation Generator for Page 10 (Expanded Word Exploration)
     internal val thirtySixLanguages: List<Pair<String, String>> = listOf(

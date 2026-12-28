@@ -3,7 +3,7 @@ package com.lexicon.ui.screens
 import android.text.format.Formatter
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.outlined.*
@@ -13,14 +13,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
-import com.lexicon.R
 import com.lexicon.data.*
-import com.lexicon.ui.components.featherWatercolor
+import com.lexicon.ui.theme.LongFontFamily
 import java.util.Locale
 import kotlinx.coroutines.*
 
@@ -52,71 +49,6 @@ private fun Folio.profile(code: String) = vm.openChild(ChildPage(ChildKind.LANGU
 @Composable
 internal fun discoveryPrefs() = LocalContext.current.getSharedPreferences("discovery", 0)
 
-private fun badge(code: String) =
-    when (code) {
-        "bn" -> "ব"
-        "zh" -> "中"
-        "ja" -> "あ"
-        "es" -> "◎"
-        else -> code.take(2).replaceFirstChar { it.uppercase() }
-    }
-
-@Composable
-private fun Folio.Coin(code: String, diameter: Int = 54) {
-    if (code in listOf("it", "en"))
-        Paint(
-            if (code == "it") 445 else 56,
-            712,
-            50,
-            50,
-            Modifier.width(u * diameter).clip(CircleShape),
-            artSheet(R.drawable.folio_explorer),
-        )
-    else
-        Box(
-            Modifier.size(u * diameter).background(fill(Color(0xFF82895C)), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (code == "es")
-                Icon(Icons.Outlined.Language, null, Modifier.size(u * 41), onFill)
-            else Line(badge(code), 29, color = onFill)
-        }
-}
-
-@Composable
-private fun Folio.Entry(
-    name: String,
-    detail: String,
-    code: String = "",
-    icon: ImageVector? = null,
-    end: ImageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-    click: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth()
-            .frame(26)
-            .clickable(onClick = click)
-            .padding(horizontal = u * 22, vertical = if (icon == null) u * 8 else u * 12),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon == null) Coin(code)
-        else
-            Box(
-                Modifier.size(u * 60).background(fill(Color(0xFF737F4D)), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, null, Modifier.size(u * 37), onFill)
-            }
-        Spacer(Modifier.padding(horizontal = u * 22).size(u * 2, u * 49).background(line))
-        Column(Modifier.weight(1f)) {
-            Line(name, 28)
-            Line(detail, 20, color = green, serif = false)
-        }
-        Symbol(end, null, 29, Modifier.border(u * 2, line, CircleShape).padding(u * 9))
-    }
-    Gap(if (icon == null) 8 else 12)
-}
-
 @Composable
 internal fun Folio.Explorer() {
     val prefs = discoveryPrefs()
@@ -124,166 +56,79 @@ internal fun Folio.Explorer() {
     var query by rememberSaveable { mutableStateOf("") }
     var tab by rememberSaveable { mutableStateOf("All") }
     var sorted by rememberSaveable { mutableStateOf(false) }
-    var all by rememberSaveable { mutableStateOf(false) }
-    var panel by remember { mutableStateOf("") }
-    val installed = remember {
-        Argos.packs.values.filter { it.installed(context) }.flatMap { it.id.split("_") }.toSet()
+    var limit by rememberSaveable(query, tab) { mutableIntStateOf(12) }
+    var history by remember { mutableStateOf(false) }
+    val packs = remember { Argos.packs.values.toList() }
+    val supported = remember(packs) { packs.flatMap { it.id.split("_") }.toSet() }
+    val installed = remember(context, packs) {
+        packs.filter { it.installed(context) }.flatMap { it.id.split("_") }.toSet()
     }
     val languages = catalogue()
-    val pinned = languages.filter { prefs.getBoolean("pin:$it", it == "en" || it == "it") }
-    val visible =
-        languages.filter { code ->
-            (tab == "All" || (code in installed) == (tab == "Downloaded")) &&
-                (languageName(code) + " " + nativeName(code) + " " + code).contains(
-                    query.trim(),
-                    true,
-                )
+    val pinned = languages.filter { prefs.getBoolean("pin:$it", false) }
+    val visible = languages.filter { code ->
+        val matchesFilter = when (tab) {
+            "Bookmarked" -> code in pinned
+            "With offline packs" -> code in installed
+            else -> true
         }
-    val rest =
-        visible.filter { it !in pinned }.let { if (sorted) it.sortedBy(::languageName) else it }
-    Front(
-        "Language Explorer",
-        "Discover the languages of our wonderful world.",
-        415,
-        "Search languages…",
-        query,
-        { query = it },
-        { panel = "Language options" },
-        { panel = "Recently viewed" },
-    )
-    Column(Modifier.padding(horizontal = u * 35)) {
-        Gap(13)
-        Tags(
-            listOf("All", "✓  Downloaded", "↓  Available"),
-            when (tab) {
-                "Downloaded" -> "✓  Downloaded"
-                "Available" -> "↓  Available"
-                else -> "All"
-            },
-        ) {
-            tab = it.substringAfterLast(" ")
-        }
-        Gap(9)
-        val yours = pinned.filter { it in visible }
-        if (yours.isNotEmpty()) {
-            Title("Your languages", "Manage") { panel = "Your languages" }
-            Gap(2)
-            yours.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(u * 18)) {
-                    pair.forEach { code ->
-                        Box(Modifier.weight(1f).frame().clickable { profile(code) }) {
-                            if(night) Nocturne(Moon.Books,Modifier.align(Alignment.BottomEnd).width(u*108),1f) else Paint(
-                                276,
-                                699,
-                                120,
-                                117,
-                                Modifier.align(Alignment.BottomEnd)
-                                    .width(u * 112)
-                                    .featherWatercolor(.07f, .05f, .12f, .06f),
-                            )
-                            Row(Modifier.padding(start = u * 17, top = u * 17, bottom = u * 18)) {
-                                Coin(code, 47)
-                                Column(Modifier.padding(start = u * 18).width(u * 191)) {
-                                    Line(languageName(code), 27)
-                                    Line(nativeName(code), 20, color = green, serif = false)
-                                    Gap(7)
-                                    Line(
-                                        if (code in installed) "✓  Downloaded"
-                                        else if (
-                                            s.catalogInfo?.languages?.any { it.code == code } ==
-                                                true
-                                        )
-                                            "✓  Dictionary"
-                                        else "Bookmarked",
-                                        18,
-                                        color = green,
-                                        serif = false,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
-                }
-                Gap(10)
-            }
-        }
-        if (visible.isEmpty())
-            Label(
-                if (tab == "Downloaded")
-                    "No translation packs found. Open the offline library to download one."
-                else "No matching languages.",
-                24,
-                true,
-            )
-        if (rest.isNotEmpty()) {
-            Gap(3)
-            Title("Explore languages", if (sorted) "Featured" else "Sort") { sorted = !sorted }
-            Gap(2)
-            rest.take(if (all || query.isNotBlank()) Int.MAX_VALUE else 5).forEach { code ->
-                Entry(languageName(code), nativeName(code), code) { profile(code) }
-            }
-            if (query.isBlank() && rest.size > 5)
-                Line(
-                    if (all) "Show less" else "View all languages",
-                    20,
-                    Modifier.align(Alignment.End)
-                        .clickable { all = !all }
-                        .padding(horizontal = u * 9, vertical = u * 3),
-                    green,
-                    false,
-                )
-        }
-        Gap(9)
-        Banner(34, 1465, 760, 201, "Offline language library · Manage downloads") { offline() }
+        matchesFilter && listOf(languageName(code), nativeName(code), code).any { it.contains(query.trim(), true) }
+    }.let { if (sorted) it.sortedBy(::languageName) else it }
+    fun detail(code: String): String = listOf(
+        nativeName(code).takeUnless { it.equals(languageName(code), true) }.orEmpty(),
+        if (code in installed) "Offline pack installed" else "",
+    ).filter { it.isNotBlank() }.joinToString(" · ")
+
+    PageHeading("Language Explorer", "") {
+        ButtonIcon(Icons.Outlined.History, "Recently viewed") { history = true }
     }
-    if (panel.isNotBlank())
-        Sheet(panel, { panel = "" }) {
-            when (panel) {
-                "Recently viewed" -> {
-                    val history =
-                        languages
-                            .filter { prefs.contains("seen:$it") }
-                            .sortedByDescending { prefs.getLong("seen:$it", 0L) }
-                    if (history.isEmpty()) Text("Open a language to see it here.")
-                    history.forEach { code ->
-                        Option(languageName(code)) {
-                            panel = ""
-                            profile(code)
-                        }
-                    }
-                }
-                "Your languages" -> {
-                    Text("Use the bookmark on a language profile to keep it here.")
-                    pinned.forEach { code ->
-                        Option(languageName(code)) {
-                            panel = ""
-                            profile(code)
-                        }
-                    }
-                    Option("Manage downloads") {
-                        panel = ""
-                        offline()
-                    }
-                }
-                else -> {
-                    Option("Language pair manager") {
-                        panel = ""
-                        vm.openChild(ChildPage(ChildKind.LANGUAGES, index = 1))
-                    }
-                    Option("Offline library") {
-                        panel = ""
-                        offline()
-                    }
-                    Option("Show all languages") {
-                        all = true
-                        tab = "All"
-                        query = ""
-                        panel = ""
-                    }
-                }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PreferenceSearch("Search languages…", query) { query = it }
+        LibraryFilters(s, listOf("All", "Bookmarked", "With offline packs"), tab) { tab = it }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).cover(s, s.libraryBinding, RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button) { offline() }.padding(15.dp)) {
+            Text("Offline Library", color = libraryIvory, fontFamily = LongFontFamily, fontSize = 22.sp, lineHeight = 27.sp)
+            Text("Find translation packs by language pair", color = libraryIvory, fontSize = 14.sp, lineHeight = 21.sp)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { SettingsSection("Languages", s.libraryInk) }
+            if (visible.size > 1) TextButton(onClick = { sorted = !sorted }) {
+                Text(if (sorted) "A to Z" else "Featured", color = s.libraryAccent)
+                Icon(Icons.Outlined.SwapVert, "Change language sort", Modifier.size(18.dp), tint = s.libraryAccent)
             }
         }
+        if (visible.isEmpty()) {
+            Text(when {
+                query.isNotBlank() -> "No languages match this search and filter."
+                tab == "Bookmarked" -> "Bookmark a language from its profile to see it here."
+                else -> "Install a translation pack to see its languages here."
+            }, color = s.libraryInk, fontSize = 16.sp, lineHeight = 23.sp)
+            if (query.isNotBlank() || tab != "All") TextButton(onClick = { query = ""; tab = "All" }) {
+                Text("Clear filters")
+            }
+        }
+        Column {
+            visible.take(limit).forEach { code ->
+                HorizontalDivider(color = s.libraryLine)
+                val icon = if (code in pinned) Icons.Outlined.BookmarkBorder
+                    else if (code in supported) Icons.Outlined.Language else Icons.AutoMirrored.Outlined.MenuBook
+                PreferenceRow(s, icon, languageName(code), detail(code)) { profile(code) }
+            }
+        }
+        if (visible.size > limit) TextButton(onClick = { limit += 20 }) { Text("Show more languages") }
+        HorizontalDivider(color = s.libraryLine)
+        PreferenceRow(s, Icons.Outlined.SwapHoriz, "Language pair manager",
+            "Find the route for two languages") { vm.openChild(ChildPage(ChildKind.LANGUAGES, index = 1)) }
+    }
+    if (history) Sheet("Recently viewed", { history = false }) {
+        val recent = languages.filter { prefs.contains("seen:$it") }.sortedByDescending { prefs.getLong("seen:$it", 0L) }
+        if (recent.isEmpty()) Text("Open a language to see it here.")
+        recent.forEach { code ->
+            Option(languageName(code)) {
+                history = false
+                profile(code)
+            }
+        }
+    }
 }
 
 private val greetings =
@@ -299,208 +144,138 @@ private val greetings =
         "pt" to "Bom dia",
     )
 
+private data class LanguageResult(val term: String, val detail: String, val entry: WordEntry, val translationId: String?)
+
 @Composable
 internal fun Folio.LanguageProfile(code: String) {
     val prefs = discoveryPrefs()
     val name = languageName(code)
     val context = LocalContext.current
     val available = remember(code) { Argos.packs.values.filter { code in it.id.split("_") } }
-    val installed = remember(code) { available.any { it.installed(context) } }
-    var saved by remember {
-        mutableStateOf(prefs.getBoolean("pin:$code", code in listOf("en", "it")))
-    }
+    val installed = remember(code, context) { available.count { it.installed(context) } }
+    var saved by remember(code) { mutableStateOf(prefs.getBoolean("pin:$code", false)) }
     var query by rememberSaveable { mutableStateOf("") }
-    var panel by remember { mutableStateOf("") }
-    LaunchedEffect(code) { prefs.edit().putLong("seen:$code", System.currentTimeMillis()).apply() }
-    val greeting = greetings[code] ?: nativeName(code)
-    val words =
-        remember(code, query, s.catalogInfo) {
-            val records =
-                if (query.isBlank()) vm.catalogWords(code, 0, 35)
-                else vm.searchCatalogLanguage(code, query.trim(), "Words", 35)
-            if (records.isNotEmpty()) records.map { it.word to it }
-            else
-                LexiconData.dictionary.mapNotNull { entry ->
-                    val term =
-                        if (code == "en") entry.word
-                        else LexiconData.translationsFor(entry).find { it.code == code }?.translated
-                    term?.takeIf { it.contains(query.trim(), true) }?.let { it to entry }
-                }
-        }
-    Front(
-        name,
-        nativeName(code) + " · " + atlasFamily(code),
-        428,
-        "Search $name words…",
-        query,
-        { query = it },
-        { panel = "Language options" },
-        {
+    var browse by rememberSaveable { mutableStateOf(false) }
+    var panel by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(code, s.privateFocus, s.activityEnabled) {
+        if (s.activityEnabled && s.recordsViewedHistory && !s.privateFocus) prefs.edit().putLong("seen:$code", System.currentTimeMillis()).apply()
+    }
+    val greeting = greetings[code]
+    val words = key(code, query, browse, panel == "Pronunciation", s.catalogInfo) {
+        produceState<List<LanguageResult>?>(null) {
+            value = if (!browse && query.isBlank() && panel != "Pronunciation") emptyList()
+            else withContext(Dispatchers.IO) {
+                val records = if (query.isBlank()) vm.catalogWords(code, 0, 35)
+                    else vm.searchCatalogLanguage(code, query.trim(), "Words", 35)
+                if (records.isNotEmpty()) records.map {
+                    LanguageResult(it.word, it.definitions.firstOrNull().orEmpty(), it, null)
+                } else LexiconData.dictionary.mapNotNull { entry ->
+                    val translation = if (code == "en") null else LexiconData.translationsFor(entry).firstOrNull { it.code == code }
+                    val term = if (code == "en") entry.word else translation?.translated
+                    term?.takeIf { it.contains(query.trim(), true) }?.let {
+                        LanguageResult(it, if (translation == null) entry.definitions.firstOrNull().orEmpty()
+                            else "${entry.word} · English", entry, translation?.identity)
+                    }
+                }.take(35)
+            }
+        }.value
+    }
+    IndexBar(name, nativeName(code).takeUnless { it.equals(name, true) }.orEmpty(), s.libraryAccent,
+        s.libraryInk, leading = { ButtonIcon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", vm::navigateBack) }) {
+        ButtonIcon(if (saved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
+            if (saved) "Remove language bookmark" else "Bookmark language") {
             saved = !saved
             prefs.edit().putBoolean("pin:$code", saved).apply()
-        },
-        saved,
-        code != "it",
-        submit = { panel = "Dictionary" },
-    )
-    Column(Modifier.padding(horizontal = u * 35)) {
-        Gap(17)
-        if (query.isNotBlank()) {
-            if (words.isEmpty()) Label("No local matches.", 25, true)
-            words.forEach { (word, entry) ->
-                Entry(word, entry.definitions.firstOrNull().orEmpty(), code) { vm.openWord(entry) }
+        }
+        ButtonIcon(Icons.Outlined.MoreVert, "Language options") { panel = "Language options" }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        PreferenceSearch("Search $name words…", query) { query = it }
+        if (query.isNotBlank() || browse) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    SettingsSection(if (query.isBlank()) "Dictionary entries" else "Search results", s.libraryInk)
+                }
+                if (browse) TextButton(onClick = { browse = false; query = "" }) { Text("Close dictionary") }
+            }
+            if (words == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else if (words.isEmpty()) Text("No local entries found.", color = s.libraryInk, fontSize = 16.sp)
+            else Column {
+                words.forEach { word ->
+                    HorizontalDivider(color = s.libraryLine)
+                    PreferenceRow(s, Icons.AutoMirrored.Outlined.MenuBook, word.term, word.detail) {
+                        if (word.translationId != null) {
+                            vm.openChild(ChildPage(ChildKind.TRANSLATION, word.translationId), word.entry)
+                        } else vm.openWord(word.entry)
+                    }
+                }
             }
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(u * 14)) {
-                listOf(
-                        "Family" to atlasFamily(code),
-                        "Script" to atlasScript(code),
-                        "Direction" to
-                            if (code in setOf("ar", "fa", "ur", "he")) "Right to left"
-                            else "Left to right",
-                    )
-                    .forEachIndexed { i, (caption, value) ->
-                        Row(
-                            Modifier.weight(1f)
-                                .height(u * 110)
-                                .frame()
-                                .padding(horizontal = u * 13),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (i == 1) Line("Aa", 34, color = green)
-                            else
-                                Symbol(
-                                    if (i == 0) Icons.Outlined.People
-                                    else if (value == "Right to left")
-                                        Icons.AutoMirrored.Outlined.ArrowBack
-                                    else Icons.AutoMirrored.Outlined.ArrowForward,
-                                    null,
-                                    38,
-                                )
-                            Spacer(
-                                Modifier.padding(horizontal = u * 11)
-                                    .size(u * 2, u * 50)
-                                    .background(line)
-                            )
-                            Column {
-                                Line(caption, 25)
-                                Line(value, 18, color = green, serif = false)
-                            }
-                        }
-                    }
-            }
-            Gap(25)
-            Title("Explore $name")
-            Gap(8)
-            Entry("Dictionary", "Words and meanings", icon = Icons.AutoMirrored.Outlined.MenuBook) {
-                panel = "Dictionary"
-            }
-            Entry(
-                "Phrases & idioms",
-                "Everyday expressions",
-                icon = Icons.Outlined.ChatBubbleOutline,
-            ) {
-                if (code in listOf("en", "it"))
-                    vm.openChild(ChildPage(ChildKind.IDIOM, sourceCode = code))
-                else panel = "Expressions"
-            }
-            Entry(
-                "Pronunciation",
-                "Listen and practise",
-                icon = Icons.AutoMirrored.Outlined.VolumeUp,
-            ) {
-                panel = "Pronunciation"
-            }
-            Gap(9)
-            Title("A little $name")
-            Box(Modifier.fillMaxWidth().frame(30)) {
-                if(night) NightInset(if(code=="it")Moon.Olive else Moon.Lane,Modifier.fillMaxWidth().aspectRatio(2.1f/.58f)) else Paint(
-                    316,
-                    1171,
-                    499,
-                    225,
-                    Modifier.align(Alignment.CenterEnd)
-                        .fillMaxWidth(.63f)
-                        .featherWatercolor(.06f, .06f, .24f),
-                )
+            if (greeting != null) {
                 Column(
-                    Modifier.padding(horizontal = u * 38, vertical = u * 24).fillMaxWidth(.48f)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).cover(s, s.libraryBinding, RoundedCornerShape(16.dp)).padding(17.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    Label(greeting, 37, true, italic = true)
-                    Label(if (code in greetings) "Good morning" else name, 24, color = green)
-                    Gap(12)
-                    ButtonIcon(Icons.Outlined.PlayCircleOutline, "Listen") {
-                        vm.pronounce(greeting, name)
+                    Text(greeting, color = libraryIvory, fontFamily = LongFontFamily, fontSize = 32.sp, lineHeight = 40.sp)
+                    Text("Good morning", color = libraryIvory, fontSize = 15.sp)
+                    TextButton(onClick = { vm.pronounce(greeting, name) }) {
+                        Icon(Icons.AutoMirrored.Outlined.VolumeUp, null, Modifier.size(18.dp), tint = libraryIvory)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Listen", color = libraryIvory)
                     }
                 }
             }
-            Gap(18)
-            Box(Modifier.fillMaxWidth().frame(30).clickable { offline(code) }) {
-                if(night) NightInset(Moon.BridgeBooks,Modifier.fillMaxWidth().aspectRatio(2.1f/.55f)) else Paint(
-                    374,
-                    1423,
-                    440,
-                    212,
-                    Modifier.align(Alignment.CenterEnd)
-                        .fillMaxWidth(.57f)
-                        .featherWatercolor(.07f, .06f, .08f),
-                )
-                Column(Modifier.padding(horizontal = u * 30, vertical = u * 30)) {
-                    Line("Offline language pack", 29)
-                    Gap(12)
-                    Line(
-                        if (installed) "✓  Downloaded"
-                        else if (available.isEmpty()) "See offline resources" else "Available",
-                        21,
-                        color = green,
-                        serif = false,
-                    )
-                    Gap(23)
-                    Line("Manage pack  →", 22, color = green, serif = false)
+            Column {
+                PreferenceRow(s, Icons.AutoMirrored.Outlined.MenuBook, "Dictionary", "Browse local entries") { browse = true }
+                HorizontalDivider(color = s.libraryLine)
+                if (code in listOf("en", "it")) {
+                    PreferenceRow(s, Icons.Outlined.ChatBubbleOutline, "Phrases & idioms", "Browse $name expressions") {
+                        vm.openChild(ChildPage(ChildKind.IDIOM, sourceCode = code))
+                    }
+                    HorizontalDivider(color = s.libraryLine)
                 }
+                PreferenceRow(s, Icons.AutoMirrored.Outlined.VolumeUp, "Pronunciation", "Listen to local words") {
+                    panel = "Pronunciation"
+                }
+                HorizontalDivider(color = s.libraryLine)
+                PreferenceRow(s, Icons.Outlined.FileDownload, "Offline translation",
+                    when {
+                        installed == 1 -> "1 direction installed"
+                        installed > 1 -> "$installed directions installed"
+                        available.isNotEmpty() -> "Choose a language pair to download"
+                        else -> "Browse available language pairs"
+                    }) { offline(if (available.isEmpty()) "" else code) }
+            }
+            SettingsSection("Language details", s.libraryInk)
+            Text(
+                listOf(atlasFamily(code), atlasScript(code),
+                    if (code in setOf("ar", "fa", "ur", "he")) "Right to left" else "Left to right")
+                    .joinToString(" · "),
+                color = s.libraryAccent, fontSize = 15.sp, lineHeight = 22.sp,
+            )
+        }
+    }
+    if (panel.isNotEmpty()) Sheet(panel, { panel = "" }) {
+        if (panel == "Pronunciation") {
+            val terms = (listOfNotNull(greeting) + words.orEmpty().map { it.term }).distinct().take(12)
+            if (words == null && terms.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else if (terms.isEmpty()) Text("No local words are available to pronounce.")
+            terms.forEach { term -> Option(term) { vm.pronounce(term, name) } }
+        } else {
+            Option("Language pair manager") {
+                panel = ""
+                vm.openChild(ChildPage(ChildKind.LANGUAGES, index = 1, sourceCode = code))
+            }
+            Option("Translation Studio") {
+                panel = ""
+                vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, sourceCode = code))
+            }
+            Option("Offline dictionary details") {
+                panel = ""
+                vm.openChild(ChildPage(ChildKind.LANGUAGE, code, -1))
             }
         }
     }
-    if (panel != "")
-        Sheet(panel, { panel = "" }) {
-            when (panel) {
-                "Dictionary" -> {
-                    if (words.isEmpty()) Text("No local entries found for this language.")
-                    words.forEach { (term, entry) ->
-                        Option(term + " · " + entry.definitions.firstOrNull().orEmpty()) {
-                            panel = ""
-                            vm.openWord(entry)
-                        }
-                    }
-                }
-                "Pronunciation" ->
-                    (listOf(greeting) + words.map { it.first }).distinct().take(12).forEach { term
-                        ->
-                        Option("▷   " + term) { vm.pronounce(term, name) }
-                    }
-                "Expressions" -> {
-                    Text("The expression collections are available in English and Italian.")
-                    Option("Browse expressions") {
-                        panel = ""
-                        vm.openChild(ChildPage(ChildKind.IDIOM))
-                    }
-                }
-                else -> {
-                    Option("Language pair manager") {
-                        panel = ""
-                        vm.openChild(ChildPage(ChildKind.LANGUAGES, index = 1, sourceCode = code))
-                    }
-                    Option("Translation Studio") {
-                        panel = ""
-                        vm.openChild(ChildPage(ChildKind.TRANSLATION_STUDIO, sourceCode = code))
-                    }
-                    Option("Offline dictionary details") {
-                        panel = ""
-                        vm.openChild(ChildPage(ChildKind.LANGUAGE, code, -1))
-                    }
-                }
-            }
-        }
 }
 
 private fun Argos.Pack.caption() = id.split("_").joinToString(" → ") { languageName(it) }
@@ -519,7 +294,7 @@ internal fun Folio.Downloads(code: String) {
     var paused by remember { mutableStateOf(false) }
     var percent by remember { mutableIntStateOf(0) }
     var version by remember { mutableIntStateOf(0) }
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var limit by rememberSaveable(query, tab) { mutableIntStateOf(8) }
     var message by remember { mutableStateOf("") }
     val packs = remember {
         Argos.packs.values.sortedWith(
@@ -565,6 +340,7 @@ internal fun Folio.Downloads(code: String) {
                     prefs.edit().putLong("download:" + pack.id, System.currentTimeMillis()).apply()
                     message = pack.caption() + if (remove) " removed." else " is ready offline."
                 } catch (e: CancellationException) {
+                    message = "Transfer cancelled."
                     throw e
                 } catch (e: Exception) {
                     message =
@@ -577,120 +353,68 @@ internal fun Folio.Downloads(code: String) {
                 }
             }
     }
-    Front(
-        "Offline Library",
-        "Carry your languages wherever you go.",
-        428,
-        "Find a language pack…",
-        query,
-        { query = it },
-        { panel = "Offline storage" },
-        { panel = "Download history" },
-    )
-    Column(Modifier.padding(horizontal = u * 35)) {
-        Gap(13)
-        Tags(listOf("All", "✓  Installed", "↓  Available"), tab) { tab = it }
-        Gap(13)
-        Column(Modifier.fillMaxWidth().frame().padding(horizontal = u * 25, vertical = u * 16)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Sprig(Modifier.size(u * 52, u * 66), night)
-                Column(Modifier.weight(1f).padding(start = u * 15)) {
-                    Line("Offline storage", 31)
-                    Line(Formatter.formatFileSize(context, bytes), 36, color = green)
-                    Line(
-                        if (installed.size == 1) "1 installed translation pack"
-                        else "${installed.size} installed translation packs",
-                        20,
-                        color = green,
-                        serif = false,
-                    )
-                }
-                Line(
-                    "Manage   →",
-                    22,
-                    Modifier.clickable { panel = "Offline storage" }.padding(u * 12),
-                    green,
-                    false,
-                )
-            }
-            Gap(13)
-            Meter(
-                bytes.toFloat() / (bytes + context.filesDir.usableSpace).coerceAtLeast(1),
-                Modifier.fillMaxWidth(),
-            )
-        }
-        if (message.isNotBlank())
-            Label(message, 21, true, mod = Modifier.padding(vertical = u * 12))
-        if (!tab.endsWith("Available")) {
-            Gap(12)
-            Title("Downloaded")
-            val matches = installed.filter { it in shown }
-            if (matches.isEmpty())
-                Label(
-                    if (installed.isEmpty()) "No translation packs installed yet."
-                    else "No matching installed packs.",
-                    22,
-                    true,
-                    mod = Modifier.padding(bottom = u * 18),
-                )
-            matches.forEach { p ->
-                Entry(
-                    p.caption(),
-                    "✓  Ready offline",
-                    p.id.substringAfter("_"),
-                    end = Icons.Outlined.MoreHoriz,
-                ) {
-                    selected = p
-                }
-            }
-        }
+    PageHeading("Offline Library", "") {
+        ButtonIcon(Icons.Outlined.Storage, "Offline storage") { panel = "Offline storage" }
+        ButtonIcon(Icons.Outlined.History, "Download history") { panel = "Download history" }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PreferenceSearch("Find a language pack…", query) { query = it }
+        LibraryFilters(s, listOf("All", "Installed", "Available"), tab) { tab = it }
         current?.let { pack ->
-            Title("Downloading")
-            Row(
-                Modifier.fillMaxWidth().frame().padding(u * 17),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).cover(s, s.libraryBinding, RoundedCornerShape(14.dp)).padding(15.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(Modifier.weight(1f)) {
-                    Line(pack.caption(), 25)
-                    Line(if (percent == 100) "Verifying…" else "$percent%", 20)
-                    Meter(percent / 100f, Modifier.fillMaxWidth())
-                }
-                if (percent < 100)
-                    ButtonIcon(
-                        if (paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
-                        if (paused) "Resume" else "Pause",
-                    ) {
-                        paused = !paused
+                Text(pack.caption(), color = libraryIvory, fontFamily = LongFontFamily,
+                    fontSize = 22.sp, lineHeight = 27.sp)
+                Text(when {
+                    paused -> "Paused at $percent%"
+                    percent >= 100 -> "Verifying and installing"
+                    else -> "$percent% downloaded"
+                }, color = libraryIvory, fontSize = 15.sp)
+                if (percent >= 100 && !paused) LinearProgressIndicator(Modifier.fillMaxWidth(), color = libraryIvory)
+                else LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth(),
+                    color = libraryIvory, trackColor = libraryIvory.copy(alpha = .25f))
+                Row {
+                    if (percent < 100) TextButton(onClick = { paused = !paused }) {
+                        Text(if (paused) "Resume" else "Pause", color = libraryIvory)
                     }
-                ButtonIcon(Icons.Outlined.Close, "Cancel") { job?.cancel() }
+                    TextButton(onClick = { job?.cancel() }) { Text("Cancel transfer", color = libraryIvory) }
+                }
             }
         }
-        if (!tab.endsWith("Installed")) {
-            Gap(10)
-            Title("Available packs", if (expanded) "Show less" else "View all") {
-                expanded = !expanded
-            }
-            if (waiting.isEmpty()) Label("No matching downloads.", 22, true)
-            waiting
-                .take(
-                    if (expanded) Int.MAX_VALUE
-                    else if (installed.isNotEmpty() && tab == "All") 3 else 5
-                )
-                .forEach { p ->
-                    Entry(
-                        p.caption(),
-                        Formatter.formatFileSize(context, p.bytes),
-                        p.id.substringAfter("_"),
-                        end = Icons.Outlined.FileDownload,
-                    ) {
-                        selected = p
-                    }
+        if (message.isNotBlank()) Text(message, color = s.libraryInk, fontSize = 15.sp,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        if (tab != "Available") {
+            SettingsSection("Installed on this device", s.libraryInk)
+            val matches = installed.filter { it in shown }
+            if (matches.isEmpty()) Text(
+                if (installed.isEmpty()) "No translation packs installed." else "No installed packs match your search.",
+                color = s.libraryAccent, fontSize = 15.sp, lineHeight = 21.sp,
+            ) else Column {
+                Text(Formatter.formatFileSize(context, bytes) + " in translation models", color = s.libraryAccent, fontSize = 14.sp)
+                matches.forEach { pack ->
+                    HorizontalDivider(color = s.libraryLine)
+                    PreferenceRow(s, Icons.Outlined.CheckCircleOutline, pack.caption(), "Ready offline") { selected = pack }
                 }
+            }
         }
-        Gap(12)
-        Banner(36, 1505, 783, 143, "Ready for the road · Your installed packs work offline") {
-            panel = "Offline storage"
+        if (tab != "Installed") {
+            SettingsSection("Available language pairs", s.libraryInk)
+            if (waiting.isEmpty()) Text("No available packs match your search.", color = s.libraryInk, fontSize = 15.sp)
+            Column {
+                waiting.take(limit).forEach { pack ->
+                    HorizontalDivider(color = s.libraryLine)
+                    PreferenceRow(s, Icons.Outlined.FileDownload, pack.caption(),
+                        Formatter.formatFileSize(context, pack.bytes)) { selected = pack }
+                }
+            }
+            if (waiting.size > limit) TextButton(onClick = { limit += 24 }) { Text("Show more pairs") }
         }
+        if (shown.isEmpty() && query.isNotBlank()) TextButton(onClick = { query = "" }) { Text("Clear pack search") }
+        HorizontalDivider(color = s.libraryLine)
+        PreferenceRow(s, Icons.Outlined.SwapHoriz, "Language pair manager",
+            "Find a route using two languages") { vm.openChild(ChildPage(ChildKind.LANGUAGES, index = 1)) }
     }
     selected?.let { p ->
         Sheet(p.caption(), { selected = null }) {
@@ -733,7 +457,7 @@ internal fun Folio.Downloads(code: String) {
                         " available on device"
                 )
                 Option("Manage installed packs") {
-                    tab = "✓  Installed"
+                    tab = "Installed"
                     query = ""
                     panel = ""
                 }

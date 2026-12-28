@@ -1,5 +1,8 @@
 package com.lexicon.ui.components
 
+import com.lexicon.ui.theme.DarkDeep
+import com.lexicon.ui.theme.DarkHighlight
+import com.lexicon.ui.theme.DarkMutedForeground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,12 +62,12 @@ fun TrendingTagRow(
 
     val integrated = isDark && sceneIntegrated
     val compact = referencePageWidth != null && LocalConfiguration.current.fontScale < 1.5f
-    val chipBg = if (integrated) Color(0xFF0B151D).copy(alpha = 0.88f)
+    val chipBg = if (integrated) DarkDeep.copy(alpha = 0.88f)
         else if (isDark) DarkCard else CardSurface.copy(alpha = 0.78f)
-    val chipBorder = if (integrated) Color(0xFFB6A486).copy(alpha = 0.12f)
+    val chipBorder = if (integrated) DarkMutedForeground.copy(alpha = 0.12f)
         else if (isDark) DarkChipBorder else DeepForest.copy(alpha = 0.12f)
-    val chipText = if (integrated) Color(0xFFF0C879) else if (isDark) DarkForeground.copy(alpha = 0.88f) else DeepForest.copy(alpha = 0.84f)
-    val gridTint = if (integrated) Color(0xFFD0AD75) else if (isDark) DarkAccent else DeepForest.copy(alpha = 0.68f)
+    val chipText = if (integrated) DarkHighlight else if (isDark) DarkForeground.copy(alpha = 0.88f) else DeepForest.copy(alpha = 0.84f)
+    val gridTint = if (integrated) DarkAccent else if (isDark) DarkAccent else DeepForest.copy(alpha = 0.68f)
 
     val scrollState = rememberScrollState()
     val reference = referencePageWidth

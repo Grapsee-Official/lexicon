@@ -43,7 +43,7 @@ private fun transition(a: Float, b: Float, v: Float): Float {
 
 // A small, reusable noise field gives the ink wash an organic contour.
 // Draw it once, then scale it on the GPU along with the header.
-private object NightWash {
+internal object NightWash {
     private const val W = 256
     private const val H = 128
     private val grain =
@@ -208,64 +208,6 @@ internal fun NightLandscape(
     }
 }
 
-// The light banners carry a landscape all the way to the card outline.
-// Keep their live labels and controls above the same continuous wash at night.
-@Composable
-internal fun Folio.NightInset(scene: Moon, mod: Modifier) {
-    val art = scene.painter()
-    Canvas(
-        mod.graphicsLayer {
-            compositingStrategy = CompositingStrategy.Offscreen
-            alpha = if (s.quietArtwork) .38f else 1f
-        }
-    ) {
-        val w = size.width
-        val h = size.height
-        val width = minOf(w * .64f, h * art.intrinsicSize.width / art.intrinsicSize.height)
-        val height = width * art.intrinsicSize.height / art.intrinsicSize.width
-        val start = w - width
-        val top = (h - height) * .5f
-        drawRect(
-            Brush.radialGradient(
-                listOf(DarkSecondary.copy(.58f), Color.Transparent),
-                center = Offset(w * .69f, h * .46f),
-                radius = w * .52f,
-            )
-        )
-        translate(start, top) { with(art) { draw(Size(width, height)) } }
-        drawRect(
-            Brush.horizontalGradient(
-                0f to Color.Transparent,
-                .43f to Color.Transparent,
-                .55f to Color.Black.copy(.46f),
-                .68f to Color.Black,
-                .95f to Color.Black,
-                1f to Color.Black.copy(.42f),
-            ),
-            blendMode = BlendMode.DstIn,
-        )
-        drawRect(
-            Brush.horizontalGradient(
-                listOf(Color.Transparent, Color.Black),
-                startX = start,
-                endX = start + width * .22f,
-            ),
-            blendMode = BlendMode.DstIn,
-        )
-        drawRect(
-            Brush.verticalGradient(
-                0f to Color.Transparent,
-                .09f to Color.Black,
-                .91f to Color.Black,
-                1f to Color.Transparent,
-                startY = top,
-                endY = top + height,
-            ),
-            blendMode = BlendMode.DstIn,
-        )
-    }
-}
-
 private val Moon.subjectAtLeft: Boolean
     get() =
         when (this) {
@@ -289,13 +231,13 @@ private val Moon.subjectAtLeft: Boolean
         }
 
 /** Paint under the clock at the top, then shield system icons as content scrolls beneath them. */
-internal fun Modifier.nightScroll(scroll: ScrollState, inset: Dp): Modifier =
+internal fun Modifier.illustratedScroll(scroll: ScrollState, inset: Dp, paper: Color): Modifier =
     drawWithContent {
             drawContent()
             if (scroll.value > 0 && inset > 0.dp) {
                 val height = inset.toPx()
                 drawRect(
-                    DarkDeep,
+                    paper,
                     size = Size(size.width, height),
                     alpha = (scroll.value / height).coerceAtMost(1f),
                 )

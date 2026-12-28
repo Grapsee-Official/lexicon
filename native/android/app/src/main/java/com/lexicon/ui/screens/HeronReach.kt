@@ -74,9 +74,13 @@ internal fun Expedition.HeronReach(
                     course.points.last() to destination)) {
                     Box(Modifier.offset(unit * (point.x - 150), unit * (point.y - 160)).width(unit * 300),
                         contentAlignment = Alignment.Center) {
-                        Text(name, Modifier.background(if (destination != name) green else Color(0xFFFFF0CE),
+                        Text(name, Modifier.background(if (destination != name) green else if (night) paper else Color(0xFFFFF0CE),
                             RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 3.dp),
-                            color = if (destination != name) Color.White else Color(0xFF49331D),
+                            color = when {
+                                night -> if (destination != name) paper else green
+                                destination != name -> Color.White
+                                else -> Color(0xFF49331D)
+                            },
                             fontFamily = LongFontFamily, fontSize = 14.sp)
                     }
                 }

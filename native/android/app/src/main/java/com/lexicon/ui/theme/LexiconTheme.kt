@@ -35,13 +35,27 @@ private val LexiconLightColors = lightColorScheme(
     scrim = Color.Black,
 )
 
-private val LexiconDarkColors = darkColorScheme(
+internal val LexiconDarkColors = darkColorScheme(
     primary = DarkAccent,
     onPrimary = DarkDeep,
     primaryContainer = DarkPrimary,
     onPrimaryContainer = DarkHighlight,
-    secondary = DarkSecondary,
-    onSecondary = DarkForeground,
+    secondary = DarkMutedForeground,
+    onSecondary = DarkDeep,
+    secondaryContainer = DarkSecondary,
+    onSecondaryContainer = DarkForeground,
+    tertiaryContainer = DarkSecondary,
+    onTertiaryContainer = DarkHighlight,
+    inverseSurface = DarkForeground,
+    inverseOnSurface = DarkDeep,
+    inversePrimary = DarkPrimary,
+    surfaceDim = DarkDeep,
+    surfaceBright = DarkSecondary,
+    surfaceContainerLowest = DarkDeep,
+    surfaceContainerLow = DarkMidnightPaper,
+    surfaceContainer = DarkCard,
+    surfaceContainerHigh = DarkPrimary,
+    surfaceContainerHighest = DarkSecondary,
     tertiary = DarkHighlight,
     onTertiary = DarkDeep,
     background = DarkBackground,
@@ -51,9 +65,13 @@ private val LexiconDarkColors = darkColorScheme(
     surfaceVariant = DarkMuted,
     onSurfaceVariant = DarkMutedForeground,
     surfaceTint = Color.Transparent,
-    outline = DarkChipBorder,
-    outlineVariant = DarkBorder,
-    scrim = Color.Black,
+    outline = DarkRule,
+    outlineVariant = DarkChipBorder,
+    error = DarkHighlight,
+    onError = DarkDeep,
+    errorContainer = DarkSecondary,
+    onErrorContainer = DarkForeground,
+    scrim = DarkDeep,
 )
 
 // Optional calm presentation keeps the same day/night palette and removes secondary decoration.

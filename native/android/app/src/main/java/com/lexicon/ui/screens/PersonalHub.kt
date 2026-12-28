@@ -2,8 +2,6 @@ package com.lexicon.ui.screens
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.*
@@ -14,190 +12,33 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.*
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.unit.*
-import com.lexicon.R
 import com.lexicon.data.*
-import com.lexicon.ui.components.featherWatercolor
 import com.lexicon.ui.theme.LongFontFamily
 
 @Composable
 internal fun Folio.PersonalHeader(
     title: String,
     subtitle: String,
-    bottom: Int,
-    dynamic: Boolean = false,
     actions: List<Pair<String, () -> Unit>> = emptyList(),
     done: (() -> Unit)? = null,
     back: () -> Unit = vm::navigateBack,
 ) {
-    val scale = 828f / sheet.width
-    val live = night || dynamic || s.quietArtwork || s.highContrast
-    val short = sheet.width == 934
-    val access = bottom == 386
-    val appearance = bottom == 360 || access
-    val h = u * ((bottom - 60) * scale)
     var show by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().height(h)) {
-        if(night) Moonrise(Modifier.matchParentSize()) else
-        // Keep the entire daylight landscape behind the personalised title.
-        Paint(
-            0,
-            60,
-            sheet.width,
-            bottom - 60,
-            Modifier.fillMaxWidth()
-                .featherWatercolor(0f, .048f, 0f, .023f)
-                .alpha(if (s.quietArtwork && live) .45f else 1f)
-                .drawWithContent {
-                    drawContent()
-                    if (!night) {
-                        // Continue the clear area behind the real Android indicators
-                        // into the treetops, tapering only the paper at this corner.
-                        val center = Offset(size.width * .89f, 0f)
-                        scale(1f, .155f, center) {
-                            drawCircle(
-                                Brush.radialGradient(
-                                    0f to paper,
-                                    .66f to paper,
-                                    1f to Color.Transparent,
-                                    center = center,
-                                    radius = size.width * .18f,
-                                ),
-                                size.width * .18f,
-                                center,
-                            )
-                        }
-                    }
-                    if (access) {
-                        // The first section's tiny sprig starts underneath the final petals.
-                        // Fade that corner alone, preserving the whole right-hand flower bed.
-                        drawRect(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, paper),
-                                startY = size.height * .925f,
-                                endY = size.height * .95f,
-                            ),
-                            size = androidx.compose.ui.geometry.Size(size.width * .11f, size.height),
-                        )
-                    }
-                    if (live) {
-                        val px = size.width / sheet.width
-                        // Wash out the original type in soft, overlapping ellipses so the
-                        // village and flowers fade into paper without rectangular seams.
-                        fun washAt(x: Float, y: Float, rx: Float, ry: Float) {
-                            val center = Offset(x * px, (y - 60) * px)
-                            scale(1f, ry / rx, center) {
-                                drawCircle(
-                                    Brush.radialGradient(
-                                        0f to paper,
-                                        .77f to paper,
-                                        1f to Color.Transparent,
-                                        center = center,
-                                        radius = rx * px,
-                                    ),
-                                    rx * px,
-                                    center,
-                                )
-                            }
-                        }
-                        val titleEnd =
-                            when {
-                                access -> 357f
-                                bottom == 441 -> 271f
-                                short -> 422f
-                                appearance -> 312f
-                                bottom == 421 && title == "More" -> 208f
-                                bottom == 426 && done != null -> 305f
-                                else -> 390f
-                            }
-                        washAt(
-                            titleEnd * .46f,
-                            if (appearance) 175f else 199f,
-                            titleEnd * .74f,
-                            if (appearance) 159f else 139f,
-                        )
-                        washAt(143f, if (short) 272f else 258f, if (short) 282f else 254f, 108f)
-                        washAt(55f, 105f, 110f, 92f)
-                        if (done != null || actions.isNotEmpty())
-                            washAt(
-                                sheet.width - (if (done != null) 90f else 63f),
-                                110f,
-                                if (done != null) 137f else 90f,
-                                82f,
-                            )
-                    }
-                }
-                .semantics { if (!live) contentDescription = "$title. $subtitle" },
-        )
-        if (live)
-            Column(
-                Modifier.padding(start = u * 31, top = u * (if (appearance) 64 else 89))
-                    .width(u * 350)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Sprig(Modifier.size(u * 41, u * 54), night)
-                    Spacer(Modifier.width(u * 10))
-                    if (appearance)
-                        Label(
-                            if (access) "Appearance &\nAccessibility" else "Appearance &\nThemes",
-                            32,
-                            true,
-                            ink,
-                        )
-                    else
-                        Line(
-                            title,
-                            when {
-                                title.length > 17 -> 28
-                                title.length > 13 -> 32
-                                else -> 38
-                            },
-                            Modifier.weight(1f),
-                            if (night) ink else green,
-                        )
-                }
-                Gap(if (appearance) 9 else 12)
-                Label(
-                    subtitle,
-                    if (short) 22 else 23,
-                    true,
-                    if (night) ink else green,
-                    Modifier.padding(start = u * 11).width(u * (if (night) 330 else 277)),
-                )
-            }
-        Box(
-            Modifier.offset(u * 13, u * (if (appearance) 0 else 6))
-                .size(u * 84)
-                .semantics { contentDescription = "Back" }
-                .clickable(onClick = back),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (live) Symbol(Icons.AutoMirrored.Outlined.ArrowBack, null, 36)
+    PageHeading(title,subtitle,back=s.childPage!=null,onBack=back) {
+        if (done!=null) TextButton(onClick=done) {
+            Symbol(Icons.Outlined.Check,null,36)
+            Label("Done",28,color=green)
         }
-        if (done != null || actions.isNotEmpty())
-            Box(Modifier.align(Alignment.TopEnd).padding(end = u * 18, top = u * 4)) {
-                Box(
-                    Modifier.size(u * (if (done != null) 140 else 84), u * 84)
-                        .semantics {
-                            contentDescription = if (done != null) "Done" else "More options"
-                        }
-                        .clickable { if (done != null) done() else show = true },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (live) {
-                        if (done != null) Line("✓ Done", 26, color = green)
-                        else Symbol(Icons.Outlined.MoreHoriz, null, 45)
-                    }
-                }
-                FolioMenu(show, { show = false }, actions)
-            }
+        if(actions.isNotEmpty()) Box {
+            ButtonIcon(Icons.Outlined.MoreHoriz,"More options"){show=true}
+            FolioMenu(show,{show=false},actions)
+        }
     }
 }
 
@@ -238,11 +79,12 @@ internal fun Folio.Pill(
     val fg = if (filled) onFill else green
     Row(
         Modifier.frame(50, if (filled) fill(Color(0xff687445)) else Color.Transparent)
-            .clickable(onClick = action)
-            .padding(horizontal = u * 26, vertical = u * 14),
+            .clickable(role = Role.Button, onClick = action)
+            .heightIn(min = if (s.largeTargets) 56.dp else 48.dp)
+            .padding(horizontal = if (night) 20.dp else u * 26, vertical = u * 14),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(icon, null, Modifier.size(u * 31).padding(end = u * 4), tint = fg)
+        if (icon != null) Icon(icon, null, Modifier.padding(end = 6.dp).size(18.dp), tint = fg)
         Line(text, 22, color = fg, serif = false)
     }
 }
@@ -250,7 +92,8 @@ internal fun Folio.Pill(
 @Composable
 internal fun Folio.Panel(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().frame(25, surface.copy(.48f)).padding(horizontal = u * 21),
+        if (night) Modifier.fillMaxWidth().ledgerEdges(s.highContrast).padding(horizontal = 3.dp)
+        else Modifier.fillMaxWidth().frame(25, surface.copy(.48f)).padding(horizontal = u * 21),
         content = content,
     )
 }
@@ -260,38 +103,12 @@ private fun Folio.Setting(
     icon: ImageVector,
     title: String,
     subtitle: String = "",
-    compact: Boolean = false,
-    trailing: (@Composable () -> Unit)? = null,
     run: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().height(u * if (compact) 92 else 113).clickable(onClick = run),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.width(u * 114), contentAlignment = Alignment.Center) {
-            Symbol(icon, null, if (compact) 47 else 54)
-        }
-        Rule(true, if (compact) 53 else 65)
-        Column(Modifier.weight(1f).padding(horizontal = u * 29)) {
-            Line(title, if (compact) 29 else 33)
-            if (subtitle.isNotEmpty()) {
-                Gap(3)
-                Line(subtitle, 22, color = ink, serif = false)
-            }
-        }
-        if (trailing != null) trailing()
-        else Symbol(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, 43)
-    }
-}
+) = PreferenceRow(s, icon, title, subtitle, click = run)
 
 @Composable
 private fun Folio.SectionName(title: String) {
-    Gap(16)
-    Row(Modifier.height(u * 76), verticalAlignment = Alignment.CenterVertically) {
-        Sprig(Modifier.size(u * 45, u * 60), night)
-        Line(title, if (title.length > 26) 33 else 39, Modifier.padding(start = u * 11))
-    }
-    Gap(5)
+    SettingsSection(title, ink, Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 10.dp))
 }
 
 @Composable
@@ -322,34 +139,9 @@ internal fun Folio.PersonalHub(profile: Boolean) {
     PersonalHeader(
         if (profile) "Profile & Account" else "More",
         if (profile) "Your language journey,\nyour way." else "Make Lexora your own.",
-        421,
     )
     Column(Modifier.padding(horizontal = u * 32)) {
-        Row(
-            Modifier.fillMaxWidth()
-                .height(u * 146)
-                .shadow(u * 6, RoundedCornerShape(u * 33))
-                .frame(33)
-                .clickable { edit() }
-                .padding(horizontal = u * 22),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if(night) Nocturne(if(profile) Moon.Lavender else Moon.Leaf,Modifier.size(u*112).clip(CircleShape)) else Paint(54, 441, 118, 118, Modifier.size(u * 112).clip(CircleShape))
-            Spacer(Modifier.width(u * 20))
-            Rule(true, 98)
-            Column(Modifier.weight(1f).padding(start = u * 23)) {
-                Line(name, 38)
-                Gap(5)
-                Line(
-                    if (profile) "Personal profile" else "Your personal space",
-                    23,
-                    color = green,
-                    serif = false,
-                )
-            }
-            if (profile) Pill("Edit") { edit() }
-            else Symbol(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Open profile", 44)
-        }
+        ProfileLink(name, s, edit = profile, action = ::edit)
         if (profile) {
             SectionName("Your language journey")
             Panel {
@@ -388,7 +180,7 @@ internal fun Folio.PersonalHub(profile: Boolean) {
                     panel = "Account details"
                 }
                 Rule()
-                Setting(Icons.Outlined.CloudUpload, "Sync & backup", "Keep your discoveries safe") {
+                Setting(Icons.Outlined.CloudUpload, "Backup & restore", "Manage local backup files") {
                     settings(5)
                 }
                 Rule()
@@ -411,17 +203,10 @@ internal fun Folio.PersonalHub(profile: Boolean) {
                 }
             }
         } else {
-            Box(Modifier.fillMaxWidth()) {
-                SectionName("Preferences")
-                Row(
-                    Modifier.align(Alignment.CenterEnd).clickable { settings(0) }.padding(u * 15),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Symbol(Icons.Outlined.Settings, null, 32)
-                    Line(" Settings", 23, color = green, serif = false)
-                }
-            }
+            SectionName("Preferences")
             Panel {
+                Setting(Icons.Outlined.Settings, "Settings", "All preferences and device controls") { settings(0) }
+                Rule()
                 Setting(Icons.Outlined.Palette, "Appearance", "Light, dark and reading themes") {
                     settings(1)
                 }
@@ -462,7 +247,7 @@ internal fun Folio.PersonalHub(profile: Boolean) {
             }
             Gap(18)
             Panel {
-                Setting(Icons.AutoMirrored.Outlined.HelpOutline, "Help & about", compact = true) {
+                Setting(Icons.AutoMirrored.Outlined.HelpOutline, "Help & about") {
                     settings(8)
                 }
             }
@@ -479,9 +264,9 @@ internal fun Folio.PersonalHub(profile: Boolean) {
                 Setting(
                     Icons.Outlined.School,
                     "Learning & Practice",
-                    "Flashcards, progress and study plan",
+                    "Review your flashcards",
                 ) {
-                    vm.navigate(ScreenRoute.EXPLORE)
+                    vm.openChild(ChildPage(ChildKind.PRACTICE))
                 }
                 Rule()
                 Setting(
@@ -623,7 +408,7 @@ internal fun Folio.Introduction(mode: Int) {
             "Your companion",
             "Edit profile",
         )[step.coerceIn(0, 5)]
-    PersonalHeader(title, "Words. Wisdom.\nWorlds.", 421, dynamic = true, back = ::back)
+    PersonalHeader(title, "Words. Wisdom.\nWorlds.", back = ::back)
     Column(Modifier.padding(horizontal = u * 42).navigationBarsPadding()) {
         if (tour) {
             Gap(24)
@@ -800,167 +585,30 @@ internal fun Folio.Introduction(mode: Int) {
             }
             if (tour && step < 4)
                 Line("Skip setup", 24, Modifier.clickable { close() }.padding(u * 28), green)
-            if (tour && step == 0 && !s.quietArtwork) {
-                Gap(56)
-                if(night) Nocturne(Moon.Village,Modifier.fillMaxWidth().height(u*122)) else Paint(
-                    0,
-                    1380,
-                    934,
-                    138,
-                    Modifier.fillMaxWidth().featherWatercolor(.15f, .23f, .08f, .08f),
-                    artSheet(R.drawable.folio_flashcards),
-                )
-            }
         }
     }
 }
 
 @Composable
 internal fun Folio.Appearance() {
-    val system = isSystemInDarkTheme()
     val context = LocalContext.current
     val store = context.getSharedPreferences("reader_library", 0)
     val prefs = context.getSharedPreferences("appearance", 0)
     var font by remember {
         mutableStateOf(store.getString("readerFont", "Literary serif").orEmpty())
     }
-    var textSize by remember {
-        mutableFloatStateOf(
-            store
-                .getInt("classicSize", if (store.getBoolean("largeType", false)) 40 else 35)
-                .toFloat()
-        )
-    }
     var motion by remember { mutableStateOf(prefs.getBoolean("reduceMotion", false)) }
     var show by remember { mutableStateOf(false) }
-    val selected =
-        when {
-            s.followsSystemTheme -> 2
-            night -> 1
-            else -> 0
-        }
-    fun follow() {
-        if (s.followsSystemTheme) vm.setDarkMode(night) else vm.followSystemTheme(system)
-    }
-    @Composable
-    fun toggle(value: Boolean, action: () -> Unit) {
-        Box(
-            Modifier.size(u * 82, u * 46)
-                .frame(30, if (value) fill(Color(0xff738052)) else line)
-                .semantics { stateDescription = if (value) "On" else "Off" }
-                .clickable(onClick = action)
-                .padding(u * 4),
-            contentAlignment = if (value) Alignment.CenterEnd else Alignment.CenterStart,
-        ) {
-            Box(Modifier.size(u * 38).background(Color(0xffFFF7EB), CircleShape))
-        }
-    }
-    PersonalHeader("Appearance & Themes", "A world that feels like home.", 360)
-    Column(Modifier.padding(horizontal = u * 32)) {
+    PersonalHeader("Appearance & Themes", "")
+    Column(Modifier.padding(horizontal = 16.dp)) {
         SectionName("App theme")
-        Gap(31)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(u * 22)) {
-            listOf("Light", "Dark", "System").forEachIndexed { i, mode ->
-                val active = i == selected
-                Box(
-                    Modifier.weight(1f)
-                        .aspectRatio(1.23f)
-                        .clip(RoundedCornerShape(u * 22))
-                        .background(if (i == 1) Color(0xff0c302d) else Color(0xfffcebd1))
-                        .border(
-                            if (active) u * 4 else u,
-                            if (active) green else line,
-                            RoundedCornerShape(u * 22),
-                        )
-                        .semantics {
-                            contentDescription = mode
-                            this.selected = active
-                        }
-                        .clickable {
-                            if (i == 2) vm.followSystemTheme(system) else vm.setDarkMode(i == 1)
-                        }
-                ) {
-                    val x = listOf(48, 317, 579)[i]
-                    Art(sheet, x, 503, 228, 185, Modifier.fillMaxSize())
-                    if (i == 0)
-                        Box(
-                            Modifier.align(Alignment.TopEnd)
-                                .size(u * 55)
-                                .background(Color(0xfffcecd3), CircleShape)
-                        )
-                    if (active)
-                        Icon(
-                            Icons.Outlined.CheckCircle,
-                            "Selected",
-                            Modifier.align(Alignment.TopEnd)
-                                .padding(u * 9)
-                                .size(u * 38)
-                                .background(onFill, CircleShape),
-                            tint = Color(0xff626d32),
-                        )
-                }
-            }
-        }
-        Gap(46)
+        ThemeChoices(vm, s)
         SectionName("Reading appearance")
-        Gap(20)
         Panel {
-            Row(Modifier.height(u * 96), verticalAlignment = Alignment.CenterVertically) {
-                Line("ᴀA", 42, Modifier.width(u * 114), green, center = true)
-                Rule(true)
-                Line("Text size", 29, Modifier.padding(horizontal = u * 25))
-                Line("A", 24, color = green)
-                Slider(
-                    textSize,
-                    { textSize = it },
-                    Modifier.weight(1f)
-                        .semantics { contentDescription = "Reader text size" }
-                        .drawWithContent {
-                            val inset = (u * 17).toPx()
-                            val end = size.width - inset
-                            val y = size.height / 2
-                            val cx =
-                                inset + (end - inset) * ((textSize - 28f) / 18f).coerceIn(0f, 1f)
-                            drawLine(
-                                line,
-                                Offset(inset, y),
-                                Offset(end, y),
-                                (u * 8).toPx(),
-                                StrokeCap.Round,
-                            )
-                            drawLine(
-                                green,
-                                Offset(inset, y),
-                                Offset(cx, y),
-                                (u * 8).toPx(),
-                                StrokeCap.Round,
-                            )
-                            drawCircle(green, inset, Offset(cx, y))
-                            drawCircle(surface, inset * .9f, Offset(cx, y))
-                        },
-                    valueRange = 28f..46f,
-                    steps = 17,
-                    onValueChangeFinished = {
-                        store
-                            .edit()
-                            .putInt("classicSize", textSize.toInt())
-                            .putBoolean("largeType", textSize >= 39)
-                            .apply()
-                    },
-                    colors =
-                        SliderDefaults.colors(
-                            thumbColor = green,
-                            activeTrackColor = green,
-                            inactiveTrackColor = line,
-                            activeTickColor = Color.Transparent,
-                            inactiveTickColor = Color.Transparent,
-                        ),
-                )
-                Line("A", 42, color = green)
-            }
+            SizeControl()
             Rule()
             Box {
-                Setting(Icons.Outlined.TextFormat, "Reading font", font, true) { show = true }
+                Setting(Icons.Outlined.TextFormat, "Reading font", font) { show = true }
                 FolioMenu(
                     show,
                     { show = false },
@@ -975,37 +623,18 @@ internal fun Folio.Appearance() {
                 )
             }
         }
-        Gap(43)
         SectionName("Display preferences")
-        Gap(24)
         Panel {
-            Setting(
-                Icons.Outlined.DesktopWindows,
-                "Follow system theme",
-                if (s.followsSystemTheme) "On" else "Off",
-                true,
-                { toggle(s.followsSystemTheme, ::follow) },
-                ::follow,
-            )
-            Rule()
             fun reduce() {
                 motion = !motion
                 prefs.edit().putBoolean("reduceMotion", motion).apply()
             }
-            Setting(
-                Icons.Outlined.PlayCircleOutline,
-                "Reduce motion",
-                if (motion) "On" else "Off",
-                true,
-                { toggle(motion, ::reduce) },
-                ::reduce,
-            )
+            PreferenceRow(s, Icons.Outlined.MotionPhotosOff, "Reduce motion", checked = motion, click = ::reduce)
             Rule()
             Setting(
                 Icons.Outlined.Image,
                 "Artwork",
-                if (s.quietArtwork) "Subtle illustrations" else "Full countryside illustrations",
-                true,
+                if (s.quietArtwork) "Subtle illustrations" else "Full illustrations",
             ) {
                 vm.setQuietArtwork(!s.quietArtwork)
             }

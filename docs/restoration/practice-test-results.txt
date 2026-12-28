@@ -1,0 +1,44 @@
+com.lexicon.data.DailyRotationTest tests=4 failures=0 errors=0 skipped=0
+com.lexicon.data.NativeDictionaryContractTest tests=5 failures=0 errors=0 skipped=0
+com.lexicon.ui.screens.CounterMotionTest tests=3 failures=0 errors=0 skipped=0
+com.lexicon.ui.screens.CountrysideResponsiveGridTest tests=4 failures=0 errors=0 skipped=0
+com.lexicon.ui.screens.ExploreCatalogTest tests=4 failures=0 errors=0 skipped=0
+com.lexicon.ui.screens.ExploreLogicTest tests=7 failures=0 errors=0 skipped=0
+com.lexicon.ui.screens.GuildAssessmentTest tests=3 failures=0 errors=0 skipped=0
+com.lexicon.ui.screens.GuildGroundTest tests=4 failures=0 errors=0 skipped=0
+com.lexicon.ui.screens.GuildJourneyTest tests=8 failures=0 errors=0 skipped=0
+com.lexicon.ui.screens.GuildPortraitTest tests=2 failures=0 errors=0 skipped=0
+com.lexicon.ui.screens.GuildRescueTest tests=4 failures=0 errors=0 skipped=0
+com.lexicon.ui.screens.GuildWorldTest tests=5 failures=0 errors=0 skipped=0
+com.lexicon.ui.screens.NightArtTest tests=4 failures=0 errors=0 skipped=0
+com.lexicon.ui.screens.NightPaperTest tests=3 failures=0 errors=0 skipped=0
+com.lexicon.ui.screens.PersonalLibraryTest tests=3 failures=0 errors=0 skipped=0
+com.lexicon.ui.screens.SettingsPagesTest tests=3 failures=0 errors=0 skipped=0
+com.lexicon.ui.screens.StudyDataTest tests=5 failures=0 errors=0 skipped=0
+17 suites tests=71 failures=0 errors=0 skipped=0
+
+com.lexicon.RestorationTest:.........................
+com.lexicon.NestedNavigationTest:...
+com.lexicon.Phase1TextIntentTest:......
+
+Time: 72.456
+
+OK (34 tests)
+
+
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Verified 10 watercolors, 9 Android artwork sheets and 138 book chapters.
+package: name='com.lexicon.debug' versionCode='1' versionName='1.0.0-debug' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+sdkVersion:'24'
+targetSdkVersion:'34'
+application-label:'Lexora'
+launchable-activity: name='com.lexicon.MainActivity'  label='' icon=''
+native-code: 'arm64-v8a' 'x86_64'
+2c51e91a3c242fd7f981508c05ba28aab748c82f129ff9d70fc0f50e4940e43d  /data/app/com.lexicon.debug-RCpGNWOsvsVXCNW_yvLWDg==/base.apk

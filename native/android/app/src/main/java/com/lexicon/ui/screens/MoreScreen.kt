@@ -66,8 +66,6 @@ fun ProfileScreen(viewModel: LexiconViewModel, ink: Color, accent: Color, card: 
                 text = "${state.favoriteWordIds.size} favourites · ${state.notes.size} notes · ${state.studyLists.size} study lists · ${state.todayStudiedWords}/${state.todayGoalWords} studied today · ${state.dayStreak}-day streak",
                 color = ink, fontSize = 12.sp, modifier = Modifier.weight(1f),
             )
-            Watercolor(folioPainter("profile_library_card",state.isDark),
-                66, Modifier.fillMaxWidth(.38f))
         }
         Text("A local profile, not an online account. Nothing leaves this device.", color = accent, fontSize = 12.sp)
         TextButton(onClick = { viewModel.openSettingsPage(1) }) { Text("Appearance & Themes") }
@@ -105,12 +103,8 @@ private fun ProfileHeader(
                 .clip(CircleShape)
                 .border(2.dp, accent.copy(alpha = 0.3f), CircleShape),
         ) {
-            Image(
-                painter = folioPainter("avatar",isDark),
-                contentDescription = "Profile",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+            Text(displayName.take(1).uppercase(), Modifier.align(Alignment.Center),
+                fontFamily = DisplayFontFamily, color = accent, fontSize = 26.sp)
         }
 
         // Name + subtitle + stats
@@ -165,17 +159,4 @@ private fun ProfileHeader(
             }
         }
     }
-}
-
-// =======================================================================
-// Illustrated headings and settings rows
-// =======================================================================
-
-@Composable
-internal fun Watercolor(resource: androidx.compose.ui.graphics.painter.Painter, heightDp: Int, modifier: Modifier = Modifier.fillMaxWidth()) {
-    val quiet = com.lexicon.ui.theme.LocalQuietArtwork.current
-    com.lexicon.ui.components.WatercolorScene(
-        resource, modifier.height(heightDp.dp * if (quiet) .60f else 1f),
-        alignment = Alignment.Center, left = .13f, right = .13f
-    )
 }

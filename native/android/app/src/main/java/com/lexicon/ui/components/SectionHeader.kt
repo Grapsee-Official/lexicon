@@ -1,5 +1,6 @@
 package com.lexicon.ui.components
 
+import com.lexicon.ui.theme.DarkMutedForeground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,8 +48,8 @@ fun SectionHeader(
     val isDark = MaterialTheme.colorScheme.background == DarkBackground
     val editorial = isDark && homeEditorial
     val compactType = editorial && LocalConfiguration.current.fontScale < 1.5f
-    val accent = if (editorial) Color(0xFFD0AD75) else if (isDark) DarkAccent else BrandGreen
-    val lineColor = if (editorial) Color(0xFFB6A486).copy(alpha = 0.13f)
+    val accent = if (editorial) DarkAccent else if (isDark) DarkAccent else BrandGreen
+    val lineColor = if (editorial) DarkMutedForeground.copy(alpha = 0.13f)
         else if (isDark) DarkChipBorder else DeepForest.copy(alpha = 0.12f)
 
     Row(
